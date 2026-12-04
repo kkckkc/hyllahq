@@ -1,5 +1,12 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
-import type { AuthDatabase, RefreshSessionDb, UserDbCreate, UserDbResult } from './authDatabase';
+import type {
+  AuthDatabase,
+  RefreshSessionDb,
+  SecurityEventDb,
+  ThrottleDb,
+  UserDbCreate,
+  UserDbResult
+} from './authDatabase';
 
 const toDate = (value: unknown) => (value == null ? null : new Date(value as string));
 
@@ -18,6 +25,18 @@ const mapSession = (row: Record<string, unknown>): RefreshSessionDb => ({
   expires_at: new Date(row['expires_at'] as string),
   consumed_at: toDate(row['consumed_at']),
   revoked_at: toDate(row['revoked_at'])
+});
+
+const mapThrottle = (row: Record<string, unknown>): ThrottleDb => ({
+  ...(row as ThrottleDb),
+  window_started_at: new Date(row['window_started_at'] as string),
+  last_attempt_at: toDate(row['last_attempt_at']),
+  locked_until: toDate(row['locked_until'])
+});
+
+const mapEvent = (row: Record<string, unknown>): SecurityEventDb => ({
+  ...(row as SecurityEventDb),
+  occurred_at: new Date(row['occurred_at'] as string)
 });
 
 export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDatabase {
@@ -103,5 +122,69 @@ export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDataba
       'UPDATE auth_refresh_session SET revoked_at = ? WHERE family_id = ? AND revoked_at IS NULL',
       [at.toISOString(), familyId]
     );
+  }
+
+  async lockThrottle(key: string, now: Date) {
+    // The transaction holds the write lock, so the upsert only has to return the row
+    return this.get(
+      `INSERT INTO auth_throttle (key, failures, lockouts, window_started_at)
+       VALUES (?, 0, 0, ?)
+       ON CONFLICT (key) DO UPDATE SET key = excluded.key
+       RETURNING *`,
+      [key, now.toISOString()],
+      mapThrottle
+    )!;
+  }
+
+  async saveThrottle(throttle: ThrottleDb) {
+    this.run(
+      `UPDATE auth_throttle SET failures = ?, lockouts = ?, window_started_at = ?,
+         last_attempt_at = ?, locked_until = ?
+       WHERE key = ?`,
+      [
+        throttle.failures,
+        throttle.lockouts,
+        throttle.window_started_at.toISOString(),
+        throttle.last_attempt_at?.toISOString() ?? null,
+        throttle.locked_until?.toISOString() ?? null,
+        throttle.key
+      ]
+    );
+  }
+
+  async deleteThrottle(key: string) {
+    this.run('DELETE FROM auth_throttle WHERE key = ?', [key]);
+  }
+
+  async deleteStaleThrottles(before: Date) {
+    this.run(
+      `DELETE FROM auth_throttle
+       WHERE COALESCE(last_attempt_at, window_started_at) < ?
+         AND (locked_until IS NULL OR locked_until < ?)`,
+      [before.toISOString(), before.toISOString()]
+    );
+  }
+
+  async createSecurityEvent(event: SecurityEventDb) {
+    this.run(
+      `INSERT INTO auth_security_event (id, occurred_at, type, username, user_id, client_ip)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        event.id,
+        event.occurred_at.toISOString(),
+        event.type,
+        event.username,
+        event.user_id,
+        event.client_ip
+      ]
+    );
+  }
+
+  async listSecurityEvents() {
+    return this.all('SELECT * FROM auth_security_event ORDER BY occurred_at, id', [], mapEvent);
+  }
+
+  async deleteSecurityEventsBefore(before: Date) {
+    this.run('DELETE FROM auth_security_event WHERE occurred_at < ?', [before.toISOString()]);
   }
 }

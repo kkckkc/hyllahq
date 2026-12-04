@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { RefreshSessionDb, UserDbCreate } from '../../domain/auth/db/authDatabase';
+import { purgeExpiredLoginData, reserveAttempt } from '../../domain/auth/loginProtection';
 import type { DatabaseAdapter } from '../database';
 import { databases } from './databases';
 
@@ -95,6 +96,46 @@ for (const { driver, create, skip } of databases) {
       await db.auth.revokeRefreshSessionFamily('family', now);
 
       expect(await db.auth.consumeRefreshSession(input.id, now, 'next')).toBe(false);
+    });
+
+    it('saves and deletes throttle counters', async () => {
+      const empty = await db.auth.lockThrottle('key', now);
+      expect(empty).toMatchObject({ failures: 0, lockouts: 0, locked_until: null });
+
+      const saved = { ...empty, failures: 2, last_attempt_at: now, locked_until: now };
+      await db.auth.saveThrottle(saved);
+      expect(await db.auth.lockThrottle('key', new Date())).toEqual(saved);
+
+      await db.auth.deleteThrottle('key');
+      expect((await db.auth.lockThrottle('key', now)).failures).toBe(0);
+    });
+
+    it('limits concurrent attempts', async () => {
+      const results = await Promise.all(
+        Array.from({ length: 12 }, () => reserveAttempt(db, 'account', 'ip', now))
+      );
+
+      expect(results.filter(result => result.status === 'reserved')).toHaveLength(5);
+    });
+
+    it('purges expired events and counters', async () => {
+      const event = {
+        type: 'login_failed' as const,
+        username: 'jane',
+        user_id: null,
+        client_ip: null
+      };
+      const old = new Date(now.getTime() - 91 * 86_400_000);
+      await db.auth.createSecurityEvent({ ...event, id: 'old', occurred_at: old });
+      await db.auth.createSecurityEvent({ ...event, id: 'new', occurred_at: now });
+      await db.auth.saveThrottle({ ...(await db.auth.lockThrottle('stale', old)), failures: 3 });
+
+      await purgeExpiredLoginData(db, 90, now);
+
+      expect(await db.auth.listSecurityEvents()).toEqual([
+        { ...event, id: 'new', occurred_at: now }
+      ]);
+      expect((await db.auth.lockThrottle('stale', now)).failures).toBe(0);
     });
 
     it('rolls back a failed transaction', async () => {
