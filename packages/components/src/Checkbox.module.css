@@ -1,0 +1,15 @@
+@layer components {
+  .checkbox {
+    composes: toggleable from "./shared.module.css";
+    border-radius: calc(var(--radius) * 0.5);
+    corner-shape: var(--corner-shape);
+  }
+
+  .indicator {
+    display: flex;
+  }
+
+  .label {
+    composes: choiceLabel from "./shared.module.css";
+  }
+}

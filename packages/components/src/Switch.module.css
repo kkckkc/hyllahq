@@ -1,0 +1,64 @@
+@layer components {
+  .switch {
+    display: inline-flex;
+    flex: none;
+    box-sizing: border-box;
+    width: calc(var(--switch-thumb) * 2 + 4px);
+    margin: 0;
+    padding: 2px;
+    border: 0;
+    border-radius: 999px;
+    background-color: color-mix(in oklab, var(--color-foreground) 22%, transparent);
+    cursor: pointer;
+    transition: background-color var(--duration) ease-out;
+
+    &[data-checked] {
+      background-color: var(--color-primary-bg);
+    }
+
+    &:hover:not([data-disabled]) {
+      filter: brightness(0.94);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-focus-ring);
+      outline-offset: 2px;
+    }
+
+    &[data-disabled] {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    &[data-size="sm"] {
+      --switch-thumb: calc(var(--spacing) * 4);
+    }
+
+    &[data-size="md"] {
+      --switch-thumb: calc(var(--spacing) * 5);
+    }
+
+    &[data-size="lg"] {
+      --switch-thumb: calc(var(--spacing) * 6);
+    }
+  }
+
+  .thumb {
+    display: block;
+    width: var(--switch-thumb);
+    height: var(--switch-thumb);
+    border-radius: 50%;
+    background-color: var(--color-background);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+    transition: translate var(--duration) ease-out;
+
+    &[data-checked] {
+      translate: 100% 0;
+    }
+  }
+
+  .label {
+    composes: choiceLabel from "./shared.module.css";
+    justify-content: space-between;
+  }
+}

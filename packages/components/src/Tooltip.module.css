@@ -1,0 +1,19 @@
+@layer components {
+  .positioner {
+    composes: positioner from "./shared.module.css";
+  }
+
+  .popup {
+    composes: surface from "./shared.module.css";
+    padding: calc(var(--spacing) * 1) calc(var(--spacing) * 2);
+    max-width: 16rem;
+    border-radius: calc(var(--radius) * 0.75);
+    font-size: calc(var(--font-size) - 0.125rem);
+
+    &[data-variant="inverted"] {
+      background-color: var(--color-foreground);
+      color: var(--color-background);
+      border-color: transparent;
+    }
+  }
+}

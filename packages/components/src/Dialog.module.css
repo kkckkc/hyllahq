@@ -1,0 +1,45 @@
+@layer components {
+  .backdrop {
+    composes: backdrop from "./shared.module.css";
+  }
+
+  .viewport {
+    composes: viewport from "./shared.module.css";
+  }
+
+  .dialog {
+    composes: surface from "./shared.module.css";
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--spacing) * 3);
+    width: min(var(--dialog-width), 100%);
+    border-radius: calc(var(--radius) * 1.6);
+
+    &[data-size="sm"] {
+      --dialog-width: 20rem;
+      padding: calc(var(--spacing) * 4);
+    }
+
+    &[data-size="md"] {
+      --dialog-width: 26rem;
+      padding: calc(var(--spacing) * 6);
+    }
+
+    &[data-size="lg"] {
+      --dialog-width: 34rem;
+      padding: calc(var(--spacing) * 8);
+    }
+  }
+
+  .title {
+    composes: title from "./shared.module.css";
+  }
+
+  .description {
+    composes: description from "./shared.module.css";
+  }
+
+  .actions {
+    composes: actions from "./shared.module.css";
+  }
+}

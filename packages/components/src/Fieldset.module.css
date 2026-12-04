@@ -1,0 +1,29 @@
+@layer components {
+  .fieldset {
+    composes: text from "./shared.module.css";
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--spacing) * 3);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    &[data-disabled] {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    &[data-variant="boxed"] {
+      padding: calc(var(--spacing) * 4);
+      border: var(--border-width) solid var(--color-border);
+      border-radius: var(--radius);
+      corner-shape: var(--corner-shape);
+    }
+  }
+
+  .legend {
+    font-weight: 600;
+    margin-bottom: calc(var(--spacing) * 1);
+  }
+}

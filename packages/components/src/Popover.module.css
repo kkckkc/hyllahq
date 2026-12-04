@@ -1,0 +1,36 @@
+@layer components {
+  .positioner {
+    composes: positioner from "./shared.module.css";
+  }
+
+  .popup {
+    composes: surface from "./shared.module.css";
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--spacing) * 2);
+    max-width: var(--available-width, 100%);
+
+    &[data-size="sm"] {
+      width: 14rem;
+      padding: calc(var(--spacing) * 3);
+    }
+
+    &[data-size="md"] {
+      width: 18rem;
+      padding: calc(var(--spacing) * 4);
+    }
+
+    &[data-size="lg"] {
+      width: 24rem;
+      padding: calc(var(--spacing) * 5);
+    }
+  }
+
+  .title {
+    composes: title from "./shared.module.css";
+  }
+
+  .description {
+    composes: description from "./shared.module.css";
+  }
+}

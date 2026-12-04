@@ -94,17 +94,18 @@ describe('job server', () => {
   });
 
   it('aborts a job whose lease was lost, without recording it', async () => {
-    let time = Date.now();
+    // Relative to the real clock, which is what the job was enqueued by
+    let skewMs = 0;
     let aborted = false;
     const { server, run } = await setup(
       context => {
         context.signal.addEventListener('abort', () => {
           aborted = true;
         });
-        time += 120_000;
+        skewMs = 120_000;
         return untilAborted(context);
       },
-      { now: () => new Date(time) }
+      { now: () => new Date(Date.now() + skewMs) }
     );
 
     await server.poll();

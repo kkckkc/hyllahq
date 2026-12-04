@@ -1,0 +1,57 @@
+import { Select as BaseSelect } from '@base-ui/react/select';
+import type { ComponentProps, ReactNode } from 'react';
+import { cx, type Size, type StyledProps } from './cx';
+import { CheckIcon, ChevronDownIcon } from './icons';
+import styles from './Select.module.css';
+
+export const Select = BaseSelect.Root;
+export const SelectGroup = BaseSelect.Group;
+
+export const SelectTrigger = ({
+  size = 'md',
+  placeholder,
+  className,
+  ...props
+}: StyledProps<ComponentProps<typeof BaseSelect.Trigger>> & {
+  size?: Size;
+  placeholder?: ReactNode;
+}) => (
+  <BaseSelect.Trigger {...props} className={cx(styles.trigger, className)} data-size={size}>
+    <BaseSelect.Value className={styles.value} placeholder={placeholder} />
+    <BaseSelect.Icon className={styles.icon}>
+      <ChevronDownIcon />
+    </BaseSelect.Icon>
+  </BaseSelect.Trigger>
+);
+
+export const SelectContent = ({ children }: { children: ReactNode }) => (
+  <BaseSelect.Portal>
+    <BaseSelect.Positioner
+      className={styles.positioner}
+      sideOffset={4}
+      alignItemWithTrigger={false}
+    >
+      <BaseSelect.Popup className={styles.popup}>{children}</BaseSelect.Popup>
+    </BaseSelect.Positioner>
+  </BaseSelect.Portal>
+);
+
+export const SelectItem = ({
+  className,
+  children,
+  ...props
+}: StyledProps<ComponentProps<typeof BaseSelect.Item>>) => (
+  <BaseSelect.Item {...props} className={cx(styles.item, className)}>
+    <BaseSelect.ItemText>{children}</BaseSelect.ItemText>
+    <BaseSelect.ItemIndicator className={styles.indicator}>
+      <CheckIcon />
+    </BaseSelect.ItemIndicator>
+  </BaseSelect.Item>
+);
+
+export const SelectGroupLabel = ({
+  className,
+  ...props
+}: StyledProps<ComponentProps<typeof BaseSelect.GroupLabel>>) => (
+  <BaseSelect.GroupLabel {...props} className={cx(styles.groupLabel, className)} />
+);

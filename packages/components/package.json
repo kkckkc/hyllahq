@@ -1,0 +1,35 @@
+{
+  "name": "@hyllahq/components",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    "./tokens.css": "./src/tokens.css",
+    "./theme/theme": "./src/theme/theme.ts",
+    "./theme/ThemeSubmenu": "./src/theme/ThemeSubmenu.tsx",
+    "./*": "./src/*.tsx"
+  },
+  "scripts": {
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.9.0"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "^11.0.2",
+    "@storybook/addon-themes": "^11.0.2",
+    "@storybook/react-vite": "^11.0.2",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.2",
+    "@vitejs/plugin-react": "^6.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "storybook": "^11.0.2",
+    "vite": "^8.3.8"
+  }
+}

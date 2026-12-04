@@ -17,5 +17,10 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedIndexedAccess": true
   },
-  "include": ["packages/*/src", "packages/web/vite.config.ts", "vitest.config.ts"]
+  "include": [
+    "packages/*/src",
+    "packages/components/.storybook",
+    "packages/web/vite.config.ts",
+    "vitest.config.ts"
+  ]
 }

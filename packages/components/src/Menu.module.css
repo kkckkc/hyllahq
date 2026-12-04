@@ -1,0 +1,48 @@
+@layer components {
+  .positioner {
+    composes: positioner from "./shared.module.css";
+  }
+
+  .popup {
+    composes: surface from "./shared.module.css";
+    padding: calc(var(--spacing) * 1);
+    outline: 0;
+    max-height: var(--available-height, none);
+    overflow: auto;
+
+    &[data-size="sm"] {
+      min-width: 9rem;
+      font-size: calc(var(--font-size) - 0.0625rem);
+    }
+
+    &[data-size="md"] {
+      min-width: 12rem;
+    }
+
+    &[data-size="lg"] {
+      min-width: 15rem;
+      font-size: calc(var(--font-size) + 0.125rem);
+    }
+  }
+
+  .item {
+    composes: item from "./shared.module.css";
+  }
+
+  .indicator {
+    display: inline-flex;
+    width: 1em;
+    margin-inline-start: auto;
+    order: 1;
+  }
+
+  .groupLabel {
+    composes: groupLabel from "./shared.module.css";
+  }
+
+  .separator {
+    height: var(--border-width);
+    margin: calc(var(--spacing) * 1) 0;
+    background-color: var(--color-border);
+  }
+}
