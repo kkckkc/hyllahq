@@ -25,6 +25,30 @@ export type RefreshSessionDb = {
   revoked_at: Date | null;
 };
 
+export type ThrottleDb = {
+  key: string;
+  failures: number;
+  lockouts: number;
+  window_started_at: Date;
+  last_attempt_at: Date | null;
+  locked_until: Date | null;
+};
+
+export type SecurityEventType =
+  | 'login_succeeded'
+  | 'login_failed'
+  | 'login_locked'
+  | 'refresh_token_reused';
+
+export type SecurityEventDb = {
+  id: string;
+  occurred_at: Date;
+  type: SecurityEventType;
+  username: string;
+  user_id: string | null;
+  client_ip: string | null;
+};
+
 export type AuthDatabase = {
   countUsers(): Promise<number>;
   createUser(user: UserDbCreate): Promise<UserDbResult>;
@@ -40,4 +64,19 @@ export type AuthDatabase = {
   /** Marks a session used. Returns false if it was already used or revoked. */
   consumeRefreshSession(id: string, at: Date, replacedBy: string): Promise<boolean>;
   revokeRefreshSessionFamily(familyId: string, at: Date): Promise<void>;
+
+  /**
+   * Returns the counter for a key, creating an empty one if missing. Within a transaction it
+   * stays locked until commit.
+   */
+  lockThrottle(key: string, now: Date): Promise<ThrottleDb>;
+  saveThrottle(throttle: ThrottleDb): Promise<void>;
+  deleteThrottle(key: string): Promise<void>;
+  /** Deletes counters with no attempt or lock since the given time. */
+  deleteStaleThrottles(before: Date): Promise<void>;
+
+  createSecurityEvent(event: SecurityEventDb): Promise<void>;
+  /** Oldest first. */
+  listSecurityEvents(): Promise<SecurityEventDb[]>;
+  deleteSecurityEventsBefore(before: Date): Promise<void>;
 };

@@ -102,6 +102,68 @@ describe('auth API', () => {
     expect(refreshCookie).toContain('HttpOnly');
   });
 
+  const loginFrom = (ip: string, body = credentials, headers: Record<string, string> = {}) => {
+    const request = new Request('http://localhost/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(body)
+    });
+    return app.request(Object.assign(request, { ip }));
+  };
+  const wrong = { ...credentials, password: 'wrong' };
+
+  const failFiveTimes = async (body = wrong) => {
+    for (let i = 0; i < 5; i++) expect((await loginFrom('1.1.1.1', body)).status).toBe(401);
+  };
+
+  it('locks an account for the guessing address only', async () => {
+    await failFiveTimes();
+
+    const blocked = await loginFrom('1.1.1.1');
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get('retry-after')).toBe('60');
+    expect(blocked.headers.getSetCookie()).toEqual([]);
+    expect((await loginFrom('2.2.2.2')).status).toBe(200);
+  });
+
+  it('treats unknown users like known ones', async () => {
+    const unknown = { username: 'nobody', password: 'wrong' };
+    await failFiveTimes(unknown);
+
+    expect((await loginFrom('1.1.1.1', unknown)).status).toBe(429);
+  });
+
+  it('limits parallel guesses', async () => {
+    const responses = await Promise.all(
+      Array.from({ length: 12 }, () => loginFrom('1.1.1.1', wrong))
+    );
+
+    expect(responses.filter(response => response.status === 401)).toHaveLength(5);
+    expect(responses.filter(response => response.status === 429)).toHaveLength(7);
+  });
+
+  it('does not let a client choose its address', async () => {
+    for (let i = 0; i < 5; i++) {
+      await loginFrom('1.1.1.1', wrong, { 'x-forwarded-for': `3.3.3.${i}` });
+    }
+
+    expect((await loginFrom('1.1.1.1', wrong)).status).toBe(429);
+  });
+
+  it('records security events', async () => {
+    await failFiveTimes();
+    await loginFrom('1.1.1.1');
+    await loginFrom('2.2.2.2');
+
+    const events = await db.auth.listSecurityEvents();
+    expect(events.map(event => event.type).sort()).toEqual([
+      ...Array(5).fill('login_failed'),
+      'login_locked',
+      'login_succeeded'
+    ]);
+    expect(events.every(event => event.user_id && event.client_ip)).toBe(true);
+  });
+
   it('creates an admin only when there are no users', async () => {
     const input = { username: 'second', password: 'another password' };
     expect(await createAdminUser(db, argon2PasswordHasher, input)).toBeNull();

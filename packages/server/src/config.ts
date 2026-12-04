@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseProxyList } from './utils/clientIp';
 
 const durationSchema = z
   .string()
@@ -7,6 +8,19 @@ const durationSchema = z
     const seconds = { s: 1, m: 60, h: 3600, d: 86400 }[value.slice(-1) as 's' | 'm' | 'h' | 'd'];
     return Number(value.slice(0, -1)) * seconds;
   });
+
+const proxyListSchema = z.string().transform((value, context) => {
+  const entries = value
+    .split(',')
+    .map(entry => entry.trim())
+    .filter(Boolean);
+  try {
+    parseProxyList(entries);
+  } catch (error) {
+    context.addIssue({ code: 'custom', message: (error as Error).message });
+  }
+  return entries;
+});
 
 const dbEnvSchema = z.discriminatedUnion('DB_DRIVER', [
   z.object({
@@ -27,7 +41,9 @@ const serverEnvSchema = z.object({
     .string({ error: 'JWT_SECRET is required' })
     .min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_ACCESS_TOKEN_EXPIRY: durationSchema.prefault('1h'),
-  JWT_REFRESH_TOKEN_EXPIRY: durationSchema.prefault('7d')
+  JWT_REFRESH_TOKEN_EXPIRY: durationSchema.prefault('7d'),
+  TRUSTED_PROXIES: proxyListSchema.prefault(''),
+  SECURITY_EVENT_RETENTION_DAYS: z.coerce.number().int().positive().default(90)
 });
 
 type Env = Record<string, string | undefined>;
@@ -40,6 +56,8 @@ export type ServerConfig = {
   port: number;
   isProduction: boolean;
   authMode: 'local';
+  trustedProxies: string[];
+  securityEventRetentionDays: number;
   jwt: { secret: string; accessExpirySeconds: number; refreshExpirySeconds: number };
 };
 
@@ -69,6 +87,8 @@ export const loadServerConfig = (env: Env): ServerConfig => {
     port: values.PORT,
     isProduction: values.NODE_ENV === 'production',
     authMode: values.AUTH_MODE,
+    trustedProxies: values.TRUSTED_PROXIES,
+    securityEventRetentionDays: values.SECURITY_EVENT_RETENTION_DAYS,
     jwt: {
       secret: values.JWT_SECRET,
       accessExpirySeconds: values.JWT_ACCESS_TOKEN_EXPIRY,

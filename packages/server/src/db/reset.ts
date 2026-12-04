@@ -13,7 +13,10 @@ export const resetDatabase = async (config: DbConfig) => {
 
   const sql = postgres(config.url, { onnotice: () => {} });
   try {
-    await sql`DROP TABLE IF EXISTS auth_refresh_session, app_user, schema_migrations`;
+    await sql`
+      DROP TABLE IF EXISTS
+        auth_throttle, auth_security_event, auth_refresh_session, app_user, schema_migrations
+    `;
   } finally {
     await sql.end();
   }

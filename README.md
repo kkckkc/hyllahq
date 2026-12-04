@@ -42,6 +42,23 @@ edit an applied migration.
 implement `AuthProvider` and are registered in `packages/server/src/auth/authProviderRegistry.ts`.
 Sessions are JWTs in httpOnly cookies, with single-use refresh tokens.
 
+### Login protection
+
+| Failed logins counted by | Limit | Effect |
+|---|---|---|
+| account and client IP | 5 | locked 1 minute, doubling each time up to 1 hour |
+| client IP | 20 in 15 minutes | blocked 15 minutes |
+| account | 50 in 15 minutes | blocked 1 minute |
+
+Blocked logins get status 429 with `Retry-After`. Counters start over after 24 hours without
+attempts. IPv6 clients are counted per /64.
+
+Behind a reverse proxy, list it in `TRUSTED_PROXIES` (IPs or CIDR ranges). Otherwise every user
+appears to have the proxy's address and shares its limits.
+
+Logins, failures, locks and refresh token reuse are stored in `auth_security_event` and deleted
+after `SECURITY_EVENT_RETENTION_DAYS` (default 90).
+
 ## Development
 
 ```bash

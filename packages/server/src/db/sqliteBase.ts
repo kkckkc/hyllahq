@@ -38,6 +38,14 @@ export class SqliteDatabaseBase {
     }
   }
 
+  protected all<T>(sql: string, params: unknown[], map: (row: Record<string, unknown>) => T): T[] {
+    try {
+      return (this.db.prepare(sql).all(...params) as Record<string, unknown>[]).map(map);
+    } catch (error) {
+      return normalizeSqliteError(error);
+    }
+  }
+
   protected run(sql: string, params: unknown[] = []) {
     try {
       return this.db.prepare(sql).run(...params);

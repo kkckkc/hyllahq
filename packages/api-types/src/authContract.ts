@@ -31,7 +31,12 @@ export const authPublicContract = {
     config: oc.route({ method: 'GET', path: '/auth/config' }).output(authConfigSchema),
     login: oc
       .route({ method: 'POST', path: '/auth/login' })
-      .input(z.object({ username: z.string().min(1), password: z.string().min(1) }))
+      .input(
+        z.object({
+          username: z.string().min(1).max(254),
+          password: z.string().min(1).max(1024)
+        })
+      )
       .output(tokenPairSchema),
     refresh: oc
       .route({ method: 'POST', path: '/auth/refresh' })

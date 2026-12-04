@@ -5,11 +5,17 @@ import { implement, ORPCError } from '@orpc/server';
 import { getCookie, type H3Event } from 'h3';
 import type { AppDependencies } from '../../app';
 import type { AuthenticatedEvent } from '../../middleware/auth';
+import { createClientIpResolver, ipThrottleKey } from '../../utils/clientIp';
 import { clearAuthCookies, REFRESH_TOKEN_COOKIE, setAuthCookies } from '../../utils/cookies';
 import { createOrpcHandler } from '../../utils/orpcHandler';
+import { releaseAttempt, reserveAttempt } from './loginProtection';
 import { issueTokenPair, revokeRefreshToken, rotateRefreshToken } from './refreshSessions';
+import { recordSecurityEvent } from './securityEvents';
 
-type PublicContext = AppDependencies & { event: H3Event };
+type PublicContext = AppDependencies & {
+  event: H3Event;
+  resolveClientIp: ReturnType<typeof createClientIpResolver>;
+};
 
 const publicRouter = implement(publicContract).$context<PublicContext>();
 
@@ -22,6 +28,9 @@ const writeCookies = ({ event, config, tokenService }: PublicContext, tokens: To
   );
 };
 
+const clientIpOf = ({ event, resolveClientIp }: PublicContext) =>
+  resolveClientIp(event.req.ip, event.req.headers.get('x-forwarded-for'));
+
 const invalidRefreshToken = () =>
   new ORPCError('UNAUTHORIZED', { message: 'Invalid or expired refresh token' });
 
@@ -31,7 +40,33 @@ const publicAuthRouter = publicRouter.router({
     config: publicRouter.auth.config.handler(({ context }) => context.authProvider.describe()),
 
     login: publicRouter.auth.login.handler(async ({ input, context }) => {
-      const result = await context.authProvider.authenticate(input);
+      const { db, authProvider } = context;
+      const clientIp = clientIpOf(context);
+      const account = await authProvider.accountKey(input.username);
+
+      const attempt = await reserveAttempt(db, account.key, ipThrottleKey(clientIp));
+      if (attempt.status === 'blocked') {
+        // Error responses only get the headers set here
+        context.event.res.errHeaders.set('Retry-After', String(attempt.retryAfterSeconds));
+        throw new ORPCError('TOO_MANY_REQUESTS', {
+          message: 'Too many failed login attempts. Try again later.'
+        });
+      }
+
+      const result = await authProvider.authenticate(input);
+      const securityEvent = {
+        username: input.username,
+        user_id: account.userId,
+        client_ip: clientIp
+      };
+
+      if (result.status !== 'invalid') await releaseAttempt(db, attempt.reservation);
+      if (result.status !== 'ok') {
+        await recordSecurityEvent(db, { ...securityEvent, type: 'login_failed' });
+        if (result.status === 'invalid' && attempt.reservation.some(counter => counter.locked)) {
+          await recordSecurityEvent(db, { ...securityEvent, type: 'login_locked' });
+        }
+      }
       if (result.status === 'invalid') {
         throw new ORPCError('UNAUTHORIZED', { message: 'Invalid username or password' });
       }
@@ -41,6 +76,7 @@ const publicAuthRouter = publicRouter.router({
 
       await context.db.auth.updateUserLastLogin(result.user.id, new Date());
       const tokens = await issueTokenPair(context.db, context.tokenService, result.user.id);
+      await recordSecurityEvent(db, { ...securityEvent, type: 'login_succeeded' });
       writeCookies(context, tokens);
       return tokens;
     }),
@@ -54,6 +90,14 @@ const publicAuthRouter = publicRouter.router({
       if (!user?.is_active) throw invalidRefreshToken();
 
       const rotation = await rotateRefreshToken(context.db, context.tokenService, token, user.id);
+      if (rotation.status === 'reused') {
+        await recordSecurityEvent(context.db, {
+          type: 'refresh_token_reused',
+          username: user.username,
+          user_id: user.id,
+          client_ip: clientIpOf(context)
+        });
+      }
       if (rotation.status !== 'rotated') throw invalidRefreshToken();
 
       writeCookies(context, rotation.tokens);
@@ -89,8 +133,10 @@ const protectedAuthRouter = protectedRouter.router({
   }
 });
 
-export const createPublicHandler = (deps: AppDependencies) =>
-  createOrpcHandler(publicAuthRouter, event => ({ ...deps, event }));
+export const createPublicHandler = (deps: AppDependencies) => {
+  const resolveClientIp = createClientIpResolver(deps.config.trustedProxies);
+  return createOrpcHandler(publicAuthRouter, event => ({ ...deps, event, resolveClientIp }));
+};
 
 export const createProtectedAuthHandler = () =>
   createOrpcHandler(protectedAuthRouter, event => ({ event: event as AuthenticatedEvent }));
