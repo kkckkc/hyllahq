@@ -1,0 +1,14 @@
+.button {
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  color: var(--color-accent-text);
+  background: var(--color-accent);
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

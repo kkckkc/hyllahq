@@ -1,0 +1,73 @@
+import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
+import type { AuthDatabase, RefreshSessionDb, UserDbCreate, UserDbResult } from './authDatabase';
+
+export class PostgresAuthDatabase extends PostgresDatabaseBase implements AuthDatabase {
+  async countUsers() {
+    const rows = await this.sql<{ count: number }[]>`
+      SELECT COUNT(*)::int AS count FROM app_user
+    `.catch(normalizePostgresError);
+    return rows[0]!.count;
+  }
+
+  async createUser(user: UserDbCreate) {
+    const rows = await this.sql<UserDbResult[]>`
+      INSERT INTO app_user ${this.sql(user)} RETURNING *
+    `.catch(normalizePostgresError);
+    return rows[0]!;
+  }
+
+  async getUser(id: string) {
+    const rows = await this.sql<UserDbResult[]>`
+      SELECT * FROM app_user WHERE id = ${id}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async getUserByUsername(username: string) {
+    const rows = await this.sql<UserDbResult[]>`
+      SELECT * FROM app_user WHERE lower(username) = lower(${username})
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async getUserByEmail(email: string) {
+    const rows = await this.sql<UserDbResult[]>`
+      SELECT * FROM app_user WHERE lower(email) = lower(${email})
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async updateUserLastLogin(id: string, at: Date) {
+    await this.sql`
+      UPDATE app_user SET last_login_at = ${at} WHERE id = ${id}
+    `.catch(normalizePostgresError);
+  }
+
+  async createRefreshSession(session: RefreshSessionDb) {
+    await this.sql`
+      INSERT INTO auth_refresh_session ${this.sql(session)}
+    `.catch(normalizePostgresError);
+  }
+
+  async getRefreshSessionByTokenHash(tokenHash: string) {
+    const rows = await this.sql<RefreshSessionDb[]>`
+      SELECT * FROM auth_refresh_session WHERE token_hash = ${tokenHash}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async consumeRefreshSession(id: string, at: Date, replacedBy: string) {
+    const result = await this.sql`
+      UPDATE auth_refresh_session SET consumed_at = ${at}, replaced_by = ${replacedBy}
+      WHERE id = ${id} AND consumed_at IS NULL AND revoked_at IS NULL
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
+  async revokeRefreshSessionFamily(familyId: string, at: Date) {
+    await this.sql`
+      UPDATE auth_refresh_session SET revoked_at = ${at}
+      WHERE family_id = ${familyId} AND revoked_at IS NULL
+    `.catch(normalizePostgresError);
+  }
+}

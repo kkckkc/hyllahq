@@ -1,0 +1,36 @@
+import { H3, HTTPError } from 'h3';
+import type { AuthProvider } from './auth/authProvider';
+import type { TokenService } from './auth/tokenService';
+import type { ServerConfig } from './config';
+import type { DatabaseAdapter } from './db/database';
+import { createProtectedAuthHandler, createPublicHandler } from './domain/auth/authOrpc';
+import { createAuthMiddleware } from './middleware/auth';
+import { securityHeaders } from './middleware/securityHeaders';
+import { createLogger } from './utils/logger';
+
+const logger = createLogger('http');
+
+export type AppDependencies = {
+  db: DatabaseAdapter;
+  config: ServerConfig;
+  authProvider: AuthProvider;
+  tokenService: TokenService;
+};
+
+export const createApp = (deps: AppDependencies) => {
+  const app = new H3({
+    onError: error => {
+      if (!HTTPError.isError(error) || (error.status ?? 500) >= 500) {
+        logger.error(error.message, error.cause ?? error);
+      }
+    }
+  });
+
+  // The web app is served same-origin (Vite proxies /api in development), so no CORS headers
+  app.use(securityHeaders);
+  app.use(createPublicHandler(deps));
+  app.use(createAuthMiddleware(deps.db.auth, deps.tokenService));
+  app.use(createProtectedAuthHandler());
+
+  return app;
+};

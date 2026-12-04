@@ -1,0 +1,20 @@
+import { rm } from 'node:fs/promises';
+import postgres from 'postgres';
+import type { DbConfig } from '../config';
+
+/** Deletes all data. Only this application's tables are dropped on PostgreSQL. */
+export const resetDatabase = async (config: DbConfig) => {
+  if (config.driver === 'sqlite') {
+    for (const suffix of ['', '-wal', '-shm']) {
+      await rm(`${config.path}${suffix}`, { force: true });
+    }
+    return;
+  }
+
+  const sql = postgres(config.url, { onnotice: () => {} });
+  try {
+    await sql`DROP TABLE IF EXISTS auth_refresh_session, app_user, schema_migrations`;
+  } finally {
+    await sql.end();
+  }
+};

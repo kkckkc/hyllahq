@@ -1,0 +1,43 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.5.15/schema.json",
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "trailingCommas": "none",
+      "arrowParentheses": "asNeeded"
+    }
+  },
+  "css": {
+    "parser": { "cssModules": true }
+  },
+  "files": {
+    "includes": ["**", "!**/dist", "!**/coverage", "!**/data", "!.*"]
+  },
+  "linter": {
+    "enabled": true,
+    "domains": { "project": "recommended", "react": "recommended", "test": "recommended" },
+    "rules": {
+      "preset": "recommended",
+      "style": { "noNonNullAssertion": "off" },
+      "complexity": { "useLiteralKeys": "off" },
+      "suspicious": {
+        "noImportCycles": { "level": "error", "options": { "ignoreTypes": true } }
+      },
+      "correctness": { "noUndeclaredDependencies": "error" },
+      "performance": { "noBarrelFile": "error" }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.test.ts", "**/vite.config.ts", "**/vitest.config.ts"],
+      "linter": { "rules": { "correctness": { "noUndeclaredDependencies": "off" } } }
+    }
+  ],
+  "assist": { "enabled": false }
+}

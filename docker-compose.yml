@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: hyllahq
+      POSTGRES_PASSWORD: hyllahq
+      POSTGRES_DB: hyllahq
+    ports:
+      # 5433 avoids clashing with a locally installed PostgreSQL
+      - '5433:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+volumes:
+  postgres-data:

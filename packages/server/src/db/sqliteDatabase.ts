@@ -1,0 +1,74 @@
+import Database from 'better-sqlite3';
+import { SqliteAuthDatabase } from '../domain/auth/db/sqliteAuth';
+import type { DatabaseAdapter } from './database';
+import { runSqliteMigrations } from './migrate';
+
+export const createSqliteDatabase = (path: string): DatabaseAdapter => {
+  const db = new Database(path);
+  db.pragma('journal_mode = WAL');
+  db.pragma('foreign_keys = ON');
+  db.pragma('busy_timeout = 5000');
+  runSqliteMigrations(db);
+
+  const auth = new SqliteAuthDatabase(db);
+
+  // There is a single connection, so transactions are queued rather than interleaved. Statements
+  // issued outside a transaction while one is open still become part of it.
+  let transactionTail: Promise<void> = Promise.resolve();
+  let savepointCounter = 0;
+
+  const inTransaction: DatabaseAdapter = {
+    auth,
+    core: {
+      driver: 'sqlite',
+      close: async () => {
+        throw new Error('Cannot close a transaction-bound database adapter');
+      },
+      transaction: async callback => callback(inTransaction),
+      savepoint: async callback => {
+        const name = `savepoint_${savepointCounter++}`;
+        db.exec(`SAVEPOINT ${name}`);
+        try {
+          return await callback(inTransaction);
+        } catch (error) {
+          db.exec(`ROLLBACK TO SAVEPOINT ${name}`);
+          throw error;
+        } finally {
+          db.exec(`RELEASE SAVEPOINT ${name}`);
+        }
+      }
+    }
+  };
+
+  return {
+    auth,
+    core: {
+      driver: 'sqlite',
+      close: async () => {
+        db.close();
+      },
+      savepoint: async () => {
+        throw new Error('Savepoints require a transaction-bound database adapter');
+      },
+      transaction: async callback => {
+        const previous = transactionTail;
+        const { promise, resolve: release } = Promise.withResolvers<void>();
+        transactionTail = promise;
+        await previous;
+        try {
+          db.exec('BEGIN IMMEDIATE');
+          try {
+            const result = await callback(inTransaction);
+            db.exec('COMMIT');
+            return result;
+          } catch (error) {
+            db.exec('ROLLBACK');
+            throw error;
+          }
+        } finally {
+          release();
+        }
+      }
+    }
+  };
+};
