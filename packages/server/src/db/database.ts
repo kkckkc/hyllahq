@@ -1,4 +1,5 @@
 import type { AuthDatabase } from '../domain/auth/db/authDatabase';
+import type { JobsDatabase } from '../domain/jobs/db/jobsDatabase';
 
 export type CoreDatabase = {
   driver: 'postgres' | 'sqlite';
@@ -12,4 +13,5 @@ export type CoreDatabase = {
 export type DatabaseAdapter = {
   core: CoreDatabase;
   auth: AuthDatabase;
+  jobs: JobsDatabase;
 };
