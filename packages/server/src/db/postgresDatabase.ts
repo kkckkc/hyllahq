@@ -1,10 +1,12 @@
 import postgres from 'postgres';
 import { PostgresAuthDatabase } from '../domain/auth/db/postgresAuth';
+import { PostgresJobsDatabase } from '../domain/jobs/db/postgresJobs';
 import type { DatabaseAdapter } from './database';
 import { runPostgresMigrations } from './migrate';
 
 const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   auth: new PostgresAuthDatabase(sql),
+  jobs: new PostgresJobsDatabase(sql),
   core: {
     driver: 'postgres',
     close: async () => {
@@ -37,6 +39,7 @@ export const createPostgresDatabase = async (
 
   return {
     auth: new PostgresAuthDatabase(sql),
+    jobs: new PostgresJobsDatabase(sql),
     core: {
       driver: 'postgres',
       close: () => sql.end(),

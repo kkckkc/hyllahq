@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
   "scripts": {
     "dev": "node --watch --env-file-if-exists=.env --import tsx src/main.ts",
     "start": "node --env-file-if-exists=.env --import tsx src/main.ts",
