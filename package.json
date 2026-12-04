@@ -1,0 +1,28 @@
+{
+  "name": "hyllahq",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@11.8.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @hyllahq/server --filter @hyllahq/web dev",
+    "build": "pnpm --filter @hyllahq/web build",
+    "bootstrap": "pnpm --filter @hyllahq/server bootstrap",
+    "test": "vitest run",
+    "test:watch": "vitest watch",
+    "test:db-contract": "vitest run --config packages/server/src/db/contract-tests/vitest.config.ts",
+    "lint:tsc": "tsc --noEmit",
+    "lint": "biome lint --error-on-warnings && pnpm lint:tsc",
+    "format": "biome format --write",
+    "format:check": "biome format"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.15",
+    "@types/node": "^26.4.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
+  }
+}

@@ -1,0 +1,51 @@
+import postgres from 'postgres';
+import { PostgresAuthDatabase } from '../domain/auth/db/postgresAuth';
+import type { DatabaseAdapter } from './database';
+import { runPostgresMigrations } from './migrate';
+
+const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
+  auth: new PostgresAuthDatabase(sql),
+  core: {
+    driver: 'postgres',
+    close: async () => {
+      throw new Error('Cannot close a transaction-bound database adapter');
+    },
+    transaction: async callback => callback(transactionAdapter(sql)),
+    savepoint: async <T>(callback: (db: DatabaseAdapter) => Promise<T>) =>
+      (await sql.savepoint(savepoint => callback(transactionAdapter(savepoint)))) as T
+  }
+});
+
+export const createPostgresDatabase = async (
+  url: string,
+  schema?: string
+): Promise<DatabaseAdapter> => {
+  const sql = postgres(url, {
+    max: 10,
+    idle_timeout: 30,
+    connect_timeout: 10,
+    onnotice: () => {},
+    ...(schema ? { connection: { search_path: schema } } : {})
+  });
+
+  try {
+    await runPostgresMigrations(sql);
+  } catch (error) {
+    await sql.end();
+    throw error;
+  }
+
+  return {
+    auth: new PostgresAuthDatabase(sql),
+    core: {
+      driver: 'postgres',
+      close: () => sql.end(),
+      savepoint: async () => {
+        throw new Error('Savepoints require a transaction-bound database adapter');
+      },
+      transaction: async <T>(callback: (db: DatabaseAdapter) => Promise<T>) =>
+        (await sql.begin(async tx => ({ value: await callback(transactionAdapter(tx)) })))
+          .value as T
+    }
+  };
+};
