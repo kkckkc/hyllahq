@@ -1,0 +1,119 @@
+@layer components {
+  .combobox {
+    composes: control from "./shared.module.css";
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: calc(var(--spacing) * 1);
+    width: 100%;
+    min-height: var(--combobox-height);
+    padding-inline: calc(var(--spacing) * 2);
+
+    &:focus-within {
+      outline: 2px solid var(--color-focus-ring);
+      outline-offset: 2px;
+    }
+
+    /* The control grows when chips wrap, so only a minimum height applies */
+    &[data-size="sm"] {
+      --combobox-height: calc(var(--spacing) * 8);
+      height: auto;
+    }
+
+    &[data-size="md"] {
+      --combobox-height: calc(var(--spacing) * 10);
+      height: auto;
+    }
+
+    &[data-size="lg"] {
+      --combobox-height: calc(var(--spacing) * 12);
+      height: auto;
+    }
+  }
+
+  .input {
+    flex: 1;
+    min-width: 4rem;
+    height: calc(var(--spacing) * 6);
+    border: 0;
+    padding: 0 calc(var(--spacing) * 1);
+    outline: 0;
+    background-color: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: var(--letter-spacing);
+  }
+
+  .trigger {
+    display: flex;
+    border: 0;
+    padding: 0;
+    background-color: transparent;
+    color: color-mix(in oklab, var(--color-foreground) 55%, transparent);
+    cursor: pointer;
+
+    &[data-disabled] {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
+  .chips {
+    display: contents;
+  }
+
+  .chip {
+    composes: text from "./shared.module.css";
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--spacing) * 1);
+    padding: 0 calc(var(--spacing) * 1) 0 calc(var(--spacing) * 2);
+    border-radius: calc(var(--radius) * 0.6);
+    background-color: color-mix(in oklab, var(--color-foreground) 9%, transparent);
+    corner-shape: var(--corner-shape);
+
+    &[data-highlighted],
+    &:focus-within {
+      background-color: color-mix(in oklab, var(--color-foreground) 18%, transparent);
+    }
+  }
+
+  .chipRemove {
+    display: flex;
+    border: 0;
+    padding: 0;
+    background-color: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .positioner {
+    composes: positioner from "./shared.module.css";
+  }
+
+  .popup {
+    composes: surface from "./shared.module.css";
+    padding: calc(var(--spacing) * 1);
+    width: var(--anchor-width, 14rem);
+    max-height: min(16rem, var(--available-height, 16rem));
+    overflow: auto;
+  }
+
+  .item {
+    composes: item from "./shared.module.css";
+    justify-content: space-between;
+  }
+
+  .indicator {
+    display: inline-flex;
+    color: var(--color-primary-bg);
+  }
+
+  .empty {
+    color: color-mix(in oklab, var(--color-foreground) 55%, transparent);
+
+    &:not(:empty) {
+      padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+    }
+  }
+}

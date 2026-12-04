@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@hyllahq/api-types": "workspace:*",
+    "@hyllahq/components": "workspace:*",
     "@orpc/client": "^1.15.0",
     "@orpc/contract": "^1.15.0",
     "@orpc/openapi-client": "^1.15.0",

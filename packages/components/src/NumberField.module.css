@@ -1,0 +1,92 @@
+@layer components {
+  .numberField {
+    composes: text from "./shared.module.css";
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(var(--spacing) * 1);
+
+    &[data-disabled] {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    &[data-size="sm"] {
+      --number-field-height: calc(var(--spacing) * 8);
+      font-size: calc(var(--font-size) - 0.0625rem);
+    }
+
+    &[data-size="md"] {
+      --number-field-height: calc(var(--spacing) * 10);
+    }
+
+    &[data-size="lg"] {
+      --number-field-height: calc(var(--spacing) * 12);
+      font-size: calc(var(--font-size) + 0.125rem);
+    }
+  }
+
+  .label {
+    font-weight: var(--font-weight);
+    cursor: ew-resize;
+  }
+
+  .group {
+    display: flex;
+    height: var(--number-field-height);
+    overflow: hidden;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
+    corner-shape: var(--corner-shape);
+
+    &:focus-within {
+      outline: 2px solid var(--color-focus-ring);
+      outline-offset: 2px;
+    }
+
+    &[data-invalid] {
+      border-color: var(--color-danger-bg);
+    }
+  }
+
+  .step {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--number-field-height);
+    border: 0;
+    padding: 0;
+    background-color: color-mix(in oklab, var(--color-foreground) 5%, transparent);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover:not([data-disabled]) {
+      background-color: color-mix(in oklab, var(--color-foreground) 10%, transparent);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-focus-ring);
+      outline-offset: -2px;
+    }
+
+    &[data-disabled] {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
+  .input {
+    width: calc(var(--spacing) * 18);
+    min-width: 0;
+    border: 0;
+    border-inline: var(--border-width) solid var(--color-border);
+    outline: 0;
+    background-color: var(--color-control);
+    color: inherit;
+    font: inherit;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: var(--letter-spacing);
+  }
+}

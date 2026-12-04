@@ -10,6 +10,8 @@
   "scripts": {
     "dev": "pnpm --parallel --filter @hyllahq/server --filter @hyllahq/web dev",
     "build": "pnpm --filter @hyllahq/web build",
+    "storybook": "pnpm --filter @hyllahq/components storybook",
+    "build-storybook": "pnpm --filter @hyllahq/components build-storybook",
     "bootstrap": "pnpm --filter @hyllahq/server bootstrap",
     "test": "vitest run",
     "test:watch": "vitest watch",

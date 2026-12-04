@@ -1,0 +1,33 @@
+@layer components {
+  .field {
+    composes: text from "./shared.module.css";
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: calc(var(--spacing) * 1);
+
+    &[data-size="sm"] {
+      font-size: calc(var(--font-size) - 0.0625rem);
+    }
+
+    &[data-size="lg"] {
+      font-size: calc(var(--font-size) + 0.125rem);
+    }
+  }
+
+  .label {
+    color: var(--color-foreground-strong);
+    font-weight: 500;
+  }
+
+  .description {
+    composes: description from "./shared.module.css";
+    font-size: 0.9em;
+  }
+
+  .error {
+    margin: 0;
+    color: var(--color-danger-bg);
+    font-size: 0.9em;
+  }
+}

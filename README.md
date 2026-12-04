@@ -34,7 +34,18 @@ edit an applied migration.
 |----------------------|-------------------------------------------|
 | `packages/api-types` | oRPC contracts and Zod schemas            |
 | `packages/server`    | h3 + oRPC API server, auth, database      |
+| `packages/components` | UI components, theming and Storybook     |
 | `packages/web`       | React + Vite client (TanStack Router/Query) |
+
+## UI components
+
+`packages/components` wraps [Base UI](https://base-ui.com) with CSS modules. Import each component
+from its own path, for example `@hyllahq/components/Button`, and load
+`@hyllahq/components/tokens.css` before any component.
+
+Parts are styled by class; variants by data attributes (`data-variant`, `data-tone`, `data-size`).
+Design tokens and both themes are in `src/tokens.css`. Browse the components with `pnpm storybook`
+(http://localhost:6006).
 
 ## Authentication
 

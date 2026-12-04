@@ -1,6 +1,7 @@
 # HyllaHQ
 
-PIM system. pnpm workspace: `packages/api-types`, `packages/server`, `packages/web`.
+PIM system. pnpm workspace: `packages/api-types`, `packages/server`, `packages/components`,
+`packages/web`.
 See `README.md` for commands and architecture. Use `pnpm` for everything.
 
 ## Code style

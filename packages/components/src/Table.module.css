@@ -1,0 +1,80 @@
+@layer components {
+  .container {
+    width: 100%;
+    overflow-x: auto;
+    border: var(--border-width) solid var(--color-border-subtle);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-surface);
+    corner-shape: var(--corner-shape);
+  }
+
+  .table {
+    composes: text from "./shared.module.css";
+    width: 100%;
+    border-collapse: collapse;
+
+    &[data-size="sm"] {
+      --table-row: calc(var(--spacing) * 8);
+      font-size: calc(var(--font-size) - 0.0625rem);
+    }
+
+    &[data-size="md"] {
+      --table-row: calc(var(--spacing) * 10);
+    }
+
+    &[data-size="lg"] {
+      --table-row: calc(var(--spacing) * 12);
+      font-size: calc(var(--font-size) + 0.125rem);
+    }
+  }
+
+  .caption {
+    padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+    caption-side: bottom;
+    color: color-mix(in oklab, var(--color-foreground) 65%, transparent);
+    text-align: start;
+  }
+
+  .header {
+    background-color: var(--color-background-2);
+  }
+
+  .row {
+    &:not(:last-child) {
+      border-bottom: var(--border-width) solid var(--color-border-subtle);
+    }
+  }
+
+  .header .row {
+    border-bottom: var(--border-width) solid var(--color-border-subtle);
+  }
+
+  .body .row {
+    &:hover {
+      background-color: var(--color-background-2);
+    }
+
+    &[data-selected] {
+      background-color: color-mix(in oklab, var(--color-primary-bg) 14%, transparent);
+    }
+  }
+
+  .head,
+  .cell {
+    height: var(--table-row);
+    padding: calc(var(--spacing) * 1) calc(var(--spacing) * 3);
+    text-align: start;
+
+    &[data-align="end"] {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .head {
+    color: var(--color-foreground-muted);
+    font-size: 0.88em;
+    font-weight: 400;
+    white-space: nowrap;
+  }
+}

@@ -1,0 +1,102 @@
+@layer components {
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--spacing) * 2);
+    box-sizing: border-box;
+    margin: 0;
+    border: var(--border-width) solid transparent;
+    border-radius: var(--radius);
+    font-family: var(--font-sans);
+    font-weight: var(--font-weight);
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    user-select: none;
+    cursor: pointer;
+    corner-shape: var(--corner-shape);
+    letter-spacing: var(--letter-spacing);
+
+    &:focus-visible {
+      outline: 2px solid var(--color-focus-ring);
+      outline-offset: 2px;
+    }
+
+    &[data-disabled] {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    &[data-tone="primary"] {
+      --button-bg: var(--color-primary-solid);
+      --button-fg: var(--color-primary-solid-fg);
+      --button-border: var(--color-primary-solid-border);
+      --button-text: var(--color-primary-bg);
+    }
+
+    &[data-tone="neutral"] {
+      --button-bg: var(--color-neutral-solid);
+      --button-fg: var(--color-neutral-solid-fg);
+      --button-border: var(--color-neutral-solid-border);
+      --button-text: var(--color-neutral-bg);
+    }
+
+    &[data-tone="danger"] {
+      --button-bg: var(--color-danger-solid);
+      --button-fg: var(--color-danger-solid-fg);
+      --button-border: var(--color-danger-solid-border);
+      --button-text: var(--color-danger-bg);
+    }
+
+    &[data-variant="solid"] {
+      border-color: var(--button-border);
+      background-color: var(--button-bg);
+      color: var(--button-fg);
+
+      &:hover:not([data-disabled]) {
+        background-color: color-mix(in oklab, var(--button-bg) 88%, var(--color-foreground));
+      }
+
+      &:active:not([data-disabled]) {
+        background-color: color-mix(in oklab, var(--button-bg) 76%, var(--color-foreground));
+      }
+    }
+
+    &[data-variant="outline"],
+    &[data-variant="ghost"] {
+      background-color: transparent;
+      color: var(--button-text);
+
+      &:hover:not([data-disabled]) {
+        background-color: color-mix(in oklab, var(--button-text) 10%, transparent);
+      }
+
+      &:active:not([data-disabled]) {
+        background-color: color-mix(in oklab, var(--button-text) 18%, transparent);
+      }
+    }
+
+    &[data-variant="outline"] {
+      border-color: var(--color-border);
+    }
+
+    &[data-size="sm"] {
+      height: calc(var(--spacing) * 8);
+      padding-inline: calc(var(--spacing) * 3);
+      font-size: calc(var(--font-size) - 0.0625rem);
+    }
+
+    &[data-size="md"] {
+      height: calc(var(--spacing) * 10);
+      padding-inline: calc(var(--spacing) * 4);
+      font-size: var(--font-size);
+    }
+
+    &[data-size="lg"] {
+      height: calc(var(--spacing) * 12);
+      padding-inline: calc(var(--spacing) * 5);
+      font-size: calc(var(--font-size) + 0.125rem);
+    }
+  }
+}

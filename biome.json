@@ -17,7 +17,7 @@
     "parser": { "cssModules": true }
   },
   "files": {
-    "includes": ["**", "!**/dist", "!**/coverage", "!**/data", "!.*"]
+    "includes": ["**", "!**/dist", "!**/storybook-static", "!**/coverage", "!**/data", "!.*"]
   },
   "linter": {
     "enabled": true,

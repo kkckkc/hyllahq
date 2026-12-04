@@ -1,0 +1,52 @@
+@layer components {
+  .trigger {
+    composes: control from "./shared.module.css";
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--spacing) * 3);
+    min-width: 11rem;
+    cursor: pointer;
+  }
+
+  .value {
+    &[data-placeholder] {
+      color: color-mix(in oklab, var(--color-foreground) 55%, transparent);
+    }
+  }
+
+  .icon {
+    display: flex;
+    color: color-mix(in oklab, var(--color-foreground) 55%, transparent);
+  }
+
+  .positioner {
+    composes: positioner from "./shared.module.css";
+  }
+
+  .popup {
+    composes: surface from "./shared.module.css";
+    padding: calc(var(--spacing) * 1);
+    min-width: var(--anchor-width, 11rem);
+    max-height: var(--available-height, none);
+    overflow: auto;
+  }
+
+  .item {
+    composes: item from "./shared.module.css";
+    justify-content: space-between;
+
+    &[data-selected] {
+      font-weight: 600;
+    }
+  }
+
+  .indicator {
+    display: inline-flex;
+    color: var(--color-primary-bg);
+  }
+
+  .groupLabel {
+    composes: groupLabel from "./shared.module.css";
+  }
+}
