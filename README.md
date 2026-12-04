@@ -34,6 +34,7 @@ edit an applied migration.
 |----------------------|-------------------------------------------|
 | `packages/api-types` | oRPC contracts and Zod schemas            |
 | `packages/server`    | h3 + oRPC API server, auth, database      |
+| `packages/job-server` | Worker for background and recurring jobs  |
 | `packages/web`       | React + Vite client (TanStack Router/Query) |
 
 ## Authentication
@@ -57,7 +58,37 @@ Behind a reverse proxy, list it in `TRUSTED_PROXIES` (IPs or CIDR ranges). Other
 appears to have the proxy's address and shares its limits.
 
 Logins, failures, locks and refresh token reuse are stored in `auth_security_event` and deleted
-after `SECURITY_EVENT_RETENTION_DAYS` (default 90).
+after `SECURITY_EVENT_RETENTION_DAYS` (default 90) by a job, so only while a job server runs.
+
+## Background jobs
+
+`packages/job-server` runs background and recurring jobs. `pnpm dev` starts it; in a deployment run
+`pnpm --filter @hyllahq/job-server start` next to the API server. It reads the same database
+settings, from `packages/server/.env`.
+
+Several job servers can share a database if each has its own `JOB_SERVER_ID`. With SQLite they must
+run on the same host. Their clocks should be synchronised, as leases are compared against them.
+
+A job is defined with `JobDefinition` and registered in `packages/job-server/src/main.ts`. Queue a
+one-off run with `enqueueJob`; recurring schedules are listed in code. A run can execute more than
+once (after a crash or timeout), so handlers must be safe to repeat and should stop when their
+`signal` aborts. A failed run is retried after 1, 5 and 30 minutes, then every 2 hours, up to the
+`maxAttempts` of the job or schedule (default 3).
+
+Administrators can inspect `/api/jobs/servers`, `/api/jobs/schedules` and `/api/jobs/runs`, enable
+or trigger schedules and cancel queued runs. Finished runs are deleted after
+`JOB_RUN_RETENTION_DAYS` (default 30).
+
+| Variable | Default |
+|---|---|
+| `JOB_SERVER_ID`, `JOB_SERVER_NAME` | host name |
+| `JOB_SERVER_MAX_CONCURRENCY` | 2 |
+| `JOB_SERVER_POLL_INTERVAL_MS` | 1000 |
+| `JOB_SERVER_LEASE_DURATION_MS` | 30000 |
+| `JOB_SERVER_HEARTBEAT_INTERVAL_MS` | 5000 |
+| `JOB_SERVER_PING_INTERVAL_MS` | 30000 |
+| `JOB_SERVER_JOB_TIMEOUT_MS` | 600000 |
+| `JOB_SERVER_SHUTDOWN_TIMEOUT_MS` | 30000 |
 
 ## Development
 

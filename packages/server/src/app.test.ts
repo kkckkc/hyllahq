@@ -7,6 +7,7 @@ import { loadServerConfig } from './config';
 import type { DatabaseAdapter } from './db/database';
 import { createDatabase } from './db/factory';
 import { createAdminUser } from './domain/auth/createAdminUser';
+import { ensureSystemSchedules } from './domain/jobs/scheduling';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 const credentials = { username: 'admin', password: 'correct horse' };
@@ -167,5 +168,58 @@ describe('auth API', () => {
   it('creates an admin only when there are no users', async () => {
     const input = { username: 'second', password: 'another password' };
     expect(await createAdminUser(db, argon2PasswordHasher, input)).toBeNull();
+  });
+});
+
+describe('jobs API', () => {
+  const signIn = async () => cookiesFrom(await post('/auth/login', credentials));
+  const get = (path: string, cookie = '') => app.request(`/api${path}`, { headers: { cookie } });
+
+  beforeEach(() =>
+    ensureSystemSchedules(db, [
+      { name: 'nightly', jobType: 'test', recurrence: { type: 'daily', timeUtc: '03:00' } }
+    ])
+  );
+
+  it('is closed to anonymous users and non-administrators', async () => {
+    expect((await get('/jobs/runs')).status).toBe(401);
+
+    const user = (await db.auth.getUserByUsername('admin'))!;
+    await db.auth.createUser({
+      ...user,
+      id: 'plain',
+      username: 'plain',
+      email: null,
+      is_admin: false
+    });
+    const cookie = cookiesFrom(
+      await post('/auth/login', { username: 'plain', password: credentials.password })
+    );
+    expect((await get('/jobs/runs', cookie)).status).toBe(403);
+    expect((await get('/jobs/schedules', cookie)).status).toBe(403);
+  });
+
+  it('lets an administrator trigger, inspect, cancel and disable', async () => {
+    const cookie = await signIn();
+    const [schedule] = await (await get('/jobs/schedules', cookie)).json();
+
+    const run = await (await post(`/jobs/schedules/${schedule.id}/run`, undefined, cookie)).json();
+    expect(run).toMatchObject({ status: 'queued', job_type: 'test' });
+    expect(run).not.toHaveProperty('lease_token');
+
+    const page = await (await get('/jobs/runs?status=queued&limit=5', cookie)).json();
+    expect(page).toMatchObject({ total: 1, items: [{ id: run.id }] });
+
+    expect((await post(`/jobs/runs/${run.id}/cancel`, undefined, cookie)).status).toBe(200);
+    expect((await post(`/jobs/runs/${run.id}/cancel`, undefined, cookie)).status).toBe(409);
+    expect((await get('/jobs/runs/missing', cookie)).status).toBe(404);
+
+    const disabled = await app.request(`/api/jobs/schedules/${schedule.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ enabled: false })
+    });
+    expect(await disabled.json()).toMatchObject({ enabled: false });
+    expect(await (await get('/jobs/servers', cookie)).json()).toEqual([]);
   });
 });

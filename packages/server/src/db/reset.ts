@@ -15,7 +15,7 @@ export const resetDatabase = async (config: DbConfig) => {
   try {
     await sql`
       DROP TABLE IF EXISTS
-        auth_throttle, auth_security_event, auth_refresh_session, app_user, schema_migrations
+        job_run, job_schedule, job_server, auth_throttle, auth_security_event, auth_refresh_session, app_user, schema_migrations
     `;
   } finally {
     await sql.end();

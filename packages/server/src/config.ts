@@ -1,3 +1,5 @@
+import { hostname } from 'node:os';
+import { resolve } from 'node:path';
 import { z } from 'zod';
 import { parseProxyList } from './utils/clientIp';
 
@@ -42,11 +44,33 @@ const serverEnvSchema = z.object({
     .min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_ACCESS_TOKEN_EXPIRY: durationSchema.prefault('1h'),
   JWT_REFRESH_TOKEN_EXPIRY: durationSchema.prefault('7d'),
-  TRUSTED_PROXIES: proxyListSchema.prefault(''),
-  SECURITY_EVENT_RETENTION_DAYS: z.coerce.number().int().positive().default(90)
+  TRUSTED_PROXIES: proxyListSchema.prefault('')
 });
 
+const positiveInt = (fallback: number) => z.coerce.number().int().positive().default(fallback);
+
+const jobServerEnvSchema = z
+  .object({
+    JOB_SERVER_ID: z.string().default(hostname()),
+    JOB_SERVER_NAME: z.string().default(hostname()),
+    JOB_SERVER_MAX_CONCURRENCY: positiveInt(2),
+    JOB_SERVER_POLL_INTERVAL_MS: positiveInt(1_000),
+    JOB_SERVER_LEASE_DURATION_MS: positiveInt(30_000),
+    JOB_SERVER_HEARTBEAT_INTERVAL_MS: positiveInt(5_000),
+    JOB_SERVER_PING_INTERVAL_MS: positiveInt(30_000),
+    JOB_SERVER_JOB_TIMEOUT_MS: positiveInt(600_000),
+    JOB_SERVER_SHUTDOWN_TIMEOUT_MS: positiveInt(30_000),
+    SECURITY_EVENT_RETENTION_DAYS: positiveInt(90),
+    JOB_RUN_RETENTION_DAYS: positiveInt(30)
+  })
+  .refine(env => env.JOB_SERVER_LEASE_DURATION_MS > env.JOB_SERVER_HEARTBEAT_INTERVAL_MS, {
+    message: 'JOB_SERVER_LEASE_DURATION_MS must be greater than JOB_SERVER_HEARTBEAT_INTERVAL_MS'
+  });
+
 type Env = Record<string, string | undefined>;
+
+// Relative SQLite paths start here, so that every process opens the same file
+const serverPackageDir = resolve(import.meta.dirname, '..');
 
 export type DbConfig =
   | { driver: 'sqlite'; path: string }
@@ -57,7 +81,6 @@ export type ServerConfig = {
   isProduction: boolean;
   authMode: 'local';
   trustedProxies: string[];
-  securityEventRetentionDays: number;
   jwt: { secret: string; accessExpirySeconds: number; refreshExpirySeconds: number };
 };
 
@@ -77,7 +100,11 @@ export const loadDbConfig = (env: Env): DbConfig => {
   const values = withoutEmpty(env);
   const db = parse(dbEnvSchema, { ...values, DB_DRIVER: values['DB_DRIVER'] ?? 'sqlite' });
   return db.DB_DRIVER === 'sqlite'
-    ? { driver: 'sqlite', path: db.SQLITE_PATH }
+    ? {
+        driver: 'sqlite',
+        path:
+          db.SQLITE_PATH === ':memory:' ? db.SQLITE_PATH : resolve(serverPackageDir, db.SQLITE_PATH)
+      }
     : { driver: 'postgres', url: db.DATABASE_URL };
 };
 
@@ -88,11 +115,29 @@ export const loadServerConfig = (env: Env): ServerConfig => {
     isProduction: values.NODE_ENV === 'production',
     authMode: values.AUTH_MODE,
     trustedProxies: values.TRUSTED_PROXIES,
-    securityEventRetentionDays: values.SECURITY_EVENT_RETENTION_DAYS,
     jwt: {
       secret: values.JWT_SECRET,
       accessExpirySeconds: values.JWT_ACCESS_TOKEN_EXPIRY,
       refreshExpirySeconds: values.JWT_REFRESH_TOKEN_EXPIRY
     }
+  };
+};
+
+export type JobServerConfig = ReturnType<typeof loadJobServerConfig>;
+
+export const loadJobServerConfig = (env: Env) => {
+  const values = parse(jobServerEnvSchema, withoutEmpty(env));
+  return {
+    id: values.JOB_SERVER_ID,
+    name: values.JOB_SERVER_NAME,
+    maxConcurrency: values.JOB_SERVER_MAX_CONCURRENCY,
+    pollIntervalMs: values.JOB_SERVER_POLL_INTERVAL_MS,
+    leaseDurationMs: values.JOB_SERVER_LEASE_DURATION_MS,
+    heartbeatIntervalMs: values.JOB_SERVER_HEARTBEAT_INTERVAL_MS,
+    pingIntervalMs: values.JOB_SERVER_PING_INTERVAL_MS,
+    jobTimeoutMs: values.JOB_SERVER_JOB_TIMEOUT_MS,
+    shutdownTimeoutMs: values.JOB_SERVER_SHUTDOWN_TIMEOUT_MS,
+    securityEventRetentionDays: values.SECURITY_EVENT_RETENTION_DAYS,
+    jobRunRetentionDays: values.JOB_RUN_RETENTION_DAYS
   };
 };

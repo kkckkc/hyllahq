@@ -4,6 +4,7 @@ import type { TokenService } from './auth/tokenService';
 import type { ServerConfig } from './config';
 import type { DatabaseAdapter } from './db/database';
 import { createProtectedAuthHandler, createPublicHandler } from './domain/auth/authOrpc';
+import { createJobsHandler } from './domain/jobs/jobsOrpc';
 import { createAuthMiddleware } from './middleware/auth';
 import { securityHeaders } from './middleware/securityHeaders';
 import { createLogger } from './utils/logger';
@@ -31,6 +32,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createPublicHandler(deps));
   app.use(createAuthMiddleware(deps.db.auth, deps.tokenService));
   app.use(createProtectedAuthHandler());
+  app.use(createJobsHandler(deps.db));
 
   return app;
 };
