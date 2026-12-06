@@ -1,12 +1,16 @@
 import postgres from 'postgres';
+import { PostgresAttributesDatabase } from '../domain/attributes/db/postgresAttributes';
 import { PostgresAuthDatabase } from '../domain/auth/db/postgresAuth';
 import { PostgresJobsDatabase } from '../domain/jobs/db/postgresJobs';
+import { PostgresWorkspaceDatabase } from '../domain/workspace/db/postgresWorkspace';
 import type { DatabaseAdapter } from './database';
 import { runPostgresMigrations } from './migrate';
 
 const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   auth: new PostgresAuthDatabase(sql),
   jobs: new PostgresJobsDatabase(sql),
+  workspaces: new PostgresWorkspaceDatabase(sql),
+  attributes: new PostgresAttributesDatabase(sql),
   core: {
     driver: 'postgres',
     close: async () => {
@@ -40,6 +44,8 @@ export const createPostgresDatabase = async (
   return {
     auth: new PostgresAuthDatabase(sql),
     jobs: new PostgresJobsDatabase(sql),
+    workspaces: new PostgresWorkspaceDatabase(sql),
+    attributes: new PostgresAttributesDatabase(sql),
     core: {
       driver: 'postgres',
       close: () => sql.end(),

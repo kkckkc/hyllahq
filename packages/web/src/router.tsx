@@ -1,4 +1,5 @@
 import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
+import { AttributesPage } from './attributes/AttributesPage';
 import { LoginScreen } from './auth/LoginScreen';
 import { safeRedirect } from './auth/safeRedirect';
 import { currentUserQuery } from './auth/session';
@@ -39,8 +40,17 @@ const homeRoute = createRoute({
   component: HomePage
 });
 
+const attributesRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: '/attributes',
+  component: AttributesPage
+});
+
 export const router = createRouter({
-  routeTree: rootRoute.addChildren([loginRoute, protectedRoute.addChildren([homeRoute])])
+  routeTree: rootRoute.addChildren([
+    loginRoute,
+    protectedRoute.addChildren([homeRoute, attributesRoute])
+  ])
 });
 
 declare module '@tanstack/react-router' {

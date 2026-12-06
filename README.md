@@ -13,9 +13,13 @@ HyllaHQ PIM
 ```bash
 pnpm install
 cp packages/server/.env.example packages/server/.env   # then set JWT_SECRET
-pnpm bootstrap --username admin --password <password>  # creates the first user
+NODE_ENV=development pnpm bootstrap --username admin --password <password>
 pnpm dev
 ```
+
+Bootstrap always starts from scratch: it deletes all data, then creates the admin user and a demo
+set of attribute groups and attributes. Stop `pnpm dev` first, and run it only against a development
+database.
 
 The web app runs on http://localhost:5180 and proxies `/api` to the server on port 3100.
 
@@ -100,6 +104,25 @@ or trigger schedules and cancel queued runs. Finished runs are deleted after
 | `JOB_SERVER_PING_INTERVAL_MS` | 30000 |
 | `JOB_SERVER_JOB_TIMEOUT_MS` | 600000 |
 | `JOB_SERVER_SHUTDOWN_TIMEOUT_MS` | 30000 |
+
+## Attributes
+
+Attributes describe what can be recorded about a product. Each has a permanent `code` and `type`,
+optional type-specific settings and at most one attribute group. The types are text, rich text
+(Markdown), number, measurement, select, multi-select, boolean, date, price and asset reference.
+
+Measurements belong to a built-in unit family (length, area, volume, weight, temperature, power,
+energy). `convertMeasurement` and `normalizeMeasurement` in `packages/api-types/src/measurementUnits.ts`
+convert between units and to the base unit of the family. Values are checked by `parseAttributeValue`
+in `packages/server/src/domain/attributes/attributeValues.ts`.
+
+Attributes are archived rather than deleted, and select options are retired rather than removed, so
+stored values stay valid. Everyone signed in can read attributes; administrators manage them under
+`/api/workspaces/{workspace}/attributes` and `.../attribute-groups`, or in the web app. Until
+workspaces can be managed there is one, `default`, shared by all users. See `docs/data-model.md` for
+how products and their values will be stored.
+
+`pnpm bootstrap` loads a demo set of five groups and 26 attributes covering every type.
 
 ## Development
 

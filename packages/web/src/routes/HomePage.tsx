@@ -1,4 +1,5 @@
 import styles from './HomePage.module.css';
+import { PageHeader } from './PageHeader';
 
 const Placeholder = ({ label, className }: { label: string; className?: string | undefined }) => (
   <div className={`${styles.placeholder} ${className ?? ''}`}>{label}</div>
@@ -10,13 +11,15 @@ export const HomePage = () => (
     <div className={styles.toolbar}>
       <Placeholder label="Search and actions" className={styles.grow} />
     </div>
-    <header className={styles.header}>
-      <h1 className={styles.title}>Welcome</h1>
-      <Placeholder label="Views" />
-    </header>
-    <div className={styles.body}>
+    <div className={styles.page}>
+      <PageHeader eyebrow="Catalog" title="Products">
+        <Placeholder label="Views" />
+      </PageHeader>
       <Placeholder label="Filters" />
-      <Placeholder label="Content" className={styles.grow} />
+      <div className={styles.card}>
+        <div className={styles.cardHeader}>Products</div>
+        <Placeholder label="Content" className={styles.fill} />
+      </div>
     </div>
   </>
 );

@@ -1,6 +1,46 @@
+import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { Brand } from './Brand';
 import styles from './Sidebar.module.css';
 import { UserSection } from './UserSection';
+
+const Icon = ({ children }: { children: ReactNode }) => (
+  <svg
+    aria-hidden="true"
+    width="15"
+    height="15"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.75"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    {children}
+  </svg>
+);
+
+const ProductsIcon = () => (
+  <Icon>
+    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+    <path d="M3.27 6.96 12 12.01l8.73-5.05" />
+    <path d="M12 22.08V12" />
+  </Icon>
+);
+
+const AttributesIcon = () => (
+  <Icon>
+    <path d="M12 2H2v10l9.29 9.29a1 1 0 0 0 1.41 0l8.59-8.59a1 1 0 0 0 0-1.41z" />
+    <circle cx="7" cy="7" r="1" />
+  </Icon>
+);
+
+const Section = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className={styles.section}>
+    <span className={styles.label}>{label}</span>
+    {children}
+  </div>
+);
 
 export const Sidebar = () => (
   <div className={styles.sidebar}>
@@ -8,7 +48,18 @@ export const Sidebar = () => (
       <Brand />
     </div>
     <nav aria-label="Main" className={styles.menu}>
-      Menu
+      <Section label="Catalog">
+        <Link to="/" className={styles.link} activeOptions={{ exact: true }}>
+          <ProductsIcon />
+          Products
+        </Link>
+      </Section>
+      <Section label="Model">
+        <Link to="/attributes" className={styles.link}>
+          <AttributesIcon />
+          Attributes
+        </Link>
+      </Section>
     </nav>
     <UserSection />
   </div>

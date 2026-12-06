@@ -1,0 +1,223 @@
+import { randomUUID } from 'node:crypto';
+import type { AttributeType } from '@hyllahq/api-types/attributesContract';
+import type { DatabaseAdapter } from '../../db/database';
+
+type Option = [code: string, label: string];
+
+type DemoAttribute = {
+  code: string;
+  label: string;
+  type: AttributeType;
+  config?: Record<string, unknown>;
+  description?: string;
+};
+
+type DemoGroup = { code: string; label: string; attributes: DemoAttribute[] };
+
+const options = (list: Option[]) => ({
+  options: list.map(([code, label]) => ({ code, label, retired: false }))
+});
+
+const length = (unit: string) => ({ family: 'length', default_unit: unit });
+const weight = (unit: string) => ({ family: 'weight', default_unit: unit });
+
+export const demoGroups: DemoGroup[] = [
+  {
+    code: 'general',
+    label: 'General',
+    attributes: [
+      { code: 'name', label: 'Name', type: 'text', config: { max_length: 120 } },
+      {
+        code: 'short_description',
+        label: 'Short description',
+        type: 'text',
+        config: { max_length: 300 }
+      },
+      { code: 'description', label: 'Description', type: 'rich_text' },
+      { code: 'brand', label: 'Brand', type: 'text', config: { max_length: 80 } },
+      { code: 'launch_date', label: 'Launch date', type: 'date' },
+      { code: 'main_image', label: 'Main image', type: 'asset_reference' }
+    ]
+  },
+  {
+    code: 'pricing',
+    label: 'Pricing',
+    attributes: [
+      {
+        code: 'list_price',
+        label: 'List price',
+        type: 'price',
+        config: { currencies: ['EUR', 'SEK', 'USD'] }
+      },
+      { code: 'cost_price', label: 'Cost price', type: 'price' },
+      { code: 'on_sale', label: 'On sale', type: 'boolean' },
+      {
+        code: 'vat_rate',
+        label: 'VAT rate (%)',
+        type: 'number',
+        config: { decimals: 1, min: 0, max: 100 }
+      }
+    ]
+  },
+  {
+    code: 'dimensions',
+    label: 'Dimensions',
+    attributes: [
+      { code: 'width', label: 'Width', type: 'measurement', config: length('cm') },
+      { code: 'height', label: 'Height', type: 'measurement', config: length('cm') },
+      { code: 'depth', label: 'Depth', type: 'measurement', config: length('cm') },
+      { code: 'net_weight', label: 'Net weight', type: 'measurement', config: weight('kg') },
+      { code: 'gross_weight', label: 'Gross weight', type: 'measurement', config: weight('kg') },
+      {
+        code: 'volume',
+        label: 'Volume',
+        type: 'measurement',
+        config: { family: 'volume', default_unit: 'l' }
+      }
+    ]
+  },
+  {
+    code: 'product_features',
+    label: 'Product features',
+    attributes: [
+      {
+        code: 'colour',
+        label: 'Colour',
+        type: 'select',
+        config: options([
+          ['black', 'Black'],
+          ['white', 'White'],
+          ['red', 'Red'],
+          ['blue', 'Blue'],
+          ['green', 'Green']
+        ])
+      },
+      {
+        code: 'material',
+        label: 'Materials',
+        type: 'multi_select',
+        config: options([
+          ['cotton', 'Cotton'],
+          ['wool', 'Wool'],
+          ['polyester', 'Polyester'],
+          ['leather', 'Leather'],
+          ['steel', 'Steel']
+        ])
+      },
+      {
+        code: 'size',
+        label: 'Size',
+        type: 'select',
+        config: options([
+          ['xs', 'XS'],
+          ['s', 'S'],
+          ['m', 'M'],
+          ['l', 'L'],
+          ['xl', 'XL']
+        ])
+      },
+      { code: 'organic', label: 'Organic', type: 'boolean' },
+      {
+        code: 'operating_temperature',
+        label: 'Operating temperature',
+        type: 'measurement',
+        config: { family: 'temperature', default_unit: 'C' }
+      },
+      {
+        code: 'power_consumption',
+        label: 'Power consumption',
+        type: 'measurement',
+        config: { family: 'power', default_unit: 'W' }
+      }
+    ]
+  },
+  {
+    code: 'logistics',
+    label: 'Logistics',
+    attributes: [
+      { code: 'gtin', label: 'GTIN', type: 'text', config: { max_length: 14 } },
+      {
+        code: 'country_of_origin',
+        label: 'Country of origin',
+        type: 'text',
+        config: { max_length: 2 }
+      },
+      {
+        code: 'items_per_carton',
+        label: 'Items per carton',
+        type: 'number',
+        config: { decimals: 0, min: 1 }
+      },
+      {
+        code: 'shelf_life',
+        label: 'Shelf life (days)',
+        type: 'number',
+        config: { decimals: 0, min: 0 }
+      }
+    ]
+  }
+];
+
+export type SeedResult = { groups: number; attributes: number; skipped: number };
+
+/**
+ * Adds the demo groups and attributes that are missing. Anything already there, matched by code,
+ * is left as it is, so this can be run again and never overwrites changes.
+ */
+export const seedDemoAttributes = async (
+  db: DatabaseAdapter,
+  workspaceId = 'default'
+): Promise<SeedResult> =>
+  db.core.transaction(async tx => {
+    const result: SeedResult = { groups: 0, attributes: 0, skipped: 0 };
+    const now = new Date();
+
+    const existingGroups = new Map(
+      (await tx.attributes.listGroups(workspaceId)).map(group => [group.code, group.id])
+    );
+    const existingCodes = new Set(
+      (await tx.attributes.listAttributes(workspaceId, true)).map(attribute => attribute.code)
+    );
+    let attributeOrder = await tx.attributes.nextAttributeSortOrder(workspaceId);
+    let groupOrder = await tx.attributes.nextGroupSortOrder(workspaceId);
+
+    for (const group of demoGroups) {
+      let groupId = existingGroups.get(group.code);
+      if (groupId === undefined) {
+        groupId = randomUUID();
+        await tx.attributes.createGroup({
+          id: groupId,
+          workspace_id: workspaceId,
+          code: group.code,
+          label: group.label,
+          sort_order: groupOrder++,
+          created_at: now,
+          updated_at: now
+        });
+        result.groups++;
+      }
+
+      for (const attribute of group.attributes) {
+        if (existingCodes.has(attribute.code)) {
+          result.skipped++;
+          continue;
+        }
+        await tx.attributes.createAttribute({
+          id: randomUUID(),
+          workspace_id: workspaceId,
+          code: attribute.code,
+          label: attribute.label,
+          description: attribute.description ?? '',
+          type: attribute.type,
+          config: attribute.config ?? {},
+          group_id: groupId,
+          sort_order: attributeOrder++,
+          archived: false,
+          created_at: now,
+          updated_at: now
+        });
+        result.attributes++;
+      }
+    }
+    return result;
+  });
