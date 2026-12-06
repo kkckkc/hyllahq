@@ -1,5 +1,7 @@
+import type { AttributesDatabase } from '../domain/attributes/db/attributesDatabase';
 import type { AuthDatabase } from '../domain/auth/db/authDatabase';
 import type { JobsDatabase } from '../domain/jobs/db/jobsDatabase';
+import type { WorkspaceDatabase } from '../domain/workspace/db/workspaceDatabase';
 
 export type CoreDatabase = {
   driver: 'postgres' | 'sqlite';
@@ -14,4 +16,6 @@ export type DatabaseAdapter = {
   core: CoreDatabase;
   auth: AuthDatabase;
   jobs: JobsDatabase;
+  workspaces: WorkspaceDatabase;
+  attributes: AttributesDatabase;
 };

@@ -13,11 +13,49 @@
 }
 
 .menu {
-  display: grid;
+  display: flex;
   flex: 1;
-  place-items: center;
-  min-height: 4rem;
-  border: var(--border-width) dashed var(--color-border);
-  border-radius: var(--radius-lg);
+  flex-direction: column;
+  gap: 1.125rem;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.label {
+  padding: 0 0.625rem 0.25rem;
   color: var(--color-foreground-muted);
+  font-size: 0.65rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: 0.5625rem;
+  height: 1.875rem;
+  padding: 0 0.625rem;
+  border-radius: var(--radius);
+  color: var(--color-foreground);
+  text-decoration: none;
+
+  &:hover {
+    background: var(--color-background-3);
+    color: var(--color-foreground-strong);
+  }
+
+  /* TanStack Router marks the link of the current route */
+  &[data-status="active"] {
+    background: color-mix(in oklab, var(--color-primary-bg) 22%, transparent);
+    color: var(--color-foreground-strong);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+  }
 }

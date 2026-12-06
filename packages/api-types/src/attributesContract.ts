@@ -1,0 +1,227 @@
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+import { isUnitInFamily, measurementFamilyNames } from './measurementUnits';
+
+/** Codes are permanent, so keep them simple and portable. */
+const codeSchema = z
+  .string()
+  .max(64)
+  .regex(
+    /^[a-z][a-z0-9_]*$/,
+    'Use lower case letters, digits and underscores, starting with a letter'
+  );
+
+const optionSchema = z.object({
+  code: codeSchema,
+  label: z.string().min(1).max(200),
+  retired: z.boolean().default(false)
+});
+
+const optionsSchema = z
+  .array(optionSchema)
+  .superRefine((options, ctx) => {
+    const seen = new Set<string>();
+    for (const [index, option] of options.entries()) {
+      if (seen.has(option.code)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [index, 'code'],
+          message: `Duplicate option code '${option.code}'`
+        });
+      }
+      seen.add(option.code);
+    }
+  })
+  .describe('Option codes cannot be removed once added, only retired');
+
+const textConfigSchema = z.object({ max_length: z.number().int().min(1).optional() });
+const emptyConfigSchema = z.object({});
+
+const numberConfigSchema = z
+  .object({
+    decimals: z.number().int().min(0).max(10).default(0),
+    min: z.number().optional(),
+    max: z.number().optional()
+  })
+  .refine(
+    config => config.min === undefined || config.max === undefined || config.min <= config.max,
+    {
+      path: ['min'],
+      message: 'min must not be greater than max'
+    }
+  );
+
+const measurementConfigSchema = z
+  .object({
+    family: z.enum(measurementFamilyNames),
+    default_unit: z.string()
+  })
+  .refine(config => isUnitInFamily(config.family, config.default_unit), {
+    path: ['default_unit'],
+    message: 'The default unit must belong to the unit family'
+  });
+
+const selectConfigSchema = z.object({ options: optionsSchema });
+
+const priceConfigSchema = z.object({
+  currencies: z
+    .array(z.string().regex(/^[A-Z]{3}$/, 'Use three-letter upper case currency codes'))
+    .refine(list => new Set(list).size === list.length, 'Currencies must be unique')
+    .optional()
+    .describe('When set, only these currencies are accepted')
+});
+
+export const attributeTypes = [
+  'text',
+  'rich_text',
+  'number',
+  'measurement',
+  'select',
+  'multi_select',
+  'boolean',
+  'date',
+  'price',
+  'asset_reference'
+] as const;
+
+export const attributeTypeSchema = z.enum(attributeTypes);
+
+export type AttributeType = z.infer<typeof attributeTypeSchema>;
+
+/** The settings of each type; the type itself can never change. */
+export const attributeConfigSchemas = {
+  text: textConfigSchema,
+  rich_text: emptyConfigSchema,
+  number: numberConfigSchema,
+  measurement: measurementConfigSchema,
+  select: selectConfigSchema,
+  multi_select: selectConfigSchema,
+  boolean: emptyConfigSchema,
+  date: emptyConfigSchema,
+  price: priceConfigSchema,
+  asset_reference: emptyConfigSchema
+} as const satisfies Record<AttributeType, z.ZodType>;
+
+const variants = <T extends z.ZodRawShape>(base: T) =>
+  z.discriminatedUnion('type', [
+    z.object({ ...base, type: z.literal('text'), config: textConfigSchema }),
+    z.object({ ...base, type: z.literal('rich_text'), config: emptyConfigSchema }),
+    z.object({ ...base, type: z.literal('number'), config: numberConfigSchema }),
+    z.object({ ...base, type: z.literal('measurement'), config: measurementConfigSchema }),
+    z.object({ ...base, type: z.literal('select'), config: selectConfigSchema }),
+    z.object({ ...base, type: z.literal('multi_select'), config: selectConfigSchema }),
+    z.object({ ...base, type: z.literal('boolean'), config: emptyConfigSchema }),
+    z.object({ ...base, type: z.literal('date'), config: emptyConfigSchema }),
+    z.object({ ...base, type: z.literal('price'), config: priceConfigSchema }),
+    z.object({ ...base, type: z.literal('asset_reference'), config: emptyConfigSchema })
+  ]);
+
+const descriptionSchema = z.string().max(2000);
+
+const attributeSchema = variants({
+  id: z.string(),
+  workspace: z.string(),
+  code: codeSchema,
+  label: z.string(),
+  description: z.string(),
+  group_id: z.string().nullable(),
+  sort_order: z.number().int(),
+  archived: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string()
+});
+
+const createAttributeSchema = variants({
+  code: codeSchema,
+  label: z.string().min(1).max(200),
+  description: descriptionSchema.default(''),
+  group_id: z.string().nullable().default(null),
+  sort_order: z.number().int().optional().describe('Defaults to the end of the list')
+});
+
+const attributeGroupSchema = z.object({
+  id: z.string(),
+  workspace: z.string(),
+  code: codeSchema,
+  label: z.string(),
+  sort_order: z.number().int(),
+  created_at: z.string(),
+  updated_at: z.string()
+});
+
+const workspaceParam = z.object({ workspace: z.string() });
+const attributeParams = workspaceParam.extend({ id: z.string() });
+
+/** Anyone signed in can read; changes require an administrator. */
+export const attributesContract = {
+  attributes: {
+    list: oc
+      .route({ method: 'GET', path: '/workspaces/{workspace}/attributes' })
+      .input(
+        workspaceParam.extend({ include_archived: z.enum(['true', 'false']).default('false') })
+      )
+      .output(z.array(attributeSchema)),
+    get: oc
+      .route({ method: 'GET', path: '/workspaces/{workspace}/attributes/{id}' })
+      .input(attributeParams)
+      .output(attributeSchema),
+    create: oc
+      .route({ method: 'POST', path: '/workspaces/{workspace}/attributes', successStatus: 201 })
+      .input(z.intersection(workspaceParam, createAttributeSchema))
+      .output(attributeSchema),
+    update: oc
+      .route({ method: 'PATCH', path: '/workspaces/{workspace}/attributes/{id}' })
+      .input(
+        attributeParams.extend({
+          label: z.string().min(1).max(200).optional(),
+          description: descriptionSchema.optional(),
+          group_id: z.string().nullable().optional(),
+          sort_order: z.number().int().optional(),
+          archived: z.boolean().optional(),
+          config: z
+            .record(z.string(), z.unknown())
+            .optional()
+            .describe('Replaces the settings; validated against the attribute type')
+        })
+      )
+      .output(attributeSchema)
+  },
+  attributeGroups: {
+    list: oc
+      .route({ method: 'GET', path: '/workspaces/{workspace}/attribute-groups' })
+      .input(workspaceParam)
+      .output(z.array(attributeGroupSchema)),
+    create: oc
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/attribute-groups',
+        successStatus: 201
+      })
+      .input(
+        workspaceParam.extend({
+          code: codeSchema,
+          label: z.string().min(1).max(200),
+          sort_order: z.number().int().optional()
+        })
+      )
+      .output(attributeGroupSchema),
+    update: oc
+      .route({ method: 'PATCH', path: '/workspaces/{workspace}/attribute-groups/{id}' })
+      .input(
+        attributeParams.extend({
+          label: z.string().min(1).max(200).optional(),
+          sort_order: z.number().int().optional()
+        })
+      )
+      .output(attributeGroupSchema),
+    delete: oc
+      .route({ method: 'DELETE', path: '/workspaces/{workspace}/attribute-groups/{id}' })
+      .input(attributeParams)
+      .output(z.object({ ok: z.boolean() }))
+  }
+};
+
+export type Attribute = z.infer<typeof attributeSchema>;
+export type CreateAttribute = z.input<typeof createAttributeSchema>;
+export type AttributeGroup = z.infer<typeof attributeGroupSchema>;
+export type AttributeOption = z.infer<typeof optionSchema>;

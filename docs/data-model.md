@@ -1,0 +1,323 @@
+# Data model
+
+Design for the product data model (epic #1). Only the parts marked **#2** are built. The rest fixes
+the shape so that later features do not force a rewrite.
+
+The starting point is Arch Register (in the `diagram-craft` repository), which has a typed schema
+and instance model with typed relations and version history, but no localization.
+
+The central idea: **the schema is data, and every value is an addressed, sourced fact.**
+
+## Overview
+
+```text
+Metamodel (configured by admins and plugins)
+workspace
+ ├── attribute_group ──< attribute_group_member >── attribute      #2 (membership: #3)
+ ├── entity_type ──< family ──< family_group >── attribute_group   #3
+ │                     └──< variant_definition                    #4
+ ├── channel, locale (with fallback chains)                        #5
+ └── category trees                                                #6
+
+Data
+ entity (product, brand, material, ...; variants have a parent)    #4, #8
+  ├──< value_candidate  (attribute, locale, channel, source)       #5, #10
+  ├──< external_identifier (system, id)                            #9
+  └──< relation >── entity                                         #7
+
+change_set ──< value_change   (append-only history)                #20, #33
+```
+
+Every table below `workspace` carries `workspace_id`. Foreign keys between them are composite,
+`(workspace_id, id)`, so a row cannot reference another workspace.
+
+Everything is called an **entity**. Products are one entity type. Brands, materials, size charts and
+certificates use the same tables, so a plugin can add a new kind of record without touching core
+tables. (Earlier drafts called these records.)
+
+## Attributes (#2)
+
+An attribute belongs to a workspace, not to a family, so it can be reused across families and
+mapped per channel. All attributes live in one pool: `country_of_origin` means the same on a
+product and a brand. Families decide where an attribute appears.
+
+An attribute has a `code`, a `type`, type-specific `config` and a group.
+
+- `code` and `type` never change. Renaming changes the `label`. To change a type, create a new
+  attribute and move the values.
+- Attributes are archived, not deleted. Options of a select are retired, not removed. Values that
+  already use an archived attribute or retired option stay valid.
+- Locale and channel flags (localizable, scopable) are added with #5. Existing attributes become
+  neither.
+- Later: an ownership policy, which sources may write the attribute and in what precedence (#10).
+
+| Type | Config | Value |
+|---|---|---|
+| `text` | maximum length | string |
+| `rich_text` | | Markdown string |
+| `number` | decimal places, minimum, maximum | number |
+| `measurement` | unit family, default unit | `{ amount, unit }` |
+| `select` | options | option code |
+| `multi_select` | options | list of option codes |
+| `boolean` | | boolean |
+| `date` | | `YYYY-MM-DD` |
+| `price` | allowed currencies | list of `{ amount, currency }`, one per currency; `amount` is a decimal string |
+| `asset_reference` | | asset id, unchecked until assets exist (epic #58) |
+
+Measurement values keep the unit that was entered. The amount in the family's base unit is stored
+next to it for comparison and search.
+
+Planned types: `entity_reference` (a link to another entity, such as a brand) and `table`. Each type
+is a unit with a validator, a normaliser, a storage codec and export serialisers, so that core and
+plugin types are built the same way. In code this is `parseAttributeValue` today. A plugin contract
+is decided before #2 is closed for good, but not built now.
+
+### Attribute groups
+
+Groups are global definitions that families reference. A family does not own them. "Care
+instructions" or "SEO" is defined once and included by every family that needs it, so composition is
+the only reuse mechanism and families never inherit from each other.
+
+- An attribute may be in more than one group. The effective attribute set of a family is
+  de-duplicated. **#2 currently stores one `group_id` on the attribute.** This becomes a membership
+  table with #3, when families make overlap matter, and the column is migrated into it.
+- What belongs to the family and not the group: which groups it includes, requirements per channel
+  (the same group can be mandatory for apparel and optional for accessories), presentation overrides
+  such as tab order, and which variant level owns each attribute.
+
+### Scope
+
+Attributes and groups get a `scope`. Everything stays in the same tables with globally unique
+codes, so storage, API, resolution and exports ignore it. Only the admin UI and validation look at
+it.
+
+```ts
+type Scope =
+  | { kind: 'global' }
+  | { kind: 'entity_type'; id: string } // only valid on families of that type
+  | { kind: 'family'; id: string }      // local to one family, for convenience
+  | { kind: 'plugin'; id: string };     // owned by a plugin, visible globally
+```
+
+- Family scope is a filter plus a soft guard: another family may reference the item, with a warning
+  offering to promote it. Entity type scope is a hard constraint, so a brand-only attribute never
+  appears on a product family.
+- Promote to a wider scope is one step. Demote only when nothing outside the target scope uses it.
+- Codes stay globally unique. A convention such as `apparel.fit_note` helps readability, but does
+  not replace uniqueness.
+- Deleting the owner deletes its local items when nothing else uses them, otherwise promotes them.
+  Scope never dangles.
+- Global views default to global and plugin items, with a toggle for local ones. Search finds local
+  items too, marked with their scope, so nobody duplicates what they could not see.
+- A "loose" attribute on a family is a family-scoped attribute in a family-scoped group, created in
+  one step. Families are always made of groups.
+- Plugin items use a namespace prefix (`dpp.carbon_footprint`), so plugins cannot collide with each
+  other or with user configuration. Only the plugin changes their contents.
+
+**#2 has no `scope` column yet.** It is added with #3, with `global` as the default for existing rows.
+
+## Entity types and families (#3)
+
+An **entity type** (`product`, `brand`, ...) defines a kind of record. It has **base groups** that
+every family of the type includes and cannot opt out of.
+
+A **family** answers what kind of thing an entity is and what that means for its data. It:
+
+1. selects the attribute set, as base groups of the type plus its own groups
+2. sets requirements per channel, which drive completeness
+3. holds variant definitions (#4)
+4. overrides presentation (group order, tabs), and later which roles may edit which groups
+5. is the anchor for mapping channel exports and supplier imports
+
+Rules:
+
+- Every entity has exactly one family. Every entity type has at least one, created as its default,
+  so there is one code path for editing, completeness, validation, imports and exports.
+- A family belongs to exactly one entity type.
+- A family is not a category. Categories are for navigation, and an entity can be in many trees.
+- Families cannot remove base attributes. Requirements combine: the entity type can require `name`
+  everywhere, and a family can tighten that but never loosen it.
+- Keep the base set small. The test: would an integration or core feature break without the
+  attribute? If not, it belongs in a shared group families include by choice.
+- System fields (`id`, `type`, `family`, `parent`, `status`, timestamps) are columns on the entity,
+  not attributes.
+- Changing the family is allowed. Values for attributes outside the new family stay as dormant
+  candidates and are not deleted, so the change can be undone. Base attribute values never go
+  dormant.
+
+## Values (#5, #10)
+
+The atomic unit is a **value candidate**: one row per source, not one effective value.
+
+```text
+value_candidate
+  workspace_id, entity_id, attribute_id
+  locale    ''  when not localised
+  channel   ''  when not channel specific
+  source    'ui', 'erp', 'supplier:acme', 'ai:enrich', 'rule:<id>'
+  state     active | proposed | rejected
+  value     JSON, shaped by the attribute type
+  number    base-unit amount or number, for filtering
+  provenance (actor, job, raw reference), updated_at
+  primary key (workspace_id, entity_id, attribute_id, locale, channel, source)
+```
+
+The resolved value is computed from the attribute's ownership policy. That gives:
+
+- upstream ownership ("dimensions come from ERP and are read-only here")
+- standalone mode, where the UI is the only source, with no separate code path
+- visible conflicts when ERP changes something that someone overrode by hand
+- AI enrichment and supplier data arriving as `proposed` candidates that a person accepts
+- computed attributes as candidates with source `rule:<id>`, going through the same precedence
+
+This replaces the earlier plan of one effective value per key with `source` as an open question.
+Rows are one per value, where Arch Register keeps one JSON blob per entity, because provenance
+(#11), ownership (#10), permissions by locale (#19), completeness (#17) and filtering (#25) all
+work on single values. The cost is more rows and joins when reading a whole entity.
+
+`''` instead of `NULL` keeps the primary key unique in both SQLite and PostgreSQL.
+
+### Resolution
+
+One well-tested function, which API, completeness and exports all go through. A read at (locale L,
+channel C) tries, in order:
+
+1. `(L, C)`, then `(L, *)`, then `(*, C)`, then `(*, *)`
+2. the same again for each locale in L's fallback chain (`sv-FI` → `sv-SE` → `en`)
+3. the same again on the parent entity, up the variant tree
+
+At each step the candidates for the key are resolved by the attribute's ownership policy. Nothing
+inherited or fallen back to is ever copied into rows.
+
+Prototype this first, with tricky cases: an ERP value overridden by hand, locale fallback combined
+with a channel override, and a size inheriting from its colour parent. If it stays simple, the rest
+of the model will too.
+
+## Variants (#4)
+
+A variant is an entity of the same type and family as its parent, linked by `parent_id`. There is no
+separate variant table. A model, a colour level and a size level are ordinary entities.
+
+```text
+variant_definition  family, code, levels: [{ axes: [attribute], attributes: [attribute] }, ...]
+```
+
+- A family can have several definitions (colour and size for jackets, size only for socks, none for
+  accessories). The root entity picks one when created. No definition means a root without children,
+  with no special case.
+- Each attribute is owned by exactly one level and edited only there. Everything not listed belongs
+  to the root. The entity type's base group says an attribute exists, and the variant definition says
+  at which level.
+- Axes are attributes, usually selects, set once and normally neither localised nor scoped. Sibling
+  axis combinations are unique.
+- Children take the family from the root. Changing the family is an operation on the whole tree.
+- No overrides at a lower level by default. If needed, an explicit per-attribute "overridable at
+  level N" flag keeps resolution simple.
+- Moving a variant to another parent is allowed. Its own values move with it and inherited values
+  change.
+- Changing the variant definition of an existing tree is an explicit, previewable migration, not a
+  silent edit.
+- Completeness is calculated on leaves with resolved values, so a missing model description makes
+  every size incomplete. Channels declare which level they syndicate, and exports flatten to that
+  level. Roll-ups ("80% across 24 variants") are aggregates for the UI.
+- ERP usually knows only the leaves, so import needs a grouping step (rules such as a shared style
+  number, or a manual queue). That belongs to the import framework, not the model.
+
+## Identity (#9)
+
+Entities have an internal UUID plus an `external_identifier` table `(entity_id, system, id)` for ERP
+item number, GTIN, supplier SKU, or a channel id. Sync, supplier onboarding and round trips depend
+on it. A SKU is never the primary key. Identifiers attach to whichever level the other system knows.
+
+## Channels, locales, classification, assets
+
+- **Channels** have locales, currencies, a category tree, completeness requirements, output
+  transforms, and the variant level they syndicate.
+- **Locales** have fallback chains.
+- **Classification** links an entity to nodes in several trees. Retailer taxonomies (Google, GS1
+  GPC, Amazon) are further trees with mapping tables.
+- **Assets** are entities with their own values (alt text is localisable) and renditions per channel.
+- Channel specific content is a scope on a value, never a new attribute. A `title_amazon` means the
+  model has leaked.
+
+## Storage
+
+Hybrid, and it must work on both SQLite and PostgreSQL:
+
+- `value_candidate` is the normalised write model: the truth, with provenance.
+- `entity.resolved` is a JSON projection rebuilt when candidates change, shaped
+  `{ attribute: { "locale|channel": value } }`. The API and grid read it. On PostgreSQL it can get a
+  GIN index. It is derived and never a source of truth.
+- A search index for faceted grids over large catalogues, fed from the projection (#25, #27).
+- Completeness materialised per (entity, channel, locale), recalculated when values or
+  requirements change (#17).
+
+This avoids pure EAV, which is hard to query, and generated tables per family, which turn every
+schema change into a migration.
+
+```json
+{
+  "id": "6f1…", "type": "product", "family": "apparel", "parent": "a91…",
+  "identifiers": { "erp": "100234-RED-M", "gtin": "07391234567890" },
+  "values": {
+    "name":       { "en|": "Trail Jacket", "sv|": "Terrängjacka" },
+    "short_desc": { "en|web": "…", "en|amazon": "…" },
+    "weight":     { "|": { "amount": 420, "unit": "g" } }
+  },
+  "completeness": { "web|en": 1.0, "amazon|en": 0.82 }
+}
+```
+
+## History (#20, #33)
+
+```text
+change_set    workspace_id, sequence, actor, source, message, created_at
+value_change  change_set, entity_id, attribute_id, locale, channel, source, old_value, new_value
+```
+
+Every write goes through a change set in the same transaction as the `value_candidate` update.
+Arch Register snapshots the whole entity per version. With locales times channels that grows too
+fast.
+
+- `sequence` increases per workspace. It is allocated from a locked counter row, so that commit
+  order matches sequence order and event consumers (#23) can resume from a position without gaps.
+- Comparing and restoring versions (#33) reads changes between two sequences. Restoring writes a
+  new change set.
+- A release (#34) is a selection plus a sequence. Reading it takes the latest change per value up
+  to that sequence, which will likely need materialising for large releases.
+- Creating, moving and deleting entities and relations are recorded in change sets too.
+- Schema changes are versioned too (#20), with guarded migrations for risky ones (changing a type,
+  making an attribute localisable). Schema snapshots tie into releases.
+- Drafts and approvals (#30) are a later layer of proposed changes over these tables, as Arch
+  Register's change cases are. The `proposed` candidate state covers the simple case.
+
+## Relations (#7, #8)
+
+Typed relations follow Arch Register: a `relation_type` defines the allowed ends and its own
+attributes (such as quantity for bundles and kits), and a `relation` links two entities, with
+direction. Reference entity links (#8) and associations (#7) both use this.
+
+## Decide now, build later
+
+Expensive to change, so settled here: value addressing (entity × attribute × locale × channel ×
+source), entity types as a generic concept, the variant tree in the entity table, external
+identifiers, and the attribute type contract.
+
+Can wait: workflow states beyond `proposed` and `active`, releases, the rules engine, and the search
+backend.
+
+## Open questions
+
+- **Attribute type plugin contract.** The shape of validator, codec, widget and export serialiser
+  registration, and whether plugins ship server and web code together.
+- **Workspace access.** Until membership exists, every user can access every workspace.
+- **Overridable variant attributes.** Off by default. Decide with #4 whether the flag is needed.
+
+## Not taken from Arch Register
+
+- Fields embedded as JSON in each schema, with shared field groups added on top.
+- Whole numbers only, and generic cardinality on every scalar type.
+- Field rename and removal migrations; immutable codes and types avoid them.
+- Shared enumerations. Options belong to one attribute; shared lists of rich values are reference
+  entities.
+- A single JSON blob and a whole-entity snapshot per version.
