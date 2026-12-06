@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import { type ResolvableCandidate, resolveValue } from './resolveValue';
+
+const candidate = (overrides: Partial<ResolvableCandidate>): ResolvableCandidate => ({
+  entity_id: 'self',
+  locale: '',
+  channel: '',
+  source: 'ui',
+  state: 'active',
+  value: 'value',
+  ...overrides
+});
+
+describe('resolveValue', () => {
+  it('lets a value set by hand override the ERP value, until it is removed', () => {
+    const erp = candidate({ source: 'erp', value: 'from erp' });
+    const ui = candidate({ source: 'ui', value: 'by hand' });
+    const request = { chain: ['self'], locale: '', channel: '' };
+
+    expect(resolveValue({ ...request, candidates: [erp, ui] })?.value).toBe('by hand');
+    // The ERP changes its value; the override stays
+    expect(
+      resolveValue({ ...request, candidates: [{ ...erp, value: 'newer' }, ui] })?.from.source
+    ).toBe('ui');
+    expect(resolveValue({ ...request, candidates: [erp] })?.value).toBe('from erp');
+  });
+
+  it('prefers rules over other systems and breaks ties by source name', () => {
+    const request = { chain: ['self'], locale: '', channel: '' };
+    const candidates = [
+      candidate({ source: 'supplier:acme', value: 'supplier' }),
+      candidate({ source: 'rule:7', value: 'rule' }),
+      candidate({ source: 'erp', value: 'erp' })
+    ];
+    expect(resolveValue({ ...request, candidates })?.value).toBe('rule');
+    expect(
+      resolveValue({ ...request, candidates: candidates.filter(c => c.source !== 'rule:7') })?.value
+    ).toBe('erp');
+  });
+
+  it('combines locale fallback with a channel override', () => {
+    const candidates = [
+      candidate({ locale: 'en', value: 'en' }),
+      candidate({ locale: 'sv-SE', value: 'sv-SE' }),
+      candidate({ locale: 'sv-SE', channel: 'web', value: 'sv-SE web' }),
+      candidate({ locale: 'en', channel: 'web', value: 'en web' })
+    ];
+    const request = { chain: ['self'], candidates, fallbacks: ['sv-SE', 'en'] };
+
+    // The channel override of the fallback locale wins over the plain value of the fallback
+    expect(resolveValue({ ...request, locale: 'sv-FI', channel: 'web' })?.value).toBe('sv-SE web');
+    // No channel override for print, so the plain fallback value is used
+    expect(resolveValue({ ...request, locale: 'sv-FI', channel: 'print' })?.value).toBe('sv-SE');
+    // The requested locale comes before its fallbacks
+    expect(
+      resolveValue({
+        ...request,
+        candidates: [...candidates, candidate({ locale: 'sv-FI', value: 'sv-FI' })],
+        locale: 'sv-FI',
+        channel: 'web'
+      })?.value
+    ).toBe('sv-FI');
+    // Only English exists for German, via no fallback
+    expect(resolveValue({ ...request, locale: 'de', channel: '', fallbacks: ['en'] })?.value).toBe(
+      'en'
+    );
+  });
+
+  it('tries (L, C), (L, *), (*, C), (*, *) in that order', () => {
+    const all = [
+      candidate({ locale: 'en', channel: 'web', value: 'L,C' }),
+      candidate({ locale: 'en', channel: '', value: 'L,*' }),
+      candidate({ locale: '', channel: 'web', value: '*,C' }),
+      candidate({ locale: '', channel: '', value: '*,*' })
+    ];
+    const request = { chain: ['self'], locale: 'en', channel: 'web' };
+    const values = [];
+    for (let remaining = all; remaining.length > 0; remaining = remaining.slice(1)) {
+      values.push(resolveValue({ ...request, candidates: remaining })?.value);
+    }
+    expect(values).toEqual(['L,C', 'L,*', '*,C', '*,*']);
+  });
+
+  it('lets a size inherit from its colour parent and model grandparent', () => {
+    const candidates = [
+      candidate({ entity_id: 'model', value: 'model description' }),
+      candidate({ entity_id: 'colour', value: 'colour description' })
+    ];
+    const request = { locale: '', channel: '', candidates };
+
+    expect(resolveValue({ ...request, chain: ['size', 'colour', 'model'] })?.from).toEqual({
+      entity_id: 'colour',
+      locale: '',
+      channel: '',
+      source: 'ui'
+    });
+    expect(resolveValue({ ...request, chain: ['size2', 'model'] })?.value).toBe(
+      'model description'
+    );
+    // The size's own value beats its parents
+    expect(
+      resolveValue({
+        ...request,
+        chain: ['size', 'colour', 'model'],
+        candidates: [...candidates, candidate({ entity_id: 'size', value: 'own' })]
+      })?.value
+    ).toBe('own');
+  });
+
+  it('finds a value on the entity in any locale before looking at the parent', () => {
+    const candidates = [
+      candidate({ entity_id: 'size', locale: 'en', value: 'size en' }),
+      candidate({ entity_id: 'model', locale: 'sv', value: 'model sv' })
+    ];
+    const request = { chain: ['size', 'model'], candidates, channel: '', fallbacks: ['en'] };
+    expect(resolveValue({ ...request, locale: 'sv' })?.value).toBe('size en');
+  });
+
+  it('ignores proposed and rejected candidates', () => {
+    const request = { chain: ['self'], locale: '', channel: '' };
+    expect(
+      resolveValue({
+        ...request,
+        candidates: [
+          candidate({ source: 'ai:enrich', state: 'proposed' }),
+          candidate({ source: 'ui', state: 'rejected' })
+        ]
+      })
+    ).toBeNull();
+  });
+});

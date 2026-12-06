@@ -1,0 +1,176 @@
+import { SqliteDatabaseBase } from '../../../db/sqliteBase';
+import type {
+  CandidateKey,
+  ChangeSetDb,
+  ResolvedValues,
+  ValueCandidateDb,
+  ValueChangeDb,
+  ValuesDatabase
+} from './valuesDatabase';
+
+const parse = (json: unknown) => (typeof json === 'string' ? JSON.parse(json) : null);
+const stringify = (value: unknown) => (value === null ? null : JSON.stringify(value));
+
+const mapCandidate = (row: Record<string, unknown>): ValueCandidateDb => ({
+  ...(row as ValueCandidateDb),
+  value: parse(row['value']),
+  updated_at: new Date(row['updated_at'] as string)
+});
+
+const mapChangeSet = (row: Record<string, unknown>): ChangeSetDb => ({
+  ...(row as ChangeSetDb),
+  created_at: new Date(row['created_at'] as string)
+});
+
+const mapChange = (row: Record<string, unknown>) =>
+  ({
+    ...row,
+    old_value: parse(row['old_value']),
+    new_value: parse(row['new_value'])
+  }) as ValueChangeDb & { sequence: number };
+
+const keyParams = (key: CandidateKey) => [
+  key.workspace_id,
+  key.entity_id,
+  key.attribute_id,
+  key.locale,
+  key.channel,
+  key.source
+];
+
+const KEY_WHERE = `workspace_id = ? AND entity_id = ? AND attribute_id = ? AND locale = ?
+  AND channel = ? AND source = ?`;
+
+export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDatabase {
+  async listCandidates(workspaceId: string, entityIds: string[]) {
+    if (entityIds.length === 0) return [];
+    const marks = entityIds.map(() => '?').join(', ');
+    return this.all(
+      `SELECT * FROM value_candidate WHERE workspace_id = ? AND entity_id IN (${marks})`,
+      [workspaceId, ...entityIds],
+      mapCandidate
+    );
+  }
+
+  async getCandidate(key: CandidateKey) {
+    return this.get(
+      `SELECT * FROM value_candidate WHERE ${KEY_WHERE}`,
+      keyParams(key),
+      mapCandidate
+    );
+  }
+
+  async upsertCandidate(candidate: ValueCandidateDb) {
+    this.run(
+      `INSERT INTO value_candidate (workspace_id, entity_id, attribute_id, locale, channel, source,
+         state, value, number, actor, job, raw_ref, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (workspace_id, entity_id, attribute_id, locale, channel, source) DO UPDATE SET
+         state = excluded.state, value = excluded.value, number = excluded.number,
+         actor = excluded.actor, job = excluded.job, raw_ref = excluded.raw_ref,
+         updated_at = excluded.updated_at`,
+      [
+        ...keyParams(candidate),
+        candidate.state,
+        JSON.stringify(candidate.value),
+        candidate.number,
+        candidate.actor,
+        candidate.job,
+        candidate.raw_ref,
+        candidate.updated_at.toISOString()
+      ]
+    );
+  }
+
+  async deleteCandidate(key: CandidateKey) {
+    return this.run(`DELETE FROM value_candidate WHERE ${KEY_WHERE}`, keyParams(key)).changes === 1;
+  }
+
+  async nextSequence(workspaceId: string) {
+    const row = this.get<{ last_sequence: number }>(
+      `INSERT INTO change_counter (workspace_id, last_sequence) VALUES (?, 1)
+       ON CONFLICT (workspace_id) DO UPDATE SET last_sequence = last_sequence + 1
+       RETURNING last_sequence`,
+      [workspaceId]
+    );
+    return row!.last_sequence;
+  }
+
+  async createChangeSet(changeSet: ChangeSetDb) {
+    this.run(
+      `INSERT INTO change_set (id, workspace_id, sequence, actor, source, message, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        changeSet.id,
+        changeSet.workspace_id,
+        changeSet.sequence,
+        changeSet.actor,
+        changeSet.source,
+        changeSet.message,
+        changeSet.created_at.toISOString()
+      ]
+    );
+  }
+
+  async insertValueChanges(changes: ValueChangeDb[]) {
+    for (const change of changes) {
+      this.run(
+        `INSERT INTO value_change (change_set_id, ordinal, entity_id, attribute_id, locale, channel,
+           source, old_state, new_state, old_value, new_value)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          change.change_set_id,
+          change.ordinal,
+          change.entity_id,
+          change.attribute_id,
+          change.locale,
+          change.channel,
+          change.source,
+          change.old_state,
+          change.new_state,
+          stringify(change.old_value),
+          stringify(change.new_value)
+        ]
+      );
+    }
+  }
+
+  async listChanges(workspaceId: string, after: number, upTo: number) {
+    return this.all(
+      `SELECT value_change.*, change_set.sequence FROM value_change
+       JOIN change_set ON change_set.id = value_change.change_set_id
+       WHERE change_set.workspace_id = ? AND change_set.sequence > ? AND change_set.sequence <= ?
+       ORDER BY change_set.sequence, value_change.ordinal`,
+      [workspaceId, after, upTo],
+      mapChange
+    );
+  }
+
+  async listChangeSets(workspaceId: string) {
+    return this.all(
+      'SELECT * FROM change_set WHERE workspace_id = ? ORDER BY sequence',
+      [workspaceId],
+      mapChangeSet
+    );
+  }
+
+  async getResolved(workspaceId: string, entityId: string) {
+    const row = this.get<{ resolved: string }>(
+      'SELECT resolved FROM entity_resolved WHERE workspace_id = ? AND entity_id = ?',
+      [workspaceId, entityId]
+    );
+    return row ? (JSON.parse(row.resolved) as ResolvedValues) : null;
+  }
+
+  async setResolved(workspaceId: string, entityId: string, resolved: ResolvedValues) {
+    this.run(
+      `INSERT INTO entity_resolved (workspace_id, entity_id, resolved) VALUES (?, ?, ?)
+       ON CONFLICT (workspace_id, entity_id) DO UPDATE SET resolved = excluded.resolved`,
+      [workspaceId, entityId, JSON.stringify(resolved)]
+    );
+  }
+
+  async deleteAllResolved(workspaceId: string) {
+    this.run('DELETE FROM entity_resolved WHERE workspace_id = ?', [workspaceId]);
+  }
+}
