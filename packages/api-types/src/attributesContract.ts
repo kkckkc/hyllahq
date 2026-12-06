@@ -71,6 +71,70 @@ const priceConfigSchema = z.object({
     .describe('When set, only these currencies are accepted')
 });
 
+export const tableColumnKinds = [
+  'text',
+  'integer',
+  'decimal',
+  'boolean',
+  'select',
+  'date'
+] as const;
+
+const tableColumnSchema = z
+  .object({
+    code: codeSchema,
+    label: z.string().min(1).max(200),
+    kind: z.enum(tableColumnKinds),
+    required: z.boolean().default(false),
+    unit: z.string().max(32).optional().describe('Shown next to decimal and integer columns'),
+    options: optionsSchema.optional().describe('Required for select columns')
+  })
+  .superRefine((column, ctx) => {
+    if (column.kind === 'select' && (column.options?.length ?? 0) === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: 'Select columns need at least one option'
+      });
+    }
+    if (column.kind !== 'select' && column.options !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: 'Only select columns have options'
+      });
+    }
+  });
+
+const tableConfigSchema = z.object({
+  columns: z
+    .array(tableColumnSchema)
+    .min(1)
+    .superRefine((columns, ctx) => {
+      const seen = new Set<string>();
+      for (const [index, column] of columns.entries()) {
+        if (seen.has(column.code)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [index, 'code'],
+            message: `Duplicate column code '${column.code}'`
+          });
+        }
+        seen.add(column.code);
+      }
+    })
+    .describe('Column codes cannot change kind once the attribute is in use')
+});
+
+const entityReferenceConfigSchema = z.object({
+  entity_types: z
+    .array(codeSchema.or(z.string().regex(/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/)))
+    .min(1)
+    .refine(list => new Set(list).size === list.length, 'Entity types must be unique')
+    .describe('Codes of the entity types a value may point to'),
+  multiple: z.boolean().default(false)
+});
+
 export const attributeTypes = [
   'text',
   'rich_text',
@@ -81,7 +145,9 @@ export const attributeTypes = [
   'boolean',
   'date',
   'price',
-  'asset_reference'
+  'asset_reference',
+  'table',
+  'entity_reference'
 ] as const;
 
 export const attributeTypeSchema = z.enum(attributeTypes);
@@ -99,7 +165,9 @@ export const attributeConfigSchemas = {
   boolean: emptyConfigSchema,
   date: emptyConfigSchema,
   price: priceConfigSchema,
-  asset_reference: emptyConfigSchema
+  asset_reference: emptyConfigSchema,
+  table: tableConfigSchema,
+  entity_reference: entityReferenceConfigSchema
 } as const satisfies Record<AttributeType, z.ZodType>;
 
 const variants = <T extends z.ZodRawShape>(base: T) =>
@@ -113,7 +181,13 @@ const variants = <T extends z.ZodRawShape>(base: T) =>
     z.object({ ...base, type: z.literal('boolean'), config: emptyConfigSchema }),
     z.object({ ...base, type: z.literal('date'), config: emptyConfigSchema }),
     z.object({ ...base, type: z.literal('price'), config: priceConfigSchema }),
-    z.object({ ...base, type: z.literal('asset_reference'), config: emptyConfigSchema })
+    z.object({ ...base, type: z.literal('asset_reference'), config: emptyConfigSchema }),
+    z.object({ ...base, type: z.literal('table'), config: tableConfigSchema }),
+    z.object({
+      ...base,
+      type: z.literal('entity_reference'),
+      config: entityReferenceConfigSchema
+    })
   ]);
 
 const descriptionSchema = z.string().max(2000);

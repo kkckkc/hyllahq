@@ -206,4 +206,182 @@ describe('values API', () => {
     expect(free.status).toBe(200);
     expect(await free.json()).toMatchObject({ scopable: true });
   });
+
+  describe('tables and entity references', () => {
+    let brandType: string;
+    let acme: string;
+    let wool: string;
+    let brand: string;
+    let materials: string;
+    let nutrition: string;
+
+    const referenceEntity = async (code: string, label: string) => {
+      const typeId = randomUUID();
+      const familyId = randomUUID();
+      await db.entities.createEntityType({
+        id: typeId,
+        workspace_id: 'default',
+        code,
+        label,
+        plugin: null,
+        sort_order: 1,
+        created_at: now,
+        updated_at: now
+      });
+      await db.entities.createFamily({
+        id: familyId,
+        workspace_id: 'default',
+        entity_type_id: typeId,
+        code: 'default',
+        label: 'Default',
+        is_default: true,
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+      return { typeId, familyId };
+    };
+
+    const createEntity = async (
+      type: { typeId: string; familyId: string },
+      status: 'draft' | 'active' | 'archived' = 'active'
+    ) => {
+      const id = randomUUID();
+      await db.entities.createEntity({
+        id,
+        workspace_id: 'default',
+        entity_type_id: type.typeId,
+        family_id: type.familyId,
+        parent_id: null,
+        variant_definition_id: null,
+        axis_key: null,
+        status,
+        created_at: now,
+        updated_at: now
+      });
+      return id;
+    };
+
+    beforeEach(async () => {
+      const brands = await referenceEntity('brand', 'Brand');
+      const materialTypes = await referenceEntity('material', 'Material');
+      brandType = brands.typeId;
+      acme = await createEntity(brands);
+      wool = await createEntity(materialTypes);
+      brand = await attribute({
+        code: 'brand_ref',
+        label: 'Brand',
+        type: 'entity_reference',
+        config: { entity_types: ['brand'] }
+      });
+      materials = await attribute({
+        code: 'made_of',
+        label: 'Made of',
+        type: 'entity_reference',
+        config: { entity_types: ['material'], multiple: true }
+      });
+      nutrition = await attribute({
+        code: 'nutrition',
+        label: 'Nutrition',
+        type: 'table',
+        config: {
+          columns: [
+            { code: 'nutrient', label: 'Nutrient', kind: 'text', required: true },
+            { code: 'amount', label: 'Amount', kind: 'decimal' }
+          ]
+        }
+      });
+    });
+
+    it('links to an entity of an allowed type', async () => {
+      expect((await call('PUT', path(model, brand), { value: acme })).status).toBe(200);
+      expect(await (await call('GET', path(size, brand))).json()).toMatchObject({ value: acme });
+      expect((await call('PUT', path(model, materials), { value: [wool] })).status).toBe(200);
+    });
+
+    it('refuses missing entities and entities of another type', async () => {
+      expect((await call('PUT', path(model, brand), { value: randomUUID() })).status).toBe(400);
+      const wrong = await call('PUT', path(model, brand), { value: wool });
+      expect(wrong.status).toBe(400);
+      expect(await wrong.json()).toMatchObject({ message: expect.stringMatching(/material/) });
+      expect((await call('PUT', path(model, brand), { value: model })).status).toBe(400);
+    });
+
+    it('refuses to newly link an archived entity but keeps an existing link', async () => {
+      const archived = await createEntity(
+        {
+          typeId: brandType,
+          familyId: (await db.entities.listFamilies('default', brandType))[0]!.id
+        },
+        'archived'
+      );
+      expect((await call('PUT', path(model, brand), { value: archived })).status).toBe(400);
+
+      await call('PUT', path(model, brand), { value: acme });
+      await db.entities.updateEntity({
+        id: acme,
+        workspace_id: 'default',
+        family_id: (await db.entities.getEntity('default', acme))!.family_id,
+        parent_id: null,
+        axis_key: null,
+        status: 'archived',
+        updated_at: now
+      });
+      expect((await call('PUT', path(model, brand), { value: acme })).status).toBe(200);
+    });
+
+    it('validates attribute settings', async () => {
+      const unknown = await call('POST', `${base}/attributes`, {
+        code: 'ghost',
+        label: 'Ghost',
+        type: 'entity_reference',
+        config: { entity_types: ['nope'] }
+      });
+      expect(unknown.status).toBe(400);
+      const duplicate = await call('POST', `${base}/attributes`, {
+        code: 'dup',
+        label: 'Dup',
+        type: 'table',
+        config: {
+          columns: [
+            { code: 'a', label: 'A', kind: 'text' },
+            { code: 'a', label: 'A', kind: 'text' }
+          ]
+        }
+      });
+      expect(duplicate.status).toBe(400);
+      const noOptions = await call('POST', `${base}/attributes`, {
+        code: 'nope',
+        label: 'Nope',
+        type: 'table',
+        config: { columns: [{ code: 'a', label: 'A', kind: 'select' }] }
+      });
+      expect(noOptions.status).toBe(400);
+    });
+
+    it('only adds table columns', async () => {
+      const columns = [
+        { code: 'nutrient', label: 'Nutrient', kind: 'text', required: true },
+        { code: 'amount', label: 'Amount', kind: 'decimal', required: false }
+      ];
+      const patch = (next: unknown[]) =>
+        call('PATCH', `${base}/attributes/${nutrition}`, { config: { columns: next } });
+      expect(
+        (await patch([...columns, { code: 'note', label: 'Note', kind: 'text' }])).status
+      ).toBe(200);
+      expect((await patch(columns.slice(0, 1))).status).toBe(400);
+      expect((await patch([{ ...columns[0], kind: 'integer' }, columns[1]])).status).toBe(400);
+    });
+
+    it('stores table rows', async () => {
+      const rows = [{ nutrient: 'Fat', amount: '3.5' }];
+      expect((await call('PUT', path(model, nutrition), { value: rows })).status).toBe(200);
+      expect(await (await call('GET', path(size, nutrition))).json()).toMatchObject({
+        value: rows
+      });
+      expect((await call('PUT', path(model, nutrition), { value: [{ amount: '1' }] })).status).toBe(
+        400
+      );
+    });
+  });
 });

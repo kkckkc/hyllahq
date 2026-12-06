@@ -21,7 +21,7 @@ describe('demo attributes', () => {
       expect(parsed.success, attribute.code).toBe(true);
     }
     expect(new Set(all.map(a => a.code)).size).toBe(all.length);
-    expect(new Set(all.map(a => a.type)).size).toBe(10);
+    expect(new Set(all.map(a => a.type)).size).toBe(12);
   });
 
   it('creates everything once and never overwrites', async () => {

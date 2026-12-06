@@ -68,6 +68,39 @@ const currencyDigits = (currency: string) => {
   }
 };
 
+type TableColumn = Extract<AttributeDefinition, { type: 'table' }>['config']['columns'][number];
+
+const tableCell = (column: TableColumn, raw: unknown, previous: readonly string[]) => {
+  switch (column.kind) {
+    case 'text':
+      return text(raw, 2000);
+    case 'integer':
+      if (typeof raw !== 'number' || !Number.isInteger(raw)) return fail('Expected a whole number');
+      return raw;
+    case 'decimal':
+      if (typeof raw !== 'string' || !DECIMAL_PATTERN.test(raw)) {
+        return fail('Expected a decimal string such as "19.90"');
+      }
+      return raw;
+    case 'boolean':
+      if (typeof raw !== 'boolean') return fail('Expected true or false');
+      return raw;
+    case 'date': {
+      if (typeof raw !== 'string' || !DATE_PATTERN.test(raw)) return fail('Expected YYYY-MM-DD');
+      const parsed = new Date(`${raw}T00:00:00.000Z`);
+      if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== raw) {
+        fail('Not a valid date');
+      }
+      return raw;
+    }
+    case 'select': {
+      if (typeof raw !== 'string') return fail('Expected an option code');
+      optionCodes(column.options ?? [], [raw], previous);
+      return raw;
+    }
+  }
+};
+
 const previousList = (previous: unknown): string[] =>
   Array.isArray(previous)
     ? previous.filter((item): item is string => typeof item === 'string')
@@ -169,6 +202,47 @@ export const parseAttributeValue = (
         return { amount, currency };
       });
       return { value: prices, number: null };
+    }
+
+    case 'table': {
+      if (!Array.isArray(raw)) return fail('Expected a list of rows');
+      const columns = new Map(attribute.config.columns.map(column => [column.code, column]));
+      const previousRows = Array.isArray(previous) ? previous.filter(isRecord) : [];
+      const rows = raw.map((row, index) => {
+        if (!isRecord(row)) return fail(`Row ${index + 1}: expected an object`);
+        const parsed: Record<string, unknown> = {};
+        for (const [code, cell] of Object.entries(row)) {
+          const column = columns.get(code);
+          if (!column) return fail(`Row ${index + 1}: '${code}' is not a column`);
+          if (cell === null || cell === undefined) continue;
+          const earlier = previousRows.flatMap(previousRow => previousList(previousRow[code]));
+          try {
+            parsed[code] = tableCell(column, cell, earlier);
+          } catch (error) {
+            if (error instanceof AttributeValueError) {
+              return fail(`Row ${index + 1}, ${column.label}: ${error.message}`);
+            }
+            throw error;
+          }
+        }
+        for (const column of columns.values()) {
+          if (column.required && parsed[column.code] === undefined) {
+            fail(`Row ${index + 1}: ${column.label} is required`);
+          }
+        }
+        return parsed;
+      });
+      return { value: rows, number: null };
+    }
+
+    case 'entity_reference': {
+      const { multiple } = attribute.config;
+      const ids = multiple ? raw : [raw];
+      if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || id === '')) {
+        return fail(multiple ? 'Expected a list of entity ids' : 'Expected an entity id');
+      }
+      if (new Set(ids).size !== ids.length) fail('Entities must not repeat');
+      return { value: multiple ? ids : ids[0], number: null };
     }
 
     case 'asset_reference': {

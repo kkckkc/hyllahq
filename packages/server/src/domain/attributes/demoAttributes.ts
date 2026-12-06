@@ -135,6 +135,35 @@ export const demoGroups: DemoGroup[] = [
       },
       { code: 'organic', label: 'Organic', type: 'boolean' },
       {
+        code: 'nutrition',
+        label: 'Nutrition facts (per 100 g)',
+        type: 'table',
+        config: {
+          columns: [
+            { code: 'nutrient', label: 'Nutrient', kind: 'text', required: true },
+            { code: 'amount', label: 'Amount', kind: 'decimal', required: true, unit: 'g' },
+            {
+              code: 'daily_value',
+              label: 'Daily value (%)',
+              kind: 'integer',
+              required: false
+            }
+          ]
+        }
+      },
+      {
+        code: 'manufacturer',
+        label: 'Manufacturer',
+        type: 'entity_reference',
+        config: { entity_types: ['brand'], multiple: false }
+      },
+      {
+        code: 'made_of',
+        label: 'Made of',
+        type: 'entity_reference',
+        config: { entity_types: ['material'], multiple: true }
+      },
+      {
         code: 'operating_temperature',
         label: 'Operating temperature',
         type: 'measurement',

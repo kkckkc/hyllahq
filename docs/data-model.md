@@ -67,12 +67,23 @@ An attribute has a `code`, a `type`, type-specific `config` and a group.
 | `date` | | `YYYY-MM-DD` |
 | `price` | allowed currencies | list of `{ amount, currency }`, one per currency; `amount` is a decimal string |
 | `asset_reference` | | asset id, unchecked until assets exist (epic #58) |
+| `table` | typed columns (`text`, `integer`, `decimal`, `boolean`, `select`, `date`), each with a code, label, `required`, and for select the options | list of rows, each an object of column code to cell; empty cells are dropped |
+| `entity_reference` | allowed entity type codes, `multiple` | an entity id, or a list of ids when `multiple` |
 
 Measurement values keep the unit that was entered. The amount in the family's base unit is stored
 next to it for comparison and search.
 
-Planned types: `entity_reference` (a link to another entity, such as a brand) and `table`. Each type
-is a unit with a validator, a normaliser, a storage codec and export serialisers, so that core and
+Table columns can be added but not removed or changed in kind, as options can be retired but not
+removed. A table is one value at one address, like `price`, so it is edited and resolved as a whole.
+
+An entity reference points to an entity of one of the allowed types. Reference entities such as
+brands and materials are ordinary entities of their own entity type, with their own families and
+values; nothing in the schema is specific to them. The target must exist, belong to an allowed type
+and not be archived, but a link that already exists stays valid when its target is archived. This
+is checked in `setValue`, since `parseAttributeValue` has no database. Values keep no foreign key to
+the target, so finding what links to an entity is not supported yet.
+
+Each type is a unit with a validator, a normaliser, a storage codec and export serialisers, so that core and
 plugin types are built the same way. In code this is `parseAttributeValue` today. A plugin contract
 is decided before #2 is closed for good, but not built now.
 

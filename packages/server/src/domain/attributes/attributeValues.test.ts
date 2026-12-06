@@ -110,4 +110,73 @@ describe('parseAttributeValue', () => {
     invalid(attribute, '');
     invalid(attribute, 1);
   });
+
+  describe('table', () => {
+    const attribute: AttributeDefinition = {
+      type: 'table',
+      config: {
+        columns: [
+          { code: 'nutrient', label: 'Nutrient', kind: 'text', required: true },
+          { code: 'amount', label: 'Amount', kind: 'decimal', required: false },
+          { code: 'servings', label: 'Servings', kind: 'integer', required: false },
+          { code: 'size', label: 'Size', kind: 'select', required: false, options }
+        ]
+      }
+    };
+
+    it('accepts rows of typed cells', () => {
+      const rows = [
+        { nutrient: 'Fat', amount: '3.5', servings: 2, size: 'red' },
+        { nutrient: 'Salt' }
+      ];
+      expect(parse(attribute, rows)).toEqual({ value: rows, number: null });
+      expect(parse(attribute, []).value).toEqual([]);
+    });
+
+    it('drops empty cells', () => {
+      expect(parse(attribute, [{ nutrient: 'Fat', amount: null }]).value).toEqual([
+        { nutrient: 'Fat' }
+      ]);
+    });
+
+    it('refuses what does not fit the columns', () => {
+      invalid(attribute, { nutrient: 'Fat' });
+      invalid(attribute, ['Fat']);
+      invalid(attribute, [{ nutrient: 'Fat', unknown: 1 }]);
+      invalid(attribute, [{ amount: '1.0' }]);
+      invalid(attribute, [{ nutrient: 'Fat', amount: 1.5 }]);
+      invalid(attribute, [{ nutrient: 'Fat', servings: 1.5 }]);
+      invalid(attribute, [{ nutrient: 'Fat', size: 'purple' }]);
+      invalid(attribute, [{ nutrient: 'Fat', size: 'green' }]);
+    });
+
+    it('keeps a retired option that is already set', () => {
+      const rows = [{ nutrient: 'Fat', size: 'green' }];
+      expect(parse(attribute, rows, rows).value).toEqual(rows);
+    });
+  });
+
+  describe('entity_reference', () => {
+    const single: AttributeDefinition = {
+      type: 'entity_reference',
+      config: { entity_types: ['brand'], multiple: false }
+    };
+    const several: AttributeDefinition = {
+      type: 'entity_reference',
+      config: { entity_types: ['material'], multiple: true }
+    };
+
+    it('takes one id, or a list when several are allowed', () => {
+      expect(parse(single, 'e1').value).toBe('e1');
+      expect(parse(several, ['e1', 'e2']).value).toEqual(['e1', 'e2']);
+    });
+
+    it('refuses the wrong shape and repeats', () => {
+      invalid(single, ['e1']);
+      invalid(single, '');
+      invalid(several, 'e1');
+      invalid(several, ['e1', 'e1']);
+      invalid(several, [1]);
+    });
+  });
 });
