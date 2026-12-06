@@ -3,6 +3,7 @@ import type {
   AttributeType,
   CreateAttribute
 } from '@hyllahq/api-types/attributesContract';
+import type { tableColumnKinds } from '@hyllahq/api-types/attributesContract';
 import {
   isMeasurementFamily,
   type MeasurementFamily,
@@ -19,8 +20,45 @@ export const typeLabels: Record<AttributeType, string> = {
   boolean: 'Boolean',
   date: 'Date',
   price: 'Price',
-  asset_reference: 'Asset reference'
+  asset_reference: 'Asset reference',
+  table: 'Table',
+  entity_reference: 'Entity reference'
 };
+
+export type ColumnKind = (typeof tableColumnKinds)[number];
+
+export type ColumnDraft = {
+  code: string;
+  label: string;
+  kind: ColumnKind;
+  required: boolean;
+  unit: string;
+  /** Select columns only: "code=Label" pairs separated by commas */
+  options: string;
+  /** Saved columns keep their code and kind and cannot be removed */
+  saved: boolean;
+};
+
+export const emptyColumnDraft = (): ColumnDraft => ({
+  code: '',
+  label: '',
+  kind: 'text',
+  required: false,
+  unit: '',
+  options: '',
+  saved: false
+});
+
+/** Parses "small=Small, large" into options; a code without a label is its own label. */
+export const parseColumnOptions = (text: string) =>
+  text
+    .split(',')
+    .map(part => part.trim())
+    .filter(Boolean)
+    .map(part => {
+      const [code = '', ...label] = part.split('=');
+      return { code: code.trim(), label: label.join('=').trim() || code.trim(), retired: false };
+    });
 
 export type OptionDraft = {
   code: string;
@@ -50,6 +88,10 @@ export type Draft = {
   options: OptionDraft[];
   /** Comma separated, empty for any currency */
   currencies: string;
+  columns: ColumnDraft[];
+  /** Codes of the entity types an entity reference may point to */
+  entityTypes: string[];
+  multiple: boolean;
 };
 
 export const emptyDraft = (): Draft => ({
@@ -68,7 +110,10 @@ export const emptyDraft = (): Draft => ({
   family: 'length',
   unit: 'cm',
   options: [],
-  currencies: ''
+  currencies: '',
+  columns: [],
+  entityTypes: [],
+  multiple: false
 });
 
 export const draftFrom = (attribute: Attribute): Draft => {
@@ -104,6 +149,25 @@ export const draftFrom = (attribute: Attribute): Draft => {
     case 'price':
       draft.currencies = (attribute.config.currencies ?? []).join(', ');
       break;
+    case 'table':
+      draft.columns = attribute.config.columns.map(column => ({
+        code: column.code,
+        label: column.label,
+        kind: column.kind,
+        required: column.required,
+        unit: column.unit ?? '',
+        options: (column.options ?? [])
+          .map(option =>
+            option.label === option.code ? option.code : `${option.code}=${option.label}`
+          )
+          .join(', '),
+        saved: true
+      }));
+      break;
+    case 'entity_reference':
+      draft.entityTypes = attribute.config.entity_types;
+      draft.multiple = attribute.config.multiple;
+      break;
   }
   return draft;
 };
@@ -136,6 +200,19 @@ export const configFrom = (draft: Draft): Record<string, unknown> => {
         .filter(Boolean);
       return currencies.length === 0 ? {} : { currencies };
     }
+    case 'table':
+      return {
+        columns: draft.columns.map(column => ({
+          code: column.code,
+          label: column.label,
+          kind: column.kind,
+          required: column.required,
+          ...(column.unit === '' ? {} : { unit: column.unit }),
+          ...(column.kind === 'select' ? { options: parseColumnOptions(column.options) } : {})
+        }))
+      };
+    case 'entity_reference':
+      return { entity_types: draft.entityTypes, multiple: draft.multiple };
     default:
       return {};
   }

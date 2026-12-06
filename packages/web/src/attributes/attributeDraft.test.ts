@@ -36,6 +36,41 @@ describe('attribute draft', () => {
     expect(configFrom(draft)).toEqual({ options: [{ code: 'red', label: 'Red', retired: true }] });
   });
 
+  it('round-trips table columns and keeps saved ones fixed', () => {
+    const attribute: Attribute = {
+      ...base,
+      type: 'table',
+      config: {
+        columns: [
+          { code: 'nutrient', label: 'Nutrient', kind: 'text', required: true },
+          {
+            code: 'size',
+            label: 'Size',
+            kind: 'select',
+            required: false,
+            options: [
+              { code: 's', label: 'Small', retired: false },
+              { code: 'm', label: 'm', retired: false }
+            ]
+          }
+        ]
+      }
+    };
+    const draft = draftFrom(attribute);
+    expect(draft.columns.every(column => column.saved)).toBe(true);
+    expect(draft.columns[1]?.options).toBe('s=Small, m');
+    expect(configFrom(draft)).toEqual(attribute.config);
+  });
+
+  it('round-trips an entity reference', () => {
+    const attribute: Attribute = {
+      ...base,
+      type: 'entity_reference',
+      config: { entity_types: ['brand'], multiple: true }
+    };
+    expect(configFrom(draftFrom(attribute))).toEqual(attribute.config);
+  });
+
   it('carries the locale and channel settings through the draft and the payload', () => {
     const attribute: Attribute = {
       ...base,

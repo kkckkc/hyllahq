@@ -58,6 +58,9 @@ const groupIdsByAttribute = (memberships: AttributeMembershipDb[]) => {
 const groupIdsOf = async (db: DatabaseAdapter, workspace: string, attributeId: string) =>
   groupIdsByAttribute(await db.attributes.listMemberships(workspace)).get(attributeId) ?? [];
 
+type Column = { code: string; kind: string };
+const columnsOf = (config: Record<string, unknown>) => (config['columns'] ?? []) as Column[];
+
 type Option = { code: string; retired: boolean };
 const optionsOf = (config: Record<string, unknown>) => (config['options'] ?? []) as Option[];
 
@@ -77,6 +80,41 @@ const checkConfigChange = (current: AttributeDb, next: Record<string, unknown>) 
   }
   if (current.type === 'measurement' && next['family'] !== current.config['family']) {
     throw new ORPCError('BAD_REQUEST', { message: 'The unit family cannot be changed' });
+  }
+  if (current.type === 'table') {
+    const kept = new Map(columnsOf(next).map(column => [column.code, column.kind]));
+    for (const column of columnsOf(current.config)) {
+      if (!kept.has(column.code)) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: `Column '${column.code}' cannot be removed`
+        });
+      }
+      if (kept.get(column.code) !== column.kind) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: `The kind of column '${column.code}' cannot be changed`
+        });
+      }
+    }
+  }
+  if (current.type === 'entity_reference' && next['multiple'] !== current.config['multiple']) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'Whether several entities can be linked cannot be changed'
+    });
+  }
+};
+
+/** The entity types an entity reference may point to must exist. */
+const requireEntityTypes = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  type: string,
+  config: Record<string, unknown>
+) => {
+  if (type !== 'entity_reference') return;
+  for (const code of config['entity_types'] as string[]) {
+    if (!(await db.entities.getEntityTypeByCode(workspace, code))) {
+      throw new ORPCError('BAD_REQUEST', { message: `Entity type '${code}' not found` });
+    }
   }
 };
 
@@ -110,6 +148,7 @@ const router = base.router({
     create: attributes.create.use(requireAdmin).handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       await requireGroups(context.db, input.workspace, input.group_ids);
+      await requireEntityTypes(context.db, input.workspace, input.type, input.config);
       const now = new Date();
 
       const attribute = await orConflict(
@@ -155,6 +194,7 @@ const router = base.router({
         }
         config = parsed.data as Record<string, unknown>;
         checkConfigChange(current, config);
+        await requireEntityTypes(context.db, input.workspace, current.type, config);
       }
       if (input.group_ids !== undefined) {
         await requireGroups(context.db, input.workspace, input.group_ids);

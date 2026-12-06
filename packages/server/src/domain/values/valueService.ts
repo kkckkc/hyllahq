@@ -247,6 +247,33 @@ const checkLevel = async (
 };
 
 /**
+ * Checks what a pure parse cannot: that every referenced entity exists, is of an allowed type and
+ * is not archived, unless it was already referenced.
+ */
+const checkReferences = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  attribute: AttributeDefinition,
+  value: unknown,
+  previous: unknown
+) => {
+  if (attribute.type !== 'entity_reference') return;
+  const ids = attribute.config.multiple ? (value as string[]) : [value as string];
+  const before = new Set(Array.isArray(previous) ? previous : [previous]);
+  for (const id of ids) {
+    const target = await db.entities.getEntity(workspaceId, id);
+    if (!target) throw new ValueError(`Entity '${id}' not found`);
+    const type = await db.entities.getEntityType(workspaceId, target.entity_type_id);
+    if (!type || !attribute.config.entity_types.includes(type.code)) {
+      throw new ValueError(`Entities of type '${type?.code ?? 'unknown'}' are not allowed here`);
+    }
+    if (target.status === 'archived' && !before.has(id)) {
+      throw new ValueError(`Entity '${id}' is archived`);
+    }
+  }
+};
+
+/**
  * Sets the value one source has for an address. A proposal (`state: 'proposed'`) is stored but
  * does not resolve until it is accepted.
  */
@@ -272,11 +299,9 @@ export const setValue = async (
   const existing = await db.values.getCandidate(keyOf(context.workspaceId, address));
   await checkScope(db, context.workspaceId, attribute, address);
 
-  const parsed = parseAttributeValue(
-    { type: attribute.type, config: attribute.config } as AttributeDefinition,
-    raw,
-    { previous: existing?.value }
-  );
+  const definition = { type: attribute.type, config: attribute.config } as AttributeDefinition;
+  const parsed = parseAttributeValue(definition, raw, { previous: existing?.value });
+  await checkReferences(db, context.workspaceId, definition, parsed.value, existing?.value);
 
   await applyChange(db, context, address, options, previous => ({
     ...keyOf(context.workspaceId, address),

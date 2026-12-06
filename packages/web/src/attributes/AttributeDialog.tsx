@@ -18,22 +18,26 @@ import {
   DialogTitle
 } from '@hyllahq/components/Dialog';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
+import { tableColumnKinds } from '@hyllahq/api-types/attributesContract';
 import { Form } from '@hyllahq/components/Form';
 import { Input } from '@hyllahq/components/Input';
 import { NumberField } from '@hyllahq/components/NumberField';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { Switch } from '@hyllahq/components/Switch';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
+import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { api } from '../lib/apiClient';
 import styles from './AttributeDialog.module.css';
 import {
   codeFromLabel,
   configFrom,
   createPayload,
+  type ColumnDraft,
   type Draft,
   defaultUnitFor,
   draftFrom,
+  emptyColumnDraft,
   emptyDraft,
   type OptionDraft,
   typeLabels,
@@ -115,6 +119,140 @@ const OptionsEditor = ({
         </Button>
       </div>
     </div>
+  );
+};
+
+const ColumnsEditor = ({
+  columns,
+  onChange
+}: {
+  columns: ColumnDraft[];
+  onChange: (columns: ColumnDraft[]) => void;
+}) => {
+  const update = (index: number, change: Partial<ColumnDraft>) =>
+    onChange(columns.map((column, i) => (i === index ? { ...column, ...change } : column)));
+
+  return (
+    <div className={styles.options}>
+      {columns.map((column, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: columns have no stable id until saved
+        <div className={styles.option} key={index}>
+          <Input
+            aria-label="Column code"
+            placeholder="code"
+            value={column.code}
+            readOnly={column.saved}
+            onChange={event => update(index, { code: event.target.value })}
+          />
+          <Input
+            aria-label="Column label"
+            placeholder="Label"
+            value={column.label}
+            onChange={event => update(index, { label: event.target.value })}
+          />
+          <select
+            aria-label="Column kind"
+            value={column.kind}
+            disabled={column.saved}
+            onChange={event => update(index, { kind: event.target.value as ColumnDraft['kind'] })}
+          >
+            {tableColumnKinds.map(kind => (
+              <option key={kind} value={kind}>
+                {kind}
+              </option>
+            ))}
+          </select>
+          <Switch
+            checked={column.required}
+            onCheckedChange={required => update(index, { required })}
+          >
+            Required
+          </Switch>
+          {column.kind === 'select' && (
+            <Input
+              aria-label="Column options"
+              placeholder="small=Small, large=Large"
+              value={column.options}
+              onChange={event => update(index, { options: event.target.value })}
+            />
+          )}
+          {(column.kind === 'decimal' || column.kind === 'integer') && (
+            <Input
+              aria-label="Column unit"
+              placeholder="unit, for example g"
+              value={column.unit}
+              onChange={event => update(index, { unit: event.target.value })}
+            />
+          )}
+          {column.saved ? (
+            <span />
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              tone="neutral"
+              aria-label="Remove column"
+              onClick={() => onChange(columns.filter((_, i) => i !== index))}
+            >
+              ×
+            </Button>
+          )}
+        </div>
+      ))}
+      <div>
+        <Button
+          type="button"
+          variant="outline"
+          tone="neutral"
+          size="sm"
+          onClick={() => onChange([...columns, emptyColumnDraft()])}
+        >
+          Add column
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+const EntityReferenceSettings = ({
+  draft,
+  editing,
+  change
+}: {
+  draft: Draft;
+  editing: boolean;
+  change: (change: Partial<Draft>) => void;
+}) => {
+  const { data: entityTypes = [] } = useQuery(entityTypesQuery);
+  return (
+    <>
+      <fieldset>
+        <legend>Allowed entity types</legend>
+        {entityTypes.map(entityType => (
+          <label key={entityType.code} style={{ display: 'block' }}>
+            <input
+              type="checkbox"
+              checked={draft.entityTypes.includes(entityType.code)}
+              onChange={event =>
+                change({
+                  entityTypes: event.target.checked
+                    ? [...draft.entityTypes, entityType.code]
+                    : draft.entityTypes.filter(code => code !== entityType.code)
+                })
+              }
+            />{' '}
+            {entityType.label}
+          </label>
+        ))}
+      </fieldset>
+      <Switch
+        checked={draft.multiple}
+        disabled={editing}
+        onCheckedChange={multiple => change({ multiple })}
+      >
+        Allow several entities
+      </Switch>
+    </>
   );
 };
 
@@ -201,6 +339,10 @@ const TypeSettings = ({
     case 'select':
     case 'multi_select':
       return <OptionsEditor options={draft.options} onChange={options => change({ options })} />;
+    case 'table':
+      return <ColumnsEditor columns={draft.columns} onChange={columns => change({ columns })} />;
+    case 'entity_reference':
+      return <EntityReferenceSettings draft={draft} editing={editing} change={change} />;
     case 'price':
       return (
         <Field>
