@@ -202,20 +202,21 @@ export const seedDemoAttributes = async (
           result.skipped++;
           continue;
         }
+        const attributeId = randomUUID();
         await tx.attributes.createAttribute({
-          id: randomUUID(),
+          id: attributeId,
           workspace_id: workspaceId,
           code: attribute.code,
           label: attribute.label,
           description: attribute.description ?? '',
           type: attribute.type,
           config: attribute.config ?? {},
-          group_id: groupId,
           sort_order: attributeOrder++,
           archived: false,
           created_at: now,
           updated_at: now
         });
+        await tx.attributes.setAttributeGroups(workspaceId, attributeId, [groupId]);
         result.attributes++;
       }
     }

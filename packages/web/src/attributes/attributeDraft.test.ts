@@ -8,7 +8,7 @@ const base = {
   code: 'c',
   label: 'C',
   description: '',
-  group_id: null,
+  group_ids: [],
   sort_order: 0,
   archived: false,
   created_at: '',

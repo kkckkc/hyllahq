@@ -116,7 +116,7 @@ describe('attributes API', () => {
     expect(list[4]).toMatchObject({
       workspace: 'default',
       description: '',
-      group_id: null,
+      group_ids: [],
       archived: false,
       config: { options: [{ code: 'red', retired: false }, { code: 'blue' }] }
     });
@@ -145,7 +145,7 @@ describe('attributes API', () => {
         }
       },
       { code: 'a', label: 'x', type: 'price', config: { currencies: ['eur'] } },
-      { code: 'a', label: 'x', type: 'text', config: {}, group_id: 'missing' }
+      { code: 'a', label: 'x', type: 'text', config: {}, group_ids: ['missing'] }
     ];
     for (const body of invalid) {
       expect((await create(body)).status, JSON.stringify(body)).toBe(400);
@@ -178,7 +178,7 @@ describe('attributes API', () => {
     const response = await call('PATCH', `${base}/attributes/${id}`, {
       label: 'Color',
       description: 'Main colour',
-      group_id: group.id,
+      group_ids: [group.id],
       archived: true,
       code: 'other',
       type: 'text'
@@ -188,7 +188,7 @@ describe('attributes API', () => {
       type: 'select',
       label: 'Color',
       description: 'Main colour',
-      group_id: group.id,
+      group_ids: [group.id],
       archived: true
     });
 
@@ -256,9 +256,9 @@ describe('attributes API', () => {
     });
     expect(await renamed.json()).toMatchObject({ code: 'a', label: 'First', sort_order: 5 });
 
-    const { id } = await (await create({ ...colour, group_id: first.id })).json();
+    const { id } = await (await create({ ...colour, group_ids: [first.id] })).json();
     expect((await call('DELETE', `${base}/attribute-groups/${first.id}`)).status).toBe(200);
-    expect((await (await call('GET', `${base}/attributes/${id}`)).json()).group_id).toBeNull();
+    expect((await (await call('GET', `${base}/attributes/${id}`)).json()).group_ids).toEqual([]);
     expect((await call('DELETE', `${base}/attribute-groups/${first.id}`)).status).toBe(404);
 
     const groups = await (await call('GET', `${base}/attribute-groups`)).json();

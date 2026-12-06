@@ -1,0 +1,377 @@
+import { randomUUID } from 'node:crypto';
+import { type Entity, entitiesContract } from '@hyllahq/api-types/entitiesContract';
+import {
+  type EntityType,
+  entityTypesContract,
+  type Family
+} from '@hyllahq/api-types/entityTypesContract';
+import { implement, ORPCError } from '@orpc/server';
+import type { DatabaseAdapter } from '../../db/database';
+import { DatabaseError } from '../../db/databaseError';
+import type { AuthenticatedEvent } from '../../middleware/auth';
+import { createOrpcHandler } from '../../utils/orpcHandler';
+import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
+import type { EntityDb, EntityTypeDb, FamilyDb, GroupLinkDb } from './db/entitiesDatabase';
+import { createEntityTypeWithDefaultFamily } from './entityTypeService';
+
+type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
+
+const base = implement({ ...entityTypesContract, ...entitiesContract }).$context<Context>();
+
+const requireAdmin = base.middleware(({ context, next }) => {
+  if (!context.event.context.user.is_admin) {
+    throw new ORPCError('FORBIDDEN', { message: 'Administrator access required' });
+  }
+  return next();
+});
+
+const groupIdsByOwner = (links: GroupLinkDb[]) => {
+  const map = new Map<string, string[]>();
+  for (const { owner_id, group_id } of links) {
+    map.set(owner_id, [...(map.get(owner_id) ?? []), group_id]);
+  }
+  return map;
+};
+
+const toEntityType = (
+  { workspace_id, ...entityType }: EntityTypeDb,
+  baseGroupIds: string[],
+  defaultFamilyId: string
+): EntityType => ({
+  ...entityType,
+  workspace: workspace_id,
+  base_group_ids: baseGroupIds,
+  default_family_id: defaultFamilyId,
+  created_at: entityType.created_at.toISOString(),
+  updated_at: entityType.updated_at.toISOString()
+});
+
+const toFamily = ({ workspace_id, ...family }: FamilyDb, groupIds: string[]): Family => ({
+  ...family,
+  workspace: workspace_id,
+  group_ids: groupIds,
+  created_at: family.created_at.toISOString(),
+  updated_at: family.updated_at.toISOString()
+});
+
+const toEntity = ({ workspace_id, ...entity }: EntityDb): Entity => ({
+  ...entity,
+  workspace: workspace_id,
+  created_at: entity.created_at.toISOString(),
+  updated_at: entity.updated_at.toISOString()
+});
+
+const loadEntityType = async (db: DatabaseAdapter, workspace: string, entityType: EntityTypeDb) => {
+  const [groups, defaultFamily] = await Promise.all([
+    db.entities.listEntityTypeGroups(workspace),
+    db.entities.getDefaultFamily(workspace, entityType.id)
+  ]);
+  return toEntityType(
+    entityType,
+    groupIdsByOwner(groups).get(entityType.id) ?? [],
+    found(defaultFamily, 'Default family not found').id
+  );
+};
+
+const requireGroups = async (db: DatabaseAdapter, workspace: string, ids: string[]) => {
+  const known = new Set((await db.attributes.listGroups(workspace)).map(group => group.id));
+  if (ids.some(id => !known.has(id))) {
+    throw new ORPCError('BAD_REQUEST', { message: 'Attribute group not found' });
+  }
+};
+
+/** The family must belong to the type; the database enforces this too. */
+const requireFamilyOfType = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  entityTypeId: string,
+  familyId: string
+) => {
+  const family = await db.entities.getFamily(workspace, familyId);
+  if (family === null || family.entity_type_id !== entityTypeId) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'The family does not belong to the entity type'
+    });
+  }
+  return family;
+};
+
+const entityTypes = base.entityTypes;
+const families = base.families;
+const entities = base.entities;
+
+const router = base.router({
+  entityTypes: {
+    list: entityTypes.list.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const [list, groups, allFamilies] = await Promise.all([
+        context.db.entities.listEntityTypes(input.workspace),
+        context.db.entities.listEntityTypeGroups(input.workspace),
+        context.db.entities.listFamilies(input.workspace)
+      ]);
+      const groupIds = groupIdsByOwner(groups);
+      const defaults = new Map(
+        allFamilies.filter(family => family.is_default).map(f => [f.entity_type_id, f.id])
+      );
+      return list.map(entityType =>
+        toEntityType(
+          entityType,
+          groupIds.get(entityType.id) ?? [],
+          defaults.get(entityType.id) ?? ''
+        )
+      );
+    }),
+
+    get: entityTypes.get.handler(async ({ input, context }) =>
+      loadEntityType(
+        context.db,
+        input.workspace,
+        found(
+          await context.db.entities.getEntityType(input.workspace, input.id),
+          'Entity type not found'
+        )
+      )
+    ),
+
+    create: entityTypes.create.use(requireAdmin).handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      // Namespaced codes tell where a type comes from, so only plugins may use them
+      if (input.code.includes('.')) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'Codes with a dot are reserved for plugin entity types'
+        });
+      }
+      await requireGroups(context.db, input.workspace, input.base_group_ids);
+
+      const { entityType, family } = await orConflict(
+        context.db.core.transaction(tx =>
+          createEntityTypeWithDefaultFamily(tx, {
+            workspaceId: input.workspace,
+            code: input.code,
+            label: input.label,
+            plugin: null,
+            baseGroupIds: input.base_group_ids,
+            ...(input.sort_order === undefined ? {} : { sortOrder: input.sort_order })
+          })
+        ),
+        'Entity type'
+      );
+      return toEntityType(entityType, [...new Set(input.base_group_ids)], family.id);
+    }),
+
+    update: entityTypes.update.use(requireAdmin).handler(async ({ input, context }) => {
+      const current = found(
+        await context.db.entities.getEntityType(input.workspace, input.id),
+        'Entity type not found'
+      );
+      if (current.plugin !== null) {
+        throw new ORPCError('FORBIDDEN', {
+          message: `The entity type belongs to plugin '${current.plugin}' and cannot be changed`
+        });
+      }
+      if (input.base_group_ids !== undefined) {
+        await requireGroups(context.db, input.workspace, input.base_group_ids);
+      }
+
+      await context.db.core.transaction(async tx => {
+        await tx.entities.updateEntityType({
+          ...current,
+          label: input.label ?? current.label,
+          sort_order: input.sort_order ?? current.sort_order,
+          updated_at: new Date()
+        });
+        if (input.base_group_ids !== undefined) {
+          await tx.entities.setEntityTypeGroups(input.workspace, current.id, input.base_group_ids);
+        }
+      });
+      return loadEntityType(
+        context.db,
+        input.workspace,
+        found(
+          await context.db.entities.getEntityType(input.workspace, input.id),
+          'Entity type not found'
+        )
+      );
+    })
+  },
+
+  families: {
+    list: families.list.handler(async ({ input, context }) => {
+      found(
+        await context.db.entities.getEntityType(input.workspace, input.entity_type_id),
+        'Entity type not found'
+      );
+      const [list, groups] = await Promise.all([
+        context.db.entities.listFamilies(input.workspace, input.entity_type_id),
+        context.db.entities.listFamilyGroups(input.workspace)
+      ]);
+      const groupIds = groupIdsByOwner(groups);
+      return list.map(family => toFamily(family, groupIds.get(family.id) ?? []));
+    }),
+
+    create: families.create.use(requireAdmin).handler(async ({ input, context }) => {
+      const entityType = found(
+        await context.db.entities.getEntityType(input.workspace, input.entity_type_id),
+        'Entity type not found'
+      );
+      if (entityType.plugin !== null) {
+        throw new ORPCError('FORBIDDEN', {
+          message: `The entity type belongs to plugin '${entityType.plugin}' and cannot be changed`
+        });
+      }
+      await requireGroups(context.db, input.workspace, input.group_ids);
+      const now = new Date();
+
+      const family = await orConflict(
+        context.db.core.transaction(async tx => {
+          const created: FamilyDb = {
+            id: randomUUID(),
+            workspace_id: input.workspace,
+            entity_type_id: input.entity_type_id,
+            code: input.code,
+            label: input.label,
+            is_default: false,
+            sort_order:
+              input.sort_order ??
+              (await tx.entities.nextFamilySortOrder(input.workspace, input.entity_type_id)),
+            created_at: now,
+            updated_at: now
+          };
+          await tx.entities.createFamily(created);
+          await tx.entities.setFamilyGroups(input.workspace, created.id, input.group_ids);
+          return created;
+        }),
+        'Family'
+      );
+      return toFamily(family, [...new Set(input.group_ids)]);
+    }),
+
+    update: families.update.use(requireAdmin).handler(async ({ input, context }) => {
+      const current = found(
+        await context.db.entities.getFamily(input.workspace, input.id),
+        'Family not found'
+      );
+      if (input.group_ids !== undefined) {
+        await requireGroups(context.db, input.workspace, input.group_ids);
+      }
+
+      const updated: FamilyDb = {
+        ...current,
+        label: input.label ?? current.label,
+        sort_order: input.sort_order ?? current.sort_order,
+        updated_at: new Date()
+      };
+      await context.db.core.transaction(async tx => {
+        await tx.entities.updateFamily(updated);
+        if (input.group_ids !== undefined) {
+          await tx.entities.setFamilyGroups(input.workspace, current.id, input.group_ids);
+        }
+      });
+      const groups = await context.db.entities.listFamilyGroups(input.workspace);
+      return toFamily(updated, groupIdsByOwner(groups).get(current.id) ?? []);
+    }),
+
+    delete: families.delete.use(requireAdmin).handler(async ({ input, context }) => {
+      const current = found(
+        await context.db.entities.getFamily(input.workspace, input.id),
+        'Family not found'
+      );
+      if (current.is_default) {
+        throw new ORPCError('BAD_REQUEST', { message: 'The default family cannot be deleted' });
+      }
+      try {
+        await context.db.core.transaction(tx =>
+          tx.entities.deleteFamily(input.workspace, input.id)
+        );
+      } catch (error) {
+        if (error instanceof DatabaseError && error.code === 'foreign') {
+          throw new ORPCError('CONFLICT', { message: 'Entities still belong to the family' });
+        }
+        throw error;
+      }
+      return { ok: true };
+    })
+  },
+
+  entities: {
+    list: entities.list.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const { workspace, ...filter } = input;
+      return (await context.db.entities.listEntities(workspace, filter)).map(toEntity);
+    }),
+
+    get: entities.get.handler(async ({ input, context }) =>
+      toEntity(
+        found(await context.db.entities.getEntity(input.workspace, input.id), 'Entity not found')
+      )
+    ),
+
+    create: entities.create.use(requireAdmin).handler(async ({ input, context }) => {
+      const { db } = context;
+      found(
+        await db.entities.getEntityType(input.workspace, input.entity_type_id),
+        'Entity type not found'
+      );
+
+      let parentFamilyId: string | undefined;
+      if (input.parent_id !== null) {
+        const parent = await db.entities.getEntity(input.workspace, input.parent_id);
+        if (parent === null || parent.entity_type_id !== input.entity_type_id) {
+          throw new ORPCError('BAD_REQUEST', {
+            message: 'The parent must exist and be of the same entity type'
+          });
+        }
+        parentFamilyId = parent.family_id;
+      }
+
+      const familyId =
+        input.family_id ??
+        parentFamilyId ??
+        found(
+          await db.entities.getDefaultFamily(input.workspace, input.entity_type_id),
+          'Default family not found'
+        ).id;
+      await requireFamilyOfType(db, input.workspace, input.entity_type_id, familyId);
+
+      const now = new Date();
+      const created: EntityDb = {
+        id: randomUUID(),
+        workspace_id: input.workspace,
+        entity_type_id: input.entity_type_id,
+        family_id: familyId,
+        parent_id: input.parent_id,
+        status: input.status,
+        created_at: now,
+        updated_at: now
+      };
+      await db.entities.createEntity(created);
+      return toEntity(created);
+    }),
+
+    update: entities.update.use(requireAdmin).handler(async ({ input, context }) => {
+      const current = found(
+        await context.db.entities.getEntity(input.workspace, input.id),
+        'Entity not found'
+      );
+      if (input.family_id !== undefined) {
+        await requireFamilyOfType(
+          context.db,
+          input.workspace,
+          current.entity_type_id,
+          input.family_id
+        );
+      }
+      const updated: EntityDb = {
+        ...current,
+        family_id: input.family_id ?? current.family_id,
+        status: input.status ?? current.status,
+        updated_at: new Date()
+      };
+      await context.db.entities.updateEntity(updated);
+      return toEntity(updated);
+    })
+  }
+});
+
+export const createEntitiesHandler = (db: DatabaseAdapter) =>
+  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));

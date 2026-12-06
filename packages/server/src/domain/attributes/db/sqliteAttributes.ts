@@ -3,6 +3,7 @@ import type {
   AttributeDb,
   AttributeDbUpdate,
   AttributeGroupDb,
+  AttributeMembershipDb,
   AttributesDatabase
 } from './attributesDatabase';
 
@@ -48,9 +49,9 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
 
   async createAttribute(attribute: AttributeDb) {
     this.run(
-      `INSERT INTO attribute (id, workspace_id, code, label, description, type, config, group_id,
+      `INSERT INTO attribute (id, workspace_id, code, label, description, type, config,
          sort_order, archived, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         attribute.id,
         attribute.workspace_id,
@@ -59,7 +60,6 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
         attribute.description,
         attribute.type,
         JSON.stringify(attribute.config),
-        attribute.group_id,
         attribute.sort_order,
         attribute.archived ? 1 : 0,
         attribute.created_at.toISOString(),
@@ -70,14 +70,13 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
 
   async updateAttribute(update: AttributeDbUpdate) {
     const result = this.run(
-      `UPDATE attribute SET label = ?, description = ?, config = ?, group_id = ?, sort_order = ?,
+      `UPDATE attribute SET label = ?, description = ?, config = ?, sort_order = ?,
          archived = ?, updated_at = ?
        WHERE workspace_id = ? AND id = ?`,
       [
         update.label,
         update.description,
         JSON.stringify(update.config),
-        update.group_id,
         update.sort_order,
         update.archived ? 1 : 0,
         update.updated_at.toISOString(),
@@ -86,6 +85,30 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
       ]
     );
     return result.changes === 1;
+  }
+
+  async listMemberships(workspaceId: string) {
+    return this.all<AttributeMembershipDb>(
+      `SELECT m.attribute_id, m.group_id FROM attribute_group_member m
+       JOIN attribute_group g ON g.workspace_id = m.workspace_id AND g.id = m.group_id
+       WHERE m.workspace_id = ? ORDER BY g.sort_order, g.code`,
+      [workspaceId],
+      row => row as AttributeMembershipDb
+    );
+  }
+
+  async setAttributeGroups(workspaceId: string, attributeId: string, groupIds: string[]) {
+    this.run('DELETE FROM attribute_group_member WHERE workspace_id = ? AND attribute_id = ?', [
+      workspaceId,
+      attributeId
+    ]);
+    for (const [index, groupId] of [...new Set(groupIds)].entries()) {
+      this.run(
+        `INSERT INTO attribute_group_member (workspace_id, group_id, attribute_id, sort_order)
+         VALUES (?, ?, ?, ?)`,
+        [workspaceId, groupId, attributeId, index]
+      );
+    }
   }
 
   async listGroups(workspaceId: string) {
@@ -146,7 +169,7 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
   }
 
   async deleteGroup(workspaceId: string, id: string) {
-    this.run('UPDATE attribute SET group_id = NULL WHERE workspace_id = ? AND group_id = ?', [
+    this.run('DELETE FROM attribute_group_member WHERE workspace_id = ? AND group_id = ?', [
       workspaceId,
       id
     ]);

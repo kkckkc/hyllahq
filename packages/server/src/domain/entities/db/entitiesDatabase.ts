@@ -1,0 +1,83 @@
+import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
+
+export type EntityTypeDb = {
+  id: string;
+  workspace_id: string;
+  code: string;
+  label: string;
+  /** The plugin that owns the type; null for types created by users. */
+  plugin: string | null;
+  sort_order: number;
+  created_at: Date;
+  updated_at: Date;
+};
+
+export type FamilyDb = {
+  id: string;
+  workspace_id: string;
+  entity_type_id: string;
+  code: string;
+  label: string;
+  is_default: boolean;
+  sort_order: number;
+  created_at: Date;
+  updated_at: Date;
+};
+
+/** The system fields of an entity; these are columns, never attributes. */
+export type EntityDb = {
+  id: string;
+  workspace_id: string;
+  entity_type_id: string;
+  family_id: string;
+  parent_id: string | null;
+  status: EntityStatus;
+  created_at: Date;
+  updated_at: Date;
+};
+
+export type EntityFilter = { entity_type_id?: string; family_id?: string; parent_id?: string };
+
+/** An attribute group attached to an entity type (a base group) or to a family. */
+export type GroupLinkDb = { owner_id: string; group_id: string };
+
+export type EntitiesDatabase = {
+  listEntityTypes(workspaceId: string): Promise<EntityTypeDb[]>;
+  getEntityType(workspaceId: string, id: string): Promise<EntityTypeDb | null>;
+  getEntityTypeByCode(workspaceId: string, code: string): Promise<EntityTypeDb | null>;
+  nextEntityTypeSortOrder(workspaceId: string): Promise<number>;
+  /** Throws a DatabaseError with code `unique` when the code is taken. */
+  createEntityType(entityType: EntityTypeDb): Promise<void>;
+  updateEntityType(
+    update: Pick<EntityTypeDb, 'id' | 'workspace_id' | 'label' | 'sort_order' | 'updated_at'>
+  ): Promise<boolean>;
+  /** Base groups, in group order. */
+  listEntityTypeGroups(workspaceId: string): Promise<GroupLinkDb[]>;
+  /** Replaces the base groups. Unknown groups throw a `foreign` DatabaseError. */
+  setEntityTypeGroups(workspaceId: string, entityTypeId: string, groupIds: string[]): Promise<void>;
+
+  listFamilies(workspaceId: string, entityTypeId?: string): Promise<FamilyDb[]>;
+  getFamily(workspaceId: string, id: string): Promise<FamilyDb | null>;
+  getDefaultFamily(workspaceId: string, entityTypeId: string): Promise<FamilyDb | null>;
+  nextFamilySortOrder(workspaceId: string, entityTypeId: string): Promise<number>;
+  /** Throws `unique` when the code is taken or the type already has a default family. */
+  createFamily(family: FamilyDb): Promise<void>;
+  updateFamily(
+    update: Pick<FamilyDb, 'id' | 'workspace_id' | 'label' | 'sort_order' | 'updated_at'>
+  ): Promise<boolean>;
+  /** Throws a `foreign` DatabaseError while entities still belong to the family. */
+  deleteFamily(workspaceId: string, id: string): Promise<boolean>;
+  listFamilyGroups(workspaceId: string): Promise<GroupLinkDb[]>;
+  setFamilyGroups(workspaceId: string, familyId: string, groupIds: string[]): Promise<void>;
+
+  listEntities(workspaceId: string, filter: EntityFilter): Promise<EntityDb[]>;
+  getEntity(workspaceId: string, id: string): Promise<EntityDb | null>;
+  /**
+   * Throws a `foreign` DatabaseError when the family is not of the entity's type, or the parent
+   * does not exist or is of another type.
+   */
+  createEntity(entity: EntityDb): Promise<void>;
+  updateEntity(
+    update: Pick<EntityDb, 'id' | 'workspace_id' | 'family_id' | 'status' | 'updated_at'>
+  ): Promise<boolean>;
+};

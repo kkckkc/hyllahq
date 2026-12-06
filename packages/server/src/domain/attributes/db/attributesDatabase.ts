@@ -18,7 +18,6 @@ export type AttributeDb = {
   description: string;
   type: AttributeType;
   config: Record<string, unknown>;
-  group_id: string | null;
   sort_order: number;
   archived: boolean;
   created_at: Date;
@@ -28,15 +27,10 @@ export type AttributeDb = {
 /** Code and type are fixed when the attribute is created. */
 export type AttributeDbUpdate = Pick<
   AttributeDb,
-  | 'id'
-  | 'workspace_id'
-  | 'label'
-  | 'description'
-  | 'config'
-  | 'group_id'
-  | 'sort_order'
-  | 'archived'
+  'id' | 'workspace_id' | 'label' | 'description' | 'config' | 'sort_order' | 'archived'
 > & { updated_at: Date };
+
+export type AttributeMembershipDb = { attribute_id: string; group_id: string };
 
 export type AttributesDatabase = {
   listAttributes(workspaceId: string, includeArchived: boolean): Promise<AttributeDb[]>;
@@ -45,6 +39,10 @@ export type AttributesDatabase = {
   /** Throws a DatabaseError with code `unique` when the code is taken. */
   createAttribute(attribute: AttributeDb): Promise<void>;
   updateAttribute(update: AttributeDbUpdate): Promise<boolean>;
+  /** Which groups each attribute belongs to, in group order. */
+  listMemberships(workspaceId: string): Promise<AttributeMembershipDb[]>;
+  /** Replaces the groups of an attribute. Run in a transaction; unknown groups throw `foreign`. */
+  setAttributeGroups(workspaceId: string, attributeId: string, groupIds: string[]): Promise<void>;
 
   listGroups(workspaceId: string): Promise<AttributeGroupDb[]>;
   getGroup(workspaceId: string, id: string): Promise<AttributeGroupDb | null>;
@@ -54,6 +52,9 @@ export type AttributesDatabase = {
   updateGroup(
     update: Pick<AttributeGroupDb, 'id' | 'workspace_id' | 'label' | 'sort_order' | 'updated_at'>
   ): Promise<boolean>;
-  /** Attributes in the group become ungrouped. Run in a transaction. */
+  /**
+   * Attributes leave the group. A group used by an entity type or family cannot be deleted and
+   * throws a `foreign` DatabaseError. Run in a transaction.
+   */
   deleteGroup(workspaceId: string, id: string): Promise<boolean>;
 };

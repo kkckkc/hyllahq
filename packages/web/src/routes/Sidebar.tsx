@@ -35,6 +35,15 @@ const AttributesIcon = () => (
   </Icon>
 );
 
+const EntityTypesIcon = () => (
+  <Icon>
+    <rect x="3" y="3" width="7" height="7" rx="1" />
+    <rect x="14" y="3" width="7" height="7" rx="1" />
+    <rect x="3" y="14" width="7" height="7" rx="1" />
+    <rect x="14" y="14" width="7" height="7" rx="1" />
+  </Icon>
+);
+
 const Section = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className={styles.section}>
     <span className={styles.label}>{label}</span>
@@ -58,6 +67,10 @@ export const Sidebar = () => (
         <Link to="/attributes" className={styles.link}>
           <AttributesIcon />
           Attributes
+        </Link>
+        <Link to="/entity-types" className={styles.link}>
+          <EntityTypesIcon />
+          Entity types
         </Link>
       </Section>
     </nav>

@@ -79,8 +79,8 @@ instructions" or "SEO" is defined once and included by every family that needs i
 the only reuse mechanism and families never inherit from each other.
 
 - An attribute may be in more than one group. The effective attribute set of a family is
-  de-duplicated. **#2 currently stores one `group_id` on the attribute.** This becomes a membership
-  table with #3, when families make overlap matter, and the column is migrated into it.
+  de-duplicated. Membership is the `attribute_group_member` table (#84 replaced the `group_id`
+  column of #2 with it).
 - What belongs to the family and not the group: which groups it includes, requirements per channel
   (the same group can be mandatory for apparel and optional for accessories), presentation overrides
   such as tab order, and which variant level owns each attribute.
@@ -114,7 +114,8 @@ type Scope =
 - Plugin items use a namespace prefix (`dpp.carbon_footprint`), so plugins cannot collide with each
   other or with user configuration. Only the plugin changes their contents.
 
-**#2 has no `scope` column yet.** It is added with #3, with `global` as the default for existing rows.
+**There is no `scope` column yet.** It is added with the first scoped item, with `global` as the
+default for existing rows.
 
 ## Entity types and families (#3)
 
@@ -141,6 +142,21 @@ Rules:
   attribute? If not, it belongs in a shared group families include by choice.
 - System fields (`id`, `type`, `family`, `parent`, `status`, timestamps) are columns on the entity,
   not attributes.
+
+Implementation (#84), in `005_entities.*.sql`:
+
+- Tables: `entity_type`, `family`, `entity_type_group` (base groups), `family_group` and `entity`.
+  Plugin types have a `plugin` code and their `code` is `<plugin>.<code>`; user-created types
+  cannot use a dot.
+- The database enforces the rules with composite keys: a family belongs to one type, an entity's
+  family and parent are of the entity's own type, and a partial unique index allows exactly one
+  default family per type. `status` is `draft`, `active` or `archived`.
+- The default family (`default`, named after the type) is created with the type and cannot be
+  deleted. A family cannot be deleted while entities belong to it, and a group used as a base or
+  family group cannot be deleted.
+- Plugins register types with `createEntityTypeRegistry().register(plugin, {...})`, and `sync`
+  creates the missing ones. Plugin types cannot be edited through the API.
+- A variant omits `family_id` to share its parent's family.
 - Changing the family is allowed. Values for attributes outside the new family stay as dormant
   candidates and are not deleted, so the change can be undone. Base attribute values never go
   dormant.

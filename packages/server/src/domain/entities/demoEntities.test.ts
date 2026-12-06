@@ -1,0 +1,38 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { DatabaseAdapter } from '../../db/database';
+import { createDatabase } from '../../db/factory';
+import { seedDemoAttributes } from '../attributes/demoAttributes';
+import { demoEntities, seedDemoEntities } from './demoEntities';
+import { seedDemoEntityTypes } from './demoEntityTypes';
+
+const total = demoEntities.reduce((sum, entity) => sum + 1 + entity.variants.length, 0);
+
+describe('demo entities', () => {
+  let db: DatabaseAdapter;
+
+  beforeEach(async () => {
+    db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  });
+
+  afterEach(() => db.core.close());
+
+  it('does nothing without the product type', async () => {
+    expect(await seedDemoEntities(db)).toBe(0);
+  });
+
+  it('creates products and variants once', async () => {
+    await seedDemoAttributes(db);
+    await seedDemoEntityTypes(db);
+
+    expect(await seedDemoEntities(db)).toBe(total);
+    expect(await seedDemoEntities(db)).toBe(0);
+
+    const entities = await db.entities.listEntities('default', {});
+    expect(entities).toHaveLength(total);
+    expect(entities.filter(entity => entity.parent_id !== null)).toHaveLength(
+      demoEntities.reduce((sum, entity) => sum + entity.variants.length, 0)
+    );
+    const [type] = await db.entities.listEntityTypes('default');
+    expect(await db.entities.listFamilies('default', type!.id)).toHaveLength(2);
+  });
+});

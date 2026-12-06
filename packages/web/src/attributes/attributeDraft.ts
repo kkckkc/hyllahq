@@ -36,7 +36,8 @@ export type Draft = {
   code: string;
   label: string;
   description: string;
-  groupId: string | null;
+  /** An attribute can be in several groups; the form edits the first and keeps the rest */
+  groupIds: string[];
   archived: boolean;
   maxLength: number | null;
   decimals: number;
@@ -54,7 +55,7 @@ export const emptyDraft = (): Draft => ({
   code: '',
   label: '',
   description: '',
-  groupId: null,
+  groupIds: [],
   archived: false,
   maxLength: null,
   decimals: 0,
@@ -73,7 +74,7 @@ export const draftFrom = (attribute: Attribute): Draft => {
     code: attribute.code,
     label: attribute.label,
     description: attribute.description,
-    groupId: attribute.group_id,
+    groupIds: attribute.group_ids,
     archived: attribute.archived
   };
 
@@ -134,12 +135,18 @@ export const configFrom = (draft: Draft): Record<string, unknown> => {
   }
 };
 
+/** Replaces the first group, or removes it when null, leaving any other groups as they are. */
+export const withPrimaryGroup = (groupIds: string[], groupId: string | null) => {
+  const rest = groupIds.slice(1).filter(id => id !== groupId);
+  return groupId === null ? rest : [groupId, ...rest];
+};
+
 export const createPayload = (draft: Draft): CreateAttribute =>
   ({
     code: draft.code,
     label: draft.label,
     description: draft.description,
-    group_id: draft.groupId,
+    group_ids: draft.groupIds,
     type: draft.type,
     config: configFrom(draft)
   }) as CreateAttribute;

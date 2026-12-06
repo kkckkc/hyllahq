@@ -5,6 +5,8 @@ import { createDatabase } from '../db/factory';
 import { resetDatabase } from '../db/reset';
 import { seedDemoAttributes } from '../domain/attributes/demoAttributes';
 import { createAdminUser } from '../domain/auth/createAdminUser';
+import { seedDemoEntities } from '../domain/entities/demoEntities';
+import { seedDemoEntityTypes } from '../domain/entities/demoEntityTypes';
 
 /** Starts over: deletes all data, then creates the admin user and the demo data. */
 const main = async () => {
@@ -40,6 +42,11 @@ const main = async () => {
 
     const { groups, attributes } = await seedDemoAttributes(db);
     console.log(`Added ${groups} attribute groups and ${attributes} attributes.`);
+
+    if (await seedDemoEntityTypes(db)) console.log("Added the 'product' entity type.");
+
+    const entities = await seedDemoEntities(db);
+    console.log(`Added ${entities} entities.`);
   } finally {
     await db.core.close();
   }

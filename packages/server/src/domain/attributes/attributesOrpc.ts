@@ -10,7 +10,8 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { createOrpcHandler } from '../../utils/orpcHandler';
-import type { AttributeDb, AttributeGroupDb } from './db/attributesDatabase';
+import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
+import type { AttributeDb, AttributeGroupDb, AttributeMembershipDb } from './db/attributesDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -23,10 +24,11 @@ const requireAdmin = base.middleware(({ context, next }) => {
   return next();
 });
 
-const toAttribute = ({ workspace_id, ...attribute }: AttributeDb): Attribute =>
+const toAttribute = ({ workspace_id, ...attribute }: AttributeDb, groupIds: string[]): Attribute =>
   ({
     ...attribute,
     workspace: workspace_id,
+    group_ids: groupIds,
     created_at: attribute.created_at.toISOString(),
     updated_at: attribute.updated_at.toISOString()
   }) as Attribute;
@@ -38,33 +40,23 @@ const toGroup = ({ workspace_id, ...group }: AttributeGroupDb): AttributeGroup =
   updated_at: group.updated_at.toISOString()
 });
 
-const found = <T>(value: T | null, message: string): T => {
-  if (value === null) throw new ORPCError('NOT_FOUND', { message });
-  return value;
-};
-
-const requireWorkspace = async (db: DatabaseAdapter, id: string) => {
-  found(await db.workspaces.getWorkspace(id), 'Workspace not found');
-};
-
-const requireGroup = async (db: DatabaseAdapter, workspace: string, id: string | null) => {
-  if (id === null) return;
-  if (!(await db.attributes.getGroup(workspace, id))) {
+const requireGroups = async (db: DatabaseAdapter, workspace: string, ids: string[]) => {
+  const known = new Set((await db.attributes.listGroups(workspace)).map(group => group.id));
+  if (ids.some(id => !known.has(id))) {
     throw new ORPCError('BAD_REQUEST', { message: 'Attribute group not found' });
   }
 };
 
-/** A code that is already taken is the caller's conflict, not a server error. */
-const orConflict = async <T>(promise: Promise<T>, what: string): Promise<T> => {
-  try {
-    return await promise;
-  } catch (error) {
-    if (error instanceof DatabaseError && error.code === 'unique') {
-      throw new ORPCError('CONFLICT', { message: `${what} code is already in use` });
-    }
-    throw error;
+const groupIdsByAttribute = (memberships: AttributeMembershipDb[]) => {
+  const map = new Map<string, string[]>();
+  for (const { attribute_id, group_id } of memberships) {
+    map.set(attribute_id, [...(map.get(attribute_id) ?? []), group_id]);
   }
+  return map;
 };
+
+const groupIdsOf = async (db: DatabaseAdapter, workspace: string, attributeId: string) =>
+  groupIdsByAttribute(await db.attributes.listMemberships(workspace)).get(attributeId) ?? [];
 
 type Option = { code: string; retired: boolean };
 const optionsOf = (config: Record<string, unknown>) => (config['options'] ?? []) as Option[];
@@ -99,7 +91,10 @@ const router = base.router({
         input.workspace,
         input.include_archived === 'true'
       );
-      return list.map(toAttribute);
+      const groupIds = groupIdsByAttribute(
+        await context.db.attributes.listMemberships(input.workspace)
+      );
+      return list.map(attribute => toAttribute(attribute, groupIds.get(attribute.id) ?? []));
     }),
 
     get: attributes.get.handler(async ({ input, context }) =>
@@ -107,13 +102,14 @@ const router = base.router({
         found(
           await context.db.attributes.getAttribute(input.workspace, input.id),
           'Attribute not found'
-        )
+        ),
+        await groupIdsOf(context.db, input.workspace, input.id)
       )
     ),
 
     create: attributes.create.use(requireAdmin).handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      await requireGroup(context.db, input.workspace, input.group_id);
+      await requireGroups(context.db, input.workspace, input.group_ids);
       const now = new Date();
 
       const attribute = await orConflict(
@@ -126,7 +122,6 @@ const router = base.router({
             description: input.description,
             type: input.type,
             config: input.config,
-            group_id: input.group_id,
             sort_order:
               input.sort_order ?? (await tx.attributes.nextAttributeSortOrder(input.workspace)),
             archived: false,
@@ -134,11 +129,12 @@ const router = base.router({
             updated_at: now
           };
           await tx.attributes.createAttribute(created);
+          await tx.attributes.setAttributeGroups(input.workspace, created.id, input.group_ids);
           return created;
         }),
         'Attribute'
       );
-      return toAttribute(attribute);
+      return toAttribute(attribute, [...new Set(input.group_ids)]);
     }),
 
     update: attributes.update.use(requireAdmin).handler(async ({ input, context }) => {
@@ -158,8 +154,8 @@ const router = base.router({
         config = parsed.data as Record<string, unknown>;
         checkConfigChange(current, config);
       }
-      if (input.group_id !== undefined) {
-        await requireGroup(context.db, input.workspace, input.group_id);
+      if (input.group_ids !== undefined) {
+        await requireGroups(context.db, input.workspace, input.group_ids);
       }
 
       const updated: AttributeDb = {
@@ -167,13 +163,18 @@ const router = base.router({
         label: input.label ?? current.label,
         description: input.description ?? current.description,
         config,
-        group_id: input.group_id === undefined ? current.group_id : input.group_id,
         sort_order: input.sort_order ?? current.sort_order,
         archived: input.archived ?? current.archived,
         updated_at: new Date()
       };
-      await context.db.attributes.updateAttribute(updated);
-      return toAttribute(updated);
+      const groupIds = await context.db.core.transaction(async tx => {
+        await tx.attributes.updateAttribute(updated);
+        if (input.group_ids !== undefined) {
+          await tx.attributes.setAttributeGroups(input.workspace, input.id, input.group_ids);
+        }
+        return groupIdsOf(tx, input.workspace, input.id);
+      });
+      return toAttribute(updated, groupIds);
     })
   },
 
@@ -222,9 +223,16 @@ const router = base.router({
     }),
 
     delete: groups.delete.use(requireAdmin).handler(async ({ input, context }) => {
-      const deleted = await context.db.core.transaction(tx =>
-        tx.attributes.deleteGroup(input.workspace, input.id)
-      );
+      const deleted = await context.db.core
+        .transaction(tx => tx.attributes.deleteGroup(input.workspace, input.id))
+        .catch(error => {
+          if (error instanceof DatabaseError && error.code === 'foreign') {
+            throw new ORPCError('CONFLICT', {
+              message: 'The group is used by an entity type or family'
+            });
+          }
+          throw error;
+        });
       if (!deleted) throw new ORPCError('NOT_FOUND', { message: 'Group not found' });
       return { ok: true };
     })

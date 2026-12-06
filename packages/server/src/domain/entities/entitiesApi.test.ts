@@ -1,0 +1,259 @@
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../../app';
+import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
+import { createAuthProvider } from '../../auth/authProviderRegistry';
+import { createJwtTokenService } from '../../auth/jwtTokenService';
+import { loadServerConfig } from '../../config';
+import type { DatabaseAdapter } from '../../db/database';
+import { createDatabase } from '../../db/factory';
+import { createAdminUser } from '../auth/createAdminUser';
+
+const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
+const password = 'correct horse';
+
+let db: DatabaseAdapter;
+let app: ReturnType<typeof createApp>;
+let admin: string;
+let member: string;
+
+const login = async (username: string) => {
+  const response = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+  expect(response.status).toBe(200);
+  return response.headers
+    .getSetCookie()
+    .map(cookie => cookie.split(';')[0])
+    .join('; ');
+};
+
+beforeEach(async () => {
+  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  const now = new Date();
+  await db.auth.createUser({
+    id: randomUUID(),
+    username: 'member',
+    email: null,
+    display_name: 'member',
+    auth_provider: 'local',
+    password_hash: await argon2PasswordHasher.hash(password),
+    is_active: true,
+    is_admin: false,
+    created_at: now,
+    updated_at: now
+  });
+  app = createApp({
+    db,
+    config,
+    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    tokenService: createJwtTokenService(config.jwt)
+  });
+  admin = await login('admin');
+  member = await login('member');
+});
+
+afterEach(() => db.core.close());
+
+const call = (method: string, path: string, body?: unknown, cookie = admin) =>
+  app.request(`/api${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', cookie },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+
+const base = '/workspaces/default';
+
+type Json = { id: string; default_family_id: string; [key: string]: unknown };
+const json = async (response: Response) => (await response.json()) as Json;
+
+const createType = async (code: string, extra: Record<string, unknown> = {}, cookie = admin) =>
+  call('POST', `${base}/entity-types`, { code, label: code, ...extra }, cookie);
+
+describe('entity types API', () => {
+  it('requires a signed in user and an administrator for changes', async () => {
+    expect((await call('GET', `${base}/entity-types`, undefined, '')).status).toBe(401);
+    expect((await createType('product', {}, member)).status).toBe(403);
+    expect((await call('GET', `${base}/entity-types`, undefined, member)).status).toBe(200);
+  });
+
+  it('creates a type with a default family and base groups', async () => {
+    const group = await json(
+      await call('POST', `${base}/attribute-groups`, { code: 'basics', label: 'Basics' })
+    );
+    const response = await createType('product', { base_group_ids: [group['id']] });
+    expect(response.status).toBe(201);
+    const type = await json(response);
+    expect(type).toMatchObject({ code: 'product', plugin: null, base_group_ids: [group['id']] });
+
+    const families = await (
+      await call('GET', `${base}/entity-types/${type['id']}/families`)
+    ).json();
+    expect(families).toMatchObject([{ id: type['default_family_id'], is_default: true }]);
+  });
+
+  it('refuses duplicate, invalid and namespaced codes', async () => {
+    expect((await createType('product')).status).toBe(201);
+    expect((await createType('product')).status).toBe(409);
+    expect((await createType('Bad Code')).status).toBe(400);
+    expect((await createType('dpp.battery')).status).toBe(400);
+    expect((await createType('x', { base_group_ids: ['missing'] })).status).toBe(400);
+  });
+
+  it('updates label and base groups', async () => {
+    const group = await json(
+      await call('POST', `${base}/attribute-groups`, { code: 'basics', label: 'Basics' })
+    );
+    const type = await json(await createType('product'));
+    const updated = await json(
+      await call('PATCH', `${base}/entity-types/${type['id']}`, {
+        label: 'Goods',
+        base_group_ids: [group['id']],
+        code: 'other'
+      })
+    );
+    expect(updated).toMatchObject({
+      code: 'product',
+      label: 'Goods',
+      base_group_ids: [group['id']]
+    });
+  });
+
+  it('does not let plugin types be changed', async () => {
+    const now = new Date();
+    await db.entities.createEntityType({
+      id: 'plugin-type',
+      workspace_id: 'default',
+      code: 'dpp.battery',
+      label: 'Battery',
+      plugin: 'dpp',
+      sort_order: 0,
+      created_at: now,
+      updated_at: now
+    });
+    const response = await call('PATCH', `${base}/entity-types/plugin-type`, { label: 'x' });
+    expect(response.status).toBe(403);
+    const family = await call('POST', `${base}/entity-types/plugin-type/families`, {
+      code: 'f',
+      label: 'F'
+    });
+    expect(family.status).toBe(403);
+  });
+});
+
+describe('families API', () => {
+  it('creates, updates and deletes families, never the default one', async () => {
+    const group = await json(
+      await call('POST', `${base}/attribute-groups`, { code: 'basics', label: 'Basics' })
+    );
+    const type = await json(await createType('product'));
+    const path = `${base}/entity-types/${type['id']}/families`;
+
+    const created = await call('POST', path, {
+      code: 'shoes',
+      label: 'Shoes',
+      group_ids: [group['id']]
+    });
+    expect(created.status).toBe(201);
+    const family = await json(created);
+    expect(family).toMatchObject({ is_default: false, group_ids: [group['id']] });
+    expect((await call('POST', path, { code: 'shoes', label: 'Again' })).status).toBe(409);
+
+    const updated = await json(
+      await call('PATCH', `${base}/families/${family['id']}`, { label: 'Footwear', group_ids: [] })
+    );
+    expect(updated).toMatchObject({ label: 'Footwear', group_ids: [] });
+
+    expect((await call('DELETE', `${base}/families/${type['default_family_id']}`)).status).toBe(
+      400
+    );
+    expect((await call('DELETE', `${base}/families/${family['id']}`)).status).toBe(200);
+    expect((await call('DELETE', `${base}/families/${family['id']}`)).status).toBe(404);
+  });
+
+  it('keeps groups that types or families use', async () => {
+    const group = await json(
+      await call('POST', `${base}/attribute-groups`, { code: 'basics', label: 'Basics' })
+    );
+    await createType('product', { base_group_ids: [group['id']] });
+    expect((await call('DELETE', `${base}/attribute-groups/${group['id']}`)).status).toBe(409);
+  });
+});
+
+describe('entities API', () => {
+  const setup = async () => {
+    const type = await json(await createType('product'));
+    const family = await json(
+      await call('POST', `${base}/entity-types/${type['id']}/families`, {
+        code: 'shoes',
+        label: 'Shoes'
+      })
+    );
+    return { type, family };
+  };
+  const createEntity = (body: Record<string, unknown>, cookie = admin) =>
+    call('POST', `${base}/entities`, body, cookie);
+
+  it('puts new entities in the default family as drafts', async () => {
+    const { type } = await setup();
+    expect((await createEntity({ entity_type_id: type['id'] }, member)).status).toBe(403);
+    const response = await createEntity({ entity_type_id: type['id'] });
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({
+      entity_type_id: type['id'],
+      family_id: type['default_family_id'],
+      parent_id: null,
+      status: 'draft'
+    });
+  });
+
+  it('creates variants under a parent and inherits its family', async () => {
+    const { type, family } = await setup();
+    const parent = await json(
+      await createEntity({ entity_type_id: type['id'], family_id: family['id'] })
+    );
+    const variant = await json(
+      await createEntity({ entity_type_id: type['id'], parent_id: parent['id'] })
+    );
+    expect(variant).toMatchObject({ parent_id: parent['id'], family_id: family['id'] });
+
+    const list = await (await call('GET', `${base}/entities?parent_id=${parent['id']}`)).json();
+    expect(list).toHaveLength(1);
+  });
+
+  it('refuses families and parents of another type', async () => {
+    const { type, family } = await setup();
+    const other = await json(await createType('brand'));
+    expect(
+      (await createEntity({ entity_type_id: other['id'], family_id: family['id'] })).status
+    ).toBe(400);
+    const parent = await json(await createEntity({ entity_type_id: type['id'] }));
+    expect(
+      (await createEntity({ entity_type_id: other['id'], parent_id: parent['id'] })).status
+    ).toBe(400);
+    expect((await createEntity({ entity_type_id: 'missing' })).status).toBe(404);
+  });
+
+  it('changes status and family', async () => {
+    const { type, family } = await setup();
+    const entity = await json(await createEntity({ entity_type_id: type['id'] }));
+    const updated = await json(
+      await call('PATCH', `${base}/entities/${entity['id']}`, {
+        status: 'active',
+        family_id: family['id']
+      })
+    );
+    expect(updated).toMatchObject({ status: 'active', family_id: family['id'] });
+    expect((await call('GET', `${base}/entities/${entity['id']}`)).status).toBe(200);
+    expect((await call('GET', `${base}/entities/nope`)).status).toBe(404);
+  });
+
+  it('does not delete a family that has entities', async () => {
+    const { type, family } = await setup();
+    await createEntity({ entity_type_id: type['id'], family_id: family['id'] });
+    expect((await call('DELETE', `${base}/families/${family['id']}`)).status).toBe(409);
+  });
+});
