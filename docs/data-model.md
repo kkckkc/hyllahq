@@ -1,6 +1,6 @@
 # Data model
 
-Design for the product data model (epic #1). Only the parts marked **#2** are built. The rest fixes
+Design for the product data model (epic #1). Only the parts marked **#2**, and the value storage and resolution core (**#85**, below), are built. The rest fixes
 the shape so that later features do not force a rewrite.
 
 The starting point is Arch Register (in the `diagram-craft` repository), which has a typed schema
@@ -192,6 +192,18 @@ Rows are one per value, where Arch Register keeps one JSON blob per entity, beca
 work on single values. The cost is more rows and joins when reading a whole entity.
 
 `''` instead of `NULL` keeps the primary key unique in both SQLite and PostgreSQL.
+
+Implementation (#85), in `006_values.*.sql` and `server/src/domain/values/`:
+
+- `value_candidate`, `change_set`, `change_counter` and `value_change` as described here. The
+  projection is the table `entity_resolved` (entity id and JSON) rather than a column on `entity`,
+  so entity rows stay free of derived data.
+- `setValue`, `removeValue` and `setValueState` in `valueService.ts` write the candidate, the change
+  set and the projection of the entity and its descendants in one transaction. `rebuildProjection`
+  and `rebuildAllProjections` recreate the projection from the candidates.
+- Until the ownership policy (#10), `resolveValue` ranks sources as `ui`, then `rule:*`, then all
+  others by name. Only `active` candidates resolve. Locale fallback chains are passed in until
+  locales exist (#5).
 
 ### Resolution
 

@@ -1,0 +1,70 @@
+export type CandidateState = 'active' | 'proposed' | 'rejected';
+
+/** Where a candidate lives. `''` means not localised or not channel specific. */
+export type CandidateKey = {
+  workspace_id: string;
+  entity_id: string;
+  attribute_id: string;
+  locale: string;
+  channel: string;
+  source: string;
+};
+
+export type ValueCandidateDb = CandidateKey & {
+  state: CandidateState;
+  /** Shaped by the attribute type */
+  value: unknown;
+  /** The number to filter on, see `parseAttributeValue` */
+  number: number | null;
+  actor: string | null;
+  job: string | null;
+  raw_ref: string | null;
+  updated_at: Date;
+};
+
+export type ChangeSetDb = {
+  id: string;
+  workspace_id: string;
+  sequence: number;
+  actor: string | null;
+  source: string;
+  message: string | null;
+  created_at: Date;
+};
+
+export type ValueChangeDb = Omit<CandidateKey, 'workspace_id'> & {
+  change_set_id: string;
+  ordinal: number;
+  old_state: CandidateState | null;
+  new_state: CandidateState | null;
+  old_value: unknown;
+  new_value: unknown;
+};
+
+/** Resolved values by attribute id, then `locale|channel`. */
+export type ResolvedValues = Record<string, Record<string, unknown>>;
+
+export type ValuesDatabase = {
+  /** All candidates of the given entities, in no particular order. */
+  listCandidates(workspaceId: string, entityIds: string[]): Promise<ValueCandidateDb[]>;
+  getCandidate(key: CandidateKey): Promise<ValueCandidateDb | null>;
+  /** Throws a `foreign` DatabaseError for an unknown entity or attribute. */
+  upsertCandidate(candidate: ValueCandidateDb): Promise<void>;
+  deleteCandidate(key: CandidateKey): Promise<boolean>;
+
+  /** Allocates the next sequence from the workspace's counter row, locking it until commit. */
+  nextSequence(workspaceId: string): Promise<number>;
+  createChangeSet(changeSet: ChangeSetDb): Promise<void>;
+  insertValueChanges(changes: ValueChangeDb[]): Promise<void>;
+  /** Changes with `after < sequence <= upTo`, in sequence order. */
+  listChanges(
+    workspaceId: string,
+    after: number,
+    upTo: number
+  ): Promise<(ValueChangeDb & { sequence: number })[]>;
+  listChangeSets(workspaceId: string): Promise<ChangeSetDb[]>;
+
+  getResolved(workspaceId: string, entityId: string): Promise<ResolvedValues | null>;
+  setResolved(workspaceId: string, entityId: string, resolved: ResolvedValues): Promise<void>;
+  deleteAllResolved(workspaceId: string): Promise<void>;
+};

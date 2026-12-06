@@ -1,0 +1,124 @@
+import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
+import type {
+  CandidateKey,
+  ChangeSetDb,
+  ResolvedValues,
+  ValueCandidateDb,
+  ValueChangeDb,
+  ValuesDatabase
+} from './valuesDatabase';
+
+export class PostgresValuesDatabase extends PostgresDatabaseBase implements ValuesDatabase {
+  // The driver's JSON parameter type is narrower than the values stored here
+  private json(value: unknown) {
+    return this.sql.json(value as never);
+  }
+
+  async listCandidates(workspaceId: string, entityIds: string[]) {
+    if (entityIds.length === 0) return [];
+    return await this.sql<ValueCandidateDb[]>`
+      SELECT * FROM value_candidate
+      WHERE workspace_id = ${workspaceId} AND entity_id IN ${this.sql(entityIds)}
+    `.catch(normalizePostgresError);
+  }
+
+  async getCandidate(key: CandidateKey) {
+    const rows = await this.sql<ValueCandidateDb[]>`
+      SELECT * FROM value_candidate
+      WHERE workspace_id = ${key.workspace_id} AND entity_id = ${key.entity_id}
+        AND attribute_id = ${key.attribute_id} AND locale = ${key.locale}
+        AND channel = ${key.channel} AND source = ${key.source}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async upsertCandidate(candidate: ValueCandidateDb) {
+    await this.sql`
+      INSERT INTO value_candidate (workspace_id, entity_id, attribute_id, locale, channel, source,
+        state, value, number, actor, job, raw_ref, updated_at)
+      VALUES (${candidate.workspace_id}, ${candidate.entity_id}, ${candidate.attribute_id},
+        ${candidate.locale}, ${candidate.channel}, ${candidate.source}, ${candidate.state},
+        ${this.json(candidate.value)}, ${candidate.number}, ${candidate.actor}, ${candidate.job},
+        ${candidate.raw_ref}, ${candidate.updated_at})
+      ON CONFLICT (workspace_id, entity_id, attribute_id, locale, channel, source) DO UPDATE SET
+        state = EXCLUDED.state, value = EXCLUDED.value, number = EXCLUDED.number,
+        actor = EXCLUDED.actor, job = EXCLUDED.job, raw_ref = EXCLUDED.raw_ref,
+        updated_at = EXCLUDED.updated_at
+    `.catch(normalizePostgresError);
+  }
+
+  async deleteCandidate(key: CandidateKey) {
+    const result = await this.sql`
+      DELETE FROM value_candidate
+      WHERE workspace_id = ${key.workspace_id} AND entity_id = ${key.entity_id}
+        AND attribute_id = ${key.attribute_id} AND locale = ${key.locale}
+        AND channel = ${key.channel} AND source = ${key.source}
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
+  async nextSequence(workspaceId: string) {
+    const rows = await this.sql<{ last_sequence: number }[]>`
+      INSERT INTO change_counter (workspace_id, last_sequence) VALUES (${workspaceId}, 1)
+      ON CONFLICT (workspace_id) DO UPDATE SET last_sequence = change_counter.last_sequence + 1
+      RETURNING last_sequence
+    `.catch(normalizePostgresError);
+    return rows[0]!.last_sequence;
+  }
+
+  async createChangeSet(changeSet: ChangeSetDb) {
+    await this.sql`INSERT INTO change_set ${this.sql(changeSet)}`.catch(normalizePostgresError);
+  }
+
+  async insertValueChanges(changes: ValueChangeDb[]) {
+    for (const change of changes) {
+      await this.sql`
+        INSERT INTO value_change (change_set_id, ordinal, entity_id, attribute_id, locale, channel,
+          source, old_state, new_state, old_value, new_value)
+        VALUES (${change.change_set_id}, ${change.ordinal}, ${change.entity_id},
+          ${change.attribute_id}, ${change.locale}, ${change.channel}, ${change.source},
+          ${change.old_state}, ${change.new_state},
+          ${change.old_value === null ? null : this.json(change.old_value)},
+          ${change.new_value === null ? null : this.json(change.new_value)})
+      `.catch(normalizePostgresError);
+    }
+  }
+
+  async listChanges(workspaceId: string, after: number, upTo: number) {
+    return await this.sql<(ValueChangeDb & { sequence: number })[]>`
+      SELECT value_change.*, change_set.sequence FROM value_change
+      JOIN change_set ON change_set.id = value_change.change_set_id
+      WHERE change_set.workspace_id = ${workspaceId} AND change_set.sequence > ${after}
+        AND change_set.sequence <= ${upTo}
+      ORDER BY change_set.sequence, value_change.ordinal
+    `.catch(normalizePostgresError);
+  }
+
+  async listChangeSets(workspaceId: string) {
+    return await this.sql<ChangeSetDb[]>`
+      SELECT * FROM change_set WHERE workspace_id = ${workspaceId} ORDER BY sequence
+    `.catch(normalizePostgresError);
+  }
+
+  async getResolved(workspaceId: string, entityId: string) {
+    const rows = await this.sql<{ resolved: ResolvedValues }[]>`
+      SELECT resolved FROM entity_resolved
+      WHERE workspace_id = ${workspaceId} AND entity_id = ${entityId}
+    `.catch(normalizePostgresError);
+    return rows[0]?.resolved ?? null;
+  }
+
+  async setResolved(workspaceId: string, entityId: string, resolved: ResolvedValues) {
+    await this.sql`
+      INSERT INTO entity_resolved (workspace_id, entity_id, resolved)
+      VALUES (${workspaceId}, ${entityId}, ${this.json(resolved)})
+      ON CONFLICT (workspace_id, entity_id) DO UPDATE SET resolved = EXCLUDED.resolved
+    `.catch(normalizePostgresError);
+  }
+
+  async deleteAllResolved(workspaceId: string) {
+    await this.sql`
+      DELETE FROM entity_resolved WHERE workspace_id = ${workspaceId}
+    `.catch(normalizePostgresError);
+  }
+}
