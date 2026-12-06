@@ -4,7 +4,8 @@ import type {
   AttributeDbUpdate,
   AttributeGroupDb,
   AttributeMembershipDb,
-  AttributesDatabase
+  AttributesDatabase,
+  ScopeDb
 } from './attributesDatabase';
 
 const mapAttribute = (row: Record<string, unknown>): AttributeDb => ({
@@ -52,8 +53,8 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
   async createAttribute(attribute: AttributeDb) {
     this.run(
       `INSERT INTO attribute (id, workspace_id, code, label, description, type, config,
-         sort_order, archived, localizable, scopable, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         sort_order, archived, localizable, scopable, scope_kind, scope_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         attribute.id,
         attribute.workspace_id,
@@ -66,6 +67,8 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
         attribute.archived ? 1 : 0,
         attribute.localizable ? 1 : 0,
         attribute.scopable ? 1 : 0,
+        attribute.scope_kind,
+        attribute.scope_id,
         attribute.created_at.toISOString(),
         attribute.updated_at.toISOString()
       ]
@@ -143,14 +146,17 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
 
   async createGroup(group: AttributeGroupDb) {
     this.run(
-      `INSERT INTO attribute_group (id, workspace_id, code, label, sort_order, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO attribute_group (id, workspace_id, code, label, sort_order, scope_kind, scope_id,
+         created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         group.id,
         group.workspace_id,
         group.code,
         group.label,
         group.sort_order,
+        group.scope_kind,
+        group.scope_id,
         group.created_at.toISOString(),
         group.updated_at.toISOString()
       ]
@@ -183,6 +189,24 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
       workspaceId,
       id
     ]);
+    return result.changes === 1;
+  }
+
+  async setAttributeScope(workspaceId: string, id: string, scope: ScopeDb, updatedAt: Date) {
+    const result = this.run(
+      `UPDATE attribute SET scope_kind = ?, scope_id = ?, updated_at = ?
+       WHERE workspace_id = ? AND id = ?`,
+      [scope.scope_kind, scope.scope_id, updatedAt.toISOString(), workspaceId, id]
+    );
+    return result.changes === 1;
+  }
+
+  async setGroupScope(workspaceId: string, id: string, scope: ScopeDb, updatedAt: Date) {
+    const result = this.run(
+      `UPDATE attribute_group SET scope_kind = ?, scope_id = ?, updated_at = ?
+       WHERE workspace_id = ? AND id = ?`,
+      [scope.scope_kind, scope.scope_id, updatedAt.toISOString(), workspaceId, id]
+    );
     return result.changes === 1;
   }
 }

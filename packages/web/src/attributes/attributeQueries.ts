@@ -6,12 +6,17 @@ export const WORKSPACE = 'default';
 
 export const attributesQuery = queryOptions({
   queryKey: ['attributes', WORKSPACE],
-  queryFn: () => api.attributes.list({ workspace: WORKSPACE, include_archived: 'true' })
+  queryFn: () =>
+    api.attributes.list({
+      workspace: WORKSPACE,
+      include_archived: 'true',
+      include_local: 'true'
+    })
 });
 
 export const attributeGroupsQuery = queryOptions({
   queryKey: ['attributeGroups', WORKSPACE],
-  queryFn: () => api.attributeGroups.list({ workspace: WORKSPACE })
+  queryFn: () => api.attributeGroups.list({ workspace: WORKSPACE, include_local: 'true' })
 });
 
 /** The message of a failed request, including what was wrong with the input. */

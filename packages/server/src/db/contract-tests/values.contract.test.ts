@@ -32,6 +32,7 @@ for (const { driver, create, skip } of databases) {
     let dispose: () => Promise<void>;
     let text: AttributeDb;
     let entityTypeId: string;
+    let allGroupId: string;
     let familyId: string;
 
     beforeEach(async () => {
@@ -46,6 +47,8 @@ for (const { driver, create, skip } of databases) {
         config: {},
         localizable: true,
         scopable: true,
+        scope_kind: 'global',
+        scope_id: null,
         sort_order: 0,
         archived: false,
         created_at: now,
@@ -99,6 +102,22 @@ for (const { driver, create, skip } of databases) {
         created_at: now,
         updated_at: now
       });
+
+      // Values are only accepted for attributes of the family, so one base group holds them all
+      allGroupId = randomUUID();
+      await db.attributes.createGroup({
+        id: allGroupId,
+        workspace_id: 'default',
+        code: 'all',
+        label: 'All',
+        scope_kind: 'global',
+        scope_id: null,
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+      await db.entities.setEntityTypeGroups('default', entityTypeId, [allGroupId]);
+      await db.attributes.setAttributeGroups('default', text.id, [allGroupId]);
     });
 
     afterEach(() => dispose());
@@ -143,6 +162,7 @@ for (const { driver, create, skip } of databases) {
         scopable: false
       };
       await db.attributes.createAttribute(plain);
+      await db.attributes.setAttributeGroups('default', plain.id, [allGroupId]);
       const address = { entityId: id, attributeId: plain.id, source: 'ui' };
       await expect(setValue(db, context, { ...address, locale: 'en' }, 'x')).rejects.toThrow(
         /does not vary by locale/

@@ -28,6 +28,10 @@ const entityTypeSchema = z.object({
   plugin: z.string().nullable().describe('The plugin that owns the type; null for your own types'),
   base_group_ids: z.array(z.string()).describe('Groups every family of the type includes'),
   default_family_id: z.string(),
+  warnings: z
+    .array(z.string())
+    .optional()
+    .describe('Soft guards, such as using a group that is local to another family'),
   sort_order: z.number().int(),
   created_at: z.string(),
   updated_at: z.string()
@@ -41,6 +45,10 @@ const familySchema = z.object({
   label: z.string(),
   is_default: z.boolean(),
   group_ids: z.array(z.string()).describe('Groups added by the family, besides the base groups'),
+  warnings: z
+    .array(z.string())
+    .optional()
+    .describe('Soft guards, such as using a group that is local to another family'),
   sort_order: z.number().int(),
   created_at: z.string(),
   updated_at: z.string()

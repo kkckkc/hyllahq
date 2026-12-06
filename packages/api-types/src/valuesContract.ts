@@ -22,6 +22,9 @@ const resolvedValueSchema = z.object({
   attribute_id: z.string(),
   value: z.unknown(),
   inherited: z.boolean().describe('True when the value is set on an ancestor, not on the entity'),
+  dormant: z
+    .boolean()
+    .describe('True when the attribute is outside the family of the entity; hidden by default'),
   from: z.object({
     entity_id: z.string().describe('The entity holding the value; a parent when inherited'),
     locale: scopeSchema,
@@ -54,7 +57,11 @@ export const valuesContract = {
           workspace: z.string(),
           id: z.string(),
           locale: scopeSchema,
-          channel: scopeSchema
+          channel: scopeSchema,
+          include_dormant: z
+            .enum(['true', 'false'])
+            .default('false')
+            .describe('Also list values kept for attributes outside the family')
         })
       )
       .output(z.array(resolvedValueSchema)),

@@ -1,4 +1,5 @@
 import postgres from 'postgres';
+import { PostgresRequirementsDatabase } from '../domain/requirements/db/postgresRequirements';
 import { PostgresAttributesDatabase } from '../domain/attributes/db/postgresAttributes';
 import { PostgresAuthDatabase } from '../domain/auth/db/postgresAuth';
 import { PostgresCategoriesDatabase } from '../domain/categories/db/postgresCategories';
@@ -25,6 +26,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   variants: new PostgresVariantsDatabase(sql),
   categories: new PostgresCategoriesDatabase(sql),
   relations: new PostgresRelationsDatabase(sql),
+  requirements: new PostgresRequirementsDatabase(sql),
   core: {
     driver: 'postgres',
     close: async () => {
@@ -67,6 +69,7 @@ export const createPostgresDatabase = async (
     variants: new PostgresVariantsDatabase(sql),
     categories: new PostgresCategoriesDatabase(sql),
     relations: new PostgresRelationsDatabase(sql),
+    requirements: new PostgresRequirementsDatabase(sql),
     core: {
       driver: 'postgres',
       close: () => sql.end(),

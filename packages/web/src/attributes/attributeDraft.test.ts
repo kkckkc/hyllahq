@@ -9,6 +9,7 @@ const base = {
   label: 'C',
   description: '',
   group_ids: [],
+  scope: { kind: 'global' as const },
   localizable: false,
   scopable: false,
   sort_order: 0,

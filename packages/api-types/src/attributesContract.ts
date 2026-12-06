@@ -192,6 +192,14 @@ const variants = <T extends z.ZodRawShape>(base: T) =>
 
 const descriptionSchema = z.string().max(2000);
 
+/** Where an attribute or group is meant to be used. Only validation and the admin UI look at it. */
+export const scopeSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('global') }),
+  z.object({ kind: z.literal('entity_type'), id: z.string() }),
+  z.object({ kind: z.literal('family'), id: z.string() }),
+  z.object({ kind: z.literal('plugin'), id: z.string() })
+]);
+
 const attributeSchema = variants({
   id: z.string(),
   workspace: z.string(),
@@ -199,6 +207,7 @@ const attributeSchema = variants({
   label: z.string(),
   description: z.string(),
   group_ids: z.array(z.string()),
+  scope: scopeSchema,
   localizable: z.boolean().describe('Values can differ per locale'),
   scopable: z.boolean().describe('Values can differ per channel'),
   sort_order: z.number().int(),
@@ -212,6 +221,7 @@ const createAttributeSchema = variants({
   label: z.string().min(1).max(200),
   description: descriptionSchema.default(''),
   group_ids: z.array(z.string()).default([]),
+  scope: scopeSchema.default({ kind: 'global' }),
   localizable: z.boolean().default(false),
   scopable: z.boolean().default(false),
   sort_order: z.number().int().optional().describe('Defaults to the end of the list')
@@ -222,6 +232,7 @@ const attributeGroupSchema = z.object({
   workspace: z.string(),
   code: codeSchema,
   label: z.string(),
+  scope: scopeSchema,
   sort_order: z.number().int(),
   created_at: z.string(),
   updated_at: z.string()
@@ -236,7 +247,14 @@ export const attributesContract = {
     list: oc
       .route({ method: 'GET', path: '/workspaces/{workspace}/attributes' })
       .input(
-        workspaceParam.extend({ include_archived: z.enum(['true', 'false']).default('false') })
+        workspaceParam.extend({
+          include_archived: z.enum(['true', 'false']).default('false'),
+          include_local: z
+            .enum(['true', 'false'])
+            .default('false')
+            .describe('Also list entity type and family scoped attributes'),
+          q: z.string().optional().describe('Search code and label; finds local items too')
+        })
       )
       .output(z.array(attributeSchema)),
     get: oc
@@ -264,12 +282,25 @@ export const attributesContract = {
             .describe('Replaces the settings; validated against the attribute type')
         })
       )
+      .output(attributeSchema),
+    promote: oc
+      .route({ method: 'POST', path: '/workspaces/{workspace}/attributes/{id}/promote' })
+      .input(attributeParams.extend({ to: scopeSchema }))
+      .output(attributeSchema),
+    demote: oc
+      .route({ method: 'POST', path: '/workspaces/{workspace}/attributes/{id}/demote' })
+      .input(attributeParams.extend({ to: scopeSchema }))
       .output(attributeSchema)
   },
   attributeGroups: {
     list: oc
       .route({ method: 'GET', path: '/workspaces/{workspace}/attribute-groups' })
-      .input(workspaceParam)
+      .input(
+        workspaceParam.extend({
+          include_local: z.enum(['true', 'false']).default('false'),
+          q: z.string().optional()
+        })
+      )
       .output(z.array(attributeGroupSchema)),
     create: oc
       .route({
@@ -281,6 +312,7 @@ export const attributesContract = {
         workspaceParam.extend({
           code: codeSchema,
           label: z.string().min(1).max(200),
+          scope: scopeSchema.default({ kind: 'global' }),
           sort_order: z.number().int().optional()
         })
       )
@@ -294,6 +326,14 @@ export const attributesContract = {
         })
       )
       .output(attributeGroupSchema),
+    promote: oc
+      .route({ method: 'POST', path: '/workspaces/{workspace}/attribute-groups/{id}/promote' })
+      .input(attributeParams.extend({ to: scopeSchema }))
+      .output(attributeGroupSchema),
+    demote: oc
+      .route({ method: 'POST', path: '/workspaces/{workspace}/attribute-groups/{id}/demote' })
+      .input(attributeParams.extend({ to: scopeSchema }))
+      .output(attributeGroupSchema),
     delete: oc
       .route({ method: 'DELETE', path: '/workspaces/{workspace}/attribute-groups/{id}' })
       .input(attributeParams)
@@ -303,5 +343,6 @@ export const attributesContract = {
 
 export type Attribute = z.infer<typeof attributeSchema>;
 export type CreateAttribute = z.input<typeof createAttributeSchema>;
+export type Scope = z.infer<typeof scopeSchema>;
 export type AttributeGroup = z.infer<typeof attributeGroupSchema>;
 export type AttributeOption = z.infer<typeof optionSchema>;

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   type Attribute,
+  type Scope,
   type AttributeGroup,
   attributeConfigSchemas,
   attributesContract
@@ -12,6 +13,15 @@ import type { AuthenticatedEvent } from '../../middleware/auth';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { AttributeDb, AttributeGroupDb, AttributeMembershipDb } from './db/attributesDatabase';
+import {
+  checkDemotion,
+  checkPromotion,
+  isLocal,
+  toScope,
+  toScopeDb,
+  type ScopeUser
+} from './scopeRules';
+import { attributeUsers, groupUsers } from './scopeUsage';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -24,21 +34,58 @@ const requireAdmin = base.middleware(({ context, next }) => {
   return next();
 });
 
-const toAttribute = ({ workspace_id, ...attribute }: AttributeDb, groupIds: string[]): Attribute =>
+const toAttribute = (
+  { workspace_id, scope_kind, scope_id, ...attribute }: AttributeDb,
+  groupIds: string[]
+): Attribute =>
   ({
     ...attribute,
+    scope: toScope({ scope_kind, scope_id }),
     workspace: workspace_id,
     group_ids: groupIds,
     created_at: attribute.created_at.toISOString(),
     updated_at: attribute.updated_at.toISOString()
   }) as Attribute;
 
-const toGroup = ({ workspace_id, ...group }: AttributeGroupDb): AttributeGroup => ({
+const toGroup = ({
+  workspace_id,
+  scope_kind,
+  scope_id,
+  ...group
+}: AttributeGroupDb): AttributeGroup => ({
   ...group,
+  scope: toScope({ scope_kind, scope_id }),
   workspace: workspace_id,
   created_at: group.created_at.toISOString(),
   updated_at: group.updated_at.toISOString()
 });
+
+/**
+ * A new item may only be scoped to something that exists. Plugin scope is set by plugins, not by
+ * the API.
+ */
+const requireScope = async (db: DatabaseAdapter, workspace: string, scope: Scope) => {
+  if (scope.kind === 'plugin') {
+    throw new ORPCError('BAD_REQUEST', { message: 'Plugin scope is set by the plugin' });
+  }
+  if (scope.kind === 'entity_type' && !(await db.entities.getEntityType(workspace, scope.id))) {
+    throw new ORPCError('BAD_REQUEST', { message: 'Entity type not found' });
+  }
+  if (scope.kind === 'family' && !(await db.entities.getFamily(workspace, scope.id))) {
+    throw new ORPCError('BAD_REQUEST', { message: 'Family not found' });
+  }
+};
+
+/** The entity type that owns the family a scope points at, for the promote and demote rules. */
+const familyTypeOf = async (db: DatabaseAdapter, workspace: string, scope: Scope) =>
+  scope.kind === 'family'
+    ? ((await db.entities.getFamily(workspace, scope.id))?.entity_type_id ?? null)
+    : null;
+
+const matchesQuery = (q: string | undefined, ...texts: string[]) => {
+  const needle = q?.trim().toLowerCase();
+  return !needle || texts.some(text => text.toLowerCase().includes(needle));
+};
 
 const requireGroups = async (db: DatabaseAdapter, workspace: string, ids: string[]) => {
   const known = new Set((await db.attributes.listGroups(workspace)).map(group => group.id));
@@ -118,6 +165,31 @@ const requireEntityTypes = async (
   }
 };
 
+const changeAttributeScope = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  current: AttributeDb,
+  to: Scope
+) => {
+  const now = new Date();
+  await db.attributes.setAttributeScope(workspace, current.id, toScopeDb(to), now);
+  return toAttribute(
+    { ...current, ...toScopeDb(to), updated_at: now },
+    await groupIdsOf(db, workspace, current.id)
+  );
+};
+
+const changeGroupScope = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  current: AttributeGroupDb,
+  to: Scope
+) => {
+  const now = new Date();
+  await db.attributes.setGroupScope(workspace, current.id, toScopeDb(to), now);
+  return toGroup({ ...current, ...toScopeDb(to), updated_at: now });
+};
+
 const attributes = base.attributes;
 const groups = base.attributeGroups;
 
@@ -132,7 +204,12 @@ const router = base.router({
       const groupIds = groupIdsByAttribute(
         await context.db.attributes.listMemberships(input.workspace)
       );
-      return list.map(attribute => toAttribute(attribute, groupIds.get(attribute.id) ?? []));
+      // Local items are hidden from global views, but a search finds them too
+      const showLocal = input.include_local === 'true' || !!input.q?.trim();
+      return list
+        .filter(a => showLocal || !isLocal(toScope(a)))
+        .filter(a => matchesQuery(input.q, a.code, a.label))
+        .map(attribute => toAttribute(attribute, groupIds.get(attribute.id) ?? []));
     }),
 
     get: attributes.get.handler(async ({ input, context }) =>
@@ -148,6 +225,7 @@ const router = base.router({
     create: attributes.create.use(requireAdmin).handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       await requireGroups(context.db, input.workspace, input.group_ids);
+      await requireScope(context.db, input.workspace, input.scope);
       await requireEntityTypes(context.db, input.workspace, input.type, input.config);
       const now = new Date();
 
@@ -161,6 +239,7 @@ const router = base.router({
             description: input.description,
             type: input.type,
             config: input.config,
+            ...toScopeDb(input.scope),
             sort_order:
               input.sort_order ?? (await tx.attributes.nextAttributeSortOrder(input.workspace)),
             localizable: input.localizable,
@@ -230,17 +309,54 @@ const router = base.router({
         return groupIdsOf(tx, input.workspace, input.id);
       });
       return toAttribute(updated, groupIds);
+    }),
+
+    promote: attributes.promote.use(requireAdmin).handler(async ({ input, context }) => {
+      const current = found(
+        await context.db.attributes.getAttribute(input.workspace, input.id),
+        'Attribute not found'
+      );
+      const from = toScope(current);
+      await requireScope(context.db, input.workspace, input.to);
+      const problem = checkPromotion(
+        from,
+        input.to,
+        await familyTypeOf(context.db, input.workspace, from)
+      );
+      if (problem) throw new ORPCError('BAD_REQUEST', { message: problem });
+      return await changeAttributeScope(context.db, input.workspace, current, input.to);
+    }),
+
+    demote: attributes.demote.use(requireAdmin).handler(async ({ input, context }) => {
+      const current = found(
+        await context.db.attributes.getAttribute(input.workspace, input.id),
+        'Attribute not found'
+      );
+      await requireScope(context.db, input.workspace, input.to);
+      const problem = checkDemotion(
+        toScope(current),
+        input.to,
+        await attributeUsers(context.db, input.workspace, current.id),
+        await familyTypeOf(context.db, input.workspace, input.to)
+      );
+      if (problem) throw new ORPCError('BAD_REQUEST', { message: problem });
+      return await changeAttributeScope(context.db, input.workspace, current, input.to);
     })
   },
 
   attributeGroups: {
     list: groups.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      return (await context.db.attributes.listGroups(input.workspace)).map(toGroup);
+      const showLocal = input.include_local === 'true' || !!input.q?.trim();
+      return (await context.db.attributes.listGroups(input.workspace))
+        .filter(g => showLocal || !isLocal(toScope(g)))
+        .filter(g => matchesQuery(input.q, g.code, g.label))
+        .map(toGroup);
     }),
 
     create: groups.create.use(requireAdmin).handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
+      await requireScope(context.db, input.workspace, input.scope);
       const now = new Date();
       const group = await orConflict(
         context.db.core.transaction(async tx => {
@@ -249,6 +365,7 @@ const router = base.router({
             workspace_id: input.workspace,
             code: input.code,
             label: input.label,
+            ...toScopeDb(input.scope),
             sort_order:
               input.sort_order ?? (await tx.attributes.nextGroupSortOrder(input.workspace)),
             created_at: now,
@@ -275,6 +392,39 @@ const router = base.router({
       };
       await context.db.attributes.updateGroup(updated);
       return toGroup(updated);
+    }),
+
+    promote: groups.promote.use(requireAdmin).handler(async ({ input, context }) => {
+      const current = found(
+        await context.db.attributes.getGroup(input.workspace, input.id),
+        'Group not found'
+      );
+      const from = toScope(current);
+      await requireScope(context.db, input.workspace, input.to);
+      const problem = checkPromotion(
+        from,
+        input.to,
+        await familyTypeOf(context.db, input.workspace, from)
+      );
+      if (problem) throw new ORPCError('BAD_REQUEST', { message: problem });
+      return await changeGroupScope(context.db, input.workspace, current, input.to);
+    }),
+
+    demote: groups.demote.use(requireAdmin).handler(async ({ input, context }) => {
+      const current = found(
+        await context.db.attributes.getGroup(input.workspace, input.id),
+        'Group not found'
+      );
+      await requireScope(context.db, input.workspace, input.to);
+      const users: ScopeUser[] = await groupUsers(context.db, input.workspace, current.id);
+      const problem = checkDemotion(
+        toScope(current),
+        input.to,
+        users,
+        await familyTypeOf(context.db, input.workspace, input.to)
+      );
+      if (problem) throw new ORPCError('BAD_REQUEST', { message: problem });
+      return await changeGroupScope(context.db, input.workspace, current, input.to);
     }),
 
     delete: groups.delete.use(requireAdmin).handler(async ({ input, context }) => {

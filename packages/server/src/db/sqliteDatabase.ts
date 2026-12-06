@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { SqliteRequirementsDatabase } from '../domain/requirements/db/sqliteRequirements';
 import { SqliteAttributesDatabase } from '../domain/attributes/db/sqliteAttributes';
 import { SqliteAuthDatabase } from '../domain/auth/db/sqliteAuth';
 import { SqliteCategoriesDatabase } from '../domain/categories/db/sqliteCategories';
@@ -31,6 +32,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   const variants = new SqliteVariantsDatabase(db);
   const categories = new SqliteCategoriesDatabase(db);
   const relations = new SqliteRelationsDatabase(db);
+  const requirements = new SqliteRequirementsDatabase(db);
 
   // There is a single connection, so transactions are queued rather than interleaved. Statements
   // issued outside a transaction while one is open still become part of it.
@@ -49,6 +51,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     variants,
     categories,
     relations,
+    requirements,
     core: {
       driver: 'sqlite',
       close: async () => {
@@ -82,6 +85,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     variants,
     categories,
     relations,
+    requirements,
     core: {
       driver: 'sqlite',
       close: async () => {

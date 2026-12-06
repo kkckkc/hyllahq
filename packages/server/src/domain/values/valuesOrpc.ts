@@ -26,11 +26,13 @@ const toApiValue = ({
   attribute_id,
   value,
   inherited,
+  dormant,
   from
 }: Awaited<ReturnType<typeof readValues>>[number]) => ({
   attribute_id,
   value,
   inherited,
+  dormant,
   from: { ...from, locale: toApi(from.locale), channel: toApi(from.channel) }
 });
 
@@ -57,7 +59,8 @@ const router = base.router({
       const resolved = await orBadRequest(
         readValues(context.db, input.workspace, input.id, {
           locale: toStored(input.locale),
-          channel: toStored(input.channel)
+          channel: toStored(input.channel),
+          includeDormant: input.include_dormant === 'true'
         })
       );
       return resolved.map(toApiValue);

@@ -236,6 +236,8 @@ export const seedDemoAttributes = async (
           workspace_id: workspaceId,
           code: group.code,
           label: group.label,
+          scope_kind: 'global',
+          scope_id: null,
           sort_order: groupOrder++,
           created_at: now,
           updated_at: now
@@ -257,6 +259,8 @@ export const seedDemoAttributes = async (
           description: attribute.description ?? '',
           type: attribute.type,
           config: attribute.config ?? {},
+          scope_kind: 'global',
+          scope_id: null,
           sort_order: attributeOrder++,
           localizable: attribute.localizable ?? false,
           scopable: attribute.scopable ?? false,

@@ -39,6 +39,8 @@ for (const { driver, create, skip } of databases) {
         config: {},
         localizable: false,
         scopable: false,
+        scope_kind: 'global',
+        scope_id: null,
         sort_order: 0,
         archived: false,
         created_at: now,

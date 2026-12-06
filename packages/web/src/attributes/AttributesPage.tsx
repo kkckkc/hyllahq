@@ -16,6 +16,7 @@ import { PageHeader } from '../routes/PageHeader';
 import { AttributeDialog } from './AttributeDialog';
 import styles from './AttributesPage.module.css';
 import { typeLabels } from './attributeDraft';
+import { scopeLabel } from './scopeLabel';
 import { attributeGroupsQuery, attributesQuery, errorMessage } from './attributeQueries';
 import { GroupsDialog } from './GroupsDialog';
 
@@ -38,6 +39,7 @@ const AttributeTable = ({
         <TableHead>Attribute</TableHead>
         <TableHead>Type</TableHead>
         <TableHead>Group</TableHead>
+        <TableHead>Scope</TableHead>
         <TableHead>Status</TableHead>
       </TableRow>
     </TableHeader>
@@ -73,6 +75,7 @@ const AttributeTable = ({
               ? attribute.group_ids.map(id => groupLabels.get(id) ?? '').join(', ')
               : '—'}
           </TableCell>
+          <TableCell className={styles.muted}>{scopeLabel(attribute.scope)}</TableCell>
           <TableCell className={styles.muted}>{attribute.archived ? 'Archived' : ''}</TableCell>
         </TableRow>
       ))}
