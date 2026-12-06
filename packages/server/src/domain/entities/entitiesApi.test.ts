@@ -210,18 +210,14 @@ describe('entities API', () => {
     });
   });
 
-  it('creates variants under a parent and inherits its family', async () => {
+  it('only creates variants under a parent that has a variant definition', async () => {
     const { type, family } = await setup();
     const parent = await json(
       await createEntity({ entity_type_id: type['id'], family_id: family['id'] })
     );
-    const variant = await json(
-      await createEntity({ entity_type_id: type['id'], parent_id: parent['id'] })
-    );
-    expect(variant).toMatchObject({ parent_id: parent['id'], family_id: family['id'] });
-
-    const list = await (await call('GET', `${base}/entities?parent_id=${parent['id']}`)).json();
-    expect(list).toHaveLength(1);
+    expect(
+      (await createEntity({ entity_type_id: type['id'], parent_id: parent['id'] })).status
+    ).toBe(400);
   });
 
   it('refuses families and parents of another type', async () => {

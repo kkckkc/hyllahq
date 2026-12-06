@@ -262,6 +262,30 @@ variant_definition  family, code, levels: [{ axes: [attribute], attributes: [att
 - ERP usually knows only the leaves, so import needs a grouping step (rules such as a shared style
   number, or a manual queue). That belongs to the import framework, not the model.
 
+Implemented: a `variant_definition` belongs to a family, and `variant_level_attribute` lists, per
+level, its axes and attributes. An attribute is in at most one level of a definition (a database
+key), and every attribute not listed belongs to the root. The root entity names its definition in
+`variant_definition_id`, and variants copy it from their parent. A level is a depth: level 1 is the
+children of the root, level 2 their children.
+
+- Creating a variant needs the axis values of its level. They are stored as ordinary values on the
+  variant, and as a canonical `axis_key` that is unique among siblings (a partial unique index).
+- Writing a value is refused unless the attribute is owned by the level of the entity. Axis values
+  cannot be edited after creation. Removing a value is not restricted, so misplaced values can be
+  cleaned up. Entities without a definition are not restricted.
+- No overridable flag: resolution is unchanged and walks the parent chain, but the write rule means
+  only the owning level ever holds a value.
+- `POST /entities/{id}/move` moves a variant to a parent at the same level of a tree with the same
+  definition. Its values move with it and projections below it are rebuilt. It is not written to a
+  change set.
+- Levels of a definition that trees use are changed through `preview-migration` and
+  `apply-migration`. The preview lists entities whose level disappears, missing or colliding axis
+  values (blocking) and values stored at a level that no longer owns the attribute. Applying is one
+  transaction and refuses to run while blocking; misplaced values are removed only when asked.
+- A channel has `syndication_level` (null means the root). `GET /channels/{channel}/export` returns
+  the entities at that level with inherited values resolved. A branch that ends above the level is
+  exported at its last level.
+
 ## Identity (#9)
 
 Entities have an internal UUID plus an `external_identifier` table `(entity_id, system, id)` for ERP
@@ -354,7 +378,6 @@ backend.
 - **Attribute type plugin contract.** The shape of validator, codec, widget and export serialiser
   registration, and whether plugins ship server and web code together.
 - **Workspace access.** Until membership exists, every user can access every workspace.
-- **Overridable variant attributes.** Off by default. Decide with #4 whether the flag is needed.
 
 ## Not taken from Arch Register
 

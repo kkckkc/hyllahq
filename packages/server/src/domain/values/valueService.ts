@@ -9,6 +9,7 @@ import type {
   ValueCandidateDb,
   ValueChangeDb
 } from './db/valuesDatabase';
+import { ownerLevel } from '../variants/db/variantsDatabase';
 import { resolveValue, type SourceRank } from './resolveValue';
 
 export class ValueError extends Error {}
@@ -46,7 +47,7 @@ const keyOf = (workspaceId: string, address: ValueAddress): CandidateKey => ({
 });
 
 /** The entity followed by its ancestors. */
-const entityChain = async (db: DatabaseAdapter, workspaceId: string, entityId: string) => {
+export const entityChain = async (db: DatabaseAdapter, workspaceId: string, entityId: string) => {
   const chain: string[] = [];
   let current: string | null = entityId;
   while (current !== null) {
@@ -60,7 +61,7 @@ const entityChain = async (db: DatabaseAdapter, workspaceId: string, entityId: s
 };
 
 /** The entity and everything below it. */
-const subtree = async (db: DatabaseAdapter, workspaceId: string, entityId: string) => {
+export const subtree = async (db: DatabaseAdapter, workspaceId: string, entityId: string) => {
   const ids = [entityId];
   for (let index = 0; index < ids.length; index++) {
     const children = await db.entities.listEntities(workspaceId, { parent_id: ids[index] });
@@ -216,6 +217,36 @@ const checkScope = async (
 };
 
 /**
+ * An attribute of a variant tree is edited at the level that owns it, and an axis value is set
+ * when the variant is created. Entities outside a variant tree have no such restriction.
+ */
+const checkLevel = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  entityId: string,
+  attribute: { id: string; code: string },
+  allowAxis: boolean
+) => {
+  const entity = await db.entities.getEntity(workspaceId, entityId);
+  if (!entity?.variant_definition_id) return;
+  const definition = await db.variants.getDefinition(workspaceId, entity.variant_definition_id);
+  if (!definition) return;
+
+  const depth = (await entityChain(db, workspaceId, entityId)).length - 1;
+  const owner = ownerLevel(definition.levels, attribute.id);
+  if (owner !== depth) {
+    throw new ValueError(
+      `Attribute '${attribute.code}' is edited at level ${owner}, not on an entity at level ${depth}`
+    );
+  }
+  if (depth > 0 && !allowAxis && definition.levels[depth - 1]?.axes.includes(attribute.id)) {
+    throw new ValueError(
+      `Attribute '${attribute.code}' is an axis and is set when the variant is created`
+    );
+  }
+};
+
+/**
  * Sets the value one source has for an address. A proposal (`state: 'proposed'`) is stored but
  * does not resolve until it is accepted.
  */
@@ -224,7 +255,11 @@ export const setValue = async (
   context: WriteContext,
   address: ValueAddress,
   raw: unknown,
-  { state = 'active', ...options }: Options & { state?: CandidateState } = {}
+  {
+    state = 'active',
+    allowAxis = false,
+    ...options
+  }: Options & { state?: CandidateState; allowAxis?: boolean } = {}
 ) => {
   const attribute = await db.attributes.getAttribute(context.workspaceId, address.attributeId);
   if (!attribute) throw new ValueError('Attribute not found');
@@ -233,6 +268,7 @@ export const setValue = async (
     throw new ValueError('Entity not found');
   }
 
+  await checkLevel(db, context.workspaceId, address.entityId, attribute, allowAxis);
   const existing = await db.values.getCandidate(keyOf(context.workspaceId, address));
   await checkScope(db, context.workspaceId, attribute, address);
 
@@ -279,6 +315,8 @@ export const setValueState = async (
 export type ReadValue = {
   attribute_id: string;
   value: unknown;
+  /** True when the value is set on an ancestor, not on the entity. */
+  inherited: boolean;
   from: { entity_id: string; locale: string; channel: string; source: string };
 };
 
@@ -308,7 +346,13 @@ export const readValues = async (
       fallbacks: fallbacks(locale),
       ...(rank ? { rank } : {})
     });
-    if (result) values.push({ attribute_id: attributeId, ...result });
+    if (result) {
+      values.push({
+        attribute_id: attributeId,
+        inherited: result.from.entity_id !== entityId,
+        ...result
+      });
+    }
   }
   return values;
 };

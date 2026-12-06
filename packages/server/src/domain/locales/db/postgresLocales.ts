@@ -51,6 +51,14 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
     return toChannel(row, links);
   }
 
+  async setChannelSyndicationLevel(workspaceId: string, code: string, level: number | null) {
+    const result = await this.sql`
+      UPDATE channel SET syndication_level = ${level}
+      WHERE workspace_id = ${workspaceId} AND code = ${code}
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
   async createChannel(channel: ChannelDb) {
     const { locale_codes, ...row } = channel;
     await this.sql`INSERT INTO channel ${this.sql(row)}`.catch(normalizePostgresError);

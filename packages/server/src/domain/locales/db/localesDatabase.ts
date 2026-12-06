@@ -12,6 +12,8 @@ export type ChannelDb = {
   code: string;
   label: string;
   locale_codes: string[];
+  /** The variant level the channel syndicates; null means the root. */
+  syndication_level: number | null;
   created_at: Date;
 };
 
@@ -25,6 +27,12 @@ export type LocalesDatabase = {
   getChannel(workspaceId: string, code: string): Promise<ChannelDb | null>;
   /** Throws a DatabaseError with code `unique` when the code is taken, `foreign` for an unknown locale. Run in a transaction. */
   createChannel(channel: ChannelDb): Promise<void>;
+  /** Sets the variant level a channel syndicates. False when the channel does not exist. */
+  setChannelSyndicationLevel(
+    workspaceId: string,
+    code: string,
+    level: number | null
+  ): Promise<boolean>;
 };
 
 /** `sv-FI` gives `['sv-SE', 'en']`. Stops at a repeated code, so a cycle cannot loop forever. */

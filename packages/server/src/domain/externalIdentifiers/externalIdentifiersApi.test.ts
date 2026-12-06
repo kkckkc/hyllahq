@@ -99,6 +99,8 @@ beforeEach(async () => {
       entity_type_id: typeId,
       family_id: familyId,
       parent_id: parentId,
+      variant_definition_id: null,
+      axis_key: null,
       status: 'draft',
       created_at: now,
       updated_at: now

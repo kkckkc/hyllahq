@@ -1,0 +1,171 @@
+import { ORPCError } from '@orpc/server';
+import type { DatabaseAdapter } from '../../db/database';
+import { DatabaseError } from '../../db/databaseError';
+import {
+  type AttributeDefinition,
+  AttributeValueError,
+  parseAttributeValue
+} from '../attributes/attributeValues';
+import type { EntityDb } from '../entities/db/entitiesDatabase';
+import { entityChain, rebuildProjection, subtree, ValueError } from '../values/valueService';
+import type { VariantLevel } from './db/variantsDatabase';
+
+export class VariantError extends Error {
+  constructor(
+    message: string,
+    readonly kind: 'bad_request' | 'conflict' | 'not_found' = 'bad_request'
+  ) {
+    super(message);
+  }
+}
+
+/** Errors about what the caller asked for become API errors; anything else is a server error. */
+export const orVariantError = async <T>(promise: Promise<T>): Promise<T> => {
+  try {
+    return await promise;
+  } catch (error) {
+    if (error instanceof VariantError) {
+      const code = { bad_request: 'BAD_REQUEST', conflict: 'CONFLICT', not_found: 'NOT_FOUND' }[
+        error.kind
+      ] as 'BAD_REQUEST' | 'CONFLICT' | 'NOT_FOUND';
+      throw new ORPCError(code, { message: error.message });
+    }
+    if (error instanceof ValueError || error instanceof AttributeValueError) {
+      throw new ORPCError('BAD_REQUEST', { message: error.message });
+    }
+    if (error instanceof DatabaseError && error.code === 'unique') {
+      throw new ORPCError('CONFLICT', { message: 'A sibling with the same axis values exists' });
+    }
+    throw error;
+  }
+};
+
+/** 0 for a root, 1 for its children, and so on. */
+export const entityDepth = async (db: DatabaseAdapter, workspaceId: string, entityId: string) =>
+  (await entityChain(db, workspaceId, entityId)).length - 1;
+
+/** Each attribute may be listed once, and only attributes of the family can be listed. */
+export const validateLevels = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  familyId: string,
+  levels: readonly VariantLevel[]
+) => {
+  if (levels.length === 0) throw new VariantError('A definition needs at least one level');
+
+  const family = await db.entities.getFamily(workspaceId, familyId);
+  if (!family) throw new VariantError('Family not found', 'not_found');
+
+  const [attributes, memberships, typeGroups, familyGroups] = await Promise.all([
+    db.attributes.listAttributes(workspaceId, true),
+    db.attributes.listMemberships(workspaceId),
+    db.entities.listEntityTypeGroups(workspaceId),
+    db.entities.listFamilyGroups(workspaceId)
+  ]);
+  const byId = new Map(attributes.map(attribute => [attribute.id, attribute]));
+  const groups = new Set([
+    ...typeGroups.filter(link => link.owner_id === family.entity_type_id).map(l => l.group_id),
+    ...familyGroups.filter(link => link.owner_id === family.id).map(l => l.group_id)
+  ]);
+  const inFamily = new Set(
+    memberships.filter(m => groups.has(m.group_id)).map(m => m.attribute_id)
+  );
+
+  const seen = new Set<string>();
+  for (const [index, level] of levels.entries()) {
+    if (level.axes.length === 0) {
+      throw new VariantError(`Level ${index + 1} needs at least one axis to tell siblings apart`);
+    }
+    for (const [attributeId, isAxis] of [
+      ...level.axes.map(id => [id, true] as const),
+      ...level.attributes.map(id => [id, false] as const)
+    ]) {
+      const attribute = byId.get(attributeId);
+      if (!attribute || attribute.archived) {
+        throw new VariantError(`Attribute '${attributeId}' not found`);
+      }
+      if (seen.has(attributeId)) {
+        throw new VariantError(`Attribute '${attribute.code}' can be owned by one level only`);
+      }
+      seen.add(attributeId);
+      if (!inFamily.has(attributeId)) {
+        throw new VariantError(`Attribute '${attribute.code}' is not in a group of the family`);
+      }
+      if (isAxis && (attribute.localizable || attribute.scopable)) {
+        throw new VariantError(`Axis '${attribute.code}' cannot vary by locale or channel`);
+      }
+    }
+  }
+};
+
+/** The canonical form of a combination of axis values, from stored (parsed) values. */
+export const axisKeyOf = (axes: readonly string[], valueFor: (attributeId: string) => unknown) =>
+  JSON.stringify(axes.toSorted().map(attributeId => [attributeId, valueFor(attributeId)]));
+
+/** Checks the axis values given for a variant of `level`, and returns their parsed form and key. */
+export const parseAxisValues = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  level: VariantLevel,
+  raw: Record<string, unknown>
+) => {
+  const given = Object.keys(raw).toSorted();
+  const expected = level.axes.toSorted();
+  if (given.join() !== expected.join()) {
+    throw new VariantError('Axis values must be given for exactly the axes of the level');
+  }
+  const values = new Map<string, unknown>();
+  for (const attributeId of expected) {
+    const attribute = await db.attributes.getAttribute(workspaceId, attributeId);
+    if (!attribute) throw new VariantError(`Attribute '${attributeId}' not found`);
+    values.set(
+      attributeId,
+      parseAttributeValue(
+        { type: attribute.type, config: attribute.config } as AttributeDefinition,
+        raw[attributeId]
+      ).value
+    );
+  }
+  return { values, key: axisKeyOf(expected, id => values.get(id)) };
+};
+
+/**
+ * Moves a variant, with everything below it, to another parent at the same level of the same
+ * tree. Its own values go with it; what it inherits changes, so projections are rebuilt.
+ */
+export const moveVariant = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  entityId: string,
+  parentId: string
+): Promise<EntityDb> =>
+  db.core.transaction(async tx => {
+    const entity = await tx.entities.getEntity(workspaceId, entityId);
+    if (!entity) throw new VariantError('Entity not found', 'not_found');
+    if (entity.parent_id === null) throw new VariantError('A root cannot be moved');
+    const parent = await tx.entities.getEntity(workspaceId, parentId);
+    if (!parent) throw new VariantError('The new parent was not found', 'not_found');
+
+    if (
+      parent.entity_type_id !== entity.entity_type_id ||
+      parent.variant_definition_id !== entity.variant_definition_id
+    ) {
+      throw new VariantError('The new parent must be in a tree with the same variant definition');
+    }
+    const below = await subtree(tx, workspaceId, entityId);
+    if (below.includes(parentId)) {
+      throw new VariantError('A variant cannot be moved below itself');
+    }
+    if (
+      (await entityDepth(tx, workspaceId, parentId)) + 1 !==
+      (await entityDepth(tx, workspaceId, entityId))
+    ) {
+      throw new VariantError('A variant can only be moved to a parent at the same level');
+    }
+    if (parentId === entity.parent_id) return entity;
+
+    const moved: EntityDb = { ...entity, parent_id: parentId, updated_at: new Date() };
+    await tx.entities.updateEntity(moved);
+    for (const id of below) await rebuildProjection(tx, workspaceId, id);
+    return moved;
+  });

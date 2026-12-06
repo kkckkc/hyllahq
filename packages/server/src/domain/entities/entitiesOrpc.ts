@@ -12,6 +12,14 @@ import type { AuthenticatedEvent } from '../../middleware/auth';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { EntityDb, EntityTypeDb, FamilyDb, GroupLinkDb } from './db/entitiesDatabase';
+import { setValue } from '../values/valueService';
+import {
+  moveVariant,
+  orVariantError,
+  parseAxisValues,
+  entityDepth,
+  VariantError
+} from '../variants/variantTree';
 import { createEntityTypeWithDefaultFamily } from './entityTypeService';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -314,8 +322,9 @@ const router = base.router({
       );
 
       let parentFamilyId: string | undefined;
+      let parent: EntityDb | null = null;
       if (input.parent_id !== null) {
-        const parent = await db.entities.getEntity(input.workspace, input.parent_id);
+        parent = await db.entities.getEntity(input.workspace, input.parent_id);
         if (parent === null || parent.entity_type_id !== input.entity_type_id) {
           throw new ORPCError('BAD_REQUEST', {
             message: 'The parent must exist and be of the same entity type'
@@ -324,14 +333,40 @@ const router = base.router({
         parentFamilyId = parent.family_id;
       }
 
+      // A root picks a definition; a variant belongs to the tree of its parent
+      let definitionId: string | null = null;
+      if (parent === null && input.variant_definition_id !== undefined) {
+        definitionId = found(
+          await db.variants.getDefinition(input.workspace, input.variant_definition_id),
+          'Variant definition not found'
+        ).id;
+      } else if (parent !== null) {
+        definitionId = parent.variant_definition_id;
+        if (definitionId === null) {
+          throw new ORPCError('BAD_REQUEST', {
+            message: 'The parent has no variant definition, so it cannot have variants'
+          });
+        }
+      }
+      const definition =
+        definitionId === null
+          ? null
+          : await db.variants.getDefinition(input.workspace, definitionId);
+
       const familyId =
         input.family_id ??
         parentFamilyId ??
+        definition?.family_id ??
         found(
           await db.entities.getDefaultFamily(input.workspace, input.entity_type_id),
           'Default family not found'
         ).id;
       await requireFamilyOfType(db, input.workspace, input.entity_type_id, familyId);
+      if (definition && definition.family_id !== familyId) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'The variant definition belongs to another family'
+        });
+      }
 
       const now = new Date();
       const created: EntityDb = {
@@ -340,11 +375,41 @@ const router = base.router({
         entity_type_id: input.entity_type_id,
         family_id: familyId,
         parent_id: input.parent_id,
+        variant_definition_id: definitionId,
+        axis_key: null,
         status: input.status,
         created_at: now,
         updated_at: now
       };
-      await db.entities.createEntity(created);
+      await orVariantError(
+        db.core.transaction(async tx => {
+          if (parent === null || definition === null) {
+            if (Object.keys(input.axis_values).length > 0) {
+              throw new VariantError('Only a variant has axis values');
+            }
+            await tx.entities.createEntity(created);
+            return;
+          }
+
+          const depth = (await entityDepth(tx, input.workspace, parent.id)) + 1;
+          const level = definition.levels[depth - 1];
+          if (!level) {
+            throw new VariantError(`The definition has no level ${depth}`);
+          }
+          const axes = await parseAxisValues(tx, input.workspace, level, input.axis_values);
+          created.axis_key = axes.key;
+          await tx.entities.createEntity(created);
+          for (const [attributeId, value] of axes.values) {
+            await setValue(
+              tx,
+              { workspaceId: input.workspace, actor: context.event.context.user.id },
+              { entityId: created.id, attributeId, source: 'ui' },
+              value,
+              { allowAxis: true }
+            );
+          }
+        })
+      );
       return toEntity(created);
     }),
 
@@ -361,6 +426,15 @@ const router = base.router({
           input.family_id
         );
       }
+      if (
+        input.family_id !== undefined &&
+        input.family_id !== current.family_id &&
+        current.variant_definition_id !== null
+      ) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'The family of a tree with a variant definition cannot be changed'
+        });
+      }
       const updated: EntityDb = {
         ...current,
         family_id: input.family_id ?? current.family_id,
@@ -369,7 +443,15 @@ const router = base.router({
       };
       await context.db.entities.updateEntity(updated);
       return toEntity(updated);
-    })
+    }),
+
+    move: entities.move
+      .use(requireAdmin)
+      .handler(async ({ input, context }) =>
+        toEntity(
+          await orVariantError(moveVariant(context.db, input.workspace, input.id, input.parent_id))
+        )
+      )
   }
 });
 

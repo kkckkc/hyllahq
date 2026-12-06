@@ -1,18 +1,37 @@
 import { randomUUID } from 'node:crypto';
 import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
 import type { DatabaseAdapter } from '../../db/database';
+import { setValue } from '../values/valueService';
 import type { EntityDb } from './db/entitiesDatabase';
 
-type DemoEntity = { status: EntityStatus; family: string; variants: EntityStatus[] };
+type DemoColour = { colour: string; sizes: string[] };
+type DemoEntity = { status: EntityStatus; family: string; colours: DemoColour[] };
 
-/** Products, some with variants, spread over the default family and an `apparel` family. */
+/**
+ * Products spread over the default family and an `apparel` family. Apparel products have a
+ * model, colour and size level.
+ */
 export const demoEntities: DemoEntity[] = [
-  { status: 'active', family: 'default', variants: [] },
-  { status: 'active', family: 'apparel', variants: ['active', 'active', 'draft'] },
-  { status: 'draft', family: 'apparel', variants: ['draft'] },
-  { status: 'draft', family: 'default', variants: [] },
-  { status: 'archived', family: 'default', variants: [] }
+  { status: 'active', family: 'default', colours: [] },
+  {
+    status: 'active',
+    family: 'apparel',
+    colours: [
+      { colour: 'black', sizes: ['s', 'm', 'l'] },
+      { colour: 'red', sizes: ['s', 'm'] }
+    ]
+  },
+  { status: 'draft', family: 'apparel', colours: [{ colour: 'blue', sizes: ['m'] }] },
+  { status: 'draft', family: 'default', colours: [] },
+  { status: 'archived', family: 'default', colours: [] }
 ];
+
+/** The number of entities the demo creates, counting every level of the trees. */
+export const demoEntityCount = demoEntities.reduce(
+  (sum, entity) =>
+    sum + 1 + entity.colours.reduce((colours, colour) => colours + 1 + colour.sizes.length, 0),
+  0
+);
 
 /**
  * Adds demo entities to the `product` type, plus an `apparel` family when missing. Does nothing
@@ -47,14 +66,50 @@ export const seedDemoEntities = async (db: DatabaseAdapter, workspaceId = 'defau
       families.set('apparel', apparel);
     }
 
+    // Apparel gets a colour and size level, when the demo attributes are there
+    const attributes = new Map(
+      (await tx.attributes.listAttributes(workspaceId, false)).map(a => [a.code, a.id])
+    );
+    const features = (await tx.attributes.listGroups(workspaceId)).find(
+      group => group.code === 'product_features'
+    );
+    const colour = attributes.get('colour');
+    const size = attributes.get('size');
+    const apparelFamily = families.get('apparel')!;
+    let definitionId: string | null = null;
+    if (colour && size && features) {
+      await tx.entities.setFamilyGroups(workspaceId, apparelFamily.id, [features.id]);
+      definitionId = randomUUID();
+      await tx.variants.createDefinition({
+        id: definitionId,
+        workspace_id: workspaceId,
+        family_id: apparelFamily.id,
+        code: 'colour_size',
+        label: 'Colour and size',
+        levels: [
+          { axes: [colour], attributes: [] },
+          { axes: [size], attributes: [] }
+        ],
+        created_at: now,
+        updated_at: now
+      });
+    }
+
     let created = 0;
-    const add = async (familyId: string, status: EntityStatus, parentId: string | null) => {
+    const add = async (
+      familyId: string,
+      status: EntityStatus,
+      parentId: string | null,
+      tree?: { definitionId: string; axis?: { attributeId: string; value: string } }
+    ) => {
       const entity: EntityDb = {
         id: randomUUID(),
         workspace_id: workspaceId,
         entity_type_id: product.id,
         family_id: familyId,
         parent_id: parentId,
+        variant_definition_id: tree?.definitionId ?? null,
+        axis_key: tree?.axis ? JSON.stringify([[tree.axis.attributeId, tree.axis.value]]) : null,
         status,
         // Distinct times keep the list order stable
         created_at: new Date(now.getTime() + created),
@@ -68,14 +123,44 @@ export const seedDemoEntities = async (db: DatabaseAdapter, workspaceId = 'defau
         entity_id: entity.id,
         created_at: now
       });
+      if (tree?.axis) {
+        await setValue(
+          tx,
+          { workspaceId },
+          { entityId: entity.id, attributeId: tree.axis.attributeId, source: 'ui' },
+          tree.axis.value,
+          { allowAxis: true }
+        );
+      }
       created++;
       return entity;
     };
 
     for (const demo of demoEntities) {
       const familyId = families.get(demo.family)!.id;
-      const parent = await add(familyId, demo.status, null);
-      for (const status of demo.variants) await add(familyId, status, parent.id);
+      const treeId = demo.family === 'apparel' && colour && size ? definitionId : null;
+      const root = await add(
+        familyId,
+        demo.status,
+        null,
+        treeId === null ? undefined : { definitionId: treeId }
+      );
+      if (treeId === null || !colour || !size) continue;
+
+      // Variants are drafts until the model is active
+      const status = demo.status === 'active' ? 'active' : 'draft';
+      for (const { colour: colourCode, sizes } of demo.colours) {
+        const colourEntity = await add(familyId, status, root.id, {
+          definitionId: treeId,
+          axis: { attributeId: colour, value: colourCode }
+        });
+        for (const sizeCode of sizes) {
+          await add(familyId, status, colourEntity.id, {
+            definitionId: treeId,
+            axis: { attributeId: size, value: sizeCode }
+          });
+        }
+      }
     }
     return created;
   });

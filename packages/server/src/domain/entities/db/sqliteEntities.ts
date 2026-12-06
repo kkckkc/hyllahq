@@ -254,15 +254,17 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
 
   async createEntity(entity: EntityDb) {
     this.run(
-      `INSERT INTO entity (id, workspace_id, entity_type_id, family_id, parent_id, status,
-         created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO entity (id, workspace_id, entity_type_id, family_id, parent_id,
+         variant_definition_id, axis_key, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         entity.id,
         entity.workspace_id,
         entity.entity_type_id,
         entity.family_id,
         entity.parent_id,
+        entity.variant_definition_id,
+        entity.axis_key,
         entity.status,
         entity.created_at.toISOString(),
         entity.updated_at.toISOString()
@@ -271,15 +273,23 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
   }
 
   async updateEntity(
-    update: Pick<EntityDb, 'id' | 'workspace_id' | 'family_id' | 'status' | 'updated_at'>
+    update: Pick<
+      EntityDb,
+      'id' | 'workspace_id' | 'family_id' | 'status' | 'updated_at' | 'parent_id' | 'axis_key'
+    > &
+      Partial<Pick<EntityDb, 'variant_definition_id'>>
   ) {
     const result = this.run(
-      `UPDATE entity SET family_id = ?, status = ?, updated_at = ?
+      `UPDATE entity SET family_id = ?, status = ?, updated_at = ?, parent_id = ?, axis_key = ?,
+         variant_definition_id = COALESCE(?, variant_definition_id)
        WHERE workspace_id = ? AND id = ?`,
       [
         update.family_id,
         update.status,
         update.updated_at.toISOString(),
+        update.parent_id,
+        update.axis_key,
+        update.variant_definition_id ?? null,
         update.workspace_id,
         update.id
       ]
