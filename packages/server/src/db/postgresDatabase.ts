@@ -1,6 +1,7 @@
 import postgres from 'postgres';
 import { PostgresAttributesDatabase } from '../domain/attributes/db/postgresAttributes';
 import { PostgresAuthDatabase } from '../domain/auth/db/postgresAuth';
+import { PostgresCategoriesDatabase } from '../domain/categories/db/postgresCategories';
 import { PostgresEntitiesDatabase } from '../domain/entities/db/postgresEntities';
 import { PostgresExternalIdentifiersDatabase } from '../domain/externalIdentifiers/db/postgresExternalIdentifiers';
 import { PostgresJobsDatabase } from '../domain/jobs/db/postgresJobs';
@@ -21,6 +22,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   locales: new PostgresLocalesDatabase(sql),
   externalIdentifiers: new PostgresExternalIdentifiersDatabase(sql),
   variants: new PostgresVariantsDatabase(sql),
+  categories: new PostgresCategoriesDatabase(sql),
   core: {
     driver: 'postgres',
     close: async () => {
@@ -61,6 +63,7 @@ export const createPostgresDatabase = async (
     locales: new PostgresLocalesDatabase(sql),
     externalIdentifiers: new PostgresExternalIdentifiersDatabase(sql),
     variants: new PostgresVariantsDatabase(sql),
+    categories: new PostgresCategoriesDatabase(sql),
     core: {
       driver: 'postgres',
       close: () => sql.end(),
