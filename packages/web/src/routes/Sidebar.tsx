@@ -53,6 +53,15 @@ const CategoryTreesIcon = () => (
   </Icon>
 );
 
+const RelationTypesIcon = () => (
+  <Icon>
+    <circle cx="5" cy="12" r="2" />
+    <circle cx="19" cy="6" r="2" />
+    <circle cx="19" cy="18" r="2" />
+    <path d="M7 12l10-5M7 12l10 5" />
+  </Icon>
+);
+
 const Section = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className={styles.section}>
     <span className={styles.label}>{label}</span>
@@ -84,6 +93,10 @@ export const Sidebar = () => (
         <Link to="/category-trees" className={styles.link}>
           <CategoryTreesIcon />
           Category trees
+        </Link>
+        <Link to="/relation-types" className={styles.link}>
+          <RelationTypesIcon />
+          Relation types
         </Link>
       </Section>
     </nav>

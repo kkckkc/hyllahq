@@ -17,14 +17,15 @@ workspace
  ├── entity_type ──< family ──< family_group >── attribute_group   #3
  │                     └──< variant_definition                    #4
  ├── channel, locale (with fallback chains)                        #5
- └── category_tree ──< category (parent_id)                        #6
+ ├── category_tree ──< category (parent_id)                        #6
+ └── relation_type  (ends, attributes, rules)                      #7
 
 Data
  entity (product, brand, material, ...; variants have a parent)    #4, #8
   ├──< value_candidate  (attribute, locale, channel, source)       #5, #10
   ├──< external_identifier (system, id)                            #9
   ├──< entity_category >── category                                #6
-  └──< relation >── entity                                         #7
+  └──< entity_relation >── entity  (typed, directed, with data)    #7
 
 change_set ──< value_change   (append-only history)                #20, #33
 ```
@@ -378,8 +379,27 @@ fast.
 ## Relations (#7, #8)
 
 Typed relations follow Arch Register: a `relation_type` defines the allowed ends and its own
-attributes (such as quantity for bundles and kits), and a `relation` links two entities, with
+attributes (such as quantity for bundles and kits), and an `entity_relation` links two entities, with
 direction. Reference entity links (#8) and associations (#7) both use this.
+
+- **Relation type.** Keyed by `(workspace_id, code)`. It has a label and a label for each end
+  ("Accessories" and "Accessory of"), the entity types allowed at each end (empty means any), and
+  `fields`, the attributes each relation carries. Associations such as cross-sell, accessory and
+  replacement have no fields. Bundles and kits have a required `quantity`.
+- **Fields.** A small set of kinds (`integer`, `decimal`, `text`, `boolean`) with `required` and a
+  `min`, stored as JSON on the type. The values are JSON in `entity_relation.data`, keyed by field
+  key. They are deliberately not attributes, so they do not wait for the attribute type plugin
+  contract; moving them there later keeps the data.
+- **Rules.** `unique_endpoint_pair` allows one relation per source and target. `acyclic` rejects a
+  relation that would make a cycle, so a bundle cannot contain itself, directly or deeply. A relation
+  from an entity to itself is never allowed (a `CHECK`). Both are enforced in the handler, in a
+  transaction.
+- **Ends.** Any entity can be an end, a root or a variant at any level.
+- **Changing types.** Only labels and order change. The structure is fixed, and a type that still has
+  relations cannot be deleted, so existing data never stops matching its type.
+- **API.** `/relation-types` manages types, `/relations` creates, updates and deletes relations, and
+  `/entities/{id}/relations` lists both directions with the entity at the other end. Anyone signed in
+  can read; changes require an administrator.
 
 ## Decide now, build later
 
