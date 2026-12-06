@@ -1,0 +1,66 @@
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+
+export const entityStatuses = ['draft', 'active', 'archived'] as const;
+export const entityStatusSchema = z.enum(entityStatuses);
+
+export type EntityStatus = z.infer<typeof entityStatusSchema>;
+
+/** System fields only; attribute values are handled separately. */
+const entitySchema = z.object({
+  id: z.string(),
+  workspace: z.string(),
+  entity_type_id: z.string(),
+  family_id: z.string(),
+  parent_id: z.string().nullable().describe('Set for variants'),
+  status: entityStatusSchema,
+  created_at: z.string(),
+  updated_at: z.string()
+});
+
+const workspaceParam = z.object({ workspace: z.string() });
+const idParams = workspaceParam.extend({ id: z.string() });
+
+export const entitiesContract = {
+  entities: {
+    list: oc
+      .route({ method: 'GET', path: '/workspaces/{workspace}/entities' })
+      .input(
+        workspaceParam.extend({
+          entity_type_id: z.string().optional(),
+          family_id: z.string().optional(),
+          parent_id: z.string().optional()
+        })
+      )
+      .output(z.array(entitySchema)),
+    get: oc
+      .route({ method: 'GET', path: '/workspaces/{workspace}/entities/{id}' })
+      .input(idParams)
+      .output(entitySchema),
+    create: oc
+      .route({ method: 'POST', path: '/workspaces/{workspace}/entities', successStatus: 201 })
+      .input(
+        workspaceParam.extend({
+          entity_type_id: z.string(),
+          family_id: z
+            .string()
+            .optional()
+            .describe('Defaults to the default family of the type, or of the parent'),
+          parent_id: z.string().nullable().default(null),
+          status: entityStatusSchema.default('draft')
+        })
+      )
+      .output(entitySchema),
+    update: oc
+      .route({ method: 'PATCH', path: '/workspaces/{workspace}/entities/{id}' })
+      .input(
+        idParams.extend({
+          status: entityStatusSchema.optional(),
+          family_id: z.string().optional()
+        })
+      )
+      .output(entitySchema)
+  }
+};
+
+export type Entity = z.infer<typeof entitySchema>;

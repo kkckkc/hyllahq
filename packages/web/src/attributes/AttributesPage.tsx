@@ -69,7 +69,9 @@ const AttributeTable = ({
           </TableCell>
           <TableCell>{typeLabels[attribute.type]}</TableCell>
           <TableCell className={styles.muted}>
-            {attribute.group_id ? (groupLabels.get(attribute.group_id) ?? '') : '—'}
+            {attribute.group_ids.length > 0
+              ? attribute.group_ids.map(id => groupLabels.get(id) ?? '').join(', ')
+              : '—'}
           </TableCell>
           <TableCell className={styles.muted}>{attribute.archived ? 'Archived' : ''}</TableCell>
         </TableRow>
@@ -93,8 +95,9 @@ export const AttributesPage = () => {
   // Grouped attributes first, in group order, then the ungrouped ones
   const all = [...(attributes.data ?? [])].sort(
     (a, b) =>
-      (groupOrder.get(a.group_id ?? '') ?? Number.MAX_SAFE_INTEGER) -
-        (groupOrder.get(b.group_id ?? '') ?? Number.MAX_SAFE_INTEGER) || a.sort_order - b.sort_order
+      (groupOrder.get(a.group_ids[0] ?? '') ?? Number.MAX_SAFE_INTEGER) -
+        (groupOrder.get(b.group_ids[0] ?? '') ?? Number.MAX_SAFE_INTEGER) ||
+      a.sort_order - b.sort_order
   );
   const query = filter.trim().toLowerCase();
   const shown = query

@@ -124,7 +124,7 @@ const attributeSchema = variants({
   code: codeSchema,
   label: z.string(),
   description: z.string(),
-  group_id: z.string().nullable(),
+  group_ids: z.array(z.string()),
   sort_order: z.number().int(),
   archived: z.boolean(),
   created_at: z.string(),
@@ -135,7 +135,7 @@ const createAttributeSchema = variants({
   code: codeSchema,
   label: z.string().min(1).max(200),
   description: descriptionSchema.default(''),
-  group_id: z.string().nullable().default(null),
+  group_ids: z.array(z.string()).default([]),
   sort_order: z.number().int().optional().describe('Defaults to the end of the list')
 });
 
@@ -175,7 +175,7 @@ export const attributesContract = {
         attributeParams.extend({
           label: z.string().min(1).max(200).optional(),
           description: descriptionSchema.optional(),
-          group_id: z.string().nullable().optional(),
+          group_ids: z.array(z.string()).optional(),
           sort_order: z.number().int().optional(),
           archived: z.boolean().optional(),
           config: z

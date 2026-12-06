@@ -36,7 +36,8 @@ import {
   draftFrom,
   emptyDraft,
   type OptionDraft,
-  typeLabels
+  typeLabels,
+  withPrimaryGroup
 } from './attributeDraft';
 import { errorMessage, WORKSPACE } from './attributeQueries';
 
@@ -235,7 +236,7 @@ export const AttributeDialog = ({ attribute, groups, onClose }: Props) => {
             id: attribute.id,
             label: draft.label,
             description: draft.description,
-            group_id: draft.groupId,
+            group_ids: draft.groupIds,
             archived: draft.archived,
             config: configFrom(draft)
           })
@@ -318,12 +319,16 @@ export const AttributeDialog = ({ attribute, groups, onClose }: Props) => {
           <Field>
             <FieldLabel>Group</FieldLabel>
             <Select
-              value={draft.groupId ?? NO_GROUP}
+              value={draft.groupIds[0] ?? NO_GROUP}
               items={[
                 { value: NO_GROUP, label: 'No group' },
                 ...groups.map(group => ({ value: group.id, label: group.label }))
               ]}
-              onValueChange={value => change({ groupId: value === NO_GROUP ? null : value })}
+              onValueChange={value =>
+                change({
+                  groupIds: withPrimaryGroup(draft.groupIds, value === NO_GROUP ? null : value)
+                })
+              }
             >
               <SelectTrigger />
               <SelectContent>

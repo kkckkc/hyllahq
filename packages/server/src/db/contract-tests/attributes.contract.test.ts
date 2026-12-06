@@ -26,7 +26,6 @@ const newAttribute = (overrides: Partial<AttributeDb> = {}): AttributeDb => ({
   description: '',
   type: 'select',
   config: { options: [{ code: 'red', label: 'Red', retired: false }] },
-  group_id: null,
   sort_order: 0,
   archived: false,
   created_at: now,
@@ -77,7 +76,13 @@ for (const { driver, create, skip } of databases) {
         await codeOf(db.attributes.createAttribute(newAttribute({ workspace_id: 'other' })))
       ).toBe('foreign');
       expect(
-        await codeOf(db.attributes.createAttribute(newAttribute({ group_id: randomUUID() })))
+        await codeOf(
+          (async () => {
+            const attribute = newAttribute();
+            await db.attributes.createAttribute(attribute);
+            await db.attributes.setAttributeGroups('default', attribute.id, [randomUUID()]);
+          })()
+        )
       ).toBe('foreign');
     });
 
@@ -111,7 +116,6 @@ for (const { driver, create, skip } of databases) {
           label: 'Color',
           description: 'd',
           config: { options: [] },
-          group_id: null,
           sort_order: 3,
           archived: true,
           updated_at: later
@@ -133,7 +137,6 @@ for (const { driver, create, skip } of databases) {
           label: 'x',
           description: '',
           config: {},
-          group_id: null,
           sort_order: 0,
           archived: false,
           updated_at: later
@@ -148,17 +151,39 @@ for (const { driver, create, skip } of databases) {
       expect(await db.attributes.nextGroupSortOrder('default')).toBe(0);
     });
 
-    it('ungroups attributes when a group is deleted', async () => {
+    it('puts an attribute in several groups and replaces them', async () => {
+      const first = newGroup();
+      const second = newGroup({ id: randomUUID(), code: 'logistics', sort_order: 1 });
+      await db.attributes.createGroup(first);
+      await db.attributes.createGroup(second);
+      const attribute = newAttribute();
+      await db.attributes.createAttribute(attribute);
+
+      await db.attributes.setAttributeGroups('default', attribute.id, [second.id, first.id]);
+      expect(await db.attributes.listMemberships('default')).toEqual([
+        { attribute_id: attribute.id, group_id: first.id },
+        { attribute_id: attribute.id, group_id: second.id }
+      ]);
+
+      await db.attributes.setAttributeGroups('default', attribute.id, [second.id]);
+      expect(await db.attributes.listMemberships('default')).toEqual([
+        { attribute_id: attribute.id, group_id: second.id }
+      ]);
+      expect(await db.attributes.listMemberships('other')).toEqual([]);
+    });
+
+    it('removes attributes from a group when it is deleted', async () => {
       const group = newGroup();
       await db.attributes.createGroup(group);
-      const attribute = newAttribute({ group_id: group.id });
+      const attribute = newAttribute();
       await db.attributes.createAttribute(attribute);
+      await db.attributes.setAttributeGroups('default', attribute.id, [group.id]);
 
       expect(await db.core.transaction(tx => tx.attributes.deleteGroup('default', group.id))).toBe(
         true
       );
       expect(await db.attributes.getGroup('default', group.id)).toBeNull();
-      expect((await db.attributes.getAttribute('default', attribute.id))?.group_id).toBeNull();
+      expect(await db.attributes.listMemberships('default')).toEqual([]);
       expect(await db.attributes.deleteGroup('default', group.id)).toBe(false);
     });
   });

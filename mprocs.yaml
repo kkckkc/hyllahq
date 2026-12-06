@@ -1,0 +1,49 @@
+procs:
+  "Web :5180":
+    cwd: packages/web
+    shell: |
+      PORT=5180 pnpm dev
+    stop: SIGKILL
+    log:
+      file: web.log
+  "Server :3100":
+    cwd: packages/server
+    shell: |
+      PORT=3100 pnpm dev
+    stop: SIGTERM
+    log:
+      file: server.log
+  "Job server":
+    cwd: packages/job-server
+    shell: |
+      pnpm dev
+    stop: SIGTERM
+    log:
+      file: job-server.log
+  "Postgres :5433":
+    shell: |
+      docker compose up postgres
+    autostart: false
+    stop:
+      send-keys: ["<C-c>"]
+    log:
+      file: postgres.log
+  "Storybook :6006":
+    cwd: packages/components
+    shell: |
+      pnpm storybook
+    autostart: false
+    stop: SIGKILL
+    log:
+      file: storybook.log
+  "Tests (watch)":
+    shell: |
+      pnpm test:watch
+    autostart: false
+    stop: SIGKILL
+    log:
+      file: tests.log
+
+proc_log:
+  dir: .logs
+  mode: truncate

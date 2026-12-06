@@ -1,0 +1,132 @@
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+
+const simpleCode = '[a-z][a-z0-9_]*';
+
+/** A plain code, or `<plugin>.<code>` for types that come from a plugin. */
+export const entityTypeCodeSchema = z
+  .string()
+  .max(130)
+  .regex(
+    new RegExp(`^(${simpleCode}\\.)?${simpleCode}$`),
+    'Use lower case letters, digits and underscores, optionally prefixed by a plugin code and a dot'
+  );
+
+export const familyCodeSchema = z
+  .string()
+  .max(64)
+  .regex(
+    new RegExp(`^${simpleCode}$`),
+    'Use lower case letters, digits and underscores, starting with a letter'
+  );
+
+const entityTypeSchema = z.object({
+  id: z.string(),
+  workspace: z.string(),
+  code: entityTypeCodeSchema,
+  label: z.string(),
+  plugin: z.string().nullable().describe('The plugin that owns the type; null for your own types'),
+  base_group_ids: z.array(z.string()).describe('Groups every family of the type includes'),
+  default_family_id: z.string(),
+  sort_order: z.number().int(),
+  created_at: z.string(),
+  updated_at: z.string()
+});
+
+const familySchema = z.object({
+  id: z.string(),
+  workspace: z.string(),
+  entity_type_id: z.string(),
+  code: familyCodeSchema,
+  label: z.string(),
+  is_default: z.boolean(),
+  group_ids: z.array(z.string()).describe('Groups added by the family, besides the base groups'),
+  sort_order: z.number().int(),
+  created_at: z.string(),
+  updated_at: z.string()
+});
+
+const workspaceParam = z.object({ workspace: z.string() });
+const idParams = workspaceParam.extend({ id: z.string() });
+const label = z.string().min(1).max(200);
+
+/** Anyone signed in can read; changes require an administrator. */
+export const entityTypesContract = {
+  entityTypes: {
+    list: oc
+      .route({ method: 'GET', path: '/workspaces/{workspace}/entity-types' })
+      .input(workspaceParam)
+      .output(z.array(entityTypeSchema)),
+    get: oc
+      .route({ method: 'GET', path: '/workspaces/{workspace}/entity-types/{id}' })
+      .input(idParams)
+      .output(entityTypeSchema),
+    create: oc
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/entity-types',
+        successStatus: 201
+      })
+      .input(
+        workspaceParam.extend({
+          code: entityTypeCodeSchema,
+          label,
+          base_group_ids: z.array(z.string()).default([]),
+          sort_order: z.number().int().optional()
+        })
+      )
+      .output(entityTypeSchema),
+    update: oc
+      .route({ method: 'PATCH', path: '/workspaces/{workspace}/entity-types/{id}' })
+      .input(
+        idParams.extend({
+          label: label.optional(),
+          base_group_ids: z.array(z.string()).optional(),
+          sort_order: z.number().int().optional()
+        })
+      )
+      .output(entityTypeSchema)
+  },
+  families: {
+    list: oc
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entity-types/{entity_type_id}/families'
+      })
+      .input(workspaceParam.extend({ entity_type_id: z.string() }))
+      .output(z.array(familySchema)),
+    create: oc
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/entity-types/{entity_type_id}/families',
+        successStatus: 201
+      })
+      .input(
+        workspaceParam.extend({
+          entity_type_id: z.string(),
+          code: familyCodeSchema,
+          label,
+          group_ids: z.array(z.string()).default([]),
+          sort_order: z.number().int().optional()
+        })
+      )
+      .output(familySchema),
+    update: oc
+      .route({ method: 'PATCH', path: '/workspaces/{workspace}/families/{id}' })
+      .input(
+        idParams.extend({
+          label: label.optional(),
+          group_ids: z.array(z.string()).optional(),
+          sort_order: z.number().int().optional()
+        })
+      )
+      .output(familySchema),
+    delete: oc
+      .route({ method: 'DELETE', path: '/workspaces/{workspace}/families/{id}' })
+      .input(idParams)
+      .output(z.object({ ok: z.boolean() }))
+  }
+};
+
+export type EntityType = z.infer<typeof entityTypeSchema>;
+export type Family = z.infer<typeof familySchema>;

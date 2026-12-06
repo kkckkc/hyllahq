@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import { SqliteAttributesDatabase } from '../domain/attributes/db/sqliteAttributes';
 import { SqliteAuthDatabase } from '../domain/auth/db/sqliteAuth';
+import { SqliteEntitiesDatabase } from '../domain/entities/db/sqliteEntities';
 import { SqliteJobsDatabase } from '../domain/jobs/db/sqliteJobs';
 import { SqliteWorkspaceDatabase } from '../domain/workspace/db/sqliteWorkspace';
 import type { DatabaseAdapter } from './database';
@@ -17,6 +18,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   const jobs = new SqliteJobsDatabase(db);
   const workspaces = new SqliteWorkspaceDatabase(db);
   const attributes = new SqliteAttributesDatabase(db);
+  const entities = new SqliteEntitiesDatabase(db);
 
   // There is a single connection, so transactions are queued rather than interleaved. Statements
   // issued outside a transaction while one is open still become part of it.
@@ -28,6 +30,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     jobs,
     workspaces,
     attributes,
+    entities,
     core: {
       driver: 'sqlite',
       close: async () => {
@@ -54,6 +57,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     jobs,
     workspaces,
     attributes,
+    entities,
     core: {
       driver: 'sqlite',
       close: async () => {

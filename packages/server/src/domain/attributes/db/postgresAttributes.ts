@@ -4,6 +4,7 @@ import type {
   AttributeDb,
   AttributeDbUpdate,
   AttributeGroupDb,
+  AttributeMembershipDb,
   AttributesDatabase
 } from './attributesDatabase';
 
@@ -42,11 +43,32 @@ export class PostgresAttributesDatabase extends PostgresDatabaseBase implements 
     const result = await this.sql`
       UPDATE attribute SET label = ${update.label}, description = ${update.description},
         config = ${this.sql.json(update.config as postgres.JSONValue)},
-        group_id = ${update.group_id}, sort_order = ${update.sort_order},
+        sort_order = ${update.sort_order},
         archived = ${update.archived}, updated_at = ${update.updated_at}
       WHERE workspace_id = ${update.workspace_id} AND id = ${update.id}
     `.catch(normalizePostgresError);
     return result.count === 1;
+  }
+
+  async listMemberships(workspaceId: string) {
+    return await this.sql<AttributeMembershipDb[]>`
+      SELECT m.attribute_id, m.group_id FROM attribute_group_member m
+      JOIN attribute_group g ON g.workspace_id = m.workspace_id AND g.id = m.group_id
+      WHERE m.workspace_id = ${workspaceId} ORDER BY g.sort_order, g.code
+    `.catch(normalizePostgresError);
+  }
+
+  async setAttributeGroups(workspaceId: string, attributeId: string, groupIds: string[]) {
+    await this.sql`
+      DELETE FROM attribute_group_member
+      WHERE workspace_id = ${workspaceId} AND attribute_id = ${attributeId}
+    `.catch(normalizePostgresError);
+    for (const [index, groupId] of [...new Set(groupIds)].entries()) {
+      await this.sql`
+        INSERT INTO attribute_group_member (workspace_id, group_id, attribute_id, sort_order)
+        VALUES (${workspaceId}, ${groupId}, ${attributeId}, ${index})
+      `.catch(normalizePostgresError);
+    }
   }
 
   async listGroups(workspaceId: string) {
@@ -88,7 +110,7 @@ export class PostgresAttributesDatabase extends PostgresDatabaseBase implements 
 
   async deleteGroup(workspaceId: string, id: string) {
     await this.sql`
-      UPDATE attribute SET group_id = NULL WHERE workspace_id = ${workspaceId} AND group_id = ${id}
+      DELETE FROM attribute_group_member WHERE workspace_id = ${workspaceId} AND group_id = ${id}
     `.catch(normalizePostgresError);
     const result = await this.sql`
       DELETE FROM attribute_group WHERE workspace_id = ${workspaceId} AND id = ${id}
