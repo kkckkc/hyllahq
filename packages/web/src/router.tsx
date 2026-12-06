@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
 import { AttributesPage } from './attributes/AttributesPage';
 import { CategoryTreesPage } from './categories/CategoryTreesPage';
+import { RelationTypesPage } from './relations/RelationTypesPage';
 import { EntityTypesPage } from './entities/EntityTypesPage';
 import { LoginScreen } from './auth/LoginScreen';
 import { safeRedirect } from './auth/safeRedirect';
@@ -60,10 +61,22 @@ const categoryTreesRoute = createRoute({
   component: CategoryTreesPage
 });
 
+const relationTypesRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: '/relation-types',
+  component: RelationTypesPage
+});
+
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
     loginRoute,
-    protectedRoute.addChildren([homeRoute, attributesRoute, entityTypesRoute, categoryTreesRoute])
+    protectedRoute.addChildren([
+      homeRoute,
+      attributesRoute,
+      entityTypesRoute,
+      categoryTreesRoute,
+      relationTypesRoute
+    ])
   ])
 });
 

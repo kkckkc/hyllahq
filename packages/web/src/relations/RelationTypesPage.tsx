@@ -1,0 +1,135 @@
+import { Button } from '@hyllahq/components/Button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@hyllahq/components/Table';
+import type { RelationType } from '@hyllahq/api-types/relationsContract';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { currentUserQuery } from '../auth/session';
+import { entityTypesQuery } from '../entities/entityTypeQueries';
+import { api } from '../lib/apiClient';
+import { PageHeader } from '../routes/PageHeader';
+import { relationTypesQuery } from './relationQueries';
+import { RelationTypeDialog } from './RelationTypeDialog';
+import styles from './RelationTypesPage.module.css';
+import { describeEntityTypes, describeFields } from './relationTypeDraft';
+
+type Dialogs = { type: RelationType | null } | null;
+
+export const RelationTypesPage = () => {
+  const queryClient = useQueryClient();
+  const { data: user } = useQuery(currentUserQuery);
+  const types = useQuery(relationTypesQuery);
+  const entityTypes = useQuery(entityTypesQuery);
+  const [dialog, setDialog] = useState<Dialogs>(null);
+  const canEdit = user?.is_admin === true;
+
+  const remove = useMutation({
+    mutationFn: (code: string) => api.relationTypes.delete({ workspace: WORKSPACE, type: code }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['relationTypes'] })
+  });
+
+  const failure = types.error ?? entityTypes.error ?? remove.error;
+  const typeList = types.data ?? [];
+
+  return (
+    <div className={styles.page}>
+      <PageHeader
+        eyebrow="Model"
+        title="Relation types"
+        subtitle={types.data ? `${types.data.length} types` : undefined}
+      >
+        {canEdit && <Button onClick={() => setDialog({ type: null })}>New relation type</Button>}
+      </PageHeader>
+      {failure && <p role="alert">{errorMessage(failure)}</p>}
+      {types.data?.length === 0 && (
+        <p className={styles.muted}>
+          No relation types yet. Create types for associations such as cross-sell, accessory and
+          replacement, and for bundles and kits whose components have a quantity.
+        </p>
+      )}
+      {typeList.length > 0 && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Type</TableHead>
+              <TableHead>Source</TableHead>
+              <TableHead>Target</TableHead>
+              <TableHead>Attributes</TableHead>
+              <TableHead>Rules</TableHead>
+              {canEdit && <TableHead />}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {typeList.map(type => (
+              <TableRow key={type.code}>
+                <TableCell>
+                  <span className={styles.name}>
+                    {type.label}
+                    <code className={styles.code}>{type.code}</code>
+                  </span>
+                </TableCell>
+                <TableCell>
+                  {type.source_label}
+                  <br />
+                  <span className={styles.muted}>
+                    {describeEntityTypes(type.source_entity_types)}
+                  </span>
+                </TableCell>
+                <TableCell>
+                  {type.target_label}
+                  <br />
+                  <span className={styles.muted}>
+                    {describeEntityTypes(type.target_entity_types)}
+                  </span>
+                </TableCell>
+                <TableCell>{describeFields(type.fields)}</TableCell>
+                <TableCell>
+                  {[type.unique_endpoint_pair && 'Unique pair', type.acyclic && 'No cycles']
+                    .filter(Boolean)
+                    .join(', ') || 'None'}
+                </TableCell>
+                {canEdit && (
+                  <TableCell>
+                    <span className={styles.actions}>
+                      <Button
+                        variant="ghost"
+                        tone="neutral"
+                        size="sm"
+                        onClick={() => setDialog({ type })}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        tone="danger"
+                        size="sm"
+                        onClick={() => remove.mutate(type.code)}
+                      >
+                        Delete
+                      </Button>
+                    </span>
+                  </TableCell>
+                )}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {dialog && (
+        <RelationTypeDialog
+          key={dialog.type?.code ?? 'new'}
+          type={dialog.type}
+          entityTypes={entityTypes.data ?? []}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </div>
+  );
+};
