@@ -61,6 +61,13 @@ export const seedDemoEntities = async (db: DatabaseAdapter, workspaceId = 'defau
         updated_at: now
       };
       await tx.entities.createEntity(entity);
+      await tx.externalIdentifiers.add({
+        workspace_id: workspaceId,
+        system: 'erp',
+        id: `ITEM-${String(created + 1).padStart(4, '0')}`,
+        entity_id: entity.id,
+        created_at: now
+      });
       created++;
       return entity;
     };

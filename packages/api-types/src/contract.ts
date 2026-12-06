@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { attributesContract } from './attributesContract';
 import { authProtectedContract, authPublicContract } from './authContract';
 import { entitiesContract } from './entitiesContract';
+import { externalIdentifiersContract } from './externalIdentifiersContract';
 import { entityTypesContract } from './entityTypesContract';
 import { jobsContract } from './jobsContract';
 import { valuesContract } from './valuesContract';
@@ -21,7 +22,8 @@ export const protectedContract = {
   ...attributesContract,
   ...entityTypesContract,
   ...entitiesContract,
-  ...valuesContract
+  ...valuesContract,
+  ...externalIdentifiersContract
 };
 
 export const contract = { ...publicContract, ...protectedContract };

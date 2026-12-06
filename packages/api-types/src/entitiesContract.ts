@@ -7,7 +7,7 @@ export const entityStatusSchema = z.enum(entityStatuses);
 export type EntityStatus = z.infer<typeof entityStatusSchema>;
 
 /** System fields only; attribute values are handled separately. */
-const entitySchema = z.object({
+export const entitySchema = z.object({
   id: z.string(),
   workspace: z.string(),
   entity_type_id: z.string(),
