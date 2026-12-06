@@ -44,7 +44,8 @@ export class PostgresAttributesDatabase extends PostgresDatabaseBase implements 
       UPDATE attribute SET label = ${update.label}, description = ${update.description},
         config = ${this.sql.json(update.config as postgres.JSONValue)},
         sort_order = ${update.sort_order},
-        archived = ${update.archived}, updated_at = ${update.updated_at}
+        archived = ${update.archived}, localizable = ${update.localizable},
+        scopable = ${update.scopable}, updated_at = ${update.updated_at}
       WHERE workspace_id = ${update.workspace_id} AND id = ${update.id}
     `.catch(normalizePostgresError);
     return result.count === 1;

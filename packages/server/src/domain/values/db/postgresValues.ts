@@ -22,6 +22,14 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
     `.catch(normalizePostgresError);
   }
 
+  async attributeHasValues(workspaceId: string, attributeId: string) {
+    const rows = await this.sql`
+      SELECT 1 FROM value_candidate
+      WHERE workspace_id = ${workspaceId} AND attribute_id = ${attributeId} LIMIT 1
+    `.catch(normalizePostgresError);
+    return rows.length > 0;
+  }
+
   async getCandidate(key: CandidateKey) {
     const rows = await this.sql<ValueCandidateDb[]>`
       SELECT * FROM value_candidate

@@ -5,6 +5,7 @@ import { authProtectedContract, authPublicContract } from './authContract';
 import { entitiesContract } from './entitiesContract';
 import { entityTypesContract } from './entityTypesContract';
 import { jobsContract } from './jobsContract';
+import { valuesContract } from './valuesContract';
 import { workspacesContract } from './workspacesContract';
 
 export const healthContract = {
@@ -19,7 +20,8 @@ export const protectedContract = {
   ...workspacesContract,
   ...attributesContract,
   ...entityTypesContract,
-  ...entitiesContract
+  ...entitiesContract,
+  ...valuesContract
 };
 
 export const contract = { ...publicContract, ...protectedContract };

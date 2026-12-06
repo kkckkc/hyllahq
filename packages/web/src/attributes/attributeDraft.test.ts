@@ -1,6 +1,6 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { describe, expect, it } from 'vitest';
-import { codeFromLabel, configFrom, draftFrom, emptyDraft } from './attributeDraft';
+import { codeFromLabel, configFrom, createPayload, draftFrom, emptyDraft } from './attributeDraft';
 
 const base = {
   id: '1',
@@ -9,6 +9,8 @@ const base = {
   label: 'C',
   description: '',
   group_ids: [],
+  localizable: false,
+  scopable: false,
   sort_order: 0,
   archived: false,
   created_at: '',
@@ -32,6 +34,20 @@ describe('attribute draft', () => {
     const draft = draftFrom(attribute);
     expect(draft.options).toEqual([{ code: 'red', label: 'Red', retired: true, saved: true }]);
     expect(configFrom(draft)).toEqual({ options: [{ code: 'red', label: 'Red', retired: true }] });
+  });
+
+  it('carries the locale and channel settings through the draft and the payload', () => {
+    const attribute: Attribute = {
+      ...base,
+      type: 'text',
+      config: {},
+      localizable: true,
+      scopable: true
+    };
+    const draft = draftFrom(attribute);
+    expect(draft).toMatchObject({ localizable: true, scopable: true });
+    expect(createPayload(draft)).toMatchObject({ localizable: true, scopable: true });
+    expect(createPayload(emptyDraft())).toMatchObject({ localizable: false, scopable: false });
   });
 
   it('builds config per type', () => {

@@ -7,6 +7,7 @@ import { createAttributesHandler } from './domain/attributes/attributesOrpc';
 import { createEntitiesHandler } from './domain/entities/entitiesOrpc';
 import { createProtectedAuthHandler, createPublicHandler } from './domain/auth/authOrpc';
 import { createJobsHandler } from './domain/jobs/jobsOrpc';
+import { createValuesHandler } from './domain/values/valuesOrpc';
 import { createWorkspaceHandler } from './domain/workspace/workspaceOrpc';
 import { createAuthMiddleware } from './middleware/auth';
 import { securityHeaders } from './middleware/securityHeaders';
@@ -39,6 +40,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createWorkspaceHandler(deps.db));
   app.use(createAttributesHandler(deps.db));
   app.use(createEntitiesHandler(deps.db));
+  app.use(createValuesHandler(deps.db));
 
   return app;
 };

@@ -1,6 +1,7 @@
 import type { AttributesDatabase } from '../domain/attributes/db/attributesDatabase';
 import type { AuthDatabase } from '../domain/auth/db/authDatabase';
 import type { EntitiesDatabase } from '../domain/entities/db/entitiesDatabase';
+import type { LocalesDatabase } from '../domain/locales/db/localesDatabase';
 import type { JobsDatabase } from '../domain/jobs/db/jobsDatabase';
 import type { ValuesDatabase } from '../domain/values/db/valuesDatabase';
 import type { WorkspaceDatabase } from '../domain/workspace/db/workspaceDatabase';
@@ -22,4 +23,5 @@ export type DatabaseAdapter = {
   attributes: AttributesDatabase;
   entities: EntitiesDatabase;
   values: ValuesDatabase;
+  locales: LocalesDatabase;
 };

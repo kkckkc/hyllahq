@@ -16,7 +16,6 @@ import { databases } from './databases';
 
 const now = new Date('2026-01-01T12:00:00.000Z');
 const context: WriteContext = { workspaceId: 'default', actor: 'tester' };
-const fallbacks = (locale: string) => ({ 'sv-FI': ['sv-SE', 'en'], 'sv-SE': ['en'] })[locale] ?? [];
 
 const codeOf = async (promise: Promise<unknown>) => {
   try {
@@ -45,12 +44,37 @@ for (const { driver, create, skip } of databases) {
         description: '',
         type: 'text',
         config: {},
+        localizable: true,
+        scopable: true,
         sort_order: 0,
         archived: false,
         created_at: now,
         updated_at: now
       };
       await db.attributes.createAttribute(text);
+      // sv-FI falls back to sv-SE, which falls back to en
+      for (const [code, fallback] of [
+        ['en', null],
+        ['sv-SE', 'en'],
+        ['sv-FI', 'sv-SE']
+      ] as const) {
+        await db.locales.createLocale({
+          workspace_id: 'default',
+          code,
+          label: code,
+          fallback_code: fallback,
+          created_at: now
+        });
+      }
+      for (const code of ['web', 'print']) {
+        await db.locales.createChannel({
+          workspace_id: 'default',
+          code,
+          label: code,
+          locale_codes: ['en'],
+          created_at: now
+        });
+      }
       entityTypeId = randomUUID();
       familyId = randomUUID();
       await db.entities.createEntityType({
@@ -98,13 +122,34 @@ for (const { driver, create, skip } of databases) {
       source: string,
       value: unknown,
       where: { locale?: string; channel?: string } = {}
-    ) =>
-      setValue(db, context, { entityId, attributeId: text.id, source, ...where }, value, {
-        fallbacks
-      });
+    ) => setValue(db, context, { entityId, attributeId: text.id, source, ...where }, value);
 
     const resolved = async (entityId: string) =>
       (await db.values.getResolved('default', entityId))?.[text.id] ?? {};
+
+    it('only accepts a locale or channel the attribute declares and that exists', async () => {
+      const id = await entity();
+      await expect(set(id, 'ui', 'x', { locale: 'de' })).rejects.toThrow(/Locale 'de' not found/);
+      await expect(set(id, 'ui', 'x', { channel: 'tv' })).rejects.toThrow(/Channel 'tv' not found/);
+
+      const plain = {
+        ...text,
+        id: randomUUID(),
+        code: 'plain',
+        localizable: false,
+        scopable: false
+      };
+      await db.attributes.createAttribute(plain);
+      const address = { entityId: id, attributeId: plain.id, source: 'ui' };
+      await expect(setValue(db, context, { ...address, locale: 'en' }, 'x')).rejects.toThrow(
+        /does not vary by locale/
+      );
+      await expect(setValue(db, context, { ...address, channel: 'web' }, 'x')).rejects.toThrow(
+        /does not vary by channel/
+      );
+      await setValue(db, context, address, 'x');
+      expect((await db.values.getResolved('default', id))?.[plain.id]).toEqual({ '|': 'x' });
+    });
 
     it('keeps one candidate per source and address', async () => {
       const id = await entity();
@@ -258,7 +303,7 @@ for (const { driver, create, skip } of databases) {
       await db.values.deleteAllResolved('default');
       expect(await db.values.getResolved('default', size)).toBeNull();
 
-      await rebuildAllProjections(db, 'default', { fallbacks });
+      await rebuildAllProjections(db, 'default');
       expect([await resolved(model), await resolved(size)]).toEqual(before);
     });
   });

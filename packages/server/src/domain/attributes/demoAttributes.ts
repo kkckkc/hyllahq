@@ -10,6 +10,8 @@ type DemoAttribute = {
   type: AttributeType;
   config?: Record<string, unknown>;
   description?: string;
+  localizable?: boolean;
+  scopable?: boolean;
 };
 
 type DemoGroup = { code: string; label: string; attributes: DemoAttribute[] };
@@ -26,14 +28,28 @@ export const demoGroups: DemoGroup[] = [
     code: 'general',
     label: 'General',
     attributes: [
-      { code: 'name', label: 'Name', type: 'text', config: { max_length: 120 } },
+      {
+        code: 'name',
+        label: 'Name',
+        type: 'text',
+        config: { max_length: 120 },
+        localizable: true
+      },
       {
         code: 'short_description',
         label: 'Short description',
         type: 'text',
-        config: { max_length: 300 }
+        config: { max_length: 300 },
+        localizable: true,
+        scopable: true
       },
-      { code: 'description', label: 'Description', type: 'rich_text' },
+      {
+        code: 'description',
+        label: 'Description',
+        type: 'rich_text',
+        localizable: true,
+        scopable: true
+      },
       { code: 'brand', label: 'Brand', type: 'text', config: { max_length: 80 } },
       { code: 'launch_date', label: 'Launch date', type: 'date' },
       { code: 'main_image', label: 'Main image', type: 'asset_reference' }
@@ -47,7 +63,8 @@ export const demoGroups: DemoGroup[] = [
         code: 'list_price',
         label: 'List price',
         type: 'price',
-        config: { currencies: ['EUR', 'SEK', 'USD'] }
+        config: { currencies: ['EUR', 'SEK', 'USD'] },
+        scopable: true
       },
       { code: 'cost_price', label: 'Cost price', type: 'price' },
       { code: 'on_sale', label: 'On sale', type: 'boolean' },
@@ -212,6 +229,8 @@ export const seedDemoAttributes = async (
           type: attribute.type,
           config: attribute.config ?? {},
           sort_order: attributeOrder++,
+          localizable: attribute.localizable ?? false,
+          scopable: attribute.scopable ?? false,
           archived: false,
           created_at: now,
           updated_at: now

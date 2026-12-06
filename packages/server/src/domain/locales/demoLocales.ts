@@ -1,0 +1,26 @@
+import type { DatabaseAdapter } from '../../db/database';
+
+const demoLocales = [
+  { code: 'en', label: 'English', fallback_code: null },
+  { code: 'sv-SE', label: 'Swedish (Sweden)', fallback_code: 'en' },
+  { code: 'sv-FI', label: 'Swedish (Finland)', fallback_code: 'sv-SE' }
+];
+
+const demoChannels = [
+  { code: 'web', label: 'Web shop', locale_codes: ['en', 'sv-SE', 'sv-FI'] },
+  { code: 'print', label: 'Print catalogue', locale_codes: ['en', 'sv-SE'] }
+];
+
+/** Adds a few locales and channels. Does nothing when the workspace already has locales. */
+export const seedDemoLocales = async (db: DatabaseAdapter, workspaceId = 'default') =>
+  db.core.transaction(async tx => {
+    if ((await tx.locales.listLocales(workspaceId)).length > 0) return { locales: 0, channels: 0 };
+    const now = new Date();
+    for (const locale of demoLocales) {
+      await tx.locales.createLocale({ ...locale, workspace_id: workspaceId, created_at: now });
+    }
+    for (const channel of demoChannels) {
+      await tx.locales.createChannel({ ...channel, workspace_id: workspaceId, created_at: now });
+    }
+    return { locales: demoLocales.length, channels: demoChannels.length };
+  });

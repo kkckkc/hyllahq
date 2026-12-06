@@ -5,6 +5,7 @@ import { createDatabase } from '../db/factory';
 import { resetDatabase } from '../db/reset';
 import { seedDemoAttributes } from '../domain/attributes/demoAttributes';
 import { createAdminUser } from '../domain/auth/createAdminUser';
+import { seedDemoLocales } from '../domain/locales/demoLocales';
 import { seedDemoEntities } from '../domain/entities/demoEntities';
 import { seedDemoEntityTypes } from '../domain/entities/demoEntityTypes';
 
@@ -39,6 +40,9 @@ const main = async () => {
       email: values.email ?? process.env['ADMIN_EMAIL']
     });
     console.log(`Created admin user '${username}'.`);
+
+    const seeded = await seedDemoLocales(db);
+    console.log(`Added ${seeded.locales} locales and ${seeded.channels} channels.`);
 
     const { groups, attributes } = await seedDemoAttributes(db);
     console.log(`Added ${groups} attribute groups and ${attributes} attributes.`);
