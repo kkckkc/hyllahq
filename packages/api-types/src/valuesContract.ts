@@ -21,6 +21,7 @@ const address = z.object({
 const resolvedValueSchema = z.object({
   attribute_id: z.string(),
   value: z.unknown(),
+  inherited: z.boolean().describe('True when the value is set on an ancestor, not on the entity'),
   from: z.object({
     entity_id: z.string().describe('The entity holding the value; a parent when inherited'),
     locale: scopeSchema,

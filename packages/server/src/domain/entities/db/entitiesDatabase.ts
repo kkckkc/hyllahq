@@ -31,6 +31,10 @@ export type EntityDb = {
   entity_type_id: string;
   family_id: string;
   parent_id: string | null;
+  /** Set on every entity of a variant tree; the root picks it. */
+  variant_definition_id: string | null;
+  /** The axis values of a variant in canonical form; unique among siblings. */
+  axis_key: string | null;
   status: EntityStatus;
   created_at: Date;
   updated_at: Date;
@@ -78,6 +82,10 @@ export type EntitiesDatabase = {
    */
   createEntity(entity: EntityDb): Promise<void>;
   updateEntity(
-    update: Pick<EntityDb, 'id' | 'workspace_id' | 'family_id' | 'status' | 'updated_at'>
+    update: Pick<
+      EntityDb,
+      'id' | 'workspace_id' | 'family_id' | 'status' | 'updated_at' | 'parent_id' | 'axis_key'
+    > &
+      Partial<Pick<EntityDb, 'variant_definition_id'>>
   ): Promise<boolean>;
 };

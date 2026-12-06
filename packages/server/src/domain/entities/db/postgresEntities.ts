@@ -172,11 +172,17 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
   }
 
   async updateEntity(
-    update: Pick<EntityDb, 'id' | 'workspace_id' | 'family_id' | 'status' | 'updated_at'>
+    update: Pick<
+      EntityDb,
+      'id' | 'workspace_id' | 'family_id' | 'status' | 'updated_at' | 'parent_id' | 'axis_key'
+    > &
+      Partial<Pick<EntityDb, 'variant_definition_id'>>
   ) {
     const result = await this.sql`
       UPDATE entity SET family_id = ${update.family_id}, status = ${update.status},
-        updated_at = ${update.updated_at}
+        updated_at = ${update.updated_at}, parent_id = ${update.parent_id},
+        axis_key = ${update.axis_key},
+        variant_definition_id = COALESCE(${update.variant_definition_id ?? null}, variant_definition_id)
       WHERE workspace_id = ${update.workspace_id} AND id = ${update.id}
     `.catch(normalizePostgresError);
     return result.count === 1;

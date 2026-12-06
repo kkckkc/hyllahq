@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DatabaseAdapter } from '../../db/database';
 import { createDatabase } from '../../db/factory';
 import { seedDemoAttributes } from '../attributes/demoAttributes';
-import { demoEntities, seedDemoEntities } from './demoEntities';
+import { demoEntityCount, seedDemoEntities } from './demoEntities';
 import { seedDemoEntityTypes } from './demoEntityTypes';
 
-const total = demoEntities.reduce((sum, entity) => sum + 1 + entity.variants.length, 0);
+const total = demoEntityCount;
 
 describe('demo entities', () => {
   let db: DatabaseAdapter;
@@ -29,8 +29,10 @@ describe('demo entities', () => {
 
     const entities = await db.entities.listEntities('default', {});
     expect(entities).toHaveLength(total);
-    expect(entities.filter(entity => entity.parent_id !== null)).toHaveLength(
-      demoEntities.reduce((sum, entity) => sum + entity.variants.length, 0)
+    // Two apparel models, with 2 colours and 5 sizes, and 1 colour and 1 size
+    expect(entities.filter(entity => entity.parent_id !== null)).toHaveLength(9);
+    expect(entities.filter(entity => entity.variant_definition_id !== null)).toHaveLength(
+      total - 3
     );
     const [first] = entities;
     expect(await db.externalIdentifiers.listForEntity('default', first!.id)).toHaveLength(1);

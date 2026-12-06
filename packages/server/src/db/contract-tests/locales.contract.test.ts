@@ -62,6 +62,7 @@ for (const { driver, create, skip } of databases) {
         code: 'web',
         label: 'Web',
         locale_codes: ['sv-SE', 'en'],
+        syndication_level: null,
         created_at: now
       });
 
@@ -77,6 +78,7 @@ for (const { driver, create, skip } of databases) {
               code: 'print',
               label: 'Print',
               locale_codes: ['de'],
+              syndication_level: null,
               created_at: now
             })
           )

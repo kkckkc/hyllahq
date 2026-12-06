@@ -1,5 +1,6 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
+import { channelsContract } from './channelsContract';
 import { attributesContract } from './attributesContract';
 import { authProtectedContract, authPublicContract } from './authContract';
 import { entitiesContract } from './entitiesContract';
@@ -7,6 +8,7 @@ import { externalIdentifiersContract } from './externalIdentifiersContract';
 import { entityTypesContract } from './entityTypesContract';
 import { jobsContract } from './jobsContract';
 import { valuesContract } from './valuesContract';
+import { variantDefinitionsContract } from './variantDefinitionsContract';
 import { workspacesContract } from './workspacesContract';
 
 export const healthContract = {
@@ -23,7 +25,9 @@ export const protectedContract = {
   ...entityTypesContract,
   ...entitiesContract,
   ...valuesContract,
-  ...externalIdentifiersContract
+  ...externalIdentifiersContract,
+  ...variantDefinitionsContract,
+  ...channelsContract
 };
 
 export const contract = { ...publicContract, ...protectedContract };

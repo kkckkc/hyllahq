@@ -25,10 +25,12 @@ const toApi = (scope: string) => (scope === '' ? unscoped : scope);
 const toApiValue = ({
   attribute_id,
   value,
+  inherited,
   from
 }: Awaited<ReturnType<typeof readValues>>[number]) => ({
   attribute_id,
   value,
+  inherited,
   from: { ...from, locale: toApi(from.locale), channel: toApi(from.channel) }
 });
 

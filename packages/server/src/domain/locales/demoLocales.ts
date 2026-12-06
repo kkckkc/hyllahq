@@ -6,9 +6,15 @@ const demoLocales = [
   { code: 'sv-FI', label: 'Swedish (Finland)', fallback_code: 'sv-SE' }
 ];
 
+// The web shop sells sizes; the print catalogue shows models
 const demoChannels = [
-  { code: 'web', label: 'Web shop', locale_codes: ['en', 'sv-SE', 'sv-FI'] },
-  { code: 'print', label: 'Print catalogue', locale_codes: ['en', 'sv-SE'] }
+  { code: 'web', label: 'Web shop', locale_codes: ['en', 'sv-SE', 'sv-FI'], syndication_level: 2 },
+  {
+    code: 'print',
+    label: 'Print catalogue',
+    locale_codes: ['en', 'sv-SE'],
+    syndication_level: null
+  }
 ];
 
 /** Adds a few locales and channels. Does nothing when the workspace already has locales. */
@@ -20,7 +26,11 @@ export const seedDemoLocales = async (db: DatabaseAdapter, workspaceId = 'defaul
       await tx.locales.createLocale({ ...locale, workspace_id: workspaceId, created_at: now });
     }
     for (const channel of demoChannels) {
-      await tx.locales.createChannel({ ...channel, workspace_id: workspaceId, created_at: now });
+      await tx.locales.createChannel({
+        ...channel,
+        workspace_id: workspaceId,
+        created_at: now
+      });
     }
     return { locales: demoLocales.length, channels: demoChannels.length };
   });

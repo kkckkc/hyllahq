@@ -71,6 +71,7 @@ beforeEach(async () => {
     code: 'web',
     label: 'Web',
     locale_codes: ['en', 'sv-SE'],
+    syndication_level: null,
     created_at: now
   });
 
@@ -105,6 +106,8 @@ beforeEach(async () => {
       entity_type_id: typeId,
       family_id: familyId,
       parent_id: parent,
+      variant_definition_id: null,
+      axis_key: null,
       status: 'draft',
       created_at: now,
       updated_at: now

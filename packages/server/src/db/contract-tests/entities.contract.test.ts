@@ -42,6 +42,8 @@ const newEntity = (
   entity_type_id: entityTypeId,
   family_id: familyId,
   parent_id: null,
+  variant_definition_id: null,
+  axis_key: null,
   status: 'draft',
   created_at: now,
   updated_at: now,
@@ -282,6 +284,8 @@ for (const { driver, create, skip } of databases) {
           id: entity.id,
           workspace_id: 'default',
           family_id: second.id,
+          parent_id: null,
+          axis_key: null,
           status: 'active',
           updated_at: later
         })
@@ -298,6 +302,8 @@ for (const { driver, create, skip } of databases) {
             id: entity.id,
             workspace_id: 'default',
             family_id: other.family.id,
+            parent_id: null,
+            axis_key: null,
             status: 'active',
             updated_at: later
           })

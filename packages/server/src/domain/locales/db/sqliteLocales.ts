@@ -70,12 +70,17 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
   }
 
   async createChannel(channel: ChannelDb) {
-    this.run('INSERT INTO channel (workspace_id, code, label, created_at) VALUES (?, ?, ?, ?)', [
-      channel.workspace_id,
-      channel.code,
-      channel.label,
-      channel.created_at.toISOString()
-    ]);
+    this.run(
+      `INSERT INTO channel (workspace_id, code, label, syndication_level, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+      [
+        channel.workspace_id,
+        channel.code,
+        channel.label,
+        channel.syndication_level,
+        channel.created_at.toISOString()
+      ]
+    );
     for (const localeCode of new Set(channel.locale_codes)) {
       this.run(
         `INSERT INTO channel_locale (workspace_id, channel_code, locale_code)
@@ -85,11 +90,20 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
     }
   }
 
+  async setChannelSyndicationLevel(workspaceId: string, code: string, level: number | null) {
+    const result = this.run(
+      'UPDATE channel SET syndication_level = ? WHERE workspace_id = ? AND code = ?',
+      [level, workspaceId, code]
+    );
+    return result.changes === 1;
+  }
+
   private mapChannel(row: Record<string, unknown>, links: Link[]): ChannelDb {
     return {
       workspace_id: row['workspace_id'] as string,
       code: row['code'] as string,
       label: row['label'] as string,
+      syndication_level: (row['syndication_level'] as number | null) ?? null,
       locale_codes: links.filter(link => link.channel_code === row['code']).map(l => l.locale_code),
       created_at: new Date(row['created_at'] as string)
     };

@@ -72,6 +72,7 @@ for (const { driver, create, skip } of databases) {
           code,
           label: code,
           locale_codes: ['en'],
+          syndication_level: null,
           created_at: now
         });
       }
@@ -109,6 +110,8 @@ for (const { driver, create, skip } of databases) {
         entity_type_id: entityTypeId,
         family_id: familyId,
         parent_id: parentId,
+        variant_definition_id: null,
+        axis_key: null,
         status: 'draft',
         created_at: now,
         updated_at: now

@@ -123,7 +123,7 @@ workspaces can be managed there is one, `default`, shared by all users. See `doc
 how products and their values will be stored.
 
 `pnpm bootstrap` loads a demo set of five groups and 26 attributes covering every type, and a
-`product` entity type with a few products and variants.
+`product` entity type with a few products, and an apparel family with model, colour and size variants.
 
 ## Entity types and entities
 
@@ -134,6 +134,17 @@ family, parent, status, timestamps) are columns. Administrators manage types and
 `/api/workspaces/{workspace}/entity-types` and `.../families`, or in the web app, and entities under
 `.../entities`. Plugins add types with a namespaced code (`<plugin>.<code>`) through
 `createEntityTypeRegistry` in `packages/server/src/domain/entities/entityTypeRegistry.ts`.
+
+### Variants
+
+A family can have variant definitions: levels (model, colour, size, ...), the axes that tell siblings
+apart, and the attributes owned by each level. A root names its definition, and each variant gives
+the axis values of its level. Values are inherited down the tree and resolved on read; an attribute
+can only be edited at the level that owns it, and `inherited` in the value responses tells whether a
+value is set on the entity or on an ancestor. Definitions are managed under
+`.../families/{family}/variant-definitions`; changing the levels of a tree that exists goes through
+`preview-migration` and `apply-migration`. A channel's `syndication_level` decides which level
+`.../channels/{channel}/export` flattens to.
 
 ## Development
 

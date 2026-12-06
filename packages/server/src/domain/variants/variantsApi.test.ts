@@ -1,0 +1,402 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../../app';
+import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
+import { createAuthProvider } from '../../auth/authProviderRegistry';
+import { createJwtTokenService } from '../../auth/jwtTokenService';
+import { loadServerConfig } from '../../config';
+import type { DatabaseAdapter } from '../../db/database';
+import { createDatabase } from '../../db/factory';
+import { createAdminUser } from '../auth/createAdminUser';
+
+const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
+const password = 'correct horse';
+const base = '/workspaces/default';
+
+let db: DatabaseAdapter;
+let app: ReturnType<typeof createApp>;
+let cookie: string;
+
+type Json = Record<string, unknown> & { id: string };
+
+const call = (method: string, path: string, body?: unknown, withCookie = cookie) =>
+  app.request(`/api${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', cookie: withCookie },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+
+const create = async (path: string, body: Record<string, unknown>) => {
+  const response = await call('POST', path, body);
+  expect(response.status).toBe(201);
+  return (await response.json()) as Json;
+};
+
+let typeId: string;
+let familyId: string;
+let description: string;
+let colour: string;
+let colourNote: string;
+let size: string;
+let ean: string;
+let definitionId: string;
+
+const levels = () => [
+  { axes: [colour], attributes: [colourNote] },
+  { axes: [size], attributes: [ean] }
+];
+
+const entity = async (body: Record<string, unknown>) =>
+  call('POST', `${base}/entities`, { entity_type_id: typeId, ...body });
+
+const created = async (body: Record<string, unknown>) => {
+  const response = await entity(body);
+  expect(response.status).toBe(201);
+  return (await response.json()) as Json;
+};
+
+const colourOf = (parent: Json, value: string) =>
+  created({ parent_id: parent.id, axis_values: { [colour]: value } });
+const sizeOf = (parent: Json, value: string) =>
+  created({ parent_id: parent.id, axis_values: { [size]: value } });
+
+const put = (entityId: string, attributeId: string, value: unknown) =>
+  call('PUT', `${base}/entities/${entityId}/values/${attributeId}/*/*`, { value });
+
+const read = async (entityId: string) =>
+  (await (await call('GET', `${base}/entities/${entityId}/values?locale=*&channel=*`)).json()) as {
+    attribute_id: string;
+    value: unknown;
+    inherited: boolean;
+  }[];
+
+beforeEach(async () => {
+  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  app = createApp({
+    db,
+    config,
+    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    tokenService: createJwtTokenService(config.jwt)
+  });
+  const login = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'admin', password })
+  });
+  cookie = login.headers
+    .getSetCookie()
+    .map(c => c.split(';')[0])
+    .join('; ');
+
+  const group = await create(`${base}/attribute-groups`, { code: 'general', label: 'General' });
+  const attribute = async (code: string) =>
+    (
+      await create(`${base}/attributes`, {
+        code,
+        label: code,
+        type: 'text',
+        config: {},
+        group_ids: [group.id]
+      })
+    ).id;
+  description = await attribute('description');
+  colour = await attribute('colour');
+  colourNote = await attribute('colour_note');
+  size = await attribute('size');
+  ean = await attribute('ean');
+
+  const type = await create(`${base}/entity-types`, {
+    code: 'product',
+    label: 'Product',
+    base_group_ids: [group.id]
+  });
+  typeId = type.id;
+  familyId = type['default_family_id'] as string;
+
+  definitionId = (
+    await create(`${base}/families/${familyId}/variant-definitions`, {
+      code: 'colour_size',
+      label: 'Colour and size',
+      levels: levels()
+    })
+  ).id;
+});
+
+afterEach(() => db.core.close());
+
+describe('variant definitions', () => {
+  it('lists, validates and protects definitions', async () => {
+    const list = await (
+      await call('GET', `${base}/families/${familyId}/variant-definitions`)
+    ).json();
+    expect(list).toMatchObject([{ code: 'colour_size', levels: levels() }]);
+
+    const path = `${base}/families/${familyId}/variant-definitions`;
+    const attempt = (code: string, body: unknown) =>
+      call('POST', path, { code, label: code, levels: body });
+    // An attribute is owned by one level only
+    expect(
+      (
+        await attempt('twice', [
+          { axes: [colour], attributes: [] },
+          { axes: [size], attributes: [colour] }
+        ])
+      ).status
+    ).toBe(400);
+    // Siblings need an axis to tell them apart
+    expect((await attempt('no_axis', [{ axes: [], attributes: [colour] }])).status).toBe(400);
+    expect((await attempt('colour_size', levels())).status).toBe(409);
+    expect((await call('POST', path, { code: 'x', label: 'x', levels: levels() }, '')).status).toBe(
+      401
+    );
+  });
+
+  it('only changes the levels of a definition that nothing uses', async () => {
+    const swapped = [{ axes: [size], attributes: [] }];
+    expect(
+      (await call('PATCH', `${base}/variant-definitions/${definitionId}`, { levels: swapped }))
+        .status
+    ).toBe(200);
+    const root = await created({ variant_definition_id: definitionId });
+    expect(root['variant_definition_id']).toBe(definitionId);
+    expect(
+      (await call('PATCH', `${base}/variant-definitions/${definitionId}`, { levels: levels() }))
+        .status
+    ).toBe(409);
+    expect((await call('DELETE', `${base}/variant-definitions/${definitionId}`)).status).toBe(409);
+  });
+});
+
+describe('variant trees', () => {
+  it('needs a definition on the root, and axis values on a variant', async () => {
+    const plain = await created({});
+    expect((await entity({ parent_id: plain.id })).status).toBe(400);
+
+    const root = await created({ variant_definition_id: definitionId });
+    expect(root['family_id']).toBe(familyId);
+    expect((await entity({ parent_id: root.id })).status).toBe(400);
+    expect((await entity({ parent_id: root.id, axis_values: { [size]: 'M' } })).status).toBe(400);
+    expect((await entity({ axis_values: { [colour]: 'Red' } })).status).toBe(400);
+
+    const red = await colourOf(root, 'Red');
+    expect(red).toMatchObject({ parent_id: root.id, family_id: familyId });
+    expect(red['variant_definition_id']).toBe(definitionId);
+    const medium = await sizeOf(red, 'M');
+    // The definition has two levels
+    expect((await entity({ parent_id: medium.id, axis_values: { [size]: 'M' } })).status).toBe(400);
+  });
+
+  it('supports more than two levels and tells inherited values from local ones', async () => {
+    const root = await created({ variant_definition_id: definitionId });
+    const red = await colourOf(root, 'Red');
+    const medium = await sizeOf(red, 'M');
+
+    expect((await put(root.id, description, 'A jacket')).status).toBe(200);
+    expect((await put(red.id, colourNote, 'Bright')).status).toBe(200);
+    expect((await put(medium.id, ean, '123')).status).toBe(200);
+
+    const values = new Map((await read(medium.id)).map(value => [value.attribute_id, value]));
+    expect(values.get(description)).toMatchObject({ value: 'A jacket', inherited: true });
+    expect(values.get(colourNote)).toMatchObject({ value: 'Bright', inherited: true });
+    expect(values.get(ean)).toMatchObject({ value: '123', inherited: false });
+    // Axis values are stored on the variant itself
+    expect(values.get(size)).toMatchObject({ value: 'M', inherited: false });
+    expect(values.get(colour)).toMatchObject({ value: 'Red', inherited: true });
+  });
+
+  it('edits each attribute at one level only', async () => {
+    const root = await created({ variant_definition_id: definitionId });
+    const red = await colourOf(root, 'Red');
+    const medium = await sizeOf(red, 'M');
+
+    expect((await put(medium.id, description, 'Override')).status).toBe(400);
+    expect((await put(red.id, ean, '123')).status).toBe(400);
+    expect((await put(root.id, colourNote, 'Bright')).status).toBe(400);
+    // An axis is set when the variant is created
+    expect((await put(red.id, colour, 'Blue')).status).toBe(400);
+  });
+
+  it('keeps sibling axis combinations unique', async () => {
+    const root = await created({ variant_definition_id: definitionId });
+    const red = await colourOf(root, 'Red');
+    await colourOf(root, 'Blue');
+    expect((await entity({ parent_id: root.id, axis_values: { [colour]: 'Red' } })).status).toBe(
+      409
+    );
+
+    // The same combination under another parent is fine
+    const other = await created({ variant_definition_id: definitionId });
+    await colourOf(other, 'Red');
+    await sizeOf(red, 'M');
+    expect((await entity({ parent_id: red.id, axis_values: { [size]: 'M' } })).status).toBe(409);
+  });
+
+  it('moves a variant to another parent', async () => {
+    const root = await created({ variant_definition_id: definitionId });
+    const red = await colourOf(root, 'Red');
+    const blue = await colourOf(root, 'Blue');
+    const medium = await sizeOf(red, 'M');
+    await put(red.id, colourNote, 'Bright');
+    await put(blue.id, colourNote, 'Cool');
+    await put(medium.id, ean, '123');
+
+    const move = (id: string, parentId: string) =>
+      call('POST', `${base}/entities/${id}/move`, { parent_id: parentId });
+    expect((await move(medium.id, blue.id)).status).toBe(200);
+
+    const values = new Map((await read(medium.id)).map(value => [value.attribute_id, value]));
+    expect(values.get(colourNote)).toMatchObject({ value: 'Cool', inherited: true });
+    // Its own values move with it
+    expect(values.get(ean)).toMatchObject({ value: '123', inherited: false });
+    expect(await (await call('GET', `${base}/entities?parent_id=${blue.id}`)).json()).toHaveLength(
+      1
+    );
+
+    // A root cannot move, nor can a variant move to another level or below itself
+    expect((await move(root.id, red.id)).status).toBe(400);
+    expect((await move(medium.id, root.id)).status).toBe(400);
+    expect((await move(red.id, medium.id)).status).toBe(400);
+    expect((await move(blue.id, 'missing')).status).toBe(404);
+
+    // A sibling with the same axis values blocks the move
+    const second = await sizeOf(red, 'M');
+    expect((await move(second.id, blue.id)).status).toBe(409);
+  });
+});
+
+describe('definition migrations', () => {
+  const migrate = (action: 'preview' | 'apply', body: Record<string, unknown>) =>
+    call('POST', `${base}/variant-definitions/${definitionId}/${action}-migration`, body);
+
+  const tree = async () => {
+    const root = await created({ variant_definition_id: definitionId });
+    const red = await colourOf(root, 'Red');
+    const medium = await sizeOf(red, 'M');
+    await put(medium.id, ean, '123');
+    return { root, red, medium };
+  };
+
+  it('previews without changing anything', async () => {
+    await tree();
+    const dropped = [{ axes: [colour], attributes: [colourNote, ean] }];
+    const response = await migrate('preview', { levels: dropped });
+    expect(await response.json()).toMatchObject({
+      entity_count: 3,
+      blocking: true,
+      problems: [{ kind: 'level_removed' }]
+    });
+    expect(
+      await (await call('GET', `${base}/variant-definitions/${definitionId}`)).status
+    ).toBeGreaterThan(0);
+    const list = (await (
+      await call('GET', `${base}/families/${familyId}/variant-definitions`)
+    ).json()) as { levels: unknown }[];
+    expect(list[0]?.levels).toEqual(levels());
+  });
+
+  it('refuses a new axis the existing variants have no value for', async () => {
+    await tree();
+    const extra = await create(`${base}/attributes`, {
+      code: 'fit',
+      label: 'Fit',
+      type: 'text',
+      config: {},
+      group_ids: [(await (await call('GET', `${base}/attribute-groups`)).json())[0].id]
+    });
+    const next = [levels()[0], { axes: [size, extra.id], attributes: [ean] }];
+    const preview = await (await migrate('preview', { levels: next })).json();
+    expect(preview).toMatchObject({ blocking: true, problems: [{ kind: 'axis_missing' }] });
+    expect(await (await migrate('apply', { levels: next })).json()).toMatchObject({
+      applied: false
+    });
+  });
+
+  it('applies when only misplaced values are in the way, and they are discarded', async () => {
+    const { root, red, medium } = await tree();
+    await put(red.id, colourNote, 'Bright');
+    // The colour note moves to the size level
+    const next = [
+      { axes: [colour], attributes: [] },
+      { axes: [size], attributes: [ean, colourNote] }
+    ];
+
+    const preview = await (await migrate('preview', { levels: next })).json();
+    expect(preview).toMatchObject({
+      blocking: false,
+      problems: [{ kind: 'misplaced_value', entity_id: red.id, attribute_id: colourNote }]
+    });
+    expect(await (await migrate('apply', { levels: next })).json()).toMatchObject({
+      applied: false
+    });
+
+    const applied = await migrate('apply', { levels: next, discard_misplaced_values: true });
+    expect(await applied.json()).toMatchObject({ applied: true });
+    const values = new Map((await read(medium.id)).map(value => [value.attribute_id, value]));
+    expect(values.has(colourNote)).toBe(false);
+    expect(values.get(ean)).toMatchObject({ value: '123' });
+    expect((await put(medium.id, colourNote, 'Bright')).status).toBe(200);
+    expect((await put(red.id, colourNote, 'Bright')).status).toBe(400);
+    expect((await call('GET', `${base}/entities/${root.id}`)).status).toBe(200);
+  });
+});
+
+describe('channel export', () => {
+  it('flattens to the level the channel syndicates', async () => {
+    await db.locales.createLocale({
+      workspace_id: 'default',
+      code: 'en',
+      label: 'English',
+      fallback_code: null,
+      created_at: new Date()
+    });
+    await db.locales.createChannel({
+      workspace_id: 'default',
+      code: 'web',
+      label: 'Web',
+      locale_codes: ['en'],
+      syndication_level: null,
+      created_at: new Date()
+    });
+
+    const root = await created({ variant_definition_id: definitionId });
+    const red = await colourOf(root, 'Red');
+    const medium = await sizeOf(red, 'M');
+    const large = await sizeOf(red, 'L');
+    const plain = await created({});
+    await put(root.id, description, 'A jacket');
+    await put(medium.id, ean, '1');
+    await put(large.id, ean, '2');
+
+    const exported = async () =>
+      (await (await call('GET', `${base}/channels/web/export?locale=en`)).json()) as {
+        entity_id: string;
+        level: number;
+        values: Record<string, unknown>;
+      }[];
+
+    // The root level by default: the root and the entity without variants
+    expect((await exported()).map(item => item.entity_id).toSorted()).toEqual(
+      [root.id, plain.id].toSorted()
+    );
+
+    const update = await call('PATCH', `${base}/channels/web`, { syndication_level: 2 });
+    expect(await update.json()).toMatchObject({ code: 'web', syndication_level: 2 });
+    const items = await exported();
+    // The sizes, with what they inherit; the plain root ends above the level and is kept
+    expect(items.map(item => item.entity_id).toSorted()).toEqual(
+      [medium.id, large.id, plain.id].toSorted()
+    );
+    expect(items.find(item => item.entity_id === medium.id)?.values).toMatchObject({
+      [description]: 'A jacket',
+      [ean]: '1',
+      [colour]: 'Red',
+      [size]: 'M'
+    });
+    expect((await call('PATCH', `${base}/channels/missing`, { syndication_level: 1 })).status).toBe(
+      404
+    );
+    expect((await call('GET', `${base}/channels/web/export?locale=en`, undefined, '')).status).toBe(
+      401
+    );
+  });
+});
