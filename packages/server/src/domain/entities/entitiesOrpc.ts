@@ -12,7 +12,7 @@ import type { AuthenticatedEvent } from '../../middleware/auth';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { EntityDb, EntityTypeDb, FamilyDb, GroupLinkDb } from './db/entitiesDatabase';
-import { setValue } from '../values/valueService';
+import { rebuildProjection, setValue, subtree } from '../values/valueService';
 import {
   moveVariant,
   orVariantError,
@@ -20,6 +20,8 @@ import {
   entityDepth,
   VariantError
 } from '../variants/variantTree';
+import { checkScopeUse, toScope, type ScopeUser } from '../attributes/scopeRules';
+import { attributeUsers, groupUsers } from '../attributes/scopeUsage';
 import { createEntityTypeWithDefaultFamily } from './entityTypeService';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -44,18 +46,25 @@ const groupIdsByOwner = (links: GroupLinkDb[]) => {
 const toEntityType = (
   { workspace_id, ...entityType }: EntityTypeDb,
   baseGroupIds: string[],
-  defaultFamilyId: string
+  defaultFamilyId: string,
+  warnings: string[] = []
 ): EntityType => ({
   ...entityType,
   workspace: workspace_id,
   base_group_ids: baseGroupIds,
   default_family_id: defaultFamilyId,
+  ...(warnings.length > 0 ? { warnings } : {}),
   created_at: entityType.created_at.toISOString(),
   updated_at: entityType.updated_at.toISOString()
 });
 
-const toFamily = ({ workspace_id, ...family }: FamilyDb, groupIds: string[]): Family => ({
+const toFamily = (
+  { workspace_id, ...family }: FamilyDb,
+  groupIds: string[],
+  warnings: string[] = []
+): Family => ({
   ...family,
+  ...(warnings.length > 0 ? { warnings } : {}),
   workspace: workspace_id,
   group_ids: groupIds,
   created_at: family.created_at.toISOString(),
@@ -86,6 +95,61 @@ const requireGroups = async (db: DatabaseAdapter, workspace: string, ids: string
   if (ids.some(id => !known.has(id))) {
     throw new ORPCError('BAD_REQUEST', { message: 'Attribute group not found' });
   }
+};
+
+/**
+ * Entity type scope is a hard constraint, family scope a soft guard. Returns the warnings for
+ * groups local to another family and throws for groups scoped to another entity type.
+ */
+const checkGroupScopes = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  groupIds: string[],
+  user: ScopeUser
+) => {
+  const wanted = new Set(groupIds);
+  const warnings: string[] = [];
+  for (const group of await db.attributes.listGroups(workspace)) {
+    if (!wanted.has(group.id)) continue;
+    const { error, warning } = checkScopeUse(toScope(group), user, `Group '${group.code}'`);
+    if (error) throw new ORPCError('BAD_REQUEST', { message: error });
+    if (warning) warnings.push(warning);
+  }
+  return warnings;
+};
+
+/**
+ * Items local to a family go with it when nothing else uses them (groups are deleted, attributes
+ * archived) and are promoted to the entity type otherwise, so a scope never points at something
+ * that is gone. Returns what to remove once the family itself is deleted. Run in a transaction.
+ */
+const settleLocalItems = async (tx: DatabaseAdapter, workspace: string, familyId: string) => {
+  const family = found(await tx.entities.getFamily(workspace, familyId), 'Family not found');
+  const now = new Date();
+  const promoted = { scope_kind: 'entity_type' as const, scope_id: family.entity_type_id };
+  const isOwn = (item: { scope_kind: string; scope_id: string | null }) =>
+    item.scope_kind === 'family' && item.scope_id === familyId;
+  const usedElsewhere = (users: { family_id: string | null }[]) =>
+    users.some(u => u.family_id !== familyId);
+
+  for (const attribute of (await tx.attributes.listAttributes(workspace, true)).filter(isOwn)) {
+    if (usedElsewhere(await attributeUsers(tx, workspace, attribute.id))) {
+      await tx.attributes.setAttributeScope(workspace, attribute.id, promoted, now);
+    } else {
+      // Attributes are archived, not deleted; the scope stays valid by moving to the type
+      await tx.attributes.updateAttribute({ ...attribute, archived: true, updated_at: now });
+      await tx.attributes.setAttributeScope(workspace, attribute.id, promoted, now);
+    }
+  }
+  const unused: string[] = [];
+  for (const group of (await tx.attributes.listGroups(workspace)).filter(isOwn)) {
+    if (usedElsewhere(await groupUsers(tx, workspace, group.id))) {
+      await tx.attributes.setGroupScope(workspace, group.id, promoted, now);
+    } else {
+      unused.push(group.id);
+    }
+  }
+  return unused;
 };
 
 /** The family must belong to the type; the database enforces this too. */
@@ -150,6 +214,11 @@ const router = base.router({
         });
       }
       await requireGroups(context.db, input.workspace, input.base_group_ids);
+      // The type does not exist yet, so only unscoped and plugin groups can pass
+      const warnings = await checkGroupScopes(context.db, input.workspace, input.base_group_ids, {
+        entity_type_id: '',
+        family_id: null
+      });
 
       const { entityType, family } = await orConflict(
         context.db.core.transaction(tx =>
@@ -164,7 +233,7 @@ const router = base.router({
         ),
         'Entity type'
       );
-      return toEntityType(entityType, [...new Set(input.base_group_ids)], family.id);
+      return toEntityType(entityType, [...new Set(input.base_group_ids)], family.id, warnings);
     }),
 
     update: entityTypes.update.use(requireAdmin).handler(async ({ input, context }) => {
@@ -177,8 +246,13 @@ const router = base.router({
           message: `The entity type belongs to plugin '${current.plugin}' and cannot be changed`
         });
       }
+      let warnings: string[] = [];
       if (input.base_group_ids !== undefined) {
         await requireGroups(context.db, input.workspace, input.base_group_ids);
+        warnings = await checkGroupScopes(context.db, input.workspace, input.base_group_ids, {
+          entity_type_id: current.id,
+          family_id: null
+        });
       }
 
       await context.db.core.transaction(async tx => {
@@ -192,7 +266,7 @@ const router = base.router({
           await tx.entities.setEntityTypeGroups(input.workspace, current.id, input.base_group_ids);
         }
       });
-      return loadEntityType(
+      const reloaded = await loadEntityType(
         context.db,
         input.workspace,
         found(
@@ -200,6 +274,7 @@ const router = base.router({
           'Entity type not found'
         )
       );
+      return warnings.length > 0 ? { ...reloaded, warnings } : reloaded;
     })
   },
 
@@ -228,6 +303,10 @@ const router = base.router({
         });
       }
       await requireGroups(context.db, input.workspace, input.group_ids);
+      const warnings = await checkGroupScopes(context.db, input.workspace, input.group_ids, {
+        entity_type_id: entityType.id,
+        family_id: ''
+      });
       const now = new Date();
 
       const family = await orConflict(
@@ -251,7 +330,7 @@ const router = base.router({
         }),
         'Family'
       );
-      return toFamily(family, [...new Set(input.group_ids)]);
+      return toFamily(family, [...new Set(input.group_ids)], warnings);
     }),
 
     update: families.update.use(requireAdmin).handler(async ({ input, context }) => {
@@ -259,8 +338,13 @@ const router = base.router({
         await context.db.entities.getFamily(input.workspace, input.id),
         'Family not found'
       );
+      let warnings: string[] = [];
       if (input.group_ids !== undefined) {
         await requireGroups(context.db, input.workspace, input.group_ids);
+        warnings = await checkGroupScopes(context.db, input.workspace, input.group_ids, {
+          entity_type_id: current.entity_type_id,
+          family_id: current.id
+        });
       }
 
       const updated: FamilyDb = {
@@ -276,7 +360,7 @@ const router = base.router({
         }
       });
       const groups = await context.db.entities.listFamilyGroups(input.workspace);
-      return toFamily(updated, groupIdsByOwner(groups).get(current.id) ?? []);
+      return toFamily(updated, groupIdsByOwner(groups).get(current.id) ?? [], warnings);
     }),
 
     delete: families.delete.use(requireAdmin).handler(async ({ input, context }) => {
@@ -288,9 +372,14 @@ const router = base.router({
         throw new ORPCError('BAD_REQUEST', { message: 'The default family cannot be deleted' });
       }
       try {
-        await context.db.core.transaction(tx =>
-          tx.entities.deleteFamily(input.workspace, input.id)
-        );
+        await context.db.core.transaction(async tx => {
+          await tx.requirements.deleteRequirements(input.workspace, 'family', input.id);
+          const unusedGroups = await settleLocalItems(tx, input.workspace, input.id);
+          await tx.entities.deleteFamily(input.workspace, input.id);
+          for (const groupId of unusedGroups) {
+            await tx.attributes.deleteGroup(input.workspace, groupId);
+          }
+        });
       } catch (error) {
         if (error instanceof DatabaseError && error.code === 'foreign') {
           throw new ORPCError('CONFLICT', { message: 'Entities still belong to the family' });
@@ -441,7 +530,16 @@ const router = base.router({
         status: input.status ?? current.status,
         updated_at: new Date()
       };
-      await context.db.entities.updateEntity(updated);
+      await context.db.core.transaction(async tx => {
+        await tx.entities.updateEntity(updated);
+        if (updated.family_id !== current.family_id) {
+          // Nothing is deleted: values outside the new family go dormant and come back if the
+          // family is changed back
+          for (const id of await subtree(tx, input.workspace, current.id)) {
+            await rebuildProjection(tx, input.workspace, id);
+          }
+        }
+      });
       return toEntity(updated);
     }),
 

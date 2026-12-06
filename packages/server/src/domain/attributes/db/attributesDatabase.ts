@@ -1,10 +1,17 @@
 import type { AttributeType } from '@hyllahq/api-types/attributesContract';
 
+export type ScopeKind = 'global' | 'entity_type' | 'family' | 'plugin';
+
+/** `scope_id` is null exactly when `scope_kind` is `global`. */
+export type ScopeDb = { scope_kind: ScopeKind; scope_id: string | null };
+
 export type AttributeGroupDb = {
   id: string;
   workspace_id: string;
   code: string;
   label: string;
+  scope_kind: ScopeKind;
+  scope_id: string | null;
   sort_order: number;
   created_at: Date;
   updated_at: Date;
@@ -18,6 +25,8 @@ export type AttributeDb = {
   description: string;
   type: AttributeType;
   config: Record<string, unknown>;
+  scope_kind: ScopeKind;
+  scope_id: string | null;
   localizable: boolean;
   scopable: boolean;
   sort_order: number;
@@ -49,6 +58,12 @@ export type AttributesDatabase = {
   /** Throws a DatabaseError with code `unique` when the code is taken. */
   createAttribute(attribute: AttributeDb): Promise<void>;
   updateAttribute(update: AttributeDbUpdate): Promise<boolean>;
+  setAttributeScope(
+    workspaceId: string,
+    id: string,
+    scope: ScopeDb,
+    updatedAt: Date
+  ): Promise<boolean>;
   /** Which groups each attribute belongs to, in group order. */
   listMemberships(workspaceId: string): Promise<AttributeMembershipDb[]>;
   /** Replaces the groups of an attribute. Run in a transaction; unknown groups throw `foreign`. */
@@ -67,4 +82,5 @@ export type AttributesDatabase = {
    * throws a `foreign` DatabaseError. Run in a transaction.
    */
   deleteGroup(workspaceId: string, id: string): Promise<boolean>;
+  setGroupScope(workspaceId: string, id: string, scope: ScopeDb, updatedAt: Date): Promise<boolean>;
 };

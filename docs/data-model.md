@@ -1,6 +1,6 @@
 # Data model
 
-Design for the product data model (epic #1). Only the parts marked **#2**, and the value storage and resolution core (**#85**, below), are built. The rest fixes
+Design for the product data model (epic #1). Only the parts marked **#2**, the value storage and resolution core (**#85**, below) and families, requirements and scope (**#3**) are built. The rest fixes
 the shape so that later features do not force a rewrite.
 
 The starting point is Arch Register (in the `diagram-craft` repository), which has a typed schema
@@ -129,8 +129,20 @@ type Scope =
 - Plugin items use a namespace prefix (`dpp.carbon_footprint`), so plugins cannot collide with each
   other or with user configuration. Only the plugin changes their contents.
 
-**There is no `scope` column yet.** It is added with the first scoped item, with `global` as the
-default for existing rows.
+Implemented (#3): `attribute` and `attribute_group` have `scope_kind` (default `global`) and
+`scope_id`, in `013_families_requirements.*.sql`; a check ties `scope_id` to the kind.
+
+- Entity type scope is refused when a group is added to another type's base groups or families, or
+  when an attribute of another type is required. Family scope returns `warnings` on the entity type
+  or family response, and on requirements, when another family uses the item.
+- `POST .../promote` widens the scope in one step: a family item goes to its own entity type or to
+  global, an entity type item to global. `POST .../demote` narrows it, and is refused while
+  anything outside the target scope uses the item. Plugin scope is not set through the API.
+- Lists hide local items by default. `include_local=true` shows them, and `q` searches code and
+  label across all scopes. The admin UI shows the scope and can promote a group to global.
+- Deleting a family promotes its local items to the entity type when another family uses them.
+  Unused local groups are deleted and unused local attributes archived, as attributes are never
+  deleted.
 
 ## Entity types and families (#3)
 
@@ -157,6 +169,23 @@ Rules:
   attribute? If not, it belongs in a shared group families include by choice.
 - System fields (`id`, `type`, `family`, `parent`, `status`, timestamps) are columns on the entity,
   not attributes.
+
+Requirements (#3), in `013_families_requirements.*.sql` and `server/src/domain/requirements/`:
+
+- `requirement(owner_kind, owner_id, channel, attribute_id)`, where the owner is an entity type or
+  a family. A row means "required"; nothing means "optional", so a family cannot loosen what the
+  type requires. The effective requirements of a family are the union of both, with the type's
+  marked `inherited`. A family request that repeats an inherited one has it dropped.
+- A requirement needs an existing channel and an attribute in the owner's attribute set: base
+  groups for a type, base plus family groups for a family. `GET /families/{id}/effective` returns
+  the de-duplicated attribute ids and the effective requirements, leaving out requirements whose
+  attribute left the set.
+- Requirements are the input to completeness (#17), which is not built yet.
+
+Dormant values: `setValue` refuses an attribute outside the family of the entity. Changing the
+family deletes nothing; values for attributes outside the new family are hidden from `readValues`
+and the projection until the family changes back, or listed with `include_dormant=true` and
+`dormant: true`. Base attribute values never go dormant.
 
 Implementation (#84), in `005_entities.*.sql`:
 

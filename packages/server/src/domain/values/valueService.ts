@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type AttributeDefinition, parseAttributeValue } from '../attributes/attributeValues';
 import type { DatabaseAdapter } from '../../db/database';
+import { effectiveAttributeIds } from '../entities/familyRules';
 import { fallbackChain } from '../locales/db/localesDatabase';
 import type {
   CandidateKey,
@@ -46,6 +47,34 @@ const keyOf = (workspaceId: string, address: ValueAddress): CandidateKey => ({
   source: address.source
 });
 
+/**
+ * The attributes the family of an entity allows: its base groups and the groups of the family.
+ * Values for other attributes stay stored but are dormant, which is how a family change keeps
+ * them. Base attribute values never go dormant, since every family includes the base groups.
+ */
+export const familyAttributeIds = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  entityId: string
+) => {
+  const entity = await db.entities.getEntity(workspaceId, entityId);
+  if (!entity) throw new ValueError('Entity not found');
+  const [typeLinks, familyLinks, memberships] = await Promise.all([
+    db.entities.listEntityTypeGroups(workspaceId),
+    db.entities.listFamilyGroups(workspaceId),
+    db.attributes.listMemberships(workspaceId)
+  ]);
+  const own = (links: { owner_id: string; group_id: string }[], id: string) =>
+    links.filter(l => l.owner_id === id).map(l => l.group_id);
+  return new Set(
+    effectiveAttributeIds(
+      own(typeLinks, entity.entity_type_id),
+      own(familyLinks, entity.family_id),
+      memberships
+    )
+  );
+};
+
 /** The entity followed by its ancestors. */
 export const entityChain = async (db: DatabaseAdapter, workspaceId: string, entityId: string) => {
   const chain: string[] = [];
@@ -90,8 +119,9 @@ export const rebuildProjection = async (
 ) => {
   const fallbacks = await fallbacksOf(db, workspaceId, override);
   const chain = await entityChain(db, workspaceId, entityId);
+  const allowed = await familyAttributeIds(db, workspaceId, entityId);
   const candidates = (await db.values.listCandidates(workspaceId, chain)).filter(
-    candidate => candidate.state === 'active'
+    candidate => candidate.state === 'active' && allowed.has(candidate.attribute_id)
   );
 
   const addresses = new Map<string, { attribute: string; locale: string; channel: string }>();
@@ -295,6 +325,9 @@ export const setValue = async (
     throw new ValueError('Entity not found');
   }
 
+  if (!(await familyAttributeIds(db, context.workspaceId, address.entityId)).has(attribute.id)) {
+    throw new ValueError(`Attribute '${attribute.code}' is not part of the family of the entity`);
+  }
   await checkLevel(db, context.workspaceId, address.entityId, attribute, allowAxis);
   const existing = await db.values.getCandidate(keyOf(context.workspaceId, address));
   await checkScope(db, context.workspaceId, attribute, address);
@@ -342,6 +375,8 @@ export type ReadValue = {
   value: unknown;
   /** True when the value is set on an ancestor, not on the entity. */
   inherited: boolean;
+  /** True when the attribute is outside the family of the entity; only listed on request. */
+  dormant: boolean;
   from: { entity_id: string; locale: string; channel: string; source: string };
 };
 
@@ -353,14 +388,21 @@ export const readValues = async (
   db: DatabaseAdapter,
   workspaceId: string,
   entityId: string,
-  { locale = '', channel = '' }: { locale?: string; channel?: string },
+  {
+    locale = '',
+    channel = '',
+    includeDormant = false
+  }: { locale?: string; channel?: string; includeDormant?: boolean },
   { fallbacks: override, rank }: Options = {}
 ): Promise<ReadValue[]> => {
   const chain = await entityChain(db, workspaceId, entityId);
   const fallbacks = await fallbacksOf(db, workspaceId, override);
   const candidates = await db.values.listCandidates(workspaceId, chain);
 
-  const attributeIds = [...new Set(candidates.map(candidate => candidate.attribute_id))].toSorted();
+  const allowed = await familyAttributeIds(db, workspaceId, entityId);
+  const attributeIds = [...new Set(candidates.map(candidate => candidate.attribute_id))]
+    .filter(id => includeDormant || allowed.has(id))
+    .toSorted();
   const values: ReadValue[] = [];
   for (const attributeId of attributeIds) {
     const result = resolveValue({
@@ -375,6 +417,7 @@ export const readValues = async (
       values.push({
         attribute_id: attributeId,
         inherited: result.from.entity_id !== entityId,
+        dormant: !allowed.has(attributeId),
         ...result
       });
     }

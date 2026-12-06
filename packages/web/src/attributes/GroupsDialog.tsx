@@ -16,6 +16,7 @@ import { api } from '../lib/apiClient';
 import styles from './AttributeDialog.module.css';
 import { codeFromLabel } from './attributeDraft';
 import { errorMessage, WORKSPACE } from './attributeQueries';
+import { canPromote, scopeLabel } from './scopeLabel';
 
 const GroupRow = ({
   group,
@@ -38,6 +39,16 @@ const GroupRow = ({
     onSuccess: refresh,
     onError
   });
+  const promote = useMutation({
+    mutationFn: () =>
+      api.attributeGroups.promote({
+        workspace: WORKSPACE,
+        id: group.id,
+        to: { kind: 'global' }
+      }),
+    onSuccess: refresh,
+    onError
+  });
   const remove = useMutation({
     mutationFn: () => api.attributeGroups.delete({ workspace: WORKSPACE, id: group.id }),
     onSuccess: refresh,
@@ -53,7 +64,21 @@ const GroupRow = ({
         onBlur={() => label.trim() && label !== group.label && rename.mutate()}
       />
       <code>{group.code}</code>
-      <span />
+      <span>
+        {scopeLabel(group.scope)}
+        {canPromote(group.scope) && (
+          <Button
+            type="button"
+            variant="ghost"
+            tone="neutral"
+            size="sm"
+            disabled={promote.isPending}
+            onClick={() => promote.mutate()}
+          >
+            Promote
+          </Button>
+        )}
+      </span>
       <Button
         type="button"
         variant="ghost"

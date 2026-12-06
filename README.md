@@ -135,6 +135,17 @@ family, parent, status, timestamps) are columns. Administrators manage types and
 `.../entities`. Plugins add types with a namespaced code (`<plugin>.<code>`) through
 `createEntityTypeRegistry` in `packages/server/src/domain/entities/entityTypeRegistry.ts`.
 
+### Requirements, scope and dormant values
+
+Requirements say which attributes are required per channel. They are set on an entity type or a
+family (`.../requirements`), and a family's effective requirements are the union of both, so it can
+tighten but not loosen. `.../families/{id}/effective` returns the attribute set and the effective
+requirements. Attributes and groups have a scope (global, entity type, family or plugin): entity
+type scope is enforced, family scope warns, and local items are hidden from lists unless
+`include_local=true` is passed (search finds them) and can be promoted or demoted. Values can only
+be written for attributes of the entity's family; after a family change the others stay stored as
+dormant values. See `docs/data-model.md`.
+
 ### Variants
 
 A family can have variant definitions: levels (model, colour, size, ...), the axes that tell siblings

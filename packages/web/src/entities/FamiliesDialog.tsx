@@ -1,4 +1,4 @@
-import type { AttributeGroup } from '@hyllahq/api-types/attributesContract';
+import type { Attribute, AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import type { EntityType, Family } from '@hyllahq/api-types/entityTypesContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -15,10 +15,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { codeFromLabel } from '../attributes/attributeDraft';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { attributesQuery, errorMessage, WORKSPACE } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { effectiveGroupIds } from './entityTypeDraft';
-import { familiesQuery } from './entityTypeQueries';
+import {
+  channelsQuery,
+  effectiveFamilyQuery,
+  familiesQuery,
+  familyRequirementsQuery,
+  typeRequirementsQuery
+} from './entityTypeQueries';
+import { RequirementsEditor } from './RequirementsEditor';
 import styles from './EntityTypesPage.module.css';
 import { GroupChecklist } from './GroupChecklist';
 
@@ -26,12 +33,16 @@ const FamilyRow = ({
   entityType,
   family,
   groups,
+  attributes,
+  channels,
   canEdit,
   onError
 }: {
   entityType: EntityType;
   family: Family;
   groups: AttributeGroup[];
+  attributes: Attribute[];
+  channels: { code: string; label: string }[];
   canEdit: boolean;
   onError: (error: unknown) => void;
 }) => {
@@ -39,7 +50,20 @@ const FamilyRow = ({
   const [label, setLabel] = useState(family.label);
   const editable = canEdit && entityType.plugin === null;
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['families'] });
+  const effective = useQuery(effectiveFamilyQuery(family.id));
+  const own = useQuery(familyRequirementsQuery(family.id));
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['families'] }),
+      queryClient.invalidateQueries({ queryKey: ['requirements'] })
+    ]);
+  const setRequirements = useMutation({
+    mutationFn: (requirements: { channel: string; attribute_id: string }[]) =>
+      api.requirements.setForFamily({ workspace: WORKSPACE, id: family.id, requirements }),
+    onSuccess: refresh,
+    onError
+  });
+  const inSet = new Set(effective.data?.attribute_ids ?? []);
   const update = useMutation({
     mutationFn: (change: { label?: string; group_ids?: string[] }) =>
       api.families.update({ workspace: WORKSPACE, id: family.id, ...change }),
@@ -90,6 +114,20 @@ const FamilyRow = ({
           update.mutate({ group_ids: ids.filter(id => !entityType.base_group_ids.includes(id)) })
         }
       />
+      {family.warnings?.map(warning => (
+        <p key={warning} className={styles.muted}>
+          {warning}
+        </p>
+      ))}
+      <strong>Required per channel</strong>
+      <RequirementsEditor
+        attributes={attributes.filter(attribute => inSet.has(attribute.id))}
+        channels={channels}
+        value={own.data ?? []}
+        inherited={(effective.data?.requirements ?? []).filter(r => r.inherited)}
+        editable={canEdit && entityType.plugin === null}
+        onChange={requirements => setRequirements.mutate(requirements)}
+      />
     </div>
   );
 };
@@ -107,8 +145,22 @@ export const FamiliesDialog = ({
 }) => {
   const queryClient = useQueryClient();
   const families = useQuery(familiesQuery(entityType.id));
+  const attributes = useQuery(attributesQuery);
+  const channels = useQuery(channelsQuery);
+
   const [label, setLabel] = useState('');
   const [error, setError] = useState<unknown>(null);
+  const typeRequirements = useQuery(typeRequirementsQuery(entityType.id));
+  const setTypeRequirements = useMutation({
+    mutationFn: (requirements: { channel: string; attribute_id: string }[]) =>
+      api.requirements.setForEntityType({
+        workspace: WORKSPACE,
+        id: entityType.id,
+        requirements
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['requirements'] }),
+    onError: setError
+  });
 
   const create = useMutation({
     mutationFn: () =>
@@ -138,6 +190,16 @@ export const FamiliesDialog = ({
         <DialogDescription>
           A family adds groups to the base groups, which are always included.
         </DialogDescription>
+        <strong>Required in every family, per channel</strong>
+        <RequirementsEditor
+          attributes={(attributes.data ?? []).filter(attribute =>
+            attribute.group_ids.some(id => entityType.base_group_ids.includes(id))
+          )}
+          channels={channels.data ?? []}
+          value={typeRequirements.data ?? []}
+          editable={canEdit && entityType.plugin === null}
+          onChange={requirements => setTypeRequirements.mutate(requirements)}
+        />
         <div className={styles.families}>
           {(families.data ?? []).map(family => (
             <FamilyRow
@@ -145,6 +207,8 @@ export const FamiliesDialog = ({
               entityType={entityType}
               family={family}
               groups={groups}
+              attributes={attributes.data ?? []}
+              channels={channels.data ?? []}
               canEdit={canEdit}
               onError={setError}
             />

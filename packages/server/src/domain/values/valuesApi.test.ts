@@ -29,8 +29,15 @@ const call = (method: string, path: string, body?: unknown) =>
     body: body === undefined ? undefined : JSON.stringify(body)
   });
 
+// Values are only accepted for attributes of the family, so one base group holds them all
+let allGroup: string;
+
 const attribute = async (body: Record<string, unknown>) =>
-  ((await (await call('POST', `${base}/attributes`, body)).json()) as { id: string }).id;
+  (
+    (await (
+      await call('POST', `${base}/attributes`, { group_ids: [allGroup], ...body })
+    ).json()) as { id: string }
+  ).id;
 
 const path = (entity: string, attributeId: string, locale = '*', channel = '*') =>
   `${base}/entities/${entity}/values/${attributeId}/${locale}/${channel}`;
@@ -98,6 +105,19 @@ beforeEach(async () => {
     created_at: now,
     updated_at: now
   });
+  allGroup = randomUUID();
+  await db.attributes.createGroup({
+    id: allGroup,
+    workspace_id: 'default',
+    code: 'all',
+    label: 'All',
+    scope_kind: 'global',
+    scope_id: null,
+    sort_order: 0,
+    created_at: now,
+    updated_at: now
+  });
+  await db.entities.setEntityTypeGroups('default', typeId, [allGroup]);
   const entity = async (parent: string | null) => {
     const id = randomUUID();
     await db.entities.createEntity({

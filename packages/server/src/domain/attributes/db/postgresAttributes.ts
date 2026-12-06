@@ -5,7 +5,8 @@ import type {
   AttributeDbUpdate,
   AttributeGroupDb,
   AttributeMembershipDb,
-  AttributesDatabase
+  AttributesDatabase,
+  ScopeDb
 } from './attributesDatabase';
 
 export class PostgresAttributesDatabase extends PostgresDatabaseBase implements AttributesDatabase {
@@ -115,6 +116,24 @@ export class PostgresAttributesDatabase extends PostgresDatabaseBase implements 
     `.catch(normalizePostgresError);
     const result = await this.sql`
       DELETE FROM attribute_group WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
+  async setAttributeScope(workspaceId: string, id: string, scope: ScopeDb, updatedAt: Date) {
+    const result = await this.sql`
+      UPDATE attribute SET scope_kind = ${scope.scope_kind}, scope_id = ${scope.scope_id},
+        updated_at = ${updatedAt}
+      WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
+  async setGroupScope(workspaceId: string, id: string, scope: ScopeDb, updatedAt: Date) {
+    const result = await this.sql`
+      UPDATE attribute_group SET scope_kind = ${scope.scope_kind}, scope_id = ${scope.scope_id},
+        updated_at = ${updatedAt}
+      WHERE workspace_id = ${workspaceId} AND id = ${id}
     `.catch(normalizePostgresError);
     return result.count === 1;
   }

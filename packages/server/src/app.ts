@@ -10,6 +10,7 @@ import { createChannelsHandler } from './domain/channels/channelsOrpc';
 import { createVariantsHandler } from './domain/variants/variantsOrpc';
 import { createCategoriesHandler } from './domain/categories/categoriesOrpc';
 import { createRelationsHandler } from './domain/relations/relationsOrpc';
+import { createRequirementsHandler } from './domain/requirements/requirementsOrpc';
 import { createExternalIdentifiersHandler } from './domain/externalIdentifiers/externalIdentifiersOrpc';
 import { createJobsHandler } from './domain/jobs/jobsOrpc';
 import { createValuesHandler } from './domain/values/valuesOrpc';
@@ -49,6 +50,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createExternalIdentifiersHandler(deps.db));
   app.use(createCategoriesHandler(deps.db));
   app.use(createRelationsHandler(deps.db));
+  app.use(createRequirementsHandler(deps.db));
   app.use(createVariantsHandler(deps.db));
   app.use(createChannelsHandler(deps.db));
 

@@ -187,6 +187,8 @@ for (const { driver, create, skip } of databases) {
         workspace_id: 'default',
         code,
         label: code,
+        scope_kind: 'global' as const,
+        scope_id: null,
         sort_order: index,
         created_at: now,
         updated_at: now
