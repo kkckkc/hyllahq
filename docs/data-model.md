@@ -47,8 +47,10 @@ An attribute has a `code`, a `type`, type-specific `config` and a group.
   attribute and move the values.
 - Attributes are archived, not deleted. Options of a select are retired, not removed. Values that
   already use an archived attribute or retired option stay valid.
-- Locale and channel flags (localizable, scopable) are added with #5. Existing attributes become
-  neither.
+- Locale and channel flags (`localizable`, `scopable`) are declared per attribute (#5). Existing
+  attributes became neither. A value can only be written at a locale or channel the attribute
+  declares and that exists, and the flags cannot change once the attribute has values (changing
+  them later is a guarded migration, #20).
 - Later: an ownership policy, which sources may write the attribute and in what precedence (#10).
 
 | Type | Config | Value |
@@ -202,16 +204,25 @@ Implementation (#85), in `006_values.*.sql` and `server/src/domain/values/`:
   set and the projection of the entity and its descendants in one transaction. `rebuildProjection`
   and `rebuildAllProjections` recreate the projection from the candidates.
 - Until the ownership policy (#10), `resolveValue` ranks sources as `ui`, then `rule:*`, then all
-  others by name. Only `active` candidates resolve. Locale fallback chains are passed in until
-  locales exist (#5).
+  others by name. Only `active` candidates resolve.
+
+Implementation (#5), in `007_locales_channels.*.sql`, `server/src/domain/locales/` and
+`server/src/domain/values/valuesOrpc.ts`:
+
+- `locale` (each with one fallback locale), `channel` and `channel_locale`, per workspace. The
+  fallback chain is followed from the locale table; `value_candidate` keeps `''` and has no foreign
+  key to them, so the service checks that a locale or channel exists.
+- The API addresses a value as `/entities/{id}/values/{attribute}/{locale}/{channel}`, where `*`
+  means not scoped by it. It is never `null` and never left out. Storage maps `*` to `''`.
 
 ### Resolution
 
 One well-tested function, which API, completeness and exports all go through. A read at (locale L,
 channel C) tries, in order:
 
-1. `(L, C)`, then `(L, *)`, then `(*, C)`, then `(*, *)`
-2. the same again for each locale in L's fallback chain (`sv-FI` → `sv-SE` → `en`)
+1. for L, then each locale in its fallback chain (`sv-FI` → `sv-SE` → `en`): `(locale, C)`, then
+   `(locale, *)`
+2. what is not localised: `(*, C)`, then `(*, *)`
 3. the same again on the parent entity, up the variant tree
 
 At each step the candidates for the key are resolved by the attribute's ownership policy. Nothing

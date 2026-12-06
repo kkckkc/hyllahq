@@ -81,6 +81,35 @@ describe('resolveValue', () => {
     expect(values).toEqual(['L,C', 'L,*', '*,C', '*,*']);
   });
 
+  it('prefers a fallback locale over a value that is not localised', () => {
+    const request = {
+      chain: ['self'],
+      locale: 'sv-FI',
+      channel: 'web',
+      fallbacks: ['sv-SE', 'en']
+    };
+    const unlocalised = candidate({ value: '*,*' });
+    const unlocalisedWeb = candidate({ channel: 'web', value: '*,C' });
+    const english = candidate({ locale: 'en', value: 'en' });
+
+    expect(
+      resolveValue({ ...request, candidates: [unlocalised, unlocalisedWeb, english] })?.value
+    ).toBe('en');
+    // Nothing localised is left, so the unlocalised values apply, channel specific first
+    expect(resolveValue({ ...request, candidates: [unlocalised, unlocalisedWeb] })?.value).toBe(
+      '*,C'
+    );
+    expect(resolveValue({ ...request, candidates: [unlocalised] })?.value).toBe('*,*');
+  });
+
+  it('keeps unscoped values apart from scoped ones', () => {
+    const candidates = [candidate({ locale: 'en', channel: 'web', value: 'en web' })];
+    // A value for one scope is never returned for another, and nothing is stored as null
+    expect(resolveValue({ chain: ['self'], candidates, locale: '', channel: '' })).toBeNull();
+    expect(resolveValue({ chain: ['self'], candidates, locale: 'en', channel: '' })).toBeNull();
+    expect(resolveValue({ chain: ['self'], candidates, locale: '', channel: 'web' })).toBeNull();
+  });
+
   it('lets a size inherit from its colour parent and model grandparent', () => {
     const candidates = [
       candidate({ entity_id: 'model', value: 'model description' }),

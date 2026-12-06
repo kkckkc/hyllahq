@@ -124,6 +124,8 @@ const router = base.router({
             config: input.config,
             sort_order:
               input.sort_order ?? (await tx.attributes.nextAttributeSortOrder(input.workspace)),
+            localizable: input.localizable,
+            scopable: input.scopable,
             archived: false,
             created_at: now,
             updated_at: now
@@ -158,11 +160,24 @@ const router = base.router({
         await requireGroups(context.db, input.workspace, input.group_ids);
       }
 
+      const localizable = input.localizable ?? current.localizable;
+      const scopable = input.scopable ?? current.scopable;
+      if (
+        (localizable !== current.localizable || scopable !== current.scopable) &&
+        (await context.db.values.attributeHasValues(input.workspace, current.id))
+      ) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'Locale and channel settings cannot change once the attribute has values'
+        });
+      }
+
       const updated: AttributeDb = {
         ...current,
         label: input.label ?? current.label,
         description: input.description ?? current.description,
         config,
+        localizable,
+        scopable,
         sort_order: input.sort_order ?? current.sort_order,
         archived: input.archived ?? current.archived,
         updated_at: new Date()

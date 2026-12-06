@@ -52,6 +52,15 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
     );
   }
 
+  async attributeHasValues(workspaceId: string, attributeId: string) {
+    return (
+      this.get(
+        'SELECT 1 AS present FROM value_candidate WHERE workspace_id = ? AND attribute_id = ? LIMIT 1',
+        [workspaceId, attributeId]
+      ) !== null
+    );
+  }
+
   async getCandidate(key: CandidateKey) {
     return this.get(
       `SELECT * FROM value_candidate WHERE ${KEY_WHERE}`,

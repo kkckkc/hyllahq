@@ -237,6 +237,8 @@ export const AttributeDialog = ({ attribute, groups, onClose }: Props) => {
             label: draft.label,
             description: draft.description,
             group_ids: draft.groupIds,
+            localizable: draft.localizable,
+            scopable: draft.scopable,
             archived: draft.archived,
             config: configFrom(draft)
           })
@@ -349,6 +351,15 @@ export const AttributeDialog = ({ attribute, groups, onClose }: Props) => {
                 <TypeSettings draft={draft} editing={editing} change={change} />
               </div>
             )}
+          <Switch
+            checked={draft.localizable}
+            onCheckedChange={localizable => change({ localizable })}
+          >
+            Localisable (values differ per locale)
+          </Switch>
+          <Switch checked={draft.scopable} onCheckedChange={scopable => change({ scopable })}>
+            Varies by channel
+          </Switch>
           {editing && (
             <Switch checked={draft.archived} onCheckedChange={archived => change({ archived })}>
               Archived

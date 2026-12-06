@@ -47,6 +47,8 @@ export type ResolvedValues = Record<string, Record<string, unknown>>;
 export type ValuesDatabase = {
   /** All candidates of the given entities, in no particular order. */
   listCandidates(workspaceId: string, entityIds: string[]): Promise<ValueCandidateDb[]>;
+  /** Whether any entity holds a candidate for the attribute, in any state. */
+  attributeHasValues(workspaceId: string, attributeId: string): Promise<boolean>;
   getCandidate(key: CandidateKey): Promise<ValueCandidateDb | null>;
   /** Throws a `foreign` DatabaseError for an unknown entity or attribute. */
   upsertCandidate(candidate: ValueCandidateDb): Promise<void>;

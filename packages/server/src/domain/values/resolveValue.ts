@@ -39,14 +39,18 @@ export type ResolvedValue = {
   from: { entity_id: string; locale: string; channel: string; source: string };
 };
 
-/** `(L, C)`, then `(L, *)`, then `(*, C)`, then `(*, *)`, without repeats. */
-const addressesFor = (locale: string, channel: string) => {
-  const addresses = [
-    { locale, channel },
-    { locale, channel: '' },
-    { locale: '', channel },
-    { locale: '', channel: '' }
-  ];
+type Address = { locale: string; channel: string };
+
+/**
+ * The addresses to try on one entity, best first: for each locale in the chain `(L, C)` then
+ * `(L, *)`, and only then what is not localised, `(*, C)` then `(*, *)`. Without a channel only the
+ * channel-less addresses remain.
+ */
+const addressesFor = (locales: readonly string[], channel: string): Address[] => {
+  const addresses: Address[] = [];
+  for (const locale of [...locales, '']) {
+    addresses.push({ locale, channel }, { locale, channel: '' });
+  }
   return addresses.filter(
     (address, index) =>
       addresses.findIndex(
@@ -56,9 +60,9 @@ const addressesFor = (locale: string, channel: string) => {
 };
 
 /**
- * The one place that decides which value a read gets. For each locale in the chain, the four
- * locale and channel combinations are tried; when none of them has a value the same is done on the
- * parent entity. At each address the active candidates are ordered by source rank. Nothing that is
+ * The one place that decides which value a read gets. On each entity the addresses are tried in
+ * order: the locale and its fallbacks, each with the channel and then without it, followed by what
+ * is not localised. Only when the entity has nothing does the parent get its turn. At each address the active candidates are ordered by source rank. Nothing that is
  * inherited or fallen back to is copied anywhere.
  */
 export const resolveValue = ({
@@ -69,7 +73,10 @@ export const resolveValue = ({
   fallbacks = [],
   rank = defaultSourceRank
 }: ResolveRequest): ResolvedValue | null => {
-  const locales = [locale, ...fallbacks.filter(fallback => fallback !== locale)];
+  const locales = [locale, ...fallbacks].filter(
+    (code, index, all) => code !== '' && all.indexOf(code) === index
+  );
+  const addresses = addressesFor(locales, channel);
 
   for (const entityId of chain) {
     const own = candidates.filter(
@@ -77,28 +84,23 @@ export const resolveValue = ({
     );
     if (own.length === 0) continue;
 
-    for (const candidateLocale of locales) {
-      for (const address of addressesFor(candidateLocale, channel)) {
-        const winner = own
-          .filter(
-            candidate =>
-              candidate.locale === address.locale && candidate.channel === address.channel
-          )
-          .toSorted(
-            (a, b) => rank(a.source) - rank(b.source) || a.source.localeCompare(b.source)
-          )[0];
+    for (const address of addresses) {
+      const winner = own
+        .filter(
+          candidate => candidate.locale === address.locale && candidate.channel === address.channel
+        )
+        .toSorted((a, b) => rank(a.source) - rank(b.source) || a.source.localeCompare(b.source))[0];
 
-        if (winner) {
-          return {
-            value: winner.value,
-            from: {
-              entity_id: winner.entity_id,
-              locale: winner.locale,
-              channel: winner.channel,
-              source: winner.source
-            }
-          };
-        }
+      if (winner) {
+        return {
+          value: winner.value,
+          from: {
+            entity_id: winner.entity_id,
+            locale: winner.locale,
+            channel: winner.channel,
+            source: winner.source
+          }
+        };
       }
     }
   }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type AttributeDefinition, parseAttributeValue } from '../attributes/attributeValues';
 import type { DatabaseAdapter } from '../../db/database';
+import { fallbackChain } from '../locales/db/localesDatabase';
 import type {
   CandidateKey,
   CandidateState,
@@ -12,7 +13,7 @@ import { resolveValue, type SourceRank } from './resolveValue';
 
 export class ValueError extends Error {}
 
-/** The locales to try after `locale`. Replaced by the locale tables with #5. */
+/** The locales to try after `locale`. By default they come from the locale tables. */
 export type LocaleFallbacks = (locale: string) => readonly string[];
 
 type Options = { fallbacks?: LocaleFallbacks; rank?: SourceRank };
@@ -68,13 +69,25 @@ const subtree = async (db: DatabaseAdapter, workspaceId: string, entityId: strin
   return ids;
 };
 
+/** The fallbacks configured on the locales of the workspace, unless the caller brings its own. */
+const fallbacksOf = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  override: LocaleFallbacks | undefined
+): Promise<LocaleFallbacks> => {
+  if (override) return override;
+  const locales = await db.locales.listLocales(workspaceId);
+  return locale => fallbackChain(locales, locale);
+};
+
 /** Rebuilds what is shown for one entity from the candidates on it and its ancestors. */
 export const rebuildProjection = async (
   db: DatabaseAdapter,
   workspaceId: string,
   entityId: string,
-  { fallbacks = () => [], rank }: Options = {}
+  { fallbacks: override, rank }: Options = {}
 ) => {
+  const fallbacks = await fallbacksOf(db, workspaceId, override);
   const chain = await entityChain(db, workspaceId, entityId);
   const candidates = (await db.values.listCandidates(workspaceId, chain)).filter(
     candidate => candidate.state === 'active'
@@ -175,6 +188,34 @@ const applyChange = async (
   });
 
 /**
+ * A locale or channel is only accepted on an attribute that declares it, and only when it exists.
+ * `''` is the explicit address of a value that is not scoped by it.
+ */
+const checkScope = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  attribute: { code: string; localizable: boolean; scopable: boolean },
+  { locale = '', channel = '' }: Pick<ValueAddress, 'locale' | 'channel'>
+) => {
+  if (locale !== '') {
+    if (!attribute.localizable) {
+      throw new ValueError(`Attribute '${attribute.code}' does not vary by locale`);
+    }
+    if (!(await db.locales.getLocale(workspaceId, locale))) {
+      throw new ValueError(`Locale '${locale}' not found`);
+    }
+  }
+  if (channel !== '') {
+    if (!attribute.scopable) {
+      throw new ValueError(`Attribute '${attribute.code}' does not vary by channel`);
+    }
+    if (!(await db.locales.getChannel(workspaceId, channel))) {
+      throw new ValueError(`Channel '${channel}' not found`);
+    }
+  }
+};
+
+/**
  * Sets the value one source has for an address. A proposal (`state: 'proposed'`) is stored but
  * does not resolve until it is accepted.
  */
@@ -193,6 +234,8 @@ export const setValue = async (
   }
 
   const existing = await db.values.getCandidate(keyOf(context.workspaceId, address));
+  await checkScope(db, context.workspaceId, attribute, address);
+
   const parsed = parseAttributeValue(
     { type: attribute.type, config: attribute.config } as AttributeDefinition,
     raw,
@@ -231,4 +274,41 @@ export const setValueState = async (
     previous && previous.state !== state ? { ...previous, state, updated_at: new Date() } : previous
   );
   if (!changed) throw new ValueError('Value not found');
+};
+
+export type ReadValue = {
+  attribute_id: string;
+  value: unknown;
+  from: { entity_id: string; locale: string; channel: string; source: string };
+};
+
+/**
+ * What an entity shows for a locale and channel, one entry per attribute that has a value on the
+ * entity or on one of its ancestors. Resolved on read, so it does not depend on the projection.
+ */
+export const readValues = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  entityId: string,
+  { locale = '', channel = '' }: { locale?: string; channel?: string },
+  { fallbacks: override, rank }: Options = {}
+): Promise<ReadValue[]> => {
+  const chain = await entityChain(db, workspaceId, entityId);
+  const fallbacks = await fallbacksOf(db, workspaceId, override);
+  const candidates = await db.values.listCandidates(workspaceId, chain);
+
+  const attributeIds = [...new Set(candidates.map(candidate => candidate.attribute_id))].toSorted();
+  const values: ReadValue[] = [];
+  for (const attributeId of attributeIds) {
+    const result = resolveValue({
+      chain,
+      candidates: candidates.filter(candidate => candidate.attribute_id === attributeId),
+      locale,
+      channel,
+      fallbacks: fallbacks(locale),
+      ...(rank ? { rank } : {})
+    });
+    if (result) values.push({ attribute_id: attributeId, ...result });
+  }
+  return values;
 };

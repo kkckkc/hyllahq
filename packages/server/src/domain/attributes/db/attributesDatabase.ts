@@ -18,6 +18,8 @@ export type AttributeDb = {
   description: string;
   type: AttributeType;
   config: Record<string, unknown>;
+  localizable: boolean;
+  scopable: boolean;
   sort_order: number;
   archived: boolean;
   created_at: Date;
@@ -27,7 +29,15 @@ export type AttributeDb = {
 /** Code and type are fixed when the attribute is created. */
 export type AttributeDbUpdate = Pick<
   AttributeDb,
-  'id' | 'workspace_id' | 'label' | 'description' | 'config' | 'sort_order' | 'archived'
+  | 'id'
+  | 'workspace_id'
+  | 'label'
+  | 'description'
+  | 'config'
+  | 'localizable'
+  | 'scopable'
+  | 'sort_order'
+  | 'archived'
 > & { updated_at: Date };
 
 export type AttributeMembershipDb = { attribute_id: string; group_id: string };

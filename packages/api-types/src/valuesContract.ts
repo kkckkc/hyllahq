@@ -1,0 +1,93 @@
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+
+/** Written in place of a locale or channel for a value that is not scoped by it. Never null. */
+export const unscoped = '*';
+
+const scopeSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .describe(`A locale or channel code, or '${unscoped}' for a value that is not scoped by it`);
+
+const address = z.object({
+  workspace: z.string(),
+  id: z.string().describe('The entity'),
+  attribute_id: z.string(),
+  locale: scopeSchema,
+  channel: scopeSchema
+});
+
+const resolvedValueSchema = z.object({
+  attribute_id: z.string(),
+  value: z.unknown(),
+  from: z.object({
+    entity_id: z.string().describe('The entity holding the value; a parent when inherited'),
+    locale: scopeSchema,
+    channel: scopeSchema,
+    source: z.string()
+  })
+});
+
+const candidateSchema = z.object({
+  attribute_id: z.string(),
+  locale: scopeSchema,
+  channel: scopeSchema,
+  source: z.string(),
+  state: z.enum(['active', 'proposed', 'rejected']),
+  value: z.unknown()
+});
+
+/** Anyone signed in can read; changes require an administrator. */
+export const valuesContract = {
+  values: {
+    list: oc
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/values',
+        description:
+          'Every attribute with a value for the entity, resolved for the locale and channel'
+      })
+      .input(
+        z.object({
+          workspace: z.string(),
+          id: z.string(),
+          locale: scopeSchema,
+          channel: scopeSchema
+        })
+      )
+      .output(z.array(resolvedValueSchema)),
+    candidates: oc
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/value-candidates',
+        description: 'What is stored on the entity itself, before resolution'
+      })
+      .input(z.object({ workspace: z.string(), id: z.string() }))
+      .output(z.array(candidateSchema)),
+    get: oc
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}'
+      })
+      .input(address)
+      .output(resolvedValueSchema),
+    set: oc
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}'
+      })
+      .input(address.extend({ value: z.unknown() }))
+      .output(resolvedValueSchema.nullable()),
+    remove: oc
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}'
+      })
+      .input(address)
+      .output(z.object({ ok: z.boolean() }))
+  }
+};
+
+export type ResolvedValue = z.infer<typeof resolvedValueSchema>;
+export type ValueCandidate = z.infer<typeof candidateSchema>;

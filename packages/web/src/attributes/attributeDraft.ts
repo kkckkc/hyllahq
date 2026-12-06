@@ -38,6 +38,8 @@ export type Draft = {
   description: string;
   /** An attribute can be in several groups; the form edits the first and keeps the rest */
   groupIds: string[];
+  localizable: boolean;
+  scopable: boolean;
   archived: boolean;
   maxLength: number | null;
   decimals: number;
@@ -56,6 +58,8 @@ export const emptyDraft = (): Draft => ({
   label: '',
   description: '',
   groupIds: [],
+  localizable: false,
+  scopable: false,
   archived: false,
   maxLength: null,
   decimals: 0,
@@ -75,6 +79,8 @@ export const draftFrom = (attribute: Attribute): Draft => {
     label: attribute.label,
     description: attribute.description,
     groupIds: attribute.group_ids,
+    localizable: attribute.localizable,
+    scopable: attribute.scopable,
     archived: attribute.archived
   };
 
@@ -147,6 +153,8 @@ export const createPayload = (draft: Draft): CreateAttribute =>
     label: draft.label,
     description: draft.description,
     group_ids: draft.groupIds,
+    localizable: draft.localizable,
+    scopable: draft.scopable,
     type: draft.type,
     config: configFrom(draft)
   }) as CreateAttribute;

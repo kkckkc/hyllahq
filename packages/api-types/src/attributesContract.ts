@@ -125,6 +125,8 @@ const attributeSchema = variants({
   label: z.string(),
   description: z.string(),
   group_ids: z.array(z.string()),
+  localizable: z.boolean().describe('Values can differ per locale'),
+  scopable: z.boolean().describe('Values can differ per channel'),
   sort_order: z.number().int(),
   archived: z.boolean(),
   created_at: z.string(),
@@ -136,6 +138,8 @@ const createAttributeSchema = variants({
   label: z.string().min(1).max(200),
   description: descriptionSchema.default(''),
   group_ids: z.array(z.string()).default([]),
+  localizable: z.boolean().default(false),
+  scopable: z.boolean().default(false),
   sort_order: z.number().int().optional().describe('Defaults to the end of the list')
 });
 
@@ -176,6 +180,8 @@ export const attributesContract = {
           label: z.string().min(1).max(200).optional(),
           description: descriptionSchema.optional(),
           group_ids: z.array(z.string()).optional(),
+          localizable: z.boolean().optional(),
+          scopable: z.boolean().optional(),
           sort_order: z.number().int().optional(),
           archived: z.boolean().optional(),
           config: z
