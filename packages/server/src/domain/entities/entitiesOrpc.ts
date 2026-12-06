@@ -54,7 +54,7 @@ const toFamily = ({ workspace_id, ...family }: FamilyDb, groupIds: string[]): Fa
   updated_at: family.updated_at.toISOString()
 });
 
-const toEntity = ({ workspace_id, ...entity }: EntityDb): Entity => ({
+export const toEntity = ({ workspace_id, ...entity }: EntityDb): Entity => ({
   ...entity,
   workspace: workspace_id,
   created_at: entity.created_at.toISOString(),

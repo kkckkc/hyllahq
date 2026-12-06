@@ -268,6 +268,10 @@ Entities have an internal UUID plus an `external_identifier` table `(entity_id, 
 item number, GTIN, supplier SKU, or a channel id. Sync, supplier onboarding and round trips depend
 on it. A SKU is never the primary key. Identifiers attach to whichever level the other system knows.
 
+Implemented: the primary key is `(workspace_id, system, id)`, so an id is unique within its system
+while an entity can hold several per system. Any entity, parent or variant, can carry identifiers.
+The API lists, adds and removes them per entity, and looks an entity up by `system` and `id`.
+
 ## Channels, locales, classification, assets
 
 - **Channels** have locales, currencies, a category tree, completeness requirements, output

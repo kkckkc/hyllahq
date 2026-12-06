@@ -32,6 +32,8 @@ describe('demo entities', () => {
     expect(entities.filter(entity => entity.parent_id !== null)).toHaveLength(
       demoEntities.reduce((sum, entity) => sum + entity.variants.length, 0)
     );
+    const [first] = entities;
+    expect(await db.externalIdentifiers.listForEntity('default', first!.id)).toHaveLength(1);
     const [type] = await db.entities.listEntityTypes('default');
     expect(await db.entities.listFamilies('default', type!.id)).toHaveLength(2);
   });

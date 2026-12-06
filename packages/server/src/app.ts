@@ -6,6 +6,7 @@ import type { DatabaseAdapter } from './db/database';
 import { createAttributesHandler } from './domain/attributes/attributesOrpc';
 import { createEntitiesHandler } from './domain/entities/entitiesOrpc';
 import { createProtectedAuthHandler, createPublicHandler } from './domain/auth/authOrpc';
+import { createExternalIdentifiersHandler } from './domain/externalIdentifiers/externalIdentifiersOrpc';
 import { createJobsHandler } from './domain/jobs/jobsOrpc';
 import { createValuesHandler } from './domain/values/valuesOrpc';
 import { createWorkspaceHandler } from './domain/workspace/workspaceOrpc';
@@ -41,6 +42,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createAttributesHandler(deps.db));
   app.use(createEntitiesHandler(deps.db));
   app.use(createValuesHandler(deps.db));
+  app.use(createExternalIdentifiersHandler(deps.db));
 
   return app;
 };
