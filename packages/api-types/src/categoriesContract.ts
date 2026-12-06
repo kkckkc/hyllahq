@@ -1,0 +1,158 @@
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+import { entitySchema } from './entitiesContract';
+
+const codeSchema = z
+  .string()
+  .max(64)
+  .regex(
+    /^[a-z][a-z0-9_]*$/,
+    'Use lower case letters, digits and underscores, starting with a letter'
+  );
+const label = z.string().min(1).max(200);
+
+const categoryTreeSchema = z.object({
+  workspace: z.string(),
+  code: codeSchema,
+  label: z.string(),
+  kind: z.enum(['master', 'channel']).describe('There is at most one master taxonomy'),
+  channel_code: z
+    .string()
+    .nullable()
+    .describe('The channel a channel tree belongs to; null for the master and for retailer trees'),
+  created_at: z.string()
+});
+
+const categorySchema = z.object({
+  id: z.string(),
+  workspace: z.string(),
+  tree_code: z.string(),
+  parent_id: z.string().nullable().describe('Null for a root category'),
+  code: codeSchema,
+  label: z.string(),
+  sort_order: z.number().int(),
+  created_at: z.string()
+});
+
+const workspaceParam = z.object({ workspace: z.string() });
+const treeParams = workspaceParam.extend({ tree: codeSchema });
+const categoryParams = workspaceParam.extend({ id: z.string().describe('The category') });
+const entityParams = workspaceParam.extend({ id: z.string().describe('The entity') });
+const ok = z.object({ ok: z.boolean() });
+
+/** Anyone signed in can read; changes require an administrator. */
+export const categoriesContract = {
+  categoryTrees: {
+    list: oc
+      .route({ method: 'GET', path: '/workspaces/{workspace}/category-trees' })
+      .input(workspaceParam)
+      .output(z.array(categoryTreeSchema)),
+    create: oc
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/category-trees',
+        successStatus: 201
+      })
+      .input(
+        workspaceParam.extend({
+          code: codeSchema,
+          label,
+          kind: z.enum(['master', 'channel']).default('channel'),
+          channel_code: z.string().nullable().default(null)
+        })
+      )
+      .output(categoryTreeSchema),
+    update: oc
+      .route({ method: 'PATCH', path: '/workspaces/{workspace}/category-trees/{tree}' })
+      .input(
+        treeParams.extend({
+          label: label.optional(),
+          channel_code: z.string().nullable().optional()
+        })
+      )
+      .output(categoryTreeSchema),
+    delete: oc
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/category-trees/{tree}',
+        description: 'Only an empty tree that is not the master can be deleted'
+      })
+      .input(treeParams)
+      .output(ok)
+  },
+  categories: {
+    list: oc
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/category-trees/{tree}/categories',
+        description: 'A flat list, ordered by sort order; clients build the tree from parent_id'
+      })
+      .input(treeParams)
+      .output(z.array(categorySchema)),
+    create: oc
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/category-trees/{tree}/categories',
+        successStatus: 201
+      })
+      .input(
+        treeParams.extend({
+          code: codeSchema,
+          label,
+          parent_id: z.string().nullable().default(null),
+          sort_order: z.number().int().default(0)
+        })
+      )
+      .output(categorySchema),
+    update: oc
+      .route({ method: 'PATCH', path: '/workspaces/{workspace}/categories/{id}' })
+      .input(
+        categoryParams.extend({ label: label.optional(), sort_order: z.number().int().optional() })
+      )
+      .output(categorySchema),
+    move: oc
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/categories/{id}/move',
+        description: 'Moves a category, with its subtree, under another category of the same tree'
+      })
+      .input(categoryParams.extend({ parent_id: z.string().nullable() }))
+      .output(categorySchema),
+    delete: oc
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/categories/{id}',
+        description: 'Only a category without children and without placed entities'
+      })
+      .input(categoryParams)
+      .output(ok),
+    entities: oc
+      .route({ method: 'GET', path: '/workspaces/{workspace}/categories/{id}/entities' })
+      .input(categoryParams)
+      .output(z.array(entitySchema))
+  },
+  classification: {
+    list: oc
+      .route({ method: 'GET', path: '/workspaces/{workspace}/entities/{id}/categories' })
+      .input(entityParams)
+      .output(z.array(categorySchema)),
+    add: oc
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/entities/{id}/categories',
+        description: 'Places the entity in a category; it can be in many, in one or several trees'
+      })
+      .input(entityParams.extend({ category_id: z.string() }))
+      .output(categorySchema),
+    remove: oc
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/entities/{id}/categories/{category_id}'
+      })
+      .input(entityParams.extend({ category_id: z.string() }))
+      .output(ok)
+  }
+};
+
+export type CategoryTree = z.infer<typeof categoryTreeSchema>;
+export type Category = z.infer<typeof categorySchema>;

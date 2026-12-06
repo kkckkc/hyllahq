@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { wouldCreateCycle } from './categoryTree';
+
+const tree = [
+  { id: 'a', parent_id: null },
+  { id: 'b', parent_id: 'a' },
+  { id: 'c', parent_id: 'b' },
+  { id: 'd', parent_id: null }
+];
+
+describe('wouldCreateCycle', () => {
+  it('allows moving to the root', () => {
+    expect(wouldCreateCycle(tree, 'c', null)).toBe(false);
+  });
+
+  it('allows moving under an unrelated category', () => {
+    expect(wouldCreateCycle(tree, 'b', 'd')).toBe(false);
+  });
+
+  it('rejects moving under itself', () => {
+    expect(wouldCreateCycle(tree, 'a', 'a')).toBe(true);
+  });
+
+  it('rejects moving under a descendant', () => {
+    expect(wouldCreateCycle(tree, 'a', 'c')).toBe(true);
+  });
+
+  it('stops on an already corrupt tree', () => {
+    const corrupt = [
+      { id: 'x', parent_id: 'y' },
+      { id: 'y', parent_id: 'x' },
+      { id: 'z', parent_id: null }
+    ];
+    expect(wouldCreateCycle(corrupt, 'z', 'x')).toBe(true);
+  });
+});

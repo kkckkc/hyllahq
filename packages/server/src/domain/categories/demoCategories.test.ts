@@ -1,0 +1,50 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { DatabaseAdapter } from '../../db/database';
+import { createDatabase } from '../../db/factory';
+import { seedDemoAttributes } from '../attributes/demoAttributes';
+import { seedDemoEntities } from '../entities/demoEntities';
+import { seedDemoEntityTypes } from '../entities/demoEntityTypes';
+import { seedDemoLocales } from '../locales/demoLocales';
+import { seedDemoCategories } from './demoCategories';
+
+let db: DatabaseAdapter;
+
+beforeEach(async () => {
+  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  await seedDemoLocales(db);
+  await seedDemoAttributes(db);
+  await seedDemoEntityTypes(db);
+  await seedDemoEntities(db);
+});
+
+afterEach(() => db.core.close());
+
+describe('seedDemoCategories', () => {
+  it('adds a master and a channel tree and places the active products', async () => {
+    const seeded = await seedDemoCategories(db);
+    expect(seeded.trees).toBe(2);
+
+    const trees = await db.categories.listTrees('default');
+    expect(trees.map(tree => `${tree.code}:${tree.kind}:${tree.channel_code}`)).toEqual([
+      'web:channel:web',
+      'master:master:null'
+    ]);
+
+    const product = await db.entities.getEntityTypeByCode('default', 'product');
+    const roots = (
+      await db.entities.listEntities('default', { entity_type_id: product!.id })
+    ).filter(entity => entity.parent_id === null && entity.status === 'active');
+    expect(roots.length).toBeGreaterThan(0);
+    for (const root of roots) {
+      const placed = await db.categories.listForEntity('default', root.id);
+      expect(new Set(placed.map(category => category.tree_code))).toEqual(
+        new Set(['master', 'web'])
+      );
+    }
+  });
+
+  it('does nothing when trees exist', async () => {
+    await seedDemoCategories(db);
+    expect(await seedDemoCategories(db)).toEqual({ trees: 0, categories: 0 });
+  });
+});

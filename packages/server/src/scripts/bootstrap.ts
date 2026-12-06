@@ -5,6 +5,7 @@ import { createDatabase } from '../db/factory';
 import { resetDatabase } from '../db/reset';
 import { seedDemoAttributes } from '../domain/attributes/demoAttributes';
 import { createAdminUser } from '../domain/auth/createAdminUser';
+import { seedDemoCategories } from '../domain/categories/demoCategories';
 import { seedDemoLocales } from '../domain/locales/demoLocales';
 import { seedDemoEntities } from '../domain/entities/demoEntities';
 import { seedDemoEntityTypes } from '../domain/entities/demoEntityTypes';
@@ -51,6 +52,9 @@ const main = async () => {
 
     const entities = await seedDemoEntities(db);
     console.log(`Added ${entities} entities.`);
+
+    const trees = await seedDemoCategories(db);
+    console.log(`Added ${trees.trees} category trees with ${trees.categories} categories.`);
   } finally {
     await db.core.close();
   }

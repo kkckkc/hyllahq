@@ -44,6 +44,15 @@ const EntityTypesIcon = () => (
   </Icon>
 );
 
+const CategoryTreesIcon = () => (
+  <Icon>
+    <rect x="9" y="3" width="6" height="5" rx="1" />
+    <rect x="3" y="16" width="6" height="5" rx="1" />
+    <rect x="15" y="16" width="6" height="5" rx="1" />
+    <path d="M12 8v4M6 16v-4h12v4" />
+  </Icon>
+);
+
 const Section = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className={styles.section}>
     <span className={styles.label}>{label}</span>
@@ -71,6 +80,10 @@ export const Sidebar = () => (
         <Link to="/entity-types" className={styles.link}>
           <EntityTypesIcon />
           Entity types
+        </Link>
+        <Link to="/category-trees" className={styles.link}>
+          <CategoryTreesIcon />
+          Category trees
         </Link>
       </Section>
     </nav>

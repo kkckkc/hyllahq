@@ -1,0 +1,253 @@
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { CategoryDb, CategoryTreeDb } from '../../domain/categories/db/categoriesDatabase';
+import type { DatabaseAdapter } from '../database';
+import { DatabaseError } from '../databaseError';
+import { databases } from './databases';
+
+const now = new Date('2026-01-01T12:00:00.000Z');
+
+const codeOf = async (promise: Promise<unknown>) => {
+  try {
+    await promise;
+  } catch (error) {
+    return error instanceof DatabaseError ? error.code : error;
+  }
+  return null;
+};
+
+for (const { driver, create, skip } of databases) {
+  describe.skipIf(skip)(`categories (${driver})`, () => {
+    let db: DatabaseAdapter;
+    let dispose: () => Promise<void>;
+    let entityTypeId: string;
+    let familyId: string;
+
+    beforeEach(async () => {
+      ({ db, dispose } = await create());
+      entityTypeId = randomUUID();
+      familyId = randomUUID();
+      await db.entities.createEntityType({
+        id: entityTypeId,
+        workspace_id: 'default',
+        code: 'product',
+        label: 'Product',
+        plugin: null,
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+      await db.entities.createFamily({
+        id: familyId,
+        workspace_id: 'default',
+        entity_type_id: entityTypeId,
+        code: 'default',
+        label: 'Default',
+        is_default: true,
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+    });
+
+    afterEach(() => dispose());
+
+    const entity = async () => {
+      const id = randomUUID();
+      await db.entities.createEntity({
+        id,
+        workspace_id: 'default',
+        entity_type_id: entityTypeId,
+        family_id: familyId,
+        parent_id: null,
+        variant_definition_id: null,
+        axis_key: null,
+        status: 'draft',
+        created_at: now,
+        updated_at: now
+      });
+      return id;
+    };
+
+    const tree = async (
+      code: string,
+      kind: CategoryTreeDb['kind'] = 'channel',
+      channelCode: string | null = null
+    ) => {
+      const created: CategoryTreeDb = {
+        workspace_id: 'default',
+        code,
+        label: code,
+        kind,
+        channel_code: channelCode,
+        created_at: now
+      };
+      await db.categories.createTree(created);
+      return created;
+    };
+
+    const category = async (
+      treeCode: string,
+      code: string,
+      parentId: string | null = null,
+      sortOrder = 0
+    ) => {
+      const created: CategoryDb = {
+        workspace_id: 'default',
+        id: randomUUID(),
+        tree_code: treeCode,
+        parent_id: parentId,
+        code,
+        label: code,
+        sort_order: sortOrder,
+        created_at: now
+      };
+      await db.categories.createCategory(created);
+      return created.id;
+    };
+
+    it('holds a master taxonomy and any number of other trees', async () => {
+      await tree('master', 'master');
+      await tree('google');
+      await tree('amazon');
+      const trees = await db.categories.listTrees('default');
+      expect(trees.map(item => item.code)).toEqual(['amazon', 'google', 'master']);
+      expect(trees[2]?.created_at).toEqual(now);
+    });
+
+    it('allows only one master tree and unique tree codes', async () => {
+      await tree('master', 'master');
+      expect(await codeOf(tree('other_master', 'master'))).toBe('unique');
+      await tree('google');
+      expect(await codeOf(tree('google'))).toBe('unique');
+    });
+
+    it('ties a tree to a known channel only', async () => {
+      expect(await codeOf(tree('web', 'channel', 'nope'))).toBe('foreign');
+      await db.locales.createChannel({
+        workspace_id: 'default',
+        code: 'web',
+        label: 'Web',
+        locale_codes: [],
+        syndication_level: null,
+        created_at: now
+      });
+      expect((await tree('web_tree', 'channel', 'web')).channel_code).toBe('web');
+      expect(await codeOf(tree('master', 'master', 'web'))).toBe('check');
+    });
+
+    it('updates a tree label', async () => {
+      const created = await tree('google');
+      await db.categories.updateTree({ ...created, label: 'Google taxonomy' });
+      expect((await db.categories.getTree('default', 'google'))?.label).toBe('Google taxonomy');
+    });
+
+    it('nests categories and orders siblings', async () => {
+      await tree('master', 'master');
+      const home = await category('master', 'home', null, 2);
+      const garden = await category('master', 'garden', null, 1);
+      const tools = await category('master', 'tools', garden);
+      const list = await db.categories.listCategories('default', 'master');
+      expect(list.map(item => item.code)).toEqual(['tools', 'garden', 'home']);
+      expect(list.find(item => item.id === tools)?.parent_id).toBe(garden);
+      expect(list.find(item => item.id === home)?.parent_id).toBeNull();
+    });
+
+    it('keeps trees independent: same codes in different trees, no cross-tree parents', async () => {
+      await tree('master', 'master');
+      await tree('google');
+      const master = await category('master', 'shoes');
+      await category('google', 'shoes');
+      expect(await codeOf(category('master', 'shoes'))).toBe('unique');
+      expect(await codeOf(category('google', 'sneakers', master))).toBe('foreign');
+      expect(await db.categories.listCategories('default', 'google')).toHaveLength(1);
+    });
+
+    it('moves a category within its tree only', async () => {
+      await tree('master', 'master');
+      await tree('google');
+      const a = await category('master', 'a');
+      const b = await category('master', 'b');
+      const other = await category('google', 'c');
+      await db.categories.moveCategory('default', b, a);
+      expect((await db.categories.getCategory('default', b))?.parent_id).toBe(a);
+      expect(await codeOf(db.categories.moveCategory('default', b, other))).toBe('foreign');
+      await db.categories.moveCategory('default', b, null);
+      expect((await db.categories.getCategory('default', b))?.parent_id).toBeNull();
+    });
+
+    it('updates label and sort order', async () => {
+      await tree('master', 'master');
+      const id = await category('master', 'a');
+      const existing = await db.categories.getCategory('default', id);
+      await db.categories.updateCategory({ ...existing!, label: 'Renamed', sort_order: 5 });
+      const updated = await db.categories.getCategory('default', id);
+      expect(updated?.label).toBe('Renamed');
+      expect(updated?.sort_order).toBe(5);
+    });
+
+    it('places an entity in several categories across trees', async () => {
+      await tree('master', 'master');
+      await tree('google');
+      const shoes = await category('master', 'shoes');
+      const apparel = await category('google', 'apparel');
+      const sale = await category('master', 'sale');
+      const first = await entity();
+      const second = await entity();
+      await db.categories.addToCategory('default', first, shoes, now);
+      await db.categories.addToCategory('default', first, apparel, now);
+      await db.categories.addToCategory('default', first, sale, now);
+      await db.categories.addToCategory('default', second, shoes, now);
+      // placing twice is a no-op
+      await db.categories.addToCategory('default', first, shoes, now);
+
+      const placed = await db.categories.listForEntity('default', first);
+      expect(placed.map(item => `${item.tree_code}:${item.code}`)).toEqual([
+        'google:apparel',
+        'master:sale',
+        'master:shoes'
+      ]);
+      expect(await db.categories.listEntityIds('default', shoes)).toEqual([first, second].sort());
+    });
+
+    it('rejects an unknown entity or category', async () => {
+      await tree('master', 'master');
+      const id = await category('master', 'a');
+      expect(await codeOf(db.categories.addToCategory('default', randomUUID(), id, now))).toBe(
+        'foreign'
+      );
+      expect(
+        await codeOf(db.categories.addToCategory('default', await entity(), randomUUID(), now))
+      ).toBe('foreign');
+    });
+
+    it('removes an entity from a category', async () => {
+      await tree('master', 'master');
+      const id = await category('master', 'a');
+      const placed = await entity();
+      await db.categories.addToCategory('default', placed, id, now);
+      expect(await db.categories.removeFromCategory('default', placed, id)).toBe(true);
+      expect(await db.categories.removeFromCategory('default', placed, id)).toBe(false);
+      expect(await db.categories.listForEntity('default', placed)).toEqual([]);
+    });
+
+    it('refuses to delete what is still referenced', async () => {
+      await tree('google');
+      const parent = await category('google', 'parent');
+      const child = await category('google', 'child', parent);
+      const placed = await entity();
+      await db.categories.addToCategory('default', placed, child, now);
+
+      expect(await codeOf(db.categories.deleteTree('default', 'google'))).toBe('foreign');
+      expect(await codeOf(db.categories.deleteCategory('default', parent))).toBe('foreign');
+      expect(await codeOf(db.categories.deleteCategory('default', child))).toBe('foreign');
+
+      await db.categories.removeFromCategory('default', placed, child);
+      expect(await db.categories.deleteCategory('default', child)).toBe(true);
+      expect(await db.categories.deleteCategory('default', parent)).toBe(true);
+      expect(await db.categories.deleteCategory('default', parent)).toBe(false);
+      expect(await db.categories.deleteTree('default', 'google')).toBe(true);
+      expect(await db.categories.deleteTree('default', 'google')).toBe(false);
+    });
+  });
+}

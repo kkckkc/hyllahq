@@ -17,12 +17,13 @@ workspace
  ├── entity_type ──< family ──< family_group >── attribute_group   #3
  │                     └──< variant_definition                    #4
  ├── channel, locale (with fallback chains)                        #5
- └── category trees                                                #6
+ └── category_tree ──< category (parent_id)                        #6
 
 Data
  entity (product, brand, material, ...; variants have a parent)    #4, #8
   ├──< value_candidate  (attribute, locale, channel, source)       #5, #10
   ├──< external_identifier (system, id)                            #9
+  ├──< entity_category >── category                                #6
   └──< relation >── entity                                         #7
 
 change_set ──< value_change   (append-only history)                #20, #33
@@ -296,13 +297,29 @@ Implemented: the primary key is `(workspace_id, system, id)`, so an id is unique
 while an entity can hold several per system. Any entity, parent or variant, can carry identifiers.
 The API lists, adds and removes them per entity, and looks an entity up by `system` and `id`.
 
+## Category trees (#6)
+
+A workspace has any number of independent trees: at most one `master` taxonomy, plus `channel` trees
+for a channel or a retailer (Google, GS1 GPC, Amazon). A tree optionally names a channel, so a
+retailer taxonomy does not need one.
+
+- A `category` has a code unique within its tree, a label, a sort order and an optional parent. The
+  parent is in the same tree, enforced by a composite foreign key on `(workspace_id, tree_code,
+  parent_id)`. Moving a category moves its subtree, and a move that would make a category its own
+  ancestor is refused.
+- `entity_category` places an entity, at any variant level, in any number of categories, in one or
+  several trees. Nothing limits an entity to one category per tree.
+- The master tree cannot be deleted. A tree with categories, a category with children and a
+  category with placed entities cannot be deleted either.
+- Mapping tables between trees are not built yet.
+
 ## Channels, locales, classification, assets
 
 - **Channels** have locales, currencies, a category tree, completeness requirements, output
   transforms, and the variant level they syndicate.
 - **Locales** have fallback chains.
 - **Classification** links an entity to nodes in several trees. Retailer taxonomies (Google, GS1
-  GPC, Amazon) are further trees with mapping tables.
+  GPC, Amazon) are further trees with mapping tables, which are not built yet.
 - **Assets** are entities with their own values (alt text is localisable) and renditions per channel.
 - Channel specific content is a scope on a value, never a new attribute. A `title_amazon` means the
   model has leaked.

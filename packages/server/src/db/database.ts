@@ -1,4 +1,5 @@
 import type { AttributesDatabase } from '../domain/attributes/db/attributesDatabase';
+import type { CategoriesDatabase } from '../domain/categories/db/categoriesDatabase';
 import type { AuthDatabase } from '../domain/auth/db/authDatabase';
 import type { EntitiesDatabase } from '../domain/entities/db/entitiesDatabase';
 import type { ExternalIdentifiersDatabase } from '../domain/externalIdentifiers/db/externalIdentifiersDatabase';
@@ -28,4 +29,5 @@ export type DatabaseAdapter = {
   locales: LocalesDatabase;
   externalIdentifiers: ExternalIdentifiersDatabase;
   variants: VariantsDatabase;
+  categories: CategoriesDatabase;
 };
