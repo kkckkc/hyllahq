@@ -11,6 +11,7 @@ import { jobsContract } from './jobsContract';
 import { localesContract } from './localesContract';
 import { relationsContract } from './relationsContract';
 import { requirementsContract } from './requirementsContract';
+import { usersContract } from './usersContract';
 import { valuesContract } from './valuesContract';
 import { variantDefinitionsContract } from './variantDefinitionsContract';
 import { workspacesContract } from './workspacesContract';
@@ -23,6 +24,7 @@ export const publicContract = { ...healthContract, ...authPublicContract };
 
 export const protectedContract = {
   ...authProtectedContract,
+  ...usersContract,
   ...jobsContract,
   ...workspacesContract,
   ...attributesContract,

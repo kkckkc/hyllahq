@@ -19,7 +19,10 @@ type PublicContext = AppDependencies & {
 
 const publicRouter = implement(publicContract).$context<PublicContext>();
 
-const writeCookies = ({ event, config, tokenService }: PublicContext, tokens: TokenPair) => {
+const writeCookies = (
+  { event, config, tokenService }: Pick<PublicContext, 'event' | 'config' | 'tokenService'>,
+  tokens: TokenPair
+) => {
   setAuthCookies(
     event,
     config.isProduction,
@@ -113,7 +116,7 @@ const publicAuthRouter = publicRouter.router({
   }
 });
 
-type ProtectedContext = { event: AuthenticatedEvent };
+type ProtectedContext = AppDependencies & { event: AuthenticatedEvent };
 
 const protectedRouter = implement(authProtectedContract).$context<ProtectedContext>();
 
@@ -121,14 +124,49 @@ const protectedAuthRouter = protectedRouter.router({
   session: {
     me: protectedRouter.session.me.handler(({ context }) => {
       const { user } = context.event.context;
+      const local = context.config.authMode === 'local';
       return {
         id: user.id,
         username: user.username,
         email: user.email,
         display_name: user.display_name,
         auth_provider: user.auth_provider,
-        is_admin: user.is_admin
+        is_admin: user.is_admin,
+        can_change_password: local && user.auth_provider === 'local',
+        can_manage_users: local && user.is_admin
       };
+    }),
+
+    changePassword: protectedRouter.session.changePassword.handler(async ({ input, context }) => {
+      const { db, passwordHasher, tokenService } = context;
+      const { user } = context.event.context;
+      if (context.config.authMode !== 'local' || user.auth_provider !== 'local') {
+        throw new ORPCError('FORBIDDEN', { message: 'The password is managed elsewhere' });
+      }
+
+      const matches =
+        !!user.password_hash &&
+        (await passwordHasher.verify(user.password_hash, input.current_password));
+      if (!matches)
+        throw new ORPCError('BAD_REQUEST', { message: 'Current password is incorrect' });
+
+      const now = new Date();
+      await db.auth.updateUser(
+        user.id,
+        { password_hash: await passwordHasher.hash(input.new_password) },
+        now
+      );
+      // Every login ends, including this one; the caller continues on a fresh session
+      await db.auth.revokeUserRefreshSessions(user.id, now);
+      const tokens = await issueTokenPair(db, tokenService, user.id);
+      await recordSecurityEvent(db, {
+        type: 'password_changed',
+        username: user.username,
+        user_id: user.id,
+        client_ip: null
+      });
+      writeCookies(context, tokens);
+      return tokens;
     })
   }
 });
@@ -138,5 +176,8 @@ export const createPublicHandler = (deps: AppDependencies) => {
   return createOrpcHandler(publicAuthRouter, event => ({ ...deps, event, resolveClientIp }));
 };
 
-export const createProtectedAuthHandler = () =>
-  createOrpcHandler(protectedAuthRouter, event => ({ event: event as AuthenticatedEvent }));
+export const createProtectedAuthHandler = (deps: AppDependencies) =>
+  createOrpcHandler(protectedAuthRouter, event => ({
+    ...deps,
+    event: event as AuthenticatedEvent
+  }));

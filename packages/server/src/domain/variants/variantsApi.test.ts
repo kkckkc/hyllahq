@@ -73,6 +73,7 @@ beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
   await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
   app = createApp({
+    passwordHasher: argon2PasswordHasher,
     db,
     config,
     authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),

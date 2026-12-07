@@ -1,5 +1,6 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
+import { newPasswordSchema } from './usersContract';
 
 /** What the login screen needs to know about the active auth provider. */
 const authConfigSchema = z.object({
@@ -20,7 +21,11 @@ const currentUserSchema = z.object({
   email: z.string().nullable(),
   display_name: z.string(),
   auth_provider: z.string(),
-  is_admin: z.boolean()
+  is_admin: z.boolean(),
+  can_change_password: z
+    .boolean()
+    .describe('False when an external identity provider owns the account'),
+  can_manage_users: z.boolean().describe('True for administrators when users are managed here')
 });
 
 // Browsers send the refresh token as a cookie; the body is for non-browser clients
@@ -51,7 +56,13 @@ export const authPublicContract = {
 
 export const authProtectedContract = {
   session: {
-    me: oc.route({ method: 'GET', path: '/auth/me' }).output(currentUserSchema)
+    me: oc.route({ method: 'GET', path: '/auth/me' }).output(currentUserSchema),
+    changePassword: oc
+      .route({ method: 'POST', path: '/auth/password' })
+      .input(
+        z.object({ current_password: z.string().min(1).max(1024), new_password: newPasswordSchema })
+      )
+      .output(tokenPairSchema)
   }
 };
 

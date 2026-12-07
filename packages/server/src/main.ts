@@ -20,6 +20,7 @@ const main = async () => {
       db,
       passwordHasher: argon2PasswordHasher
     }),
+    passwordHasher: argon2PasswordHasher,
     tokenService: createJwtTokenService(config.jwt)
   });
 

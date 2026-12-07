@@ -58,6 +58,11 @@ Design tokens and both themes are in `src/tokens.css`. Browse the components wit
 implement `AuthProvider` and are registered in `packages/server/src/auth/authProviderRegistry.ts`.
 Sessions are JWTs in httpOnly cookies, with single-use refresh tokens.
 
+With `AUTH_MODE=local`, administrators create, edit and deactivate users under Settings > Users,
+and set their passwords. Everyone can change their own password from the user menu. Deactivating a
+user or changing a password ends all of that user's sessions. Users cannot deactivate or demote
+themselves. With any other provider these pages and endpoints are unavailable.
+
 ### Login protection
 
 | Failed logins counted by | Limit | Effect |
