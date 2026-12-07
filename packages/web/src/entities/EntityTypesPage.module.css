@@ -54,14 +54,27 @@
   gap: 0.5rem;
 }
 
-.requirements {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+.form {
+  max-width: 40rem;
 }
 
-.requirementChannel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+.empty {
+  margin: 0;
+  padding: 1.25rem;
+  color: var(--color-foreground-muted);
+}
+
+.channelColumn {
+  width: 1%;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.groupRow {
+  background: var(--color-background-2);
+  color: var(--color-foreground-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }

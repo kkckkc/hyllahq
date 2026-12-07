@@ -38,12 +38,6 @@
   gap: 0.25rem 1rem;
 }
 
-.fields {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
 .fieldRow {
   display: flex;
   align-items: center;

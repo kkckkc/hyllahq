@@ -1,0 +1,47 @@
+.picker {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding-bottom: 0.5rem;
+}
+
+.picker > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.node {
+  display: flex;
+  align-items: center;
+}
+
+.chevron {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-foreground-muted);
+  font-size: 0.75rem;
+}
+
+button.chevron {
+  cursor: pointer;
+}
+
+button.chevron:hover {
+  color: var(--color-foreground-strong);
+}
+
+.link {
+  flex: 1;
+  min-width: 0;
+  padding-left: 0.375rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

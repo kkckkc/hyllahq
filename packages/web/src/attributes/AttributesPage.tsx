@@ -18,9 +18,8 @@ import styles from './AttributesPage.module.css';
 import { typeLabels } from './attributeDraft';
 import { scopeLabel } from './scopeLabel';
 import { attributeGroupsQuery, attributesQuery, errorMessage } from './attributeQueries';
-import { GroupsDialog } from './GroupsDialog';
 
-type Dialogs = { kind: 'attribute'; attribute: Attribute | null } | { kind: 'groups' } | null;
+type Dialogs = { attribute: Attribute | null } | null;
 
 const AttributeTable = ({
   attributes,
@@ -83,7 +82,8 @@ const AttributeTable = ({
   </Table>
 );
 
-export const AttributesPage = () => {
+/** The attributes of one group, or all of them when no group is given. */
+export const AttributesPage = ({ groupId }: { groupId?: string }) => {
   const { data: user } = useQuery(currentUserQuery);
   const attributes = useQuery(attributesQuery);
   const groups = useQuery(attributeGroupsQuery);
@@ -95,8 +95,13 @@ export const AttributesPage = () => {
   const groupLabels = new Map(groupList.map(group => [group.id, group.label]));
   const groupOrder = new Map(groupList.map((group, index) => [group.id, index]));
 
+  const group = groupId === undefined ? null : groupList.find(g => g.id === groupId);
+  const inScope = (attributes.data ?? []).filter(
+    attribute => groupId === undefined || attribute.group_ids.includes(groupId)
+  );
+
   // Grouped attributes first, in group order, then the ungrouped ones
-  const all = [...(attributes.data ?? [])].sort(
+  const all = [...inScope].sort(
     (a, b) =>
       (groupOrder.get(a.group_ids[0] ?? '') ?? Number.MAX_SAFE_INTEGER) -
         (groupOrder.get(b.group_ids[0] ?? '') ?? Number.MAX_SAFE_INTEGER) ||
@@ -116,12 +121,14 @@ export const AttributesPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Model"
-        title="Attributes"
+        eyebrow={group ? 'Attribute group' : 'Model'}
+        title={group?.label ?? 'Attributes'}
         subtitle={
-          attributes.data
-            ? `${attributes.data.length} attributes in ${groupList.length} groups`
-            : undefined
+          !attributes.data
+            ? undefined
+            : groupId === undefined
+              ? `${attributes.data.length} attributes in ${groupList.length} groups`
+              : `${inScope.length} attributes`
         }
       >
         <Input
@@ -131,21 +138,16 @@ export const AttributesPage = () => {
           value={filter}
           onChange={event => setFilter(event.target.value)}
         />
-        {canEdit && (
-          <>
-            <Button variant="outline" tone="neutral" onClick={() => setDialog({ kind: 'groups' })}>
-              Groups
-            </Button>
-            <Button onClick={() => setDialog({ kind: 'attribute', attribute: null })}>
-              New attribute
-            </Button>
-          </>
-        )}
+        {canEdit && <Button onClick={() => setDialog({ attribute: null })}>New attribute</Button>}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
-      {attributes.data?.length === 0 && (
+      {groups.data && groupId !== undefined && !group && (
+        <p className={styles.empty}>This attribute group does not exist.</p>
+      )}
+      {attributes.data && inScope.length === 0 && (groupId === undefined || group) && (
         <p className={styles.empty}>
-          No attributes yet.{canEdit ? ' Create the first one to get started.' : ''}
+          {groupId === undefined ? 'No attributes yet.' : 'No attributes in this group yet.'}
+          {canEdit ? ' Create the first one to get started.' : ''}
         </p>
       )}
       {shown.length > 0 && (
@@ -153,23 +155,21 @@ export const AttributesPage = () => {
           attributes={shown}
           groupLabels={groupLabels}
           canEdit={canEdit}
-          onOpen={attribute => setDialog({ kind: 'attribute', attribute })}
+          onOpen={attribute => setDialog({ attribute })}
         />
       )}
       {query && shown.length === 0 && all.length > 0 && (
         <p className={styles.empty}>No attributes match.</p>
       )}
-      {dialog?.kind === 'attribute' && (
+      {dialog && (
         <AttributeDialog
           // A fresh form for each attribute
           key={dialog.attribute?.id ?? 'new'}
           attribute={dialog.attribute}
+          defaultGroupId={group?.id}
           groups={groupList}
           onClose={() => setDialog(null)}
         />
-      )}
-      {dialog?.kind === 'groups' && (
-        <GroupsDialog groups={groupList} onClose={() => setDialog(null)} />
       )}
     </div>
   );

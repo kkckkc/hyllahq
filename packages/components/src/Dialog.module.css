@@ -1,45 +1,98 @@
 @layer components {
   .backdrop {
     composes: backdrop from "./shared.module.css";
+    background-color: rgb(0 0 0 / 0.62);
+    backdrop-filter: blur(2px);
   }
 
+  /* Dialogs hang from the upper part of the screen so they do not jump when their height changes */
   .viewport {
     composes: viewport from "./shared.module.css";
+    align-content: start;
+    padding: 7vh calc(var(--spacing) * 6) calc(var(--spacing) * 6);
   }
 
+  /* Header, body and footer are separate bands: title, content, then actions on a muted bar */
   .dialog {
     composes: surface from "./shared.module.css";
     display: flex;
     flex-direction: column;
-    gap: calc(var(--spacing) * 3);
     width: min(var(--dialog-width), 100%);
-    border-radius: calc(var(--radius) * 1.6);
+    max-height: calc(100dvh - 12vh);
+    padding: 0;
+    overflow: hidden;
+    border-radius: calc(var(--radius) * 2);
+    background-color: var(--color-surface);
+    box-shadow:
+      0 24px 60px -10px rgb(0 0 0 / 0.45),
+      0 8px 24px -8px rgb(0 0 0 / 0.35);
 
     &[data-size="sm"] {
-      --dialog-width: 20rem;
-      padding: calc(var(--spacing) * 4);
+      --dialog-width: 22rem;
     }
 
     &[data-size="md"] {
-      --dialog-width: 26rem;
-      padding: calc(var(--spacing) * 6);
+      --dialog-width: 30rem;
     }
 
     &[data-size="lg"] {
-      --dialog-width: 34rem;
-      padding: calc(var(--spacing) * 8);
+      --dialog-width: 40rem;
     }
+
+    &:focus {
+      outline: none;
+    }
+
+    &:is([data-starting-style], [data-ending-style]) {
+      transform: translateY(6px) scale(0.985);
+    }
+  }
+
+  .header {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: calc(var(--spacing) * 1);
+    padding: calc(var(--spacing) * 4) calc(var(--spacing) * 5);
+    border-bottom: var(--border-width) solid var(--color-border-subtle);
+  }
+
+  .body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: calc(var(--spacing) * 4);
+    min-height: 0;
+    padding: calc(var(--spacing) * 4) calc(var(--spacing) * 5);
+    overflow-y: auto;
+  }
+
+  /* Wraps body and actions so that the actions stay in view while the body scrolls */
+  .form.form[data-spacing] {
+    --form-gap: 0;
+    flex: 1;
+    min-height: 0;
   }
 
   .title {
     composes: title from "./shared.module.css";
+    font-size: 1.2em;
+    line-height: 1.25;
   }
 
   .description {
     composes: description from "./shared.module.css";
+    font-size: 0.92em;
+    line-height: 1.45;
   }
 
   .actions {
     composes: actions from "./shared.module.css";
+    flex: none;
+    align-items: center;
+    margin: 0;
+    padding: calc(var(--spacing) * 3) calc(var(--spacing) * 5);
+    border-top: var(--border-width) solid var(--color-border);
+    background-color: var(--color-background);
   }
 }

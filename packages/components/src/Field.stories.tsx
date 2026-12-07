@@ -13,6 +13,10 @@ export const Default: StoryObj = {
         <Input />
         <FieldDescription>Shown in the catalogue.</FieldDescription>
       </Field>
+      <Field>
+        <FieldLabel optional>Subtitle</FieldLabel>
+        <Input />
+      </Field>
       <Field invalid>
         <FieldLabel>SKU</FieldLabel>
         <Input defaultValue="??" />

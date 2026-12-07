@@ -29,6 +29,28 @@
     composes: item from "./shared.module.css";
   }
 
+  .icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1em;
+  }
+
+  /* When any entry has an icon, the others make room for it so the text lines up */
+  .popup:has(.icon) .item:not(:has(.icon)) {
+    padding-inline-start: calc(var(--spacing) * 5 + 1em);
+  }
+
+  /* A destructive entry, such as Remove */
+  .item[data-tone="danger"] {
+    color: var(--color-danger-bg);
+
+    &[data-highlighted] {
+      background-color: color-mix(in oklab, var(--color-danger-bg) 12%, transparent);
+    }
+  }
+
   .indicator {
     display: inline-flex;
     width: 1em;

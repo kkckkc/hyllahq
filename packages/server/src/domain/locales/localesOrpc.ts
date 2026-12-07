@@ -1,0 +1,106 @@
+import { type Locale, localesContract } from '@hyllahq/api-types/localesContract';
+import { implement, ORPCError } from '@orpc/server';
+import type { DatabaseAdapter } from '../../db/database';
+import { DatabaseError } from '../../db/databaseError';
+import type { AuthenticatedEvent } from '../../middleware/auth';
+import { createOrpcHandler } from '../../utils/orpcHandler';
+import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
+import { fallbackChain, type LocaleDb } from './db/localesDatabase';
+
+type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
+
+const base = implement(localesContract).$context<Context>();
+
+const requireAdmin = base.middleware(({ context, next }) => {
+  if (!context.event.context.user.is_admin) {
+    throw new ORPCError('FORBIDDEN', { message: 'Administrator access required' });
+  }
+  return next();
+});
+
+const toLocale = ({ workspace_id, created_at, ...locale }: LocaleDb): Locale => ({
+  ...locale,
+  workspace: workspace_id,
+  created_at: created_at.toISOString()
+});
+
+const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
+
+/** The fallback must exist and must not lead back to the locale, directly or through other locales. */
+const checkFallback = (locales: readonly LocaleDb[], code: string, fallback: string | null) => {
+  if (fallback === null) return;
+  if (fallback === code) throw badRequest('A locale cannot fall back to itself');
+  if (!locales.some(locale => locale.code === fallback)) {
+    throw badRequest(`Fallback locale '${fallback}' not found`);
+  }
+  if (fallbackChain(locales, fallback).includes(code)) {
+    throw badRequest(`The fallback would make a cycle through '${fallback}'`);
+  }
+};
+
+const requireLocale = async (db: DatabaseAdapter, workspace: string, code: string) => {
+  await requireWorkspace(db, workspace);
+  return found(await db.locales.getLocale(workspace, code), 'Locale not found');
+};
+
+const inUse = () =>
+  new ORPCError('CONFLICT', {
+    message: 'The locale is still used by a channel, another locale or a value'
+  });
+
+const router = base.router({
+  locales: {
+    list: base.locales.list.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      return (await context.db.locales.listLocales(input.workspace)).map(toLocale);
+    }),
+
+    create: base.locales.create.use(requireAdmin).handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      // A new locale has nothing pointing at it, so its fallback cannot make a cycle
+      checkFallback(
+        await context.db.locales.listLocales(input.workspace),
+        input.code,
+        input.fallback_code
+      );
+      const locale: LocaleDb = {
+        workspace_id: input.workspace,
+        code: input.code,
+        label: input.label,
+        fallback_code: input.fallback_code,
+        created_at: new Date()
+      };
+      await orConflict(context.db.locales.createLocale(locale), 'Locale');
+      return toLocale(locale);
+    }),
+
+    update: base.locales.update.use(requireAdmin).handler(async ({ input, context }) => {
+      const existing = await requireLocale(context.db, input.workspace, input.locale);
+      const fallback =
+        input.fallback_code === undefined ? existing.fallback_code : input.fallback_code;
+      checkFallback(await context.db.locales.listLocales(input.workspace), existing.code, fallback);
+      const updated = {
+        ...existing,
+        label: input.label ?? existing.label,
+        fallback_code: fallback
+      };
+      await context.db.locales.updateLocale(input.workspace, existing.code, updated);
+      return toLocale(updated);
+    }),
+
+    delete: base.locales.delete.use(requireAdmin).handler(async ({ input, context }) => {
+      await requireLocale(context.db, input.workspace, input.locale);
+      if (await context.db.locales.isLocaleInUse(input.workspace, input.locale)) throw inUse();
+      try {
+        await context.db.locales.deleteLocale(input.workspace, input.locale);
+      } catch (error) {
+        if (error instanceof DatabaseError && error.code === 'foreign') throw inUse();
+        throw error;
+      }
+      return { ok: true };
+    })
+  }
+});
+
+export const createLocalesHandler = (db: DatabaseAdapter) =>
+  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));

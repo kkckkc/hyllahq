@@ -20,6 +20,12 @@
     font-weight: 500;
   }
 
+  .optional {
+    margin-left: calc(var(--spacing) * 2);
+    color: var(--color-foreground-muted);
+    font-weight: 400;
+  }
+
   .description {
     composes: description from "./shared.module.css";
     font-size: 0.9em;

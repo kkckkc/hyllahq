@@ -1,0 +1,141 @@
+import { Button } from '@hyllahq/components/Button';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
+import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { currentUserQuery } from '../auth/session';
+import { channelsQuery } from '../entities/entityTypeQueries';
+import { api } from '../lib/apiClient';
+import { ConfirmDialog } from '../lib/ConfirmDialog';
+import { PageHeader } from '../routes/PageHeader';
+import { CategoryDialog, CategoryTreeDialog } from './CategoryDialog';
+import { categoriesQuery, categoryTreesQuery } from './categoryQueries';
+import { pickTree } from './categoryTreeDraft';
+import styles from './CategoryTreesPage.module.css';
+
+type Dialogs = 'edit' | 'add' | 'delete' | null;
+
+/** A category tree as a whole. Without a tree code, the master taxonomy. */
+export const CategoryTreePage = ({ treeCode }: { treeCode?: string }) => {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { data: user } = useQuery(currentUserQuery);
+  const trees = useQuery(categoryTreesQuery);
+  const channels = useQuery(channelsQuery);
+  const [dialog, setDialog] = useState<Dialogs>(null);
+  const canEdit = user?.is_admin === true;
+
+  const treeList = trees.data ?? [];
+  const current = pickTree(treeList, treeCode);
+  const categories = useQuery({
+    ...categoriesQuery(current?.code ?? ''),
+    enabled: current !== null
+  });
+  const channelLabel = new Map((channels.data ?? []).map(channel => [channel.code, channel.label]));
+
+  const remove = useMutation({
+    mutationFn: (code: string) => api.categoryTrees.delete({ workspace: WORKSPACE, tree: code }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['categoryTrees'] });
+      await queryClient.invalidateQueries({ queryKey: ['categories'] });
+      setDialog(null);
+      await navigate({ to: '/category-trees' });
+    }
+  });
+
+  const failure = trees.error ?? categories.error;
+
+  if (!current) {
+    return (
+      <div className={styles.page}>
+        <PageHeader eyebrow="Categories" title="Categories" />
+        {failure && <p role="alert">{errorMessage(failure)}</p>}
+        {trees.data && (
+          <p className={styles.muted}>
+            No category trees yet. Create the master taxonomy first, then a tree for each channel or
+            retailer.
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  const description =
+    current.kind === 'master'
+      ? 'Master taxonomy'
+      : current.channel_code
+        ? `Channel: ${channelLabel.get(current.channel_code) ?? current.channel_code}`
+        : 'Not tied to a channel';
+
+  return (
+    <div className={styles.page}>
+      <PageHeader
+        eyebrow="Category tree"
+        title={current.label}
+        subtitle={
+          <>
+            {description} · <code>{current.code}</code>
+          </>
+        }
+      >
+        {canEdit && (
+          <>
+            <Button variant="outline" tone="neutral" onClick={() => setDialog('edit')}>
+              Edit
+            </Button>
+            {current.kind !== 'master' && (
+              <Button
+                variant="outline"
+                tone="danger"
+                onClick={() => {
+                  remove.reset();
+                  setDialog('delete');
+                }}
+              >
+                Delete
+              </Button>
+            )}
+            <Button onClick={() => setDialog('add')}>Add category</Button>
+          </>
+        )}
+      </PageHeader>
+      {failure && <p role="alert">{errorMessage(failure)}</p>}
+      {categories.data &&
+        (categories.data.length === 0 ? (
+          <p className={styles.muted}>This tree is empty.</p>
+        ) : (
+          <p className={styles.muted}>
+            {categories.data.length} categories. Select one in the tree to see it.
+          </p>
+        ))}
+      {dialog === 'edit' && (
+        <CategoryTreeDialog
+          key={current.code}
+          tree={current}
+          hasMaster={treeList.some(tree => tree.kind === 'master')}
+          channels={channels.data ?? []}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'add' && (
+        <CategoryDialog
+          treeCode={current.code}
+          category={null}
+          parentId={null}
+          categories={categories.data ?? []}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      <ConfirmDialog
+        open={dialog === 'delete'}
+        title={`Delete ${current.label}?`}
+        description="The tree and all of its categories are deleted."
+        error={remove.error ? errorMessage(remove.error) : undefined}
+        pending={remove.isPending}
+        confirmLabel="Delete"
+        onConfirm={() => remove.mutate(current.code)}
+        onClose={() => setDialog(null)}
+      />
+    </div>
+  );
+};

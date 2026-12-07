@@ -44,3 +44,25 @@ export const subtreeIds = (categories: readonly Node[], id: string): Set<string>
   }
   return result;
 };
+
+/** The tree to show: the one asked for, otherwise the master taxonomy, otherwise the first. */
+export const pickTree = <T extends { code: string; kind: string }>(
+  trees: readonly T[],
+  code?: string
+): T | null =>
+  trees.find(tree => tree.code === code) ??
+  trees.find(tree => tree.kind === 'master') ??
+  trees[0] ??
+  null;
+
+/** The ids of the categories above a category, nearest first. Stops at a missing parent. */
+export const ancestorIds = (categories: readonly Node[], id: string): string[] => {
+  const parents = new Map(categories.map(category => [category.id, category.parent_id]));
+  const result: string[] = [];
+  let next = parents.get(id) ?? null;
+  while (next !== null && !result.includes(next) && next !== id) {
+    result.push(next);
+    next = parents.get(next) ?? null;
+  }
+  return result;
+};

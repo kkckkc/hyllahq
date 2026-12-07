@@ -22,11 +22,31 @@ export type LocalesDatabase = {
   getLocale(workspaceId: string, code: string): Promise<LocaleDb | null>;
   /** Throws a DatabaseError with code `unique` when the code is taken, `foreign` for an unknown fallback. */
   createLocale(locale: LocaleDb): Promise<void>;
+  /** Changes the label and fallback. Throws a DatabaseError with code `foreign` for an unknown fallback. False when the locale does not exist. */
+  updateLocale(
+    workspaceId: string,
+    code: string,
+    changes: Pick<LocaleDb, 'label' | 'fallback_code'>
+  ): Promise<boolean>;
+  /** True when a channel, another locale's fallback or a stored value refers to the locale. */
+  isLocaleInUse(workspaceId: string, code: string): Promise<boolean>;
+  /** False when the locale does not exist. Throws a DatabaseError with code `foreign` when a channel or fallback still refers to it. */
+  deleteLocale(workspaceId: string, code: string): Promise<boolean>;
 
   listChannels(workspaceId: string): Promise<ChannelDb[]>;
   getChannel(workspaceId: string, code: string): Promise<ChannelDb | null>;
   /** Throws a DatabaseError with code `unique` when the code is taken, `foreign` for an unknown locale. Run in a transaction. */
   createChannel(channel: ChannelDb): Promise<void>;
+  /** Replaces the label, locales and syndication level. Throws a DatabaseError with code `foreign` for an unknown locale. False when the channel does not exist. Run in a transaction. */
+  updateChannel(
+    workspaceId: string,
+    code: string,
+    changes: Pick<ChannelDb, 'label' | 'locale_codes' | 'syndication_level'>
+  ): Promise<boolean>;
+  /** True when a category tree, a requirement or a stored value refers to the channel. */
+  isChannelInUse(workspaceId: string, code: string): Promise<boolean>;
+  /** Removes the channel and its locale links. False when the channel does not exist. Run in a transaction. */
+  deleteChannel(workspaceId: string, code: string): Promise<boolean>;
   /** Sets the variant level a channel syndicates. False when the channel does not exist. */
   setChannelSyndicationLevel(
     workspaceId: string,

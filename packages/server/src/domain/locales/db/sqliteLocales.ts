@@ -39,6 +39,39 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
     );
   }
 
+  async updateLocale(
+    workspaceId: string,
+    code: string,
+    changes: Pick<LocaleDb, 'label' | 'fallback_code'>
+  ) {
+    const result = this.run(
+      'UPDATE locale SET label = ?, fallback_code = ? WHERE workspace_id = ? AND code = ?',
+      [changes.label, changes.fallback_code, workspaceId, code]
+    );
+    return result.changes === 1;
+  }
+
+  async isLocaleInUse(workspaceId: string, code: string) {
+    const row = this.get<Record<string, unknown>>(
+      `SELECT 1 AS used WHERE EXISTS (
+         SELECT 1 FROM channel_locale WHERE workspace_id = ? AND locale_code = ?)
+       OR EXISTS (
+         SELECT 1 FROM locale WHERE workspace_id = ? AND fallback_code = ?)
+       OR EXISTS (
+         SELECT 1 FROM value_candidate WHERE workspace_id = ? AND locale = ?)`,
+      [workspaceId, code, workspaceId, code, workspaceId, code]
+    );
+    return row !== null;
+  }
+
+  async deleteLocale(workspaceId: string, code: string) {
+    const result = this.run('DELETE FROM locale WHERE workspace_id = ? AND code = ?', [
+      workspaceId,
+      code
+    ]);
+    return result.changes === 1;
+  }
+
   async listChannels(workspaceId: string) {
     const rows = this.all(
       'SELECT * FROM channel WHERE workspace_id = ? ORDER BY code',
@@ -88,6 +121,55 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
         [channel.workspace_id, channel.code, localeCode]
       );
     }
+  }
+
+  async updateChannel(
+    workspaceId: string,
+    code: string,
+    changes: Pick<ChannelDb, 'label' | 'locale_codes' | 'syndication_level'>
+  ) {
+    const result = this.run(
+      'UPDATE channel SET label = ?, syndication_level = ? WHERE workspace_id = ? AND code = ?',
+      [changes.label, changes.syndication_level, workspaceId, code]
+    );
+    if (result.changes !== 1) return false;
+    this.run('DELETE FROM channel_locale WHERE workspace_id = ? AND channel_code = ?', [
+      workspaceId,
+      code
+    ]);
+    for (const localeCode of new Set(changes.locale_codes)) {
+      this.run(
+        `INSERT INTO channel_locale (workspace_id, channel_code, locale_code)
+         VALUES (?, ?, ?)`,
+        [workspaceId, code, localeCode]
+      );
+    }
+    return true;
+  }
+
+  async isChannelInUse(workspaceId: string, code: string) {
+    const row = this.get<Record<string, unknown>>(
+      `SELECT 1 AS used WHERE EXISTS (
+         SELECT 1 FROM category_tree WHERE workspace_id = ? AND channel_code = ?)
+       OR EXISTS (
+         SELECT 1 FROM requirement WHERE workspace_id = ? AND channel = ?)
+       OR EXISTS (
+         SELECT 1 FROM value_candidate WHERE workspace_id = ? AND channel = ?)`,
+      [workspaceId, code, workspaceId, code, workspaceId, code]
+    );
+    return row !== null;
+  }
+
+  async deleteChannel(workspaceId: string, code: string) {
+    this.run('DELETE FROM channel_locale WHERE workspace_id = ? AND channel_code = ?', [
+      workspaceId,
+      code
+    ]);
+    const result = this.run('DELETE FROM channel WHERE workspace_id = ? AND code = ?', [
+      workspaceId,
+      code
+    ]);
+    return result.changes === 1;
   }
 
   async setChannelSyndicationLevel(workspaceId: string, code: string, level: number | null) {

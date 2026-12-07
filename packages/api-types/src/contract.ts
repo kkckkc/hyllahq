@@ -8,6 +8,7 @@ import { entitiesContract } from './entitiesContract';
 import { externalIdentifiersContract } from './externalIdentifiersContract';
 import { entityTypesContract } from './entityTypesContract';
 import { jobsContract } from './jobsContract';
+import { localesContract } from './localesContract';
 import { relationsContract } from './relationsContract';
 import { requirementsContract } from './requirementsContract';
 import { valuesContract } from './valuesContract';
@@ -31,6 +32,7 @@ export const protectedContract = {
   ...externalIdentifiersContract,
   ...variantDefinitionsContract,
   ...channelsContract,
+  ...localesContract,
   ...categoriesContract,
   ...relationsContract,
   ...requirementsContract

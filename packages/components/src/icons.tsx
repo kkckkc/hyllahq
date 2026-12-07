@@ -51,3 +51,9 @@ export const ChevronRightIcon = () => (
     <path d="m6 4 4 4-4 4" />
   </Icon>
 );
+
+export const TrashIcon = () => (
+  <Icon>
+    <path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5M6.5 7v4M9.5 7v4" />
+  </Icon>
+);
