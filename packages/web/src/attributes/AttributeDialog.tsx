@@ -13,13 +13,15 @@ import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
+  DialogBody,
   DialogContent,
   DialogDescription,
+  DialogForm,
+  DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { tableColumnKinds } from '@hyllahq/api-types/attributesContract';
-import { Form } from '@hyllahq/components/Form';
 import { Input } from '@hyllahq/components/Input';
 import { NumberField } from '@hyllahq/components/NumberField';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
@@ -56,6 +58,8 @@ type Props = {
   /** The attribute to edit, or null to create one */
   attribute: Attribute | null;
   groups: AttributeGroup[];
+  /** The group a new attribute starts in */
+  defaultGroupId?: string | undefined;
   onClose: () => void;
 };
 
@@ -360,10 +364,12 @@ const TypeSettings = ({
   }
 };
 
-export const AttributeDialog = ({ attribute, groups, onClose }: Props) => {
+export const AttributeDialog = ({ attribute, groups, defaultGroupId, onClose }: Props) => {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Draft>(() =>
-    attribute ? draftFrom(attribute) : emptyDraft()
+    attribute
+      ? draftFrom(attribute)
+      : { ...emptyDraft(), groupIds: defaultGroupId ? [defaultGroupId] : [] }
   );
   const [codeEdited, setCodeEdited] = useState(attribute !== null);
   const editing = attribute !== null;
@@ -399,119 +405,123 @@ export const AttributeDialog = ({ attribute, groups, onClose }: Props) => {
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent size="lg">
-        <DialogTitle>{editing ? `Edit ${attribute.label}` : 'New attribute'}</DialogTitle>
-        <DialogDescription>
-          {editing
-            ? 'The code and type are permanent.'
-            : 'The code and type cannot be changed afterwards.'}
-        </DialogDescription>
-        <Form onSubmit={submit}>
-          <Field>
-            <FieldLabel>Label</FieldLabel>
-            <Input
-              required
-              value={draft.label}
-              onChange={event =>
-                change({
-                  label: event.target.value,
-                  ...(codeEdited ? {} : { code: codeFromLabel(event.target.value) })
-                })
-              }
-            />
-          </Field>
-          <div className={styles.row}>
+        <DialogHeader>
+          <DialogTitle>{editing ? `Edit ${attribute.label}` : 'New attribute'}</DialogTitle>
+          <DialogDescription>
+            {editing
+              ? 'The code and type are permanent.'
+              : 'The code and type cannot be changed afterwards.'}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogForm onSubmit={submit}>
+          <DialogBody>
             <Field>
-              <FieldLabel>Code</FieldLabel>
+              <FieldLabel>Label</FieldLabel>
               <Input
                 required
-                readOnly={editing}
-                pattern="[a-z][a-z0-9_]*"
-                maxLength={64}
-                value={draft.code}
-                onChange={event => {
-                  setCodeEdited(true);
-                  change({ code: event.target.value });
-                }}
+                value={draft.label}
+                onChange={event =>
+                  change({
+                    label: event.target.value,
+                    ...(codeEdited ? {} : { code: codeFromLabel(event.target.value) })
+                  })
+                }
+              />
+            </Field>
+            <div className={styles.row}>
+              <Field>
+                <FieldLabel>Code</FieldLabel>
+                <Input
+                  required
+                  readOnly={editing}
+                  pattern="[a-z][a-z0-9_]*"
+                  maxLength={64}
+                  value={draft.code}
+                  onChange={event => {
+                    setCodeEdited(true);
+                    change({ code: event.target.value });
+                  }}
+                />
+              </Field>
+              <Field>
+                <FieldLabel>Type</FieldLabel>
+                <Select
+                  value={draft.type}
+                  items={typeItems}
+                  disabled={editing}
+                  onValueChange={type => type && change({ type: type as AttributeType })}
+                >
+                  <SelectTrigger />
+                  <SelectContent>
+                    {typeItems.map(item => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
+            <Field>
+              <FieldLabel>Description</FieldLabel>
+              <Input
+                value={draft.description}
+                onChange={event => change({ description: event.target.value })}
               />
             </Field>
             <Field>
-              <FieldLabel>Type</FieldLabel>
+              <FieldLabel>Group</FieldLabel>
               <Select
-                value={draft.type}
-                items={typeItems}
-                disabled={editing}
-                onValueChange={type => type && change({ type: type as AttributeType })}
+                value={draft.groupIds[0] ?? NO_GROUP}
+                items={[
+                  { value: NO_GROUP, label: 'No group' },
+                  ...groups.map(group => ({ value: group.id, label: group.label }))
+                ]}
+                onValueChange={value =>
+                  change({
+                    groupIds: withPrimaryGroup(draft.groupIds, value === NO_GROUP ? null : value)
+                  })
+                }
               >
                 <SelectTrigger />
                 <SelectContent>
-                  {typeItems.map(item => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
+                  <SelectItem value={NO_GROUP}>No group</SelectItem>
+                  {groups.map(group => (
+                    <SelectItem key={group.id} value={group.id}>
+                      {group.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </Field>
-          </div>
-          <Field>
-            <FieldLabel>Description</FieldLabel>
-            <Input
-              value={draft.description}
-              onChange={event => change({ description: event.target.value })}
-            />
-          </Field>
-          <Field>
-            <FieldLabel>Group</FieldLabel>
-            <Select
-              value={draft.groupIds[0] ?? NO_GROUP}
-              items={[
-                { value: NO_GROUP, label: 'No group' },
-                ...groups.map(group => ({ value: group.id, label: group.label }))
-              ]}
-              onValueChange={value =>
-                change({
-                  groupIds: withPrimaryGroup(draft.groupIds, value === NO_GROUP ? null : value)
-                })
-              }
+            {draft.type !== 'rich_text' &&
+              draft.type !== 'boolean' &&
+              draft.type !== 'date' &&
+              draft.type !== 'asset_reference' && (
+                <div className={styles.section}>
+                  <TypeSettings draft={draft} editing={editing} change={change} />
+                </div>
+              )}
+            <Switch
+              checked={draft.localizable}
+              onCheckedChange={localizable => change({ localizable })}
             >
-              <SelectTrigger />
-              <SelectContent>
-                <SelectItem value={NO_GROUP}>No group</SelectItem>
-                {groups.map(group => (
-                  <SelectItem key={group.id} value={group.id}>
-                    {group.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          {draft.type !== 'rich_text' &&
-            draft.type !== 'boolean' &&
-            draft.type !== 'date' &&
-            draft.type !== 'asset_reference' && (
-              <div className={styles.section}>
-                <TypeSettings draft={draft} editing={editing} change={change} />
-              </div>
-            )}
-          <Switch
-            checked={draft.localizable}
-            onCheckedChange={localizable => change({ localizable })}
-          >
-            Localisable (values differ per locale)
-          </Switch>
-          <Switch checked={draft.scopable} onCheckedChange={scopable => change({ scopable })}>
-            Varies by channel
-          </Switch>
-          {editing && (
-            <Switch checked={draft.archived} onCheckedChange={archived => change({ archived })}>
-              Archived
+              Localisable (values differ per locale)
             </Switch>
-          )}
-          {save.error && (
-            <p className={styles.error} role="alert">
-              {errorMessage(save.error)}
-            </p>
-          )}
+            <Switch checked={draft.scopable} onCheckedChange={scopable => change({ scopable })}>
+              Varies by channel
+            </Switch>
+            {editing && (
+              <Switch checked={draft.archived} onCheckedChange={archived => change({ archived })}>
+                Archived
+              </Switch>
+            )}
+            {save.error && (
+              <p className={styles.error} role="alert">
+                {errorMessage(save.error)}
+              </p>
+            )}
+          </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
               Cancel
@@ -520,7 +530,7 @@ export const AttributeDialog = ({ attribute, groups, onClose }: Props) => {
               {editing ? 'Save' : 'Create'}
             </Button>
           </DialogActions>
-        </Form>
+        </DialogForm>
       </DialogContent>
     </Dialog>
   );

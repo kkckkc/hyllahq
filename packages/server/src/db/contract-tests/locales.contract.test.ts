@@ -54,6 +54,112 @@ for (const { driver, create, skip } of databases) {
       expect(await codeOf(db.locales.createLocale(locale('sv-SE', 'missing')))).toBe('foreign');
     });
 
+    it('updates and deletes locales', async () => {
+      await db.locales.createLocale(locale('en'));
+      await db.locales.createLocale(locale('sv-SE', 'en'));
+
+      expect(
+        await db.locales.updateLocale('default', 'sv-SE', { label: 'Swedish', fallback_code: null })
+      ).toBe(true);
+      expect(await db.locales.getLocale('default', 'sv-SE')).toEqual({
+        ...locale('sv-SE'),
+        label: 'Swedish'
+      });
+      expect(
+        await db.locales.updateLocale('default', 'de', { label: 'x', fallback_code: null })
+      ).toBe(false);
+      expect(
+        await codeOf(
+          db.locales.updateLocale('default', 'sv-SE', { label: 'x', fallback_code: 'missing' })
+        )
+      ).toBe('foreign');
+
+      expect(await db.locales.deleteLocale('default', 'sv-SE')).toBe(true);
+      expect(await db.locales.deleteLocale('default', 'sv-SE')).toBe(false);
+      expect((await db.locales.listLocales('default')).map(l => l.code)).toEqual(['en']);
+    });
+
+    it('knows when a locale is in use', async () => {
+      await db.locales.createLocale(locale('en'));
+      await db.locales.createLocale(locale('sv-SE', 'en'));
+      await db.locales.createLocale(locale('de'));
+      await db.locales.createChannel({
+        workspace_id: 'default',
+        code: 'web',
+        label: 'Web',
+        locale_codes: ['sv-SE'],
+        syndication_level: null,
+        created_at: now
+      });
+
+      expect(await db.locales.isLocaleInUse('default', 'en')).toBe(true); // a fallback
+      expect(await db.locales.isLocaleInUse('default', 'sv-SE')).toBe(true); // a channel
+      expect(await db.locales.isLocaleInUse('default', 'de')).toBe(false);
+      expect(await codeOf(db.locales.deleteLocale('default', 'en'))).toBe('foreign');
+      expect(await codeOf(db.locales.deleteLocale('default', 'sv-SE'))).toBe('foreign');
+    });
+
+    it('updates, checks and deletes channels', async () => {
+      await db.locales.createLocale(locale('en'));
+      await db.locales.createLocale(locale('sv-SE', 'en'));
+      const channel = {
+        workspace_id: 'default',
+        code: 'web',
+        label: 'Web',
+        locale_codes: ['en'],
+        syndication_level: null,
+        created_at: now
+      };
+      await db.locales.createChannel(channel);
+
+      expect(
+        await db.core.transaction(tx =>
+          tx.locales.updateChannel('default', 'web', {
+            label: 'Web shop',
+            locale_codes: ['sv-SE'],
+            syndication_level: 2
+          })
+        )
+      ).toBe(true);
+      expect(await db.locales.getChannel('default', 'web')).toEqual({
+        ...channel,
+        label: 'Web shop',
+        locale_codes: ['sv-SE'],
+        syndication_level: 2
+      });
+      expect(
+        await db.core.transaction(tx =>
+          tx.locales.updateChannel('default', 'print', {
+            label: 'x',
+            locale_codes: [],
+            syndication_level: null
+          })
+        )
+      ).toBe(false);
+      expect(
+        await codeOf(
+          db.core.transaction(tx =>
+            tx.locales.updateChannel('default', 'web', {
+              label: 'x',
+              locale_codes: ['de'],
+              syndication_level: null
+            })
+          )
+        )
+      ).toBe('foreign');
+      expect((await db.locales.getChannel('default', 'web'))?.locale_codes).toEqual(['sv-SE']);
+
+      expect(await db.locales.isChannelInUse('default', 'web')).toBe(false);
+      expect(await db.core.transaction(tx => tx.locales.deleteChannel('default', 'web'))).toBe(
+        true
+      );
+      expect(await db.core.transaction(tx => tx.locales.deleteChannel('default', 'web'))).toBe(
+        false
+      );
+      expect(await db.locales.listChannels('default')).toEqual([]);
+      expect(await db.locales.isLocaleInUse('default', 'sv-SE')).toBe(false);
+    });
+
     it('stores channels with their locales', async () => {
       await db.locales.createLocale(locale('en'));
       await db.locales.createLocale(locale('sv-SE', 'en'));

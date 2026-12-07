@@ -1,5 +1,5 @@
 import { Menu as BaseMenu } from '@base-ui/react/menu';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { cx, type Size, type StyledProps } from './cx';
 import { CheckIcon, ChevronRightIcon } from './icons';
 import styles from './Menu.module.css';
@@ -31,10 +31,21 @@ export const MenuContent = ({
 );
 
 export const MenuItem = ({
+  tone,
+  icon,
   className,
+  children,
   ...props
-}: StyledProps<ComponentProps<typeof BaseMenu.Item>>) => (
-  <BaseMenu.Item {...props} className={cx(styles.item, className)} />
+}: StyledProps<ComponentProps<typeof BaseMenu.Item>> & {
+  /** `danger` colours the entry red, for destructive actions */
+  tone?: 'danger';
+  /** Shown before the text. Entries without one line up with those that have one. */
+  icon?: ReactNode;
+}) => (
+  <BaseMenu.Item {...props} className={cx(styles.item, className)} data-tone={tone}>
+    {icon && <span className={styles.icon}>{icon}</span>}
+    {children}
+  </BaseMenu.Item>
 );
 
 export const MenuCheckboxItem = ({
@@ -64,11 +75,13 @@ export const MenuRadioItem = ({
 );
 
 export const SubmenuTrigger = ({
+  icon,
   className,
   children,
   ...props
-}: StyledProps<ComponentProps<typeof BaseMenu.SubmenuTrigger>>) => (
+}: StyledProps<ComponentProps<typeof BaseMenu.SubmenuTrigger>> & { icon?: ReactNode }) => (
   <BaseMenu.SubmenuTrigger {...props} className={cx(styles.item, className)}>
+    {icon && <span className={styles.icon}>{icon}</span>}
     {children}
     <span className={styles.indicator}>
       <ChevronRightIcon />

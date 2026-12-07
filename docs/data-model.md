@@ -1,7 +1,7 @@
 # Data model
 
-Design for the product data model (epic #1). Only the parts marked **#2**, the value storage and resolution core (**#85**, below) and families, requirements and scope (**#3**) are built. The rest fixes
-the shape so that later features do not force a rewrite.
+Design for the product data model (epic #1), covering both the current model and planned
+extensions.
 
 The starting point is Arch Register (in the `diagram-craft` repository), which has a typed schema
 and instance model with typed relations and version history, but no localization.
@@ -36,6 +36,9 @@ Every table below `workspace` carries `workspace_id`. Foreign keys between them 
 Everything is called an **entity**. Products are one entity type. Brands, materials, size charts and
 certificates use the same tables, so a plugin can add a new kind of record without touching core
 tables. (Earlier drafts called these records.)
+
+[Catalogs and derived workspaces](#catalogs-and-derived-workspaces) extend this model for
+deployments that share product data across channels or workspaces.
 
 ## Attributes (#2)
 
@@ -365,6 +368,74 @@ retailer taxonomy does not need one.
 - Channel specific content is a scope on a value, never a new attribute. A `title_amazon` means the
   model has leaked.
 
+## Catalogs and derived workspaces
+
+This section describes planned extensions. A **catalog** groups an assortment and its merchandising
+within one workspace. A **derived workspace** receives a selected publication from another
+workspace and manages its own data and publishing. Either can be used on its own. A derived
+workspace can also have catalogs of its own.
+
+### Catalogs
+
+A workspace keeps one product master with shared entity types, families, product identities and
+variant trees. A catalog refers to entities in that workspace. A channel can belong to one catalog
+or operate directly in the workspace.
+
+- **Assortment.** A `catalog_entity` membership records which entities a catalog carries, keyed
+  by workspace, catalog and entity. Use the sellable SKU as the membership unit when the selection
+  varies by size or colour. A style is included when at least one of its sellable SKUs is included.
+  When upstream provides listing data, it can supply the baseline membership alongside explicit
+  local additions and exclusions. When upstream provides product facts alone, the catalog manages
+  its assortment directly.
+- **Channels.** Channels in a catalog start from its assortment and keep their own locales,
+  requirements, syndication level and output rules. For example, Swedish web and stores can
+  share the Sweden assortment, while a Nordic wholesale catalog can serve channels across
+  several countries. The current export selects by variant depth and resolves the values. A
+  catalog-aware export applies assortment membership before selecting the rows to syndicate.
+- **Classification.** Associate category trees with a catalog so its channels can reuse them.
+  Existing `entity_category` placements allow the same product to appear in different nodes in
+  different trees. A category currently has a single label with no locale. A multilingual tree
+  needs localized category labels.
+- **Content.** Keep translations that apply across the workspace at locale scope. Add a catalog
+  scope for copy shared by its channels. For each requested or fallback locale, try the channel
+  value, the catalog value, then the workspace-wide value. Follow the same scope order for
+  unlocalized values, then repeat on variant ancestors as in the
+  [current resolution rules](#resolution). A channel without a catalog skips the catalog scope.
+
+### Derived workspaces
+
+A derived workspace is an ordinary workspace that receives a publication of selected
+products and their dependencies from an upstream workspace. This supports deployments where a
+local team needs its own schema, upstream update cadence or access boundary. For example, a
+franchise can receive a curated set of products and then run its own web and store catalog.
+
+- **Publication.** Import the selected products together with the schema, variant ancestors and
+  referenced records required to use them. Families, variant parents and other product references
+  continue to point to records within the receiving workspace.
+- **Identity and updates.** The upstream workspace can match its ERP records using
+  `external_identifier`. In the receiving workspace, keep a stable mapping from the upstream
+  workspace and record ID to the local record. Reapplying a publication updates that record and
+  its upstream-owned candidates. Local enrichment, local-only products and assortment decisions
+  are managed in the receiving workspace and survive upstream updates.
+- **Withdrawals.** A publication needs an explicit way to indicate that an upstream item has
+  been withdrawn. Define how a withdrawal affects local assortment and publication while
+  preserving local edits and history.
+
+### Access and ownership
+
+Scope role assignments to the workspace or to a catalog within it. A workspace admin
+can manage the shared schema and upstream integrations. A catalog manager can manage that
+catalog's assortment, classification and copy. A user can have different roles in different
+catalogs. A derived workspace can grant its own roles independently from the upstream workspace.
+Today signed-in users can access every workspace and admin rights are global. Workspace
+membership and catalog-scoped authorization are both required to enforce these roles.
+
+Upstream ownership is separate from the user's role. Source-tagged value candidates can already
+keep upstream data and local edits at separate addresses or as separate candidates at the same
+address. The current resolver prefers manual edits at the same address. The planned attribute
+ownership policy (#10) covers value precedence and write access. Publication also needs rules
+for editing imported schema.
+
 ## Storage
 
 Hybrid, and it must work on both SQLite and PostgreSQL:
@@ -445,7 +516,8 @@ direction. Reference entity links (#8) and associations (#7) both use this.
 
 Expensive to change, so settled here: value addressing (entity × attribute × locale × channel ×
 source), entity types as a generic concept, the variant tree in the entity table, external
-identifiers, and the attribute type contract.
+identifiers, and the attribute type contract. Catalog-scoped values are a planned extension to
+value addressing.
 
 Can wait: workflow states beyond `proposed` and `active`, releases, the rules engine, and the search
 backend.
@@ -454,7 +526,8 @@ backend.
 
 - **Attribute type plugin contract.** The shape of validator, codec, widget and export serialiser
   registration, and whether plugins ship server and web code together.
-- **Workspace access.** Until membership exists, every user can access every workspace.
+- **Workspace and catalog roles.** Define the permissions for each role and which roles can
+  delegate access.
 
 ## Not taken from Arch Register
 

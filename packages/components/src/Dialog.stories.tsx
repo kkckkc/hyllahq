@@ -1,11 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Button } from './Button';
+import { Field, FieldLabel } from './Field';
+import { Input } from './Input';
 import {
   Dialog,
   DialogActions,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
+  DialogHeader,
   DialogTitle,
   DialogTrigger
 } from './Dialog';
@@ -18,8 +22,16 @@ export const Default: StoryObj = {
     <Dialog>
       <DialogTrigger render={<Button />}>Edit product</DialogTrigger>
       <DialogContent>
-        <DialogTitle>Edit product</DialogTitle>
-        <DialogDescription>Changes are saved to the catalogue.</DialogDescription>
+        <DialogHeader>
+          <DialogTitle>Edit product</DialogTitle>
+          <DialogDescription>Changes are saved to the catalogue.</DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          <Field>
+            <FieldLabel>Name</FieldLabel>
+            <Input defaultValue="Trail jacket" />
+          </Field>
+        </DialogBody>
         <DialogActions>
           <DialogClose render={<Button variant="outline" tone="neutral" />}>Cancel</DialogClose>
           <DialogClose render={<Button />}>Save</DialogClose>

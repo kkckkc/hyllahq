@@ -1,4 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { entityTypesQuery } from '../entities/entityTypeQueries';
 import type { ReactNode } from 'react';
 import { Brand } from './Brand';
 import styles from './Sidebar.module.css';
@@ -62,6 +64,20 @@ const RelationTypesIcon = () => (
   </Icon>
 );
 
+const ChannelsIcon = () => (
+  <Icon>
+    <path d="M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2M8.1 15.9a5.5 5.5 0 0 1 0-7.8M15.9 8.1a5.5 5.5 0 0 1 0 7.8" />
+    <circle cx="12" cy="12" r="1.5" />
+  </Icon>
+);
+
+const SettingsIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+  </Icon>
+);
+
 const Section = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className={styles.section}>
     <span className={styles.label}>{label}</span>
@@ -69,37 +85,59 @@ const Section = ({ label, children }: { label: string; children: ReactNode }) =>
   </div>
 );
 
-export const Sidebar = () => (
-  <div className={styles.sidebar}>
-    <div className={styles.brand}>
-      <Brand />
+export const Sidebar = () => {
+  const entityTypes = useQuery(entityTypesQuery);
+  return (
+    <div className={styles.sidebar}>
+      <div className={styles.brand}>
+        <Brand />
+      </div>
+      <nav aria-label="Main" className={styles.menu}>
+        <Section label="Catalog">
+          {(entityTypes.data ?? []).map(entityType => (
+            <Link
+              key={entityType.id}
+              to="/catalog/$entityTypeId"
+              params={{ entityTypeId: entityType.id }}
+              className={styles.link}
+            >
+              <ProductsIcon />
+              {entityType.label}
+            </Link>
+          ))}
+          <Link to="/category-trees" className={styles.link}>
+            <CategoryTreesIcon />
+            Categories
+          </Link>
+        </Section>
+        <Section label="Model">
+          <Link to="/attributes" className={styles.link}>
+            <AttributesIcon />
+            Attributes
+          </Link>
+          <Link to="/entity-types" className={styles.link}>
+            <EntityTypesIcon />
+            Entity types
+          </Link>
+          <Link to="/relation-types" className={styles.link}>
+            <RelationTypesIcon />
+            Relation types
+          </Link>
+        </Section>
+        <Section label="Distribution">
+          <Link to="/channels" className={styles.link}>
+            <ChannelsIcon />
+            Channels
+          </Link>
+        </Section>
+        <Section label="System">
+          <Link to="/settings" className={styles.link}>
+            <SettingsIcon />
+            Settings
+          </Link>
+        </Section>
+      </nav>
+      <UserSection />
     </div>
-    <nav aria-label="Main" className={styles.menu}>
-      <Section label="Catalog">
-        <Link to="/" className={styles.link} activeOptions={{ exact: true }}>
-          <ProductsIcon />
-          Products
-        </Link>
-      </Section>
-      <Section label="Model">
-        <Link to="/attributes" className={styles.link}>
-          <AttributesIcon />
-          Attributes
-        </Link>
-        <Link to="/entity-types" className={styles.link}>
-          <EntityTypesIcon />
-          Entity types
-        </Link>
-        <Link to="/category-trees" className={styles.link}>
-          <CategoryTreesIcon />
-          Category trees
-        </Link>
-        <Link to="/relation-types" className={styles.link}>
-          <RelationTypesIcon />
-          Relation types
-        </Link>
-      </Section>
-    </nav>
-    <UserSection />
-  </div>
-);
+  );
+};

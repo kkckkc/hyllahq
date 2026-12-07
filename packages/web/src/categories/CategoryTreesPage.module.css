@@ -47,3 +47,17 @@
   color: inherit;
   font: inherit;
 }
+
+.empty {
+  margin: 0;
+  padding: 1.25rem;
+  color: var(--color-foreground-muted);
+}
+
+.children {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}

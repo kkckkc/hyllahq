@@ -1,15 +1,25 @@
-import type { Attribute } from '@hyllahq/api-types/attributesContract';
+import type { Attribute, AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import type { Requirement } from '@hyllahq/api-types/requirementsContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
-import { hasRequirement, toggleRequirement } from './entityTypeDraft';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@hyllahq/components/Table';
+import { groupAttributes, hasRequirement, toggleRequirement } from './entityTypeDraft';
 import styles from './EntityTypesPage.module.css';
 
 /**
- * One checklist of attributes per channel. Requirements inherited from the entity type are shown
- * checked and locked, since a family can tighten a requirement but never loosen it.
+ * A table of the attributes under their groups, with one column per channel to say whether the
+ * attribute is required there. Requirements inherited from the entity type are shown checked and
+ * locked, since a family can tighten a requirement but never loosen it.
  */
 export const RequirementsEditor = ({
   attributes,
+  groups,
   channels,
   value,
   inherited = [],
@@ -17,6 +27,8 @@ export const RequirementsEditor = ({
   onChange
 }: {
   attributes: Attribute[];
+  /** The groups the attributes are listed under, in order */
+  groups: AttributeGroup[];
   channels: { code: string; label: string }[];
   value: Requirement[];
   inherited?: Requirement[];
@@ -25,29 +37,47 @@ export const RequirementsEditor = ({
 }) => {
   if (channels.length === 0) return <span className={styles.muted}>No channels yet.</span>;
   if (attributes.length === 0) return <span className={styles.muted}>No attributes yet.</span>;
+
   return (
-    <div className={styles.requirements}>
-      {channels.map(channel => (
-        <div key={channel.code} className={styles.requirementChannel}>
-          <strong>{channel.label}</strong>
-          <div className={styles.checklist}>
-            {attributes.map(attribute => {
-              const key = { channel: channel.code, attribute_id: attribute.id };
-              const locked = hasRequirement(inherited, key);
-              return (
-                <Checkbox
-                  key={attribute.id}
-                  checked={locked || hasRequirement(value, key)}
-                  disabled={locked || !editable}
-                  onCheckedChange={() => onChange(toggleRequirement(value, key))}
-                >
-                  {attribute.label}
-                </Checkbox>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-    </div>
+    <Table size="sm">
+      <TableHeader>
+        <TableRow>
+          <TableHead>Attribute</TableHead>
+          {channels.map(channel => (
+            <TableHead key={channel.code} className={styles.channelColumn}>
+              {channel.label}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {groupAttributes(attributes, groups).flatMap(({ group, attributes: members }) => [
+          <TableRow key={`group-${group?.id ?? 'none'}`}>
+            <TableCell colSpan={channels.length + 1} className={styles.groupRow}>
+              {group?.label ?? 'No group'}
+            </TableCell>
+          </TableRow>,
+          ...members.map(attribute => (
+            <TableRow key={attribute.id}>
+              <TableCell>{attribute.label}</TableCell>
+              {channels.map(channel => {
+                const key = { channel: channel.code, attribute_id: attribute.id };
+                const locked = hasRequirement(inherited, key);
+                return (
+                  <TableCell key={channel.code} className={styles.channelColumn}>
+                    <Checkbox
+                      aria-label={`${attribute.label} is required in ${channel.label}`}
+                      checked={locked || hasRequirement(value, key)}
+                      disabled={locked || !editable}
+                      onCheckedChange={() => onChange(toggleRequirement(value, key))}
+                    />
+                  </TableCell>
+                );
+              })}
+            </TableRow>
+          ))
+        ])}
+      </TableBody>
+    </Table>
   );
 };

@@ -12,10 +12,18 @@ export const Field = ({
 );
 
 export const FieldLabel = ({
+  optional = false,
   className,
+  children,
   ...props
-}: StyledProps<ComponentProps<typeof BaseField.Label>>) => (
-  <BaseField.Label {...props} className={cx(styles.label, className)} />
+}: StyledProps<ComponentProps<typeof BaseField.Label>> & {
+  /** Marks the field as optional. Fields are taken to be required otherwise. */
+  optional?: boolean;
+}) => (
+  <BaseField.Label {...props} className={cx(styles.label, className)}>
+    {children}
+    {optional && <span className={styles.optional}>(optional)</span>}
+  </BaseField.Label>
 );
 
 export const FieldDescription = ({

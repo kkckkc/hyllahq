@@ -1,4 +1,38 @@
 @layer components {
+  .legend {
+    font-weight: 600;
+    margin-bottom: calc(var(--spacing) * 1);
+  }
+
+  .icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+  }
+
+  .step {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: calc(var(--spacing) * 6);
+    height: calc(var(--spacing) * 6);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-background);
+    font-size: calc(var(--font-size) - 0.1875rem);
+  }
+
+  .supplementary {
+    font-weight: 300;
+  }
+
+  .action {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--spacing) * 2);
+  }
+
   .fieldset {
     composes: text from "./shared.module.css";
     display: flex;
@@ -20,10 +54,45 @@
       border-radius: var(--radius);
       corner-shape: var(--corner-shape);
     }
-  }
 
-  .legend {
-    font-weight: 600;
-    margin-bottom: calc(var(--spacing) * 1);
+    /* The heading and its action share the first row; everything else spans both columns */
+    &[data-variant="section"] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: calc(var(--spacing) * 2);
+      row-gap: calc(var(--spacing) * 3);
+
+      & > * {
+        grid-column: 1 / -1;
+      }
+
+      & > .legend {
+        grid-column: 1;
+        grid-row: 1;
+        display: flex;
+        align-items: center;
+        gap: calc(var(--spacing) * 2.5);
+        margin-bottom: 0;
+        color: var(--color-foreground-muted);
+        font-size: calc(var(--font-size) - 0.125rem);
+        font-weight: 500;
+        letter-spacing: 0.025em;
+        text-transform: uppercase;
+
+        /* A rule that fills the rest of the heading */
+        &::after {
+          content: "";
+          flex: 1;
+          height: 1px;
+          background: var(--color-border-subtle);
+        }
+      }
+
+      & > .action {
+        grid-column: 2;
+        grid-row: 1;
+      }
+    }
   }
 }

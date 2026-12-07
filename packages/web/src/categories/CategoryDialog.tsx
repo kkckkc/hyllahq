@@ -3,19 +3,21 @@ import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
   DialogActions,
+  DialogBody,
   DialogContent,
   DialogDescription,
+  DialogForm,
+  DialogHeader,
   DialogTitle
 } from '@hyllahq/components/Dialog';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
-import { Form } from '@hyllahq/components/Form';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { codeFromLabel } from '../attributes/attributeDraft';
 import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
+import { CodeField, useCodeDraft } from '../lib/CodeField';
 import { flattenTree, subtreeIds } from './categoryTreeDraft';
 import styles from './CategoryTreesPage.module.css';
 
@@ -35,34 +37,32 @@ const useSave = (mutationFn: () => Promise<unknown>, onClose: () => void) => {
 };
 
 const Footer = ({
-  error,
   pending,
   disabled,
   submitLabel,
   onClose
 }: {
-  error: unknown;
   pending: boolean;
   disabled: boolean;
   submitLabel: string;
   onClose: () => void;
 }) => (
-  <>
-    {error !== null && (
-      <p className={dialogStyles.error} role="alert">
-        {errorMessage(error)}
-      </p>
-    )}
-    <DialogActions>
-      <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-        Cancel
-      </Button>
-      <Button type="submit" disabled={pending || disabled}>
-        {submitLabel}
-      </Button>
-    </DialogActions>
-  </>
+  <DialogActions>
+    <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
+      Cancel
+    </Button>
+    <Button type="submit" disabled={pending || disabled}>
+      {submitLabel}
+    </Button>
+  </DialogActions>
 );
+
+const FormError = ({ error }: { error: unknown }) =>
+  error !== null && (
+    <p className={dialogStyles.error} role="alert">
+      {errorMessage(error)}
+    </p>
+  );
 
 /** Creates a tree, or renames an existing one. */
 export const CategoryTreeDialog = ({
@@ -82,7 +82,7 @@ export const CategoryTreeDialog = ({
   const [label, setLabel] = useState(tree?.label ?? '');
   const [master, setMaster] = useState(false);
   const [channelCode, setChannelCode] = useState(tree?.channel_code ?? '');
-  const code = codeFromLabel(label);
+  const { code, setCode, locked } = useCodeDraft(label, tree?.code);
 
   const { save, error } = useSave(async () => {
     if (tree) {
@@ -114,54 +114,55 @@ export const CategoryTreeDialog = ({
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
-        <DialogTitle>{tree ? tree.label : 'New category tree'}</DialogTitle>
-        <DialogDescription>
-          Trees are independent. A product can be placed in categories of any number of them.
-        </DialogDescription>
-        <Form onSubmit={submit}>
-          <Field>
-            <FieldLabel>Name</FieldLabel>
-            <Input required value={label} onChange={event => setLabel(event.target.value)} />
-          </Field>
-          <p>
-            Code <code>{tree?.code ?? (code || '…')}</code>
-            {!tree && ', permanent once created'}
-          </p>
-          {!tree && !hasMaster && (
-            <label className={styles.inline}>
-              <input
-                type="checkbox"
-                checked={master}
-                onChange={event => setMaster(event.target.checked)}
-              />
-              This is the master taxonomy
-            </label>
-          )}
-          {showChannel && (
+        <DialogHeader>
+          <DialogTitle>{tree ? tree.label : 'New category tree'}</DialogTitle>
+          <DialogDescription>
+            Trees are independent. A product can be placed in categories of any number of them.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogForm onSubmit={submit}>
+          <DialogBody>
             <Field>
-              <FieldLabel>Channel</FieldLabel>
-              <select
-                className={styles.select}
-                value={channelCode}
-                onChange={event => setChannelCode(event.target.value)}
-              >
-                <option value="">None (for example a retailer taxonomy)</option>
-                {channels.map(channel => (
-                  <option key={channel.code} value={channel.code}>
-                    {channel.label}
-                  </option>
-                ))}
-              </select>
+              <FieldLabel>Name</FieldLabel>
+              <Input required value={label} onChange={event => setLabel(event.target.value)} />
             </Field>
-          )}
+            <CodeField code={code} locked={locked} onChange={setCode} />
+            {!tree && !hasMaster && (
+              <label className={styles.inline}>
+                <input
+                  type="checkbox"
+                  checked={master}
+                  onChange={event => setMaster(event.target.checked)}
+                />
+                This is the master taxonomy
+              </label>
+            )}
+            {showChannel && (
+              <Field>
+                <FieldLabel>Channel</FieldLabel>
+                <select
+                  className={styles.select}
+                  value={channelCode}
+                  onChange={event => setChannelCode(event.target.value)}
+                >
+                  <option value="">None (for example a retailer taxonomy)</option>
+                  {channels.map(channel => (
+                    <option key={channel.code} value={channel.code}>
+                      {channel.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            <FormError error={error} />
+          </DialogBody>
           <Footer
-            error={error}
             pending={save.isPending}
             disabled={label.trim() === '' || (!tree && code === '')}
             submitLabel={tree ? 'Save' : 'Create'}
             onClose={onClose}
           />
-        </Form>
+        </DialogForm>
       </DialogContent>
     </Dialog>
   );
@@ -185,7 +186,7 @@ export const CategoryDialog = ({
 }) => {
   const [label, setLabel] = useState(category?.label ?? '');
   const [parent, setParent] = useState(category?.parent_id ?? parentId ?? '');
-  const code = codeFromLabel(label);
+  const { code, setCode, locked } = useCodeDraft(label, category?.code);
 
   const blocked = category ? subtreeIds(categories, category.id) : new Set<string>();
   const parentOptions = flattenTree(categories).filter(row => !blocked.has(row.category.id));
@@ -219,43 +220,44 @@ export const CategoryDialog = ({
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
-        <DialogTitle>{category ? category.label : 'New category'}</DialogTitle>
-        <DialogDescription>
-          Categories are for navigation. Moving a category moves everything below it.
-        </DialogDescription>
-        <Form onSubmit={submit}>
-          <Field>
-            <FieldLabel>Name</FieldLabel>
-            <Input required value={label} onChange={event => setLabel(event.target.value)} />
-          </Field>
-          <p>
-            Code <code>{category?.code ?? (code || '…')}</code>
-            {!category && ', permanent once created'}
-          </p>
-          <Field>
-            <FieldLabel>Parent</FieldLabel>
-            <select
-              className={styles.select}
-              value={parent}
-              onChange={event => setParent(event.target.value)}
-            >
-              <option value="">Top level</option>
-              {parentOptions.map(({ category: option, depth }) => (
-                <option key={option.id} value={option.id}>
-                  {'  '.repeat(depth)}
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </Field>
+        <DialogHeader>
+          <DialogTitle>{category ? category.label : 'New category'}</DialogTitle>
+          <DialogDescription>
+            Categories are for navigation. Moving a category moves everything below it.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogForm onSubmit={submit}>
+          <DialogBody>
+            <Field>
+              <FieldLabel>Name</FieldLabel>
+              <Input required value={label} onChange={event => setLabel(event.target.value)} />
+            </Field>
+            <CodeField code={code} locked={locked} onChange={setCode} />
+            <Field>
+              <FieldLabel>Parent</FieldLabel>
+              <select
+                className={styles.select}
+                value={parent}
+                onChange={event => setParent(event.target.value)}
+              >
+                <option value="">Top level</option>
+                {parentOptions.map(({ category: option, depth }) => (
+                  <option key={option.id} value={option.id}>
+                    {'  '.repeat(depth)}
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <FormError error={error} />
+          </DialogBody>
           <Footer
-            error={error}
             pending={save.isPending}
             disabled={label.trim() === '' || (!category && code === '')}
             submitLabel={category ? 'Save' : 'Create'}
             onClose={onClose}
           />
-        </Form>
+        </DialogForm>
       </DialogContent>
     </Dialog>
   );

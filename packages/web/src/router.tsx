@@ -1,14 +1,23 @@
 import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
+import { ChannelsPage } from './channels/ChannelsPage';
+import { AttributesLayout } from './attributes/AttributesLayout';
 import { AttributesPage } from './attributes/AttributesPage';
-import { CategoryTreesPage } from './categories/CategoryTreesPage';
+import { CategoriesLayout } from './categories/CategoriesLayout';
+import { CategoryPage } from './categories/CategoryPage';
+import { CategoryTreePage } from './categories/CategoryTreePage';
+import { LocalesPage } from './locales/LocalesPage';
 import { RelationTypesPage } from './relations/RelationTypesPage';
-import { EntityTypesPage } from './entities/EntityTypesPage';
+import { EntityTypePage, EntityTypesIndexPage, NewEntityTypePage } from './entities/EntityTypePage';
+import { FamilyPage } from './entities/FamilyPage';
+import { EntityTypesLayout } from './entities/EntityTypesLayout';
 import { LoginScreen } from './auth/LoginScreen';
 import { safeRedirect } from './auth/safeRedirect';
 import { currentUserQuery } from './auth/session';
 import { queryClient } from './lib/queryClient';
 import { AppShell } from './routes/AppShell';
 import { HomePage } from './routes/HomePage';
+import { CatalogPage } from './catalog/CatalogPage';
+import { SettingsLayout } from './settings/SettingsLayout';
 
 const rootRoute = createRootRoute();
 
@@ -43,22 +52,79 @@ const homeRoute = createRoute({
   component: HomePage
 });
 
+const catalogRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: '/catalog/$entityTypeId',
+  component: () => <CatalogPage entityTypeId={catalogRoute.useParams().entityTypeId} />
+});
+
 const attributesRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/attributes',
-  component: AttributesPage
+  component: AttributesLayout
+});
+
+const allAttributesRoute = createRoute({
+  getParentRoute: () => attributesRoute,
+  path: '/',
+  component: () => <AttributesPage />
+});
+
+const groupAttributesRoute = createRoute({
+  getParentRoute: () => attributesRoute,
+  path: '$groupId',
+  component: () => <AttributesPage groupId={groupAttributesRoute.useParams().groupId} />
 });
 
 const entityTypesRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/entity-types',
-  component: EntityTypesPage
+  component: EntityTypesLayout
+});
+
+const entityTypesIndexRoute = createRoute({
+  getParentRoute: () => entityTypesRoute,
+  path: '/',
+  component: EntityTypesIndexPage
+});
+
+const newEntityTypeRoute = createRoute({
+  getParentRoute: () => entityTypesRoute,
+  path: 'new',
+  component: NewEntityTypePage
+});
+
+const entityTypeRoute = createRoute({
+  getParentRoute: () => entityTypesRoute,
+  path: '$entityTypeId',
+  component: () => <EntityTypePage entityTypeId={entityTypeRoute.useParams().entityTypeId} />
 });
 
 const categoryTreesRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/category-trees',
-  component: CategoryTreesPage
+  component: CategoriesLayout
+});
+
+const categoryTreesIndexRoute = createRoute({
+  getParentRoute: () => categoryTreesRoute,
+  path: '/',
+  component: () => <CategoryTreePage />
+});
+
+const categoryTreeRoute = createRoute({
+  getParentRoute: () => categoryTreesRoute,
+  path: '$treeCode',
+  component: () => <CategoryTreePage treeCode={categoryTreeRoute.useParams().treeCode} />
+});
+
+const categoryRoute = createRoute({
+  getParentRoute: () => categoryTreesRoute,
+  path: '$treeCode/$categoryId',
+  component: () => {
+    const { treeCode, categoryId } = categoryRoute.useParams();
+    return <CategoryPage treeCode={treeCode} categoryId={categoryId} />;
+  }
 });
 
 const relationTypesRoute = createRoute({
@@ -67,15 +133,58 @@ const relationTypesRoute = createRoute({
   component: RelationTypesPage
 });
 
+const settingsRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: '/settings',
+  component: SettingsLayout
+});
+
+const settingsIndexRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: '/',
+  beforeLoad: () => {
+    throw redirect({ to: '/settings/locales' });
+  }
+});
+
+const localesRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: '/locales',
+  component: LocalesPage
+});
+
+const channelsRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: '/channels',
+  component: ChannelsPage
+});
+
+const familyRoute = createRoute({
+  getParentRoute: () => entityTypesRoute,
+  path: '$entityTypeId/families/$familyId',
+  component: () => {
+    const { entityTypeId, familyId } = familyRoute.useParams();
+    return <FamilyPage entityTypeId={entityTypeId} familyId={familyId} />;
+  }
+});
+
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
     loginRoute,
     protectedRoute.addChildren([
       homeRoute,
-      attributesRoute,
-      entityTypesRoute,
-      categoryTreesRoute,
-      relationTypesRoute
+      catalogRoute,
+      attributesRoute.addChildren([allAttributesRoute, groupAttributesRoute]),
+      entityTypesRoute.addChildren([
+        entityTypesIndexRoute,
+        newEntityTypeRoute,
+        entityTypeRoute,
+        familyRoute
+      ]),
+      categoryTreesRoute.addChildren([categoryTreesIndexRoute, categoryTreeRoute, categoryRoute]),
+      relationTypesRoute,
+      channelsRoute,
+      settingsRoute.addChildren([settingsIndexRoute, localesRoute])
     ])
   ])
 });

@@ -21,6 +21,16 @@ export const exportedEntitySchema = z.object({
 });
 
 const workspaceParam = z.object({ workspace: z.string() });
+const codeSchema = z
+  .string()
+  .max(64)
+  .regex(
+    /^[a-z][a-z0-9_]*$/,
+    'Use lower case letters, digits and underscores, starting with a letter'
+  );
+const label = z.string().min(1).max(200);
+const syndicationLevel = z.number().int().nonnegative().nullable();
+const ok = z.object({ ok: z.boolean() });
 const channelParams = workspaceParam.extend({ channel: z.string() });
 
 /** Anyone signed in can read; changes require an administrator. */
@@ -30,10 +40,40 @@ export const channelsContract = {
       .route({ method: 'GET', path: '/workspaces/{workspace}/channels' })
       .input(workspaceParam)
       .output(z.array(channelSchema)),
-    update: oc
-      .route({ method: 'PATCH', path: '/workspaces/{workspace}/channels/{channel}' })
-      .input(channelParams.extend({ syndication_level: z.number().int().nonnegative().nullable() }))
+    create: oc
+      .route({ method: 'POST', path: '/workspaces/{workspace}/channels', successStatus: 201 })
+      .input(
+        workspaceParam.extend({
+          code: codeSchema,
+          label,
+          locale_codes: z.array(z.string().min(1)).default([]),
+          syndication_level: syndicationLevel.default(null)
+        })
+      )
       .output(channelSchema),
+    update: oc
+      .route({
+        method: 'PATCH',
+        path: '/workspaces/{workspace}/channels/{channel}',
+        description: 'The code is fixed. Fields left out are kept'
+      })
+      .input(
+        channelParams.extend({
+          label: label.optional(),
+          locale_codes: z.array(z.string().min(1)).optional(),
+          syndication_level: syndicationLevel.optional()
+        })
+      )
+      .output(channelSchema),
+    delete: oc
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/channels/{channel}',
+        description:
+          'Only a channel that no category tree, requirement or value uses can be deleted'
+      })
+      .input(channelParams)
+      .output(ok),
     export: oc
       .route({
         method: 'GET',

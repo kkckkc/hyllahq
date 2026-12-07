@@ -20,3 +20,30 @@ export const toggleRequirement = (list: RequirementKey[], requirement: Requireme
   hasRequirement(list, requirement)
     ? list.filter(existing => !sameRequirement(existing, requirement))
     : [...list, requirement];
+
+/**
+ * Attributes under their groups, in the order of the groups. An attribute in several groups is
+ * listed once, under the first of them that is given; one in none comes last without a group.
+ * Empty groups are left out.
+ */
+export const groupAttributes = <
+  A extends { id: string; group_ids: string[]; sort_order: number },
+  G extends { id: string }
+>(
+  attributes: readonly A[],
+  groups: readonly G[]
+): { group: G | null; attributes: A[] }[] => {
+  const ordered = [...attributes].sort((a, b) => a.sort_order - b.sort_order);
+  const placed = new Set<string>();
+  const result: { group: G | null; attributes: A[] }[] = [];
+  for (const group of groups) {
+    const members = ordered.filter(
+      attribute => !placed.has(attribute.id) && attribute.group_ids.includes(group.id)
+    );
+    for (const attribute of members) placed.add(attribute.id);
+    if (members.length > 0) result.push({ group, attributes: members });
+  }
+  const rest = ordered.filter(attribute => !placed.has(attribute.id));
+  if (rest.length > 0) result.push({ group: null, attributes: rest });
+  return result;
+};

@@ -1,21 +1,29 @@
 @layer components {
   .backdrop {
     composes: backdrop from "./shared.module.css";
+    background-color: rgb(0 0 0 / 0.62);
+    backdrop-filter: blur(2px);
   }
 
   .viewport {
     composes: viewport from "./shared.module.css";
+    align-content: start;
+    padding: 7vh calc(var(--spacing) * 6) calc(var(--spacing) * 6);
   }
 
+  /* The title is the header band, the description the body and the actions the footer bar */
   .dialog {
     composes: surface from "./shared.module.css";
     display: flex;
     flex-direction: column;
-    gap: calc(var(--spacing) * 3);
     width: min(var(--alert-dialog-width), 100%);
-    padding: var(--alert-dialog-padding);
-    border-radius: calc(var(--radius) * 1.6);
-    box-shadow: 0 16px 48px rgb(0 0 0 / 0.24);
+    padding: 0;
+    overflow: hidden;
+    border-radius: calc(var(--radius) * 2);
+    background-color: var(--color-surface);
+    box-shadow:
+      0 24px 60px -10px rgb(0 0 0 / 0.45),
+      0 8px 24px -8px rgb(0 0 0 / 0.35);
     font-size: var(--alert-dialog-font-size);
     text-align: var(--alert-dialog-text);
 
@@ -30,37 +38,50 @@
     }
 
     &[data-size="sm"] {
-      --alert-dialog-width: 20rem;
-      --alert-dialog-padding: calc(var(--spacing) * 4);
+      --alert-dialog-width: 22rem;
       --alert-dialog-font-size: calc(var(--font-size) - 0.0625rem);
     }
 
     &[data-size="md"] {
-      --alert-dialog-width: 26rem;
-      --alert-dialog-padding: calc(var(--spacing) * 6);
+      --alert-dialog-width: 30rem;
       --alert-dialog-font-size: var(--font-size);
     }
 
     &[data-size="lg"] {
-      --alert-dialog-width: 34rem;
-      --alert-dialog-padding: calc(var(--spacing) * 8);
+      --alert-dialog-width: 40rem;
       --alert-dialog-font-size: calc(var(--font-size) + 0.125rem);
+    }
+
+    &:focus {
+      outline: none;
+    }
+
+    &:is([data-starting-style], [data-ending-style]) {
+      transform: translateY(6px) scale(0.985);
     }
   }
 
   .title {
     composes: title from "./shared.module.css";
+    padding: calc(var(--spacing) * 4) calc(var(--spacing) * 5);
+    border-bottom: var(--border-width) solid var(--color-border-subtle);
     font-size: 1.2em;
-    line-height: 1.3;
+    line-height: 1.25;
   }
 
   .description {
     composes: description from "./shared.module.css";
+    padding: calc(var(--spacing) * 4) calc(var(--spacing) * 5);
     line-height: 1.5;
   }
 
   .actions {
     composes: actions from "./shared.module.css";
+    align-items: center;
     justify-content: var(--alert-dialog-actions);
+    margin: 0;
+    padding: calc(var(--spacing) * 3) calc(var(--spacing) * 5);
+    border-top: var(--border-width) solid var(--color-border);
+    background-color: var(--color-background);
   }
 }

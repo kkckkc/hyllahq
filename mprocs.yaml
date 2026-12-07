@@ -10,14 +10,14 @@ procs:
     cwd: packages/server
     shell: |
       PORT=3100 pnpm dev
-    stop: SIGTERM
+    stop: SIGKILL
     log:
       file: server.log
   "Job server":
     cwd: packages/job-server
     shell: |
       pnpm dev
-    stop: SIGTERM
+    stop: SIGKILL
     log:
       file: job-server.log
   "Postgres :5433":
