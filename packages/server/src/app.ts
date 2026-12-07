@@ -1,11 +1,13 @@
 import { H3, HTTPError } from 'h3';
 import type { AuthProvider } from './auth/authProvider';
+import type { PasswordHasher } from './auth/passwordHasher';
 import type { TokenService } from './auth/tokenService';
 import type { ServerConfig } from './config';
 import type { DatabaseAdapter } from './db/database';
 import { createAttributesHandler } from './domain/attributes/attributesOrpc';
 import { createEntitiesHandler } from './domain/entities/entitiesOrpc';
 import { createProtectedAuthHandler, createPublicHandler } from './domain/auth/authOrpc';
+import { createUsersHandler } from './domain/auth/usersOrpc';
 import { createChannelsHandler } from './domain/channels/channelsOrpc';
 import { createVariantsHandler } from './domain/variants/variantsOrpc';
 import { createCategoriesHandler } from './domain/categories/categoriesOrpc';
@@ -26,6 +28,7 @@ export type AppDependencies = {
   db: DatabaseAdapter;
   config: ServerConfig;
   authProvider: AuthProvider;
+  passwordHasher: PasswordHasher;
   tokenService: TokenService;
 };
 
@@ -42,7 +45,8 @@ export const createApp = (deps: AppDependencies) => {
   app.use(securityHeaders);
   app.use(createPublicHandler(deps));
   app.use(createAuthMiddleware(deps.db.auth, deps.tokenService));
-  app.use(createProtectedAuthHandler());
+  app.use(createProtectedAuthHandler(deps));
+  app.use(createUsersHandler(deps));
   app.use(createJobsHandler(deps.db));
   app.use(createWorkspaceHandler(deps.db));
   app.use(createAttributesHandler(deps.db));

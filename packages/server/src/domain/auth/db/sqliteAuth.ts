@@ -5,7 +5,8 @@ import type {
   SecurityEventDb,
   ThrottleDb,
   UserDbCreate,
-  UserDbResult
+  UserDbResult,
+  UserDbUpdate
 } from './authDatabase';
 
 const toDate = (value: unknown) => (value == null ? null : new Date(value as string));
@@ -81,6 +82,24 @@ export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDataba
     this.run('UPDATE app_user SET last_login_at = ? WHERE id = ?', [at.toISOString(), id]);
   }
 
+  async listUsers() {
+    return this.all('SELECT * FROM app_user ORDER BY created_at, id', [], mapUser);
+  }
+
+  async updateUser(id: string, changes: UserDbUpdate, at: Date) {
+    const columns = Object.entries(changes).filter(([, value]) => value !== undefined);
+    const assignments = columns.map(([column]) => `${column} = ?`);
+    const values = columns.map(([, value]) =>
+      typeof value === 'boolean' ? (value ? 1 : 0) : value
+    );
+    this.run(`UPDATE app_user SET ${[...assignments, 'updated_at = ?'].join(', ')} WHERE id = ?`, [
+      ...values,
+      at.toISOString(),
+      id
+    ]);
+    return this.getUser(id);
+  }
+
   async createRefreshSession(session: RefreshSessionDb) {
     this.run(
       `INSERT INTO auth_refresh_session (id, family_id, user_id, token_hash, issued_at,
@@ -121,6 +140,13 @@ export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDataba
     this.run(
       'UPDATE auth_refresh_session SET revoked_at = ? WHERE family_id = ? AND revoked_at IS NULL',
       [at.toISOString(), familyId]
+    );
+  }
+
+  async revokeUserRefreshSessions(userId: string, at: Date) {
+    this.run(
+      'UPDATE auth_refresh_session SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL',
+      [at.toISOString(), userId]
     );
   }
 

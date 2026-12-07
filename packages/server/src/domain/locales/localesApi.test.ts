@@ -57,6 +57,7 @@ beforeEach(async () => {
     updated_at: new Date()
   });
   app = createApp({
+    passwordHasher: argon2PasswordHasher,
     db,
     config,
     authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),

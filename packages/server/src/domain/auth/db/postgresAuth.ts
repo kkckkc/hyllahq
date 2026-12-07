@@ -5,7 +5,8 @@ import type {
   SecurityEventDb,
   ThrottleDb,
   UserDbCreate,
-  UserDbResult
+  UserDbResult,
+  UserDbUpdate
 } from './authDatabase';
 
 export class PostgresAuthDatabase extends PostgresDatabaseBase implements AuthDatabase {
@@ -50,6 +51,24 @@ export class PostgresAuthDatabase extends PostgresDatabaseBase implements AuthDa
     `.catch(normalizePostgresError);
   }
 
+  async listUsers() {
+    const rows = await this.sql<UserDbResult[]>`
+      SELECT * FROM app_user ORDER BY created_at, id
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
+  async updateUser(id: string, changes: UserDbUpdate, at: Date) {
+    const defined = Object.fromEntries(
+      Object.entries(changes).filter(([, value]) => value !== undefined)
+    );
+    const rows = await this.sql<UserDbResult[]>`
+      UPDATE app_user SET ${this.sql({ ...defined, updated_at: at })}
+      WHERE id = ${id} RETURNING *
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
   async createRefreshSession(session: RefreshSessionDb) {
     await this.sql`
       INSERT INTO auth_refresh_session ${this.sql(session)}
@@ -75,6 +94,13 @@ export class PostgresAuthDatabase extends PostgresDatabaseBase implements AuthDa
     await this.sql`
       UPDATE auth_refresh_session SET revoked_at = ${at}
       WHERE family_id = ${familyId} AND revoked_at IS NULL
+    `.catch(normalizePostgresError);
+  }
+
+  async revokeUserRefreshSessions(userId: string, at: Date) {
+    await this.sql`
+      UPDATE auth_refresh_session SET revoked_at = ${at}
+      WHERE user_id = ${userId} AND revoked_at IS NULL
     `.catch(normalizePostgresError);
   }
 

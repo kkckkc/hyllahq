@@ -13,6 +13,10 @@ export type UserDbCreate = {
 
 export type UserDbResult = UserDbCreate & { last_login_at: Date | null };
 
+export type UserDbUpdate = Partial<
+  Pick<UserDbCreate, 'email' | 'display_name' | 'is_active' | 'is_admin' | 'password_hash'>
+>;
+
 export type RefreshSessionDb = {
   id: string;
   family_id: string;
@@ -38,7 +42,11 @@ export type SecurityEventType =
   | 'login_succeeded'
   | 'login_failed'
   | 'login_locked'
-  | 'refresh_token_reused';
+  | 'refresh_token_reused'
+  | 'user_created'
+  | 'user_updated'
+  | 'user_deactivated'
+  | 'password_changed';
 
 export type SecurityEventDb = {
   id: string;
@@ -58,12 +66,18 @@ export type AuthDatabase = {
   /** Case-insensitive. */
   getUserByEmail(email: string): Promise<UserDbResult | null>;
   updateUserLastLogin(id: string, at: Date): Promise<void>;
+  /** Oldest first. */
+  listUsers(): Promise<UserDbResult[]>;
+  /** Applies the given fields. Returns null if the user does not exist. */
+  updateUser(id: string, changes: UserDbUpdate, at: Date): Promise<UserDbResult | null>;
 
   createRefreshSession(session: RefreshSessionDb): Promise<void>;
   getRefreshSessionByTokenHash(tokenHash: string): Promise<RefreshSessionDb | null>;
   /** Marks a session used. Returns false if it was already used or revoked. */
   consumeRefreshSession(id: string, at: Date, replacedBy: string): Promise<boolean>;
   revokeRefreshSessionFamily(familyId: string, at: Date): Promise<void>;
+  /** Ends every login of the user. */
+  revokeUserRefreshSessions(userId: string, at: Date): Promise<void>;
 
   /**
    * Returns the counter for a key, creating an empty one if missing. Within a transaction it

@@ -3,6 +3,8 @@ import { ThemeSubmenu } from '@hyllahq/components/theme/ThemeSubmenu';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { currentUserQuery } from '../auth/session';
+import { useState } from 'react';
+import { PasswordDialog } from '../users/PasswordDialog';
 import { api } from '../lib/apiClient';
 import styles from './UserSection.module.css';
 
@@ -19,6 +21,7 @@ export const UserSection = () => {
   const { data: user } = useQuery(currentUserQuery);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const [changingPassword, setChangingPassword] = useState(false);
 
   const signOut = async () => {
     await api.auth.logout();
@@ -41,9 +44,15 @@ export const UserSection = () => {
         <MenuContent side="top">
           <ThemeSubmenu />
           <MenuSeparator />
+          {user.can_change_password && (
+            <MenuItem onClick={() => setChangingPassword(true)}>Change password</MenuItem>
+          )}
           <MenuItem onClick={signOut}>Sign out</MenuItem>
         </MenuContent>
       </Menu>
+      {changingPassword && (
+        <PasswordDialog name={user.display_name} onClose={() => setChangingPassword(false)} />
+      )}
     </div>
   );
 };

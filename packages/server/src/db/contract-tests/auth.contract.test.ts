@@ -79,6 +79,38 @@ for (const { driver, create, skip } of databases) {
       expect((await db.auth.getUser(id))?.last_login_at).toEqual(now);
     });
 
+    it('lists and updates users', async () => {
+      const first = await db.auth.createUser(user({ username: 'a', email: null }));
+      await db.auth.createUser(user({ username: 'b', email: null }));
+      const later = new Date(now.getTime() + 1000);
+
+      const updated = await db.auth.updateUser(
+        first.id,
+        { display_name: 'Ay', is_admin: true, is_active: false, email: undefined },
+        later
+      );
+
+      expect(updated).toMatchObject({ display_name: 'Ay', is_admin: true, is_active: false });
+      expect(updated?.updated_at).toEqual(later);
+      expect((await db.auth.listUsers()).map(u => u.username).sort()).toEqual(['a', 'b']);
+      expect(await db.auth.updateUser(randomUUID(), { is_admin: true }, later)).toBeNull();
+    });
+
+    it('revokes all sessions of a user, and only that user', async () => {
+      const a = await db.auth.createUser(user({ username: 'a', email: null }));
+      const b = await db.auth.createUser(user({ username: 'b', email: null }));
+      const first = session(a.id, { family_id: 'one' });
+      const second = session(a.id, { family_id: 'two' });
+      const other = session(b.id, { family_id: 'three' });
+      for (const s of [first, second, other]) await db.auth.createRefreshSession(s);
+
+      await db.auth.revokeUserRefreshSessions(a.id, now);
+
+      expect(await db.auth.consumeRefreshSession(first.id, now, 'n')).toBe(false);
+      expect(await db.auth.consumeRefreshSession(second.id, now, 'n')).toBe(false);
+      expect(await db.auth.consumeRefreshSession(other.id, now, 'n')).toBe(true);
+    });
+
     it('consumes a refresh session only once', async () => {
       const { id } = await db.auth.createUser(user());
       const input = session(id);
