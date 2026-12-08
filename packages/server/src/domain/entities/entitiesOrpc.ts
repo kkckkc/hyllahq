@@ -9,6 +9,7 @@ import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
+import { requireSchemaEdit, requireDataEdit } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { EntityDb, EntityTypeDb, FamilyDb, GroupLinkDb } from './db/entitiesDatabase';
@@ -27,13 +28,6 @@ import { createEntityTypeWithDefaultFamily } from './entityTypeService';
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement({ ...entityTypesContract, ...entitiesContract }).$context<Context>();
-
-const requireAdmin = base.middleware(({ context, next }) => {
-  if (!context.event.context.user.is_admin) {
-    throw new ORPCError('FORBIDDEN', { message: 'Administrator access required' });
-  }
-  return next();
-});
 
 const groupIdsByOwner = (links: GroupLinkDb[]) => {
   const map = new Map<string, string[]>();
@@ -205,7 +199,7 @@ const router = base.router({
       )
     ),
 
-    create: entityTypes.create.use(requireAdmin).handler(async ({ input, context }) => {
+    create: entityTypes.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       // Namespaced codes tell where a type comes from, so only plugins may use them
       if (input.code.includes('.')) {
@@ -236,7 +230,7 @@ const router = base.router({
       return toEntityType(entityType, [...new Set(input.base_group_ids)], family.id, warnings);
     }),
 
-    update: entityTypes.update.use(requireAdmin).handler(async ({ input, context }) => {
+    update: entityTypes.update.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const current = found(
         await context.db.entities.getEntityType(input.workspace, input.id),
         'Entity type not found'
@@ -292,7 +286,7 @@ const router = base.router({
       return list.map(family => toFamily(family, groupIds.get(family.id) ?? []));
     }),
 
-    create: families.create.use(requireAdmin).handler(async ({ input, context }) => {
+    create: families.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const entityType = found(
         await context.db.entities.getEntityType(input.workspace, input.entity_type_id),
         'Entity type not found'
@@ -333,7 +327,7 @@ const router = base.router({
       return toFamily(family, [...new Set(input.group_ids)], warnings);
     }),
 
-    update: families.update.use(requireAdmin).handler(async ({ input, context }) => {
+    update: families.update.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const current = found(
         await context.db.entities.getFamily(input.workspace, input.id),
         'Family not found'
@@ -363,7 +357,7 @@ const router = base.router({
       return toFamily(updated, groupIdsByOwner(groups).get(current.id) ?? [], warnings);
     }),
 
-    delete: families.delete.use(requireAdmin).handler(async ({ input, context }) => {
+    delete: families.delete.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const current = found(
         await context.db.entities.getFamily(input.workspace, input.id),
         'Family not found'
@@ -403,7 +397,7 @@ const router = base.router({
       )
     ),
 
-    create: entities.create.use(requireAdmin).handler(async ({ input, context }) => {
+    create: entities.create.use(requireDataEdit).handler(async ({ input, context }) => {
       const { db } = context;
       found(
         await db.entities.getEntityType(input.workspace, input.entity_type_id),
@@ -502,7 +496,7 @@ const router = base.router({
       return toEntity(created);
     }),
 
-    update: entities.update.use(requireAdmin).handler(async ({ input, context }) => {
+    update: entities.update.use(requireDataEdit).handler(async ({ input, context }) => {
       const current = found(
         await context.db.entities.getEntity(input.workspace, input.id),
         'Entity not found'
@@ -544,7 +538,7 @@ const router = base.router({
     }),
 
     move: entities.move
-      .use(requireAdmin)
+      .use(requireDataEdit)
       .handler(async ({ input, context }) =>
         toEntity(
           await orVariantError(moveVariant(context.db, input.workspace, input.id, input.parent_id))

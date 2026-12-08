@@ -63,6 +63,16 @@ and set their passwords. Everyone can change their own password from the user me
 user or changing a password ends all of that user's sessions. Users cannot deactivate or demote
 themselves. With any other provider these pages and endpoints are unavailable.
 
+### Workspace access
+
+Users are global; what they can do is decided per workspace. Under Settings > Members, workspace
+administrators search for existing users, add them to the workspace and give each one or more
+roles (`workspace_admin`, `editor`, `viewer`, defined in `packages/api-types/src/permissions.ts`).
+Roles add up and map to capabilities (`workspace.view`, `data.edit`, `schema.edit`,
+`members.manage`); endpoints check capabilities, never role names. A user without a role in a
+workspace cannot see it. Platform administrators (`is_admin`) have every capability everywhere and
+are the only ones who create users and see the job server.
+
 ### Login protection
 
 | Failed logins counted by | Limit | Effect |

@@ -6,7 +6,7 @@ import {
   attributesQuery,
   errorMessage
 } from '../attributes/attributeQueries';
-import { currentUserQuery } from '../auth/session';
+import { useCan } from '../auth/workspaceAccess';
 import { PageHeader } from '../routes/PageHeader';
 import { channelsQuery, entityTypesQuery, familiesQuery } from './entityTypeQueries';
 import styles from './EntityTypesPage.module.css';
@@ -21,7 +21,7 @@ export const FamilyPage = ({
   familyId: string;
 }) => {
   const navigate = useNavigate();
-  const { data: user } = useQuery(currentUserQuery);
+  const canEdit = useCan('schema.edit');
   const entityTypes = useQuery(entityTypesQuery);
   const families = useQuery(familiesQuery(entityTypeId));
   const groups = useQuery(attributeGroupsQuery);
@@ -60,7 +60,7 @@ export const FamilyPage = ({
         groups={groups.data ?? []}
         attributes={attributes.data ?? []}
         channels={channels.data ?? []}
-        canEdit={user?.is_admin === true}
+        canEdit={canEdit}
         onError={setError}
         onDeleted={() => navigate({ to: '/entity-types/$entityTypeId', params: { entityTypeId } })}
       />

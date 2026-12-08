@@ -2,6 +2,7 @@ import { requirementsContract } from '@hyllahq/api-types/requirementsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
+import { requireSchemaEdit } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { checkScopeUse, toScope, type ScopeUser } from '../attributes/scopeRules';
@@ -16,13 +17,6 @@ import type { RequirementKey } from './db/requirementsDatabase';
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(requirementsContract).$context<Context>();
-
-const requireAdmin = base.middleware(({ context, next }) => {
-  if (!context.event.context.user.is_admin) {
-    throw new ORPCError('FORBIDDEN', { message: 'Administrator access required' });
-  }
-  return next();
-});
 
 const groupsOf = (links: { owner_id: string; group_id: string }[], ownerId: string) =>
   links.filter(l => l.owner_id === ownerId).map(l => l.group_id);
@@ -92,7 +86,7 @@ const router = base.router({
     }),
 
     setForEntityType: base.requirements.setForEntityType
-      .use(requireAdmin)
+      .use(requireSchemaEdit)
       .handler(async ({ input, context }) => {
         await requireWorkspace(context.db, input.workspace);
         const type = found(
@@ -133,7 +127,7 @@ const router = base.router({
     }),
 
     setForFamily: base.requirements.setForFamily
-      .use(requireAdmin)
+      .use(requireSchemaEdit)
       .handler(async ({ input, context }) => {
         await requireWorkspace(context.db, input.workspace);
         const family = found(

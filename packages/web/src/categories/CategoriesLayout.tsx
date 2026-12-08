@@ -5,7 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/compo
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
-import { currentUserQuery } from '../auth/session';
+import { useCan } from '../auth/workspaceAccess';
 import { channelsQuery } from '../entities/entityTypeQueries';
 import { SecondaryLayout, secondaryLinkClass } from '../routes/SecondaryLayout';
 import { CategoryTreeDialog } from './CategoryDialog';
@@ -90,11 +90,10 @@ const CategoryTree = ({
 export const CategoriesLayout = () => {
   const navigate = useNavigate();
   const { treeCode, categoryId } = useParams({ strict: false });
-  const { data: user } = useQuery(currentUserQuery);
   const trees = useQuery(categoryTreesQuery);
   const channels = useQuery(channelsQuery);
   const [creating, setCreating] = useState(false);
-  const canEdit = user?.is_admin === true;
+  const canEdit = useCan('schema.edit');
 
   const treeList = trees.data ?? [];
   const current = pickTree(treeList, treeCode);

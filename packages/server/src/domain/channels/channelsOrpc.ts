@@ -3,6 +3,7 @@ import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
+import { requireSchemaEdit } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { ChannelDb } from '../locales/db/localesDatabase';
@@ -12,13 +13,6 @@ import { orVariantError } from '../variants/variantTree';
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(channelsContract).$context<Context>();
-
-const requireAdmin = base.middleware(({ context, next }) => {
-  if (!context.event.context.user.is_admin) {
-    throw new ORPCError('FORBIDDEN', { message: 'Administrator access required' });
-  }
-  return next();
-});
 
 const toChannel = ({ workspace_id, created_at: _created, ...channel }: ChannelDb): Channel => ({
   ...channel,
@@ -46,7 +40,7 @@ const router = base.router({
       return (await context.db.locales.listChannels(input.workspace)).map(toChannel);
     }),
 
-    create: channels.create.use(requireAdmin).handler(async ({ input, context }) => {
+    create: channels.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const channel: ChannelDb = {
         workspace_id: input.workspace,
@@ -63,7 +57,7 @@ const router = base.router({
       return toChannel(channel);
     }),
 
-    update: channels.update.use(requireAdmin).handler(async ({ input, context }) => {
+    update: channels.update.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const existing = found(
         await context.db.locales.getChannel(input.workspace, input.channel),
         'Channel not found'
@@ -87,7 +81,7 @@ const router = base.router({
       return toChannel(updated);
     }),
 
-    delete: channels.delete.use(requireAdmin).handler(async ({ input, context }) => {
+    delete: channels.delete.use(requireSchemaEdit).handler(async ({ input, context }) => {
       found(
         await context.db.locales.getChannel(input.workspace, input.channel),
         'Channel not found'

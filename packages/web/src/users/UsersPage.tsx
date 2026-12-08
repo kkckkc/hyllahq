@@ -78,7 +78,7 @@ export const UsersPage = () => {
                     {user.display_name} <span className={styles.muted}>{user.username}</span>
                   </TableCell>
                   <TableCell>{user.email ?? <span className={styles.muted}>None</span>}</TableCell>
-                  <TableCell>{user.is_admin ? 'Administrator' : 'User'}</TableCell>
+                  <TableCell>{user.is_admin ? 'Platform admin' : 'User'}</TableCell>
                   <TableCell>{user.is_active ? 'Active' : 'Deactivated'}</TableCell>
                   <TableCell>
                     <span className={styles.actions}>

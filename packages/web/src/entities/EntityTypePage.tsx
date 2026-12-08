@@ -3,7 +3,7 @@ import { Button } from '@hyllahq/components/Button';
 import { Navigate, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { attributeGroupsQuery, errorMessage } from '../attributes/attributeQueries';
-import { currentUserQuery } from '../auth/session';
+import { useCan } from '../auth/workspaceAccess';
 import { PageHeader } from '../routes/PageHeader';
 import { EntityTypeForm } from './EntityTypeForm';
 import { FamilyDialog } from './FamilyDialog';
@@ -52,11 +52,10 @@ export const NewEntityTypePage = () => {
 export const EntityTypePage = ({ entityTypeId }: { entityTypeId: string }) => {
   const navigate = useNavigate();
   const [addingFamily, setAddingFamily] = useState(false);
-  const { data: user } = useQuery(currentUserQuery);
   const entityTypes = useQuery(entityTypesQuery);
   const groups = useQuery(attributeGroupsQuery);
   const entityType = entityTypes.data?.find(type => type.id === entityTypeId);
-  const canEdit = user?.is_admin === true;
+  const canEdit = useCan('schema.edit');
   const failure = entityTypes.error ?? groups.error;
 
   if (!entityType) {

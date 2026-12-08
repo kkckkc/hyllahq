@@ -113,7 +113,7 @@ export const UserDialog = ({
               </Field>
             )}
             <Checkbox checked={isAdmin} disabled={isSelf} onCheckedChange={setIsAdmin}>
-              Administrator
+              Platform administrator (full access to every workspace and to users)
             </Checkbox>
             {error !== null && (
               <p className={dialogStyles.error} role="alert">

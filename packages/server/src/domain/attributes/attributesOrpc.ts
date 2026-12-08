@@ -10,6 +10,7 @@ import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
+import { requireSchemaEdit } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { AttributeDb, AttributeGroupDb, AttributeMembershipDb } from './db/attributesDatabase';
@@ -26,13 +27,6 @@ import { attributeUsers, groupUsers } from './scopeUsage';
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(attributesContract).$context<Context>();
-
-const requireAdmin = base.middleware(({ context, next }) => {
-  if (!context.event.context.user.is_admin) {
-    throw new ORPCError('FORBIDDEN', { message: 'Administrator access required' });
-  }
-  return next();
-});
 
 const toAttribute = (
   { workspace_id, scope_kind, scope_id, ...attribute }: AttributeDb,
@@ -222,7 +216,7 @@ const router = base.router({
       )
     ),
 
-    create: attributes.create.use(requireAdmin).handler(async ({ input, context }) => {
+    create: attributes.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       await requireGroups(context.db, input.workspace, input.group_ids);
       await requireScope(context.db, input.workspace, input.scope);
@@ -257,7 +251,7 @@ const router = base.router({
       return toAttribute(attribute, [...new Set(input.group_ids)]);
     }),
 
-    update: attributes.update.use(requireAdmin).handler(async ({ input, context }) => {
+    update: attributes.update.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const current = found(
         await context.db.attributes.getAttribute(input.workspace, input.id),
         'Attribute not found'
@@ -311,7 +305,7 @@ const router = base.router({
       return toAttribute(updated, groupIds);
     }),
 
-    promote: attributes.promote.use(requireAdmin).handler(async ({ input, context }) => {
+    promote: attributes.promote.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const current = found(
         await context.db.attributes.getAttribute(input.workspace, input.id),
         'Attribute not found'
@@ -327,7 +321,7 @@ const router = base.router({
       return await changeAttributeScope(context.db, input.workspace, current, input.to);
     }),
 
-    demote: attributes.demote.use(requireAdmin).handler(async ({ input, context }) => {
+    demote: attributes.demote.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const current = found(
         await context.db.attributes.getAttribute(input.workspace, input.id),
         'Attribute not found'
@@ -354,7 +348,7 @@ const router = base.router({
         .map(toGroup);
     }),
 
-    create: groups.create.use(requireAdmin).handler(async ({ input, context }) => {
+    create: groups.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       await requireScope(context.db, input.workspace, input.scope);
       const now = new Date();
@@ -379,7 +373,7 @@ const router = base.router({
       return toGroup(group);
     }),
 
-    update: groups.update.use(requireAdmin).handler(async ({ input, context }) => {
+    update: groups.update.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const current = found(
         await context.db.attributes.getGroup(input.workspace, input.id),
         'Group not found'
@@ -394,7 +388,7 @@ const router = base.router({
       return toGroup(updated);
     }),
 
-    promote: groups.promote.use(requireAdmin).handler(async ({ input, context }) => {
+    promote: groups.promote.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const current = found(
         await context.db.attributes.getGroup(input.workspace, input.id),
         'Group not found'
@@ -410,7 +404,7 @@ const router = base.router({
       return await changeGroupScope(context.db, input.workspace, current, input.to);
     }),
 
-    demote: groups.demote.use(requireAdmin).handler(async ({ input, context }) => {
+    demote: groups.demote.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const current = found(
         await context.db.attributes.getGroup(input.workspace, input.id),
         'Group not found'
@@ -427,7 +421,7 @@ const router = base.router({
       return await changeGroupScope(context.db, input.workspace, current, input.to);
     }),
 
-    delete: groups.delete.use(requireAdmin).handler(async ({ input, context }) => {
+    delete: groups.delete.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const deleted = await context.db.core
         .transaction(tx => tx.attributes.deleteGroup(input.workspace, input.id))
         .catch(error => {

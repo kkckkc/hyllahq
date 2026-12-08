@@ -41,7 +41,7 @@ const call = (method: string, path: string, body?: unknown, cookie = admin) =>
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
   await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
-  await db.auth.createUser({
+  const memberUser = await db.auth.createUser({
     id: randomUUID(),
     username: 'member',
     email: null,
@@ -53,6 +53,7 @@ beforeEach(async () => {
     created_at: new Date(),
     updated_at: new Date()
   });
+  await db.workspaces.setMemberRoles('default', memberUser.id, ['viewer'], new Date());
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,

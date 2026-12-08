@@ -427,8 +427,9 @@ Scope role assignments to the workspace or to a catalog within it. A workspace a
 can manage the shared schema and upstream integrations. A catalog manager can manage that
 catalog's assortment, classification and copy. A user can have different roles in different
 catalogs. A derived workspace can grant its own roles independently from the upstream workspace.
-Today signed-in users can access every workspace and admin rights are global. Workspace
-membership and catalog-scoped authorization are both required to enforce these roles.
+Users are global. Workspace roles are assigned per user (`workspace_member_role`, several per user
+allowed) and enforced for every workspace endpoint; platform administrators have all rights
+everywhere. Catalog-scoped roles are not built yet and need catalogs first.
 
 Upstream ownership is separate from the user's role. Source-tagged value candidates can already
 keep upstream data and local edits at separate addresses or as separate candidates at the same

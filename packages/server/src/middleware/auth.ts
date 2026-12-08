@@ -1,9 +1,16 @@
+import type { Capability } from '@hyllahq/api-types/permissions';
 import { defineHandler, getCookie, type H3Event, HTTPError } from 'h3';
 import type { TokenService } from '../auth/tokenService';
 import type { AuthDatabase, UserDbResult } from '../domain/auth/db/authDatabase';
 import { ACCESS_TOKEN_COOKIE } from '../utils/cookies';
 
-export type AuthenticatedEvent = H3Event & { context: { user: UserDbResult } };
+export type AuthenticatedEvent = H3Event & {
+  context: {
+    user: UserDbResult;
+    /** What the user may do in the workspace of the request path, if it has one */
+    capabilities?: ReadonlySet<Capability>;
+  };
+};
 
 const extractToken = (event: H3Event) => {
   const header = event.req.headers.get('authorization');

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
-import { currentUserQuery } from '../auth/session';
+import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { PageHeader } from '../routes/PageHeader';
@@ -24,11 +24,10 @@ export const CategoryPage = ({
 }) => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { data: user } = useQuery(currentUserQuery);
   const trees = useQuery(categoryTreesQuery);
   const categories = useQuery(categoriesQuery(treeCode));
   const [dialog, setDialog] = useState<Dialogs>(null);
-  const canEdit = user?.is_admin === true;
+  const canEdit = useCan('schema.edit');
 
   const tree = trees.data?.find(candidate => candidate.code === treeCode);
   const categoryList = categories.data ?? [];

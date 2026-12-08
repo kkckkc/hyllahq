@@ -19,7 +19,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
-import { currentUserQuery } from '../auth/session';
+import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
@@ -32,12 +32,11 @@ type Dialogs = { channel: Channel | null } | null;
 
 export const ChannelsPage = () => {
   const queryClient = useQueryClient();
-  const { data: user } = useQuery(currentUserQuery);
   const channels = useQuery(channelsQuery);
   const locales = useQuery(localesQuery);
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [deleting, setDeleting] = useState<Channel | null>(null);
-  const canEdit = user?.is_admin === true;
+  const canEdit = useCan('schema.edit');
 
   const remove = useMutation({
     mutationFn: (code: string) => api.channels.delete({ workspace: WORKSPACE, channel: code }),
