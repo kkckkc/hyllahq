@@ -28,6 +28,8 @@ export const seedDemoLocales = async (db: DatabaseAdapter, workspaceId = 'defaul
     for (const channel of demoChannels) {
       await tx.locales.createChannel({
         ...channel,
+        catalog_code: null,
+        category_trees: [],
         workspace_id: workspaceId,
         created_at: now
       });

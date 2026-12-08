@@ -355,6 +355,8 @@ describe('channel export', () => {
       code: 'web',
       label: 'Web',
       locale_codes: ['en'],
+      catalog_code: null,
+      category_trees: [],
       syndication_level: null,
       created_at: new Date()
     });

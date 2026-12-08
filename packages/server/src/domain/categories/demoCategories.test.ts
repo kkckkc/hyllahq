@@ -25,9 +25,12 @@ describe('seedDemoCategories', () => {
     expect(seeded.trees).toBe(2);
 
     const trees = await db.categories.listTrees('default');
-    expect(trees.map(tree => `${tree.code}:${tree.kind}:${tree.channel_code}`)).toEqual([
-      'web:channel:web',
+    expect(trees.map(tree => `${tree.code}:${tree.kind}:${tree.catalog_code}`)).toEqual([
+      'web:channel:null',
       'master:master:null'
+    ]);
+    expect((await db.locales.getChannel('default', 'web'))?.category_trees).toEqual([
+      { tree_code: 'web', role: 'navigation' }
     ]);
 
     const product = await db.entities.getEntityTypeByCode('default', 'product');

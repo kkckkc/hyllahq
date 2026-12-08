@@ -8,6 +8,7 @@ import { createAttributesHandler } from './domain/attributes/attributesOrpc';
 import { createEntitiesHandler } from './domain/entities/entitiesOrpc';
 import { createProtectedAuthHandler, createPublicHandler } from './domain/auth/authOrpc';
 import { createUsersHandler } from './domain/auth/usersOrpc';
+import { createCatalogsHandler } from './domain/catalogs/catalogsOrpc';
 import { createChannelsHandler } from './domain/channels/channelsOrpc';
 import { createVariantsHandler } from './domain/variants/variantsOrpc';
 import { createCategoriesHandler } from './domain/categories/categoriesOrpc';
@@ -63,6 +64,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createVariantsHandler(deps.db));
   app.use(createChannelsHandler(deps.db));
   app.use(createLocalesHandler(deps.db));
+  app.use(createCatalogsHandler(deps.db));
 
   return app;
 };

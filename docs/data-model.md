@@ -16,8 +16,10 @@ workspace
  ├── attribute_group ──< attribute_group_member >── attribute      #2 (membership: #3)
  ├── entity_type ──< family ──< family_group >── attribute_group   #3
  │                     └──< variant_definition                    #4
+ ├── catalog (optional scope for channels and category trees)
  ├── channel, locale (with fallback chains)                        #5
  ├── category_tree ──< category (parent_id)                        #6
+ │     └── channel >──< category_tree (role: navigation, classification)
  └── relation_type  (ends, attributes, rules)                      #7
 
 Data
@@ -343,9 +345,10 @@ The API lists, adds and removes them per entity, and looks an entity up by `syst
 
 ## Category trees (#6)
 
-A workspace has any number of independent trees: at most one `master` taxonomy, plus `channel` trees
-for a channel or a retailer (Google, GS1 GPC, Amazon). A tree optionally names a channel, so a
-retailer taxonomy does not need one.
+A workspace has any number of independent trees: at most one `master` taxonomy, plus `channel`
+trees for a channel or a retailer (Google, GS1 GPC, Amazon). A tree does not belong to a channel.
+Channels choose the trees they use (see [Channels and category trees](#channels-and-category-trees)),
+so one tree can serve several channels.
 
 - A `category` has a code unique within its tree, a label, a sort order and an optional parent. The
   parent is in the same tree, enforced by a composite foreign key on `(workspace_id, tree_code,
@@ -357,10 +360,29 @@ retailer taxonomy does not need one.
   category with placed entities cannot be deleted either.
 - Mapping tables between trees are not built yet.
 
+### Channels and category trees
+
+A channel uses any number of trees, and a tree can serve any number of channels. Each link has a
+role, set from the channel:
+
+- `navigation`: how the channel lets people browse its products.
+- `classification`: the taxonomy the channel exports, such as a retailer's.
+
+`channel_category_tree` is keyed by `(workspace_id, channel_code, tree_code, role)`, so a link
+appears once, a tree can hold both roles in a channel, and a channel can have several trees in a
+role. More roles can be added later. Deleting a channel removes its links. A tree that a channel
+uses cannot be deleted.
+
+Trees and channels each belong to a [catalog](#catalogs) or to the whole workspace
+(`catalog_code` is null). A channel can use the trees of its own catalog and the workspace-level
+trees, and a channel outside any catalog can only use workspace-level trees. The API enforces
+this when links are set, when a channel moves to another catalog and when a tree moves. The
+master taxonomy always belongs to the workspace.
+
 ## Channels, locales, classification, assets
 
-- **Channels** have locales, currencies, a category tree, completeness requirements, output
-  transforms, and the variant level they syndicate.
+- **Channels** have locales, currencies, category trees (each with a role), completeness
+  requirements, output transforms, and the variant level they syndicate.
 - **Locales** have fallback chains.
 - **Classification** links an entity to nodes in several trees. Retailer taxonomies (Google, GS1
   GPC, Amazon) are further trees with mapping tables, which are not built yet.
@@ -370,8 +392,9 @@ retailer taxonomy does not need one.
 
 ## Catalogs and derived workspaces
 
-This section describes planned extensions. A **catalog** groups an assortment and its merchandising
-within one workspace. A **derived workspace** receives a selected publication from another
+A **catalog** groups an assortment and its merchandising within one workspace. Catalogs, and the
+channels and category trees that belong to them, are built. The assortment, catalog-scoped content
+and catalog roles are planned, as are derived workspaces. A **derived workspace** receives a selected publication from another
 workspace and manages its own data and publishing. Either can be used on its own. A derived
 workspace can also have catalogs of its own.
 
@@ -392,9 +415,10 @@ or operate directly in the workspace.
   share the Sweden assortment, while a Nordic wholesale catalog can serve channels across
   several countries. The current export selects by variant depth and resolves the values. A
   catalog-aware export applies assortment membership before selecting the rows to syndicate.
-- **Classification.** Associate category trees with a catalog so its channels can reuse them.
-  Existing `entity_category` placements allow the same product to appear in different nodes in
-  different trees. A category currently has a single label with no locale. A multilingual tree
+- **Classification.** A category tree belongs to a catalog or to the workspace, and the channels
+  of a catalog use the trees of their catalog and of the workspace (built, see
+  [Channels and category trees](#channels-and-category-trees)). Existing `entity_category`
+  placements allow the same product to appear in different nodes in different trees. A category currently has a single label with no locale. A multilingual tree
   needs localized category labels.
 - **Content.** Keep translations that apply across the workspace at locale scope. Add a catalog
   scope for copy shared by its channels. For each requested or fallback locale, try the channel

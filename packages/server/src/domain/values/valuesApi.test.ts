@@ -79,6 +79,8 @@ beforeEach(async () => {
     code: 'web',
     label: 'Web',
     locale_codes: ['en', 'sv-SE'],
+    catalog_code: null,
+    category_trees: [],
     syndication_level: null,
     created_at: now
   });

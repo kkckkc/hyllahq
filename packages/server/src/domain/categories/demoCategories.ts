@@ -75,7 +75,7 @@ export const seedDemoCategories = async (db: DatabaseAdapter, workspaceId = 'def
       code: 'master',
       label: 'Master taxonomy',
       kind: 'master',
-      channel_code: null,
+      catalog_code: null,
       created_at: now
     });
     await addCategories('master', masterCategories, null);
@@ -85,9 +85,15 @@ export const seedDemoCategories = async (db: DatabaseAdapter, workspaceId = 'def
       code: 'web',
       label: 'Web shop',
       kind: 'channel',
-      channel_code: channel ? 'web' : null,
+      catalog_code: null,
       created_at: now
     });
+    if (channel) {
+      await tx.locales.updateChannel(workspaceId, channel.code, {
+        ...channel,
+        category_trees: [...channel.category_trees, { tree_code: 'web', role: 'navigation' }]
+      });
+    }
     await addCategories('web', webCategories, null);
 
     const product = await tx.entities.getEntityTypeByCode(workspaceId, 'product');

@@ -6,7 +6,7 @@ import type { AuthenticatedEvent } from '../../middleware/auth';
 import { requireSchemaEdit } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
-import type { ChannelDb } from '../locales/db/localesDatabase';
+import type { ChannelDb, ChannelTreeLink } from '../locales/db/localesDatabase';
 import { flattenToLevel } from '../variants/flattenExport';
 import { orVariantError } from '../variants/variantTree';
 
@@ -31,6 +31,40 @@ const orUnknownLocale = async <T>(promise: Promise<T>): Promise<T> => {
   }
 };
 
+/** The catalog must exist in the workspace; SQLite has no foreign key to enforce it. */
+const requireCatalog = async (db: DatabaseAdapter, workspace: string, code: string | null) => {
+  if (code !== null && (await db.catalogs.getCatalog(workspace, code)) === null) {
+    throw new ORPCError('BAD_REQUEST', { message: 'The catalog of the channel was not found' });
+  }
+};
+
+/**
+ * A channel uses trees of its own catalog and of the workspace. A tree of another catalog is the
+ * caller's mistake.
+ */
+const requireTrees = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  catalogCode: string | null,
+  links: ChannelTreeLink[]
+) => {
+  for (const { tree_code } of links) {
+    const tree = await db.categories.getTree(workspace, tree_code);
+    if (tree === null) {
+      throw new ORPCError('BAD_REQUEST', { message: `Category tree ${tree_code} was not found` });
+    }
+    if (tree.catalog_code !== null && tree.catalog_code !== catalogCode) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: `Category tree ${tree_code} belongs to another catalog than the channel`
+      });
+    }
+  }
+};
+
+const uniqueLinks = (links: ChannelTreeLink[]) => [
+  ...new Map(links.map(link => [`${link.tree_code}|${link.role}`, link])).values()
+];
+
 const channels = base.channels;
 
 const router = base.router({
@@ -42,10 +76,15 @@ const router = base.router({
 
     create: channels.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
+      await requireCatalog(context.db, input.workspace, input.catalog_code);
+      const categoryTrees = uniqueLinks(input.category_trees);
+      await requireTrees(context.db, input.workspace, input.catalog_code, categoryTrees);
       const channel: ChannelDb = {
         workspace_id: input.workspace,
         code: input.code,
         label: input.label,
+        catalog_code: input.catalog_code,
+        category_trees: categoryTrees,
         locale_codes: [...new Set(input.locale_codes)].sort(),
         syndication_level: input.syndication_level,
         created_at: new Date()
@@ -62,9 +101,23 @@ const router = base.router({
         await context.db.locales.getChannel(input.workspace, input.channel),
         'Channel not found'
       );
+      if (input.catalog_code !== undefined) {
+        await requireCatalog(context.db, input.workspace, input.catalog_code);
+      }
+      const catalogCode =
+        input.catalog_code === undefined ? existing.catalog_code : input.catalog_code;
+      const categoryTrees = input.category_trees
+        ? uniqueLinks(input.category_trees)
+        : existing.category_trees;
+      // Moving a channel to another catalog must not leave it with that catalog's foreign trees
+      if (input.catalog_code !== undefined || input.category_trees) {
+        await requireTrees(context.db, input.workspace, catalogCode, categoryTrees);
+      }
       const updated: ChannelDb = {
         ...existing,
         label: input.label ?? existing.label,
+        catalog_code: catalogCode,
+        category_trees: categoryTrees,
         locale_codes: input.locale_codes
           ? [...new Set(input.locale_codes)].sort()
           : existing.locale_codes,
@@ -88,7 +141,7 @@ const router = base.router({
       );
       if (await context.db.locales.isChannelInUse(input.workspace, input.channel)) {
         throw new ORPCError('CONFLICT', {
-          message: 'The channel is still used by a category tree, a requirement or a value'
+          message: 'The channel is still used by a requirement or a value'
         });
       }
       await context.db.core.transaction(tx =>

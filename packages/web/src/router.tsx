@@ -1,4 +1,5 @@
 import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
+import { CatalogsPage } from './catalogs/CatalogsPage';
 import { ChannelsPage } from './channels/ChannelsPage';
 import { AttributesLayout } from './attributes/AttributesLayout';
 import { AttributesPage } from './attributes/AttributesPage';
@@ -167,6 +168,12 @@ const usersRoute = createRoute({
   component: UsersPage
 });
 
+const catalogsRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: '/catalogs',
+  component: CatalogsPage
+});
+
 const channelsRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/channels',
@@ -197,6 +204,7 @@ export const router = createRouter({
       ]),
       categoryTreesRoute.addChildren([categoryTreesIndexRoute, categoryTreeRoute, categoryRoute]),
       relationTypesRoute,
+      catalogsRoute,
       channelsRoute,
       settingsRoute.addChildren([settingsIndexRoute, localesRoute, membersRoute, usersRoute])
     ])

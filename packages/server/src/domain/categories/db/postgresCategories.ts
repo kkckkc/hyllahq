@@ -21,7 +21,7 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
 
   async updateTree(tree: CategoryTreeDb) {
     await this.sql`
-      UPDATE category_tree SET label = ${tree.label}, channel_code = ${tree.channel_code}
+      UPDATE category_tree SET label = ${tree.label}, catalog_code = ${tree.catalog_code}
       WHERE workspace_id = ${tree.workspace_id} AND code = ${tree.code}
     `.catch(normalizePostgresError);
   }

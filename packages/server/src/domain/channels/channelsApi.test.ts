@@ -130,15 +130,14 @@ describe('channels', () => {
     expect((await call('PATCH', `${base}/web`, { locale_codes: ['de'] })).status).toBe(400);
   });
 
-  it('refuses to delete a channel that is in use', async () => {
-    await createChannel({ code: 'web' });
-    const tree = await call('POST', '/workspaces/default/category-trees', {
-      code: 'shop',
-      label: 'Shop',
-      kind: 'channel',
-      channel_code: 'web'
+  it('releases its category trees when a channel is deleted', async () => {
+    await call('POST', '/workspaces/default/category-trees', { code: 'shop', label: 'Shop' });
+    await createChannel({
+      code: 'web',
+      category_trees: [{ tree_code: 'shop', role: 'navigation' }]
     });
-    expect(tree.status).toBe(201);
-    expect((await call('DELETE', `${base}/web`)).status).toBe(409);
+    expect((await call('DELETE', '/workspaces/default/category-trees/shop')).status).toBe(409);
+    expect((await call('DELETE', `${base}/web`)).status).toBe(200);
+    expect((await call('DELETE', '/workspaces/default/category-trees/shop')).status).toBe(200);
   });
 });

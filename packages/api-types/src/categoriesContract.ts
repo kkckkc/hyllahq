@@ -16,10 +16,12 @@ const categoryTreeSchema = z.object({
   code: codeSchema,
   label: z.string(),
   kind: z.enum(['master', 'channel']).describe('There is at most one master taxonomy'),
-  channel_code: z
+  catalog_code: z
     .string()
     .nullable()
-    .describe('The channel a channel tree belongs to; null for the master and for retailer trees'),
+    .describe(
+      'The catalog the tree belongs to; null for the whole workspace and always for the master'
+    ),
   created_at: z.string()
 });
 
@@ -58,7 +60,7 @@ export const categoriesContract = {
           code: codeSchema,
           label,
           kind: z.enum(['master', 'channel']).default('channel'),
-          channel_code: z.string().nullable().default(null)
+          catalog_code: z.string().min(1).nullable().default(null)
         })
       )
       .output(categoryTreeSchema),
@@ -67,7 +69,7 @@ export const categoriesContract = {
       .input(
         treeParams.extend({
           label: label.optional(),
-          channel_code: z.string().nullable().optional()
+          catalog_code: z.string().min(1).nullable().optional()
         })
       )
       .output(categoryTreeSchema),
@@ -75,7 +77,8 @@ export const categoriesContract = {
       .route({
         method: 'DELETE',
         path: '/workspaces/{workspace}/category-trees/{tree}',
-        description: 'Only an empty tree that is not the master can be deleted'
+        description:
+          'Only an empty tree that is not the master and that no channel uses can be deleted'
       })
       .input(treeParams)
       .output(ok)

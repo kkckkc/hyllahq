@@ -88,6 +88,8 @@ for (const { driver, create, skip } of databases) {
         code: 'web',
         label: 'Web',
         locale_codes: ['sv-SE'],
+        catalog_code: null,
+        category_trees: [],
         syndication_level: null,
         created_at: now
       });
@@ -107,6 +109,8 @@ for (const { driver, create, skip } of databases) {
         code: 'web',
         label: 'Web',
         locale_codes: ['en'],
+        catalog_code: null,
+        category_trees: [],
         syndication_level: null,
         created_at: now
       };
@@ -117,6 +121,8 @@ for (const { driver, create, skip } of databases) {
           tx.locales.updateChannel('default', 'web', {
             label: 'Web shop',
             locale_codes: ['sv-SE'],
+            catalog_code: null,
+            category_trees: [],
             syndication_level: 2
           })
         )
@@ -125,6 +131,8 @@ for (const { driver, create, skip } of databases) {
         ...channel,
         label: 'Web shop',
         locale_codes: ['sv-SE'],
+        catalog_code: null,
+        category_trees: [],
         syndication_level: 2
       });
       expect(
@@ -132,6 +140,8 @@ for (const { driver, create, skip } of databases) {
           tx.locales.updateChannel('default', 'print', {
             label: 'x',
             locale_codes: [],
+            catalog_code: null,
+            category_trees: [],
             syndication_level: null
           })
         )
@@ -142,6 +152,8 @@ for (const { driver, create, skip } of databases) {
             tx.locales.updateChannel('default', 'web', {
               label: 'x',
               locale_codes: ['de'],
+              catalog_code: null,
+              category_trees: [],
               syndication_level: null
             })
           )
@@ -168,6 +180,8 @@ for (const { driver, create, skip } of databases) {
         code: 'web',
         label: 'Web',
         locale_codes: ['sv-SE', 'en'],
+        catalog_code: null,
+        category_trees: [],
         syndication_level: null,
         created_at: now
       });
@@ -184,6 +198,8 @@ for (const { driver, create, skip } of databases) {
               code: 'print',
               label: 'Print',
               locale_codes: ['de'],
+              catalog_code: null,
+              category_trees: [],
               syndication_level: null,
               created_at: now
             })

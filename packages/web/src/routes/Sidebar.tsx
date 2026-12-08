@@ -64,6 +64,12 @@ const RelationTypesIcon = () => (
   </Icon>
 );
 
+const CatalogsIcon = () => (
+  <Icon>
+    <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+  </Icon>
+);
+
 const ChannelsIcon = () => (
   <Icon>
     <path d="M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2M8.1 15.9a5.5 5.5 0 0 1 0-7.8M15.9 8.1a5.5 5.5 0 0 1 0 7.8" />
@@ -93,7 +99,7 @@ export const Sidebar = () => {
         <Brand />
       </div>
       <nav aria-label="Main" className={styles.menu}>
-        <Section label="Catalog">
+        <Section label="Products">
           {(entityTypes.data ?? []).map(entityType => (
             <Link
               key={entityType.id}
@@ -125,6 +131,10 @@ export const Sidebar = () => {
           </Link>
         </Section>
         <Section label="Distribution">
+          <Link to="/catalogs" className={styles.link}>
+            <CatalogsIcon />
+            Catalogs
+          </Link>
           <Link to="/channels" className={styles.link}>
             <ChannelsIcon />
             Channels

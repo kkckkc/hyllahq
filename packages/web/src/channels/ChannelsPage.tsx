@@ -19,12 +19,14 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { catalogsQuery } from '../catalogs/catalogQueries';
+import { categoryTreesQuery } from '../categories/categoryQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import { ChannelDialog } from './ChannelDialog';
-import { describeLevel } from './channelDraft';
+import { describeLevel, TREE_ROLE_LABELS } from './channelDraft';
 import { channelsQuery } from './channelQueries';
 import styles from './ChannelsPage.module.css';
 
@@ -34,6 +36,8 @@ export const ChannelsPage = () => {
   const queryClient = useQueryClient();
   const channels = useQuery(channelsQuery);
   const locales = useQuery(localesQuery);
+  const catalogs = useQuery(catalogsQuery);
+  const trees = useQuery(categoryTreesQuery);
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [deleting, setDeleting] = useState<Channel | null>(null);
   const canEdit = useCan('schema.edit');
@@ -43,9 +47,13 @@ export const ChannelsPage = () => {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['channels'] })
   });
 
-  const failure = channels.error ?? locales.error ?? remove.error;
+  const failure = channels.error ?? locales.error ?? catalogs.error ?? trees.error ?? remove.error;
   const channelList = channels.data ?? [];
   const localeList = locales.data ?? [];
+  const catalogLabelOf = (code: string) =>
+    (catalogs.data ?? []).find(catalog => catalog.code === code)?.label ?? code;
+  const treeLabelOf = (code: string) =>
+    (trees.data ?? []).find(tree => tree.code === code)?.label ?? code;
   const labelOf = (code: string) => localeList.find(locale => locale.code === code)?.label ?? code;
 
   return (
@@ -69,7 +77,9 @@ export const ChannelsPage = () => {
           <TableHeader>
             <TableRow>
               <TableHead>Channel</TableHead>
+              <TableHead>Catalog</TableHead>
               <TableHead>Locales</TableHead>
+              <TableHead>Category trees</TableHead>
               <TableHead>Publishes</TableHead>
               {canEdit && <TableHead />}
             </TableRow>
@@ -81,10 +91,28 @@ export const ChannelsPage = () => {
                   {channel.label} <code className={styles.code}>{channel.code}</code>
                 </TableCell>
                 <TableCell>
+                  {channel.catalog_code === null ? (
+                    <span className={styles.muted}>None</span>
+                  ) : (
+                    catalogLabelOf(channel.catalog_code)
+                  )}
+                </TableCell>
+                <TableCell>
                   {channel.locale_codes.length === 0 ? (
                     <span className={styles.muted}>None</span>
                   ) : (
                     channel.locale_codes.map(labelOf).join(', ')
+                  )}
+                </TableCell>
+                <TableCell>
+                  {channel.category_trees.length === 0 ? (
+                    <span className={styles.muted}>None</span>
+                  ) : (
+                    channel.category_trees
+                      .map(
+                        link => `${treeLabelOf(link.tree_code)} (${TREE_ROLE_LABELS[link.role]})`
+                      )
+                      .join(', ')
                   )}
                 </TableCell>
                 <TableCell>{describeLevel(channel.syndication_level)}</TableCell>
@@ -123,6 +151,8 @@ export const ChannelsPage = () => {
           key={dialog.channel?.code ?? 'new'}
           channel={dialog.channel}
           locales={localeList}
+          catalogs={catalogs.data ?? []}
+          trees={trees.data ?? []}
           onClose={() => setDialog(null)}
         />
       )}
@@ -130,7 +160,7 @@ export const ChannelsPage = () => {
         <AlertDialogContent>
           <AlertDialogTitle>Delete {deleting?.label}?</AlertDialogTitle>
           <AlertDialogDescription>
-            A channel that a category tree, a requirement or a value still uses cannot be deleted.
+            A channel that a requirement or a value still uses cannot be deleted.
           </AlertDialogDescription>
           <AlertDialogActions>
             <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>

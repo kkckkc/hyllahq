@@ -72,14 +72,14 @@ for (const { driver, create, skip } of databases) {
     const tree = async (
       code: string,
       kind: CategoryTreeDb['kind'] = 'channel',
-      channelCode: string | null = null
+      catalogCode: string | null = null
     ) => {
       const created: CategoryTreeDb = {
         workspace_id: 'default',
         code,
         label: code,
         kind,
-        channel_code: channelCode,
+        catalog_code: catalogCode,
         created_at: now
       };
       await db.categories.createTree(created);
@@ -122,18 +122,99 @@ for (const { driver, create, skip } of databases) {
       expect(await codeOf(tree('google'))).toBe('unique');
     });
 
-    it('ties a tree to a known channel only', async () => {
-      expect(await codeOf(tree('web', 'channel', 'nope'))).toBe('foreign');
-      await db.locales.createChannel({
+    it('ties a tree to a known catalog only, and never the master', async () => {
+      expect(await codeOf(tree('sweden_tree', 'channel', 'nope'))).toBe('foreign');
+      await db.catalogs.createCatalog({
         workspace_id: 'default',
-        code: 'web',
-        label: 'Web',
-        locale_codes: [],
-        syndication_level: null,
+        code: 'sweden',
+        label: 'Sweden',
         created_at: now
       });
-      expect((await tree('web_tree', 'channel', 'web')).channel_code).toBe('web');
-      expect(await codeOf(tree('master', 'master', 'web'))).toBe('check');
+      expect((await tree('sweden_tree', 'channel', 'sweden')).catalog_code).toBe('sweden');
+      expect((await db.categories.getTree('default', 'sweden_tree'))?.catalog_code).toBe('sweden');
+      expect(await db.catalogs.isCatalogInUse('default', 'sweden')).toBe(true);
+      expect(await codeOf(tree('master', 'master', 'sweden'))).toBe('check');
+    });
+
+    it('lets several channels share a tree, each for its own role', async () => {
+      await tree('shop');
+      await tree('google');
+      for (const code of ['web', 'app']) {
+        await db.locales.createChannel({
+          workspace_id: 'default',
+          code,
+          label: code,
+          locale_codes: [],
+          catalog_code: null,
+          category_trees:
+            code === 'web'
+              ? [
+                  { tree_code: 'shop', role: 'navigation' },
+                  { tree_code: 'google', role: 'classification' }
+                ]
+              : [{ tree_code: 'shop', role: 'navigation' }],
+          syndication_level: null,
+          created_at: now
+        });
+      }
+      expect((await db.locales.getChannel('default', 'web'))?.category_trees).toEqual([
+        { tree_code: 'google', role: 'classification' },
+        { tree_code: 'shop', role: 'navigation' }
+      ]);
+      const listed = await db.locales.listChannels('default');
+      expect(listed.map(c => [c.code, c.category_trees.length])).toEqual([
+        ['app', 1],
+        ['web', 2]
+      ]);
+
+      // The links are replaced, and a repeated tree and role is kept once
+      await db.locales.updateChannel('default', 'web', {
+        label: 'web',
+        catalog_code: null,
+        locale_codes: [],
+        category_trees: [
+          { tree_code: 'shop', role: 'navigation' },
+          { tree_code: 'shop', role: 'navigation' },
+          { tree_code: 'shop', role: 'classification' }
+        ],
+        syndication_level: null
+      });
+      expect((await db.locales.getChannel('default', 'web'))?.category_trees).toEqual([
+        { tree_code: 'shop', role: 'classification' },
+        { tree_code: 'shop', role: 'navigation' }
+      ]);
+    });
+
+    it('refuses a link to an unknown tree and keeps a tree that a channel uses', async () => {
+      const channel = {
+        workspace_id: 'default',
+        code: 'web',
+        label: 'web',
+        locale_codes: [],
+        catalog_code: null,
+        syndication_level: null,
+        created_at: now
+      };
+      expect(
+        await codeOf(
+          db.core.transaction(tx =>
+            tx.locales.createChannel({
+              ...channel,
+              category_trees: [{ tree_code: 'missing', role: 'navigation' }]
+            })
+          )
+        )
+      ).toBe('foreign');
+      await tree('shop');
+      await db.locales.createChannel({
+        ...channel,
+        category_trees: [{ tree_code: 'shop', role: 'navigation' }]
+      });
+      expect(await codeOf(db.categories.deleteTree('default', 'shop'))).toBe('foreign');
+
+      // Deleting the channel removes its links, which then no longer block the tree
+      expect(await db.locales.deleteChannel('default', 'web')).toBe(true);
+      expect(await db.categories.deleteTree('default', 'shop')).toBe(true);
     });
 
     it('updates a tree label', async () => {

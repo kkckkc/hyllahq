@@ -7,11 +7,20 @@ export type LocaleDb = {
   created_at: Date;
 };
 
+export type ChannelTreeLink = {
+  tree_code: string;
+  role: 'navigation' | 'classification';
+};
+
 export type ChannelDb = {
   workspace_id: string;
   code: string;
   label: string;
+  /** The catalog the channel belongs to; null when it operates directly in the workspace. */
+  catalog_code: string | null;
   locale_codes: string[];
+  /** The category trees the channel uses, each for one role. */
+  category_trees: ChannelTreeLink[];
   /** The variant level the channel syndicates; null means the root. */
   syndication_level: number | null;
   created_at: Date;
@@ -37,15 +46,18 @@ export type LocalesDatabase = {
   getChannel(workspaceId: string, code: string): Promise<ChannelDb | null>;
   /** Throws a DatabaseError with code `unique` when the code is taken, `foreign` for an unknown locale. Run in a transaction. */
   createChannel(channel: ChannelDb): Promise<void>;
-  /** Replaces the label, locales and syndication level. Throws a DatabaseError with code `foreign` for an unknown locale. False when the channel does not exist. Run in a transaction. */
+  /** Replaces the label, catalog, locales, category trees and syndication level. Throws a DatabaseError with code `foreign` for an unknown locale or tree. False when the channel does not exist. Run in a transaction. */
   updateChannel(
     workspaceId: string,
     code: string,
-    changes: Pick<ChannelDb, 'label' | 'locale_codes' | 'syndication_level'>
+    changes: Pick<
+      ChannelDb,
+      'label' | 'catalog_code' | 'locale_codes' | 'category_trees' | 'syndication_level'
+    >
   ): Promise<boolean>;
-  /** True when a category tree, a requirement or a stored value refers to the channel. */
+  /** True when a requirement or a stored value refers to the channel. */
   isChannelInUse(workspaceId: string, code: string): Promise<boolean>;
-  /** Removes the channel and its locale links. False when the channel does not exist. Run in a transaction. */
+  /** Removes the channel with its locale and category tree links. False when the channel does not exist. Run in a transaction. */
   deleteChannel(workspaceId: string, code: string): Promise<boolean>;
   /** Sets the variant level a channel syndicates. False when the channel does not exist. */
   setChannelSyndicationLevel(

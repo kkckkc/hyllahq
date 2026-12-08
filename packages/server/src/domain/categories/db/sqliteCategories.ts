@@ -30,14 +30,14 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
 
   async createTree(tree: CategoryTreeDb) {
     this.run(
-      `INSERT INTO category_tree (workspace_id, code, label, kind, channel_code, created_at)
+      `INSERT INTO category_tree (workspace_id, code, label, kind, catalog_code, created_at)
        VALUES (?, ?, ?, ?, ?, ?)`,
       [
         tree.workspace_id,
         tree.code,
         tree.label,
         tree.kind,
-        tree.channel_code,
+        tree.catalog_code,
         tree.created_at.toISOString()
       ]
     );
@@ -45,8 +45,8 @@ export class SqliteCategoriesDatabase extends SqliteDatabaseBase implements Cate
 
   async updateTree(tree: CategoryTreeDb) {
     this.run(
-      'UPDATE category_tree SET label = ?, channel_code = ? WHERE workspace_id = ? AND code = ?',
-      [tree.label, tree.channel_code, tree.workspace_id, tree.code]
+      'UPDATE category_tree SET label = ?, catalog_code = ? WHERE workspace_id = ? AND code = ?',
+      [tree.label, tree.catalog_code, tree.workspace_id, tree.code]
     );
   }
 
