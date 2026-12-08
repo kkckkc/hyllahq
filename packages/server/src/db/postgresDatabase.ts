@@ -2,6 +2,7 @@ import postgres from 'postgres';
 import { PostgresRequirementsDatabase } from '../domain/requirements/db/postgresRequirements';
 import { PostgresAttributesDatabase } from '../domain/attributes/db/postgresAttributes';
 import { PostgresAuthDatabase } from '../domain/auth/db/postgresAuth';
+import { PostgresCatalogsDatabase } from '../domain/catalogs/db/postgresCatalogs';
 import { PostgresCategoriesDatabase } from '../domain/categories/db/postgresCategories';
 import { PostgresRelationsDatabase } from '../domain/relations/db/postgresRelations';
 import { PostgresEntitiesDatabase } from '../domain/entities/db/postgresEntities';
@@ -22,6 +23,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   entities: new PostgresEntitiesDatabase(sql),
   values: new PostgresValuesDatabase(sql),
   locales: new PostgresLocalesDatabase(sql),
+  catalogs: new PostgresCatalogsDatabase(sql),
   externalIdentifiers: new PostgresExternalIdentifiersDatabase(sql),
   variants: new PostgresVariantsDatabase(sql),
   categories: new PostgresCategoriesDatabase(sql),
@@ -65,6 +67,7 @@ export const createPostgresDatabase = async (
     entities: new PostgresEntitiesDatabase(sql),
     values: new PostgresValuesDatabase(sql),
     locales: new PostgresLocalesDatabase(sql),
+    catalogs: new PostgresCatalogsDatabase(sql),
     externalIdentifiers: new PostgresExternalIdentifiersDatabase(sql),
     variants: new PostgresVariantsDatabase(sql),
     categories: new PostgresCategoriesDatabase(sql),

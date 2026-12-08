@@ -75,6 +75,8 @@ for (const { driver, create, skip } of databases) {
           code,
           label: code,
           locale_codes: ['en'],
+          catalog_code: null,
+          category_trees: [],
           syndication_level: null,
           created_at: now
         });

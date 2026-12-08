@@ -5,7 +5,8 @@ export type CategoryTreeDb = {
   code: string;
   label: string;
   kind: CategoryTreeKind;
-  channel_code: string | null;
+  /** The catalog the tree belongs to; null for the whole workspace, and always for the master. */
+  catalog_code: string | null;
   created_at: Date;
 };
 

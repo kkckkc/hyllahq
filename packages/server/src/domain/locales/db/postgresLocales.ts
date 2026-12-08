@@ -1,12 +1,16 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
-import type { ChannelDb, LocaleDb, LocalesDatabase } from './localesDatabase';
+import type { ChannelDb, ChannelTreeLink, LocaleDb, LocalesDatabase } from './localesDatabase';
 
-type ChannelRow = Omit<ChannelDb, 'locale_codes'>;
+type ChannelRow = Omit<ChannelDb, 'locale_codes' | 'category_trees'>;
 type Link = { channel_code: string; locale_code: string };
+type TreeLink = ChannelTreeLink & { channel_code: string };
 
-const toChannel = (row: ChannelRow, links: Link[]): ChannelDb => ({
+const toChannel = (row: ChannelRow, links: Link[], trees: TreeLink[]): ChannelDb => ({
   ...row,
-  locale_codes: links.filter(link => link.channel_code === row.code).map(l => l.locale_code)
+  locale_codes: links.filter(link => link.channel_code === row.code).map(l => l.locale_code),
+  category_trees: trees
+    .filter(link => link.channel_code === row.code)
+    .map(({ tree_code, role }) => ({ tree_code, role }))
 });
 
 export class PostgresLocalesDatabase extends PostgresDatabaseBase implements LocalesDatabase {
@@ -66,7 +70,11 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       SELECT channel_code, locale_code FROM channel_locale
       WHERE workspace_id = ${workspaceId} ORDER BY locale_code
     `.catch(normalizePostgresError);
-    return rows.map(row => toChannel(row, links));
+    const trees = await this.sql<TreeLink[]>`
+      SELECT channel_code, tree_code, role FROM channel_category_tree
+      WHERE workspace_id = ${workspaceId} ORDER BY tree_code, role
+    `.catch(normalizePostgresError);
+    return rows.map(row => toChannel(row, links, trees));
   }
 
   async getChannel(workspaceId: string, code: string) {
@@ -79,16 +87,24 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       SELECT channel_code, locale_code FROM channel_locale
       WHERE workspace_id = ${workspaceId} AND channel_code = ${code} ORDER BY locale_code
     `.catch(normalizePostgresError);
-    return toChannel(row, links);
+    const trees = await this.sql<TreeLink[]>`
+      SELECT channel_code, tree_code, role FROM channel_category_tree
+      WHERE workspace_id = ${workspaceId} AND channel_code = ${code} ORDER BY tree_code, role
+    `.catch(normalizePostgresError);
+    return toChannel(row, links, trees);
   }
 
   async updateChannel(
     workspaceId: string,
     code: string,
-    changes: Pick<ChannelDb, 'label' | 'locale_codes' | 'syndication_level'>
+    changes: Pick<
+      ChannelDb,
+      'label' | 'catalog_code' | 'locale_codes' | 'category_trees' | 'syndication_level'
+    >
   ) {
     const result = await this.sql`
-      UPDATE channel SET label = ${changes.label}, syndication_level = ${changes.syndication_level}
+      UPDATE channel SET label = ${changes.label}, catalog_code = ${changes.catalog_code},
+        syndication_level = ${changes.syndication_level}
       WHERE workspace_id = ${workspaceId} AND code = ${code}
     `.catch(normalizePostgresError);
     if (result.count !== 1) return false;
@@ -101,14 +117,13 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
         VALUES (${workspaceId}, ${code}, ${localeCode})
       `.catch(normalizePostgresError);
     }
+    await this.replaceTrees(workspaceId, code, changes.category_trees);
     return true;
   }
 
   async isChannelInUse(workspaceId: string, code: string) {
     const rows = await this.sql`
       SELECT 1 AS used WHERE EXISTS (
-        SELECT 1 FROM category_tree WHERE workspace_id = ${workspaceId} AND channel_code = ${code})
-      OR EXISTS (
         SELECT 1 FROM requirement WHERE workspace_id = ${workspaceId} AND channel = ${code})
       OR EXISTS (
         SELECT 1 FROM value_candidate WHERE workspace_id = ${workspaceId} AND channel = ${code})
@@ -119,6 +134,10 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
   async deleteChannel(workspaceId: string, code: string) {
     await this.sql`
       DELETE FROM channel_locale WHERE workspace_id = ${workspaceId} AND channel_code = ${code}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM channel_category_tree
+      WHERE workspace_id = ${workspaceId} AND channel_code = ${code}
     `.catch(normalizePostgresError);
     const result = await this.sql`
       DELETE FROM channel WHERE workspace_id = ${workspaceId} AND code = ${code}
@@ -134,8 +153,22 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
     return result.count === 1;
   }
 
+  private async replaceTrees(workspaceId: string, code: string, trees: ChannelTreeLink[]) {
+    await this.sql`
+      DELETE FROM channel_category_tree
+      WHERE workspace_id = ${workspaceId} AND channel_code = ${code}
+    `.catch(normalizePostgresError);
+    for (const { tree_code, role } of trees) {
+      await this.sql`
+        INSERT INTO channel_category_tree (workspace_id, channel_code, tree_code, role)
+        VALUES (${workspaceId}, ${code}, ${tree_code}, ${role})
+        ON CONFLICT DO NOTHING
+      `.catch(normalizePostgresError);
+    }
+  }
+
   async createChannel(channel: ChannelDb) {
-    const { locale_codes, ...row } = channel;
+    const { locale_codes, category_trees, ...row } = channel;
     await this.sql`INSERT INTO channel ${this.sql(row)}`.catch(normalizePostgresError);
     for (const localeCode of new Set(locale_codes)) {
       await this.sql`
@@ -143,5 +176,6 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
         VALUES (${channel.workspace_id}, ${channel.code}, ${localeCode})
       `.catch(normalizePostgresError);
     }
+    await this.replaceTrees(channel.workspace_id, channel.code, category_trees);
   }
 }

@@ -20,28 +20,62 @@ const readMigrations = (driver: 'sqlite' | 'postgres') => {
     }));
 };
 
-export const runSqliteMigrations = (db: Database) => {
-  // The write lock is held throughout, so processes starting in parallel apply each one once
-  db.transaction(() => {
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS schema_migrations (
-        version    TEXT PRIMARY KEY,
-        applied_at TEXT NOT NULL
-      )
-    `);
-    const rows = db.prepare('SELECT version FROM schema_migrations').all() as { version: string }[];
-    const applied = new Set(rows.map(row => row.version));
+/**
+ * A SQLite migration that rebuilds a table other tables refer to must run with foreign keys off,
+ * which cannot be changed inside a transaction. Such a migration starts with this line.
+ */
+const FOREIGN_KEYS_OFF = '-- migrate: foreign keys off';
 
-    for (const { version, sql } of readMigrations('sqlite')) {
-      if (applied.has(version)) continue;
-      db.exec(sql);
-      db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(
-        version,
-        new Date().toISOString()
-      );
-      logger.info(`Applied: ${version}`);
-    }
-  }).immediate();
+const appliedSqliteVersions = (db: Database) => {
+  try {
+    const rows = db.prepare('SELECT version FROM schema_migrations').all() as {
+      version: string;
+    }[];
+    return new Set(rows.map(row => row.version));
+  } catch {
+    return new Set<string>();
+  }
+};
+
+export const runSqliteMigrations = (db: Database) => {
+  const migrations = readMigrations('sqlite');
+  const applied = appliedSqliteVersions(db);
+  const needsForeignKeysOff = migrations.some(
+    ({ version, sql }) => !applied.has(version) && sql.startsWith(FOREIGN_KEYS_OFF)
+  );
+  const foreignKeysWereOn = db.pragma('foreign_keys', { simple: true }) === 1;
+  if (needsForeignKeysOff) db.pragma('foreign_keys = OFF');
+
+  try {
+    // The write lock is held throughout, so processes starting in parallel apply each one once
+    db.transaction(() => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS schema_migrations (
+          version    TEXT PRIMARY KEY,
+          applied_at TEXT NOT NULL
+        )
+      `);
+      const rows = db.prepare('SELECT version FROM schema_migrations').all() as {
+        version: string;
+      }[];
+      const done = new Set(rows.map(row => row.version));
+
+      for (const { version, sql } of migrations) {
+        if (done.has(version)) continue;
+        db.exec(sql);
+        db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(
+          version,
+          new Date().toISOString()
+        );
+        logger.info(`Applied: ${version}`);
+      }
+      if (needsForeignKeysOff && (db.pragma('foreign_key_check') as unknown[]).length > 0) {
+        throw new Error('A migration left rows that break a foreign key');
+      }
+    }).immediate();
+  } finally {
+    if (needsForeignKeysOff && foreignKeysWereOn) db.pragma('foreign_keys = ON');
+  }
 };
 
 export const runPostgresMigrations = async (client: postgres.Sql) => {

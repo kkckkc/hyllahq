@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
+import { catalogsQuery } from '../catalogs/catalogQueries';
 import { channelsQuery } from '../entities/entityTypeQueries';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
@@ -21,6 +22,7 @@ export const CategoryTreePage = ({ treeCode }: { treeCode?: string }) => {
   const navigate = useNavigate();
   const trees = useQuery(categoryTreesQuery);
   const channels = useQuery(channelsQuery);
+  const catalogs = useQuery(catalogsQuery);
   const [dialog, setDialog] = useState<Dialogs>(null);
   const canEdit = useCan('schema.edit');
 
@@ -30,7 +32,6 @@ export const CategoryTreePage = ({ treeCode }: { treeCode?: string }) => {
     ...categoriesQuery(current?.code ?? ''),
     enabled: current !== null
   });
-  const channelLabel = new Map((channels.data ?? []).map(channel => [channel.code, channel.label]));
 
   const remove = useMutation({
     mutationFn: (code: string) => api.categoryTrees.delete({ workspace: WORKSPACE, tree: code }),
@@ -59,12 +60,18 @@ export const CategoryTreePage = ({ treeCode }: { treeCode?: string }) => {
     );
   }
 
-  const description =
+  const catalogLabel = (code: string) =>
+    (catalogs.data ?? []).find(catalog => catalog.code === code)?.label ?? code;
+  const usedBy = (channels.data ?? [])
+    .filter(channel => channel.category_trees.some(link => link.tree_code === current.code))
+    .map(channel => channel.label);
+  const scope =
     current.kind === 'master'
       ? 'Master taxonomy'
-      : current.channel_code
-        ? `Channel: ${channelLabel.get(current.channel_code) ?? current.channel_code}`
-        : 'Not tied to a channel';
+      : current.catalog_code
+        ? `Catalog: ${catalogLabel(current.catalog_code)}`
+        : 'Whole workspace';
+  const description = usedBy.length > 0 ? `${scope} · Used by ${usedBy.join(', ')}` : scope;
 
   return (
     <div className={styles.page}>
@@ -112,7 +119,7 @@ export const CategoryTreePage = ({ treeCode }: { treeCode?: string }) => {
           key={current.code}
           tree={current}
           hasMaster={treeList.some(tree => tree.kind === 'master')}
-          channels={channels.data ?? []}
+          catalogs={catalogs.data ?? []}
           onClose={() => setDialog(null)}
         />
       )}

@@ -68,20 +68,20 @@ const FormError = ({ error }: { error: unknown }) =>
 export const CategoryTreeDialog = ({
   tree,
   hasMaster,
-  channels,
+  catalogs,
   onClose,
   onCreated
 }: {
   /** Null to create a new tree */
   tree: CategoryTree | null;
   hasMaster: boolean;
-  channels: { code: string; label: string }[];
+  catalogs: { code: string; label: string }[];
   onClose: () => void;
   onCreated?: (code: string) => void;
 }) => {
   const [label, setLabel] = useState(tree?.label ?? '');
   const [master, setMaster] = useState(false);
-  const [channelCode, setChannelCode] = useState(tree?.channel_code ?? '');
+  const [catalogCode, setCatalogCode] = useState(tree?.catalog_code ?? '');
   const { code, setCode, locked } = useCodeDraft(label, tree?.code);
 
   const { save, error } = useSave(async () => {
@@ -90,7 +90,7 @@ export const CategoryTreeDialog = ({
         workspace: WORKSPACE,
         tree: tree.code,
         label,
-        channel_code: tree.kind === 'master' ? null : channelCode === '' ? null : channelCode
+        catalog_code: tree.kind === 'master' || catalogCode === '' ? null : catalogCode
       });
       return;
     }
@@ -99,7 +99,7 @@ export const CategoryTreeDialog = ({
       code,
       label,
       kind: master ? 'master' : 'channel',
-      channel_code: master || channelCode === '' ? null : channelCode
+      catalog_code: master || catalogCode === '' ? null : catalogCode
     });
     onCreated?.(code);
   }, onClose);
@@ -109,7 +109,7 @@ export const CategoryTreeDialog = ({
     save.mutate();
   };
 
-  const showChannel = tree ? tree.kind !== 'master' : !master;
+  const showCatalog = catalogs.length > 0 && (tree ? tree.kind !== 'master' : !master);
 
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
@@ -118,6 +118,8 @@ export const CategoryTreeDialog = ({
           <DialogTitle>{tree ? tree.label : 'New category tree'}</DialogTitle>
           <DialogDescription>
             Trees are independent. A product can be placed in categories of any number of them.
+            Channels choose which trees they use, and a tree in a catalog can only be used by that
+            catalog's channels.
           </DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
@@ -137,18 +139,18 @@ export const CategoryTreeDialog = ({
                 This is the master taxonomy
               </label>
             )}
-            {showChannel && (
+            {showCatalog && (
               <Field>
-                <FieldLabel>Channel</FieldLabel>
+                <FieldLabel>Catalog</FieldLabel>
                 <select
                   className={styles.select}
-                  value={channelCode}
-                  onChange={event => setChannelCode(event.target.value)}
+                  value={catalogCode}
+                  onChange={event => setCatalogCode(event.target.value)}
                 >
-                  <option value="">None (for example a retailer taxonomy)</option>
-                  {channels.map(channel => (
-                    <option key={channel.code} value={channel.code}>
-                      {channel.label}
+                  <option value="">None, shared by the whole workspace</option>
+                  {catalogs.map(catalog => (
+                    <option key={catalog.code} value={catalog.code}>
+                      {catalog.label}
                     </option>
                   ))}
                 </select>

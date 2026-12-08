@@ -1,4 +1,5 @@
 import type { AttributesDatabase } from '../domain/attributes/db/attributesDatabase';
+import type { CatalogsDatabase } from '../domain/catalogs/db/catalogsDatabase';
 import type { CategoriesDatabase } from '../domain/categories/db/categoriesDatabase';
 import type { RequirementsDatabase } from '../domain/requirements/db/requirementsDatabase';
 import type { RelationsDatabase } from '../domain/relations/db/relationsDatabase';
@@ -29,6 +30,7 @@ export type DatabaseAdapter = {
   entities: EntitiesDatabase;
   values: ValuesDatabase;
   locales: LocalesDatabase;
+  catalogs: CatalogsDatabase;
   externalIdentifiers: ExternalIdentifiersDatabase;
   variants: VariantsDatabase;
   categories: CategoriesDatabase;

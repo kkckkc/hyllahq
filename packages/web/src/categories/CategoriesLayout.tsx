@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useCan } from '../auth/workspaceAccess';
-import { channelsQuery } from '../entities/entityTypeQueries';
+import { catalogsQuery } from '../catalogs/catalogQueries';
 import { SecondaryLayout, secondaryLinkClass } from '../routes/SecondaryLayout';
 import { CategoryTreeDialog } from './CategoryDialog';
 import { categoriesQuery, categoryTreesQuery } from './categoryQueries';
@@ -91,7 +91,7 @@ export const CategoriesLayout = () => {
   const navigate = useNavigate();
   const { treeCode, categoryId } = useParams({ strict: false });
   const trees = useQuery(categoryTreesQuery);
-  const channels = useQuery(channelsQuery);
+  const catalogs = useQuery(catalogsQuery);
   const [creating, setCreating] = useState(false);
   const canEdit = useCan('schema.edit');
 
@@ -157,7 +157,7 @@ export const CategoriesLayout = () => {
         <CategoryTreeDialog
           tree={null}
           hasMaster={treeList.some(tree => tree.kind === 'master')}
-          channels={channels.data ?? []}
+          catalogs={catalogs.data ?? []}
           onClose={() => setCreating(false)}
           onCreated={code =>
             navigate({ to: '/category-trees/$treeCode', params: { treeCode: code } })

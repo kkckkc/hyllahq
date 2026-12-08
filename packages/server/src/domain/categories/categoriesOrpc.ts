@@ -52,7 +52,20 @@ const orForeign = async <T>(promise: Promise<T>, error: ORPCError<string, unknow
   }
 };
 
-const unknownChannel = () => new ORPCError('BAD_REQUEST', { message: 'Channel not found' });
+const requireCatalog = async (db: DatabaseAdapter, workspace: string, code: string | null) => {
+  if (code !== null && (await db.catalogs.getCatalog(workspace, code)) === null) {
+    throw new ORPCError('BAD_REQUEST', { message: 'The catalog of the tree was not found' });
+  }
+};
+
+const masterInCatalog = () =>
+  new ORPCError('BAD_REQUEST', { message: 'The master tree belongs to the whole workspace' });
+
+/** The channels that use a tree, with the catalog each belongs to. */
+const channelsUsing = async (db: DatabaseAdapter, workspace: string, tree: string) =>
+  (await db.locales.listChannels(workspace)).filter(channel =>
+    channel.category_trees.some(link => link.tree_code === tree)
+  );
 
 const router = base.router({
   categoryTrees: {
@@ -63,41 +76,43 @@ const router = base.router({
 
     create: base.categoryTrees.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      if (input.kind === 'master' && input.channel_code !== null) {
-        throw new ORPCError('BAD_REQUEST', {
-          message: 'The master tree does not belong to a channel'
-        });
-      }
+      if (input.kind === 'master' && input.catalog_code !== null) throw masterInCatalog();
+      await requireCatalog(context.db, input.workspace, input.catalog_code);
       const tree: CategoryTreeDb = {
         workspace_id: input.workspace,
         code: input.code,
         label: input.label,
         kind: input.kind,
-        channel_code: input.channel_code,
+        catalog_code: input.catalog_code,
         created_at: new Date()
       };
-      await orForeign(
-        orConflict(context.db.categories.createTree(tree), 'Category tree (or master tree)'),
-        unknownChannel()
-      );
+      await orConflict(context.db.categories.createTree(tree), 'Category tree (or master tree)');
       return toTree(tree);
     }),
 
     update: base.categoryTrees.update.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const existing = await requireTree(context.db, input.workspace, input.tree);
-      const channelCode =
-        input.channel_code === undefined ? existing.channel_code : input.channel_code;
-      if (existing.kind === 'master' && channelCode !== null) {
-        throw new ORPCError('BAD_REQUEST', {
-          message: 'The master tree does not belong to a channel'
-        });
+      const catalogCode =
+        input.catalog_code === undefined ? existing.catalog_code : input.catalog_code;
+      if (existing.kind === 'master' && catalogCode !== null) throw masterInCatalog();
+      if (catalogCode !== existing.catalog_code) {
+        await requireCatalog(context.db, input.workspace, catalogCode);
+        // A catalog's tree can only be used by that catalog's channels
+        const foreign = (await channelsUsing(context.db, input.workspace, input.tree)).find(
+          channel => catalogCode !== null && channel.catalog_code !== catalogCode
+        );
+        if (foreign) {
+          throw new ORPCError('CONFLICT', {
+            message: `The channel ${foreign.code} uses the tree and belongs to another catalog`
+          });
+        }
       }
       const updated = {
         ...existing,
         label: input.label ?? existing.label,
-        channel_code: channelCode
+        catalog_code: catalogCode
       };
-      await orForeign(context.db.categories.updateTree(updated), unknownChannel());
+      await context.db.categories.updateTree(updated);
       return toTree(updated);
     }),
 
@@ -105,6 +120,9 @@ const router = base.router({
       const tree = await requireTree(context.db, input.workspace, input.tree);
       if (tree.kind === 'master') {
         throw new ORPCError('CONFLICT', { message: 'The master tree cannot be deleted' });
+      }
+      if ((await channelsUsing(context.db, input.workspace, input.tree)).length > 0) {
+        throw new ORPCError('CONFLICT', { message: 'A channel still uses the tree' });
       }
       await orForeign(
         context.db.categories.deleteTree(input.workspace, input.tree),

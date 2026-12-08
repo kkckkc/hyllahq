@@ -1,5 +1,6 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
+import { catalogsContract } from './catalogsContract';
 import { categoriesContract } from './categoriesContract';
 import { channelsContract } from './channelsContract';
 import { attributesContract } from './attributesContract';
@@ -35,6 +36,7 @@ export const protectedContract = {
   ...valuesContract,
   ...externalIdentifiersContract,
   ...variantDefinitionsContract,
+  ...catalogsContract,
   ...channelsContract,
   ...localesContract,
   ...categoriesContract,

@@ -1,5 +1,5 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
-import type { ChannelDb, LocaleDb, LocalesDatabase } from './localesDatabase';
+import type { ChannelDb, ChannelTreeLink, LocaleDb, LocalesDatabase } from './localesDatabase';
 
 const mapLocale = (row: Record<string, unknown>): LocaleDb => ({
   ...(row as LocaleDb),
@@ -7,6 +7,7 @@ const mapLocale = (row: Record<string, unknown>): LocaleDb => ({
 });
 
 type Link = { channel_code: string; locale_code: string };
+type TreeLink = ChannelTreeLink & { channel_code: string };
 
 export class SqliteLocalesDatabase extends SqliteDatabaseBase implements LocalesDatabase {
   async listLocales(workspaceId: string) {
@@ -84,7 +85,13 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       [workspaceId],
       row => row as Link
     );
-    return rows.map(row => this.mapChannel(row, links));
+    const trees = this.all(
+      `SELECT channel_code, tree_code, role FROM channel_category_tree
+       WHERE workspace_id = ? ORDER BY tree_code, role`,
+      [workspaceId],
+      row => row as TreeLink
+    );
+    return rows.map(row => this.mapChannel(row, links, trees));
   }
 
   async getChannel(workspaceId: string, code: string) {
@@ -99,17 +106,24 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       [workspaceId, code],
       link => link as Link
     );
-    return this.mapChannel(row, links);
+    const trees = this.all(
+      `SELECT channel_code, tree_code, role FROM channel_category_tree
+       WHERE workspace_id = ? AND channel_code = ? ORDER BY tree_code, role`,
+      [workspaceId, code],
+      link => link as TreeLink
+    );
+    return this.mapChannel(row, links, trees);
   }
 
   async createChannel(channel: ChannelDb) {
     this.run(
-      `INSERT INTO channel (workspace_id, code, label, syndication_level, created_at)
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO channel (workspace_id, code, label, catalog_code, syndication_level, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
       [
         channel.workspace_id,
         channel.code,
         channel.label,
+        channel.catalog_code,
         channel.syndication_level,
         channel.created_at.toISOString()
       ]
@@ -121,16 +135,21 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
         [channel.workspace_id, channel.code, localeCode]
       );
     }
+    this.replaceTrees(channel.workspace_id, channel.code, channel.category_trees);
   }
 
   async updateChannel(
     workspaceId: string,
     code: string,
-    changes: Pick<ChannelDb, 'label' | 'locale_codes' | 'syndication_level'>
+    changes: Pick<
+      ChannelDb,
+      'label' | 'catalog_code' | 'locale_codes' | 'category_trees' | 'syndication_level'
+    >
   ) {
     const result = this.run(
-      'UPDATE channel SET label = ?, syndication_level = ? WHERE workspace_id = ? AND code = ?',
-      [changes.label, changes.syndication_level, workspaceId, code]
+      `UPDATE channel SET label = ?, catalog_code = ?, syndication_level = ?
+       WHERE workspace_id = ? AND code = ?`,
+      [changes.label, changes.catalog_code, changes.syndication_level, workspaceId, code]
     );
     if (result.changes !== 1) return false;
     this.run('DELETE FROM channel_locale WHERE workspace_id = ? AND channel_code = ?', [
@@ -144,24 +163,27 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
         [workspaceId, code, localeCode]
       );
     }
+    this.replaceTrees(workspaceId, code, changes.category_trees);
     return true;
   }
 
   async isChannelInUse(workspaceId: string, code: string) {
     const row = this.get<Record<string, unknown>>(
       `SELECT 1 AS used WHERE EXISTS (
-         SELECT 1 FROM category_tree WHERE workspace_id = ? AND channel_code = ?)
-       OR EXISTS (
          SELECT 1 FROM requirement WHERE workspace_id = ? AND channel = ?)
        OR EXISTS (
          SELECT 1 FROM value_candidate WHERE workspace_id = ? AND channel = ?)`,
-      [workspaceId, code, workspaceId, code, workspaceId, code]
+      [workspaceId, code, workspaceId, code]
     );
     return row !== null;
   }
 
   async deleteChannel(workspaceId: string, code: string) {
     this.run('DELETE FROM channel_locale WHERE workspace_id = ? AND channel_code = ?', [
+      workspaceId,
+      code
+    ]);
+    this.run('DELETE FROM channel_category_tree WHERE workspace_id = ? AND channel_code = ?', [
       workspaceId,
       code
     ]);
@@ -180,13 +202,31 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
     return result.changes === 1;
   }
 
-  private mapChannel(row: Record<string, unknown>, links: Link[]): ChannelDb {
+  private replaceTrees(workspaceId: string, code: string, trees: ChannelTreeLink[]) {
+    this.run('DELETE FROM channel_category_tree WHERE workspace_id = ? AND channel_code = ?', [
+      workspaceId,
+      code
+    ]);
+    for (const { tree_code, role } of trees) {
+      this.run(
+        `INSERT OR IGNORE INTO channel_category_tree (workspace_id, channel_code, tree_code, role)
+         VALUES (?, ?, ?, ?)`,
+        [workspaceId, code, tree_code, role]
+      );
+    }
+  }
+
+  private mapChannel(row: Record<string, unknown>, links: Link[], trees: TreeLink[]): ChannelDb {
     return {
       workspace_id: row['workspace_id'] as string,
       code: row['code'] as string,
       label: row['label'] as string,
+      catalog_code: (row['catalog_code'] as string | null) ?? null,
       syndication_level: (row['syndication_level'] as number | null) ?? null,
       locale_codes: links.filter(link => link.channel_code === row['code']).map(l => l.locale_code),
+      category_trees: trees
+        .filter(link => link.channel_code === row['code'])
+        .map(({ tree_code, role }) => ({ tree_code, role })),
       created_at: new Date(row['created_at'] as string)
     };
   }

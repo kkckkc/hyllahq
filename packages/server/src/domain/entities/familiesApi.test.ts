@@ -66,6 +66,8 @@ beforeEach(async () => {
       code,
       label: code,
       locale_codes: [],
+      catalog_code: null,
+      category_trees: [],
       syndication_level: null,
       created_at: now
     });

@@ -40,8 +40,12 @@ const call = (method: string, path: string, body?: unknown, cookie = admin) =>
     body: body === undefined ? undefined : JSON.stringify(body)
   });
 
-const createTree = (code: string, kind = 'channel', cookie = admin) =>
-  call('POST', `${base}/category-trees`, { code, label: code, kind }, cookie);
+const createTree = (
+  code: string,
+  kind = 'channel',
+  cookie = admin,
+  catalog_code: string | null = null
+) => call('POST', `${base}/category-trees`, { code, label: code, kind, catalog_code }, cookie);
 
 const createCategory = async (tree: string, code: string, parentId: string | null = null) => {
   const response = await call('POST', `${base}/category-trees/${tree}/categories`, {
@@ -140,15 +144,98 @@ describe('category trees API', () => {
     expect((await call('DELETE', `${base}/category-trees/master`)).status).toBe(409);
   });
 
-  it('rejects a duplicate code and an unknown channel', async () => {
+  it('rejects a duplicate code and an unknown catalog', async () => {
     await createTree('google');
     expect((await createTree('google')).status).toBe(409);
     const response = await call('POST', `${base}/category-trees`, {
       code: 'web',
       label: 'Web',
-      channel_code: 'nope'
+      catalog_code: 'nope'
     });
     expect(response.status).toBe(400);
+  });
+
+  it('keeps the master out of catalogs', async () => {
+    await db.catalogs.createCatalog({
+      workspace_id: 'default',
+      code: 'sweden',
+      label: 'Sweden',
+      created_at: new Date()
+    });
+    expect((await createTree('master', 'master', admin, 'sweden')).status).toBe(400);
+    expect((await createTree('master', 'master')).status).toBe(201);
+    const moved = await call('PATCH', `${base}/category-trees/master`, { catalog_code: 'sweden' });
+    expect(moved.status).toBe(400);
+  });
+
+  it('lets channels use the trees of their catalog and of the workspace', async () => {
+    for (const code of ['sweden', 'norway']) {
+      await db.catalogs.createCatalog({
+        workspace_id: 'default',
+        code,
+        label: code,
+        created_at: new Date()
+      });
+    }
+    await createTree('shared');
+    await createTree('swedish', 'channel', admin, 'sweden');
+    const channel = (body: Record<string, unknown>) =>
+      call('POST', '/workspaces/default/channels', { label: body['code'], ...body });
+    const link = (tree_code: string, role = 'navigation') => ({ tree_code, role });
+
+    // One tree can serve several channels, a channel can use several trees
+    const web = await channel({
+      code: 'web',
+      catalog_code: 'sweden',
+      category_trees: [link('swedish'), link('shared', 'classification')]
+    });
+    expect(web.status).toBe(201);
+    expect((await web.json()).category_trees).toEqual([
+      link('swedish'),
+      link('shared', 'classification')
+    ]);
+    expect(
+      (await channel({ code: 'stores', catalog_code: 'sweden', category_trees: [link('swedish')] }))
+        .status
+    ).toBe(201);
+
+    // A channel of another catalog or of the workspace cannot use a catalog's tree
+    const other = await channel({
+      code: 'fjord',
+      catalog_code: 'norway',
+      category_trees: [link('swedish')]
+    });
+    expect(other.status).toBe(400);
+    expect((await channel({ code: 'plain', category_trees: [link('swedish')] })).status).toBe(400);
+    expect((await channel({ code: 'plain', category_trees: [link('nope')] })).status).toBe(400);
+    expect((await channel({ code: 'plain', category_trees: [link('shared')] })).status).toBe(201);
+
+    // Moving a channel or a tree must not break a link
+    const moveChannel = await call('PATCH', '/workspaces/default/channels/web', {
+      catalog_code: 'norway'
+    });
+    expect(moveChannel.status).toBe(400);
+    const moveTree = await call('PATCH', `${base}/category-trees/swedish`, {
+      catalog_code: 'norway'
+    });
+    expect(moveTree.status).toBe(409);
+    // A tree can move to the workspace, where every channel can use it
+    const widen = await call('PATCH', `${base}/category-trees/swedish`, { catalog_code: null });
+    expect((await widen.json()).catalog_code).toBeNull();
+
+    // A tree a channel uses, and a catalog a tree belongs to, cannot be deleted
+    expect((await call('DELETE', `${base}/category-trees/shared`)).status).toBe(409);
+    await createTree('norwegian', 'channel', admin, 'norway');
+    expect((await call('DELETE', '/workspaces/default/catalogs/norway')).status).toBe(409);
+    expect((await call('DELETE', `${base}/category-trees/norwegian`)).status).toBe(200);
+    expect((await call('DELETE', '/workspaces/default/catalogs/norway')).status).toBe(200);
+
+    // Deleting a channel releases its trees
+    expect((await call('DELETE', '/workspaces/default/channels/plain')).status).toBe(200);
+    const replaced = await call('PATCH', '/workspaces/default/channels/web', {
+      category_trees: []
+    });
+    expect((await replaced.json()).category_trees).toEqual([]);
   });
 
   it('lets only administrators change trees and categories', async () => {

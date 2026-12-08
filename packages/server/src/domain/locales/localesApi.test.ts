@@ -119,6 +119,8 @@ describe('locales', () => {
       code: 'web',
       label: 'Web',
       locale_codes: ['sv-SE'],
+      catalog_code: null,
+      category_trees: [],
       syndication_level: null,
       created_at: new Date()
     });

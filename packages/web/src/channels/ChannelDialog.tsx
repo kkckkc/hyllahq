@@ -1,4 +1,10 @@
-import type { Channel } from '@hyllahq/api-types/channelsContract';
+import type { Catalog } from '@hyllahq/api-types/catalogsContract';
+import type { CategoryTree } from '@hyllahq/api-types/categoriesContract';
+import {
+  CHANNEL_TREE_ROLES,
+  type Channel,
+  type ChannelTreeRole
+} from '@hyllahq/api-types/channelsContract';
 import type { Locale } from '@hyllahq/api-types/localesContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -20,27 +26,49 @@ import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
-import { parseSyndicationLevel } from './channelDraft';
+import {
+  eligibleTrees,
+  nextTreeLink,
+  parseSyndicationLevel,
+  TREE_ROLE_LABELS
+} from './channelDraft';
 import styles from './ChannelsPage.module.css';
 
 /** Creates a channel, or changes the name, locales and syndicated level of an existing one. */
 export const ChannelDialog = ({
   channel,
   locales,
+  catalogs,
+  trees,
   onClose
 }: {
   /** Null to create a new channel */
   channel: Channel | null;
   locales: Locale[];
+  catalogs: Catalog[];
+  trees: CategoryTree[];
   onClose: () => void;
 }) => {
   const queryClient = useQueryClient();
   const [label, setLabel] = useState(channel?.label ?? '');
   const [selected, setSelected] = useState<string[]>(channel?.locale_codes ?? []);
+  const [catalogCode, setCatalogCode] = useState(channel?.catalog_code ?? '');
+  // Rows get an id so that React can tell them apart while they are edited
+  const [rows, setRows] = useState(() =>
+    (channel?.category_trees ?? []).map(link => ({ ...link, id: crypto.randomUUID() }))
+  );
+  const links = rows.map(({ tree_code, role }) => ({ tree_code, role }));
   const [levelText, setLevelText] = useState(String(channel?.syndication_level ?? ''));
   const [error, setError] = useState<unknown>(null);
   const { code, setCode, locked } = useCodeDraft(label, channel?.code);
   const { level, problem } = parseSyndicationLevel(levelText);
+  const available = eligibleTrees(trees, catalogCode === '' ? null : catalogCode);
+  const nextLink = nextTreeLink(
+    links,
+    available.map(tree => tree.code)
+  );
+  const changeRow = (id: string, change: Partial<(typeof links)[number]>) =>
+    setRows(rows.map(row => (row.id === id ? { ...row, ...change } : row)));
 
   const save = useMutation({
     mutationFn: async () => {
@@ -49,7 +77,9 @@ export const ChannelDialog = ({
           workspace: WORKSPACE,
           channel: channel.code,
           label,
+          catalog_code: catalogCode === '' ? null : catalogCode,
           locale_codes: selected,
+          category_trees: links,
           syndication_level: level
         });
         return;
@@ -58,7 +88,9 @@ export const ChannelDialog = ({
         workspace: WORKSPACE,
         code,
         label,
+        catalog_code: catalogCode === '' ? null : catalogCode,
         locale_codes: selected,
+        category_trees: links,
         syndication_level: level
       });
     },
@@ -91,6 +123,23 @@ export const ChannelDialog = ({
               <Input required value={label} onChange={event => setLabel(event.target.value)} />
             </Field>
             <CodeField code={code} locked={locked} onChange={setCode} />
+            {catalogs.length > 0 && (
+              <Field>
+                <FieldLabel>Catalog</FieldLabel>
+                <select
+                  className={styles.select}
+                  value={catalogCode}
+                  onChange={event => setCatalogCode(event.target.value)}
+                >
+                  <option value="">None, publishes the whole workspace</option>
+                  {catalogs.map(catalog => (
+                    <option key={catalog.code} value={catalog.code}>
+                      {catalog.label} ({catalog.code})
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
             <Fieldset>
               <FieldsetLegend>Locales</FieldsetLegend>
               <div className={styles.checks}>
@@ -111,6 +160,70 @@ export const ChannelDialog = ({
                     {locale.label}
                   </label>
                 ))}
+              </div>
+            </Fieldset>
+            <Fieldset>
+              <FieldsetLegend>Category trees</FieldsetLegend>
+              <div className={styles.links}>
+                {rows.length === 0 && <span className={styles.muted}>No category trees</span>}
+                {rows.map(link => (
+                  <div key={link.id} className={styles.link}>
+                    <select
+                      aria-label="Category tree"
+                      className={styles.select}
+                      value={link.tree_code}
+                      onChange={event => changeRow(link.id, { tree_code: event.target.value })}
+                    >
+                      {[
+                        ...available,
+                        ...trees.filter(
+                          tree => tree.code === link.tree_code && !available.includes(tree)
+                        )
+                      ].map(tree => (
+                        <option key={tree.code} value={tree.code}>
+                          {tree.label}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Role"
+                      className={styles.select}
+                      value={link.role}
+                      onChange={event =>
+                        changeRow(link.id, { role: event.target.value as ChannelTreeRole })
+                      }
+                    >
+                      {CHANNEL_TREE_ROLES.map(role => (
+                        <option key={role} value={role}>
+                          {TREE_ROLE_LABELS[role]}
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      tone="neutral"
+                      size="sm"
+                      onClick={() => setRows(rows.filter(row => row.id !== link.id))}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                ))}
+                <div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    tone="neutral"
+                    size="sm"
+                    disabled={nextLink === null}
+                    onClick={() =>
+                      nextLink && setRows([...rows, { ...nextLink, id: crypto.randomUUID() }])
+                    }
+                  >
+                    Add category tree
+                  </Button>
+                </div>
               </div>
             </Fieldset>
             <Field>

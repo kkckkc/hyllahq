@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import { SqliteRequirementsDatabase } from '../domain/requirements/db/sqliteRequirements';
 import { SqliteAttributesDatabase } from '../domain/attributes/db/sqliteAttributes';
 import { SqliteAuthDatabase } from '../domain/auth/db/sqliteAuth';
+import { SqliteCatalogsDatabase } from '../domain/catalogs/db/sqliteCatalogs';
 import { SqliteCategoriesDatabase } from '../domain/categories/db/sqliteCategories';
 import { SqliteRelationsDatabase } from '../domain/relations/db/sqliteRelations';
 import { SqliteEntitiesDatabase } from '../domain/entities/db/sqliteEntities';
@@ -28,6 +29,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   const entities = new SqliteEntitiesDatabase(db);
   const values = new SqliteValuesDatabase(db);
   const locales = new SqliteLocalesDatabase(db);
+  const catalogs = new SqliteCatalogsDatabase(db);
   const externalIdentifiers = new SqliteExternalIdentifiersDatabase(db);
   const variants = new SqliteVariantsDatabase(db);
   const categories = new SqliteCategoriesDatabase(db);
@@ -47,6 +49,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     entities,
     values,
     locales,
+    catalogs,
     externalIdentifiers,
     variants,
     categories,
@@ -81,6 +84,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     entities,
     values,
     locales,
+    catalogs,
     externalIdentifiers,
     variants,
     categories,

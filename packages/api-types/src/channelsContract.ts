@@ -1,11 +1,27 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 
+/** What a category tree is used for by a channel. More roles can be added later. */
+export const CHANNEL_TREE_ROLES = ['navigation', 'classification'] as const;
+export const channelTreeRoleSchema = z.enum(CHANNEL_TREE_ROLES);
+export type ChannelTreeRole = z.infer<typeof channelTreeRoleSchema>;
+
+export const channelTreeSchema = z.object({
+  tree_code: z.string(),
+  role: channelTreeRoleSchema.describe(
+    'navigation is how the channel lets people browse; classification is the taxonomy it exports'
+  )
+});
+
 export const channelSchema = z.object({
   workspace: z.string(),
   code: z.string(),
   label: z.string(),
+  catalog_code: z.string().nullable().describe('The catalog the channel belongs to, if any'),
   locale_codes: z.array(z.string()),
+  category_trees: z
+    .array(channelTreeSchema)
+    .describe('The category trees the channel uses; a tree can serve several channels'),
   syndication_level: z
     .number()
     .int()
@@ -46,7 +62,9 @@ export const channelsContract = {
         workspaceParam.extend({
           code: codeSchema,
           label,
+          catalog_code: z.string().min(1).nullable().default(null),
           locale_codes: z.array(z.string().min(1)).default([]),
+          category_trees: z.array(channelTreeSchema).default([]),
           syndication_level: syndicationLevel.default(null)
         })
       )
@@ -55,12 +73,15 @@ export const channelsContract = {
       .route({
         method: 'PATCH',
         path: '/workspaces/{workspace}/channels/{channel}',
-        description: 'The code is fixed. Fields left out are kept'
+        description:
+          'The code is fixed. Fields left out are kept. A channel can only use category trees of its own catalog or of the workspace'
       })
       .input(
         channelParams.extend({
           label: label.optional(),
+          catalog_code: z.string().min(1).nullable().optional(),
           locale_codes: z.array(z.string().min(1)).optional(),
+          category_trees: z.array(channelTreeSchema).optional(),
           syndication_level: syndicationLevel.optional()
         })
       )
@@ -70,7 +91,7 @@ export const channelsContract = {
         method: 'DELETE',
         path: '/workspaces/{workspace}/channels/{channel}',
         description:
-          'Only a channel that no category tree, requirement or value uses can be deleted'
+          'Only a channel that no requirement or value uses can be deleted. Its category tree links go with it'
       })
       .input(channelParams)
       .output(ok),
