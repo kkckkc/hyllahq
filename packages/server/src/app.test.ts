@@ -186,13 +186,14 @@ describe('jobs API', () => {
     expect((await get('/jobs/runs')).status).toBe(401);
 
     const user = (await db.auth.getUserByUsername('admin'))!;
-    await db.auth.createUser({
+    const memberUser = await db.auth.createUser({
       ...user,
       id: 'plain',
       username: 'plain',
       email: null,
       is_admin: false
     });
+    await db.workspaces.setMemberRoles('default', memberUser.id, ['viewer'], new Date());
     const cookie = cookiesFrom(
       await post('/auth/login', { username: 'plain', password: credentials.password })
     );

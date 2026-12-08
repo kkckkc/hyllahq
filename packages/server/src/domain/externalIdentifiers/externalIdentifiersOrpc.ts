@@ -3,6 +3,7 @@ import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
+import { requireDataEdit } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
@@ -11,13 +12,6 @@ import type { ExternalIdentifierDb } from './db/externalIdentifiersDatabase';
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(externalIdentifiersContract).$context<Context>();
-
-const requireAdmin = base.middleware(({ context, next }) => {
-  if (!context.event.context.user.is_admin) {
-    throw new ORPCError('FORBIDDEN', { message: 'Administrator access required' });
-  }
-  return next();
-});
 
 const toApi = ({ system, id, created_at }: ExternalIdentifierDb) => ({
   system,
@@ -40,7 +34,7 @@ const router = base.router({
       return list.map(toApi);
     }),
 
-    add: identifiers.add.use(requireAdmin).handler(async ({ input, context }) => {
+    add: identifiers.add.use(requireDataEdit).handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
       const identifier: ExternalIdentifierDb = {
         workspace_id: input.workspace,
@@ -62,7 +56,7 @@ const router = base.router({
       return toApi(identifier);
     }),
 
-    remove: identifiers.remove.use(requireAdmin).handler(async ({ input, context }) => {
+    remove: identifiers.remove.use(requireDataEdit).handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
       const removed = await context.db.externalIdentifiers.remove(
         input.workspace,

@@ -11,7 +11,7 @@ import type { RelationType } from '@hyllahq/api-types/relationsContract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
-import { currentUserQuery } from '../auth/session';
+import { useCan } from '../auth/workspaceAccess';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
@@ -24,11 +24,10 @@ type Dialogs = { type: RelationType | null } | null;
 
 export const RelationTypesPage = () => {
   const queryClient = useQueryClient();
-  const { data: user } = useQuery(currentUserQuery);
   const types = useQuery(relationTypesQuery);
   const entityTypes = useQuery(entityTypesQuery);
   const [dialog, setDialog] = useState<Dialogs>(null);
-  const canEdit = user?.is_admin === true;
+  const canEdit = useCan('schema.edit');
 
   const remove = useMutation({
     mutationFn: (code: string) => api.relationTypes.delete({ workspace: WORKSPACE, type: code }),

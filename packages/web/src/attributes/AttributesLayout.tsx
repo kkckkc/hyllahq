@@ -18,7 +18,7 @@ import { PlusIcon, TrashIcon } from '@hyllahq/components/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
-import { currentUserQuery } from '../auth/session';
+import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { SecondaryCount, SecondaryLayout, secondaryLinkClass } from '../routes/SecondaryLayout';
 import { AttributeGroupDialog } from './AttributeGroupDialog';
@@ -31,12 +31,11 @@ export const AttributesLayout = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { groupId } = useParams({ strict: false });
-  const { data: user } = useQuery(currentUserQuery);
   const groups = useQuery(attributeGroupsQuery);
   const attributes = useQuery(attributesQuery);
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [removing, setRemoving] = useState<AttributeGroup | null>(null);
-  const canEdit = user?.is_admin === true;
+  const canEdit = useCan('schema.edit');
 
   // An attribute in several groups counts in each of them
   const counts = new Map<string, number>();

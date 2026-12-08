@@ -7,6 +7,7 @@ import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
+import { requireSchemaEdit } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { VariantDefinitionDb } from './db/variantsDatabase';
@@ -16,13 +17,6 @@ import { orVariantError, validateLevels } from './variantTree';
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(variantDefinitionsContract).$context<Context>();
-
-const requireAdmin = base.middleware(({ context, next }) => {
-  if (!context.event.context.user.is_admin) {
-    throw new ORPCError('FORBIDDEN', { message: 'Administrator access required' });
-  }
-  return next();
-});
 
 const toDefinition = ({ workspace_id, ...definition }: VariantDefinitionDb): VariantDefinition => ({
   ...definition,
@@ -50,7 +44,7 @@ const router = base.router({
       );
     }),
 
-    create: definitions.create.use(requireAdmin).handler(async ({ input, context }) => {
+    create: definitions.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const now = new Date();
       const created: VariantDefinitionDb = {
@@ -75,7 +69,7 @@ const router = base.router({
       return toDefinition(created);
     }),
 
-    update: definitions.update.use(requireAdmin).handler(async ({ input, context }) => {
+    update: definitions.update.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const current = await loadDefinition(context.db, input.workspace, input.id);
       if (input.levels !== undefined && (await inUse(context.db, current))) {
         throw new ORPCError('CONFLICT', {
@@ -99,7 +93,7 @@ const router = base.router({
       return toDefinition(updated);
     }),
 
-    delete: definitions.delete.use(requireAdmin).handler(async ({ input, context }) => {
+    delete: definitions.delete.use(requireSchemaEdit).handler(async ({ input, context }) => {
       await loadDefinition(context.db, input.workspace, input.id);
       try {
         await context.db.core.transaction(tx =>
@@ -115,7 +109,7 @@ const router = base.router({
     }),
 
     previewMigration: definitions.previewMigration
-      .use(requireAdmin)
+      .use(requireSchemaEdit)
       .handler(async ({ input, context }) =>
         orVariantError(
           previewMigration(
@@ -127,7 +121,7 @@ const router = base.router({
       ),
 
     applyMigration: definitions.applyMigration
-      .use(requireAdmin)
+      .use(requireSchemaEdit)
       .handler(async ({ input, context }) =>
         orVariantError(
           applyMigration(

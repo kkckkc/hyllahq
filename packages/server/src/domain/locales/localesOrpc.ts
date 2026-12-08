@@ -3,6 +3,7 @@ import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
+import { requireSchemaEdit } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { fallbackChain, type LocaleDb } from './db/localesDatabase';
@@ -10,13 +11,6 @@ import { fallbackChain, type LocaleDb } from './db/localesDatabase';
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(localesContract).$context<Context>();
-
-const requireAdmin = base.middleware(({ context, next }) => {
-  if (!context.event.context.user.is_admin) {
-    throw new ORPCError('FORBIDDEN', { message: 'Administrator access required' });
-  }
-  return next();
-});
 
 const toLocale = ({ workspace_id, created_at, ...locale }: LocaleDb): Locale => ({
   ...locale,
@@ -55,7 +49,7 @@ const router = base.router({
       return (await context.db.locales.listLocales(input.workspace)).map(toLocale);
     }),
 
-    create: base.locales.create.use(requireAdmin).handler(async ({ input, context }) => {
+    create: base.locales.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       // A new locale has nothing pointing at it, so its fallback cannot make a cycle
       checkFallback(
@@ -74,7 +68,7 @@ const router = base.router({
       return toLocale(locale);
     }),
 
-    update: base.locales.update.use(requireAdmin).handler(async ({ input, context }) => {
+    update: base.locales.update.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const existing = await requireLocale(context.db, input.workspace, input.locale);
       const fallback =
         input.fallback_code === undefined ? existing.fallback_code : input.fallback_code;
@@ -88,7 +82,7 @@ const router = base.router({
       return toLocale(updated);
     }),
 
-    delete: base.locales.delete.use(requireAdmin).handler(async ({ input, context }) => {
+    delete: base.locales.delete.use(requireSchemaEdit).handler(async ({ input, context }) => {
       await requireLocale(context.db, input.workspace, input.locale);
       if (await context.db.locales.isLocaleInUse(input.workspace, input.locale)) throw inUse();
       try {

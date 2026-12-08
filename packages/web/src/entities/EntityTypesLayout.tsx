@@ -3,21 +3,20 @@ import { PlusIcon } from '@hyllahq/components/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Fragment } from 'react';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { currentUserQuery } from '../auth/session';
+import { useCan } from '../auth/workspaceAccess';
 import { SecondaryChildren, SecondaryLayout, secondaryLinkClass } from '../routes/SecondaryLayout';
 import { entityTypesQuery, familiesQuery } from './entityTypeQueries';
 
 /** The secondary sidebar of the entity types. The selected type shows its families below it. */
 export const EntityTypesLayout = () => {
   const navigate = useNavigate();
-  const { data: user } = useQuery(currentUserQuery);
   const { entityTypeId } = useParams({ strict: false });
   const entityTypes = useQuery(entityTypesQuery);
   const families = useQuery({
     ...familiesQuery(entityTypeId ?? ''),
     enabled: entityTypeId !== undefined
   });
-  const canEdit = user?.is_admin === true;
+  const canEdit = useCan('schema.edit');
 
   return (
     <SecondaryLayout

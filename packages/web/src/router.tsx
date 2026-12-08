@@ -6,6 +6,7 @@ import { CategoriesLayout } from './categories/CategoriesLayout';
 import { CategoryPage } from './categories/CategoryPage';
 import { CategoryTreePage } from './categories/CategoryTreePage';
 import { LocalesPage } from './locales/LocalesPage';
+import { MembersPage } from './members/MembersPage';
 import { UsersPage } from './users/UsersPage';
 import { RelationTypesPage } from './relations/RelationTypesPage';
 import { EntityTypePage, EntityTypesIndexPage, NewEntityTypePage } from './entities/EntityTypePage';
@@ -154,6 +155,12 @@ const localesRoute = createRoute({
   component: LocalesPage
 });
 
+const membersRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: '/members',
+  component: MembersPage
+});
+
 const usersRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: '/users',
@@ -191,7 +198,7 @@ export const router = createRouter({
       categoryTreesRoute.addChildren([categoryTreesIndexRoute, categoryTreeRoute, categoryRoute]),
       relationTypesRoute,
       channelsRoute,
-      settingsRoute.addChildren([settingsIndexRoute, localesRoute, usersRoute])
+      settingsRoute.addChildren([settingsIndexRoute, localesRoute, membersRoute, usersRoute])
     ])
   ])
 });

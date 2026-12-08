@@ -96,7 +96,7 @@ const kitFields = [{ key: 'quantity', label: 'Quantity', kind: 'integer', requir
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
   await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
-  await db.auth.createUser({
+  const memberUser = await db.auth.createUser({
     id: randomUUID(),
     username: 'member',
     email: null,
@@ -108,6 +108,7 @@ beforeEach(async () => {
     created_at: now,
     updated_at: now
   });
+  await db.workspaces.setMemberRoles('default', memberUser.id, ['viewer'], new Date());
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,

@@ -11,7 +11,7 @@ import {
 } from '@hyllahq/components/Table';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { currentUserQuery } from '../auth/session';
+import { useCan } from '../auth/workspaceAccess';
 import { PageHeader } from '../routes/PageHeader';
 import { AttributeDialog } from './AttributeDialog';
 import styles from './AttributesPage.module.css';
@@ -84,12 +84,11 @@ const AttributeTable = ({
 
 /** The attributes of one group, or all of them when no group is given. */
 export const AttributesPage = ({ groupId }: { groupId?: string }) => {
-  const { data: user } = useQuery(currentUserQuery);
   const attributes = useQuery(attributesQuery);
   const groups = useQuery(attributeGroupsQuery);
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [filter, setFilter] = useState('');
-  const canEdit = user?.is_admin === true;
+  const canEdit = useCan('schema.edit');
 
   const groupList = groups.data ?? [];
   const groupLabels = new Map(groupList.map(group => [group.id, group.label]));

@@ -3,6 +3,7 @@ import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { AttributeValueError } from '../attributes/attributeValues';
+import { requireDataEdit } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { readValues, removeValue, setValue, ValueError } from './valueService';
@@ -10,13 +11,6 @@ import { readValues, removeValue, setValue, ValueError } from './valueService';
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(valuesContract).$context<Context>();
-
-const requireAdmin = base.middleware(({ context, next }) => {
-  if (!context.event.context.user.is_admin) {
-    throw new ORPCError('FORBIDDEN', { message: 'Administrator access required' });
-  }
-  return next();
-});
 
 /** The API says `*` for not scoped; storage says `''`. */
 const toStored = (scope: string) => (scope === unscoped ? '' : scope);
@@ -93,7 +87,7 @@ const router = base.router({
       return toApiValue(found(match ?? null, 'No value'));
     }),
 
-    set: values.set.use(requireAdmin).handler(async ({ input, context }) => {
+    set: values.set.use(requireDataEdit).handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const locale = toStored(input.locale);
       const channel = toStored(input.channel);
@@ -110,7 +104,7 @@ const router = base.router({
       return match ? toApiValue(match) : null;
     }),
 
-    remove: values.remove.use(requireAdmin).handler(async ({ input, context }) => {
+    remove: values.remove.use(requireDataEdit).handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const removed = await orBadRequest(
         removeValue(

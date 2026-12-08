@@ -4,6 +4,7 @@ import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
+import { requireSchemaEdit, requireDataEdit } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
@@ -17,13 +18,6 @@ import {
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(relationsContract).$context<Context>();
-
-const requireAdmin = base.middleware(({ context, next }) => {
-  if (!context.event.context.user.is_admin) {
-    throw new ORPCError('FORBIDDEN', { message: 'Administrator access required' });
-  }
-  return next();
-});
 
 const toType = ({ workspace_id, created_at, ...type }: RelationTypeDb) => ({
   ...type,
@@ -85,7 +79,7 @@ const router = base.router({
       return (await context.db.relations.listTypes(input.workspace)).map(toType);
     }),
 
-    create: base.relationTypes.create.use(requireAdmin).handler(async ({ input, context }) => {
+    create: base.relationTypes.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const keys = input.fields.map(field => field.key);
       if (new Set(keys).size !== keys.length) throw badRequest('Field keys must be unique');
@@ -112,7 +106,7 @@ const router = base.router({
       return toType(type);
     }),
 
-    update: base.relationTypes.update.use(requireAdmin).handler(async ({ input, context }) => {
+    update: base.relationTypes.update.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const existing = await requireType(context.db, input.workspace, input.type);
       const updated = {
         ...existing,
@@ -125,7 +119,7 @@ const router = base.router({
       return toType(updated);
     }),
 
-    delete: base.relationTypes.delete.use(requireAdmin).handler(async ({ input, context }) => {
+    delete: base.relationTypes.delete.use(requireSchemaEdit).handler(async ({ input, context }) => {
       await requireType(context.db, input.workspace, input.type);
       await orForeign(
         context.db.relations.deleteType(input.workspace, input.type),
@@ -157,7 +151,7 @@ const router = base.router({
       return result;
     }),
 
-    create: base.relations.create.use(requireAdmin).handler(async ({ input, context }) => {
+    create: base.relations.create.use(requireDataEdit).handler(async ({ input, context }) => {
       const type = await requireType(context.db, input.workspace, input.type_code);
       if (input.source_id === input.target_id) {
         throw badRequest('An entity cannot be related to itself');
@@ -210,7 +204,7 @@ const router = base.router({
       });
     }),
 
-    update: base.relations.update.use(requireAdmin).handler(async ({ input, context }) => {
+    update: base.relations.update.use(requireDataEdit).handler(async ({ input, context }) => {
       const existing = await requireRelation(context.db, input.workspace, input.id);
       const type = found(
         await context.db.relations.getType(input.workspace, existing.type_code),
@@ -224,7 +218,7 @@ const router = base.router({
       return toRelation(updated);
     }),
 
-    delete: base.relations.delete.use(requireAdmin).handler(async ({ input, context }) => {
+    delete: base.relations.delete.use(requireDataEdit).handler(async ({ input, context }) => {
       await requireRelation(context.db, input.workspace, input.id);
       await context.db.relations.deleteRelation(input.workspace, input.id);
       return { ok: true };

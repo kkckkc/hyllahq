@@ -17,8 +17,10 @@ import { createRequirementsHandler } from './domain/requirements/requirementsOrp
 import { createExternalIdentifiersHandler } from './domain/externalIdentifiers/externalIdentifiersOrpc';
 import { createJobsHandler } from './domain/jobs/jobsOrpc';
 import { createValuesHandler } from './domain/values/valuesOrpc';
+import { createMembersHandler } from './domain/workspace/membersOrpc';
 import { createWorkspaceHandler } from './domain/workspace/workspaceOrpc';
 import { createAuthMiddleware } from './middleware/auth';
+import { createWorkspaceAccessMiddleware } from './middleware/workspaceAccess';
 import { securityHeaders } from './middleware/securityHeaders';
 import { createLogger } from './utils/logger';
 
@@ -48,7 +50,9 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createProtectedAuthHandler(deps));
   app.use(createUsersHandler(deps));
   app.use(createJobsHandler(deps.db));
+  app.use(createWorkspaceAccessMiddleware(deps.db));
   app.use(createWorkspaceHandler(deps.db));
+  app.use(createMembersHandler(deps.db));
   app.use(createAttributesHandler(deps.db));
   app.use(createEntitiesHandler(deps.db));
   app.use(createValuesHandler(deps.db));
