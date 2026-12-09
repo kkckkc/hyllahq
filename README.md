@@ -172,6 +172,13 @@ value is set on the entity or on an ancestor. Definitions are managed under
 `preview-migration` and `apply-migration`. A channel's `syndication_level` decides which level
 `.../channels/{channel}/export` flattens to.
 
+### Record detail
+
+Opening a record in the catalog shows its values by attribute group, for a chosen locale and
+channel. Each attribute is saved on its own through `values.set` (or `values.remove` when emptied).
+Attributes that are not localizable or scopable are stored under `*`. A value inherited from a
+parent is read-only until overridden, and a rejected value is shown on the attribute it concerns.
+
 ## Development
 
 ```bash

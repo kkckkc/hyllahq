@@ -1,7 +1,6 @@
 import { type EntityStatus, entityStatuses } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Input } from '@hyllahq/components/Input';
-import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import {
   Table,
   TableBody,
@@ -11,12 +10,14 @@ import {
   TableRow
 } from '@hyllahq/components/Table';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import styles from './CatalogPage.module.css';
 import { PAGE_SIZE, entitySearchQuery } from './entitySearchQueries';
+import { relativeTime } from './relativeTime';
 
 export type CatalogSearch = { q?: string; status?: EntityStatus; page?: number };
 
@@ -61,103 +62,129 @@ export const CatalogPage = ({
   const goTo = (next: number) => onSearchChange({ ...search, page: next <= 1 ? undefined : next });
 
   return (
-    <div className={styles.page}>
-      <PageHeader
-        eyebrow="Products"
-        title={entityType.label}
-        subtitle={records.data ? `${total} records` : undefined}
-      />
-      <div className={styles.toolbar}>
+    <div className={styles.screen}>
+      <div className={styles.bar}>
         <Input
           className={styles.search}
           type="search"
           aria-label="Search records"
-          placeholder="Search by name, identifier or id"
+          placeholder="Search name, identifier or any value…"
           value={typed}
           onChange={event => setTyped(event.target.value)}
         />
-        <Select
-          value={search.status ?? ALL}
-          onValueChange={value =>
-            onSearchChange({
-              ...search,
-              status: value === ALL ? undefined : (value as EntityStatus),
-              page: undefined
-            })
-          }
-        >
-          <SelectTrigger aria-label="Status" />
-          <SelectContent>
-            <SelectItem value={ALL}>All statuses</SelectItem>
-            {entityStatuses.map(status => (
-              <SelectItem key={status} value={status}>
-                {statusLabel(status)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
       </div>
-      {records.error && <p role="alert">{errorMessage(records.error)}</p>}
-      {records.data && (
-        <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Record</TableHead>
-                <TableHead>Family</TableHead>
-                {records.data.columns.map(column => (
-                  <TableHead key={column.attribute_id}>{column.label}</TableHead>
-                ))}
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {records.data.items.map(({ entity, title, family_label, values }) => (
-                <TableRow key={entity.id}>
-                  <TableCell>{title}</TableCell>
-                  <TableCell>{family_label}</TableCell>
-                  {records.data.columns.map(column => (
-                    <TableCell key={column.attribute_id}>
-                      {values[column.attribute_id] ?? <span className={styles.muted}>-</span>}
-                    </TableCell>
-                  ))}
-                  <TableCell>{statusLabel(entity.status)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {total === 0 && (
-            <p className={styles.muted}>
-              {q === '' && search.status === undefined
-                ? 'There are no records of this type yet.'
-                : 'No records match.'}
-            </p>
-          )}
-          <div className={styles.pager}>
-            <span className={styles.muted}>
-              {first}-{last} of {total}
-            </span>
-            <Button
-              variant="ghost"
-              tone="neutral"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => goTo(page - 1)}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="ghost"
-              tone="neutral"
-              size="sm"
-              disabled={last >= total}
-              onClick={() => goTo(page + 1)}
-            >
-              Next
-            </Button>
+      <div className={styles.page}>
+        <PageHeader
+          eyebrow="Catalog"
+          title={entityType.label}
+          subtitle={records.data ? `${total} records` : undefined}
+        />
+        <div className={styles.filters}>
+          <div role="tablist" aria-label="Status" className={styles.tabs}>
+            {[ALL, ...entityStatuses].map(status => (
+              <button
+                key={status}
+                type="button"
+                role="tab"
+                aria-selected={(search.status ?? ALL) === status}
+                className={styles.tab}
+                onClick={() =>
+                  onSearchChange({
+                    ...search,
+                    status: status === ALL ? undefined : (status as EntityStatus),
+                    page: undefined
+                  })
+                }
+              >
+                {status === ALL ? 'All' : statusLabel(status as EntityStatus)}
+              </button>
+            ))}
           </div>
-        </>
-      )}
+        </div>
+        {records.error && <p role="alert">{errorMessage(records.error)}</p>}
+        {records.data && (
+          <>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Record</TableHead>
+                  <TableHead>Family</TableHead>
+                  {records.data.columns.map(column => (
+                    <TableHead key={column.attribute_id}>{column.label}</TableHead>
+                  ))}
+                  <TableHead>Status</TableHead>
+                  <TableHead align="end">Updated</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {records.data.items.map(({ entity, title, family_label, values }) => (
+                  <TableRow key={entity.id}>
+                    <TableCell>
+                      <Link
+                        to="/catalog/$entityTypeId/$entityId"
+                        params={{ entityTypeId, entityId: entity.id }}
+                        className={styles.recordTitle}
+                      >
+                        {title}
+                      </Link>
+                      <span className={styles.mono}>{entity.id}</span>
+                    </TableCell>
+                    <TableCell>{family_label}</TableCell>
+                    {records.data.columns.map(column => (
+                      <TableCell key={column.attribute_id}>
+                        {values[column.attribute_id] ?? <span className={styles.muted}>-</span>}
+                      </TableCell>
+                    ))}
+                    <TableCell>
+                      <span className={styles.status}>
+                        <span
+                          className={styles.dot}
+                          data-status={entity.status}
+                          aria-hidden="true"
+                        />
+                        {statusLabel(entity.status)}
+                      </span>
+                    </TableCell>
+                    <TableCell align="end" className={styles.muted}>
+                      {relativeTime(entity.updated_at)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            {total === 0 && (
+              <p className={styles.muted}>
+                {q === '' && search.status === undefined
+                  ? 'There are no records of this type yet.'
+                  : 'No records match.'}
+              </p>
+            )}
+            <div className={styles.pager}>
+              <span className={styles.muted}>
+                {first}-{last} of {total}
+              </span>
+              <Button
+                variant="ghost"
+                tone="neutral"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => goTo(page - 1)}
+              >
+                Previous
+              </Button>
+              <Button
+                variant="ghost"
+                tone="neutral"
+                size="sm"
+                disabled={last >= total}
+                onClick={() => goTo(page + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 };

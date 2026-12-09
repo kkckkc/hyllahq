@@ -21,6 +21,7 @@ import { AppShell } from './routes/AppShell';
 import { HomePage } from './routes/HomePage';
 import { entityStatuses } from '@hyllahq/api-types/entitiesContract';
 import { CatalogPage, type CatalogSearch } from './catalog/CatalogPage';
+import { EntityDetailPage } from './catalog/EntityDetailPage';
 import { SettingsLayout } from './settings/SettingsLayout';
 
 const rootRoute = createRootRoute();
@@ -77,6 +78,15 @@ const catalogRoute = createRoute({
         onSearchChange={search => navigate({ search, replace: true })}
       />
     );
+  }
+});
+
+const entityRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: '/catalog/$entityTypeId/$entityId',
+  component: () => {
+    const { entityTypeId, entityId } = entityRoute.useParams();
+    return <EntityDetailPage key={entityId} entityTypeId={entityTypeId} entityId={entityId} />;
   }
 });
 
@@ -214,6 +224,7 @@ export const router = createRouter({
     protectedRoute.addChildren([
       homeRoute,
       catalogRoute,
+      entityRoute,
       attributesRoute.addChildren([allAttributesRoute, groupAttributesRoute]),
       entityTypesRoute.addChildren([
         entityTypesIndexRoute,
