@@ -2,10 +2,8 @@
 
 - @id:hh
   HyllaHQ is a product information management (PIM) system for modelling, enriching and publishing product data.
-
   - @id:hh.access
     Users sign in and work within workspaces, with access controlled per workspace.
-
     - @id:hh.access.login
       Users can sign in with a username and password and keep a session; the authentication provider is pluggable.
 
@@ -23,7 +21,6 @@
 
   - @id:hh.model
     Administrators define what can be recorded about products and how records are structured.
-
     - @id:hh.model.attributes
       Administrators can define attributes of many types (text, rich text, number, measurement, select, multi-select,
       boolean, date, price, asset reference, table, entity reference), archive them rather than delete them, and
@@ -54,7 +51,6 @@
 
   - @id:hh.localization
     Values can differ by language and sales channel.
-
     - @id:hh.localization.locales
       Administrators can manage locales, each with a fallback locale, so missing translations resolve along a
       fallback chain.
@@ -72,7 +68,6 @@
 
   - @id:hh.catalog
     Users browse, create and edit product records.
-
     - @id:hh.catalog.list
       Users can list, search and filter records.
 
@@ -98,7 +93,6 @@
 
   - @id:hh.catalogs
     Catalogs group channels and category trees within a workspace.
-
     - @id:hh.catalogs.management
       Administrators can create and manage catalogs and assign channels and category trees to them.
 
@@ -110,7 +104,6 @@
 
   - @id:hh.integration
     Product data can be exchanged with other systems.
-
     - @id:hh.integration.channel-export
       A channel's records can be exported flattened to its syndication level.
 
@@ -119,13 +112,11 @@
 
   - @id:hh.operations
     Background processing and administration.
-
     - @id:hh.operations.jobs
       Background and recurring jobs run on one or more job servers with retries; platform administrators can inspect
       servers, schedules and runs, trigger or enable schedules and cancel queued runs.
 
   - @id:hh.extensibility
     Plugins can extend the data model.
-
     - @id:hh.extensibility.plugin-types @status:partial
       Plugins can register entity types, attributes and groups under a namespaced code.

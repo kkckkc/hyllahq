@@ -17,7 +17,6 @@ exceptions or uncertainty.
 ```md
 - @id:hh.catalog
   HyllaHQ lets users browse and edit product records.
-
   - @id:hh.catalog.variants
     Users can model variants as a tree.
 ```
