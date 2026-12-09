@@ -1,5 +1,6 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
+import { scopeSchema, unscoped } from './valuesContract';
 
 export const entityStatuses = ['draft', 'active', 'archived'] as const;
 export const entityStatusSchema = z.enum(entityStatuses);
@@ -37,6 +38,16 @@ export const entityColumnSchema = z.object({
   attribute_id: z.string(),
   label: z.string()
 });
+
+export const initialValueSchema = z.object({
+  attribute_id: z.string(),
+  locale: scopeSchema.default(unscoped),
+  channel: scopeSchema.default(unscoped),
+  value: z.unknown()
+});
+
+/** Sent with a rejected create: the message per value, keyed `attribute_id:locale:channel`. */
+export type CreateFieldErrors = Record<string, string>;
 
 const workspaceParam = z.object({ workspace: z.string() });
 const idParams = workspaceParam.extend({ id: z.string() });
@@ -98,7 +109,11 @@ export const entitiesContract = {
             .record(z.string(), z.unknown())
             .default({})
             .describe('Attribute id to value, for the axes of the level of a variant'),
-          status: entityStatusSchema.default('draft')
+          status: entityStatusSchema.default('draft'),
+          values: z
+            .array(initialValueSchema)
+            .default([])
+            .describe('Initial values; if any is rejected nothing is created')
         })
       )
       .output(entitySchema),

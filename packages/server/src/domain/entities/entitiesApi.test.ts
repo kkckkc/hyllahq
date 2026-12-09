@@ -212,6 +212,84 @@ describe('entities API', () => {
     });
   });
 
+  describe('initial values', () => {
+    const withAttributes = async () => {
+      const group = await json(
+        await call('POST', `${base}/attribute-groups`, { code: 'basics', label: 'Basics' })
+      );
+      const attribute = async (code: string, type: string) =>
+        (
+          await json(
+            await call('POST', `${base}/attributes`, {
+              code,
+              label: code,
+              type,
+              config: {},
+              group_ids: [group['id']]
+            })
+          )
+        )['id'];
+      const type = await json(await createType('product', { base_group_ids: [group['id']] }));
+      return {
+        type,
+        name: await attribute('name', 'text'),
+        weight: await attribute('weight', 'number')
+      };
+    };
+    const count = async (typeId: string) =>
+      (await db.entities.listEntities('default', { entity_type_id: typeId })).length;
+
+    it('stores the values with the new entity', async () => {
+      const { type, name, weight } = await withAttributes();
+      const response = await createEntity({
+        entity_type_id: type['id'],
+        values: [
+          { attribute_id: name, value: 'Runner' },
+          { attribute_id: weight, value: 12 }
+        ]
+      });
+      expect(response.status).toBe(201);
+      const entity = await json(response);
+      const values = (await (
+        await call('GET', `${base}/entities/${entity['id']}/values?locale=*&channel=*`)
+      ).json()) as { attribute_id: string; value: unknown }[];
+      expect(values.map(v => [v.attribute_id, v.value]).sort()).toEqual(
+        [
+          [name, 'Runner'],
+          [weight, 12]
+        ].sort()
+      );
+    });
+
+    it('saves nothing when a value is rejected, and reports each one', async () => {
+      const { type, name, weight } = await withAttributes();
+      const response = await createEntity({
+        entity_type_id: type['id'],
+        values: [
+          { attribute_id: name, value: 'Runner' },
+          { attribute_id: weight, value: 'heavy' }
+        ]
+      });
+      expect(response.status).toBe(400);
+      const body = (await response.json()) as { data: { field_errors: Record<string, string> } };
+      expect(Object.keys(body.data.field_errors)).toEqual([`${weight}:*:*`]);
+      expect(await count(type['id'] as string)).toBe(0);
+    });
+
+    it('rejects values for attributes outside the family', async () => {
+      const { type } = await withAttributes();
+      const stray = await json(
+        await call('POST', `${base}/attributes`, { code: 'stray', label: 'Stray', type: 'text' })
+      );
+      const response = await createEntity({
+        entity_type_id: type['id'],
+        values: [{ attribute_id: stray['id'], value: 'x' }]
+      });
+      expect(response.status).toBe(400);
+      expect(await count(type['id'] as string)).toBe(0);
+    });
+  });
+
   it('searches records with paging, readable by viewers', async () => {
     const { type } = await setup();
     for (let index = 0; index < 3; index += 1) {

@@ -4,7 +4,7 @@ import { z } from 'zod';
 /** Written in place of a locale or channel for a value that is not scoped by it. Never null. */
 export const unscoped = '*';
 
-const scopeSchema = z
+export const scopeSchema = z
   .string()
   .min(1)
   .max(64)

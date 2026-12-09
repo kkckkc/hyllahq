@@ -145,3 +145,18 @@ export const changeFromDraft = (attribute: Attribute, draft: ValueDraft): ValueC
 };
 
 export const sameDraft = (a: ValueDraft, b: ValueDraft) => JSON.stringify(a) === JSON.stringify(b);
+
+/** An edit with the cell it belongs to, so it survives a change of locale or channel. */
+export type CellEdit = { attribute: Attribute; locale: string; channel: string; draft: ValueDraft };
+
+export const editKey = (attributeId: string, locale: string, channel: string) =>
+  `${attributeId}:${locale}:${channel}`;
+
+/** The initial values to send when creating a record; an emptied draft has nothing to send. */
+export const initialValues = (edits: CellEdit[]) =>
+  edits.flatMap(({ attribute, locale, channel, draft }) => {
+    const change = changeFromDraft(attribute, draft);
+    return change.action === 'set'
+      ? [{ attribute_id: attribute.id, locale, channel, value: change.value }]
+      : [];
+  });

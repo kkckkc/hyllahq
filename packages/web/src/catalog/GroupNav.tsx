@@ -1,0 +1,82 @@
+import type { Attribute } from '@hyllahq/api-types/attributesContract';
+import { useEffect, useState } from 'react';
+import styles from './EntityDetailPage.module.css';
+
+const GROUP_PREFIX = 'group-';
+
+/** The element id of an attribute group section, for the navigation to scroll to. */
+export const groupElementId = (groupId: string) => `${GROUP_PREFIX}${groupId}`;
+
+/**
+ * Tracks which group is nearest the top of the scrolling area. Pass `setMainElement` as the ref of
+ * that area.
+ */
+export const useActiveGroup = (sections: { id: string }[]) => {
+  const [activeGroup, setActiveGroup] = useState<string | null>(null);
+  const [mainElement, setMainElement] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (sections.length === 0 || !mainElement) return;
+    const visible = new Set<string>();
+    const observer = new IntersectionObserver(
+      entries => {
+        for (const entry of entries) {
+          const id = entry.target.id.replace(GROUP_PREFIX, '');
+          if (entry.isIntersecting) visible.add(id);
+          else visible.delete(id);
+        }
+        const first = sections.find(section => visible.has(section.id));
+        if (first) setActiveGroup(first.id);
+      },
+      { root: mainElement, rootMargin: '0px 0px -65% 0px' }
+    );
+    for (const section of sections) {
+      const element = document.getElementById(groupElementId(section.id));
+      if (element) observer.observe(element);
+    }
+    return () => observer.disconnect();
+  }, [sections, mainElement]);
+
+  const goToGroup = (id: string) => {
+    setActiveGroup(id);
+    document
+      .getElementById(groupElementId(id))
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  return { activeGroup, setMainElement, goToGroup };
+};
+
+/** The attribute groups of a record, with how many of their attributes have a value. */
+export const GroupNav = ({
+  sections,
+  active,
+  isFilled,
+  onSelect
+}: {
+  sections: { id: string; label: string; attributes: Attribute[] }[];
+  active: string | null;
+  isFilled: (attribute: Attribute) => boolean;
+  onSelect: (id: string) => void;
+}) => (
+  <nav aria-label="Attribute groups" className={styles.groups}>
+    <span className={styles.eyebrow}>Attribute groups</span>
+    {sections.map(section => {
+      const done = section.attributes.filter(isFilled).length;
+      return (
+        <button
+          key={section.id}
+          type="button"
+          className={styles.group}
+          aria-current={(active ?? sections[0]?.id) === section.id ? 'true' : undefined}
+          onClick={() => onSelect(section.id)}
+        >
+          <span>{section.label}</span>
+          <span className={styles.count} data-complete={done === section.attributes.length}>
+            {done} / {section.attributes.length}
+          </span>
+        </button>
+      );
+    })}
+  </nav>
+);

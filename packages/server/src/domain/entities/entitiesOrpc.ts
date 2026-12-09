@@ -13,7 +13,9 @@ import { requireSchemaEdit, requireDataEdit } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { EntityDb, EntityTypeDb, FamilyDb, GroupLinkDb } from './db/entitiesDatabase';
-import { rebuildProjection, setValue, subtree } from '../values/valueService';
+import { AttributeValueError } from '../attributes/attributeValues';
+import { toStored } from '../values/valuesOrpc';
+import { rebuildProjection, setValue, subtree, ValueError } from '../values/valueService';
 import {
   moveVariant,
   orVariantError,
@@ -482,6 +484,37 @@ const router = base.router({
         });
       }
 
+      // Every rejected value is reported; throwing rolls the whole create back
+      const writeInitialValues = async (tx: DatabaseAdapter, entityId: string) => {
+        const fieldErrors: Record<string, string> = {};
+        for (const { attribute_id, locale, channel, value } of input.values) {
+          try {
+            await setValue(
+              tx,
+              { workspaceId: input.workspace, actor: context.event.context.user.id },
+              {
+                entityId,
+                attributeId: attribute_id,
+                locale: toStored(locale),
+                channel: toStored(channel),
+                source: 'ui'
+              },
+              value
+            );
+          } catch (error) {
+            if (!(error instanceof ValueError || error instanceof AttributeValueError)) throw error;
+            fieldErrors[`${attribute_id}:${locale}:${channel}`] = error.message;
+          }
+        }
+        const messages = Object.values(fieldErrors);
+        if (messages.length > 0) {
+          throw new ORPCError('BAD_REQUEST', {
+            message: messages.join('. '),
+            data: { field_errors: fieldErrors }
+          });
+        }
+      };
+
       const now = new Date();
       const created: EntityDb = {
         id: randomUUID(),
@@ -502,6 +535,7 @@ const router = base.router({
               throw new VariantError('Only a variant has axis values');
             }
             await tx.entities.createEntity(created);
+            await writeInitialValues(tx, created.id);
             return;
           }
 
@@ -522,6 +556,7 @@ const router = base.router({
               { allowAxis: true }
             );
           }
+          await writeInitialValues(tx, created.id);
         })
       );
       return toEntity(created);

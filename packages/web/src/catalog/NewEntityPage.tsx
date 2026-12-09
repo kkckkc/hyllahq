@@ -1,0 +1,281 @@
+import {
+  type CreateFieldErrors,
+  type EntityStatus,
+  entityStatuses
+} from '@hyllahq/api-types/entitiesContract';
+import { Button } from '@hyllahq/components/Button';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useMemo, useState } from 'react';
+import {
+  WORKSPACE,
+  attributeGroupsQuery,
+  attributesQuery,
+  errorMessage
+} from '../attributes/attributeQueries';
+import {
+  channelsQuery,
+  effectiveFamilyQuery,
+  entityTypesQuery,
+  familiesQuery
+} from '../entities/entityTypeQueries';
+import { api } from '../lib/apiClient';
+import { localesQuery } from '../locales/localeQueries';
+import { AttributeValueField } from './AttributeValueField';
+import styles from './EntityDetailPage.module.css';
+import { groupAttributes } from './entityValueGroups';
+import { GroupNav, groupElementId, useActiveGroup } from './GroupNav';
+import { type CellEdit, editKey, initialValues, sameDraft, valueCell } from './valueDraft';
+
+const ALL_CHANNELS = 'all';
+
+const fieldErrors = (failure: unknown): CreateFieldErrors =>
+  (failure as { data?: { field_errors?: CreateFieldErrors } } | null)?.data?.field_errors ?? {};
+
+/** Creates a record: choose a family and a status, enter initial values, and save them together. */
+export const NewEntityPage = ({
+  entityTypeId,
+  familyId
+}: {
+  entityTypeId: string;
+  familyId: string | undefined;
+}) => {
+  const entityTypes = useQuery(entityTypesQuery);
+  const families = useQuery(familiesQuery(entityTypeId));
+  const locales = useQuery(localesQuery);
+  const channels = useQuery(channelsQuery);
+  const attributes = useQuery(attributesQuery);
+  const groups = useQuery(attributeGroupsQuery);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const entityType = entityTypes.data?.find(type => type.id === entityTypeId);
+  const familyList = families.data ?? [];
+  const selectedFamily =
+    familyList.find(family => family.id === familyId) ??
+    familyList.find(family => family.is_default) ??
+    familyList[0];
+  const family = useQuery({
+    ...effectiveFamilyQuery(selectedFamily?.id ?? ''),
+    enabled: selectedFamily !== undefined
+  });
+
+  const [status, setStatus] = useState<EntityStatus>('draft');
+  const [channel, setChannel] = useState(ALL_CHANNELS);
+  const [locale, setLocale] = useState<string | null>(null);
+  const [edits, setEdits] = useState<Record<string, CellEdit>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const channelList = channels.data ?? [];
+  const selectedChannel = channelList.find(candidate => candidate.code === channel);
+  const localeList = useMemo(() => {
+    const all = locales.data ?? [];
+    return selectedChannel && selectedChannel.locale_codes.length > 0
+      ? all.filter(candidate => selectedChannel.locale_codes.includes(candidate.code))
+      : all;
+  }, [locales.data, selectedChannel]);
+  const activeLocale =
+    localeList.find(candidate => candidate.code === locale)?.code ?? localeList[0]?.code ?? null;
+  const channelCode = channel === ALL_CHANNELS ? '*' : channel;
+
+  const sections = useMemo(
+    () =>
+      groupAttributes(family.data?.attribute_ids ?? [], attributes.data ?? [], groups.data ?? []),
+    [family.data, attributes.data, groups.data]
+  );
+
+  const { activeGroup, setMainElement, goToGroup } = useActiveGroup(sections);
+
+  const create = useMutation({
+    mutationFn: () =>
+      api.entities.create({
+        workspace: WORKSPACE,
+        entity_type_id: entityTypeId,
+        family_id: selectedFamily?.id ?? '',
+        status,
+        values: initialValues(Object.values(edits))
+      }),
+    onSuccess: async entity => {
+      await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
+      await navigate({
+        to: '/catalog/$entityTypeId/$entityId',
+        params: { entityTypeId, entityId: entity.id }
+      });
+    },
+    // Nothing was saved: the form stays as it is, with the rejected values marked
+    onError: failure => {
+      const byValue = fieldErrors(failure);
+      setErrors(Object.keys(byValue).length > 0 ? byValue : { page: errorMessage(failure) });
+    }
+  });
+
+  const failure = [families, attributes, groups, family].find(query => query.error)?.error;
+  if (failure) return <p role="alert">{errorMessage(failure)}</p>;
+  if (!entityType || !selectedFamily || !family.data || !activeLocale) return null;
+
+  const rejected = Object.keys(errors).filter(key => key !== 'page').length;
+
+  return (
+    <div className={styles.screen}>
+      <header className={styles.topbar}>
+        <nav aria-label="Breadcrumb" className={styles.breadcrumb}>
+          <Link to="/catalog/$entityTypeId" params={{ entityTypeId }}>
+            {entityType.label}
+          </Link>
+          <span>/</span>
+          <span className={styles.current}>New record</span>
+        </nav>
+      </header>
+
+      <section className={styles.hero}>
+        <div className={styles.heroTitles}>
+          <h1 className={styles.title}>New {entityType.label.toLowerCase()}</h1>
+          <div className={styles.meta}>
+            <Select
+              items={familyList.map(item => ({ value: item.id, label: item.label }))}
+              value={selectedFamily.id}
+              onValueChange={value => {
+                // The attributes depend on the family, so what was typed for others is dropped
+                setEdits({});
+                setErrors({});
+                void navigate({
+                  to: '/catalog/$entityTypeId/new',
+                  params: { entityTypeId },
+                  search: { family: String(value) },
+                  replace: true
+                });
+              }}
+            >
+              <SelectTrigger aria-label="Family" />
+              <SelectContent>
+                {familyList.map(item => (
+                  <SelectItem key={item.id} value={item.id}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              items={entityStatuses.map(item => ({
+                value: item,
+                label: item.charAt(0).toUpperCase() + item.slice(1)
+              }))}
+              value={status}
+              onValueChange={value => setStatus(value as EntityStatus)}
+            >
+              <SelectTrigger aria-label="Status" />
+              <SelectContent>
+                {entityStatuses.map(item => (
+                  <SelectItem key={item} value={item}>
+                    {item.charAt(0).toUpperCase() + item.slice(1)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <div className={styles.scope}>
+          <fieldset aria-label="Channel" className={styles.tabs}>
+            {[{ code: ALL_CHANNELS, label: 'No channel' }, ...channelList].map(candidate => (
+              <button
+                key={candidate.code}
+                type="button"
+                aria-pressed={channel === candidate.code}
+                className={styles.tab}
+                onClick={() => setChannel(candidate.code)}
+              >
+                {candidate.label}
+              </button>
+            ))}
+          </fieldset>
+          <Select
+            items={localeList.map(item => ({ value: item.code, label: item.label }))}
+            value={activeLocale}
+            onValueChange={value => setLocale(String(value))}
+          >
+            <SelectTrigger aria-label="Locale" />
+            <SelectContent>
+              {localeList.map(candidate => (
+                <SelectItem key={candidate.code} value={candidate.code}>
+                  {candidate.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </section>
+
+      <div className={styles.body}>
+        <GroupNav
+          sections={sections}
+          active={activeGroup}
+          isFilled={attribute =>
+            Object.values(edits).some(edit => edit.attribute.id === attribute.id)
+          }
+          onSelect={goToGroup}
+        />
+        <div ref={setMainElement} className={styles.main}>
+          {sections.length === 0 && <p className={styles.muted}>This family has no attributes.</p>}
+          {sections.map(section => (
+            <section key={section.id} id={groupElementId(section.id)} className={styles.section}>
+              <h2 className={styles.sectionTitle}>{section.label}</h2>
+              <div className={styles.fields}>
+                {section.attributes.map(attribute => {
+                  const cell = valueCell(attribute, activeLocale, channelCode);
+                  const key = editKey(attribute.id, cell.locale, cell.channel);
+                  return (
+                    <AttributeValueField
+                      key={attribute.id}
+                      attribute={attribute}
+                      locale={activeLocale}
+                      channel={channelCode}
+                      resolved={undefined}
+                      edit={edits[key]}
+                      error={errors[key]}
+                      disabled={create.isPending}
+                      onChange={(draft, stored) => {
+                        setErrors(({ [key]: _cleared, ...rest }) => rest);
+                        setEdits(({ [key]: _previous, ...rest }) =>
+                          sameDraft(draft, stored)
+                            ? rest
+                            : { ...rest, [key]: { attribute, ...cell, draft } }
+                        );
+                      }}
+                      onOverride={() => {}}
+                      onDiscard={() => {
+                        setErrors(({ [key]: _cleared, ...rest }) => rest);
+                        setEdits(({ [key]: _previous, ...rest }) => rest);
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      </div>
+
+      <div className={styles.saveBar}>
+        {errors['page'] && <span role="alert">{errors['page']}</span>}
+        {rejected > 0 && (
+          <span role="alert" className={styles.saveError}>
+            {rejected === 1 ? '1 value was' : `${rejected} values were`} rejected, nothing was saved
+          </span>
+        )}
+        <span className={styles.spacer} />
+        <Button
+          variant="ghost"
+          tone="neutral"
+          disabled={create.isPending}
+          onClick={() => void navigate({ to: '/catalog/$entityTypeId', params: { entityTypeId } })}
+        >
+          Cancel
+        </Button>
+        <Button disabled={create.isPending} onClick={() => create.mutate()}>
+          {create.isPending ? 'Creating…' : 'Create record'}
+        </Button>
+      </div>
+    </div>
+  );
+};

@@ -10,9 +10,10 @@ import {
   TableRow
 } from '@hyllahq/components/Table';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
+import { useCan } from '../auth/workspaceAccess';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import styles from './CatalogPage.module.css';
@@ -36,6 +37,8 @@ export const CatalogPage = ({
   search: CatalogSearch;
   onSearchChange: (search: CatalogSearch) => void;
 }) => {
+  const canEdit = useCan('data.edit');
+  const navigate = useNavigate();
   const entityTypes = useQuery(entityTypesQuery);
   const entityType = entityTypes.data?.find(type => type.id === entityTypeId);
   const q = search.q ?? '';
@@ -78,7 +81,17 @@ export const CatalogPage = ({
           eyebrow="Catalog"
           title={entityType.label}
           subtitle={records.data ? `${total} records` : undefined}
-        />
+        >
+          {canEdit && (
+            <Button
+              onClick={() =>
+                void navigate({ to: '/catalog/$entityTypeId/new', params: { entityTypeId } })
+              }
+            >
+              New record
+            </Button>
+          )}
+        </PageHeader>
         <div className={styles.filters}>
           <div role="tablist" aria-label="Status" className={styles.tabs}>
             {[ALL, ...entityStatuses].map(status => (
