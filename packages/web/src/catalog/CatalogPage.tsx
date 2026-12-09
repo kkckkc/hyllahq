@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
+import { catalogsQuery } from '../catalogs/catalogQueries';
 import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import styles from './CatalogPage.module.css';
@@ -25,6 +26,8 @@ import { relativeTime } from './relativeTime';
 export type CatalogSearch = {
   q?: string;
   status?: EntityStatus;
+  /** A catalog code: only records in that catalog */
+  catalog?: string;
   /** A locale code: only records with an outdated translation into it */
   outdated?: string;
   page?: number;
@@ -52,11 +55,13 @@ export const CatalogPage = ({
   const q = search.q ?? '';
   const page = search.page ?? 1;
   const locales = useQuery(localesQuery);
+  const catalogs = useQuery(catalogsQuery);
   const records = useQuery(
     entitySearchQuery({
       entityTypeId,
       q,
       status: search.status,
+      catalog: search.catalog,
       outdatedLocale: search.outdated,
       page
     })
@@ -130,6 +135,32 @@ export const CatalogPage = ({
               </button>
             ))}
           </div>
+          {catalogs.data && catalogs.data.length > 0 && (
+            <Select
+              items={[
+                { value: ALL, label: 'Any catalog' },
+                ...catalogs.data.map(catalog => ({ value: catalog.code, label: catalog.label }))
+              ]}
+              value={search.catalog ?? ALL}
+              onValueChange={value =>
+                onSearchChange({
+                  ...search,
+                  catalog: value === ALL ? undefined : String(value),
+                  page: undefined
+                })
+              }
+            >
+              <SelectTrigger aria-label="Catalog" size="sm" />
+              <SelectContent>
+                <SelectItem value={ALL}>Any catalog</SelectItem>
+                {catalogs.data.map(catalog => (
+                  <SelectItem key={catalog.code} value={catalog.code}>
+                    {catalog.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           {locales.data && locales.data.length > 0 && (
             <Select
               items={[
@@ -213,7 +244,10 @@ export const CatalogPage = ({
             </Table>
             {total === 0 && (
               <p className={styles.muted}>
-                {q === '' && search.status === undefined && search.outdated === undefined
+                {q === '' &&
+                search.status === undefined &&
+                search.catalog === undefined &&
+                search.outdated === undefined
                   ? 'There are no records of this type yet.'
                   : 'No records match.'}
               </p>

@@ -9,6 +9,13 @@ export const entityCategoriesQuery = (entityId: string) =>
     queryFn: () => api.classification.list({ workspace: WORKSPACE, id: entityId })
   });
 
+/** The catalogs the record is in; a variant is in those of its root. */
+export const entityCatalogsQuery = (entityId: string) =>
+  queryOptions({
+    queryKey: ['entities', 'catalogs', WORKSPACE, entityId],
+    queryFn: () => api.assortment.list({ workspace: WORKSPACE, id: entityId })
+  });
+
 /** The relations of the record, seen from the record. */
 export const entityRelationsQuery = (entityId: string) =>
   queryOptions({

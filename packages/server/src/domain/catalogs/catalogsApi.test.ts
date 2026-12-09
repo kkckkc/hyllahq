@@ -134,3 +134,137 @@ describe('catalogs', () => {
     expect((await call('DELETE', `${base}/sweden`)).status).toBe(200);
   });
 });
+
+describe('assortment', () => {
+  const entityBase = '/workspaces/default/entities';
+  let entityTypeId: string;
+
+  const makeEntity = async (body: Record<string, unknown> = {}) => {
+    const response = await call('POST', entityBase, { entity_type_id: entityTypeId, ...body });
+    expect(response.status).toBe(201);
+    return ((await response.json()) as { id: string }).id;
+  };
+
+  beforeEach(async () => {
+    const type = await call('POST', '/workspaces/default/entity-types', {
+      code: 'product',
+      label: 'Product'
+    });
+    expect(type.status).toBe(201);
+    entityTypeId = ((await type.json()) as { id: string }).id;
+    await createCatalog({ code: 'sweden' });
+    await createCatalog({ code: 'norway' });
+  });
+
+  it('adds, lists and removes a record, and filters by catalog', async () => {
+    const id = await makeEntity();
+    const other = await makeEntity();
+
+    const added = await call('POST', `${entityBase}/${id}/catalogs`, { catalog_code: 'sweden' });
+    expect(added.status).toBe(200);
+    expect(await added.json()).toMatchObject({ code: 'sweden' });
+    // Adding again changes nothing
+    expect(
+      (await call('POST', `${entityBase}/${id}/catalogs`, { catalog_code: 'sweden' })).status
+    ).toBe(200);
+
+    const listed = (await (await call('GET', `${entityBase}/${id}/catalogs`)).json()) as {
+      code: string;
+    }[];
+    expect(listed.map(c => c.code)).toEqual(['sweden']);
+
+    const search = (await (
+      await call('GET', `${entityBase}/search?entity_type_id=${entityTypeId}&catalog=sweden`)
+    ).json()) as { total: number; items: { entity: { id: string } }[] };
+    expect(search.items.map(item => item.entity.id)).toEqual([id]);
+    expect(search.total).toBe(1);
+    expect(other).not.toBe(id);
+
+    const inCatalog = (await (await call('GET', `${base}/sweden/entities`)).json()) as {
+      id: string;
+    }[];
+    expect(inCatalog.map(entity => entity.id)).toEqual([id]);
+
+    expect((await call('DELETE', `${entityBase}/${id}/catalogs/sweden`)).status).toBe(200);
+    expect((await call('DELETE', `${entityBase}/${id}/catalogs/sweden`)).status).toBe(404);
+  });
+
+  it('lets a variant follow its root and refuses to add a variant to a catalog', async () => {
+    const root = await makeEntity({ catalog_codes: ['sweden'] });
+    const rootEntity = (await db.entities.getEntity('default', root))!;
+    const variant = randomUUID();
+    await db.entities.createEntity({
+      ...rootEntity,
+      id: variant,
+      parent_id: root,
+      axis_key: 'red',
+      created_at: new Date(),
+      updated_at: new Date()
+    });
+
+    const listed = (await (await call('GET', `${entityBase}/${variant}/catalogs`)).json()) as {
+      code: string;
+    }[];
+    expect(listed.map(c => c.code)).toEqual(['sweden']);
+    const added = await call('POST', `${entityBase}/${variant}/catalogs`, {
+      catalog_code: 'norway'
+    });
+    expect(added.status).toBe(400);
+  });
+
+  it('creates a record straight into catalogs, or not at all', async () => {
+    const id = await makeEntity({ catalog_codes: ['sweden', 'norway', 'sweden'] });
+    const listed = (await (await call('GET', `${entityBase}/${id}/catalogs`)).json()) as {
+      code: string;
+    }[];
+    expect(listed.map(c => c.code)).toEqual(['norway', 'sweden']);
+
+    const rejected = await call('POST', entityBase, {
+      entity_type_id: entityTypeId,
+      catalog_codes: ['finland']
+    });
+    expect(rejected.status).toBe(400);
+  });
+
+  it('refuses to delete a catalog that has records, until they are removed', async () => {
+    const id = await makeEntity({ catalog_codes: ['sweden'] });
+    expect((await call('DELETE', `${base}/sweden`)).status).toBe(409);
+    await call('DELETE', `${entityBase}/${id}/catalogs/sweden`);
+    expect((await call('DELETE', `${base}/sweden`)).status).toBe(200);
+  });
+
+  it('lets only users who can edit data change the assortment', async () => {
+    const id = await makeEntity();
+    const denied = await call(
+      'POST',
+      `${entityBase}/${id}/catalogs`,
+      { catalog_code: 'sweden' },
+      member
+    );
+    expect(denied.status).toBe(403);
+    expect((await call('GET', `${entityBase}/${id}/catalogs`, undefined, member)).status).toBe(200);
+  });
+
+  it('writes assortment changes to the audit log', async () => {
+    const id = await makeEntity({ catalog_codes: ['sweden'] });
+    await call('POST', `${entityBase}/${id}/catalogs`, { catalog_code: 'norway' });
+    await call('DELETE', `${entityBase}/${id}/catalogs/sweden`);
+
+    const response = await call(
+      'GET',
+      `${entityBase.replace('/entities', '')}/audit?target_id=${id}`
+    );
+    const { items } = (await response.json()) as {
+      items: {
+        action: string;
+        old_value: { catalog_codes?: string[] } | null;
+        new_value: { catalog_codes?: string[] } | null;
+      }[];
+    };
+    const [removed, added, created] = items;
+    expect(created?.new_value?.catalog_codes).toEqual(['sweden']);
+    expect(added?.old_value?.catalog_codes).toEqual(['sweden']);
+    expect(added?.new_value?.catalog_codes).toEqual(['norway', 'sweden']);
+    expect(removed?.new_value?.catalog_codes).toEqual(['norway']);
+  });
+});

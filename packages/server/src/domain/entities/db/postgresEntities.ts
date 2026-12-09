@@ -159,6 +159,10 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           OR entity_type_id = ${filter.entity_type_id ?? null})
         AND (${filter.family_id ?? null}::text IS NULL OR family_id = ${filter.family_id ?? null})
         AND (${filter.parent_id ?? null}::text IS NULL OR parent_id = ${filter.parent_id ?? null})
+        AND (${filter.catalog ?? null}::text IS NULL OR EXISTS (
+          SELECT 1 FROM catalog_entity ce
+          WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = entity.id
+            AND ce.catalog_code = ${filter.catalog ?? null}))
       ORDER BY created_at, id
     `.catch(normalizePostgresError);
   }
@@ -171,6 +175,13 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       AND e.parent_id IS NULL
       ${filter.status === undefined ? this.sql`` : this.sql`AND e.status = ${filter.status}`}
       ${filter.family_id === undefined ? this.sql`` : this.sql`AND e.family_id = ${filter.family_id}`}
+      ${
+        filter.catalog === undefined
+          ? this.sql``
+          : this.sql`AND EXISTS (SELECT 1 FROM catalog_entity ce
+        WHERE ce.workspace_id = e.workspace_id AND ce.entity_id = e.id
+          AND ce.catalog_code = ${filter.catalog})`
+      }
       ${
         pattern === null
           ? this.sql``
@@ -284,6 +295,9 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     `.catch(normalizePostgresError);
     await this.sql`
       DELETE FROM entity_category WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM catalog_entity WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
     `.catch(normalizePostgresError);
     await this.sql`
       DELETE FROM entity_relation

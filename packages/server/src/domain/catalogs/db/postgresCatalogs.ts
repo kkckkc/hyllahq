@@ -33,6 +33,8 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
         SELECT 1 FROM channel WHERE workspace_id = ${workspaceId} AND catalog_code = ${code})
       OR EXISTS (
         SELECT 1 FROM category_tree WHERE workspace_id = ${workspaceId} AND catalog_code = ${code})
+      OR EXISTS (
+        SELECT 1 FROM catalog_entity WHERE workspace_id = ${workspaceId} AND catalog_code = ${code})
     `.catch(normalizePostgresError);
     return rows.length > 0;
   }
@@ -42,5 +44,37 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
       DELETE FROM catalog WHERE workspace_id = ${workspaceId} AND code = ${code}
     `.catch(normalizePostgresError);
     return result.count === 1;
+  }
+
+  async listForEntity(workspaceId: string, entityId: string) {
+    return await this.sql<CatalogDb[]>`
+      SELECT c.* FROM catalog c
+      JOIN catalog_entity ce ON ce.workspace_id = c.workspace_id AND ce.catalog_code = c.code
+      WHERE ce.workspace_id = ${workspaceId} AND ce.entity_id = ${entityId} ORDER BY c.code
+    `.catch(normalizePostgresError);
+  }
+
+  async listEntityIds(workspaceId: string, code: string) {
+    const rows = await this.sql<{ entity_id: string }[]>`
+      SELECT entity_id FROM catalog_entity
+      WHERE workspace_id = ${workspaceId} AND catalog_code = ${code} ORDER BY entity_id
+    `.catch(normalizePostgresError);
+    return rows.map(row => row.entity_id);
+  }
+
+  async addToCatalog(workspaceId: string, entityId: string, code: string, createdAt: Date) {
+    await this.sql`
+      INSERT INTO catalog_entity (workspace_id, catalog_code, entity_id, created_at)
+      VALUES (${workspaceId}, ${code}, ${entityId}, ${createdAt})
+      ON CONFLICT (workspace_id, entity_id, catalog_code) DO NOTHING
+    `.catch(normalizePostgresError);
+  }
+
+  async removeFromCatalog(workspaceId: string, entityId: string, code: string) {
+    const result = await this.sql`
+      DELETE FROM catalog_entity
+      WHERE workspace_id = ${workspaceId} AND entity_id = ${entityId} AND catalog_code = ${code}
+    `.catch(normalizePostgresError);
+    return result.count > 0;
   }
 }

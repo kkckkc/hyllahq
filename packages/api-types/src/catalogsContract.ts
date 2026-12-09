@@ -1,5 +1,6 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
+import { entitySchema } from './entitiesContract';
 
 export const catalogSchema = z.object({
   workspace: z.string(),
@@ -18,8 +19,12 @@ const codeSchema = z
   );
 const label = z.string().min(1).max(200);
 const ok = z.object({ ok: z.boolean() });
+const entityParams = workspaceParam.extend({ id: z.string() });
 
-/** Anyone with access to the workspace can read; changes require schema edit rights. */
+/**
+ * Anyone with access to the workspace can read. Changing catalogs requires schema edit rights;
+ * changing which catalogs a record is in requires data edit rights.
+ */
 export const catalogsContract = {
   catalogs: {
     list: oc
@@ -42,9 +47,45 @@ export const catalogsContract = {
       .route({
         method: 'DELETE',
         path: '/workspaces/{workspace}/catalogs/{catalog}',
-        description: 'Only a catalog that no channel or category tree belongs to can be deleted'
+        description:
+          'Only a catalog that no channel, category tree or record belongs to can be deleted'
       })
       .input(catalogParams)
+      .output(ok),
+    entities: oc
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/catalogs/{catalog}/entities',
+        description: 'The records in the catalog'
+      })
+      .input(catalogParams)
+      .output(z.array(entitySchema))
+  },
+  assortment: {
+    list: oc
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/catalogs',
+        description:
+          'The catalogs a record is in. A variant is in the catalogs of the record at the root of its tree'
+      })
+      .input(entityParams)
+      .output(z.array(catalogSchema)),
+    add: oc
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/entities/{id}/catalogs',
+        description:
+          'Adds a record to a catalog; adding it again changes nothing. Only root records can be added, variants follow their root'
+      })
+      .input(entityParams.extend({ catalog_code: codeSchema }))
+      .output(catalogSchema),
+    remove: oc
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/entities/{id}/catalogs/{catalog}'
+      })
+      .input(entityParams.extend({ catalog: z.string() }))
       .output(ok)
   }
 };

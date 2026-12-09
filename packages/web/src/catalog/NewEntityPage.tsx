@@ -4,6 +4,8 @@ import {
   entityStatuses
 } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
+import { ChevronDownIcon } from '@hyllahq/components/icons';
+import { Menu, MenuCheckboxItem, MenuContent, MenuTrigger } from '@hyllahq/components/Menu';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -21,6 +23,7 @@ import {
   familiesQuery,
   variantDefinitionsQuery
 } from '../entities/entityTypeQueries';
+import { catalogsQuery } from '../catalogs/catalogQueries';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
 import { AttributeValueField } from './AttributeValueField';
@@ -46,6 +49,8 @@ export const NewEntityPage = ({
   const families = useQuery(familiesQuery(entityTypeId));
   const locales = useQuery(localesQuery);
   const channels = useQuery(channelsQuery);
+  const catalogs = useQuery(catalogsQuery);
+  const [catalogCodes, setCatalogCodes] = useState<string[]>([]);
   const attributes = useQuery(attributesQuery);
   const groups = useQuery(attributeGroupsQuery);
   const navigate = useNavigate();
@@ -104,6 +109,7 @@ export const NewEntityPage = ({
         entity_type_id: entityTypeId,
         family_id: selectedFamily?.id ?? '',
         status,
+        catalog_codes: catalogCodes,
         ...(chosenDefinition ? { variant_definition_id: chosenDefinition } : {}),
         values: initialValues(Object.values(edits))
       }),
@@ -203,6 +209,33 @@ export const NewEntityPage = ({
                   ))}
                 </SelectContent>
               </Select>
+            )}
+            {(catalogs.data ?? []).length > 0 && (
+              <Menu>
+                <MenuTrigger render={<Button variant="outline" tone="neutral" size="sm" />}>
+                  {catalogCodes.length === 0
+                    ? 'No catalogs'
+                    : `${catalogCodes.length} ${catalogCodes.length === 1 ? 'catalog' : 'catalogs'}`}
+                  <ChevronDownIcon />
+                </MenuTrigger>
+                <MenuContent align="start">
+                  {(catalogs.data ?? []).map(catalog => (
+                    <MenuCheckboxItem
+                      key={catalog.code}
+                      checked={catalogCodes.includes(catalog.code)}
+                      onCheckedChange={checked =>
+                        setCatalogCodes(codes =>
+                          checked
+                            ? [...codes, catalog.code]
+                            : codes.filter(code => code !== catalog.code)
+                        )
+                      }
+                    >
+                      {catalog.label}
+                    </MenuCheckboxItem>
+                  ))}
+                </MenuContent>
+              </Menu>
             )}
           </div>
         </div>

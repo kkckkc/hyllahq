@@ -78,10 +78,11 @@
   - @id:hh.catalog
     Users browse, create and edit product records.
     - @id:hh.catalog.list
-      Users can list, search and filter records.
+      Users can list, search and filter records, including by catalog.
 
     - @id:hh.catalog.create
-      Users with edit rights can create records of any entity type and family.
+      Users with edit rights can create records of any entity type and family, and add them to catalogs as they are
+      created.
 
     - @id:hh.catalog.detail
       Users can view and edit a record's values by attribute group for a chosen locale and channel; invalid values
@@ -103,15 +104,21 @@
     - @id:hh.catalog.audit-log
       Workspace administrators can search and filter a log of who changed what and when, with the old and new value,
       covering attribute, group, entity type, family and variant definition changes (each as a numbered version of its
-      definition), record create, update, move and delete, and value changes.
+      definition), record create, update, move and delete (including which catalogs a record is in), and value
+      changes.
 
   - @id:hh.catalogs
     Catalogs group channels and category trees within a workspace.
     - @id:hh.catalogs.management
       Administrators can create and manage catalogs and assign channels and category trees to them.
 
-    - @id:hh.catalogs.assortment @status:planned
-      A catalog carries a selected assortment of records, with catalog-scoped content and roles.
+    - @id:hh.catalogs.assortment
+      Users with edit rights can add a record to any number of catalogs and remove it again; its variants follow the
+      record. A record shows its catalogs, the record list can be filtered by catalog, and a catalog that still has
+      records cannot be deleted.
+
+    - @id:hh.catalogs.scoped-content @status:planned
+      A catalog can carry catalog-scoped content, and roles can be limited to a catalog.
 
     - @id:hh.catalogs.derived-workspaces @status:planned
       A workspace can receive a published selection of data from another workspace and manage its own data from there.
