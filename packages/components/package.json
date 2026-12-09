@@ -1,6 +1,7 @@
 {
   "name": "@hyllahq/components",
   "private": true,
+  "license": "ISC",
   "version": "0.1.0",
   "type": "module",
   "exports": {

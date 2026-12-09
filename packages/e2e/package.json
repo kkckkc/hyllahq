@@ -1,6 +1,7 @@
 {
   "name": "@hyllahq/e2e",
   "private": true,
+  "license": "ISC",
   "version": "0.1.0",
   "type": "module",
   "scripts": {
