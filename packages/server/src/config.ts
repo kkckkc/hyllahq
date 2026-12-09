@@ -46,6 +46,10 @@ const serverEnvSchema = z.object({
   JWT_REFRESH_TOKEN_EXPIRY: durationSchema.prefault('7d'),
   TRUSTED_PROXIES: proxyListSchema.prefault(''),
   WEB_DIST_DIR: z.string().optional(),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  LOG_FORMAT: z.enum(['json', 'text']).optional(),
+  METRICS_ENABLED: z.enum(['true', 'false']).optional(),
+  METRICS_TOKEN: z.string().min(16, 'METRICS_TOKEN must be at least 16 characters').optional(),
   DEV_API_DELAY_MS: z.coerce.number().int().min(0).default(0),
   DEV_API_DELAY_VARIANCE_MS: z.coerce.number().int().min(0).default(0),
   DEV_USER_SWITCHER_ENABLED: z.enum(['true', 'false']).default('false')
@@ -90,6 +94,9 @@ export type ServerConfig = {
   trustedProxies: string[];
   /** Directory with the built web app, served by the server when set */
   webDistDir?: string;
+  logging: { level: 'debug' | 'info' | 'warn' | 'error'; format: 'json' | 'text' };
+  /** The /metrics endpoint; when a token is set, it must be presented as a bearer token */
+  metrics: { enabled: boolean; token?: string };
   dev: { apiDelayMs: number; apiDelayVarianceMs: number; userSwitcherEnabled: boolean };
   jwt: { secret: string; accessExpirySeconds: number; refreshExpirySeconds: number };
 };
@@ -134,6 +141,16 @@ export const loadServerConfig = (env: Env): ServerConfig => {
     authMode: values.AUTH_MODE,
     trustedProxies: values.TRUSTED_PROXIES,
     webDistDir: values.WEB_DIST_DIR ? resolve(values.WEB_DIST_DIR) : undefined,
+    logging: {
+      level: values.LOG_LEVEL,
+      format: values.LOG_FORMAT ?? (isProduction ? 'json' : 'text')
+    },
+    metrics: {
+      enabled: values.METRICS_ENABLED
+        ? values.METRICS_ENABLED === 'true'
+        : values.METRICS_TOKEN !== undefined || !isProduction,
+      token: values.METRICS_TOKEN
+    },
     dev: {
       apiDelayMs: values.DEV_API_DELAY_MS,
       apiDelayVarianceMs: values.DEV_API_DELAY_VARIANCE_MS,

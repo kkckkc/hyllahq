@@ -48,6 +48,6 @@ USER node
 VOLUME /data
 EXPOSE 3100
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD node -e "fetch('http://localhost:'+(process.env.PORT||3100)+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+  CMD node -e "fetch('http://localhost:'+(process.env.PORT||3100)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 # API and web app. Run the job server with: pnpm --filter @hyllahq/job-server start
 CMD ["pnpm", "--filter", "@hyllahq/server", "start"]

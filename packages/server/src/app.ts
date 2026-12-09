@@ -22,6 +22,14 @@ import { createValuesHandler } from './domain/values/valuesOrpc';
 import { createMembersHandler } from './domain/workspace/membersOrpc';
 import { createWorkspaceHandler } from './domain/workspace/workspaceOrpc';
 import { createAuthMiddleware } from './middleware/auth';
+import {
+  createLivenessHandler,
+  createMetricsHandler,
+  createReadinessHandler,
+  type ReadinessState
+} from './middleware/health';
+import { createRequestLoggingMiddleware } from './middleware/requestLogging';
+import { createMetrics, type Metrics } from './utils/metrics';
 import { createWorkspaceAccessMiddleware } from './middleware/workspaceAccess';
 import { createDevLatencyMiddleware } from './middleware/devLatency';
 import { securityHeaders } from './middleware/securityHeaders';
@@ -36,6 +44,9 @@ export type AppDependencies = {
   authProvider: AuthProvider;
   passwordHasher: PasswordHasher;
   tokenService: TokenService;
+  /** Flipped by the entry point when shutting down, so that readiness fails first */
+  readiness?: ReadinessState;
+  metrics?: Metrics;
 };
 
 export const createApp = (deps: AppDependencies) => {
@@ -48,7 +59,13 @@ export const createApp = (deps: AppDependencies) => {
   });
 
   // The web app is served same-origin (Vite proxies /api in development), so no CORS headers
+  const metrics = deps.metrics ?? createMetrics();
+  app.use(createRequestLoggingMiddleware(metrics));
   app.use(securityHeaders);
+  // Operational endpoints sit before the static files, which would answer them with the app shell
+  app.use(createLivenessHandler());
+  app.use(createReadinessHandler(deps.db, deps.readiness ?? { shuttingDown: false }));
+  app.use(createMetricsHandler(metrics, deps.config.metrics));
   if (deps.config.webDistDir) app.use(createStaticFilesMiddleware(deps.config.webDistDir));
   app.use(createDevLatencyMiddleware(deps.config.dev));
   app.use(createPublicHandler(deps));

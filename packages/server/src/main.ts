@@ -6,16 +6,19 @@ import { createAuthProvider } from './auth/authProviderRegistry';
 import { createJwtTokenService } from './auth/jwtTokenService';
 import { loadDbConfig, loadServerConfig } from './config';
 import { createDatabase } from './db/factory';
-import { createLogger } from './utils/logger';
+import { configureLogger, createLogger } from './utils/logger';
 
 const logger = createLogger('server');
 
 const main = async () => {
   const config = loadServerConfig(process.env);
+  configureLogger(config.logging);
+  const readiness = { shuttingDown: false };
   const db = await createDatabase(loadDbConfig(process.env));
   const app = createApp({
     db,
     config,
+    readiness,
     authProvider: createAuthProvider(config.authMode, {
       db,
       passwordHasher: argon2PasswordHasher
@@ -37,6 +40,7 @@ const main = async () => {
 
   const shutdown = () => {
     logger.info('Shutting down...');
+    readiness.shuttingDown = true;
     server.close(async () => {
       await db.core.close();
       process.exit(0);
