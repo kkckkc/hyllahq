@@ -10,9 +10,8 @@ data/
 .idea/
 *.log
 .logs/
-playwright-report/
+
+# Playwright output
 test-results/
-packages/e2e/.auth/
 playwright-report/
-test-results/
-packages/e2e/.auth/
+.auth/

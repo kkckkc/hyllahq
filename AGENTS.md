@@ -4,6 +4,21 @@ PIM system. pnpm workspace: `packages/api-types`, `packages/server`, `packages/c
 `packages/web`.
 See `README.md` for commands and architecture. Use `pnpm` for everything.
 
+## Scope
+
+- These instructions apply to the entire repository unless a deeper `AGENTS.md` overrides them.
+- **AI agents must NEVER run `git commit` or `git push`** (or otherwise create commits or push to any remote),
+  including when resolving merge conflicts or finishing a task. Leave all changes uncommitted for the user to review and
+  publish.
+
+## Feature map
+
+- `feature-maps/hyllahq.md` is a human-readable inventory of the user-facing capabilities of HyllaHQ. Its format and
+  status values are described in `feature-maps/README.md`. It lists capabilities, not implementation details or tests.
+- **Always keep the feature map up to date.** When adding, substantially changing, removing, or deprecating a
+  user-facing capability, update `feature-maps/hyllahq.md` in the same change. Give new capabilities a stable
+  `@id:hh.…` identifier and never change an existing ID.
+
 ## Code style
 
 - Prefer arrow functions over function declarations
@@ -24,7 +39,7 @@ See `README.md` for commands and architecture. Use `pnpm` for everything.
 
 ## Git
 
-- Simple, descriptive commit messages without `feat:`/`fix:` prefixes and without AI references
+- Simple, descriptive commit messages without `feat:`/`fix:` prefixes and without AI references (and see Scope: agents never commit)
 - PR names start with `feat/`, `chore/` or `fix/`, followed by lower case text
 - Keep PR descriptions to 1-5 sentences
 - GitHub issues: use `gh`; epics are labelled `epic` and have `feature` sub-issues
