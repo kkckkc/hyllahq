@@ -25,6 +25,7 @@ import { createAuthMiddleware } from './middleware/auth';
 import { createWorkspaceAccessMiddleware } from './middleware/workspaceAccess';
 import { createDevLatencyMiddleware } from './middleware/devLatency';
 import { securityHeaders } from './middleware/securityHeaders';
+import { createStaticFilesMiddleware } from './middleware/staticFiles';
 import { createLogger } from './utils/logger';
 
 const logger = createLogger('http');
@@ -48,6 +49,7 @@ export const createApp = (deps: AppDependencies) => {
 
   // The web app is served same-origin (Vite proxies /api in development), so no CORS headers
   app.use(securityHeaders);
+  if (deps.config.webDistDir) app.use(createStaticFilesMiddleware(deps.config.webDistDir));
   app.use(createDevLatencyMiddleware(deps.config.dev));
   app.use(createPublicHandler(deps));
   app.use(createDevHandler(deps));

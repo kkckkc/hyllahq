@@ -45,6 +45,7 @@ const serverEnvSchema = z.object({
   JWT_ACCESS_TOKEN_EXPIRY: durationSchema.prefault('1h'),
   JWT_REFRESH_TOKEN_EXPIRY: durationSchema.prefault('7d'),
   TRUSTED_PROXIES: proxyListSchema.prefault(''),
+  WEB_DIST_DIR: z.string().optional(),
   DEV_API_DELAY_MS: z.coerce.number().int().min(0).default(0),
   DEV_API_DELAY_VARIANCE_MS: z.coerce.number().int().min(0).default(0),
   DEV_USER_SWITCHER_ENABLED: z.enum(['true', 'false']).default('false')
@@ -87,6 +88,8 @@ export type ServerConfig = {
   isProduction: boolean;
   authMode: 'local';
   trustedProxies: string[];
+  /** Directory with the built web app, served by the server when set */
+  webDistDir?: string;
   dev: { apiDelayMs: number; apiDelayVarianceMs: number; userSwitcherEnabled: boolean };
   jwt: { secret: string; accessExpirySeconds: number; refreshExpirySeconds: number };
 };
@@ -130,6 +133,7 @@ export const loadServerConfig = (env: Env): ServerConfig => {
     isProduction,
     authMode: values.AUTH_MODE,
     trustedProxies: values.TRUSTED_PROXIES,
+    webDistDir: values.WEB_DIST_DIR ? resolve(values.WEB_DIST_DIR) : undefined,
     dev: {
       apiDelayMs: values.DEV_API_DELAY_MS,
       apiDelayVarianceMs: values.DEV_API_DELAY_VARIANCE_MS,
