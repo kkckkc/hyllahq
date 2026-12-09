@@ -415,7 +415,7 @@ master taxonomy always belongs to the workspace.
 ## Catalogs and derived workspaces
 
 A **catalog** groups an assortment and its merchandising within one workspace. Catalogs, and the
-channels and category trees that belong to them, are built. The assortment, catalog-scoped content
+channels and category trees that belong to them, and the assortment of root records are built. Catalog-scoped content
 and catalog roles are planned, as are derived workspaces. A **derived workspace** receives a selected publication from another
 workspace and manages its own data and publishing. Either can be used on its own. A derived
 workspace can also have catalogs of its own.
@@ -427,8 +427,9 @@ variant trees. A catalog refers to entities in that workspace. A channel can bel
 or operate directly in the workspace.
 
 - **Assortment.** A `catalog_entity` membership records which entities a catalog carries, keyed
-  by workspace, catalog and entity. Use the sellable SKU as the membership unit when the selection
-  varies by size or colour. A style is included when at least one of its sellable SKUs is included.
+  by workspace, catalog and entity. It is built for root records: a variant is in the catalogs of
+  its root. Membership per sellable SKU, for a selection that varies by size or colour, is planned;
+  a style would then be included when at least one of its sellable SKUs is included.
   When upstream provides listing data, it can supply the baseline membership alongside explicit
   local additions and exclusions. When upstream provides product facts alone, the catalog manages
   its assortment directly.

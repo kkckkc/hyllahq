@@ -11,6 +11,7 @@ import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { requireSchemaEdit, requireDataEdit } from '../../utils/access';
 import { recordAudit, snapshot } from '../audit/auditService';
+import { recordEntityEvent } from './entityAudit';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { EntityDb, EntityTypeDb, FamilyDb, GroupLinkDb } from './db/entitiesDatabase';
@@ -165,38 +166,6 @@ const requireFamilyOfType = async (
     });
   }
   return family;
-};
-
-/** The record as it is logged: what identifies it and where it sits, never its values. */
-const entityState = (entity: EntityDb | undefined) =>
-  entity && {
-    entity_type_id: entity.entity_type_id,
-    family_id: entity.family_id,
-    parent_id: entity.parent_id,
-    variant_definition_id: entity.variant_definition_id,
-    axis_key: entity.axis_key,
-    status: entity.status
-  };
-
-const recordEntityEvent = async (
-  tx: DatabaseAdapter,
-  context: { workspaceId: string; actor: string },
-  action: 'create' | 'update' | 'delete' | 'move',
-  before: EntityDb | undefined,
-  after: EntityDb | undefined
-) => {
-  const entity = (after ?? before)!;
-  await recordAudit(tx, context, [
-    {
-      kind: 'entity',
-      targetId: entity.id,
-      label: entity.id,
-      action,
-      entityId: entity.id,
-      old: entityState(before),
-      new: entityState(after)
-    }
-  ]);
 };
 
 const auditContext = (context: Context, workspaceId: string) => ({
@@ -608,6 +577,18 @@ const router = base.router({
         });
       }
 
+      const catalogCodes = [...new Set(input.catalog_codes)];
+      if (catalogCodes.length > 0 && parent !== null) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'A variant is in the catalogs of its root, so it cannot be added to catalogs'
+        });
+      }
+      for (const code of catalogCodes) {
+        if ((await db.catalogs.getCatalog(input.workspace, code)) === null) {
+          throw new ORPCError('BAD_REQUEST', { message: `Catalog ${code} not found` });
+        }
+      }
+
       // Every rejected value is reported; throwing rolls the whole create back
       const writeInitialValues = async (tx: DatabaseAdapter, entityId: string) => {
         const fieldErrors: Record<string, string> = {};
@@ -644,7 +625,16 @@ const router = base.router({
         action: 'create' | 'update' | 'delete' | 'move',
         before: EntityDb | undefined,
         after: EntityDb | undefined
-      ) => recordEntityEvent(tx, auditContext(context, input.workspace), action, before, after);
+      ) =>
+        recordEntityEvent(
+          tx,
+          auditContext(context, input.workspace),
+          action,
+          before,
+          after,
+          // Only roots have catalogs, so a variant's audit state leaves them out
+          parent === null ? { after: catalogCodes } : {}
+        );
 
       const now = new Date();
       const created: EntityDb = {
@@ -666,6 +656,9 @@ const router = base.router({
               throw new VariantError('Only a variant has axis values');
             }
             await tx.entities.createEntity(created);
+            for (const code of catalogCodes) {
+              await tx.catalogs.addToCatalog(input.workspace, created.id, code, now);
+            }
             await recordEntity(tx, 'create', undefined, created);
             await writeInitialValues(tx, created.id);
             return;
@@ -750,13 +743,18 @@ const router = base.router({
       );
       try {
         await context.db.core.transaction(async tx => {
+          const catalogs =
+            current.parent_id === null
+              ? (await tx.catalogs.listForEntity(input.workspace, input.id)).map(c => c.code)
+              : undefined;
           await tx.entities.deleteEntity(input.workspace, input.id);
           await recordEntityEvent(
             tx,
             auditContext(context, input.workspace),
             'delete',
             current,
-            undefined
+            undefined,
+            { before: catalogs }
           );
         });
       } catch (error) {

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DatabaseAdapter } from '../database';
 import { DatabaseError } from '../databaseError';
@@ -83,6 +84,125 @@ for (const { driver, create, skip } of databases) {
       expect(await db.catalogs.isCatalogInUse('default', 'sweden')).toBe(false);
       expect(await db.catalogs.deleteCatalog('default', 'sweden')).toBe(true);
       expect(await db.catalogs.deleteCatalog('default', 'sweden')).toBe(false);
+    });
+
+    describe('assortment', () => {
+      const makeEntity = async () => {
+        const typeId = randomUUID();
+        const familyId = randomUUID();
+        await db.entities.createEntityType({
+          id: typeId,
+          workspace_id: 'default',
+          code: `product_${typeId.slice(0, 8).replaceAll('-', '')}`,
+          label: 'Product',
+          plugin: null,
+          sort_order: 0,
+          created_at: now,
+          updated_at: now
+        });
+        await db.entities.createFamily({
+          id: familyId,
+          workspace_id: 'default',
+          entity_type_id: typeId,
+          code: 'default',
+          label: 'Default',
+          is_default: true,
+          sort_order: 0,
+          created_at: now,
+          updated_at: now
+        });
+        const id = randomUUID();
+        await db.entities.createEntity({
+          id,
+          workspace_id: 'default',
+          entity_type_id: typeId,
+          family_id: familyId,
+          parent_id: null,
+          variant_definition_id: null,
+          axis_key: null,
+          status: 'draft',
+          created_at: now,
+          updated_at: now
+        });
+        return id;
+      };
+
+      it('adds and removes entities, and adding twice changes nothing', async () => {
+        await db.catalogs.createCatalog(catalog('sweden'));
+        await db.catalogs.createCatalog(catalog('norway'));
+        const first = await makeEntity();
+        const second = await makeEntity();
+
+        await db.catalogs.addToCatalog('default', first, 'sweden', now);
+        await db.catalogs.addToCatalog('default', first, 'sweden', now);
+        await db.catalogs.addToCatalog('default', first, 'norway', now);
+        await db.catalogs.addToCatalog('default', second, 'sweden', now);
+
+        expect((await db.catalogs.listForEntity('default', first)).map(c => c.code)).toEqual([
+          'norway',
+          'sweden'
+        ]);
+        expect(await db.catalogs.listEntityIds('default', 'sweden')).toEqual(
+          [first, second].sort()
+        );
+
+        expect(await db.catalogs.removeFromCatalog('default', first, 'norway')).toBe(true);
+        expect(await db.catalogs.removeFromCatalog('default', first, 'norway')).toBe(false);
+        expect(await db.catalogs.listEntityIds('default', 'norway')).toEqual([]);
+      });
+
+      it('rejects an unknown catalog or entity', async () => {
+        await db.catalogs.createCatalog(catalog('sweden'));
+        const id = await makeEntity();
+        expect(await codeOf(db.catalogs.addToCatalog('default', id, 'finland', now))).toBe(
+          'foreign'
+        );
+        expect(await codeOf(db.catalogs.addToCatalog('default', randomUUID(), 'sweden', now))).toBe(
+          'foreign'
+        );
+      });
+
+      it('is in use while an entity is in the catalog', async () => {
+        await db.catalogs.createCatalog(catalog('sweden'));
+        const id = await makeEntity();
+        await db.catalogs.addToCatalog('default', id, 'sweden', now);
+        expect(await db.catalogs.isCatalogInUse('default', 'sweden')).toBe(true);
+        await db.catalogs.removeFromCatalog('default', id, 'sweden');
+        expect(await db.catalogs.isCatalogInUse('default', 'sweden')).toBe(false);
+      });
+
+      it('filters entities by catalog and removes the links with the entity', async () => {
+        await db.catalogs.createCatalog(catalog('sweden'));
+        const inCatalog = await makeEntity();
+        const outside = await makeEntity();
+        await db.catalogs.addToCatalog('default', inCatalog, 'sweden', now);
+
+        const all = await db.entities.listEntities('default', {});
+        expect(all.map(e => e.id).sort()).toEqual([inCatalog, outside].sort());
+        const listed = await db.entities.listEntities('default', { catalog: 'sweden' });
+        expect(listed.map(e => e.id)).toEqual([inCatalog]);
+
+        const entity = (await db.entities.getEntity('default', inCatalog))!;
+        const searched = await db.entities.searchEntities('default', {
+          entity_type_id: entity.entity_type_id,
+          catalog: 'sweden',
+          limit: 10,
+          offset: 0
+        });
+        expect(searched.total).toBe(1);
+        expect(searched.items.map(item => item.entity.id)).toEqual([inCatalog]);
+        const none = await db.entities.searchEntities('default', {
+          entity_type_id: entity.entity_type_id,
+          catalog: 'norway',
+          limit: 10,
+          offset: 0
+        });
+        expect(none.total).toBe(0);
+
+        expect(await db.entities.deleteEntity('default', inCatalog)).toBe(true);
+        expect(await db.catalogs.listEntityIds('default', 'sweden')).toEqual([]);
+        expect(await db.catalogs.isCatalogInUse('default', 'sweden')).toBe(false);
+      });
     });
   });
 }

@@ -40,7 +40,13 @@ export type EntityDb = {
   updated_at: Date;
 };
 
-export type EntityFilter = { entity_type_id?: string; family_id?: string; parent_id?: string };
+export type EntityFilter = {
+  entity_type_id?: string;
+  family_id?: string;
+  parent_id?: string;
+  /** Only entities in this catalog. */
+  catalog?: string;
+};
 
 export type EntitySearchFilter = {
   entity_type_id: string;
@@ -48,6 +54,8 @@ export type EntitySearchFilter = {
   q?: string;
   status?: EntityStatus;
   family_id?: string;
+  /** Only entities in this catalog. */
+  catalog?: string;
   /** Only entities, or variants below them, with a translation into this locale that is outdated. */
   outdated_locale?: string;
   limit: number;
@@ -117,7 +125,7 @@ export type EntitiesDatabase = {
   ): Promise<boolean>;
   /**
    * Removes the entity with its resolved and candidate values, external identifiers, category
-   * links and relations (either end); change history is kept. Throws a `foreign` DatabaseError
+   * and catalog links and relations (either end); change history is kept. Throws a `foreign` DatabaseError
    * while the entity has children.
    */
   deleteEntity(workspaceId: string, id: string): Promise<boolean>;

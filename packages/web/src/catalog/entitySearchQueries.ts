@@ -9,6 +9,8 @@ export type EntitySearch = {
   entityTypeId: string;
   q: string;
   status?: EntityStatus;
+  /** A catalog code: only records in it */
+  catalog?: string;
   outdatedLocale?: string;
   page: number;
 };
@@ -17,6 +19,7 @@ export const entitySearchQuery = ({
   entityTypeId,
   q,
   status,
+  catalog,
   outdatedLocale,
   page
 }: EntitySearch) =>
@@ -28,6 +31,7 @@ export const entitySearchQuery = ({
       entityTypeId,
       q,
       status ?? null,
+      catalog ?? null,
       outdatedLocale ?? null,
       page
     ],
@@ -37,6 +41,7 @@ export const entitySearchQuery = ({
         entity_type_id: entityTypeId,
         q: q === '' ? undefined : q,
         status,
+        catalog,
         outdated_locale: outdatedLocale,
         limit: PAGE_SIZE,
         offset: (page - 1) * PAGE_SIZE

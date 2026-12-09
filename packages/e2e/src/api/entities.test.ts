@@ -57,4 +57,34 @@ describe.each(drivers)('API on $driver', ({ driver, skip }) => {
       server.api.entities.get({ workspace: 'default', id: created.id })
     ).rejects.toMatchObject({ status: 404 });
   });
+
+  it.skipIf(skip)('keeps an assortment per catalog and filters records by it', async () => {
+    const types = await server.api.entityTypes.list({ workspace: 'default' });
+    const product = types.find(type => type.code === 'product')!;
+    await server.api.catalogs.create({ workspace: 'default', code: 'sweden', label: 'Sweden' });
+
+    const created = await server.api.entities.create({
+      workspace: 'default',
+      entity_type_id: product.id,
+      catalog_codes: ['sweden']
+    });
+    const inSweden = await server.api.entities.search({
+      workspace: 'default',
+      entity_type_id: product.id,
+      catalog: 'sweden'
+    });
+    expect(inSweden.items.map(item => item.entity.id)).toEqual([created.id]);
+
+    await expect(
+      server.api.catalogs.delete({ workspace: 'default', catalog: 'sweden' })
+    ).rejects.toMatchObject({ status: 409 });
+
+    await server.api.assortment.remove({
+      workspace: 'default',
+      id: created.id,
+      catalog: 'sweden'
+    });
+    await server.api.catalogs.delete({ workspace: 'default', catalog: 'sweden' });
+    await server.api.entities.delete({ workspace: 'default', id: created.id });
+  });
 });

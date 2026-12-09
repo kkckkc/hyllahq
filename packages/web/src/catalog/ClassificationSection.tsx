@@ -95,6 +95,13 @@ export const CategoriesIcon = () => (
   </svg>
 );
 
+export const CatalogsIcon = () => (
+  <svg {...stroke} aria-hidden="true">
+    <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+    <path d="m3 13 9 5 9-5" />
+  </svg>
+);
+
 export const RelationsIcon = () => (
   <svg {...stroke} aria-hidden="true">
     <circle cx="6" cy="6" r="3" />

@@ -46,8 +46,10 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
       `SELECT 1 AS used WHERE EXISTS (
          SELECT 1 FROM channel WHERE workspace_id = ? AND catalog_code = ?)
        OR EXISTS (
-         SELECT 1 FROM category_tree WHERE workspace_id = ? AND catalog_code = ?)`,
-      [workspaceId, code, workspaceId, code]
+         SELECT 1 FROM category_tree WHERE workspace_id = ? AND catalog_code = ?)
+       OR EXISTS (
+         SELECT 1 FROM catalog_entity WHERE workspace_id = ? AND catalog_code = ?)`,
+      [workspaceId, code, workspaceId, code, workspaceId, code]
     );
     return row !== null;
   }
@@ -58,5 +60,43 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
       code
     ]);
     return result.changes === 1;
+  }
+
+  async listForEntity(workspaceId: string, entityId: string) {
+    return this.all(
+      `SELECT c.* FROM catalog c
+       JOIN catalog_entity ce ON ce.workspace_id = c.workspace_id AND ce.catalog_code = c.code
+       WHERE ce.workspace_id = ? AND ce.entity_id = ? ORDER BY c.code`,
+      [workspaceId, entityId],
+      mapCatalog
+    );
+  }
+
+  async listEntityIds(workspaceId: string, code: string) {
+    return this.all(
+      `SELECT entity_id FROM catalog_entity WHERE workspace_id = ? AND catalog_code = ?
+       ORDER BY entity_id`,
+      [workspaceId, code],
+      row => row['entity_id'] as string
+    );
+  }
+
+  async addToCatalog(workspaceId: string, entityId: string, code: string, createdAt: Date) {
+    this.run(
+      `INSERT INTO catalog_entity (workspace_id, catalog_code, entity_id, created_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT (workspace_id, entity_id, catalog_code) DO NOTHING`,
+      [workspaceId, code, entityId, createdAt.toISOString()]
+    );
+  }
+
+  async removeFromCatalog(workspaceId: string, entityId: string, code: string) {
+    return (
+      this.run(
+        `DELETE FROM catalog_entity
+         WHERE workspace_id = ? AND entity_id = ? AND catalog_code = ?`,
+        [workspaceId, entityId, code]
+      ).changes > 0
+    );
   }
 }

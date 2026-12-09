@@ -77,7 +77,8 @@ export const entitiesContract = {
         workspaceParam.extend({
           entity_type_id: z.string().optional(),
           family_id: z.string().optional(),
-          parent_id: z.string().optional()
+          parent_id: z.string().optional(),
+          catalog: z.string().optional().describe('Only records in this catalog')
         })
       )
       .output(z.array(entitySchema)),
@@ -93,6 +94,7 @@ export const entitiesContract = {
           q: z.string().optional().describe('Matches id, external identifiers and text values'),
           status: entityStatusSchema.optional(),
           family_id: z.string().optional(),
+          catalog: z.string().optional().describe('Only records in this catalog'),
           outdated_locale: z
             .string()
             .optional()
@@ -140,6 +142,10 @@ export const entitiesContract = {
             .default({})
             .describe('Attribute id to value, for the axes of the level of a variant'),
           status: entityStatusSchema.default('draft'),
+          catalog_codes: z
+            .array(z.string())
+            .default([])
+            .describe('Catalogs to add a root record to; not allowed for a variant'),
           values: z
             .array(initialValueSchema)
             .default([])
@@ -170,7 +176,7 @@ export const entitiesContract = {
         method: 'DELETE',
         path: '/workspaces/{workspace}/entities/{id}',
         description:
-          'Deletes a record with its values, identifiers, category links and relations; refused with 409 while it has variants'
+          'Deletes a record with its values, identifiers, category and catalog links and relations; refused with 409 while it has variants'
       })
       .input(idParams)
       .output(z.object({ ok: z.literal(true) }))

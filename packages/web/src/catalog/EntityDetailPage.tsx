@@ -616,6 +616,7 @@ export const EntityDetailPage = ({
           entityTitle={title}
           entityTypeCode={entityType?.code ?? ''}
           canEdit={canEdit}
+          isVariant={(entity.data?.parent_id ?? null) !== null}
         />
       ) : tab === 'variants' && inTree && tree.data && definition ? (
         <VariantsPanel

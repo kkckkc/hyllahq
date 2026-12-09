@@ -16,8 +16,16 @@ export type CatalogsDatabase = {
     code: string,
     changes: Pick<CatalogDb, 'label'>
   ): Promise<boolean>;
-  /** True when a channel or a category tree belongs to the catalog. */
+  /** True when a channel, a category tree or an entity belongs to the catalog. */
   isCatalogInUse(workspaceId: string, code: string): Promise<boolean>;
   /** False when the catalog does not exist. Callers check `isCatalogInUse` first. */
   deleteCatalog(workspaceId: string, code: string): Promise<boolean>;
+  /** The catalogs the entity is directly in, by code. */
+  listForEntity(workspaceId: string, entityId: string): Promise<CatalogDb[]>;
+  /** The ids of the entities directly in the catalog. */
+  listEntityIds(workspaceId: string, code: string): Promise<string[]>;
+  /** Adding an entity again changes nothing. Throws a `foreign` DatabaseError for an unknown entity or catalog. */
+  addToCatalog(workspaceId: string, entityId: string, code: string, createdAt: Date): Promise<void>;
+  /** False when the entity was not in the catalog. */
+  removeFromCatalog(workspaceId: string, entityId: string, code: string): Promise<boolean>;
 };

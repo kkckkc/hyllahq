@@ -240,6 +240,12 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         params.push(value);
       }
     }
+    if (filter.catalog !== undefined) {
+      conditions.push(`EXISTS (SELECT 1 FROM catalog_entity ce
+        WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = entity.id
+          AND ce.catalog_code = ?)`);
+      params.push(filter.catalog);
+    }
     return this.all(
       `SELECT * FROM entity WHERE ${conditions.join(' AND ')} ORDER BY created_at, id`,
       params,
@@ -257,6 +263,11 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     if (filter.family_id !== undefined) {
       conditions.push('e.family_id = ?');
       params.push(filter.family_id);
+    }
+    if (filter.catalog !== undefined) {
+      conditions.push(`EXISTS (SELECT 1 FROM catalog_entity ce
+        WHERE ce.workspace_id = e.workspace_id AND ce.entity_id = e.id AND ce.catalog_code = ?)`);
+      params.push(filter.catalog);
     }
     if (filter.q !== undefined && filter.q !== '') {
       const pattern = likePattern(filter.q);
@@ -396,7 +407,8 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       'entity_resolved',
       'value_candidate',
       'external_identifier',
-      'entity_category'
+      'entity_category',
+      'catalog_entity'
     ]) {
       this.run(`DELETE FROM ${table} WHERE ${where}`, [workspaceId, id]);
     }
