@@ -104,6 +104,17 @@ appears to have the proxy's address and shares its limits.
 Logins, failures, locks and refresh token reuse are stored in `auth_security_event` and deleted
 after `SECURITY_EVENT_RETENTION_DAYS` (default 90) by a job, so only while a job server runs.
 
+## Developer tooling
+
+Set these in `packages/server/.env`. The server refuses to start with any of them set when
+`NODE_ENV=production`.
+
+| Variable | Effect |
+|---|---|
+| `DEV_API_DELAY_MS` | Adds this delay to every API request, to expose loading states and races |
+| `DEV_API_DELAY_VARIANCE_MS` | Random ± variation applied to the delay |
+| `DEV_USER_SWITCHER_ENABLED=true` | Adds "Switch user (dev)" to the user menu: sign in as any active user without a password |
+
 ## Background jobs
 
 `packages/job-server` runs background and recurring jobs. `pnpm dev` starts it; in a deployment run

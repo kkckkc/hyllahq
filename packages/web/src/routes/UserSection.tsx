@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { currentUserQuery } from '../auth/session';
 import { useState } from 'react';
 import { PasswordDialog } from '../users/PasswordDialog';
+import { DevUserSwitcher } from '../dev/DevUserSwitcher';
 import { api } from '../lib/apiClient';
 import styles from './UserSection.module.css';
 
@@ -43,6 +44,7 @@ export const UserSection = () => {
         </MenuTrigger>
         <MenuContent side="top">
           <ThemeSubmenu />
+          <DevUserSwitcher />
           <MenuSeparator />
           {user.can_change_password && (
             <MenuItem onClick={() => setChangingPassword(true)}>Change password</MenuItem>
