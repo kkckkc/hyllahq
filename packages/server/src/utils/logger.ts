@@ -1,8 +1,42 @@
-type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+import { currentRequestId } from './requestContext';
+
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+export type LogFormat = 'json' | 'text';
+
+const levelOrder: Record<LogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
+
+const settings: { level: LogLevel; format: LogFormat } = { level: 'info', format: 'text' };
+
+/** Called once at startup with the values from the server config */
+export const configureLogger = (options: Partial<typeof settings>) => {
+  Object.assign(settings, options);
+};
+
+const serializeContext = (context: unknown): unknown =>
+  context instanceof Error
+    ? { name: context.name, message: context.message, stack: context.stack }
+    : context;
 
 export const createLogger = (namespace: string) => {
   const log = (level: LogLevel, message: string, context?: unknown) => {
-    const line = `${new Date().toISOString()} [${level.toUpperCase()}] [${namespace}] ${message}`;
+    if (levelOrder[level] < levelOrder[settings.level]) return;
+    const requestId = currentRequestId();
+    if (settings.format === 'json') {
+      const write = level === 'error' || level === 'warn' ? console.error : console.log;
+      write(
+        JSON.stringify({
+          time: new Date().toISOString(),
+          level,
+          ns: namespace,
+          msg: message,
+          ...(requestId ? { requestId } : {}),
+          ...(context === undefined ? {} : { context: serializeContext(context) })
+        })
+      );
+      return;
+    }
+    const prefix = requestId ? ` [${requestId}]` : '';
+    const line = `${new Date().toISOString()} [${level.toUpperCase()}] [${namespace}]${prefix} ${message}`;
     console[level](line, ...(context === undefined ? [] : [context]));
   };
 

@@ -173,6 +173,9 @@ Configuration is read from environment variables:
 | `DATABASE_URL`                                        | none                     | Required for `postgres`                                         |
 | `JWT_ACCESS_TOKEN_EXPIRY`, `JWT_REFRESH_TOKEN_EXPIRY` | `1h`, `7d`               |                                                                 |
 | `TRUSTED_PROXIES`                                     | none                     | Reverse proxies whose `X-Forwarded-For` is believed             |
+| `LOG_LEVEL`                                           | `info`                   | `debug`, `info`, `warn` or `error`                              |
+| `LOG_FORMAT`                                          | `json` in production     | `json` or `text`                                                |
+| `METRICS_TOKEN`                                       | none                     | Bearer token (16+ characters) that enables `/metrics`           |
 | `WEB_DIST_DIR`                                        | `/app/packages/web/dist` | Built web app served by the server; unset to serve only the API |
 | `JOB_SERVER_*`, `*_RETENTION_DAYS`                    |                          | See [Background jobs](#background-jobs)                         |
 
@@ -183,8 +186,16 @@ Notes:
 - Migrations are applied automatically when the app or job server starts.
 - With SQLite, keep the data on a volume and run the job server on the same host and volume. For
   several hosts use PostgreSQL (`--profile postgres` in the compose example).
-- `GET /api/health` answers `ok` while the server is running; the image uses it for its health
-  check. It does not check the database.
+- Observability:
+  - Every response carries an `x-request-id` (a well-formed incoming one is kept). Logs are JSON
+    lines in production, with the request id on every line written while handling a request,
+    and one access log line per request.
+  - `GET /healthz` is liveness and checks nothing else; the image uses it for its health check.
+    `GET /readyz` is readiness: it returns 503 when the database does not answer or while the
+    server shuts down. `GET /api/health` still answers `ok` while the server is running.
+  - `GET /metrics` serves Prometheus metrics (request counts and durations, process gauges).
+    It is on outside production, and in production only with `METRICS_ENABLED=true` or a
+    `METRICS_TOKEN`. Keep it off the public internet.
 - Back up the `/data` volume (SQLite) or the PostgreSQL database.
 
 ## Attributes

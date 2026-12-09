@@ -60,6 +60,9 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
       close: async () => {
         throw new Error('Cannot close a transaction-bound database adapter');
       },
+      ping: async () => {
+        db.prepare('SELECT 1').get();
+      },
       transaction: async callback => callback(inTransaction),
       savepoint: async callback => {
         const name = `savepoint_${savepointCounter++}`;
@@ -94,6 +97,9 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
       driver: 'sqlite',
       close: async () => {
         db.close();
+      },
+      ping: async () => {
+        db.prepare('SELECT 1').get();
       },
       savepoint: async () => {
         throw new Error('Savepoints require a transaction-bound database adapter');

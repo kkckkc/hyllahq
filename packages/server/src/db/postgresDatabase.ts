@@ -34,6 +34,9 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
     close: async () => {
       throw new Error('Cannot close a transaction-bound database adapter');
     },
+    ping: async () => {
+      await sql`SELECT 1`;
+    },
     transaction: async callback => callback(transactionAdapter(sql)),
     savepoint: async <T>(callback: (db: DatabaseAdapter) => Promise<T>) =>
       (await sql.savepoint(savepoint => callback(transactionAdapter(savepoint)))) as T
@@ -76,6 +79,9 @@ export const createPostgresDatabase = async (
     core: {
       driver: 'postgres',
       close: () => sql.end(),
+      ping: async () => {
+        await sql`SELECT 1`;
+      },
       savepoint: async () => {
         throw new Error('Savepoints require a transaction-bound database adapter');
       },

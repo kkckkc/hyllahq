@@ -120,6 +120,18 @@
       Background and recurring jobs run on one or more job servers with retries; platform administrators can inspect
       servers, schedules and runs, trigger or enable schedules and cancel queued runs.
 
+    - @id:hh.operations.logging
+      The server writes structured JSON logs with a request id on every response and log line, and one access log line
+      per request; level and format are configurable.
+
+    - @id:hh.operations.health-checks
+      Liveness and readiness endpoints let orchestrators tell a running server from one that can serve traffic; readiness
+      checks the database and fails during shutdown.
+
+    - @id:hh.operations.metrics
+      The server exposes Prometheus metrics for request counts, durations and the process, optionally protected by a
+      bearer token.
+
     - @id:hh.operations.container-deployment
       HyllaHQ ships as a container image that serves the web app and API, with a compose example, SQLite or PostgreSQL
       storage and a command for creating the first admin user.
