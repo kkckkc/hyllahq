@@ -8,6 +8,7 @@ import { requireSchemaEdit, requireDataEdit } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
+import { readTitles } from '../variants/variantTree';
 import type { RelationDb, RelationTypeDb } from './db/relationsDatabase';
 import {
   isEntityTypeAllowed,
@@ -134,6 +135,12 @@ const router = base.router({
       await requireWorkspace(context.db, input.workspace);
       found(await context.db.entities.getEntity(input.workspace, input.id), 'Entity not found');
       const relations = await context.db.relations.listForEntity(input.workspace, input.id);
+      const otherIds = relations.map(relation =>
+        relation.source_entity_id === input.id
+          ? relation.target_entity_id
+          : relation.source_entity_id
+      );
+      const titles = await readTitles(context.db, input.workspace, otherIds);
       const result = [];
       for (const relation of relations) {
         const outgoing = relation.source_entity_id === input.id;
@@ -145,7 +152,8 @@ const router = base.router({
         result.push({
           relation: toRelation(relation),
           direction: outgoing ? ('outgoing' as const) : ('incoming' as const),
-          other: toEntity(other)
+          other: toEntity(other),
+          other_title: titles.get(otherId) ?? other.id
         });
       }
       return result;

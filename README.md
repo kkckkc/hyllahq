@@ -187,6 +187,12 @@ to that record, because an attribute can only be edited at the level that owns i
 moved to another parent at the same level from the more-actions menu. A new record can name a
 variant definition, which is how a tree starts.
 
+Every record has a Classification tab with its categories (grouped by tree, assigned and removed
+through `classification`), its relations (grouped by type and direction, added by choosing the
+relation type, the type of the other record and the record itself, which is searched with
+`entities.search`) and its external identifiers. An identifier is edited by replacing it, because an
+identifier is unique within its system across all records.
+
 Users with `data.edit` can also set the status (draft, active or archived) and change the family
 of a record from its header, and delete it. Changing the family keeps values outside the new family
 as dormant values; it is not possible for a variant tree. `entities.delete` removes the record with

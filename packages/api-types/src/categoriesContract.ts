@@ -42,7 +42,7 @@ const categoryParams = workspaceParam.extend({ id: z.string().describe('The cate
 const entityParams = workspaceParam.extend({ id: z.string().describe('The entity') });
 const ok = z.object({ ok: z.boolean() });
 
-/** Anyone signed in can read; changes require an administrator. */
+/** Anyone signed in can read; trees and categories need schema.edit, assigning to records needs data.edit. */
 export const categoriesContract = {
   categoryTrees: {
     list: oc

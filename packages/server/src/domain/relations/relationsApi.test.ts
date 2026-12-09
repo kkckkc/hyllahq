@@ -192,7 +192,7 @@ describe('relations', () => {
       relation: { id: string };
     }[];
     expect(fromA).toHaveLength(1);
-    expect(fromA[0]).toMatchObject({ direction: 'outgoing', other: { id: b } });
+    expect(fromA[0]).toMatchObject({ direction: 'outgoing', other: { id: b }, other_title: b });
     expect(fromA[0]?.relation.id).toBe(relation.id);
 
     const fromB = (await (await call('GET', `${base}/entities/${b}/relations`)).json()) as {
