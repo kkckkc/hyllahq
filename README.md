@@ -23,6 +23,14 @@ database.
 
 The web app runs on http://localhost:5180 and proxies `/api` to the server on port 3100.
 
+## E2E tests
+
+`pnpm test:e2e:api` starts the real server on a freshly seeded database, on SQLite and, when
+`TEST_DATABASE_URL` is set, PostgreSQL (the tables of that database are dropped). `pnpm test:e2e:ui`
+runs Playwright against the seeded demo data; it starts the server (port 3190, own SQLite file) and
+web app (port 5190) itself. Run `pnpm --filter @hyllahq/e2e exec playwright install chromium` once.
+The UI tests are not part of CI yet.
+
 ## Database
 
 SQLite is the default and needs no setup. For PostgreSQL, run `docker compose up -d` and set

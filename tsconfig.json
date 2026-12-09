@@ -21,6 +21,7 @@
     "packages/*/src",
     "packages/components/.storybook",
     "packages/web/vite.config.ts",
-    "vitest.config.ts"
+    "vitest.config.ts",
+    "packages/e2e/*.ts"
   ]
 }
