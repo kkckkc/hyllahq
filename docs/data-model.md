@@ -60,20 +60,20 @@ An attribute has a `code`, a `type`, type-specific `config` and a group.
   them later is a guarded migration, #20).
 - Later: an ownership policy, which sources may write the attribute and in what precedence (#10).
 
-| Type | Config | Value |
-|---|---|---|
-| `text` | maximum length | string |
-| `rich_text` | | Markdown string |
-| `number` | decimal places, minimum, maximum | number |
-| `measurement` | unit family, default unit | `{ amount, unit }` |
-| `select` | options | option code |
-| `multi_select` | options | list of option codes |
-| `boolean` | | boolean |
-| `date` | | `YYYY-MM-DD` |
-| `price` | allowed currencies | list of `{ amount, currency }`, one per currency; `amount` is a decimal string |
-| `asset_reference` | | asset id, unchecked until assets exist (epic #58) |
-| `table` | typed columns (`text`, `integer`, `decimal`, `boolean`, `select`, `date`), each with a code, label, `required`, and for select the options | list of rows, each an object of column code to cell; empty cells are dropped |
-| `entity_reference` | allowed entity type codes, `multiple` | an entity id, or a list of ids when `multiple` |
+| Type               | Config                                                                                                                                     | Value                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `text`             | maximum length                                                                                                                             | string                                                                         |
+| `rich_text`        |                                                                                                                                            | Markdown string                                                                |
+| `number`           | decimal places, minimum, maximum                                                                                                           | number                                                                         |
+| `measurement`      | unit family, default unit                                                                                                                  | `{ amount, unit }`                                                             |
+| `select`           | options                                                                                                                                    | option code                                                                    |
+| `multi_select`     | options                                                                                                                                    | list of option codes                                                           |
+| `boolean`          |                                                                                                                                            | boolean                                                                        |
+| `date`             |                                                                                                                                            | `YYYY-MM-DD`                                                                   |
+| `price`            | allowed currencies                                                                                                                         | list of `{ amount, currency }`, one per currency; `amount` is a decimal string |
+| `asset_reference`  |                                                                                                                                            | asset id, unchecked until assets exist (epic #58)                              |
+| `table`            | typed columns (`text`, `integer`, `decimal`, `boolean`, `select`, `date`), each with a code, label, `required`, and for select the options | list of rows, each an object of column code to cell; empty cells are dropped   |
+| `entity_reference` | allowed entity type codes, `multiple`                                                                                                      | an entity id, or a list of ids when `multiple`                                 |
 
 Measurement values keep the unit that was entered. The amount in the family's base unit is stored
 next to it for comparison and search.
@@ -115,8 +115,8 @@ it.
 type Scope =
   | { kind: 'global' }
   | { kind: 'entity_type'; id: string } // only valid on families of that type
-  | { kind: 'family'; id: string }      // local to one family, for convenience
-  | { kind: 'plugin'; id: string };     // owned by a plugin, visible globally
+  | { kind: 'family'; id: string } // local to one family, for convenience
+  | { kind: 'plugin'; id: string }; // owned by a plugin, visible globally
 ```
 
 - Family scope is a filter plus a soft guard: another family may reference the item, with a warning
@@ -500,12 +500,15 @@ schema change into a migration.
 
 ```json
 {
-  "id": "6f1…", "type": "product", "family": "apparel", "parent": "a91…",
+  "id": "6f1…",
+  "type": "product",
+  "family": "apparel",
+  "parent": "a91…",
   "identifiers": { "erp": "100234-RED-M", "gtin": "07391234567890" },
   "values": {
-    "name":       { "en|": "Trail Jacket", "sv|": "Terrängjacka" },
+    "name": { "en|": "Trail Jacket", "sv|": "Terrängjacka" },
     "short_desc": { "en|web": "…", "en|amazon": "…" },
-    "weight":     { "|": { "amount": 420, "unit": "g" } }
+    "weight": { "|": { "amount": 420, "unit": "g" } }
   },
   "completeness": { "web|en": 1.0, "amazon|en": 0.82 }
 }

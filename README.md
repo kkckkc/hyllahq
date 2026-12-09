@@ -48,13 +48,13 @@ edit an applied migration.
 
 ## Packages
 
-| Package              | Contents                                  |
-|----------------------|-------------------------------------------|
-| `packages/api-types` | oRPC contracts and Zod schemas            |
-| `packages/server`    | h3 + oRPC API server, auth, database      |
-| `packages/components` | UI components, theming and Storybook     |
-| `packages/job-server` | Worker for background and recurring jobs  |
-| `packages/web`       | React + Vite client (TanStack Router/Query) |
+| Package               | Contents                                    |
+| --------------------- | ------------------------------------------- |
+| `packages/api-types`  | oRPC contracts and Zod schemas              |
+| `packages/server`     | h3 + oRPC API server, auth, database        |
+| `packages/components` | UI components, theming and Storybook        |
+| `packages/job-server` | Worker for background and recurring jobs    |
+| `packages/web`        | React + Vite client (TanStack Router/Query) |
 
 ## UI components
 
@@ -89,11 +89,11 @@ are the only ones who create users and see the job server.
 
 ### Login protection
 
-| Failed logins counted by | Limit | Effect |
-|---|---|---|
-| account and client IP | 5 | locked 1 minute, doubling each time up to 1 hour |
-| client IP | 20 in 15 minutes | blocked 15 minutes |
-| account | 50 in 15 minutes | blocked 1 minute |
+| Failed logins counted by | Limit            | Effect                                           |
+| ------------------------ | ---------------- | ------------------------------------------------ |
+| account and client IP    | 5                | locked 1 minute, doubling each time up to 1 hour |
+| client IP                | 20 in 15 minutes | blocked 15 minutes                               |
+| account                  | 50 in 15 minutes | blocked 1 minute                                 |
 
 Blocked logins get status 429 with `Retry-After`. Counters start over after 24 hours without
 attempts. IPv6 clients are counted per /64.
@@ -109,10 +109,10 @@ after `SECURITY_EVENT_RETENTION_DAYS` (default 90) by a job, so only while a job
 Set these in `packages/server/.env`. The server refuses to start with any of them set when
 `NODE_ENV=production`.
 
-| Variable | Effect |
-|---|---|
-| `DEV_API_DELAY_MS` | Adds this delay to every API request, to expose loading states and races |
-| `DEV_API_DELAY_VARIANCE_MS` | Random ± variation applied to the delay |
+| Variable                         | Effect                                                                                   |
+| -------------------------------- | ---------------------------------------------------------------------------------------- |
+| `DEV_API_DELAY_MS`               | Adds this delay to every API request, to expose loading states and races                 |
+| `DEV_API_DELAY_VARIANCE_MS`      | Random ± variation applied to the delay                                                  |
 | `DEV_USER_SWITCHER_ENABLED=true` | Adds "Switch user (dev)" to the user menu: sign in as any active user without a password |
 
 ## Background jobs
@@ -134,16 +134,16 @@ Administrators can inspect `/api/jobs/servers`, `/api/jobs/schedules` and `/api/
 or trigger schedules and cancel queued runs. Finished runs are deleted after
 `JOB_RUN_RETENTION_DAYS` (default 30).
 
-| Variable | Default |
-|---|---|
+| Variable                           | Default   |
+| ---------------------------------- | --------- |
 | `JOB_SERVER_ID`, `JOB_SERVER_NAME` | host name |
-| `JOB_SERVER_MAX_CONCURRENCY` | 2 |
-| `JOB_SERVER_POLL_INTERVAL_MS` | 1000 |
-| `JOB_SERVER_LEASE_DURATION_MS` | 30000 |
-| `JOB_SERVER_HEARTBEAT_INTERVAL_MS` | 5000 |
-| `JOB_SERVER_PING_INTERVAL_MS` | 30000 |
-| `JOB_SERVER_JOB_TIMEOUT_MS` | 600000 |
-| `JOB_SERVER_SHUTDOWN_TIMEOUT_MS` | 30000 |
+| `JOB_SERVER_MAX_CONCURRENCY`       | 2         |
+| `JOB_SERVER_POLL_INTERVAL_MS`      | 1000      |
+| `JOB_SERVER_LEASE_DURATION_MS`     | 30000     |
+| `JOB_SERVER_HEARTBEAT_INTERVAL_MS` | 5000      |
+| `JOB_SERVER_PING_INTERVAL_MS`      | 30000     |
+| `JOB_SERVER_JOB_TIMEOUT_MS`        | 600000    |
+| `JOB_SERVER_SHUTDOWN_TIMEOUT_MS`   | 30000     |
 
 ## Deployment
 
@@ -164,17 +164,17 @@ to run in production (unlike `pnpm bootstrap`, which wipes the database and need
 
 Configuration is read from environment variables:
 
-| Variable | Default | Notes |
-|---|---|---|
-| `JWT_SECRET` | none | Required, at least 32 characters |
-| `PORT` | 3100 | Port inside the container |
-| `DB_DRIVER` | `sqlite` | `sqlite` or `postgres` |
-| `SQLITE_PATH` | `/data/hyllahq.db` | In the image; mount a volume at `/data` |
-| `DATABASE_URL` | none | Required for `postgres` |
-| `JWT_ACCESS_TOKEN_EXPIRY`, `JWT_REFRESH_TOKEN_EXPIRY` | `1h`, `7d` | |
-| `TRUSTED_PROXIES` | none | Reverse proxies whose `X-Forwarded-For` is believed |
-| `WEB_DIST_DIR` | `/app/packages/web/dist` | Built web app served by the server; unset to serve only the API |
-| `JOB_SERVER_*`, `*_RETENTION_DAYS` | | See [Background jobs](#background-jobs) |
+| Variable                                              | Default                  | Notes                                                           |
+| ----------------------------------------------------- | ------------------------ | --------------------------------------------------------------- |
+| `JWT_SECRET`                                          | none                     | Required, at least 32 characters                                |
+| `PORT`                                                | 3100                     | Port inside the container                                       |
+| `DB_DRIVER`                                           | `sqlite`                 | `sqlite` or `postgres`                                          |
+| `SQLITE_PATH`                                         | `/data/hyllahq.db`       | In the image; mount a volume at `/data`                         |
+| `DATABASE_URL`                                        | none                     | Required for `postgres`                                         |
+| `JWT_ACCESS_TOKEN_EXPIRY`, `JWT_REFRESH_TOKEN_EXPIRY` | `1h`, `7d`               |                                                                 |
+| `TRUSTED_PROXIES`                                     | none                     | Reverse proxies whose `X-Forwarded-For` is believed             |
+| `WEB_DIST_DIR`                                        | `/app/packages/web/dist` | Built web app served by the server; unset to serve only the API |
+| `JOB_SERVER_*`, `*_RETENTION_DAYS`                    |                          | See [Background jobs](#background-jobs)                         |
 
 Notes:
 

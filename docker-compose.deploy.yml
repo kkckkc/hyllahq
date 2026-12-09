@@ -26,12 +26,12 @@ services:
   app:
     <<: *app
     ports:
-      - '${PORT:-3100}:3100'
+      - "${PORT:-3100}:3100"
 
   # With SQLite the job server must share the data volume, so it runs on the same host as the app
   jobs:
     <<: *app
-    command: ['pnpm', '--filter', '@hyllahq/job-server', 'start']
+    command: ["pnpm", "--filter", "@hyllahq/job-server", "start"]
     healthcheck:
       disable: true
     depends_on:

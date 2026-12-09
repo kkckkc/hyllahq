@@ -63,6 +63,10 @@
       }
     }
 
+    &[data-variant="outline"] {
+      border-color: var(--color-border);
+    }
+
     &[data-variant="outline"],
     &[data-variant="ghost"] {
       background-color: transparent;
@@ -75,10 +79,6 @@
       &:active:not([data-disabled]) {
         background-color: color-mix(in oklab, var(--button-text) 18%, transparent);
       }
-    }
-
-    &[data-variant="outline"] {
-      border-color: var(--color-border);
     }
 
     &[data-size="sm"] {
