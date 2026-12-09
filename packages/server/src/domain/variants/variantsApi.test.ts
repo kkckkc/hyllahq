@@ -240,6 +240,51 @@ describe('variant trees', () => {
     expect((await call('DELETE', `${base}/entities/${root.id}`)).status).toBe(200);
   });
 
+  it('reads the whole tree from any record in it', async () => {
+    const root = await created({ variant_definition_id: definitionId });
+    const red = await colourOf(root, 'Red');
+    const small = await sizeOf(red, 'S');
+    await colourOf(root, 'Blue');
+
+    const response = await call('GET', `${base}/entities/${small.id}/tree`);
+    expect(response.status).toBe(200);
+    const tree = (await response.json()) as {
+      root_id: string;
+      variant_definition_id: string;
+      items: { id: string; parent_id: string | null; level: number; axis_values: object }[];
+    };
+    expect(tree.root_id).toBe(root.id);
+    expect(tree.variant_definition_id).toBe(definitionId);
+    expect(tree.items).toHaveLength(4);
+    expect(tree.items[0]).toMatchObject({
+      id: root.id,
+      parent_id: null,
+      level: 0,
+      axis_values: {}
+    });
+    expect(tree.items.find(item => item.id === red.id)).toMatchObject({
+      parent_id: root.id,
+      level: 1,
+      axis_values: { [colour]: 'Red' }
+    });
+    expect(tree.items.find(item => item.id === small.id)).toMatchObject({
+      parent_id: red.id,
+      level: 2,
+      axis_values: { [size]: 'S' }
+    });
+    expect((await call('GET', `${base}/entities/nope/tree`)).status).toBe(404);
+  });
+
+  it('reads a record without variants as a tree of one', async () => {
+    const single = await created({});
+    const response = await call('GET', `${base}/entities/${single.id}/tree`);
+    expect(await response.json()).toMatchObject({
+      root_id: single.id,
+      variant_definition_id: null,
+      items: [{ id: single.id, level: 0 }]
+    });
+  });
+
   it('moves a variant to another parent', async () => {
     const root = await created({ variant_definition_id: definitionId });
     const red = await colourOf(root, 'Red');

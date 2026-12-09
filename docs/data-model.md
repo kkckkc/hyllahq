@@ -319,6 +319,10 @@ key), and every attribute not listed belongs to the root. The root entity names 
 `variant_definition_id`, and variants copy it from their parent. A level is a depth: level 1 is the
 children of the root, level 2 their children.
 
+- `entities.tree` returns the tree a record belongs to, root first, with the level, status, title
+  and axis values of each record, so a UI needs one call rather than one per level. The web app
+  builds its Variants tab from it: a tree, and for a definition of two levels with one select axis
+  each, a matrix of the combinations that exist and the ones that are missing.
 - Creating a variant needs the axis values of its level. They are stored as ordinary values on the
   variant, and as a canonical `axis_key` that is unique among siblings (a partial unique index).
 - Writing a value is refused unless the attribute is owned by the level of the entity. Axis values

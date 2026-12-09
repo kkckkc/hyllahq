@@ -2,6 +2,7 @@ import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { ResolvedValue } from '@hyllahq/api-types/valuesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@hyllahq/components/Field';
+import type { ReactNode } from 'react';
 import styles from './EntityDetailPage.module.css';
 import { ValueInput } from './ValueInput';
 import { type ValueDraft, draftFromValue, valueCell } from './valueDraft';
@@ -13,8 +14,9 @@ const scopeLabel = (attribute: Attribute) =>
 
 /**
  * One attribute of a record for the selected locale and channel. It holds no state of its own: the
- * page keeps the unsaved edit and saves all of them together. A value set on a parent is read-only
- * until it is overridden, and a rejected value is shown on this attribute only.
+ * page keeps the unsaved edit and saves all of them together. A locked attribute belongs to
+ * another level of a variant tree, so it is read-only here and `lock` says where it is edited. A
+ * rejected value is shown on this attribute only.
  */
 export const AttributeValueField = ({
   attribute,
@@ -24,8 +26,8 @@ export const AttributeValueField = ({
   edit,
   error,
   disabled,
+  lock,
   onChange,
-  onOverride,
   onDiscard
 }: {
   attribute: Attribute;
@@ -36,15 +38,16 @@ export const AttributeValueField = ({
   edit: { draft: ValueDraft } | undefined;
   error: string | undefined;
   disabled: boolean;
+  /** Why the attribute cannot be edited on this record, when it cannot */
+  lock: { label: string; note: ReactNode } | undefined;
   onChange: (draft: ValueDraft, stored: ValueDraft) => void;
-  onOverride: (stored: ValueDraft) => void;
   onDiscard: () => void;
 }) => {
   const cell = valueCell(attribute, locale, channel);
   const stored = draftFromValue(attribute, resolved?.value);
   const draft = edit?.draft ?? stored;
 
-  const inherited = resolved?.inherited === true && edit === undefined;
+  const locked = lock !== undefined;
   // A value that comes from another locale or channel by fallback is not edited in place
   const fallback =
     resolved !== undefined &&
@@ -56,14 +59,14 @@ export const AttributeValueField = ({
       <div className={styles.fieldHead}>
         <FieldLabel optional={false}>{attribute.label}</FieldLabel>
         {scopeLabel(attribute) && <span className={styles.chip}>{scopeLabel(attribute)}</span>}
-        {inherited && <span className={styles.chip}>inherited</span>}
+        {lock && <span className={styles.chip}>{lock.label}</span>}
         {fallback && <span className={styles.chip}>fallback</span>}
         {edit && <span className={styles.chip}>unsaved</span>}
       </div>
       <ValueInput
         attribute={attribute}
         draft={draft}
-        disabled={disabled || inherited}
+        disabled={disabled || locked}
         onChange={next => onChange(next, stored)}
       />
       {attribute.description !== '' && <FieldDescription>{attribute.description}</FieldDescription>}
@@ -72,18 +75,13 @@ export const AttributeValueField = ({
           Shown from {resolved.from.locale} / {resolved.from.channel}. Saving sets a value here.
         </FieldDescription>
       )}
+      {lock && <FieldDescription>{lock.note}</FieldDescription>}
       <FieldError match={error !== undefined}>{error}</FieldError>
-      {!disabled && (inherited || edit) && (
+      {!disabled && edit && (
         <div className={styles.actions}>
-          {inherited ? (
-            <Button variant="ghost" tone="neutral" size="sm" onClick={() => onOverride(stored)}>
-              Override
-            </Button>
-          ) : (
-            <Button variant="ghost" tone="neutral" size="sm" onClick={onDiscard}>
-              Discard change
-            </Button>
-          )}
+          <Button variant="ghost" tone="neutral" size="sm" onClick={onDiscard}>
+            Discard change
+          </Button>
         </div>
       )}
     </Field>

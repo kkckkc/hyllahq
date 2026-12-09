@@ -169,3 +169,79 @@ export const moveVariant = async (
     for (const id of below) await rebuildProjection(tx, workspaceId, id);
     return moved;
   });
+
+/** One record of a tree, as the API shows it. */
+export type TreeItem = {
+  id: string;
+  parent_id: string | null;
+  level: number;
+  status: EntityDb['status'];
+  title: string | null;
+  axis_values: Record<string, unknown>;
+};
+
+/**
+ * The whole tree the entity belongs to, root first. A record without a definition is a tree of
+ * one. Titles are the first active text value, key attributes first.
+ */
+export const readTree = async (db: DatabaseAdapter, workspaceId: string, entityId: string) => {
+  const chain = await entityChain(db, workspaceId, entityId);
+  const rootId = chain[chain.length - 1]!;
+  const root = (await db.entities.getEntity(workspaceId, rootId))!;
+  const ids = await subtree(db, workspaceId, rootId);
+  const entities = new Map<string, EntityDb>();
+  for (const id of ids) entities.set(id, (await db.entities.getEntity(workspaceId, id))!);
+
+  const definition =
+    root.variant_definition_id === null
+      ? null
+      : await db.variants.getDefinition(workspaceId, root.variant_definition_id);
+  const [candidates, attributes] = await Promise.all([
+    db.values.listCandidates(workspaceId, ids),
+    db.attributes.listAttributes(workspaceId, true)
+  ]);
+
+  const levelOf = (id: string) => {
+    let level = 0;
+    for (let parent = entities.get(id)!.parent_id; parent !== null; level++) {
+      parent = entities.get(parent)!.parent_id;
+    }
+    return level;
+  };
+  const rank = new Map(attributes.map((attribute, index) => [attribute.id, index]));
+  const keyAttributes = new Set(
+    attributes.filter(attribute => attribute.key_attribute).map(attribute => attribute.id)
+  );
+  const active = candidates.filter(candidate => candidate.state === 'active');
+
+  const items = ids.map((id): TreeItem => {
+    const level = levelOf(id);
+    const axes = new Set(level === 0 ? [] : (definition?.levels[level - 1]?.axes ?? []));
+    const own = active.filter(candidate => candidate.entity_id === id);
+    const titles = own
+      .filter(candidate => typeof candidate.value === 'string')
+      .filter(candidate =>
+        attributes.some(
+          attribute => attribute.id === candidate.attribute_id && attribute.type === 'text'
+        )
+      )
+      .sort(
+        (a, b) =>
+          Number(keyAttributes.has(b.attribute_id)) - Number(keyAttributes.has(a.attribute_id)) ||
+          (rank.get(a.attribute_id) ?? 0) - (rank.get(b.attribute_id) ?? 0)
+      );
+    return {
+      id,
+      parent_id: entities.get(id)!.parent_id,
+      level,
+      status: entities.get(id)!.status,
+      title: (titles[0]?.value as string | undefined) ?? null,
+      axis_values: Object.fromEntries(
+        own
+          .filter(candidate => axes.has(candidate.attribute_id))
+          .map(candidate => [candidate.attribute_id, candidate.value])
+      )
+    };
+  });
+  return { root_id: rootId, variant_definition_id: root.variant_definition_id, items };
+};

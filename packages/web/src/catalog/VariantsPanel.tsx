@@ -1,0 +1,204 @@
+import type { Attribute } from '@hyllahq/api-types/attributesContract';
+import type { EntityTree } from '@hyllahq/api-types/entitiesContract';
+import type { VariantDefinition } from '@hyllahq/api-types/variantDefinitionsContract';
+import { Button } from '@hyllahq/components/Button';
+import { Link } from '@tanstack/react-router';
+import { type ReactNode, useState } from 'react';
+import { AddVariantDialog } from './AddVariantDialog';
+import styles from './VariantsPanel.module.css';
+import { buildMatrix, childrenOf, variantLabel } from './variantTree';
+
+type Adding = { parentId: string; parentLevel: number; preset: Record<string, string> };
+
+const statusLabel = (status: string) => status.charAt(0).toUpperCase() + status.slice(1);
+
+/** The variants of the record's tree: the tree on the left, and a matrix of the combinations. */
+export const VariantsPanel = ({
+  entityTypeId,
+  entityId,
+  tree,
+  definition,
+  attributes,
+  canEdit
+}: {
+  entityTypeId: string;
+  entityId: string;
+  tree: EntityTree;
+  definition: VariantDefinition;
+  attributes: Attribute[];
+  canEdit: boolean;
+}) => {
+  const [adding, setAdding] = useState<Adding | null>(null);
+  const items = tree.items;
+  const current = items.find(item => item.id === entityId);
+  const matrix = buildMatrix(definition, attributes, items);
+  const labelOf = (id: string) => attributes.find(attribute => attribute.id === id)?.label ?? id;
+  const maxLevel = definition.levels.length;
+  const addUnderCurrent =
+    current !== undefined && current.level < maxLevel
+      ? { parentId: current.id, parentLevel: current.level, preset: {} }
+      : null;
+
+  const cells = matrix?.rows.flatMap(row => row.cells) ?? [];
+  const existing = cells.filter(cell => cell.kind === 'exists').length;
+
+  const link = (id: string, children: ReactNode, className?: string) => (
+    <Link
+      to="/catalog/$entityTypeId/$entityId"
+      params={{ entityTypeId, entityId: id }}
+      className={className}
+      aria-current={id === entityId ? 'page' : undefined}
+    >
+      {children}
+    </Link>
+  );
+
+  return (
+    <div className={styles.panel}>
+      <nav aria-label="Variant tree" className={styles.tree}>
+        <span className={styles.heading}>Variant tree</span>
+        {items.map(item => {
+          const label =
+            item.level === 0
+              ? (item.title ?? 'Model')
+              : variantLabel(item, items, attributes).split(' · ').pop();
+          const count = childrenOf(items, item.id).length;
+          return (
+            <div key={item.id} style={{ paddingLeft: `${item.level * 1}rem` }}>
+              {link(
+                item.id,
+                <>
+                  <span className={styles.node}>{label}</span>
+                  {count > 0 && <span className={styles.count}>{count}</span>}
+                </>,
+                styles.treeLink
+              )}
+            </div>
+          );
+        })}
+      </nav>
+
+      <div className={styles.main}>
+        <div className={styles.head}>
+          <h2 className={styles.title}>
+            {matrix
+              ? `${labelOf(matrix.rowAxis)} × ${labelOf(matrix.columnAxis)}`
+              : definition.label}
+          </h2>
+          <span className={styles.muted}>
+            {matrix
+              ? `${cells.length} combinations · ${existing} exist · ${cells.length - existing} missing`
+              : `${items.length - 1} variants`}
+          </span>
+          <span className={styles.spacer} />
+          {canEdit && addUnderCurrent && (
+            <Button variant="outline" tone="neutral" onClick={() => setAdding(addUnderCurrent)}>
+              + Add variant
+            </Button>
+          )}
+        </div>
+
+        {matrix ? (
+          <div className={styles.scroll}>
+            <table aria-label="Variant matrix" className={styles.grid}>
+              <thead>
+                <tr>
+                  <td />
+                  {matrix.columns.map(column => (
+                    <th key={column.code} scope="col" className={styles.columnHead}>
+                      {column.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {matrix.rows.map(row => (
+                  <tr key={row.option.code}>
+                    <th scope="row" className={styles.rowHead}>
+                      {row.id ? link(row.id, row.option.label) : row.option.label}
+                    </th>
+                    {row.cells.map(cell => (
+                      <td key={cell.column} className={styles.cell} data-kind={cell.kind}>
+                        {cell.kind === 'exists' ? (
+                          link(
+                            cell.id,
+                            <>
+                              <span className={styles.cellTop}>{cell.column}</span>
+                              <span>{statusLabel(cell.status)}</span>
+                            </>,
+                            styles.cellLink
+                          )
+                        ) : canEdit ? (
+                          <button
+                            type="button"
+                            className={styles.cellLink}
+                            onClick={() =>
+                              setAdding(
+                                cell.parentId === null
+                                  ? {
+                                      parentId: tree.root_id,
+                                      parentLevel: 0,
+                                      preset: { [matrix.rowAxis]: cell.row }
+                                    }
+                                  : {
+                                      parentId: cell.parentId,
+                                      parentLevel: 1,
+                                      preset: { [matrix.columnAxis]: cell.column }
+                                    }
+                              )
+                            }
+                          >
+                            <span className={styles.cellTop}>{cell.column}</span>
+                            <span>
+                              {cell.parentId === null ? `+ Add ${row.option.label}` : '+ Create'}
+                            </span>
+                          </button>
+                        ) : (
+                          <span className={styles.cellLink}>
+                            <span className={styles.cellTop}>{cell.column}</span>
+                            <span>Missing</span>
+                          </span>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className={styles.muted}>
+            This definition has no matrix, because it does not have two levels with one choice each.
+            Use the tree to open a variant, and add variants from the record they belong under.
+          </p>
+        )}
+
+        {matrix && (
+          <div className={styles.legend}>
+            <span>
+              <span className={styles.swatch} data-kind="exists" />
+              Exists
+            </span>
+            <span>
+              <span className={styles.swatch} data-kind="missing" />
+              Missing combination
+            </span>
+          </div>
+        )}
+      </div>
+
+      {adding && (
+        <AddVariantDialog
+          entityTypeId={entityTypeId}
+          parentId={adding.parentId}
+          parentLevel={adding.parentLevel}
+          definition={definition}
+          attributes={attributes}
+          preset={adding.preset}
+          onClose={() => setAdding(null)}
+          onCreated={() => setAdding(null)}
+        />
+      )}
+    </div>
+  );
+};

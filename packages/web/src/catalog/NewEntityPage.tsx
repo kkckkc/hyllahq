@@ -18,7 +18,8 @@ import {
   channelsQuery,
   effectiveFamilyQuery,
   entityTypesQuery,
-  familiesQuery
+  familiesQuery,
+  variantDefinitionsQuery
 } from '../entities/entityTypeQueries';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
@@ -61,6 +62,15 @@ export const NewEntityPage = ({
     enabled: selectedFamily !== undefined
   });
 
+  const definitions = useQuery({
+    ...variantDefinitionsQuery(selectedFamily?.id ?? ''),
+    enabled: selectedFamily !== undefined
+  });
+  const [definitionId, setDefinitionId] = useState<string | null>(null);
+  // A definition belongs to one family, so the choice is dropped when the family changes
+  const definitionList = definitions.data ?? [];
+  const chosenDefinition = definitionList.find(candidate => candidate.id === definitionId)?.id;
+
   const [status, setStatus] = useState<EntityStatus>('draft');
   const [channel, setChannel] = useState(ALL_CHANNELS);
   const [locale, setLocale] = useState<string | null>(null);
@@ -94,6 +104,7 @@ export const NewEntityPage = ({
         entity_type_id: entityTypeId,
         family_id: selectedFamily?.id ?? '',
         status,
+        ...(chosenDefinition ? { variant_definition_id: chosenDefinition } : {}),
         values: initialValues(Object.values(edits))
       }),
     onSuccess: async entity => {
@@ -173,6 +184,26 @@ export const NewEntityPage = ({
                 ))}
               </SelectContent>
             </Select>
+            {definitionList.length > 0 && (
+              <Select
+                items={[
+                  { value: 'none', label: 'No variants' },
+                  ...definitionList.map(item => ({ value: item.id, label: item.label }))
+                ]}
+                value={chosenDefinition ?? 'none'}
+                onValueChange={value => setDefinitionId(value === 'none' ? null : String(value))}
+              >
+                <SelectTrigger aria-label="Variants" />
+                <SelectContent>
+                  <SelectItem value="none">No variants</SelectItem>
+                  {definitionList.map(item => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </div>
         </div>
         <div className={styles.scope}>
@@ -242,7 +273,7 @@ export const NewEntityPage = ({
                             : { ...rest, [key]: { attribute, ...cell, draft } }
                         );
                       }}
-                      onOverride={() => {}}
+                      lock={undefined}
                       onDiscard={() => {
                         setErrors(({ [key]: _cleared, ...rest }) => rest);
                         setEdits(({ [key]: _previous, ...rest }) => rest);

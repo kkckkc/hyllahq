@@ -36,3 +36,9 @@ export const effectiveFamilyQuery = (familyId: string) =>
     queryKey: ['requirements', 'effective', WORKSPACE, familyId],
     queryFn: () => api.requirements.effective({ workspace: WORKSPACE, id: familyId })
   });
+
+export const variantDefinitionsQuery = (familyId: string) =>
+  queryOptions({
+    queryKey: ['variantDefinitions', WORKSPACE, familyId],
+    queryFn: () => api.variantDefinitions.list({ workspace: WORKSPACE, family_id: familyId })
+  });

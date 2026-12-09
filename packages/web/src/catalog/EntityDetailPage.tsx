@@ -17,7 +17,7 @@ import {
 } from '@hyllahq/components/Menu';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   WORKSPACE,
   attributeGroupsQuery,
@@ -29,16 +29,20 @@ import {
   channelsQuery,
   effectiveFamilyQuery,
   entityTypesQuery,
-  familiesQuery
+  familiesQuery,
+  variantDefinitionsQuery
 } from '../entities/entityTypeQueries';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { localesQuery } from '../locales/localeQueries';
 import { AttributeValueField } from './AttributeValueField';
 import styles from './EntityDetailPage.module.css';
-import { entityQuery, entityValuesQuery } from './entityDetailQueries';
+import { entityQuery, entityTreeQuery, entityValuesQuery } from './entityDetailQueries';
 import { groupAttributes } from './entityValueGroups';
 import { GroupNav, groupElementId, useActiveGroup } from './GroupNav';
+import { MoveVariantDialog } from './MoveVariantDialog';
+import { VariantsPanel } from './VariantsPanel';
+import { ancestorsOf, ownerLevel, variantLabel } from './variantTree';
 import { type ValueDraft, changeFromDraft, editKey, sameDraft, valueCell } from './valueDraft';
 
 const ALL_CHANNELS = 'all';
@@ -57,8 +61,6 @@ type PendingEdit = {
   locale: string;
   channel: string;
   draft: ValueDraft;
-  /** Kept even when equal to the stored value, as for an override of an inherited value */
-  force: boolean;
 };
 
 const without = <T,>(record: Record<string, T>, key: string): Record<string, T> =>
@@ -83,12 +85,15 @@ const recordTitle = (
 /** One record: its values by attribute group, for a chosen locale and channel. */
 export const EntityDetailPage = ({
   entityTypeId,
-  entityId
+  entityId,
+  tab
 }: {
   entityTypeId: string;
   entityId: string;
+  tab: 'content' | 'variants';
 }) => {
   const entity = useQuery(entityQuery(entityId));
+  const tree = useQuery(entityTreeQuery(entityId));
   const entityTypes = useQuery(entityTypesQuery);
   const families = useQuery(familiesQuery(entityTypeId));
   const locales = useQuery(localesQuery);
@@ -98,6 +103,11 @@ export const EntityDetailPage = ({
   const family = useQuery({
     ...effectiveFamilyQuery(entity.data?.family_id ?? ''),
     enabled: entity.data !== undefined
+  });
+
+  const definitions = useQuery({
+    ...variantDefinitionsQuery(entity.data?.family_id ?? ''),
+    enabled: entity.data !== undefined && entity.data.variant_definition_id !== null
   });
 
   const [channel, setChannel] = useState(ALL_CHANNELS);
@@ -167,7 +177,7 @@ export const EntityDetailPage = ({
 
   const navigate = useNavigate();
   const canEdit = useCan('data.edit');
-  const [dialog, setDialog] = useState<'delete' | null>(null);
+  const [dialog, setDialog] = useState<'delete' | 'move' | null>(null);
   const [nextFamily, setNextFamily] = useState<string | null>(null);
 
   const refreshEntity = async () => {
@@ -217,10 +227,58 @@ export const EntityDetailPage = ({
   );
 
   const entityType = entityTypes.data?.find(type => type.id === entityTypeId);
+  const treeItems = tree.data?.items ?? [];
+  const definition =
+    definitions.data?.find(candidate => candidate.id === entity.data?.variant_definition_id) ??
+    null;
+  const treeItem = treeItems.find(item => item.id === entityId);
+  const level = treeItem?.level ?? 0;
+  const inTree = definition !== null && tree.data !== undefined;
+  const parents = inTree ? ancestorsOf(treeItems, entityId) : [];
   const failure = [entity, family, values, attributes, groups].find(query => query.error)?.error;
 
   if (failure) return <p role="alert">{errorMessage(failure)}</p>;
   if (!entity.data || !family.data || !locale) return null;
+
+  const entityLink = (id: string, text: string) => (
+    <Link to="/catalog/$entityTypeId/$entityId" params={{ entityTypeId, entityId: id }}>
+      {text}
+    </Link>
+  );
+  const nameOf = (id: string) => {
+    const item = treeItems.find(candidate => candidate.id === id);
+    if (!item) return id;
+    return item.level === 0
+      ? (item.title ?? item.id)
+      : (variantLabel(item, treeItems, attributes.data ?? [])
+          .split(' · ')
+          .pop() ?? item.id);
+  };
+  /** What stops an attribute being edited here: it belongs to another level of the tree. */
+  const lockOf = (attribute: Attribute, valueFrom: string | undefined) => {
+    if (!definition) return undefined;
+    const owner = ownerLevel(definition.levels, attribute.id);
+    if (owner === level) {
+      return definition.levels[level - 1]?.axes.includes(attribute.id)
+        ? { label: 'axis', note: 'Set when the variant was created, and cannot be changed.' }
+        : undefined;
+    }
+    if (owner > level) {
+      return {
+        label: 'set on variants',
+        note: 'This value is set on the variants below, not here.'
+      };
+    }
+    const source = valueFrom ?? parents.find(parent => parent.level === owner)?.id;
+    return {
+      label: 'inherited',
+      note: source ? (
+        <>Set on {entityLink(source, nameOf(source))}. Edit it there.</>
+      ) : (
+        'Set on a parent. Edit it there.'
+      )
+    };
+  };
 
   const familyLabel = families.data?.find(item => item.id === entity.data.family_id)?.label;
   const title = recordTitle(attributes.data ?? [], byAttribute, entity.data.id);
@@ -258,6 +316,24 @@ export const EntityDetailPage = ({
               <span>/</span>
             </>
           )}
+          {parents
+            .slice()
+            .reverse()
+            .map(parent => (
+              <Fragment key={parent.id}>
+                <Link
+                  to="/catalog/$entityTypeId/$entityId"
+                  params={{ entityTypeId, entityId: parent.id }}
+                >
+                  {parent.level === 0
+                    ? (parent.title ?? parent.id)
+                    : variantLabel(parent, treeItems, attributes.data ?? [])
+                        .split(' · ')
+                        .pop()}
+                </Link>
+                <span>/</span>
+              </Fragment>
+            ))}
           <span className={styles.current}>{title}</span>
         </nav>
         <span className={styles.spacer} />
@@ -347,6 +423,15 @@ export const EntityDetailPage = ({
                     </MenuRadioGroup>
                   </MenuContent>
                 </Submenu>
+                {level > 0 && (
+                  <MenuItem
+                    onClick={() => {
+                      setDialog('move');
+                    }}
+                  >
+                    Move to another parent…
+                  </MenuItem>
+                )}
                 <MenuSeparator />
                 <MenuItem
                   tone="danger"
@@ -363,11 +448,14 @@ export const EntityDetailPage = ({
         )}
       </header>
 
-      <section className={styles.hero}>
-        <div className={styles.heroTitles}>
+      <section className={styles.detailHero}>
+        <div className={styles.detailTitles}>
           <h1 className={styles.title}>{title}</h1>
           <div className={styles.meta}>
             <span className={styles.mono}>{entity.data.id}</span>
+            {treeItem && level > 0 && (
+              <span>· {variantLabel(treeItem, treeItems, attributes.data ?? [])}</span>
+            )}
             {familyLabel && <span>· Family: {familyLabel}</span>}
             <span className={styles.chip}>
               <span className={styles.dot} data-status={entity.data.status} aria-hidden="true" />
@@ -375,7 +463,56 @@ export const EntityDetailPage = ({
             </span>
           </div>
         </div>
-        <div className={styles.scope}>
+        {inTree && (
+          <nav aria-label="Record sections" className={styles.sections}>
+            <Link
+              to="/catalog/$entityTypeId/$entityId"
+              params={{ entityTypeId, entityId }}
+              search={{}}
+              className={styles.section_tab}
+              aria-current={tab === 'content' ? 'page' : undefined}
+            >
+              Content
+            </Link>
+            <Link
+              to="/catalog/$entityTypeId/$entityId"
+              params={{ entityTypeId, entityId }}
+              search={{ tab: 'variants' }}
+              className={styles.section_tab}
+              aria-current={tab === 'variants' ? 'page' : undefined}
+            >
+              Variants <span className={styles.muted}>{treeItems.length - 1}</span>
+            </Link>
+          </nav>
+        )}
+      </section>
+
+      {tab === 'content' && (
+        <section aria-label="Editing scope" className={styles.scopeBar}>
+          {inTree && (
+            <div className={styles.trail}>
+              <span>Editing</span>
+              {[...parents.slice().reverse(), ...(treeItem ? [treeItem] : [])].map(
+                (item, index, all) => (
+                  <Fragment key={item.id}>
+                    {index > 0 && <span>›</span>}
+                    {index === all.length - 1 ? (
+                      <span className={styles.trailCurrent}>{nameOf(item.id)}</span>
+                    ) : (
+                      <Link
+                        to="/catalog/$entityTypeId/$entityId"
+                        params={{ entityTypeId, entityId: item.id }}
+                        className={styles.trailLink}
+                      >
+                        {nameOf(item.id)}
+                      </Link>
+                    )}
+                  </Fragment>
+                )
+              )}
+            </div>
+          )}
+          <span className={styles.spacer} />
           <fieldset aria-label="Channel" className={styles.tabs}>
             {[{ code: ALL_CHANNELS, label: 'No channel' }, ...channelList].map(candidate => (
               <button
@@ -403,70 +540,78 @@ export const EntityDetailPage = ({
               ))}
             </SelectContent>
           </Select>
-        </div>
-      </section>
+        </section>
+      )}
 
-      <div className={styles.body}>
-        <GroupNav
-          sections={sections}
-          active={activeGroup}
-          isFilled={attribute => byAttribute.has(attribute.id)}
-          onSelect={goToGroup}
+      {tab === 'variants' && inTree && tree.data && definition ? (
+        <VariantsPanel
+          entityTypeId={entityTypeId}
+          entityId={entityId}
+          tree={tree.data}
+          definition={definition}
+          attributes={attributes.data ?? []}
+          canEdit={canEdit}
         />
-        <div ref={setMainElement} className={styles.main}>
-          {sections.length === 0 && <p className={styles.muted}>This family has no attributes.</p>}
-          {sections.map(section => (
-            <section key={section.id} id={groupElementId(section.id)} className={styles.section}>
-              <h2 className={styles.sectionTitle}>{section.label}</h2>
-              <div className={styles.fields}>
-                {section.attributes.map(attribute => {
-                  const resolved = byAttribute.get(attribute.id);
-                  const cell = valueCell(attribute, locale, channelCode);
-                  const key = editKey(attribute.id, cell.locale, cell.channel);
-                  return (
-                    <AttributeValueField
-                      key={attribute.id}
-                      attribute={attribute}
-                      locale={locale}
-                      channel={channelCode}
-                      resolved={resolved}
-                      edit={pending[key]}
-                      error={errors[key]}
-                      disabled={save.isPending}
-                      onChange={(draft, stored) => {
-                        setErrors(current => without(current, key));
-                        setPending(current =>
-                          !current[key]?.force && sameDraft(draft, stored)
-                            ? without(current, key)
-                            : {
-                                ...current,
-                                [key]: {
-                                  attribute,
-                                  ...cell,
-                                  draft,
-                                  force: current[key]?.force ?? false
-                                }
-                              }
-                        );
-                      }}
-                      onOverride={stored =>
-                        setPending(current => ({
-                          ...current,
-                          [key]: { attribute, ...cell, draft: stored, force: true }
-                        }))
-                      }
-                      onDiscard={() => {
-                        setErrors(current => without(current, key));
-                        setPending(current => without(current, key));
-                      }}
-                    />
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+      ) : (
+        <div className={styles.body}>
+          <GroupNav
+            sections={sections}
+            active={activeGroup}
+            isFilled={attribute => byAttribute.has(attribute.id)}
+            onSelect={goToGroup}
+          />
+          <div ref={setMainElement} className={styles.main}>
+            {sections.length === 0 && (
+              <p className={styles.muted}>This family has no attributes.</p>
+            )}
+            {sections.map(section => (
+              <section key={section.id} id={groupElementId(section.id)} className={styles.section}>
+                <h2 className={styles.sectionTitle}>{section.label}</h2>
+                <div className={styles.fields}>
+                  {section.attributes.map(attribute => {
+                    const resolved = byAttribute.get(attribute.id);
+                    const cell = valueCell(attribute, locale, channelCode);
+                    const key = editKey(attribute.id, cell.locale, cell.channel);
+                    return (
+                      <AttributeValueField
+                        key={attribute.id}
+                        attribute={attribute}
+                        locale={locale}
+                        channel={channelCode}
+                        resolved={resolved}
+                        edit={pending[key]}
+                        error={errors[key]}
+                        disabled={save.isPending}
+                        lock={lockOf(attribute, resolved?.from.entity_id)}
+                        onChange={(draft, stored) => {
+                          setErrors(current => without(current, key));
+                          setPending(current =>
+                            sameDraft(draft, stored)
+                              ? without(current, key)
+                              : { ...current, [key]: { attribute, ...cell, draft } }
+                          );
+                        }}
+                        onDiscard={() => {
+                          setErrors(current => without(current, key));
+                          setPending(current => without(current, key));
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
+      {dialog === 'move' && (
+        <MoveVariantDialog
+          entityId={entityId}
+          items={treeItems}
+          attributes={attributes.data ?? []}
+          onClose={() => setDialog(null)}
+        />
+      )}
       <ConfirmDialog
         open={nextFamily !== null}
         title="Change the family?"
