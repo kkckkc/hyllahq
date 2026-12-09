@@ -22,13 +22,15 @@ const toApiValue = ({
   inherited,
   overridden,
   dormant,
-  from
+  from,
+  fallback
 }: Awaited<ReturnType<typeof readValues>>[number]) => ({
   attribute_id,
   value,
   inherited,
   overridden,
   dormant,
+  fallback: fallback && { locale: toApi(fallback.locale) },
   from: { ...from, locale: toApi(from.locale), channel: toApi(from.channel) }
 });
 

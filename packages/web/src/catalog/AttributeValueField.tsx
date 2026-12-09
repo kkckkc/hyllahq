@@ -61,7 +61,7 @@ export const AttributeValueField = ({
   const fallback =
     resolved !== undefined &&
     !resolved.inherited &&
-    (resolved.from.locale !== cell.locale || resolved.from.channel !== cell.channel);
+    (resolved.fallback !== null || resolved.from.channel !== cell.channel);
 
   return (
     <Field className={styles.attribute} invalid={error !== undefined} name={attribute.code}>
@@ -82,7 +82,8 @@ export const AttributeValueField = ({
       {attribute.description !== '' && <FieldDescription>{attribute.description}</FieldDescription>}
       {fallback && (
         <FieldDescription>
-          Shown from {resolved.from.locale} / {resolved.from.channel}. Saving sets a value here.
+          Shown from {resolved.fallback?.locale ?? resolved.from.locale} / {resolved.from.channel}.
+          Saving sets a value here.
         </FieldDescription>
       )}
       {lock && <FieldDescription>{lock.note}</FieldDescription>}

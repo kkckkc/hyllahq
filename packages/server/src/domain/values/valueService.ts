@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { type AttributeDefinition, parseAttributeValue } from '../attributes/attributeValues';
 import type { DatabaseAdapter } from '../../db/database';
 import { effectiveAttributeIds } from '../entities/familyRules';
-import { fallbackChain } from '../locales/db/localesDatabase';
 import type {
   CandidateKey,
   CandidateState,
@@ -99,16 +98,12 @@ export const subtree = async (db: DatabaseAdapter, workspaceId: string, entityId
   return ids;
 };
 
-/** The fallbacks configured on the locales of the workspace, unless the caller brings its own. */
-const fallbacksOf = async (
+/** The locales of the workspace, whose fallbacks `resolveValue` follows, unless the caller brings its own. */
+const localesOf = async (
   db: DatabaseAdapter,
   workspaceId: string,
   override: LocaleFallbacks | undefined
-): Promise<LocaleFallbacks> => {
-  if (override) return override;
-  const locales = await db.locales.listLocales(workspaceId);
-  return locale => fallbackChain(locales, locale);
-};
+) => (override ? [] : await db.locales.listLocales(workspaceId));
 
 /** Rebuilds what is shown for one entity from the candidates on it and its ancestors. */
 export const rebuildProjection = async (
@@ -117,7 +112,7 @@ export const rebuildProjection = async (
   entityId: string,
   { fallbacks: override, rank }: Options = {}
 ) => {
-  const fallbacks = await fallbacksOf(db, workspaceId, override);
+  const locales = await localesOf(db, workspaceId, override);
   const chain = await entityChain(db, workspaceId, entityId);
   const allowed = await familyAttributeIds(db, workspaceId, entityId);
   const candidates = (await db.values.listCandidates(workspaceId, chain)).filter(
@@ -140,7 +135,8 @@ export const rebuildProjection = async (
       candidates: candidates.filter(candidate => candidate.attribute_id === attribute),
       locale,
       channel,
-      fallbacks: fallbacks(locale),
+      locales,
+      ...(override ? { fallbacks: override(locale) } : {}),
       ...(rank ? { rank } : {})
     });
     if (result) {
@@ -400,6 +396,8 @@ export type ReadValue = {
   /** True when the attribute is outside the family of the entity; only listed on request. */
   dormant: boolean;
   from: { entity_id: string; locale: string; channel: string; source: string };
+  /** The locale the value is taken from when a fallback locale supplied it; null otherwise. */
+  fallback: { locale: string } | null;
 };
 
 /**
@@ -418,7 +416,7 @@ export const readValues = async (
   { fallbacks: override, rank }: Options = {}
 ): Promise<ReadValue[]> => {
   const chain = await entityChain(db, workspaceId, entityId);
-  const fallbacks = await fallbacksOf(db, workspaceId, override);
+  const locales = await localesOf(db, workspaceId, override);
   const candidates = await db.values.listCandidates(workspaceId, chain);
 
   const allowed = await familyAttributeIds(db, workspaceId, entityId);
@@ -432,7 +430,8 @@ export const readValues = async (
       candidates: candidates.filter(candidate => candidate.attribute_id === attributeId),
       locale,
       channel,
-      fallbacks: fallbacks(locale),
+      locales,
+      ...(override ? { fallbacks: override(locale) } : {}),
       ...(rank ? { rank } : {})
     });
     if (result) {
