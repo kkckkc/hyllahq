@@ -3,10 +3,12 @@ import type {
   EntitiesDatabase,
   EntityDb,
   EntityFilter,
+  EntitySearchFilter,
   EntityTypeDb,
   FamilyDb,
   GroupLinkDb
 } from './entitiesDatabase';
+import { likePattern } from './entitiesDatabase';
 
 export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements EntitiesDatabase {
   async listEntityTypes(workspaceId: string) {
@@ -158,6 +160,62 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         AND (${filter.parent_id ?? null}::text IS NULL OR parent_id = ${filter.parent_id ?? null})
       ORDER BY created_at, id
     `.catch(normalizePostgresError);
+  }
+
+  async searchEntities(workspaceId: string, filter: EntitySearchFilter) {
+    const pattern = filter.q === undefined || filter.q === '' ? null : likePattern(filter.q);
+    const where = this.sql`
+      e.workspace_id = ${workspaceId}
+      AND e.entity_type_id = ${filter.entity_type_id}
+      AND e.parent_id IS NULL
+      ${filter.status === undefined ? this.sql`` : this.sql`AND e.status = ${filter.status}`}
+      ${filter.family_id === undefined ? this.sql`` : this.sql`AND e.family_id = ${filter.family_id}`}
+      ${
+        pattern === null
+          ? this.sql``
+          : this.sql`AND (
+        e.id ILIKE ${pattern}
+        OR EXISTS (SELECT 1 FROM external_identifier x
+          WHERE x.workspace_id = e.workspace_id AND x.entity_id = e.id AND x.id ILIKE ${pattern})
+        OR EXISTS (SELECT 1 FROM value_candidate v
+          WHERE v.workspace_id = e.workspace_id AND v.entity_id = e.id AND v.state = 'active'
+            AND jsonb_typeof(v.value) = 'string' AND (v.value #>> '{}') ILIKE ${pattern})
+      )`
+      }
+    `;
+    const counts = await this.sql<{ total: number }[]>`
+      SELECT COUNT(*)::int AS total FROM entity e WHERE ${where}
+    `.catch(normalizePostgresError);
+    const rows = await this.sql<(EntityDb & { family_label: string })[]>`
+      SELECT e.*, f.label AS family_label FROM entity e
+      JOIN family f ON f.workspace_id = e.workspace_id AND f.id = e.family_id
+      WHERE ${where}
+      ORDER BY e.created_at, e.id LIMIT ${filter.limit} OFFSET ${filter.offset}
+    `.catch(normalizePostgresError);
+
+    const titles = new Map<string, string>();
+    if (rows.length > 0) {
+      const values = await this.sql<{ entity_id: string; value: string }[]>`
+        SELECT DISTINCT ON (v.entity_id) v.entity_id, v.value #>> '{}' AS value
+        FROM value_candidate v
+        JOIN attribute a ON a.workspace_id = v.workspace_id AND a.id = v.attribute_id
+        WHERE v.workspace_id = ${workspaceId} AND v.state = 'active'
+          AND jsonb_typeof(v.value) = 'string'
+          AND v.entity_id IN ${this.sql(rows.map(row => row.id))}
+        ORDER BY v.entity_id, a.key_attribute DESC, a.sort_order, a.code,
+          v.locale, v.channel, v.source
+      `.catch(normalizePostgresError);
+      for (const row of values) titles.set(row.entity_id, row.value);
+    }
+
+    return {
+      total: counts[0]!.total,
+      items: rows.map(({ family_label, ...entity }) => ({
+        entity,
+        family_label,
+        title: titles.get(entity.id) ?? null
+      }))
+    };
   }
 
   async getEntity(workspaceId: string, id: string) {

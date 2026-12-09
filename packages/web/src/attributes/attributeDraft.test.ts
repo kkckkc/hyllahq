@@ -12,6 +12,7 @@ const base = {
   scope: { kind: 'global' as const },
   localizable: false,
   scopable: false,
+  key_attribute: false,
   sort_order: 0,
   archived: false,
   created_at: '',

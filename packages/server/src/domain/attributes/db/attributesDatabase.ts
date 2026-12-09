@@ -29,6 +29,8 @@ export type AttributeDb = {
   scope_id: string | null;
   localizable: boolean;
   scopable: boolean;
+  /** Shown as a column in the list of records. */
+  key_attribute: boolean;
   sort_order: number;
   archived: boolean;
   created_at: Date;
@@ -45,6 +47,7 @@ export type AttributeDbUpdate = Pick<
   | 'config'
   | 'localizable'
   | 'scopable'
+  | 'key_attribute'
   | 'sort_order'
   | 'archived'
 > & { updated_at: Date };

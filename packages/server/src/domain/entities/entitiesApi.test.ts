@@ -212,6 +212,43 @@ describe('entities API', () => {
     });
   });
 
+  it('searches records with paging, readable by viewers', async () => {
+    const { type } = await setup();
+    for (let index = 0; index < 3; index += 1) {
+      expect((await createEntity({ entity_type_id: type['id'] })).status).toBe(201);
+    }
+    const search = (query: string, cookie = admin) =>
+      call(
+        'GET',
+        `${base}/entities/search?entity_type_id=${type['id']}${query}`,
+        undefined,
+        cookie
+      );
+
+    const response = await search('&limit=2', member);
+    expect(response.status).toBe(200);
+    const page = (await response.json()) as {
+      total: number;
+      items: { entity: { id: string }; family_label: string; title: string }[];
+    };
+    expect(page.total).toBe(3);
+    expect(page.items).toHaveLength(2);
+    // A record without text values is titled by its id
+    expect(page.items[0]?.title).toBe(page.items[0]?.entity.id);
+    expect(page.items[0]?.family_label).toEqual(expect.any(String));
+
+    const first = page.items[0]!.entity.id;
+    const found = (await (await search(`&q=${first.slice(0, 8)}`)).json()) as { total: number };
+    expect(found.total).toBe(1);
+    expect(((await (await search('&offset=2')).json()) as { items: unknown[] }).items).toHaveLength(
+      1
+    );
+
+    expect((await search('&limit=0')).status).toBe(400);
+    expect((await search('&limit=101')).status).toBe(400);
+    expect((await search('', '')).status).toBe(401);
+  });
+
   it('only creates variants under a parent that has a variant definition', async () => {
     const { type, family } = await setup();
     const parent = await json(

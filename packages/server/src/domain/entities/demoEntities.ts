@@ -5,15 +5,29 @@ import { setValue } from '../values/valueService';
 import type { EntityDb } from './db/entitiesDatabase';
 
 type DemoColour = { colour: string; sizes: string[] };
-type DemoEntity = { status: EntityStatus; family: string; colours: DemoColour[] };
+type DemoEntity = {
+  name: string;
+  brand: string;
+  status: EntityStatus;
+  family: string;
+  colours: DemoColour[];
+};
 
 /**
  * Products spread over the default family and an `apparel` family. Apparel products have a
  * model, colour and size level.
  */
 export const demoEntities: DemoEntity[] = [
-  { status: 'active', family: 'default', colours: [] },
   {
+    name: 'Trail Backpack 30L',
+    brand: 'Nordkap',
+    status: 'active',
+    family: 'default',
+    colours: []
+  },
+  {
+    name: 'Merino Crew Sweater',
+    brand: 'Nordkap',
     status: 'active',
     family: 'apparel',
     colours: [
@@ -21,9 +35,27 @@ export const demoEntities: DemoEntity[] = [
       { colour: 'red', sizes: ['s', 'm'] }
     ]
   },
-  { status: 'draft', family: 'apparel', colours: [{ colour: 'blue', sizes: ['m'] }] },
-  { status: 'draft', family: 'default', colours: [] },
-  { status: 'archived', family: 'default', colours: [] }
+  {
+    name: 'Linen Summer Shirt',
+    brand: 'Solvik',
+    status: 'draft',
+    family: 'apparel',
+    colours: [{ colour: 'blue', sizes: ['m'] }]
+  },
+  {
+    name: 'Insulated Water Bottle',
+    brand: 'Solvik',
+    status: 'draft',
+    family: 'default',
+    colours: []
+  },
+  {
+    name: 'Canvas Tote Bag 2023',
+    brand: 'Nordkap',
+    status: 'archived',
+    family: 'default',
+    colours: []
+  }
 ];
 
 /** The number of entities the demo creates, counting every level of the trees. */
@@ -72,6 +104,9 @@ export const seedDemoEntities = async (db: DatabaseAdapter, workspaceId = 'defau
     );
     const features = (await tx.attributes.listGroups(workspaceId)).find(
       group => group.code === 'product_features'
+    );
+    const hasEnglish = (await tx.locales.listLocales(workspaceId)).some(
+      locale => locale.code === 'en'
     );
     const colour = attributes.get('colour');
     const size = attributes.get('size');
@@ -145,6 +180,25 @@ export const seedDemoEntities = async (db: DatabaseAdapter, workspaceId = 'defau
         null,
         treeId === null ? undefined : { definitionId: treeId }
       );
+      // The name is localisable and only set when the demo locale is there; the brand is plain
+      const nameId = attributes.get('name');
+      const brandId = attributes.get('brand');
+      if (nameId && hasEnglish) {
+        await setValue(
+          tx,
+          { workspaceId },
+          { entityId: root.id, attributeId: nameId, locale: 'en', source: 'ui' },
+          demo.name
+        );
+      }
+      if (brandId) {
+        await setValue(
+          tx,
+          { workspaceId },
+          { entityId: root.id, attributeId: brandId, source: 'ui' },
+          demo.brand
+        );
+      }
       if (treeId === null || !colour || !size) continue;
 
       // Variants are drafts until the model is active

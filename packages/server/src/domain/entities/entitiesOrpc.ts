@@ -23,6 +23,7 @@ import {
 } from '../variants/variantTree';
 import { checkScopeUse, toScope, type ScopeUser } from '../attributes/scopeRules';
 import { attributeUsers, groupUsers } from '../attributes/scopeUsage';
+import { appliesToType, listDisplayValue } from './entityListValues';
 import { createEntityTypeWithDefaultFamily } from './entityTypeService';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -389,6 +390,36 @@ const router = base.router({
       await requireWorkspace(context.db, input.workspace);
       const { workspace, ...filter } = input;
       return (await context.db.entities.listEntities(workspace, filter)).map(toEntity);
+    }),
+
+    search: entities.search.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const { workspace, ...filter } = input;
+      const { db } = context;
+      const { items, total } = await db.entities.searchEntities(workspace, filter);
+      const keyAttributes = (await db.attributes.listAttributes(workspace, false)).filter(
+        attribute => attribute.key_attribute && appliesToType(attribute, filter.entity_type_id)
+      );
+      const resolved = await Promise.all(
+        items.map(({ entity }) =>
+          keyAttributes.length > 0 ? db.values.getResolved(workspace, entity.id) : null
+        )
+      );
+      return {
+        total,
+        columns: keyAttributes.map(({ id, label }) => ({ attribute_id: id, label })),
+        items: items.map(({ entity, family_label, title }, index) => ({
+          entity: toEntity(entity),
+          family_label,
+          title: title ?? entity.id,
+          values: Object.fromEntries(
+            keyAttributes.flatMap(attribute => {
+              const text = listDisplayValue(attribute, resolved[index]?.[attribute.id]);
+              return text === null ? [] : [[attribute.id, text]];
+            })
+          )
+        }))
+      };
     }),
 
     get: entities.get.handler(async ({ input, context }) =>

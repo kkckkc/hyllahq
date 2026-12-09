@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { EntityDb, EntityTypeDb, FamilyDb } from '../../domain/entities/db/entitiesDatabase';
+import type {
+  EntityDb,
+  EntitySearchFilter,
+  EntityTypeDb,
+  FamilyDb
+} from '../../domain/entities/db/entitiesDatabase';
 import type { DatabaseAdapter } from '../database';
 import { DatabaseError } from '../databaseError';
 import { databases } from './databases';
@@ -243,6 +248,151 @@ for (const { driver, create, skip } of databases) {
       expect(await db.entities.listEntities('default', { family_id: other.family.id })).toEqual([
         brand
       ]);
+    });
+
+    it('searches the root entities of a type with paging, filters and text', async () => {
+      const { entityType, family } = await typeWithFamily();
+      const other = await typeWithFamily('brand');
+      const second = newFamily(entityType.id, {
+        code: 'second',
+        label: 'Second',
+        is_default: false
+      });
+      await db.entities.createFamily(second);
+
+      const attribute = {
+        id: randomUUID(),
+        workspace_id: 'default',
+        code: 'name',
+        label: 'Name',
+        description: '',
+        type: 'text' as const,
+        config: {},
+        localizable: false,
+        scopable: false,
+        key_attribute: false,
+        scope_kind: 'global' as const,
+        scope_id: null,
+        sort_order: 0,
+        archived: false,
+        created_at: now,
+        updated_at: now
+      };
+      await db.attributes.createAttribute(attribute);
+      // Key attributes name a record before other text values, whatever the attribute order
+      const key = {
+        ...attribute,
+        id: randomUUID(),
+        code: 'brand',
+        label: 'Brand',
+        sort_order: 9,
+        key_attribute: true
+      };
+      await db.attributes.createAttribute(key);
+
+      const at = (offset: number) => new Date(now.getTime() + offset);
+      const shirt = newEntity(entityType.id, family.id, { created_at: at(0) });
+      const trousers = newEntity(entityType.id, second.id, {
+        created_at: at(1),
+        status: 'active'
+      });
+      const variant = newEntity(entityType.id, family.id, {
+        created_at: at(2),
+        parent_id: shirt.id
+      });
+      const bare = newEntity(entityType.id, family.id, { created_at: at(3) });
+      const brand = newEntity(other.entityType.id, other.family.id, { created_at: at(4) });
+      for (const entity of [shirt, trousers, variant, bare, brand]) {
+        await db.entities.createEntity(entity);
+      }
+
+      const setText = (
+        entityId: string,
+        value: unknown,
+        state: 'active' | 'proposed' = 'active',
+        attributeId = attribute.id
+      ) =>
+        db.values.upsertCandidate({
+          workspace_id: 'default',
+          entity_id: entityId,
+          attribute_id: attributeId,
+          locale: '',
+          channel: '',
+          source: 'ui',
+          state,
+          value,
+          number: null,
+          actor: null,
+          job: null,
+          raw_ref: null,
+          updated_at: now
+        });
+      await setText(shirt.id, 'Red Shirt');
+      await setText(trousers.id, '100% wool_blend');
+      await setText(trousers.id, 'Chinos', 'active', key.id);
+      await setText(variant.id, 'Red Shirt, size M');
+      await setText(bare.id, 'Proposed only', 'proposed');
+      await db.externalIdentifiers.add({
+        workspace_id: 'default',
+        system: 'erp',
+        id: 'ITEM-4711',
+        entity_id: bare.id,
+        created_at: now
+      });
+
+      const search = (filter: Partial<EntitySearchFilter> = {}) =>
+        db.entities.searchEntities('default', {
+          entity_type_id: entityType.id,
+          limit: 50,
+          offset: 0,
+          ...filter
+        });
+      const ids = async (filter?: Partial<EntitySearchFilter>) =>
+        (await search(filter)).items.map(item => item.entity.id);
+
+      // Roots of the type only, in creation order, with family label and title
+      const all = await search();
+      expect(all.total).toBe(3);
+      expect(all.items.map(item => [item.entity.id, item.family_label, item.title])).toEqual([
+        [shirt.id, 'Default', 'Red Shirt'],
+        [trousers.id, 'Second', 'Chinos'],
+        [bare.id, 'Default', null]
+      ]);
+
+      // Paging; total ignores it
+      const page = await search({ limit: 2, offset: 1 });
+      expect(page.total).toBe(3);
+      expect(page.items.map(item => item.entity.id)).toEqual([trousers.id, bare.id]);
+      expect(await ids({ offset: 3 })).toEqual([]);
+
+      // Filters
+      expect(await ids({ status: 'active' })).toEqual([trousers.id]);
+      expect(await ids({ family_id: second.id })).toEqual([trousers.id]);
+
+      // Text: values, ignoring case; identifiers; id; never proposed values or variants
+      expect(await ids({ q: 'red SHIRT' })).toEqual([shirt.id]);
+      expect(await ids({ q: 'item-47' })).toEqual([bare.id]);
+      expect(await ids({ q: shirt.id.slice(0, 8) })).toEqual([shirt.id]);
+      expect(await ids({ q: 'proposed' })).toEqual([]);
+      expect(await ids({ q: 'size M' })).toEqual([]);
+      expect((await search({ q: 'shirt', limit: 1 })).total).toBe(1);
+
+      // Wildcards are literal
+      expect(await ids({ q: '%' })).toEqual([trousers.id]);
+      expect(await ids({ q: '_' })).toEqual([trousers.id]);
+      expect(await ids({ q: '0% w' })).toEqual([trousers.id]);
+      expect(await ids({ q: 'r_d' })).toEqual([]);
+
+      // Another workspace sees nothing
+      expect(
+        (
+          await db.entities.searchEntities('other', {
+            entity_type_id: entityType.id,
+            limit: 50,
+            offset: 0
+          })
+        ).total
+      ).toBe(0);
     });
 
     it('rejects a family of another type and a parent of another type', async () => {

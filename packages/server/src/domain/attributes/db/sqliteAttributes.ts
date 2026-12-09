@@ -13,6 +13,7 @@ const mapAttribute = (row: Record<string, unknown>): AttributeDb => ({
   config: JSON.parse(row['config'] as string),
   localizable: row['localizable'] === 1,
   scopable: row['scopable'] === 1,
+  key_attribute: row['key_attribute'] === 1,
   archived: row['archived'] === 1,
   created_at: new Date(row['created_at'] as string),
   updated_at: new Date(row['updated_at'] as string)
@@ -53,8 +54,9 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
   async createAttribute(attribute: AttributeDb) {
     this.run(
       `INSERT INTO attribute (id, workspace_id, code, label, description, type, config,
-         sort_order, archived, localizable, scopable, scope_kind, scope_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         sort_order, archived, localizable, scopable, key_attribute, scope_kind, scope_id,
+         created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         attribute.id,
         attribute.workspace_id,
@@ -67,6 +69,7 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
         attribute.archived ? 1 : 0,
         attribute.localizable ? 1 : 0,
         attribute.scopable ? 1 : 0,
+        attribute.key_attribute ? 1 : 0,
         attribute.scope_kind,
         attribute.scope_id,
         attribute.created_at.toISOString(),
@@ -78,7 +81,7 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
   async updateAttribute(update: AttributeDbUpdate) {
     const result = this.run(
       `UPDATE attribute SET label = ?, description = ?, config = ?, sort_order = ?,
-         archived = ?, localizable = ?, scopable = ?, updated_at = ?
+         archived = ?, localizable = ?, scopable = ?, key_attribute = ?, updated_at = ?
        WHERE workspace_id = ? AND id = ?`,
       [
         update.label,
@@ -88,6 +91,7 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
         update.archived ? 1 : 0,
         update.localizable ? 1 : 0,
         update.scopable ? 1 : 0,
+        update.key_attribute ? 1 : 0,
         update.updated_at.toISOString(),
         update.workspace_id,
         update.id

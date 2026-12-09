@@ -387,6 +387,7 @@ export const AttributeDialog = ({ attribute, groups, defaultGroupId, onClose }: 
             group_ids: draft.groupIds,
             localizable: draft.localizable,
             scopable: draft.scopable,
+            key_attribute: draft.keyAttribute,
             archived: draft.archived,
             config: configFrom(draft)
           })
@@ -510,6 +511,12 @@ export const AttributeDialog = ({ attribute, groups, defaultGroupId, onClose }: 
             </Switch>
             <Switch checked={draft.scopable} onCheckedChange={scopable => change({ scopable })}>
               Varies by channel
+            </Switch>
+            <Switch
+              checked={draft.keyAttribute}
+              onCheckedChange={keyAttribute => change({ keyAttribute })}
+            >
+              Key attribute (shown as a column in the record list)
             </Switch>
             {editing && (
               <Switch checked={draft.archived} onCheckedChange={archived => change({ archived })}>

@@ -210,6 +210,9 @@ const attributeSchema = variants({
   scope: scopeSchema,
   localizable: z.boolean().describe('Values can differ per locale'),
   scopable: z.boolean().describe('Values can differ per channel'),
+  key_attribute: z
+    .boolean()
+    .describe('Shown as a column in the list of records; the first one also names a record'),
   sort_order: z.number().int(),
   archived: z.boolean(),
   created_at: z.string(),
@@ -224,6 +227,7 @@ const createAttributeSchema = variants({
   scope: scopeSchema.default({ kind: 'global' }),
   localizable: z.boolean().default(false),
   scopable: z.boolean().default(false),
+  key_attribute: z.boolean().default(false),
   sort_order: z.number().int().optional().describe('Defaults to the end of the list')
 });
 
@@ -274,6 +278,7 @@ export const attributesContract = {
           group_ids: z.array(z.string()).optional(),
           localizable: z.boolean().optional(),
           scopable: z.boolean().optional(),
+          key_attribute: z.boolean().optional(),
           sort_order: z.number().int().optional(),
           archived: z.boolean().optional(),
           config: z
