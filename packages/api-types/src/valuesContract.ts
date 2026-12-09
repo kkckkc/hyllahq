@@ -28,6 +28,10 @@ const resolvedValueSchema = z.object({
   dormant: z
     .boolean()
     .describe('True when the attribute is outside the family of the entity; hidden by default'),
+  fallback: z
+    .object({ locale: scopeSchema })
+    .nullable()
+    .describe('The locale the value is taken from, when a fallback locale supplied it'),
   from: z.object({
     entity_id: z.string().describe('The entity holding the value; a parent when inherited'),
     locale: scopeSchema,

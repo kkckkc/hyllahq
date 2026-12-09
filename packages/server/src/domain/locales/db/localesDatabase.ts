@@ -68,7 +68,10 @@ export type LocalesDatabase = {
 };
 
 /** `sv-FI` gives `['sv-SE', 'en']`. Stops at a repeated code, so a cycle cannot loop forever. */
-export const fallbackChain = (locales: readonly LocaleDb[], code: string) => {
+export const fallbackChain = (
+  locales: readonly Pick<LocaleDb, 'code' | 'fallback_code'>[],
+  code: string
+) => {
   const byCode = new Map(locales.map(locale => [locale.code, locale]));
   const chain: string[] = [];
   const seen = new Set([code]);

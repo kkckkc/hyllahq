@@ -6,6 +6,7 @@ import type { AuthenticatedEvent } from '../../middleware/auth';
 import { requireSchemaEdit } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
+import { rebuildAllProjections } from '../values/valueService';
 import { fallbackChain, type LocaleDb } from './db/localesDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -79,6 +80,10 @@ const router = base.router({
         fallback_code: fallback
       };
       await context.db.locales.updateLocale(input.workspace, existing.code, updated);
+      // The stored projection bakes in fallbacks, so a changed chain makes it stale
+      if (fallback !== existing.fallback_code) {
+        await rebuildAllProjections(context.db, input.workspace);
+      }
       return toLocale(updated);
     }),
 

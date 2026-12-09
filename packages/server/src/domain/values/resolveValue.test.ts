@@ -38,6 +38,27 @@ describe('resolveValue', () => {
     ).toBe('erp');
   });
 
+  it('follows the chain of the configured locales and reports the fallback', () => {
+    const locales = [
+      { code: 'en', fallback_code: null },
+      { code: 'sv-SE', fallback_code: 'en' },
+      { code: 'sv-FI', fallback_code: 'sv-SE' }
+    ];
+    const request = { chain: ['self'], locales, channel: '' };
+    const english = [candidate({ locale: 'en', value: 'en' })];
+
+    const viaChain = resolveValue({ ...request, candidates: english, locale: 'sv-FI' });
+    expect(viaChain?.value).toBe('en');
+    expect(viaChain?.fallback).toEqual({ locale: 'en' });
+
+    const own = [...english, candidate({ locale: 'sv-FI', value: 'sv-FI' })];
+    expect(resolveValue({ ...request, candidates: own, locale: 'sv-FI' })?.fallback).toBeNull();
+
+    // A value that is not localised is not a fallback
+    const plain = [candidate({ value: 'plain' })];
+    expect(resolveValue({ ...request, candidates: plain, locale: 'sv-FI' })?.fallback).toBeNull();
+  });
+
   it('combines locale fallback with a channel override', () => {
     const candidates = [
       candidate({ locale: 'en', value: 'en' }),

@@ -7,6 +7,22 @@ export const localeCodeProblem = (code: string) => {
   return result.success ? null : (result.error.issues[0]?.message ?? 'Invalid code');
 };
 
+/** `sv-FI` gives `['sv-SE', 'en']`. Stops at a repeated code. */
+export const fallbackChainOf = (
+  locales: readonly { code: string; fallback_code: string | null }[],
+  code: string
+) => {
+  const chain: string[] = [];
+  const seen = new Set([code]);
+  let next = locales.find(locale => locale.code === code)?.fallback_code ?? null;
+  while (next !== null && !seen.has(next)) {
+    chain.push(next);
+    seen.add(next);
+    next = locales.find(locale => locale.code === next)?.fallback_code ?? null;
+  }
+  return chain;
+};
+
 /** The locales that can be a fallback: all but the locale itself and those that fall back to it. */
 export const fallbackCandidates = <T extends { code: string; fallback_code: string | null }>(
   locales: readonly T[],

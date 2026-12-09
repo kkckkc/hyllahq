@@ -20,6 +20,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
+import { fallbackChainOf } from './localeDraft';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
 import { LocaleDialog } from './LocaleDialog';
@@ -80,7 +81,7 @@ export const LocalesPage = () => {
                   {locale.fallback_code === null ? (
                     <span className={styles.muted}>None</span>
                   ) : (
-                    labelOf(locale.fallback_code)
+                    fallbackChainOf(localeList, locale.code).map(labelOf).join(' → ')
                   )}
                 </TableCell>
                 {canEdit && (

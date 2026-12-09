@@ -1,3 +1,4 @@
+import { fallbackChain, type LocaleDb } from '../locales/db/localesDatabase';
 import type { CandidateState } from './db/valuesDatabase';
 
 /** The part of a value candidate that resolution looks at, for one attribute. */
@@ -29,7 +30,9 @@ export type ResolveRequest = {
   locale: string;
   /** `''` for a value that is not channel specific. */
   channel: string;
-  /** Locales to try after `locale`, nearest first (`sv-FI` falls back to `['sv-SE', 'en']`). */
+  /** The configured locales; the chain of `locale` is followed from here (`sv-FI` gives `['sv-SE', 'en']`). */
+  locales?: readonly Pick<LocaleDb, 'code' | 'fallback_code'>[];
+  /** Locales to try after `locale`, nearest first. Replaces the chain taken from `locales`. */
   fallbacks?: readonly string[];
   rank?: SourceRank;
 };
@@ -37,6 +40,8 @@ export type ResolveRequest = {
 export type ResolvedValue = {
   value: unknown;
   from: { entity_id: string; locale: string; channel: string; source: string };
+  /** The locale the value is taken from when it is not the one asked for; null otherwise. */
+  fallback: { locale: string } | null;
 };
 
 type Address = { locale: string; channel: string };
@@ -70,7 +75,8 @@ export const resolveValue = ({
   candidates,
   locale,
   channel,
-  fallbacks = [],
+  locales: configured = [],
+  fallbacks = fallbackChain(configured, locale),
   rank = defaultSourceRank
 }: ResolveRequest): ResolvedValue | null => {
   const locales = [locale, ...fallbacks].filter(
@@ -94,6 +100,8 @@ export const resolveValue = ({
       if (winner) {
         return {
           value: winner.value,
+          fallback:
+            winner.locale !== '' && winner.locale !== locale ? { locale: winner.locale } : null,
           from: {
             entity_id: winner.entity_id,
             locale: winner.locale,
