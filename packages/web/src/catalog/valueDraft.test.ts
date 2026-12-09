@@ -1,6 +1,6 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { describe, expect, it } from 'vitest';
-import { changeFromDraft, draftFromValue, valueCell } from './valueDraft';
+import { changeFromDraft, draftFromValue, editKey, initialValues, valueCell } from './valueDraft';
 
 const base = {
   id: '1',
@@ -110,5 +110,20 @@ describe('value draft', () => {
       action: 'set',
       value: 'abc'
     });
+  });
+});
+
+describe('initialValues', () => {
+  it('sends set values with their cell and leaves out emptied drafts', () => {
+    const localized: Attribute = { ...text, id: 'a', localizable: true };
+    const result = initialValues([
+      { attribute: localized, locale: 'sv', channel: '*', draft: { kind: 'text', text: 'Sko' } },
+      { attribute: number, locale: '*', channel: '*', draft: { kind: 'text', text: ' ' } }
+    ]);
+    expect(result).toEqual([{ attribute_id: 'a', locale: 'sv', channel: '*', value: 'Sko' }]);
+  });
+
+  it('keys an edit by attribute, locale and channel, as the server reports errors', () => {
+    expect(editKey('a', 'sv', '*')).toBe('a:sv:*');
   });
 });

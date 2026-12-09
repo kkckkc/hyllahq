@@ -22,10 +22,10 @@ import { AttributeValueField } from './AttributeValueField';
 import styles from './EntityDetailPage.module.css';
 import { entityQuery, entityValuesQuery } from './entityDetailQueries';
 import { groupAttributes } from './entityValueGroups';
-import { type ValueDraft, changeFromDraft, sameDraft, valueCell } from './valueDraft';
+import { GroupNav, groupElementId, useActiveGroup } from './GroupNav';
+import { type ValueDraft, changeFromDraft, editKey, sameDraft, valueCell } from './valueDraft';
 
 const ALL_CHANNELS = 'all';
-const GROUP_PREFIX = 'group-';
 
 /** An unsaved edit, with the cell it belongs to so it survives a change of locale or channel. */
 type PendingEdit = {
@@ -36,9 +36,6 @@ type PendingEdit = {
   /** Kept even when equal to the stored value, as for an override of an inherited value */
   force: boolean;
 };
-
-const editKey = (attributeId: string, locale: string, channel: string) =>
-  `${attributeId}:${locale}:${channel}`;
 
 const without = <T,>(record: Record<string, T>, key: string): Record<string, T> =>
   Object.fromEntries(Object.entries(record).filter(([candidate]) => candidate !== key));
@@ -149,37 +146,7 @@ export const EntityDetailPage = ({
       groupAttributes(family.data?.attribute_ids ?? [], attributes.data ?? [], groups.data ?? []),
     [family.data, attributes.data, groups.data]
   );
-  // The group nearest the top of the page is the current one
-  const [activeGroup, setActiveGroup] = useState<string | null>(null);
-  const [mainElement, setMainElement] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    if (sections.length === 0 || !mainElement) return;
-    const visible = new Set<string>();
-    const observer = new IntersectionObserver(
-      entries => {
-        for (const entry of entries) {
-          const id = entry.target.id.replace(GROUP_PREFIX, '');
-          if (entry.isIntersecting) visible.add(id);
-          else visible.delete(id);
-        }
-        const first = sections.find(section => visible.has(section.id));
-        if (first) setActiveGroup(first.id);
-      },
-      { root: mainElement, rootMargin: '0px 0px -65% 0px' }
-    );
-    for (const section of sections) {
-      const element = document.getElementById(`${GROUP_PREFIX}${section.id}`);
-      if (element) observer.observe(element);
-    }
-    return () => observer.disconnect();
-  }, [sections, mainElement]);
-
-  const goToGroup = (id: string) => {
-    setActiveGroup(id);
-    document
-      .getElementById(`${GROUP_PREFIX}${id}`)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  const { activeGroup, setMainElement, goToGroup } = useActiveGroup(sections);
 
   const byAttribute = useMemo(
     () => new Map((values.data ?? []).map(value => [value.attribute_id, value])),
@@ -194,8 +161,6 @@ export const EntityDetailPage = ({
 
   const familyLabel = families.data?.find(item => item.id === entity.data.family_id)?.label;
   const title = recordTitle(attributes.data ?? [], byAttribute, entity.data.id);
-  const filled = (section: { attributes: Attribute[] }) =>
-    section.attributes.filter(attribute => byAttribute.has(attribute.id)).length;
 
   return (
     <div className={styles.screen}>
@@ -260,7 +225,11 @@ export const EntityDetailPage = ({
               </button>
             ))}
           </fieldset>
-          <Select value={locale} onValueChange={value => setLocale(String(value))}>
+          <Select
+            items={localeList.map(item => ({ value: item.code, label: item.label }))}
+            value={locale}
+            onValueChange={value => setLocale(String(value))}
+          >
             <SelectTrigger aria-label="Locale" />
             <SelectContent>
               {localeList.map(candidate => (
@@ -274,34 +243,16 @@ export const EntityDetailPage = ({
       </section>
 
       <div className={styles.body}>
-        <nav aria-label="Attribute groups" className={styles.groups}>
-          <span className={styles.eyebrow}>Attribute groups</span>
-          {sections.map(section => {
-            const done = filled(section);
-            return (
-              <button
-                key={section.id}
-                type="button"
-                className={styles.group}
-                aria-current={(activeGroup ?? sections[0]?.id) === section.id ? 'true' : undefined}
-                onClick={() => goToGroup(section.id)}
-              >
-                <span>{section.label}</span>
-                <span className={styles.count} data-complete={done === section.attributes.length}>
-                  {done} / {section.attributes.length}
-                </span>
-              </button>
-            );
-          })}
-        </nav>
+        <GroupNav
+          sections={sections}
+          active={activeGroup}
+          isFilled={attribute => byAttribute.has(attribute.id)}
+          onSelect={goToGroup}
+        />
         <div ref={setMainElement} className={styles.main}>
           {sections.length === 0 && <p className={styles.muted}>This family has no attributes.</p>}
           {sections.map(section => (
-            <section
-              key={section.id}
-              id={`${GROUP_PREFIX}${section.id}`}
-              className={styles.section}
-            >
+            <section key={section.id} id={groupElementId(section.id)} className={styles.section}>
               <h2 className={styles.sectionTitle}>{section.label}</h2>
               <div className={styles.fields}>
                 {section.attributes.map(attribute => {

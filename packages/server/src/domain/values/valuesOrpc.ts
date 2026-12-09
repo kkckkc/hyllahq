@@ -13,7 +13,7 @@ type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 const base = implement(valuesContract).$context<Context>();
 
 /** The API says `*` for not scoped; storage says `''`. */
-const toStored = (scope: string) => (scope === unscoped ? '' : scope);
+export const toStored = (scope: string) => (scope === unscoped ? '' : scope);
 const toApi = (scope: string) => (scope === '' ? unscoped : scope);
 
 const toApiValue = ({
