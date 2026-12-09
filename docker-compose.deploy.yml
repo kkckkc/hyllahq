@@ -1,0 +1,53 @@
+# Example deployment: the API and web app, and a job server, from one image.
+#
+#   cp .env.deploy.example .env.deploy        # then set JWT_SECRET
+#   docker compose -f docker-compose.deploy.yml --env-file .env.deploy up -d --build
+#   docker compose -f docker-compose.deploy.yml --env-file .env.deploy run --rm \
+#     -e ADMIN_USERNAME=admin -e ADMIN_PASSWORD=change-me app pnpm --filter @hyllahq/server create-admin
+#
+# For PostgreSQL instead of SQLite, add `--profile postgres` and set DB_DRIVER=postgres in .env.deploy.
+# The app sets Secure cookies in production: serve it over HTTPS (TLS-terminating reverse proxy)
+# and list the proxy in TRUSTED_PROXIES.
+x-app: &app
+  build: .
+  image: hyllahq:latest
+  restart: unless-stopped
+  environment:
+    DB_DRIVER: ${DB_DRIVER:-sqlite}
+    DATABASE_URL: ${DATABASE_URL:-postgresql://hyllahq:hyllahq@postgres:5432/hyllahq}
+    JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (at least 32 characters) in .env.deploy}
+    JWT_ACCESS_TOKEN_EXPIRY: ${JWT_ACCESS_TOKEN_EXPIRY:-1h}
+    JWT_REFRESH_TOKEN_EXPIRY: ${JWT_REFRESH_TOKEN_EXPIRY:-7d}
+    TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+  volumes:
+    - hyllahq-data:/data
+
+services:
+  app:
+    <<: *app
+    ports:
+      - '${PORT:-3100}:3100'
+
+  # With SQLite the job server must share the data volume, so it runs on the same host as the app
+  jobs:
+    <<: *app
+    command: ['pnpm', '--filter', '@hyllahq/job-server', 'start']
+    healthcheck:
+      disable: true
+    depends_on:
+      - app
+
+  postgres:
+    profiles: [postgres]
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hyllahq
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hyllahq}
+      POSTGRES_DB: hyllahq
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+volumes:
+  hyllahq-data:
+  postgres-data:

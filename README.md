@@ -35,7 +35,7 @@ The UI tests are not part of CI yet.
 
 Pull requests get a unit test coverage comment (`pnpm test:coverage`, compared with the latest run
 on `main`). A `Security` workflow runs `pnpm audit` and, on pull requests, the GitHub dependency
-review; Dependabot opens weekly update PRs for npm packages and GitHub Actions.
+review; Dependabot opens weekly update PRs for npm packages, GitHub Actions and Docker.
 
 ## Database
 
@@ -144,6 +144,48 @@ or trigger schedules and cancel queued runs. Finished runs are deleted after
 | `JOB_SERVER_PING_INTERVAL_MS` | 30000 |
 | `JOB_SERVER_JOB_TIMEOUT_MS` | 600000 |
 | `JOB_SERVER_SHUTDOWN_TIMEOUT_MS` | 30000 |
+
+## Deployment
+
+The `Dockerfile` builds one image that serves the web app and the API on port 3100 and also runs the
+job server. `docker-compose.deploy.yml` is a working example with an `app` and a `jobs` service:
+
+```sh
+cp .env.deploy.example .env.deploy   # set JWT_SECRET (openssl rand -hex 32)
+docker compose -f docker-compose.deploy.yml --env-file .env.deploy up -d --build
+docker compose -f docker-compose.deploy.yml --env-file .env.deploy run --rm \
+  -e ADMIN_USERNAME=admin -e ADMIN_PASSWORD='choose-a-password' app \
+  pnpm --filter @hyllahq/server create-admin
+```
+
+`create-admin` creates the first admin user and does nothing if a user already exists, so it is safe
+to run in production (unlike `pnpm bootstrap`, which wipes the database and needs
+`NODE_ENV=development`).
+
+Configuration is read from environment variables:
+
+| Variable | Default | Notes |
+|---|---|---|
+| `JWT_SECRET` | none | Required, at least 32 characters |
+| `PORT` | 3100 | Port inside the container |
+| `DB_DRIVER` | `sqlite` | `sqlite` or `postgres` |
+| `SQLITE_PATH` | `/data/hyllahq.db` | In the image; mount a volume at `/data` |
+| `DATABASE_URL` | none | Required for `postgres` |
+| `JWT_ACCESS_TOKEN_EXPIRY`, `JWT_REFRESH_TOKEN_EXPIRY` | `1h`, `7d` | |
+| `TRUSTED_PROXIES` | none | Reverse proxies whose `X-Forwarded-For` is believed |
+| `WEB_DIST_DIR` | `/app/packages/web/dist` | Built web app served by the server; unset to serve only the API |
+| `JOB_SERVER_*`, `*_RETENTION_DAYS` | | See [Background jobs](#background-jobs) |
+
+Notes:
+
+- The image sets `NODE_ENV=production`, so cookies are `Secure`: put a TLS-terminating reverse proxy
+  in front and add it to `TRUSTED_PROXIES`. Over plain HTTP the browser will not keep the login.
+- Migrations are applied automatically when the app or job server starts.
+- With SQLite, keep the data on a volume and run the job server on the same host and volume. For
+  several hosts use PostgreSQL (`--profile postgres` in the compose example).
+- `GET /api/health` answers `ok` while the server is running; the image uses it for its health
+  check. It does not check the database.
+- Back up the `/data` volume (SQLite) or the PostgreSQL database.
 
 ## Attributes
 

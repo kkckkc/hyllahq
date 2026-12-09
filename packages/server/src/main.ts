@@ -25,7 +25,9 @@ const main = async () => {
   });
 
   if ((await db.auth.countUsers()) === 0) {
-    logger.warn('No users exist yet. Run `pnpm bootstrap` to create the first admin user.');
+    logger.warn(
+      'No users exist yet. Run `pnpm create-admin` (or `pnpm bootstrap` in development) to create the first admin user.'
+    );
   }
 
   const server = createServer(toNodeHandler(app));

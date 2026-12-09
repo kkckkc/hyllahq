@@ -1,0 +1,14 @@
+.git
+.github
+**/node_modules
+**/dist
+**/coverage
+storybook-static
+data
+**/data
+.env
+**/.env
+.env.*
+docs
+*.md
+!README.md
