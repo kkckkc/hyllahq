@@ -10,3 +10,8 @@ data/
 .idea/
 *.log
 .logs/
+
+# Playwright output
+test-results/
+playwright-report/
+.auth/
