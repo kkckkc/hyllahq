@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { catalogsContract } from './catalogsContract';
 import { categoriesContract } from './categoriesContract';
 import { channelsContract } from './channelsContract';
+import { auditContract } from './auditContract';
 import { attributesContract } from './attributesContract';
 import { authProtectedContract, authPublicContract } from './authContract';
 import { devContract } from './devContract';
@@ -42,7 +43,8 @@ export const protectedContract = {
   ...localesContract,
   ...categoriesContract,
   ...relationsContract,
-  ...requirementsContract
+  ...requirementsContract,
+  ...auditContract
 };
 
 // Dev routes are public, so the user switcher works from the login screen, but each handler

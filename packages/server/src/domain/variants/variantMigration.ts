@@ -1,3 +1,4 @@
+import { recordAudit, snapshot } from '../audit/auditService';
 import type { MigrationReport } from '@hyllahq/api-types/variantDefinitionsContract';
 import type { DatabaseAdapter } from '../../db/database';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
@@ -203,5 +204,15 @@ export const applyMigration = async (
       });
     }
     for (const entity of entities) await rebuildProjection(tx, workspaceId, entity.id);
+    await recordAudit(tx, { workspaceId, actor, message: 'Variant definition migration' }, [
+      {
+        kind: 'variant_definition',
+        targetId: definition.id,
+        label: definition.code,
+        action: 'migrate',
+        old: snapshot(definition),
+        new: snapshot({ ...definition, levels })
+      }
+    ]);
     return { ...report, applied: true };
   });

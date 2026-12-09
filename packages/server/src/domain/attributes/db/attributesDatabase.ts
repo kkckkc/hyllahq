@@ -64,6 +64,14 @@ export type AttributesDatabase = {
   /** Throws a DatabaseError with code `unique` when the code is taken. */
   createAttribute(attribute: AttributeDb): Promise<void>;
   updateAttribute(update: AttributeDbUpdate): Promise<boolean>;
+  /** Only a migration changes the type, together with the settings that belong to it. */
+  setAttributeType(
+    workspaceId: string,
+    id: string,
+    type: string,
+    config: Record<string, unknown>,
+    updatedAt: Date
+  ): Promise<boolean>;
   setAttributeScope(
     workspaceId: string,
     id: string,

@@ -11,6 +11,8 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { requireSchemaEdit } from '../../utils/access';
+import { applyAttributeMigration, previewAttributeMigration } from './attributeMigration';
+import { recordAudit, snapshot } from '../audit/auditService';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { AttributeDb, AttributeGroupDb, AttributeMembershipDb } from './db/attributesDatabase';
@@ -163,27 +165,58 @@ const requireEntityTypes = async (
 const changeAttributeScope = async (
   db: DatabaseAdapter,
   workspace: string,
+  actor: string,
   current: AttributeDb,
   to: Scope
 ) => {
   const now = new Date();
-  await db.attributes.setAttributeScope(workspace, current.id, toScopeDb(to), now);
-  return toAttribute(
-    { ...current, ...toScopeDb(to), updated_at: now },
-    await groupIdsOf(db, workspace, current.id)
-  );
+  const changed = { ...current, ...toScopeDb(to), updated_at: now };
+  return db.core.transaction(async tx => {
+    await tx.attributes.setAttributeScope(workspace, current.id, toScopeDb(to), now);
+    const groupIds = await groupIdsOf(tx, workspace, current.id);
+    await recordAudit(tx, { workspaceId: workspace, actor }, [
+      {
+        kind: 'attribute',
+        targetId: current.id,
+        label: current.code,
+        action: 'update',
+        old: snapshot(current),
+        new: snapshot(changed)
+      }
+    ]);
+    return toAttribute(changed, groupIds);
+  });
 };
 
 const changeGroupScope = async (
   db: DatabaseAdapter,
   workspace: string,
+  actor: string,
   current: AttributeGroupDb,
   to: Scope
 ) => {
   const now = new Date();
-  await db.attributes.setGroupScope(workspace, current.id, toScopeDb(to), now);
-  return toGroup({ ...current, ...toScopeDb(to), updated_at: now });
+  const changed = { ...current, ...toScopeDb(to), updated_at: now };
+  return db.core.transaction(async tx => {
+    await tx.attributes.setGroupScope(workspace, current.id, toScopeDb(to), now);
+    await recordAudit(tx, { workspaceId: workspace, actor }, [
+      {
+        kind: 'attribute_group',
+        targetId: current.id,
+        label: current.code,
+        action: 'update',
+        old: snapshot(current),
+        new: snapshot(changed)
+      }
+    ]);
+    return toGroup(changed);
+  });
 };
+
+const auditContext = (context: Context, workspaceId: string) => ({
+  workspaceId,
+  actor: context.event.context.user.id
+});
 
 const attributes = base.attributes;
 const groups = base.attributeGroups;
@@ -247,6 +280,15 @@ const router = base.router({
           };
           await tx.attributes.createAttribute(created);
           await tx.attributes.setAttributeGroups(input.workspace, created.id, input.group_ids);
+          await recordAudit(tx, auditContext(context, input.workspace), [
+            {
+              kind: 'attribute',
+              targetId: created.id,
+              label: created.code,
+              action: 'create',
+              new: snapshot(created, { group_ids: [...new Set(input.group_ids)] })
+            }
+          ]);
           return created;
         }),
         'Attribute'
@@ -283,7 +325,8 @@ const router = base.router({
         (await context.db.values.attributeHasValues(input.workspace, current.id))
       ) {
         throw new ORPCError('BAD_REQUEST', {
-          message: 'Locale and channel settings cannot change once the attribute has values'
+          message:
+            'Locale and channel settings cannot change once the attribute has values; preview and apply a migration instead'
         });
       }
 
@@ -312,14 +355,57 @@ const router = base.router({
         updated_at: new Date()
       };
       const groupIds = await context.db.core.transaction(async tx => {
+        const before = await groupIdsOf(tx, input.workspace, input.id);
         await tx.attributes.updateAttribute(updated);
         if (input.group_ids !== undefined) {
           await tx.attributes.setAttributeGroups(input.workspace, input.id, input.group_ids);
         }
-        return groupIdsOf(tx, input.workspace, input.id);
+        const after = await groupIdsOf(tx, input.workspace, input.id);
+        await recordAudit(tx, auditContext(context, input.workspace), [
+          {
+            kind: 'attribute',
+            targetId: current.id,
+            label: current.code,
+            action: 'update',
+            old: snapshot(current, { group_ids: before }),
+            new: snapshot(updated, { group_ids: after })
+          }
+        ]);
+        return after;
       });
       return toAttribute(updated, groupIds);
     }),
+
+    previewMigration: attributes.previewMigration
+      .use(requireSchemaEdit)
+      .handler(async ({ input, context }) => {
+        const current = found(
+          await context.db.attributes.getAttribute(input.workspace, input.id),
+          'Attribute not found'
+        );
+        return previewAttributeMigration(context.db, input.workspace, current, input);
+      }),
+
+    applyMigration: attributes.applyMigration
+      .use(requireSchemaEdit)
+      .handler(async ({ input, context }) => {
+        const current = found(
+          await context.db.attributes.getAttribute(input.workspace, input.id),
+          'Attribute not found'
+        );
+        const type = input.type ?? current.type;
+        if (input.config !== undefined) {
+          await requireEntityTypes(context.db, input.workspace, type, input.config);
+        }
+        return applyAttributeMigration(
+          context.db,
+          input.workspace,
+          current,
+          input,
+          { discardIncompatible: input.discard_incompatible },
+          context.event.context.user.id
+        );
+      }),
 
     promote: attributes.promote.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const current = found(
@@ -334,7 +420,13 @@ const router = base.router({
         await familyTypeOf(context.db, input.workspace, from)
       );
       if (problem) throw new ORPCError('BAD_REQUEST', { message: problem });
-      return await changeAttributeScope(context.db, input.workspace, current, input.to);
+      return await changeAttributeScope(
+        context.db,
+        input.workspace,
+        context.event.context.user.id,
+        current,
+        input.to
+      );
     }),
 
     demote: attributes.demote.use(requireSchemaEdit).handler(async ({ input, context }) => {
@@ -350,7 +442,13 @@ const router = base.router({
         await familyTypeOf(context.db, input.workspace, input.to)
       );
       if (problem) throw new ORPCError('BAD_REQUEST', { message: problem });
-      return await changeAttributeScope(context.db, input.workspace, current, input.to);
+      return await changeAttributeScope(
+        context.db,
+        input.workspace,
+        context.event.context.user.id,
+        current,
+        input.to
+      );
     })
   },
 
@@ -382,6 +480,15 @@ const router = base.router({
             updated_at: now
           };
           await tx.attributes.createGroup(created);
+          await recordAudit(tx, auditContext(context, input.workspace), [
+            {
+              kind: 'attribute_group',
+              targetId: created.id,
+              label: created.code,
+              action: 'create',
+              new: snapshot(created)
+            }
+          ]);
           return created;
         }),
         'Group'
@@ -400,7 +507,19 @@ const router = base.router({
         sort_order: input.sort_order ?? current.sort_order,
         updated_at: new Date()
       };
-      await context.db.attributes.updateGroup(updated);
+      await context.db.core.transaction(async tx => {
+        await tx.attributes.updateGroup(updated);
+        await recordAudit(tx, auditContext(context, input.workspace), [
+          {
+            kind: 'attribute_group',
+            targetId: current.id,
+            label: current.code,
+            action: 'update',
+            old: snapshot(current),
+            new: snapshot(updated)
+          }
+        ]);
+      });
       return toGroup(updated);
     }),
 
@@ -417,7 +536,13 @@ const router = base.router({
         await familyTypeOf(context.db, input.workspace, from)
       );
       if (problem) throw new ORPCError('BAD_REQUEST', { message: problem });
-      return await changeGroupScope(context.db, input.workspace, current, input.to);
+      return await changeGroupScope(
+        context.db,
+        input.workspace,
+        context.event.context.user.id,
+        current,
+        input.to
+      );
     }),
 
     demote: groups.demote.use(requireSchemaEdit).handler(async ({ input, context }) => {
@@ -434,12 +559,33 @@ const router = base.router({
         await familyTypeOf(context.db, input.workspace, input.to)
       );
       if (problem) throw new ORPCError('BAD_REQUEST', { message: problem });
-      return await changeGroupScope(context.db, input.workspace, current, input.to);
+      return await changeGroupScope(
+        context.db,
+        input.workspace,
+        context.event.context.user.id,
+        current,
+        input.to
+      );
     }),
 
     delete: groups.delete.use(requireSchemaEdit).handler(async ({ input, context }) => {
       const deleted = await context.db.core
-        .transaction(tx => tx.attributes.deleteGroup(input.workspace, input.id))
+        .transaction(async tx => {
+          const current = await tx.attributes.getGroup(input.workspace, input.id);
+          const removed = await tx.attributes.deleteGroup(input.workspace, input.id);
+          if (removed && current) {
+            await recordAudit(tx, auditContext(context, input.workspace), [
+              {
+                kind: 'attribute_group',
+                targetId: current.id,
+                label: current.code,
+                action: 'delete',
+                old: snapshot(current)
+              }
+            ]);
+          }
+          return removed;
+        })
         .catch(error => {
           if (error instanceof DatabaseError && error.code === 'foreign') {
             throw new ORPCError('CONFLICT', {

@@ -1,6 +1,7 @@
 import type {
   Attribute,
   AttributeGroup,
+  AttributeMigrationReport,
   AttributeType
 } from '@hyllahq/api-types/attributesContract';
 import {
@@ -374,11 +375,38 @@ export const AttributeDialog = ({ attribute, groups, defaultGroupId, onClose }: 
   const [codeEdited, setCodeEdited] = useState(attribute !== null);
   const editing = attribute !== null;
 
-  const change = (changes: Partial<Draft>) => setDraft(current => ({ ...current, ...changes }));
+  // A change of the locale or channel settings of an attribute with values is previewed first
+  const [migration, setMigration] = useState<AttributeMigrationReport | null>(null);
+
+  // Changing anything after a preview makes it stale
+  const change = (changes: Partial<Draft>) => {
+    setMigration(null);
+    setDraft(current => ({ ...current, ...changes }));
+  };
 
   const save = useMutation({
-    mutationFn: () =>
-      attribute
+    mutationFn: async (confirmed: boolean) => {
+      const flagsChanged =
+        attribute !== null &&
+        (draft.localizable !== attribute.localizable || draft.scopable !== attribute.scopable);
+      if (attribute && flagsChanged) {
+        const target = {
+          workspace: WORKSPACE,
+          id: attribute.id,
+          localizable: draft.localizable,
+          scopable: draft.scopable
+        };
+        if (!confirmed) {
+          const report = await api.attributes.previewMigration(target);
+          if (report.value_count > 0) {
+            setMigration(report);
+            return 'review' as const;
+          }
+        } else {
+          await api.attributes.applyMigration({ ...target, discard_incompatible: true });
+        }
+      }
+      await (attribute
         ? api.attributes.update({
             workspace: WORKSPACE,
             id: attribute.id,
@@ -392,16 +420,20 @@ export const AttributeDialog = ({ attribute, groups, defaultGroupId, onClose }: 
             archived: draft.archived,
             config: configFrom(draft)
           })
-        : api.attributes.create({ workspace: WORKSPACE, ...createPayload(draft) }),
-    onSuccess: async () => {
+        : api.attributes.create({ workspace: WORKSPACE, ...createPayload(draft) }));
+      return 'saved' as const;
+    },
+    onSuccess: async result => {
+      if (result === 'review') return;
       await queryClient.invalidateQueries({ queryKey: ['attributes'] });
+      await queryClient.invalidateQueries({ queryKey: ['audit'] });
       onClose();
     }
   });
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    save.mutate();
+    save.mutate(migration !== null);
   };
 
   return (
@@ -530,6 +562,23 @@ export const AttributeDialog = ({ attribute, groups, defaultGroupId, onClose }: 
                 Archived
               </Switch>
             )}
+            {migration && (
+              <div className={styles.section} role="status">
+                <strong>
+                  {migration.value_count} stored{' '}
+                  {migration.value_count === 1 ? 'value is' : 'values are'} affected
+                </strong>
+                {migration.problems.length > 0 ? (
+                  <p>
+                    {migration.problems.length} will be removed because they are set for a locale or
+                    channel the attribute will no longer have. The change is recorded in the audit
+                    log. Review it, then save again to apply it.
+                  </p>
+                ) : (
+                  <p>All stored values are kept. Save again to apply the change.</p>
+                )}
+              </div>
+            )}
             {save.error && (
               <p className={styles.error} role="alert">
                 {errorMessage(save.error)}
@@ -541,7 +590,7 @@ export const AttributeDialog = ({ attribute, groups, defaultGroupId, onClose }: 
               Cancel
             </Button>
             <Button type="submit" disabled={save.isPending}>
-              {editing ? 'Save' : 'Create'}
+              {migration ? 'Apply migration' : editing ? 'Save' : 'Create'}
             </Button>
           </DialogActions>
         </DialogForm>

@@ -20,7 +20,7 @@ export const resetDatabase = async (config: DbConfig) => {
         entity_category, category, category_tree,
         external_identifier,
         channel_category_tree, channel_locale, channel, catalog, locale,
-        entity_resolved, value_change, change_set, change_counter, value_candidate,
+        entity_resolved, audit_event, value_change, change_set, change_counter, value_candidate,
         entity, variant_level_attribute, variant_level, variant_definition, family_group, entity_type_group, family, entity_type, attribute_group_member,
         attribute, attribute_group, workspace_member_role, workspace,
         job_run, job_schedule, job_server, auth_throttle, auth_security_event, auth_refresh_session, app_user, schema_migrations

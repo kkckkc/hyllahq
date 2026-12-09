@@ -5,7 +5,8 @@ export const CAPABILITIES = [
   'workspace.view',
   'data.edit',
   'schema.edit',
-  'members.manage'
+  'members.manage',
+  'audit.view'
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -21,7 +22,7 @@ export const WORKSPACE_ROLES = {
   workspace_admin: {
     name: 'Workspace admin',
     description: 'Manages the schema, the data and who has access to the workspace.',
-    capabilities: ['workspace.view', 'data.edit', 'schema.edit', 'members.manage']
+    capabilities: ['workspace.view', 'data.edit', 'schema.edit', 'members.manage', 'audit.view']
   },
   editor: {
     name: 'Editor',

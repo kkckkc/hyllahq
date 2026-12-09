@@ -208,6 +208,31 @@ const applyChange = async (
     };
     await tx.values.insertValueChanges([change]);
 
+    const attribute = await tx.attributes.getAttribute(context.workspaceId, key.attribute_id);
+    const describe = (candidate: ValueCandidateDb | null) =>
+      candidate && {
+        locale: candidate.locale,
+        channel: candidate.channel,
+        source: candidate.source,
+        state: candidate.state,
+        value: candidate.value
+      };
+    await tx.audit.insertEvents([
+      {
+        change_set_id: changeSetId,
+        ordinal: 0,
+        workspace_id: context.workspaceId,
+        target_kind: 'value',
+        target_id: key.attribute_id,
+        target_label: attribute?.code ?? key.attribute_id,
+        action: previous === null ? 'create' : updated === null ? 'delete' : 'update',
+        schema_version: null,
+        entity_id: key.entity_id,
+        old_value: describe(previous),
+        new_value: describe(updated)
+      }
+    ]);
+
     for (const id of await subtree(tx, context.workspaceId, key.entity_id)) {
       await rebuildProjection(tx, context.workspaceId, id, options);
     }

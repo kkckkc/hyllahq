@@ -9,6 +9,7 @@ import { SqliteEntitiesDatabase } from '../domain/entities/db/sqliteEntities';
 import { SqliteExternalIdentifiersDatabase } from '../domain/externalIdentifiers/db/sqliteExternalIdentifiers';
 import { SqliteJobsDatabase } from '../domain/jobs/db/sqliteJobs';
 import { SqliteLocalesDatabase } from '../domain/locales/db/sqliteLocales';
+import { SqliteAuditDatabase } from '../domain/audit/db/sqliteAudit';
 import { SqliteValuesDatabase } from '../domain/values/db/sqliteValues';
 import { SqliteVariantsDatabase } from '../domain/variants/db/sqliteVariants';
 import { SqliteWorkspaceDatabase } from '../domain/workspace/db/sqliteWorkspace';
@@ -35,6 +36,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   const categories = new SqliteCategoriesDatabase(db);
   const relations = new SqliteRelationsDatabase(db);
   const requirements = new SqliteRequirementsDatabase(db);
+  const audit = new SqliteAuditDatabase(db);
 
   // There is a single connection, so transactions are queued rather than interleaved. Statements
   // issued outside a transaction while one is open still become part of it.
@@ -55,6 +57,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     categories,
     relations,
     requirements,
+    audit,
     core: {
       driver: 'sqlite',
       close: async () => {
@@ -90,6 +93,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     categories,
     relations,
     requirements,
+    audit,
     core: {
       driver: 'sqlite',
       close: async () => {

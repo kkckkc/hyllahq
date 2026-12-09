@@ -10,6 +10,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { requireSchemaEdit, requireDataEdit } from '../../utils/access';
+import { recordAudit, snapshot } from '../audit/auditService';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { EntityDb, EntityTypeDb, FamilyDb, GroupLinkDb } from './db/entitiesDatabase';
@@ -166,6 +167,43 @@ const requireFamilyOfType = async (
   return family;
 };
 
+/** The record as it is logged: what identifies it and where it sits, never its values. */
+const entityState = (entity: EntityDb | undefined) =>
+  entity && {
+    entity_type_id: entity.entity_type_id,
+    family_id: entity.family_id,
+    parent_id: entity.parent_id,
+    variant_definition_id: entity.variant_definition_id,
+    axis_key: entity.axis_key,
+    status: entity.status
+  };
+
+const recordEntityEvent = async (
+  tx: DatabaseAdapter,
+  context: { workspaceId: string; actor: string },
+  action: 'create' | 'update' | 'delete' | 'move',
+  before: EntityDb | undefined,
+  after: EntityDb | undefined
+) => {
+  const entity = (after ?? before)!;
+  await recordAudit(tx, context, [
+    {
+      kind: 'entity',
+      targetId: entity.id,
+      label: entity.id,
+      action,
+      entityId: entity.id,
+      old: entityState(before),
+      new: entityState(after)
+    }
+  ]);
+};
+
+const auditContext = (context: Context, workspaceId: string) => ({
+  workspaceId,
+  actor: context.event.context.user.id
+});
+
 const entityTypes = base.entityTypes;
 const families = base.families;
 const entities = base.entities;
@@ -219,16 +257,35 @@ const router = base.router({
       });
 
       const { entityType, family } = await orConflict(
-        context.db.core.transaction(tx =>
-          createEntityTypeWithDefaultFamily(tx, {
+        context.db.core.transaction(async tx => {
+          const result = await createEntityTypeWithDefaultFamily(tx, {
             workspaceId: input.workspace,
             code: input.code,
             label: input.label,
             plugin: null,
             baseGroupIds: input.base_group_ids,
             ...(input.sort_order === undefined ? {} : { sortOrder: input.sort_order })
-          })
-        ),
+          });
+          await recordAudit(tx, auditContext(context, input.workspace), [
+            {
+              kind: 'entity_type',
+              targetId: result.entityType.id,
+              label: result.entityType.code,
+              action: 'create',
+              new: snapshot(result.entityType, {
+                base_group_ids: [...new Set(input.base_group_ids)]
+              })
+            },
+            {
+              kind: 'family',
+              targetId: result.family.id,
+              label: result.family.code,
+              action: 'create',
+              new: snapshot(result.family, { group_ids: [] })
+            }
+          ]);
+          return result;
+        }),
         'Entity type'
       );
       return toEntityType(entityType, [...new Set(input.base_group_ids)], family.id, warnings);
@@ -254,15 +311,31 @@ const router = base.router({
       }
 
       await context.db.core.transaction(async tx => {
-        await tx.entities.updateEntityType({
+        const typeGroups = async () =>
+          groupIdsByOwner(await tx.entities.listEntityTypeGroups(input.workspace)).get(
+            current.id
+          ) ?? [];
+        const before = await typeGroups();
+        const updated = {
           ...current,
           label: input.label ?? current.label,
           sort_order: input.sort_order ?? current.sort_order,
           updated_at: new Date()
-        });
+        };
+        await tx.entities.updateEntityType(updated);
         if (input.base_group_ids !== undefined) {
           await tx.entities.setEntityTypeGroups(input.workspace, current.id, input.base_group_ids);
         }
+        await recordAudit(tx, auditContext(context, input.workspace), [
+          {
+            kind: 'entity_type',
+            targetId: current.id,
+            label: current.code,
+            action: 'update',
+            old: snapshot(current, { base_group_ids: before }),
+            new: snapshot(updated, { base_group_ids: await typeGroups() })
+          }
+        ]);
       });
       const reloaded = await loadEntityType(
         context.db,
@@ -324,6 +397,15 @@ const router = base.router({
           };
           await tx.entities.createFamily(created);
           await tx.entities.setFamilyGroups(input.workspace, created.id, input.group_ids);
+          await recordAudit(tx, auditContext(context, input.workspace), [
+            {
+              kind: 'family',
+              targetId: created.id,
+              label: created.code,
+              action: 'create',
+              new: snapshot(created, { group_ids: [...new Set(input.group_ids)] })
+            }
+          ]);
           return created;
         }),
         'Family'
@@ -352,10 +434,24 @@ const router = base.router({
         updated_at: new Date()
       };
       await context.db.core.transaction(async tx => {
+        const familyGroups = async () =>
+          groupIdsByOwner(await tx.entities.listFamilyGroups(input.workspace)).get(current.id) ??
+          [];
+        const before = await familyGroups();
         await tx.entities.updateFamily(updated);
         if (input.group_ids !== undefined) {
           await tx.entities.setFamilyGroups(input.workspace, current.id, input.group_ids);
         }
+        await recordAudit(tx, auditContext(context, input.workspace), [
+          {
+            kind: 'family',
+            targetId: current.id,
+            label: current.code,
+            action: 'update',
+            old: snapshot(current, { group_ids: before }),
+            new: snapshot(updated, { group_ids: await familyGroups() })
+          }
+        ]);
       });
       const groups = await context.db.entities.listFamilyGroups(input.workspace);
       return toFamily(updated, groupIdsByOwner(groups).get(current.id) ?? [], warnings);
@@ -371,12 +467,34 @@ const router = base.router({
       }
       try {
         await context.db.core.transaction(async tx => {
+          const groupIds =
+            groupIdsByOwner(await tx.entities.listFamilyGroups(input.workspace)).get(input.id) ??
+            [];
           await tx.requirements.deleteRequirements(input.workspace, 'family', input.id);
           const unusedGroups = await settleLocalItems(tx, input.workspace, input.id);
           await tx.entities.deleteFamily(input.workspace, input.id);
+          const removedGroups = [];
           for (const groupId of unusedGroups) {
+            const group = await tx.attributes.getGroup(input.workspace, groupId);
             await tx.attributes.deleteGroup(input.workspace, groupId);
+            if (group) removedGroups.push(group);
           }
+          await recordAudit(tx, auditContext(context, input.workspace), [
+            {
+              kind: 'family',
+              targetId: current.id,
+              label: current.code,
+              action: 'delete',
+              old: snapshot(current, { group_ids: groupIds })
+            },
+            ...removedGroups.map(group => ({
+              kind: 'attribute_group' as const,
+              targetId: group.id,
+              label: group.code,
+              action: 'delete' as const,
+              old: snapshot(group)
+            }))
+          ]);
         });
       } catch (error) {
         if (error instanceof DatabaseError && error.code === 'foreign') {
@@ -521,6 +639,13 @@ const router = base.router({
         }
       };
 
+      const recordEntity = (
+        tx: DatabaseAdapter,
+        action: 'create' | 'update' | 'delete' | 'move',
+        before: EntityDb | undefined,
+        after: EntityDb | undefined
+      ) => recordEntityEvent(tx, auditContext(context, input.workspace), action, before, after);
+
       const now = new Date();
       const created: EntityDb = {
         id: randomUUID(),
@@ -541,6 +666,7 @@ const router = base.router({
               throw new VariantError('Only a variant has axis values');
             }
             await tx.entities.createEntity(created);
+            await recordEntity(tx, 'create', undefined, created);
             await writeInitialValues(tx, created.id);
             return;
           }
@@ -553,6 +679,7 @@ const router = base.router({
           const axes = await parseAxisValues(tx, input.workspace, level, input.axis_values);
           created.axis_key = axes.key;
           await tx.entities.createEntity(created);
+          await recordEntity(tx, 'create', undefined, created);
           for (const [attributeId, value] of axes.values) {
             await setValue(
               tx,
@@ -598,6 +725,13 @@ const router = base.router({
       };
       await context.db.core.transaction(async tx => {
         await tx.entities.updateEntity(updated);
+        await recordEntityEvent(
+          tx,
+          auditContext(context, input.workspace),
+          'update',
+          current,
+          updated
+        );
         if (updated.family_id !== current.family_id) {
           // Nothing is deleted: values outside the new family go dormant and come back if the
           // family is changed back
@@ -610,10 +744,20 @@ const router = base.router({
     }),
 
     delete: entities.delete.use(requireDataEdit).handler(async ({ input, context }) => {
-      found(await context.db.entities.getEntity(input.workspace, input.id), 'Entity not found');
+      const current = found(
+        await context.db.entities.getEntity(input.workspace, input.id),
+        'Entity not found'
+      );
       try {
         await context.db.core.transaction(async tx => {
           await tx.entities.deleteEntity(input.workspace, input.id);
+          await recordEntityEvent(
+            tx,
+            auditContext(context, input.workspace),
+            'delete',
+            current,
+            undefined
+          );
         });
       } catch (error) {
         if (error instanceof DatabaseError && error.code === 'foreign') {
@@ -626,13 +770,26 @@ const router = base.router({
       return { ok: true };
     }),
 
-    move: entities.move
-      .use(requireDataEdit)
-      .handler(async ({ input, context }) =>
-        toEntity(
-          await orVariantError(moveVariant(context.db, input.workspace, input.id, input.parent_id))
-        )
-      )
+    move: entities.move.use(requireDataEdit).handler(async ({ input, context }) => {
+      const before = found(
+        await context.db.entities.getEntity(input.workspace, input.id),
+        'Entity not found'
+      );
+      const moved = await orVariantError(
+        context.db.core.transaction(async tx => {
+          const result = await moveVariant(tx, input.workspace, input.id, input.parent_id);
+          await recordEntityEvent(
+            tx,
+            auditContext(context, input.workspace),
+            'move',
+            before,
+            result
+          );
+          return result;
+        })
+      );
+      return toEntity(moved);
+    })
   }
 });
 
