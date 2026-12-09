@@ -238,6 +238,7 @@ const router = base.router({
               input.sort_order ?? (await tx.attributes.nextAttributeSortOrder(input.workspace)),
             localizable: input.localizable,
             scopable: input.scopable,
+            key_attribute: input.key_attribute,
             archived: false,
             created_at: now,
             updated_at: now
@@ -291,6 +292,7 @@ const router = base.router({
         config,
         localizable,
         scopable,
+        key_attribute: input.key_attribute ?? current.key_attribute,
         sort_order: input.sort_order ?? current.sort_order,
         archived: input.archived ?? current.archived,
         updated_at: new Date()

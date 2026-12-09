@@ -42,6 +42,26 @@ export type EntityDb = {
 
 export type EntityFilter = { entity_type_id?: string; family_id?: string; parent_id?: string };
 
+export type EntitySearchFilter = {
+  entity_type_id: string;
+  /** Matches the id, external identifiers and active text values, ignoring case. */
+  q?: string;
+  status?: EntityStatus;
+  family_id?: string;
+  limit: number;
+  offset: number;
+};
+
+export type EntitySearchRow = {
+  entity: EntityDb;
+  family_label: string;
+  /** The first active text value of the entity; null when it has none. */
+  title: string | null;
+};
+
+/** Escapes `%`, `_` and the escape character itself, for `LIKE ... ESCAPE '\'`. */
+export const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, '\\$&')}%`;
+
 /** An attribute group attached to an entity type (a base group) or to a family. */
 export type GroupLinkDb = { owner_id: string; group_id: string };
 
@@ -75,6 +95,11 @@ export type EntitiesDatabase = {
   setFamilyGroups(workspaceId: string, familyId: string, groupIds: string[]): Promise<void>;
 
   listEntities(workspaceId: string, filter: EntityFilter): Promise<EntityDb[]>;
+  /** Pages through the root entities of one type, in creation order; `total` ignores paging. */
+  searchEntities(
+    workspaceId: string,
+    filter: EntitySearchFilter
+  ): Promise<{ items: EntitySearchRow[]; total: number }>;
   getEntity(workspaceId: string, id: string): Promise<EntityDb | null>;
   /**
    * Throws a `foreign` DatabaseError when the family is not of the entity's type, or the parent

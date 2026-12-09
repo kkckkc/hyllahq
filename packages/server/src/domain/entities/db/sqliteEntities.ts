@@ -3,10 +3,12 @@ import type {
   EntitiesDatabase,
   EntityDb,
   EntityFilter,
+  EntitySearchFilter,
   EntityTypeDb,
   FamilyDb,
   GroupLinkDb
 } from './entitiesDatabase';
+import { likePattern } from './entitiesDatabase';
 
 const dates = (row: Record<string, unknown>) => ({
   created_at: new Date(row['created_at'] as string),
@@ -242,6 +244,70 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       params,
       mapEntity
     );
+  }
+
+  async searchEntities(workspaceId: string, filter: EntitySearchFilter) {
+    const conditions = ['e.workspace_id = ?', 'e.entity_type_id = ?', 'e.parent_id IS NULL'];
+    const params: unknown[] = [workspaceId, filter.entity_type_id];
+    if (filter.status !== undefined) {
+      conditions.push('e.status = ?');
+      params.push(filter.status);
+    }
+    if (filter.family_id !== undefined) {
+      conditions.push('e.family_id = ?');
+      params.push(filter.family_id);
+    }
+    if (filter.q !== undefined && filter.q !== '') {
+      const pattern = likePattern(filter.q);
+      conditions.push(`(
+        e.id LIKE ? ESCAPE '\\'
+        OR EXISTS (SELECT 1 FROM external_identifier x
+          WHERE x.workspace_id = e.workspace_id AND x.entity_id = e.id AND x.id LIKE ? ESCAPE '\\')
+        OR EXISTS (SELECT 1 FROM value_candidate v
+          WHERE v.workspace_id = e.workspace_id AND v.entity_id = e.id AND v.state = 'active'
+            AND json_type(v.value) = 'text' AND json_extract(v.value, '$') LIKE ? ESCAPE '\\')
+      )`);
+      params.push(pattern, pattern, pattern);
+    }
+    const where = conditions.join(' AND ');
+
+    const { total } = this.get<{ total: number }>(
+      `SELECT COUNT(*) AS total FROM entity e WHERE ${where}`,
+      params
+    )!;
+    const rows = this.all(
+      `SELECT e.*, f.label AS family_label FROM entity e
+       JOIN family f ON f.workspace_id = e.workspace_id AND f.id = e.family_id
+       WHERE ${where} ORDER BY e.created_at, e.id LIMIT ? OFFSET ?`,
+      [...params, filter.limit, filter.offset],
+      row => row
+    );
+
+    const titles = new Map<string, string>();
+    if (rows.length > 0) {
+      const marks = rows.map(() => '?').join(', ');
+      const values = this.all(
+        `SELECT v.entity_id, json_extract(v.value, '$') AS value FROM value_candidate v
+         JOIN attribute a ON a.workspace_id = v.workspace_id AND a.id = v.attribute_id
+         WHERE v.workspace_id = ? AND v.state = 'active' AND json_type(v.value) = 'text'
+           AND v.entity_id IN (${marks})
+         ORDER BY a.key_attribute ASC, a.sort_order DESC, a.code DESC,
+           v.locale DESC, v.channel DESC, v.source DESC`,
+        [workspaceId, ...rows.map(row => row['id'])],
+        row => row
+      );
+      // Rows come in reverse order, so the first by key order is written last and wins
+      for (const row of values) titles.set(row['entity_id'] as string, row['value'] as string);
+    }
+
+    return {
+      total,
+      items: rows.map(({ family_label, ...row }) => ({
+        entity: mapEntity(row),
+        family_label: family_label as string,
+        title: titles.get(row['id'] as string) ?? null
+      }))
+    };
   }
 
   async getEntity(workspaceId: string, id: string) {

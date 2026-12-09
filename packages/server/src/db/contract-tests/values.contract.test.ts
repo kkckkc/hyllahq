@@ -47,6 +47,7 @@ for (const { driver, create, skip } of databases) {
         config: {},
         localizable: true,
         scopable: true,
+        key_attribute: false,
         scope_kind: 'global',
         scope_id: null,
         sort_order: 0,

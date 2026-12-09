@@ -12,6 +12,7 @@ type DemoAttribute = {
   description?: string;
   localizable?: boolean;
   scopable?: boolean;
+  key_attribute?: boolean;
 };
 
 type DemoGroup = { code: string; label: string; attributes: DemoAttribute[] };
@@ -33,7 +34,8 @@ export const demoGroups: DemoGroup[] = [
         label: 'Name',
         type: 'text',
         config: { max_length: 120 },
-        localizable: true
+        localizable: true,
+        key_attribute: true
       },
       {
         code: 'short_description',
@@ -50,7 +52,13 @@ export const demoGroups: DemoGroup[] = [
         localizable: true,
         scopable: true
       },
-      { code: 'brand', label: 'Brand', type: 'text', config: { max_length: 80 } },
+      {
+        code: 'brand',
+        label: 'Brand',
+        type: 'text',
+        config: { max_length: 80 },
+        key_attribute: true
+      },
       { code: 'launch_date', label: 'Launch date', type: 'date' },
       { code: 'main_image', label: 'Main image', type: 'asset_reference' }
     ]
@@ -264,6 +272,7 @@ export const seedDemoAttributes = async (
           sort_order: attributeOrder++,
           localizable: attribute.localizable ?? false,
           scopable: attribute.scopable ?? false,
+          key_attribute: attribute.key_attribute ?? false,
           archived: false,
           created_at: now,
           updated_at: now

@@ -78,6 +78,7 @@ export type Draft = {
   groupIds: string[];
   localizable: boolean;
   scopable: boolean;
+  keyAttribute: boolean;
   archived: boolean;
   maxLength: number | null;
   decimals: number;
@@ -102,6 +103,7 @@ export const emptyDraft = (): Draft => ({
   groupIds: [],
   localizable: false,
   scopable: false,
+  keyAttribute: false,
   archived: false,
   maxLength: null,
   decimals: 0,
@@ -126,6 +128,7 @@ export const draftFrom = (attribute: Attribute): Draft => {
     groupIds: attribute.group_ids,
     localizable: attribute.localizable,
     scopable: attribute.scopable,
+    keyAttribute: attribute.key_attribute,
     archived: attribute.archived
   };
 
@@ -232,6 +235,7 @@ export const createPayload = (draft: Draft): CreateAttribute =>
     group_ids: draft.groupIds,
     localizable: draft.localizable,
     scopable: draft.scopable,
+    key_attribute: draft.keyAttribute,
     type: draft.type,
     config: configFrom(draft)
   }) as CreateAttribute;

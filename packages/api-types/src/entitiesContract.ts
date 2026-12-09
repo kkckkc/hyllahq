@@ -22,6 +22,22 @@ export const entitySchema = z.object({
   updated_at: z.string()
 });
 
+export const entitySearchItemSchema = z.object({
+  entity: entitySchema,
+  family_label: z.string(),
+  title: z
+    .string()
+    .describe('The first text value of the record, key attributes first; its id when it has none'),
+  values: z
+    .record(z.string(), z.string())
+    .describe('Display text per key attribute id; attributes without a value are left out')
+});
+
+export const entityColumnSchema = z.object({
+  attribute_id: z.string(),
+  label: z.string()
+});
+
 const workspaceParam = z.object({ workspace: z.string() });
 const idParams = workspaceParam.extend({ id: z.string() });
 
@@ -37,6 +53,29 @@ export const entitiesContract = {
         })
       )
       .output(z.array(entitySchema)),
+    search: oc
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/search',
+        description: 'Pages through the root records of one entity type'
+      })
+      .input(
+        workspaceParam.extend({
+          entity_type_id: z.string(),
+          q: z.string().optional().describe('Matches id, external identifiers and text values'),
+          status: entityStatusSchema.optional(),
+          family_id: z.string().optional(),
+          limit: z.coerce.number().int().min(1).max(100).default(50),
+          offset: z.coerce.number().int().min(0).default(0)
+        })
+      )
+      .output(
+        z.object({
+          columns: z.array(entityColumnSchema).describe('The key attributes, in attribute order'),
+          items: z.array(entitySearchItemSchema),
+          total: z.number().int()
+        })
+      ),
     get: oc
       .route({ method: 'GET', path: '/workspaces/{workspace}/entities/{id}' })
       .input(idParams)

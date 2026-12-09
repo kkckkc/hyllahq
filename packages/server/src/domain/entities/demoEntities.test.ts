@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DatabaseAdapter } from '../../db/database';
 import { createDatabase } from '../../db/factory';
 import { seedDemoAttributes } from '../attributes/demoAttributes';
-import { demoEntityCount, seedDemoEntities } from './demoEntities';
+import { seedDemoLocales } from '../locales/demoLocales';
+import { demoEntities, demoEntityCount, seedDemoEntities } from './demoEntities';
 import { seedDemoEntityTypes } from './demoEntityTypes';
 
 const total = demoEntityCount;
@@ -21,6 +22,7 @@ describe('demo entities', () => {
   });
 
   it('creates products and variants once', async () => {
+    await seedDemoLocales(db);
     await seedDemoAttributes(db);
     await seedDemoEntityTypes(db);
 
@@ -38,5 +40,13 @@ describe('demo entities', () => {
     expect(await db.externalIdentifiers.listForEntity('default', first!.id)).toHaveLength(1);
     const [type] = await db.entities.listEntityTypes('default');
     expect(await db.entities.listFamilies('default', type!.id)).toHaveLength(2);
+
+    // Every product is titled by its name, the first key attribute
+    const { items } = await db.entities.searchEntities('default', {
+      entity_type_id: type!.id,
+      limit: 50,
+      offset: 0
+    });
+    expect(items.map(item => item.title)).toEqual(demoEntities.map(demo => demo.name));
   });
 });

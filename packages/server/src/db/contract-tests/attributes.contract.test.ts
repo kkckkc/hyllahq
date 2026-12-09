@@ -30,6 +30,7 @@ const newAttribute = (overrides: Partial<AttributeDb> = {}): AttributeDb => ({
   config: { options: [{ code: 'red', label: 'Red', retired: false }] },
   localizable: false,
   scopable: false,
+  key_attribute: false,
   scope_kind: 'global',
   scope_id: null,
   sort_order: 0,
@@ -124,6 +125,7 @@ for (const { driver, create, skip } of databases) {
           config: { options: [] },
           localizable: true,
           scopable: true,
+          key_attribute: true,
           sort_order: 3,
           archived: true,
           updated_at: later
@@ -136,6 +138,7 @@ for (const { driver, create, skip } of databases) {
         config: { options: [] },
         localizable: true,
         scopable: true,
+        key_attribute: true,
         scope_kind: 'global',
         scope_id: null,
         sort_order: 3,
@@ -151,6 +154,7 @@ for (const { driver, create, skip } of databases) {
           config: {},
           localizable: false,
           scopable: false,
+          key_attribute: false,
           sort_order: 0,
           archived: false,
           updated_at: later

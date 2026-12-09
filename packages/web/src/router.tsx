@@ -19,7 +19,8 @@ import { currentUserQuery } from './auth/session';
 import { queryClient } from './lib/queryClient';
 import { AppShell } from './routes/AppShell';
 import { HomePage } from './routes/HomePage';
-import { CatalogPage } from './catalog/CatalogPage';
+import { entityStatuses } from '@hyllahq/api-types/entitiesContract';
+import { CatalogPage, type CatalogSearch } from './catalog/CatalogPage';
 import { SettingsLayout } from './settings/SettingsLayout';
 
 const rootRoute = createRootRoute();
@@ -58,7 +59,25 @@ const homeRoute = createRoute({
 const catalogRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/catalog/$entityTypeId',
-  component: () => <CatalogPage entityTypeId={catalogRoute.useParams().entityTypeId} />
+  validateSearch: (search: Record<string, unknown>): CatalogSearch => {
+    const page = Number(search['page']);
+    const status = entityStatuses.find(candidate => candidate === search['status']);
+    return {
+      ...(typeof search['q'] === 'string' && search['q'] !== '' ? { q: search['q'] } : {}),
+      ...(status ? { status } : {}),
+      ...(Number.isInteger(page) && page > 1 ? { page } : {})
+    };
+  },
+  component: () => {
+    const navigate = catalogRoute.useNavigate();
+    return (
+      <CatalogPage
+        entityTypeId={catalogRoute.useParams().entityTypeId}
+        search={catalogRoute.useSearch()}
+        onSearchChange={search => navigate({ search, replace: true })}
+      />
+    );
+  }
 });
 
 const attributesRoute = createRoute({
