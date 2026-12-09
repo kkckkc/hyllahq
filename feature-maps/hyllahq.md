@@ -15,6 +15,10 @@
       Platform administrators can create, edit, deactivate and set passwords for users; everyone can change their own
       password.
 
+    - @id:hh.access.dev-user-switch @experimental
+      In development only, a menu in the user menu lets a developer sign in as any user without a password; it cannot
+      be enabled in production.
+
     - @id:hh.access.workspace-members
       Workspace administrators add existing users to a workspace and give them roles (workspace admin, editor,
       viewer) that determine what they can see and change.
@@ -115,6 +119,10 @@
     - @id:hh.operations.jobs
       Background and recurring jobs run on one or more job servers with retries; platform administrators can inspect
       servers, schedules and runs, trigger or enable schedules and cancel queued runs.
+
+    - @id:hh.operations.container-deployment
+      HyllaHQ ships as a container image that serves the web app and API, with a compose example, SQLite or PostgreSQL
+      storage and a command for creating the first admin user.
 
   - @id:hh.extensibility
     Plugins can extend the data model.

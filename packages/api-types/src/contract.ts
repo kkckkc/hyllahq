@@ -5,6 +5,7 @@ import { categoriesContract } from './categoriesContract';
 import { channelsContract } from './channelsContract';
 import { attributesContract } from './attributesContract';
 import { authProtectedContract, authPublicContract } from './authContract';
+import { devContract } from './devContract';
 import { entitiesContract } from './entitiesContract';
 import { externalIdentifiersContract } from './externalIdentifiersContract';
 import { entityTypesContract } from './entityTypesContract';
@@ -44,4 +45,6 @@ export const protectedContract = {
   ...requirementsContract
 };
 
-export const contract = { ...publicContract, ...protectedContract };
+// Dev routes are public, so the user switcher works from the login screen, but each handler
+// refuses unless the server enables it
+export const contract = { ...publicContract, ...devContract, ...protectedContract };

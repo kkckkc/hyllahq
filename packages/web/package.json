@@ -1,6 +1,7 @@
 {
   "name": "@hyllahq/web",
   "private": true,
+  "license": "ISC",
   "version": "0.1.0",
   "type": "module",
   "scripts": {

@@ -1,6 +1,7 @@
 {
   "name": "@hyllahq/api-types",
   "private": true,
+  "license": "ISC",
   "version": "0.1.0",
   "type": "module",
   "exports": {
