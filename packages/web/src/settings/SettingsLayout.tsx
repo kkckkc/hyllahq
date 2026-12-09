@@ -7,6 +7,7 @@ import { SecondaryLayout, secondaryLinkClass } from '../routes/SecondaryLayout';
 export const SettingsLayout = () => {
   const { data: user } = useQuery(currentUserQuery);
   const canManageMembers = useCan('members.manage');
+  const canViewAudit = useCan('audit.view');
 
   return (
     <SecondaryLayout label="Settings">
@@ -21,6 +22,11 @@ export const SettingsLayout = () => {
       {user?.can_manage_users && (
         <Link to="/settings/users" className={secondaryLinkClass}>
           Users
+        </Link>
+      )}
+      {canViewAudit && (
+        <Link to="/settings/audit-log" className={secondaryLinkClass}>
+          Audit log
         </Link>
       )}
     </SecondaryLayout>

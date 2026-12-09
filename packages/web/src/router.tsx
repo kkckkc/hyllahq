@@ -9,6 +9,8 @@ import { CategoryTreePage } from './categories/CategoryTreePage';
 import { LocalesPage } from './locales/LocalesPage';
 import { MembersPage } from './members/MembersPage';
 import { UsersPage } from './users/UsersPage';
+import { AuditLogPage } from './audit/AuditLogPage';
+import { auditActions, auditKinds, type AuditSearch } from './audit/auditQueries';
 import { RelationTypesPage } from './relations/RelationTypesPage';
 import { EntityTypePage, EntityTypesIndexPage, NewEntityTypePage } from './entities/EntityTypePage';
 import { FamilyPage } from './entities/FamilyPage';
@@ -226,6 +228,40 @@ const usersRoute = createRoute({
   component: UsersPage
 });
 
+const auditLogRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: '/audit-log',
+  validateSearch: (search: Record<string, unknown>): AuditSearch => {
+    const page = Number(search['page']);
+    const text = (key: string) =>
+      typeof search[key] === 'string' && search[key] !== '' ? (search[key] as string) : undefined;
+    const date = (key: string) => {
+      const value = text(key);
+      return value !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
+    };
+    const kind = auditKinds.find(candidate => candidate === search['kind']);
+    const action = auditActions.find(candidate => candidate === search['action']);
+    return {
+      ...(text('q') ? { q: text('q') } : {}),
+      ...(kind ? { kind } : {}),
+      ...(action ? { action } : {}),
+      ...(text('actor') ? { actor: text('actor') } : {}),
+      ...(date('from') ? { from: date('from') } : {}),
+      ...(date('to') ? { to: date('to') } : {}),
+      ...(Number.isInteger(page) && page > 1 ? { page } : {})
+    };
+  },
+  component: () => {
+    const navigate = auditLogRoute.useNavigate();
+    return (
+      <AuditLogPage
+        search={auditLogRoute.useSearch()}
+        onSearchChange={search => navigate({ search, replace: true })}
+      />
+    );
+  }
+});
+
 const catalogsRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/catalogs',
@@ -266,7 +302,13 @@ export const router = createRouter({
       relationTypesRoute,
       catalogsRoute,
       channelsRoute,
-      settingsRoute.addChildren([settingsIndexRoute, localesRoute, membersRoute, usersRoute])
+      settingsRoute.addChildren([
+        settingsIndexRoute,
+        localesRoute,
+        membersRoute,
+        usersRoute,
+        auditLogRoute
+      ])
     ])
   ])
 });

@@ -1,0 +1,241 @@
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../../app';
+import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
+import { createAuthProvider } from '../../auth/authProviderRegistry';
+import { createJwtTokenService } from '../../auth/jwtTokenService';
+import { loadServerConfig } from '../../config';
+import type { DatabaseAdapter } from '../../db/database';
+import { createDatabase } from '../../db/factory';
+import { createAdminUser } from '../auth/createAdminUser';
+import { convertValue } from './attributeMigration';
+
+const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
+const password = 'correct horse';
+
+let db: DatabaseAdapter;
+let app: ReturnType<typeof createApp>;
+let admin: string;
+let member: string;
+
+const login = async (username: string) => {
+  const response = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+  expect(response.status).toBe(200);
+  return response.headers
+    .getSetCookie()
+    .map(cookie => cookie.split(';')[0])
+    .join('; ');
+};
+
+beforeEach(async () => {
+  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  const now = new Date();
+  const memberUser = await db.auth.createUser({
+    id: randomUUID(),
+    username: 'member',
+    email: null,
+    display_name: 'member',
+    auth_provider: 'local',
+    password_hash: await argon2PasswordHasher.hash(password),
+    is_active: true,
+    is_admin: false,
+    created_at: now,
+    updated_at: now
+  });
+  await db.workspaces.setMemberRoles('default', memberUser.id, ['viewer'], new Date());
+  app = createApp({
+    passwordHasher: argon2PasswordHasher,
+    db,
+    config,
+    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    tokenService: createJwtTokenService(config.jwt)
+  });
+  admin = await login('admin');
+  member = await login('member');
+});
+
+afterEach(() => db.core.close());
+
+const call = (method: string, path: string, body?: unknown, cookie = admin) =>
+  app.request(`/api${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', cookie },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+
+const base = '/workspaces/default';
+
+const post = async (path: string, body: unknown) => {
+  const response = await call('POST', `${base}${path}`, body);
+  expect(response.status).toBe(201);
+  return (await response.json()) as { id: string };
+};
+
+type Report = {
+  applied?: boolean;
+  blocking: boolean;
+  value_count: number;
+  convert_count: number;
+  problems: { kind: string; entity_id?: string; locale?: string; message: string }[];
+};
+
+const migrate = async (id: string, action: 'preview' | 'apply', body: Record<string, unknown>) => {
+  const response = await call('POST', `${base}/attributes/${id}/${action}-migration`, body);
+  expect(response.status).toBe(200);
+  return (await response.json()) as Report;
+};
+
+const setup = async (attribute: Record<string, unknown>) => {
+  const group = await post('/attribute-groups', { code: 'general', label: 'General' });
+  const created = await post('/attributes', {
+    code: 'size',
+    label: 'Size',
+    group_ids: [group.id],
+    ...attribute
+  });
+  const type = await post('/entity-types', {
+    code: 'product',
+    label: 'Product',
+    base_group_ids: [group.id]
+  });
+  const entity = async () => (await post('/entities', { entity_type_id: type.id })).id;
+  const set = async (entityId: string, value: unknown, locale = '*', channel = '*') =>
+    expect(
+      (
+        await call(
+          'PUT',
+          `${base}/entities/${entityId}/values/${created.id}/${locale}/${channel}`,
+          { value }
+        )
+      ).status
+    ).toBe(200);
+  const read = async () =>
+    (await (await call('GET', `${base}/attributes/${created.id}`)).json()) as {
+      type: string;
+      localizable: boolean;
+      config: unknown;
+    };
+  return { id: created.id, entity, set, read };
+};
+
+describe('convertValue', () => {
+  it('converts between compatible types and refuses the rest', () => {
+    expect(convertValue('text', 'number', '12.5')).toBe(12.5);
+    expect(convertValue('text', 'number', 'twelve')).toBeUndefined();
+    expect(convertValue('number', 'text', 7)).toBe('7');
+    expect(convertValue('select', 'multi_select', 'red')).toEqual(['red']);
+    expect(convertValue('multi_select', 'select', ['red', 'blue'])).toBeUndefined();
+    expect(convertValue('multi_select', 'text', ['red', 'blue'])).toBe('red, blue');
+    expect(convertValue('text', 'boolean', 'true')).toBe(true);
+    expect(convertValue('price', 'text', { amount: 1 })).toBeUndefined();
+  });
+});
+
+describe('attribute migration API', () => {
+  it('requires the schema.edit capability', async () => {
+    const { id } = await setup({ type: 'text', config: {} });
+    const response = await call(
+      'POST',
+      `${base}/attributes/${id}/preview-migration`,
+      { localizable: true },
+      member
+    );
+    expect(response.status).toBe(403);
+  });
+
+  it('converts values to a new type, and discards only what the caller allows', async () => {
+    const { id, entity, set, read } = await setup({ type: 'text', config: {} });
+    const [first, second] = [await entity(), await entity()];
+    await set(first, '12');
+    await set(second, 'twelve');
+
+    const request = { type: 'number', config: { decimals: 0 } };
+    const preview = await migrate(id, 'preview', request);
+    expect(preview).toMatchObject({ blocking: false, value_count: 2, convert_count: 1 });
+    expect(preview.problems).toMatchObject([{ kind: 'incompatible_value', entity_id: second }]);
+    expect((await read()).type).toBe('text');
+
+    const refused = await migrate(id, 'apply', request);
+    expect(refused.applied).toBe(false);
+    expect((await read()).type).toBe('text');
+
+    const applied = await migrate(id, 'apply', { ...request, discard_incompatible: true });
+    expect(applied.applied).toBe(true);
+    expect((await read()).type).toBe('number');
+
+    const values = await (
+      await call('GET', `${base}/entities/${first}/values?locale=*&channel=*`)
+    ).json();
+    expect(values).toMatchObject([{ attribute_id: id, value: 12 }]);
+    expect(
+      await (await call('GET', `${base}/entities/${second}/values?locale=*&channel=*`)).json()
+    ).toEqual([]);
+
+    const log = (await (
+      await call('GET', `${base}/audit?target_id=${id}&action=migrate`)
+    ).json()) as {
+      items: {
+        actor: string | null;
+        message: string;
+        schema_version: number;
+        old_value: { type: string };
+        new_value: { type: string; converted_values: number; discarded_values: number };
+      }[];
+    };
+    expect(log.items).toHaveLength(1);
+    expect(log.items[0]).toMatchObject({
+      message: 'Attribute migration',
+      old_value: { type: 'text' },
+      new_value: { type: 'number', converted_values: 1, discarded_values: 1 }
+    });
+    expect(log.items[0]!.actor).not.toBeNull();
+  });
+
+  it('blocks a type change without the settings of the new type, and a change that is none', async () => {
+    const { id } = await setup({ type: 'text', config: {} });
+    expect(await migrate(id, 'preview', { type: 'number' })).toMatchObject({ blocking: true });
+    expect(await migrate(id, 'preview', { localizable: false })).toMatchObject({ blocking: true });
+    expect(await migrate(id, 'apply', { type: 'number' })).toMatchObject({ applied: false });
+  });
+
+  it('guards turning off locale settings, and lets localisation on without losing values', async () => {
+    await db.locales.createLocale({
+      workspace_id: 'default',
+      code: 'sv',
+      label: 'Swedish',
+      fallback_code: null,
+      created_at: new Date()
+    });
+    const { id, entity, set, read } = await setup({
+      type: 'text',
+      config: {},
+      localizable: true
+    });
+    const record = await entity();
+    await set(record, 'Skor');
+    await set(record, 'Shoes', 'sv');
+
+    const preview = await migrate(id, 'preview', { localizable: false });
+    expect(preview.problems).toMatchObject([{ kind: 'misplaced_value', locale: 'sv' }]);
+    expect((await migrate(id, 'apply', { localizable: false })).applied).toBe(false);
+    expect((await read()).localizable).toBe(true);
+
+    expect(
+      (await migrate(id, 'apply', { localizable: false, discard_incompatible: true })).applied
+    ).toBe(true);
+    expect((await read()).localizable).toBe(false);
+    const remaining = (await (
+      await call('GET', `${base}/entities/${record}/value-candidates`)
+    ).json()) as { locale: string }[];
+    expect(remaining.map(candidate => candidate.locale)).toEqual(['*']);
+
+    const widen = await migrate(id, 'apply', { localizable: true });
+    expect(widen).toMatchObject({ applied: true, problems: [] });
+    expect((await read()).localizable).toBe(true);
+  });
+});

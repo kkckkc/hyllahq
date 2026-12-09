@@ -8,6 +8,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { requireSchemaEdit } from '../../utils/access';
+import { recordAudit, snapshot } from '../audit/auditService';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { VariantDefinitionDb } from './db/variantsDatabase';
@@ -34,6 +35,11 @@ const inUse = async (db: DatabaseAdapter, definition: VariantDefinitionDb) =>
   ).some(entity => entity.variant_definition_id === definition.id);
 
 const definitions = base.variantDefinitions;
+
+const auditContext = (context: Context, workspaceId: string) => ({
+  workspaceId,
+  actor: context.event.context.user.id
+});
 
 const router = base.router({
   variantDefinitions: {
@@ -62,6 +68,15 @@ const router = base.router({
           context.db.core.transaction(async tx => {
             await validateLevels(tx, input.workspace, input.family_id, input.levels);
             await tx.variants.createDefinition(created);
+            await recordAudit(tx, auditContext(context, input.workspace), [
+              {
+                kind: 'variant_definition',
+                targetId: created.id,
+                label: created.code,
+                action: 'create',
+                new: snapshot(created)
+              }
+            ]);
           }),
           'Variant definition'
         )
@@ -88,17 +103,36 @@ const router = base.router({
             await validateLevels(tx, input.workspace, current.family_id, input.levels);
           }
           await tx.variants.updateDefinition(updated);
+          await recordAudit(tx, auditContext(context, input.workspace), [
+            {
+              kind: 'variant_definition',
+              targetId: current.id,
+              label: current.code,
+              action: 'update',
+              old: snapshot(current),
+              new: snapshot(updated)
+            }
+          ]);
         })
       );
       return toDefinition(updated);
     }),
 
     delete: definitions.delete.use(requireSchemaEdit).handler(async ({ input, context }) => {
-      await loadDefinition(context.db, input.workspace, input.id);
+      const current = await loadDefinition(context.db, input.workspace, input.id);
       try {
-        await context.db.core.transaction(tx =>
-          tx.variants.deleteDefinition(input.workspace, input.id)
-        );
+        await context.db.core.transaction(async tx => {
+          await tx.variants.deleteDefinition(input.workspace, input.id);
+          await recordAudit(tx, auditContext(context, input.workspace), [
+            {
+              kind: 'variant_definition',
+              targetId: current.id,
+              label: current.code,
+              action: 'delete',
+              old: snapshot(current)
+            }
+          ]);
+        });
       } catch (error) {
         if (error instanceof DatabaseError && error.code === 'foreign') {
           throw new ORPCError('CONFLICT', { message: 'Entities still use the definition' });

@@ -531,9 +531,25 @@ fast.
   new change set.
 - A release (#34) is a selection plus a sequence. Reading it takes the latest change per value up
   to that sequence, which will likely need materialising for large releases.
-- Creating, moving and deleting entities and relations are recorded in change sets too.
+- Creating, moving and deleting entities, and every definition change, are recorded in change sets
+  too (#20). Relations are not recorded yet.
 - Schema changes are versioned too (#20), with guarded migrations for risky ones (changing a type,
-  making an attribute localisable). Schema snapshots tie into releases.
+  changing the locale or channel settings of an attribute that has values). Schema snapshots tie
+  into releases.
+
+```text
+audit_event   change_set, ordinal, workspace_id, target_kind, target_id, target_label, action,
+              schema_version, entity_id, old_value, new_value
+```
+
+`audit_event` is what the audit log reads. It has no foreign keys, so the log outlives what it
+describes, and it keeps the label the target had at the time. Value changes write an event next to
+their `value_change` row, which stays the source for translation staleness. `schema_version` counts
+the events of one definition from 1; old and new value hold the whole definition, so any version can
+be read back. An attribute migration (`attributeMigration.ts`) works like the variant migration: a
+preview that writes nothing, then an apply in one transaction that needs the caller to accept the
+values that cannot be kept, and that is logged as a `migrate` event.
+
 - Drafts and approvals (#30) are a later layer of proposed changes over these tables, as Arch
   Register's change cases are. The `proposed` candidate state covers the simple case.
 

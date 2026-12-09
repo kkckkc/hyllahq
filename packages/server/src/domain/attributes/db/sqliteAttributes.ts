@@ -80,6 +80,20 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
     );
   }
 
+  async setAttributeType(
+    workspaceId: string,
+    id: string,
+    type: string,
+    config: Record<string, unknown>,
+    updatedAt: Date
+  ) {
+    const result = this.run(
+      'UPDATE attribute SET type = ?, config = ?, updated_at = ? WHERE workspace_id = ? AND id = ?',
+      [type, JSON.stringify(config), updatedAt.toISOString(), workspaceId, id]
+    );
+    return result.changes === 1;
+  }
+
   async updateAttribute(update: AttributeDbUpdate) {
     const result = this.run(
       `UPDATE attribute SET label = ?, description = ?, config = ?, sort_order = ?,

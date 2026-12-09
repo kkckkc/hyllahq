@@ -46,6 +46,11 @@
       Administrators can define variant levels (model, colour, size, ...) for a family, the axes that distinguish
       siblings, the attributes owned by each level, and migrate an existing tree to changed levels.
 
+    - @id:hh.model.guarded-migrations
+      Changing the locale or channel settings of an attribute that has values, or its type, is previewed first: the
+      report shows which stored values are converted and which cannot be kept, and nothing changes unless the
+      administrator confirms. Changing the type is available through the API only. @status:partial
+
     - @id:hh.model.relation-types
       Administrators can define relation types between entity types.
 
@@ -94,6 +99,11 @@
 
     - @id:hh.catalog.change-history
       Changes to records are kept, including after a record is deleted.
+
+    - @id:hh.catalog.audit-log
+      Workspace administrators can search and filter a log of who changed what and when, with the old and new value,
+      covering attribute, group, entity type, family and variant definition changes (each as a numbered version of its
+      definition), record create, update, move and delete, and value changes.
 
   - @id:hh.catalogs
     Catalogs group channels and category trees within a workspace.

@@ -40,6 +40,21 @@ export class PostgresAttributesDatabase extends PostgresDatabaseBase implements 
     `.catch(normalizePostgresError);
   }
 
+  async setAttributeType(
+    workspaceId: string,
+    id: string,
+    type: string,
+    config: Record<string, unknown>,
+    updatedAt: Date
+  ) {
+    const result = await this.sql`
+      UPDATE attribute SET type = ${type}, config = ${this.sql.json(config as postgres.JSONValue)},
+        updated_at = ${updatedAt}
+      WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
   async updateAttribute(update: AttributeDbUpdate) {
     const result = await this.sql`
       UPDATE attribute SET label = ${update.label}, description = ${update.description},

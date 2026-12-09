@@ -3,6 +3,7 @@ import type { CatalogsDatabase } from '../domain/catalogs/db/catalogsDatabase';
 import type { CategoriesDatabase } from '../domain/categories/db/categoriesDatabase';
 import type { RequirementsDatabase } from '../domain/requirements/db/requirementsDatabase';
 import type { RelationsDatabase } from '../domain/relations/db/relationsDatabase';
+import type { AuditDatabase } from '../domain/audit/db/auditDatabase';
 import type { AuthDatabase } from '../domain/auth/db/authDatabase';
 import type { EntitiesDatabase } from '../domain/entities/db/entitiesDatabase';
 import type { ExternalIdentifiersDatabase } from '../domain/externalIdentifiers/db/externalIdentifiersDatabase';
@@ -38,4 +39,5 @@ export type DatabaseAdapter = {
   categories: CategoriesDatabase;
   relations: RelationsDatabase;
   requirements: RequirementsDatabase;
+  audit: AuditDatabase;
 };
