@@ -3,7 +3,8 @@ import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
-import { requireDataEdit } from '../../utils/access';
+import { enforceAccess } from '../../utils/access';
+import { visibleTo } from '../workspace/recordAccess';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
@@ -11,7 +12,7 @@ import type { ExternalIdentifierDb } from './db/externalIdentifiersDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
-const base = implement(externalIdentifiersContract).$context<Context>();
+const base = implement(externalIdentifiersContract).$context<Context>().use(enforceAccess);
 
 const toApi = ({ system, id, created_at }: ExternalIdentifierDb) => ({
   system,
@@ -34,7 +35,7 @@ const router = base.router({
       return list.map(toApi);
     }),
 
-    add: identifiers.add.use(requireDataEdit).handler(async ({ input, context }) => {
+    add: identifiers.add.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
       const identifier: ExternalIdentifierDb = {
         workspace_id: input.workspace,
@@ -56,7 +57,7 @@ const router = base.router({
       return toApi(identifier);
     }),
 
-    remove: identifiers.remove.use(requireDataEdit).handler(async ({ input, context }) => {
+    remove: identifiers.remove.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
       const removed = await context.db.externalIdentifiers.remove(
         input.workspace,
@@ -78,9 +79,15 @@ const router = base.router({
         ),
         'Identifier not found'
       );
-      return toEntity(
-        found(await context.db.entities.getEntity(input.workspace, entityId), 'Entity not found')
+      const entity = found(
+        await context.db.entities.getEntity(input.workspace, entityId),
+        'Entity not found'
       );
+      // What cannot be seen is not found
+      const visible = await visibleTo(context.db, context.event.context.access!, [entity]);
+      if (visible.length === 0)
+        throw new ORPCError('NOT_FOUND', { message: 'Identifier not found' });
+      return toEntity(entity);
     })
   }
 });

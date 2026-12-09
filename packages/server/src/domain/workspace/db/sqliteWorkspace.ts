@@ -1,5 +1,14 @@
+import { randomUUID } from 'node:crypto';
+import { DatabaseError } from '../../../db/databaseError';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
-import type { MemberRoleDb, WorkspaceDatabase, WorkspaceDb } from './workspaceDatabase';
+import type {
+  GrantDb,
+  GrantInput,
+  RoleChanges,
+  RoleDb,
+  WorkspaceDatabase,
+  WorkspaceDb
+} from './workspaceDatabase';
 
 const mapWorkspace = (row: Record<string, unknown>): WorkspaceDb => ({
   id: row['id'] as string,
@@ -7,12 +16,45 @@ const mapWorkspace = (row: Record<string, unknown>): WorkspaceDb => ({
   created_at: new Date(row['created_at'] as string)
 });
 
-const mapRole = (row: Record<string, unknown>): MemberRoleDb => ({
+const sorted = (json: unknown) => (JSON.parse(json as string) as string[]).sort();
+
+const mapGrant = (row: Record<string, unknown>): GrantDb => ({
+  id: row['id'] as string,
   workspace_id: row['workspace_id'] as string,
   user_id: row['user_id'] as string,
-  role: row['role'] as string,
+  role_id: row['role_id'] as string,
+  capabilities: sorted(row['capabilities']),
+  catalogs: sorted(row['catalogs']),
   created_at: new Date(row['created_at'] as string)
 });
+
+const mapRole = (row: Record<string, unknown>): RoleDb => ({
+  id: row['id'] as string,
+  workspace_id: row['workspace_id'] as string | null,
+  label: row['label'] as string,
+  description: row['description'] as string,
+  is_system: row['is_system'] === 1,
+  capabilities: sorted(row['capabilities']),
+  member_count: row['member_count'] as number,
+  created_at: new Date(row['created_at'] as string)
+});
+
+const ROLES = `
+  SELECT r.id, r.workspace_id, r.label, r.description, r.is_system, r.created_at,
+    (SELECT json_group_array(rc.capability) FROM role_capability rc
+      WHERE rc.role_id = r.id) AS capabilities,
+    (SELECT COUNT(*) FROM member_grant g
+      WHERE g.role_id = r.id AND g.workspace_id = ?) AS member_count
+  FROM role r
+  WHERE (r.workspace_id IS NULL OR r.workspace_id = ?)`;
+
+const GRANTS = `
+  SELECT g.id, g.workspace_id, g.user_id, g.role_id, g.created_at,
+    (SELECT json_group_array(rc.capability) FROM role_capability rc
+      WHERE rc.role_id = g.role_id) AS capabilities,
+    (SELECT json_group_array(c.catalog_code) FROM member_grant_catalog c
+      WHERE c.grant_id = g.id) AS catalogs
+  FROM member_grant g`;
 
 export class SqliteWorkspaceDatabase extends SqliteDatabaseBase implements WorkspaceDatabase {
   async listWorkspaces() {
@@ -23,34 +65,118 @@ export class SqliteWorkspaceDatabase extends SqliteDatabaseBase implements Works
     return this.get('SELECT * FROM workspace WHERE id = ?', [id], mapWorkspace);
   }
 
-  async listMemberRoles(workspaceId: string) {
+  async listRoles(workspaceId: string) {
     return this.all(
-      'SELECT * FROM workspace_member_role WHERE workspace_id = ? ORDER BY created_at, user_id, role',
-      [workspaceId],
+      `${ROLES} ORDER BY r.is_system DESC, lower(r.label)`,
+      [workspaceId, workspaceId],
       mapRole
     );
   }
 
-  async listUserRoles(userId: string) {
-    return this.all(
-      'SELECT * FROM workspace_member_role WHERE user_id = ? ORDER BY workspace_id, role',
-      [userId],
-      mapRole
-    );
+  async getRole(workspaceId: string, id: string) {
+    return this.get(`${ROLES} AND r.id = ?`, [workspaceId, workspaceId, id], mapRole);
   }
 
-  async setMemberRoles(workspaceId: string, userId: string, roles: string[], at: Date) {
+  async createRole(role: RoleDb) {
     this.run(
-      `DELETE FROM workspace_member_role
-       WHERE workspace_id = ? AND user_id = ? AND role NOT IN (SELECT value FROM json_each(?))`,
-      [workspaceId, userId, JSON.stringify(roles)]
+      `INSERT INTO role (id, workspace_id, label, description, is_system, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        role.id,
+        role.workspace_id,
+        role.label,
+        role.description,
+        role.is_system ? 1 : 0,
+        role.created_at.toISOString()
+      ]
     );
-    for (const role of roles) {
-      this.run(
-        `INSERT INTO workspace_member_role (workspace_id, user_id, role, created_at)
-         VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-        [workspaceId, userId, role, at.toISOString()]
-      );
+    this.setRoleCapabilities(role.id, role.capabilities);
+  }
+
+  async updateRole(workspaceId: string, id: string, changes: RoleChanges) {
+    const result = this.run(
+      `UPDATE role SET label = ?, description = ?
+       WHERE id = ? AND workspace_id = ? AND is_system = 0`,
+      [changes.label, changes.description, id, workspaceId]
+    );
+    if (result.changes !== 1) return false;
+    this.setRoleCapabilities(id, changes.capabilities);
+    return true;
+  }
+
+  async deleteRole(workspaceId: string, id: string) {
+    const result = this.run(
+      'DELETE FROM role WHERE id = ? AND workspace_id = ? AND is_system = 0',
+      [id, workspaceId]
+    );
+    return result.changes === 1;
+  }
+
+  private setRoleCapabilities(roleId: string, capabilities: string[]) {
+    this.run('DELETE FROM role_capability WHERE role_id = ?', [roleId]);
+    for (const capability of new Set(capabilities)) {
+      this.run('INSERT INTO role_capability (role_id, capability) VALUES (?, ?)', [
+        roleId,
+        capability
+      ]);
     }
+  }
+
+  async listMemberGrants(workspaceId: string) {
+    return this.all(
+      `${GRANTS} WHERE g.workspace_id = ? ORDER BY g.created_at, g.user_id, g.role_id`,
+      [workspaceId],
+      mapGrant
+    );
+  }
+
+  async listUserGrants(userId: string, workspaceId?: string) {
+    return this.all(
+      `${GRANTS} WHERE g.user_id = ? AND (? IS NULL OR g.workspace_id = ?)
+       ORDER BY g.workspace_id, g.role_id`,
+      [userId, workspaceId ?? null, workspaceId ?? null],
+      mapGrant
+    );
+  }
+
+  async setMemberGrants(workspaceId: string, userId: string, grants: GrantInput[], at: Date) {
+    this.run(
+      `DELETE FROM member_grant
+       WHERE workspace_id = ? AND user_id = ? AND role_id NOT IN (SELECT value FROM json_each(?))`,
+      [workspaceId, userId, JSON.stringify(grants.map(grant => grant.role_id))]
+    );
+    for (const grant of grants) {
+      let id = this.get<{ id: string }>(
+        'SELECT id FROM member_grant WHERE workspace_id = ? AND user_id = ? AND role_id = ?',
+        [workspaceId, userId, grant.role_id]
+      )?.id;
+      if (id === undefined) {
+        id = randomUUID();
+        const inserted = this.run(
+          `INSERT INTO member_grant (id, workspace_id, user_id, role_id, created_at)
+           SELECT ?, ?, ?, r.id, ? FROM role r
+           WHERE r.id = ? AND (r.workspace_id IS NULL OR r.workspace_id = ?)`,
+          [id, workspaceId, userId, at.toISOString(), grant.role_id, workspaceId]
+        );
+        if (inserted.changes !== 1) throw new DatabaseError('foreign', 'Unknown role');
+      }
+      this.run('DELETE FROM member_grant_catalog WHERE grant_id = ?', [id]);
+      for (const code of new Set(grant.catalogs)) {
+        this.run(
+          `INSERT INTO member_grant_catalog (grant_id, workspace_id, catalog_code)
+           VALUES (?, ?, ?)`,
+          [id, workspaceId, code]
+        );
+      }
+    }
+  }
+
+  async setMemberRoles(workspaceId: string, userId: string, roleIds: string[], at: Date) {
+    await this.setMemberGrants(
+      workspaceId,
+      userId,
+      roleIds.map(role_id => ({ role_id, catalogs: [] })),
+      at
+    );
   }
 }

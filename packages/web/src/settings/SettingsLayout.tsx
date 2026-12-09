@@ -19,6 +19,11 @@ export const SettingsLayout = () => {
           Members
         </Link>
       )}
+      {canManageMembers && (
+        <Link to="/settings/roles" className={secondaryLinkClass}>
+          Roles
+        </Link>
+      )}
       {user?.can_manage_users && (
         <Link to="/settings/users" className={secondaryLinkClass}>
           Users

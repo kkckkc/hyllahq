@@ -141,19 +141,23 @@ export const RelationsPanel = ({
             {group.relations.map(item => (
               <div key={item.relation.id} className={styles.relation}>
                 <span className={styles.swatch} aria-hidden="true">
-                  {item.other_title.slice(0, 1).toUpperCase()}
+                  {item.restricted ? '·' : item.other_title.slice(0, 1).toUpperCase()}
                 </span>
                 <span className={styles.relationBody}>
-                  <Link
-                    to="/catalog/$entityTypeId/$entityId"
-                    params={{ entityTypeId: item.other.entity_type_id, entityId: item.other.id }}
-                    search={{}}
-                    className={styles.relationTitle}
-                  >
-                    {item.other_title}
-                  </Link>
+                  {item.other === null ? (
+                    <span className={styles.relationTitle}>Restricted record</span>
+                  ) : (
+                    <Link
+                      to="/catalog/$entityTypeId/$entityId"
+                      params={{ entityTypeId: item.other.entity_type_id, entityId: item.other.id }}
+                      search={{}}
+                      className={styles.relationTitle}
+                    >
+                      {item.other_title}
+                    </Link>
+                  )}
                   <span className={styles.meta}>
-                    <span>{typeLabel(item.other.entity_type_id)}</span>
+                    {item.other !== null && <span>{typeLabel(item.other.entity_type_id)}</span>}
                     {Object.entries(item.relation.data).map(([key, value]) => (
                       <span key={key} className={styles.tag}>
                         {key}: {String(value)}
@@ -161,7 +165,7 @@ export const RelationsPanel = ({
                     ))}
                   </span>
                 </span>
-                {canEdit && (
+                {canEdit && !item.restricted && (
                   <button
                     type="button"
                     className={`${styles.iconButton} ${styles.relationRemove}`}

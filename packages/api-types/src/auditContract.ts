@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
 
 export const auditKindSchema = z.enum([
@@ -8,7 +9,9 @@ export const auditKindSchema = z.enum([
   'family',
   'variant_definition',
   'entity',
-  'value'
+  'value',
+  'member',
+  'role'
 ]);
 
 export const auditActionSchema = z.enum(['create', 'update', 'delete', 'move', 'migrate']);
@@ -37,6 +40,7 @@ const workspaceParam = z.object({ workspace: z.string() });
 export const auditContract = {
   audit: {
     list: oc
+      .meta(access({ capability: 'audit.view' }))
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/audit',

@@ -1,39 +1,57 @@
+import { capabilitiesOf } from './access';
+import { scopeProblem } from '@hyllahq/api-types/permissions';
 import type { WorkspaceMember } from '@hyllahq/api-types/membersContract';
 import { membersContract } from '@hyllahq/api-types/membersContract';
-import { WORKSPACE_ROLE_IDS } from '@hyllahq/api-types/permissions';
-import { implement } from '@orpc/server';
+import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
-import { requireCapability } from '../../utils/access';
+import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
+import { recordAudit } from '../audit/auditService';
 import { found } from '../../utils/orpcHelpers';
 import type { UserDbResult } from '../auth/db/authDatabase';
-import type { MemberRoleDb } from './db/workspaceDatabase';
+import type { GrantDb, RoleDb } from './db/workspaceDatabase';
+import { keepAManager, orderRoleIds } from './roles';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
-const base = implement(membersContract).$context<Context>();
-const requireManage = requireCapability('members.manage');
+const base = implement(membersContract).$context<Context>().use(enforceAccess);
 
 const CANDIDATE_LIMIT = 20;
 
-const toMember = (user: UserDbResult, assignments: MemberRoleDb[]): WorkspaceMember => ({
+const toMember = (
+  user: UserDbResult,
+  assignments: GrantDb[],
+  roles: RoleDb[]
+): WorkspaceMember => ({
   user_id: user.id,
   username: user.username,
   display_name: user.display_name,
   email: user.email,
   is_active: user.is_active,
   // In the order roles are defined, not assigned
-  roles: WORKSPACE_ROLE_IDS.filter(role => assignments.some(a => a.role === role)),
+  roles: orderRoleIds(
+    assignments.filter(a => a.catalogs.length === 0).map(a => a.role_id),
+    roles
+  ),
+  catalog_roles: orderRoleIds(
+    assignments.filter(a => a.catalogs.length > 0).map(a => a.role_id),
+    roles
+  ).map(role => ({
+    role,
+    catalogs: assignments.find(a => a.role_id === role && a.catalogs.length > 0)!.catalogs
+  })),
   created_at: assignments[0]!.created_at.toISOString()
 });
 
 const loadMembers = async (db: DatabaseAdapter, workspace: string) => {
-  const byUser = Map.groupBy(await db.workspaces.listMemberRoles(workspace), a => a.user_id);
+  const byUser = Map.groupBy(await db.workspaces.listMemberGrants(workspace), a => a.user_id);
   const users = await db.auth.listUsers();
+  const roles = await db.workspaces.listRoles(workspace);
   return users.flatMap(user => {
     const assignments = byUser.get(user.id);
-    return assignments ? [toMember(user, assignments)] : [];
+    return assignments ? [toMember(user, assignments, roles)] : [];
   });
 };
 
@@ -42,16 +60,47 @@ const matches = (user: UserDbResult, query: string) =>
     value.toLowerCase().includes(query)
   );
 
+/** What a member holds, as it is logged: the role and what it is limited to, by role. */
+const heldBy = async (db: DatabaseAdapter, workspace: string, userId: string) =>
+  (await db.workspaces.listUserGrants(userId, workspace)).map(grant => ({
+    role: grant.role_id,
+    catalogs: grant.catalogs
+  }));
+
+type Held = Awaited<ReturnType<typeof heldBy>>;
+
+/** Logs the change of a member's access, given what they held before; nothing if it is the same. */
+const auditMember = async (
+  tx: DatabaseAdapter,
+  actor: string,
+  workspace: string,
+  user: UserDbResult,
+  before: Held
+) => {
+  const after = await heldBy(tx, workspace, user.id);
+  if (JSON.stringify(before) === JSON.stringify(after)) return;
+  await recordAudit(tx, { workspaceId: workspace, actor }, [
+    {
+      kind: 'member',
+      targetId: user.id,
+      label: user.display_name,
+      action: before.length === 0 ? 'create' : after.length === 0 ? 'delete' : 'update',
+      old: before.length === 0 ? undefined : { grants: before },
+      new: after.length === 0 ? undefined : { grants: after }
+    }
+  ]);
+};
+
 const router = base.router({
   members: {
-    list: base.members.list
-      .use(requireManage)
-      .handler(({ input, context }) => loadMembers(context.db, input.workspace)),
+    list: base.members.list.handler(({ input, context }) =>
+      loadMembers(context.db, input.workspace)
+    ),
 
-    candidates: base.members.candidates.use(requireManage).handler(async ({ input, context }) => {
+    candidates: base.members.candidates.handler(async ({ input, context }) => {
       const query = input.query.trim().toLowerCase();
       const memberIds = new Set(
-        (await context.db.workspaces.listMemberRoles(input.workspace)).map(a => a.user_id)
+        (await context.db.workspaces.listMemberGrants(input.workspace)).map(a => a.user_id)
       );
       return (await context.db.auth.listUsers())
         .filter(user => user.is_active && !memberIds.has(user.id) && matches(user, query))
@@ -60,23 +109,64 @@ const router = base.router({
         .map(({ id, username, display_name, email }) => ({ id, username, display_name, email }));
     }),
 
-    set: base.members.set.use(requireManage).handler(async ({ input, context }) => {
+    set: base.members.set.handler(async ({ input, context }) => {
       const { db } = context;
       const user = found(await db.auth.getUser(input.user_id), 'User not found');
-      await db.core.transaction(tx =>
-        tx.workspaces.setMemberRoles(input.workspace, user.id, input.roles, new Date())
-      );
-      const assignments = (await db.workspaces.listMemberRoles(input.workspace)).filter(
+      const limited = input.catalog_roles;
+      const ids = [...input.roles, ...limited.map(grant => grant.role)];
+      if (ids.length === 0)
+        throw new ORPCError('BAD_REQUEST', { message: 'Give at least one role' });
+      if (new Set(ids).size !== ids.length) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'A role is held either for the whole workspace or limited to catalogs, not both'
+        });
+      }
+      for (const grant of limited) {
+        const role = await db.workspaces.getRole(input.workspace, grant.role);
+        if (role === null) throw new ORPCError('BAD_REQUEST', { message: 'Unknown role' });
+        const problem = scopeProblem(capabilitiesOf(role.capabilities));
+        if (problem !== null) throw new ORPCError('BAD_REQUEST', { message: problem });
+      }
+      try {
+        await db.core.transaction(async tx => {
+          const before = await heldBy(tx, input.workspace, user.id);
+          await keepAManager(tx, input.workspace, () =>
+            tx.workspaces.setMemberGrants(
+              input.workspace,
+              user.id,
+              [
+                ...input.roles.map(role => ({ role_id: role, catalogs: [] })),
+                ...limited.map(grant => ({ role_id: grant.role, catalogs: grant.catalogs }))
+              ],
+              new Date()
+            )
+          );
+          await auditMember(tx, context.event.context.user.id, input.workspace, user, before);
+        });
+      } catch (error) {
+        // The user and the workspace are known, so what the database rejects is a role
+        if (error instanceof DatabaseError && error.code === 'foreign') {
+          throw new ORPCError('BAD_REQUEST', { message: 'Unknown role or catalog' });
+        }
+        throw error;
+      }
+      const assignments = (await db.workspaces.listMemberGrants(input.workspace)).filter(
         a => a.user_id === user.id
       );
-      return toMember(user, assignments);
+      return toMember(user, assignments, await db.workspaces.listRoles(input.workspace));
     }),
 
-    remove: base.members.remove.use(requireManage).handler(async ({ input, context }) => {
+    remove: base.members.remove.handler(async ({ input, context }) => {
       const { db } = context;
-      await db.core.transaction(tx =>
-        tx.workspaces.setMemberRoles(input.workspace, input.user_id, [], new Date())
-      );
+      await db.core.transaction(async tx => {
+        const before = await heldBy(tx, input.workspace, input.user_id);
+        await keepAManager(tx, input.workspace, () =>
+          tx.workspaces.setMemberRoles(input.workspace, input.user_id, [], new Date())
+        );
+        const user = await tx.auth.getUser(input.user_id);
+        if (user)
+          await auditMember(tx, context.event.context.user.id, input.workspace, user, before);
+      });
       return { ok: true };
     })
   }

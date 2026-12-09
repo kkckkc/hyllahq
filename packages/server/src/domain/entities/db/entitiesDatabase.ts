@@ -46,6 +46,8 @@ export type EntityFilter = {
   parent_id?: string;
   /** Only entities in this catalog. */
   catalog?: string;
+  /** Only entities, and variants below them, whose root is in one of these catalogs. */
+  in_catalogs?: readonly string[];
 };
 
 export type EntitySearchFilter = {
@@ -56,6 +58,8 @@ export type EntitySearchFilter = {
   family_id?: string;
   /** Only entities in this catalog. */
   catalog?: string;
+  /** Only entities that are in one of these catalogs. */
+  in_catalogs?: readonly string[];
   /** Only entities, or variants below them, with a translation into this locale that is outdated. */
   outdated_locale?: string;
   limit: number;

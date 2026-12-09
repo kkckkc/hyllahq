@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
 
 /** Written in place of a locale or channel for a value that is not scoped by it. Never null. */
@@ -61,6 +62,7 @@ const candidateSchema = z.object({
 export const valuesContract = {
   values: {
     list: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/values',
@@ -81,6 +83,7 @@ export const valuesContract = {
       )
       .output(z.array(resolvedValueSchema)),
     candidates: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/value-candidates',
@@ -89,6 +92,7 @@ export const valuesContract = {
       .input(z.object({ workspace: z.string(), id: z.string() }))
       .output(z.array(candidateSchema)),
     get: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}'
@@ -96,6 +100,7 @@ export const valuesContract = {
       .input(address)
       .output(resolvedValueSchema),
     set: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
       .route({
         method: 'PUT',
         path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}'
@@ -110,6 +115,7 @@ export const valuesContract = {
       )
       .output(resolvedValueSchema.nullable()),
     markCurrent: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}/mark-current',
@@ -118,6 +124,7 @@ export const valuesContract = {
       .input(address)
       .output(z.object({ ok: z.boolean() })),
     remove: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
       .route({
         method: 'DELETE',
         path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}'

@@ -2,17 +2,18 @@ import { type Catalog, catalogsContract } from '@hyllahq/api-types/catalogsContr
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
-import { requireDataEdit, requireSchemaEdit } from '../../utils/access';
+import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
-import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { recordEntityEvent } from '../entities/entityAudit';
 import { toEntity } from '../entities/entitiesOrpc';
+import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
+import { rootOf, visibleTo } from '../workspace/recordAccess';
 import type { CatalogDb } from './db/catalogsDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
-const base = implement(catalogsContract).$context<Context>();
+const base = implement(catalogsContract).$context<Context>().use(enforceAccess);
 
 const toCatalog = ({ workspace_id, created_at: _created, ...catalog }: CatalogDb): Catalog => ({
   ...catalog,
@@ -28,16 +29,12 @@ const requireEntity = async (db: DatabaseAdapter, workspace: string, id: string)
 const requireCatalog = async (db: DatabaseAdapter, workspace: string, code: string) =>
   found(await db.catalogs.getCatalog(workspace, code), 'Catalog not found');
 
-/** A variant is in the catalogs of the root of its tree. */
-const rootOf = async (db: DatabaseAdapter, entity: EntityDb): Promise<EntityDb> => {
-  let current = entity;
-  while (current.parent_id !== null) {
-    current = found(
-      await db.entities.getEntity(entity.workspace_id, current.parent_id),
-      'Entity not found'
-    );
+/** A user whose access is limited to some catalogs can only add records to, or take them from, those. */
+const requireCatalogReach = (access: Access, catalog: string) => {
+  const reach = scopeOf(access, 'data.edit');
+  if (reach !== 'all' && !reach.includes(catalog)) {
+    throw new ORPCError('FORBIDDEN', { message: 'You do not have access to that catalog' });
   }
-  return current;
 };
 
 const codesOf = async (db: DatabaseAdapter, workspace: string, entityId: string) =>
@@ -50,7 +47,7 @@ const router = base.router({
       return (await context.db.catalogs.listCatalogs(input.workspace)).map(toCatalog);
     }),
 
-    create: catalogs.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    create: catalogs.create.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const catalog: CatalogDb = {
         workspace_id: input.workspace,
@@ -62,7 +59,7 @@ const router = base.router({
       return toCatalog(catalog);
     }),
 
-    update: catalogs.update.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    update: catalogs.update.handler(async ({ input, context }) => {
       const existing = found(
         await context.db.catalogs.getCatalog(input.workspace, input.catalog),
         'Catalog not found'
@@ -72,14 +69,14 @@ const router = base.router({
       return toCatalog(updated);
     }),
 
-    delete: catalogs.delete.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    delete: catalogs.delete.handler(async ({ input, context }) => {
       found(
         await context.db.catalogs.getCatalog(input.workspace, input.catalog),
         'Catalog not found'
       );
       if (await context.db.catalogs.isCatalogInUse(input.workspace, input.catalog)) {
         throw new ORPCError('CONFLICT', {
-          message: 'A channel, category tree or record still belongs to the catalog'
+          message: 'A channel, category tree, record or member still belongs to the catalog'
         });
       }
       await context.db.catalogs.deleteCatalog(input.workspace, input.catalog);
@@ -92,7 +89,9 @@ const router = base.router({
       const loaded = await Promise.all(
         ids.map(id => context.db.entities.getEntity(input.workspace, id))
       );
-      return loaded.flatMap(entity => (entity ? [toEntity(entity)] : []));
+      const present = loaded.flatMap(entity => (entity ? [entity] : []));
+      const { access } = context.event.context;
+      return (await visibleTo(context.db, access!, present)).map(toEntity);
     })
   },
 
@@ -103,7 +102,7 @@ const router = base.router({
       return (await context.db.catalogs.listForEntity(input.workspace, root.id)).map(toCatalog);
     }),
 
-    add: assortment.add.use(requireDataEdit).handler(async ({ input, context }) => {
+    add: assortment.add.handler(async ({ input, context }) => {
       const entity = await requireEntity(context.db, input.workspace, input.id);
       if (entity.parent_id !== null) {
         throw new ORPCError('BAD_REQUEST', {
@@ -111,6 +110,7 @@ const router = base.router({
         });
       }
       const catalog = await requireCatalog(context.db, input.workspace, input.catalog_code);
+      requireCatalogReach(context.event.context.access!, catalog.code);
       await context.db.core.transaction(async tx => {
         const before = await codesOf(tx, input.workspace, entity.id);
         if (before.includes(catalog.code)) return;
@@ -127,8 +127,9 @@ const router = base.router({
       return toCatalog(catalog);
     }),
 
-    remove: assortment.remove.use(requireDataEdit).handler(async ({ input, context }) => {
+    remove: assortment.remove.handler(async ({ input, context }) => {
       const entity = await requireEntity(context.db, input.workspace, input.id);
+      requireCatalogReach(context.event.context.access!, input.catalog);
       await context.db.core.transaction(async tx => {
         const before = await codesOf(tx, input.workspace, entity.id);
         const removed = await tx.catalogs.removeFromCatalog(

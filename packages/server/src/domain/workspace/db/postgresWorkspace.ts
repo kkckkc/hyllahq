@@ -1,5 +1,37 @@
+import { randomUUID } from 'node:crypto';
+import { DatabaseError } from '../../../db/databaseError';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
-import type { MemberRoleDb, WorkspaceDatabase, WorkspaceDb } from './workspaceDatabase';
+import type {
+  GrantDb,
+  GrantInput,
+  RoleChanges,
+  RoleDb,
+  WorkspaceDatabase,
+  WorkspaceDb
+} from './workspaceDatabase';
+
+type GrantRow = Omit<GrantDb, 'capabilities' | 'catalogs'> & {
+  capabilities: string[];
+  catalogs: string[];
+};
+
+type RoleRow = Omit<RoleDb, 'member_count' | 'capabilities'> & {
+  capabilities: string[];
+  member_count: string | number;
+};
+
+const mapRole = (row: RoleRow): RoleDb => ({
+  ...row,
+  capabilities: [...row.capabilities].sort(),
+  // COUNT comes back as a bigint string
+  member_count: Number(row.member_count)
+});
+
+const mapGrant = (row: GrantRow): GrantDb => ({
+  ...row,
+  capabilities: [...row.capabilities].sort(),
+  catalogs: [...row.catalogs].sort()
+});
 
 export class PostgresWorkspaceDatabase extends PostgresDatabaseBase implements WorkspaceDatabase {
   async listWorkspaces() {
@@ -15,34 +47,131 @@ export class PostgresWorkspaceDatabase extends PostgresDatabaseBase implements W
     return rows[0] ?? null;
   }
 
-  async listMemberRoles(workspaceId: string) {
-    const rows = await this.sql<MemberRoleDb[]>`
-      SELECT * FROM workspace_member_role WHERE workspace_id = ${workspaceId}
-      ORDER BY created_at, user_id, role
+  async listRoles(workspaceId: string) {
+    const rows = await this.sql<RoleRow[]>`
+      SELECT r.id, r.workspace_id, r.label, r.description, r.is_system, r.created_at,
+        ARRAY(SELECT rc.capability FROM role_capability rc WHERE rc.role_id = r.id) AS capabilities,
+        (SELECT COUNT(*) FROM member_grant g
+          WHERE g.role_id = r.id AND g.workspace_id = ${workspaceId}) AS member_count
+      FROM role r
+      WHERE r.workspace_id IS NULL OR r.workspace_id = ${workspaceId}
+      ORDER BY r.is_system DESC, lower(r.label)
     `.catch(normalizePostgresError);
-    return [...rows];
+    return rows.map(mapRole);
   }
 
-  async listUserRoles(userId: string) {
-    const rows = await this.sql<MemberRoleDb[]>`
-      SELECT * FROM workspace_member_role WHERE user_id = ${userId}
-      ORDER BY workspace_id, role
+  async getRole(workspaceId: string, id: string) {
+    const rows = await this.sql<RoleRow[]>`
+      SELECT r.id, r.workspace_id, r.label, r.description, r.is_system, r.created_at,
+        ARRAY(SELECT rc.capability FROM role_capability rc WHERE rc.role_id = r.id) AS capabilities,
+        (SELECT COUNT(*) FROM member_grant g
+          WHERE g.role_id = r.id AND g.workspace_id = ${workspaceId}) AS member_count
+      FROM role r
+      WHERE (r.workspace_id IS NULL OR r.workspace_id = ${workspaceId}) AND r.id = ${id}
     `.catch(normalizePostgresError);
-    return [...rows];
+    return rows[0] ? mapRole(rows[0]) : null;
   }
 
-  async setMemberRoles(workspaceId: string, userId: string, roles: string[], at: Date) {
+  async createRole(role: RoleDb) {
     await this.sql`
-      DELETE FROM workspace_member_role
-      WHERE workspace_id = ${workspaceId} AND user_id = ${userId}
-        AND NOT (role = ANY(${roles}::text[]))
+      INSERT INTO role (id, workspace_id, label, description, is_system, created_at)
+      VALUES (${role.id}, ${role.workspace_id}, ${role.label}, ${role.description},
+        ${role.is_system}, ${role.created_at})
     `.catch(normalizePostgresError);
-    for (const role of roles) {
+    await this.setRoleCapabilities(role.id, role.capabilities);
+  }
+
+  async updateRole(workspaceId: string, id: string, changes: RoleChanges) {
+    const result = await this.sql`
+      UPDATE role SET label = ${changes.label}, description = ${changes.description}
+      WHERE id = ${id} AND workspace_id = ${workspaceId} AND NOT is_system
+    `.catch(normalizePostgresError);
+    if (result.count !== 1) return false;
+    await this.setRoleCapabilities(id, changes.capabilities);
+    return true;
+  }
+
+  async deleteRole(workspaceId: string, id: string) {
+    const result = await this.sql`
+      DELETE FROM role WHERE id = ${id} AND workspace_id = ${workspaceId} AND NOT is_system
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
+  private async setRoleCapabilities(roleId: string, capabilities: string[]) {
+    await this.sql`DELETE FROM role_capability WHERE role_id = ${roleId}`.catch(
+      normalizePostgresError
+    );
+    for (const capability of new Set(capabilities)) {
       await this.sql`
-        INSERT INTO workspace_member_role (workspace_id, user_id, role, created_at)
-        VALUES (${workspaceId}, ${userId}, ${role}, ${at})
-        ON CONFLICT DO NOTHING
+        INSERT INTO role_capability (role_id, capability) VALUES (${roleId}, ${capability})
       `.catch(normalizePostgresError);
     }
+  }
+
+  async listMemberGrants(workspaceId: string) {
+    const rows = await this.sql<GrantRow[]>`
+      SELECT g.id, g.workspace_id, g.user_id, g.role_id, g.created_at,
+        ARRAY(SELECT rc.capability FROM role_capability rc WHERE rc.role_id = g.role_id) AS capabilities,
+        ARRAY(SELECT c.catalog_code FROM member_grant_catalog c WHERE c.grant_id = g.id) AS catalogs
+      FROM member_grant g WHERE g.workspace_id = ${workspaceId}
+      ORDER BY g.created_at, g.user_id, g.role_id
+    `.catch(normalizePostgresError);
+    return rows.map(mapGrant);
+  }
+
+  async listUserGrants(userId: string, workspaceId?: string) {
+    const rows = await this.sql<GrantRow[]>`
+      SELECT g.id, g.workspace_id, g.user_id, g.role_id, g.created_at,
+        ARRAY(SELECT rc.capability FROM role_capability rc WHERE rc.role_id = g.role_id) AS capabilities,
+        ARRAY(SELECT c.catalog_code FROM member_grant_catalog c WHERE c.grant_id = g.id) AS catalogs
+      FROM member_grant g
+      WHERE g.user_id = ${userId}
+        AND (${workspaceId ?? null}::text IS NULL OR g.workspace_id = ${workspaceId ?? null})
+      ORDER BY g.workspace_id, g.role_id
+    `.catch(normalizePostgresError);
+    return rows.map(mapGrant);
+  }
+
+  async setMemberGrants(workspaceId: string, userId: string, grants: GrantInput[], at: Date) {
+    await this.sql`
+      DELETE FROM member_grant
+      WHERE workspace_id = ${workspaceId} AND user_id = ${userId}
+        AND NOT (role_id = ANY(${grants.map(grant => grant.role_id)}::text[]))
+    `.catch(normalizePostgresError);
+    for (const grant of grants) {
+      const existing = await this.sql<{ id: string }[]>`
+        SELECT id FROM member_grant
+        WHERE workspace_id = ${workspaceId} AND user_id = ${userId} AND role_id = ${grant.role_id}
+      `.catch(normalizePostgresError);
+      let id = existing[0]?.id;
+      if (id === undefined) {
+        id = randomUUID();
+        const inserted = await this.sql`
+          INSERT INTO member_grant (id, workspace_id, user_id, role_id, created_at)
+          SELECT ${id}, ${workspaceId}, ${userId}, r.id, ${at} FROM role r
+          WHERE r.id = ${grant.role_id} AND (r.workspace_id IS NULL OR r.workspace_id = ${workspaceId})
+        `.catch(normalizePostgresError);
+        if (inserted.count !== 1) throw new DatabaseError('foreign', 'Unknown role');
+      }
+      await this.sql`DELETE FROM member_grant_catalog WHERE grant_id = ${id}`.catch(
+        normalizePostgresError
+      );
+      for (const code of new Set(grant.catalogs)) {
+        await this.sql`
+          INSERT INTO member_grant_catalog (grant_id, workspace_id, catalog_code)
+          VALUES (${id}, ${workspaceId}, ${code})
+        `.catch(normalizePostgresError);
+      }
+    }
+  }
+
+  async setMemberRoles(workspaceId: string, userId: string, roleIds: string[], at: Date) {
+    await this.setMemberGrants(
+      workspaceId,
+      userId,
+      roleIds.map(role_id => ({ role_id, catalogs: [] })),
+      at
+    );
   }
 }

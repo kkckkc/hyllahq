@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
 
 /** A language tag such as `en`, `sv-SE` or `zh-Hant-TW` */
@@ -29,10 +30,12 @@ const ok = z.object({ ok: z.boolean() });
 export const localesContract = {
   locales: {
     list: oc
+      .meta(access({ capability: 'workspace.view' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/locales' })
       .input(workspaceParam)
       .output(z.array(localeSchema)),
     create: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'POST', path: '/workspaces/{workspace}/locales', successStatus: 201 })
       .input(
         workspaceParam.extend({
@@ -43,6 +46,7 @@ export const localesContract = {
       )
       .output(localeSchema),
     update: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'PATCH',
         path: '/workspaces/{workspace}/locales/{locale}',
@@ -56,6 +60,7 @@ export const localesContract = {
       )
       .output(localeSchema),
     delete: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'DELETE',
         path: '/workspaces/{workspace}/locales/{locale}',

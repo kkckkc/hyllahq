@@ -13,7 +13,7 @@ for (const { driver, create, skip } of databases) {
     let userId: string;
 
     const roles = async () =>
-      (await db.workspaces.listMemberRoles('default')).map(row => row.role).sort();
+      (await db.workspaces.listMemberGrants('default')).map(grant => grant.role_id).sort();
 
     beforeEach(async () => {
       ({ db, dispose } = await create());
@@ -38,8 +38,8 @@ for (const { driver, create, skip } of databases) {
       await db.workspaces.setMemberRoles('default', userId, ['viewer'], at);
       await db.workspaces.setMemberRoles('default', userId, ['viewer', 'editor'], later);
 
-      const rows = await db.workspaces.listMemberRoles('default');
-      expect(rows.map(row => [row.role, row.created_at])).toEqual([
+      const grants = await db.workspaces.listMemberGrants('default');
+      expect(grants.map(grant => [grant.role_id, grant.created_at])).toEqual([
         ['viewer', at],
         ['editor', later]
       ]);
@@ -53,24 +53,181 @@ for (const { driver, create, skip } of databases) {
       await db.workspaces.setMemberRoles('default', userId, [], at);
 
       expect(await roles()).toEqual([]);
-      expect(await db.workspaces.listUserRoles(userId)).toEqual([]);
+      expect(await db.workspaces.listUserGrants(userId)).toEqual([]);
     });
 
-    it('lists the roles of a user across workspaces', async () => {
+    it('lists the grants of a user with what the role grants, across workspaces', async () => {
       await db.workspaces.setMemberRoles('default', userId, ['editor'], at);
 
-      expect(await db.workspaces.listUserRoles(userId)).toEqual([
-        { workspace_id: 'default', user_id: userId, role: 'editor', created_at: at }
+      const [grant, ...rest] = await db.workspaces.listUserGrants(userId);
+      expect(rest).toEqual([]);
+      expect(grant).toMatchObject({
+        workspace_id: 'default',
+        user_id: userId,
+        role_id: 'editor',
+        capabilities: ['data.edit', 'data.view', 'workspace.view'],
+        catalogs: [],
+        created_at: at
+      });
+      expect(await db.workspaces.listUserGrants(userId, 'default')).toHaveLength(1);
+      expect(await db.workspaces.listUserGrants(userId, 'other')).toEqual([]);
+    });
+
+    it('seeds the standard roles with their capabilities', async () => {
+      await db.workspaces.setMemberRoles('default', userId, ['workspace_admin', 'viewer'], at);
+      const byRole = Object.fromEntries(
+        (await db.workspaces.listUserGrants(userId)).map(g => [g.role_id, g.capabilities])
+      );
+      expect(byRole['viewer']).toEqual(['data.view', 'workspace.view']);
+      expect(byRole['workspace_admin']).toEqual([
+        'audit.view',
+        'data.edit',
+        'data.view',
+        'members.manage',
+        'schema.edit',
+        'workspace.view'
       ]);
     });
 
-    it('rejects roles for an unknown workspace or user', async () => {
+    it('limits a grant to catalogs and replaces the limit', async () => {
+      for (const code of ['sweden', 'norway']) {
+        await db.catalogs.createCatalog({
+          workspace_id: 'default',
+          code,
+          label: code,
+          created_at: at
+        });
+      }
+      await db.workspaces.setMemberGrants(
+        'default',
+        userId,
+        [{ role_id: 'editor', catalogs: ['sweden', 'norway', 'sweden'] }],
+        at
+      );
+      expect((await db.workspaces.listUserGrants(userId))[0]?.catalogs).toEqual([
+        'norway',
+        'sweden'
+      ]);
+      expect(await db.catalogs.isCatalogInUse('default', 'sweden')).toBe(true);
+
+      await db.workspaces.setMemberGrants(
+        'default',
+        userId,
+        [{ role_id: 'editor', catalogs: [] }],
+        later
+      );
+      const [grant] = await db.workspaces.listUserGrants(userId);
+      expect(grant?.catalogs).toEqual([]);
+      expect(grant?.created_at).toEqual(at);
+      expect(await db.catalogs.isCatalogInUse('default', 'sweden')).toBe(false);
+    });
+
+    it('rejects an unknown workspace, user, role or catalog', async () => {
       await expect(
         db.workspaces.setMemberRoles('nope', userId, ['viewer'], at)
       ).rejects.toMatchObject({ code: 'foreign' });
       await expect(
         db.workspaces.setMemberRoles('default', randomUUID(), ['viewer'], at)
       ).rejects.toMatchObject({ code: 'foreign' });
+      await expect(
+        db.workspaces.setMemberRoles('default', userId, ['wizard'], at)
+      ).rejects.toMatchObject({ code: 'foreign' });
+      await expect(
+        db.workspaces.setMemberGrants(
+          'default',
+          userId,
+          [{ role_id: 'editor', catalogs: ['finland'] }],
+          at
+        )
+      ).rejects.toMatchObject({ code: 'foreign' });
+    });
+
+    describe('roles', () => {
+      const custom = (id: string, label: string, capabilities: string[]) => ({
+        id,
+        workspace_id: 'default',
+        label,
+        description: `${label} role`,
+        is_system: false,
+        capabilities,
+        member_count: 0,
+        created_at: at
+      });
+
+      it('lists the standard roles with the workspace roles and how many hold each', async () => {
+        await db.workspaces.createRole(custom('writer', 'Writer', ['workspace.view']));
+        await db.workspaces.setMemberRoles('default', userId, ['editor', 'writer'], at);
+
+        const roles = await db.workspaces.listRoles('default');
+        expect(roles.map(role => [role.id, role.is_system, role.member_count])).toEqual([
+          ['editor', true, 1],
+          ['viewer', true, 0],
+          ['workspace_admin', true, 0],
+          ['writer', false, 1]
+        ]);
+        expect(roles.find(role => role.id === 'writer')).toMatchObject({
+          workspace_id: 'default',
+          description: 'Writer role',
+          capabilities: ['workspace.view']
+        });
+        expect((await db.workspaces.getRole('default', 'viewer'))?.is_system).toBe(true);
+        expect(await db.workspaces.getRole('default', 'nope')).toBeNull();
+        // Another workspace does not see it
+        expect(await db.workspaces.getRole('other', 'writer')).toBeNull();
+      });
+
+      it('replaces the capabilities when it updates a custom role', async () => {
+        await db.workspaces.createRole(custom('writer', 'Writer', ['workspace.view']));
+        expect(
+          await db.workspaces.updateRole('default', 'writer', {
+            label: 'Authors',
+            description: 'New',
+            capabilities: ['workspace.view', 'data.view', 'data.edit']
+          })
+        ).toBe(true);
+        expect(await db.workspaces.getRole('default', 'writer')).toMatchObject({
+          label: 'Authors',
+          description: 'New',
+          capabilities: ['data.edit', 'data.view', 'workspace.view']
+        });
+      });
+
+      it('leaves standard roles and other workspaces alone', async () => {
+        const changes = { label: 'x', description: '', capabilities: ['workspace.view'] };
+        expect(await db.workspaces.updateRole('default', 'editor', changes)).toBe(false);
+        expect(await db.workspaces.deleteRole('default', 'editor')).toBe(false);
+        await db.workspaces.createRole(custom('writer', 'Writer', ['workspace.view']));
+        expect(await db.workspaces.updateRole('other', 'writer', changes)).toBe(false);
+        expect(await db.workspaces.deleteRole('other', 'writer')).toBe(false);
+      });
+
+      it('rejects a second role with the same label, ignoring case', async () => {
+        await db.workspaces.createRole(custom('a', 'Writer', ['workspace.view']));
+        await expect(
+          db.workspaces.createRole(custom('b', 'writer', ['workspace.view']))
+        ).rejects.toMatchObject({ code: 'unique' });
+      });
+
+      it('deletes a role nobody holds, and refuses one somebody does', async () => {
+        await db.workspaces.createRole(custom('writer', 'Writer', ['workspace.view']));
+        await db.workspaces.setMemberRoles('default', userId, ['writer'], at);
+        await expect(db.workspaces.deleteRole('default', 'writer')).rejects.toMatchObject({
+          code: 'foreign'
+        });
+
+        await db.workspaces.setMemberRoles('default', userId, [], at);
+        expect(await db.workspaces.deleteRole('default', 'writer')).toBe(true);
+        expect(await db.workspaces.getRole('default', 'writer')).toBeNull();
+      });
+
+      it('gives a custom role to a member', async () => {
+        await db.workspaces.createRole(custom('writer', 'Writer', ['workspace.view', 'data.view']));
+        await db.workspaces.setMemberRoles('default', userId, ['writer'], at);
+        expect((await db.workspaces.listUserGrants(userId))[0]).toMatchObject({
+          role_id: 'writer',
+          capabilities: ['data.view', 'workspace.view']
+        });
+      });
     });
   });
 }

@@ -7,8 +7,8 @@ import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
-import { requireSchemaEdit } from '../../utils/access';
 import { recordAudit, snapshot } from '../audit/auditService';
+import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { VariantDefinitionDb } from './db/variantsDatabase';
@@ -17,7 +17,7 @@ import { orVariantError, validateLevels } from './variantTree';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
-const base = implement(variantDefinitionsContract).$context<Context>();
+const base = implement(variantDefinitionsContract).$context<Context>().use(enforceAccess);
 
 const toDefinition = ({ workspace_id, ...definition }: VariantDefinitionDb): VariantDefinition => ({
   ...definition,
@@ -50,7 +50,7 @@ const router = base.router({
       );
     }),
 
-    create: definitions.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    create: definitions.create.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const now = new Date();
       const created: VariantDefinitionDb = {
@@ -84,7 +84,7 @@ const router = base.router({
       return toDefinition(created);
     }),
 
-    update: definitions.update.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    update: definitions.update.handler(async ({ input, context }) => {
       const current = await loadDefinition(context.db, input.workspace, input.id);
       if (input.levels !== undefined && (await inUse(context.db, current))) {
         throw new ORPCError('CONFLICT', {
@@ -118,7 +118,7 @@ const router = base.router({
       return toDefinition(updated);
     }),
 
-    delete: definitions.delete.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    delete: definitions.delete.handler(async ({ input, context }) => {
       const current = await loadDefinition(context.db, input.workspace, input.id);
       try {
         await context.db.core.transaction(async tx => {
@@ -142,31 +142,27 @@ const router = base.router({
       return { ok: true as const };
     }),
 
-    previewMigration: definitions.previewMigration
-      .use(requireSchemaEdit)
-      .handler(async ({ input, context }) =>
-        orVariantError(
-          previewMigration(
-            context.db,
-            await loadDefinition(context.db, input.workspace, input.id),
-            input.levels
-          )
-        )
-      ),
-
-    applyMigration: definitions.applyMigration
-      .use(requireSchemaEdit)
-      .handler(async ({ input, context }) =>
-        orVariantError(
-          applyMigration(
-            context.db,
-            await loadDefinition(context.db, input.workspace, input.id),
-            input.levels,
-            { discardMisplacedValues: input.discard_misplaced_values },
-            context.event.context.user.id
-          )
+    previewMigration: definitions.previewMigration.handler(async ({ input, context }) =>
+      orVariantError(
+        previewMigration(
+          context.db,
+          await loadDefinition(context.db, input.workspace, input.id),
+          input.levels
         )
       )
+    ),
+
+    applyMigration: definitions.applyMigration.handler(async ({ input, context }) =>
+      orVariantError(
+        applyMigration(
+          context.db,
+          await loadDefinition(context.db, input.workspace, input.id),
+          input.levels,
+          { discardMisplacedValues: input.discard_misplaced_values },
+          context.event.context.user.id
+        )
+      )
+    )
   }
 });
 

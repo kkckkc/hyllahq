@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import { type Entity, entitiesContract } from '@hyllahq/api-types/entitiesContract';
 import {
   type EntityType,
@@ -9,9 +10,9 @@ import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
-import { requireSchemaEdit, requireDataEdit } from '../../utils/access';
 import { recordAudit, snapshot } from '../audit/auditService';
 import { recordEntityEvent } from './entityAudit';
+import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { EntityDb, EntityTypeDb, FamilyDb, GroupLinkDb } from './db/entitiesDatabase';
@@ -33,7 +34,9 @@ import { createEntityTypeWithDefaultFamily } from './entityTypeService';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
-const base = implement({ ...entityTypesContract, ...entitiesContract }).$context<Context>();
+const base = implement({ ...entityTypesContract, ...entitiesContract })
+  .$context<Context>()
+  .use(enforceAccess);
 
 const groupIdsByOwner = (links: GroupLinkDb[]) => {
   const map = new Map<string, string[]>();
@@ -177,6 +180,27 @@ const entityTypes = base.entityTypes;
 const families = base.families;
 const entities = base.entities;
 
+/** The catalogs a user who may only see some of them is held to; nothing for the rest. */
+const catalogReach = (access: Access) => {
+  const reach = scopeOf(access, 'data.view');
+  return reach === 'all' ? {} : { in_catalogs: reach };
+};
+
+/** A user whose editing is limited to catalogs adds a new record to one of them, and only those. */
+const requireEditableCatalogs = (access: Access, input: { catalog_codes?: string[] }) => {
+  const reach = scopeOf(access, 'data.edit');
+  if (reach === 'all') return;
+  const codes = input.catalog_codes ?? [];
+  if (codes.length === 0) {
+    throw new ORPCError('FORBIDDEN', {
+      message: 'Choose a catalog for the record; you can only add records to some catalogs'
+    });
+  }
+  if (codes.some(code => !reach.includes(code))) {
+    throw new ORPCError('FORBIDDEN', { message: 'You do not have access to that catalog' });
+  }
+};
+
 const router = base.router({
   entityTypes: {
     list: entityTypes.list.handler(async ({ input, context }) => {
@@ -210,7 +234,7 @@ const router = base.router({
       )
     ),
 
-    create: entityTypes.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    create: entityTypes.create.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       // Namespaced codes tell where a type comes from, so only plugins may use them
       if (input.code.includes('.')) {
@@ -260,7 +284,7 @@ const router = base.router({
       return toEntityType(entityType, [...new Set(input.base_group_ids)], family.id, warnings);
     }),
 
-    update: entityTypes.update.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    update: entityTypes.update.handler(async ({ input, context }) => {
       const current = found(
         await context.db.entities.getEntityType(input.workspace, input.id),
         'Entity type not found'
@@ -332,7 +356,7 @@ const router = base.router({
       return list.map(family => toFamily(family, groupIds.get(family.id) ?? []));
     }),
 
-    create: families.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    create: families.create.handler(async ({ input, context }) => {
       const entityType = found(
         await context.db.entities.getEntityType(input.workspace, input.entity_type_id),
         'Entity type not found'
@@ -382,7 +406,7 @@ const router = base.router({
       return toFamily(family, [...new Set(input.group_ids)], warnings);
     }),
 
-    update: families.update.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    update: families.update.handler(async ({ input, context }) => {
       const current = found(
         await context.db.entities.getFamily(input.workspace, input.id),
         'Family not found'
@@ -426,7 +450,7 @@ const router = base.router({
       return toFamily(updated, groupIdsByOwner(groups).get(current.id) ?? [], warnings);
     }),
 
-    delete: families.delete.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    delete: families.delete.handler(async ({ input, context }) => {
       const current = found(
         await context.db.entities.getFamily(input.workspace, input.id),
         'Family not found'
@@ -479,14 +503,22 @@ const router = base.router({
     list: entities.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const { workspace, ...filter } = input;
-      return (await context.db.entities.listEntities(workspace, filter)).map(toEntity);
+      return (
+        await context.db.entities.listEntities(workspace, {
+          ...filter,
+          ...catalogReach(context.event.context.access!)
+        })
+      ).map(toEntity);
     }),
 
     search: entities.search.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const { workspace, ...filter } = input;
       const { db } = context;
-      const { items, total } = await db.entities.searchEntities(workspace, filter);
+      const { items, total } = await db.entities.searchEntities(workspace, {
+        ...filter,
+        ...catalogReach(context.event.context.access!)
+      });
       const keyAttributes = (await db.attributes.listAttributes(workspace, false)).filter(
         attribute => attribute.key_attribute && appliesToType(attribute, filter.entity_type_id)
       );
@@ -523,8 +555,9 @@ const router = base.router({
       return await readTree(context.db, input.workspace, input.id);
     }),
 
-    create: entities.create.use(requireDataEdit).handler(async ({ input, context }) => {
+    create: entities.create.handler(async ({ input, context }) => {
       const { db } = context;
+      if (input.parent_id === null) requireEditableCatalogs(context.event.context.access!, input);
       found(
         await db.entities.getEntityType(input.workspace, input.entity_type_id),
         'Entity type not found'
@@ -688,7 +721,7 @@ const router = base.router({
       return toEntity(created);
     }),
 
-    update: entities.update.use(requireDataEdit).handler(async ({ input, context }) => {
+    update: entities.update.handler(async ({ input, context }) => {
       const current = found(
         await context.db.entities.getEntity(input.workspace, input.id),
         'Entity not found'
@@ -736,7 +769,7 @@ const router = base.router({
       return toEntity(updated);
     }),
 
-    delete: entities.delete.use(requireDataEdit).handler(async ({ input, context }) => {
+    delete: entities.delete.handler(async ({ input, context }) => {
       const current = found(
         await context.db.entities.getEntity(input.workspace, input.id),
         'Entity not found'
@@ -768,7 +801,7 @@ const router = base.router({
       return { ok: true };
     }),
 
-    move: entities.move.use(requireDataEdit).handler(async ({ input, context }) => {
+    move: entities.move.handler(async ({ input, context }) => {
       const before = found(
         await context.db.entities.getEntity(input.workspace, input.id),
         'Entity not found'

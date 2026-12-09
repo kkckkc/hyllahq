@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
 import { catalogsContract } from './catalogsContract';
 import { categoriesContract } from './categoriesContract';
@@ -14,6 +15,7 @@ import { jobsContract } from './jobsContract';
 import { membersContract } from './membersContract';
 import { localesContract } from './localesContract';
 import { relationsContract } from './relationsContract';
+import { rolesContract } from './rolesContract';
 import { requirementsContract } from './requirementsContract';
 import { usersContract } from './usersContract';
 import { valuesContract } from './valuesContract';
@@ -21,7 +23,10 @@ import { variantDefinitionsContract } from './variantDefinitionsContract';
 import { workspacesContract } from './workspacesContract';
 
 export const healthContract = {
-  health: oc.route({ method: 'GET', path: '/health' }).output(z.object({ status: z.literal('ok') }))
+  health: oc
+    .meta(access('public'))
+    .route({ method: 'GET', path: '/health' })
+    .output(z.object({ status: z.literal('ok') }))
 };
 
 export const publicContract = { ...healthContract, ...authPublicContract };
@@ -32,6 +37,7 @@ export const protectedContract = {
   ...jobsContract,
   ...workspacesContract,
   ...membersContract,
+  ...rolesContract,
   ...attributesContract,
   ...entityTypesContract,
   ...entitiesContract,

@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
 
 const requirementSchema = z.object({
@@ -26,6 +27,7 @@ const workspaceParam = z.object({ workspace: z.string() });
 export const requirementsContract = {
   requirements: {
     listForEntityType: oc
+      .meta(access({ capability: 'workspace.view' }))
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/entity-types/{id}/requirements'
@@ -33,6 +35,7 @@ export const requirementsContract = {
       .input(workspaceParam.extend({ id: z.string() }))
       .output(z.array(requirementSchema)),
     setForEntityType: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'PUT',
         path: '/workspaces/{workspace}/entity-types/{id}/requirements'
@@ -40,14 +43,17 @@ export const requirementsContract = {
       .input(workspaceParam.extend({ id: z.string(), requirements: z.array(requirementSchema) }))
       .output(z.array(requirementSchema)),
     listForFamily: oc
+      .meta(access({ capability: 'workspace.view' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/families/{id}/requirements' })
       .input(workspaceParam.extend({ id: z.string() }))
       .output(z.array(requirementSchema)),
     setForFamily: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'PUT', path: '/workspaces/{workspace}/families/{id}/requirements' })
       .input(workspaceParam.extend({ id: z.string(), requirements: z.array(requirementSchema) }))
       .output(z.array(requirementSchema)),
     effective: oc
+      .meta(access({ capability: 'workspace.view' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/families/{id}/effective' })
       .input(workspaceParam.extend({ id: z.string() }))
       .output(effectiveFamilySchema)

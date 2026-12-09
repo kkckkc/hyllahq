@@ -4,24 +4,76 @@ export type WorkspaceDb = {
   created_at: Date;
 };
 
-export type MemberRoleDb = {
+/** A role: a named set of capabilities. Standard roles belong to no workspace. */
+export type RoleDb = {
+  id: string;
+  /** Null for the standard roles, which every workspace has. */
+  workspace_id: string | null;
+  label: string;
+  description: string;
+  is_system: boolean;
+  /** Sorted. */
+  capabilities: string[];
+  /** How many users hold the role in the workspace asked about; 0 when not counted. */
+  member_count: number;
+  created_at: Date;
+};
+
+export type RoleChanges = Pick<RoleDb, 'label' | 'description' | 'capabilities'>;
+
+/** A role given to a user in a workspace, with what the role grants and what it is limited to. */
+export type GrantDb = {
+  id: string;
   workspace_id: string;
   user_id: string;
-  role: string;
+  role_id: string;
+  /** The capabilities of the role, sorted. */
+  capabilities: string[];
+  /** The catalogs the grant is limited to, sorted; empty when it covers the whole workspace. */
+  catalogs: string[];
   created_at: Date;
+};
+
+export type GrantInput = {
+  role_id: string;
+  /** Limits the grant to these catalogs; empty for the whole workspace. */
+  catalogs: string[];
 };
 
 export type WorkspaceDatabase = {
   listWorkspaces(): Promise<WorkspaceDb[]>;
   getWorkspace(id: string): Promise<WorkspaceDb | null>;
 
-  /** Every role assignment in the workspace, oldest first. */
-  listMemberRoles(workspaceId: string): Promise<MemberRoleDb[]>;
-  /** The user's roles in every workspace. */
-  listUserRoles(userId: string): Promise<MemberRoleDb[]>;
+  /** The standard roles and the workspace's own, with how many hold each there. */
+  listRoles(workspaceId: string): Promise<RoleDb[]>;
+  /** A standard role or one of the workspace's own. */
+  getRole(workspaceId: string, id: string): Promise<RoleDb | null>;
+  /** Throws a DatabaseError with code `unique` when the workspace has a role with the label. */
+  createRole(role: RoleDb): Promise<void>;
+  /** Replaces the capabilities too. False unless it is a custom role of the workspace. */
+  updateRole(workspaceId: string, id: string, changes: RoleChanges): Promise<boolean>;
   /**
-   * Replaces the user's roles in the workspace; an empty list removes them. Roles they keep
-   * keep their date. Run it in a transaction.
+   * False unless it is a custom role of the workspace. Throws a `foreign` DatabaseError while
+   * anyone holds the role, in any workspace.
    */
-  setMemberRoles(workspaceId: string, userId: string, roles: string[], at: Date): Promise<void>;
+  deleteRole(workspaceId: string, id: string): Promise<boolean>;
+
+  /** Every grant in the workspace, oldest first. */
+  listMemberGrants(workspaceId: string): Promise<GrantDb[]>;
+  /** The user's grants, in every workspace or just in one. */
+  listUserGrants(userId: string, workspaceId?: string): Promise<GrantDb[]>;
+  /**
+   * Replaces the user's grants in the workspace; an empty list removes them. Grants to roles they
+   * keep keep their date. Throws a `foreign` DatabaseError for an unknown workspace, user,
+   * catalog, or a role that is neither a standard role nor one of this workspace's. Run it in a
+   * transaction.
+   */
+  setMemberGrants(
+    workspaceId: string,
+    userId: string,
+    grants: GrantInput[],
+    at: Date
+  ): Promise<void>;
+  /** Like `setMemberGrants`, with every role covering the whole workspace. */
+  setMemberRoles(workspaceId: string, userId: string, roleIds: string[], at: Date): Promise<void>;
 };

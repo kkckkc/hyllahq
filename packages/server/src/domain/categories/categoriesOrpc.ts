@@ -4,7 +4,8 @@ import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
-import { requireSchemaEdit, requireDataEdit } from '../../utils/access';
+import { enforceAccess } from '../../utils/access';
+import { visibleTo } from '../workspace/recordAccess';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
@@ -13,7 +14,7 @@ import type { CategoryDb, CategoryTreeDb } from './db/categoriesDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
-const base = implement(categoriesContract).$context<Context>();
+const base = implement(categoriesContract).$context<Context>().use(enforceAccess);
 
 const toTree = ({ workspace_id, created_at, ...tree }: CategoryTreeDb) => ({
   ...tree,
@@ -74,7 +75,7 @@ const router = base.router({
       return (await context.db.categories.listTrees(input.workspace)).map(toTree);
     }),
 
-    create: base.categoryTrees.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    create: base.categoryTrees.create.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       if (input.kind === 'master' && input.catalog_code !== null) throw masterInCatalog();
       await requireCatalog(context.db, input.workspace, input.catalog_code);
@@ -90,7 +91,7 @@ const router = base.router({
       return toTree(tree);
     }),
 
-    update: base.categoryTrees.update.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    update: base.categoryTrees.update.handler(async ({ input, context }) => {
       const existing = await requireTree(context.db, input.workspace, input.tree);
       const catalogCode =
         input.catalog_code === undefined ? existing.catalog_code : input.catalog_code;
@@ -116,7 +117,7 @@ const router = base.router({
       return toTree(updated);
     }),
 
-    delete: base.categoryTrees.delete.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    delete: base.categoryTrees.delete.handler(async ({ input, context }) => {
       const tree = await requireTree(context.db, input.workspace, input.tree);
       if (tree.kind === 'master') {
         throw new ORPCError('CONFLICT', { message: 'The master tree cannot be deleted' });
@@ -140,7 +141,7 @@ const router = base.router({
       );
     }),
 
-    create: base.categories.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    create: base.categories.create.handler(async ({ input, context }) => {
       await requireTree(context.db, input.workspace, input.tree);
       if (input.parent_id !== null) {
         const parent = found(
@@ -165,7 +166,7 @@ const router = base.router({
       return toCategory(category);
     }),
 
-    update: base.categories.update.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    update: base.categories.update.handler(async ({ input, context }) => {
       const existing = await requireCategory(context.db, input.workspace, input.id);
       const updated = {
         ...existing,
@@ -176,7 +177,7 @@ const router = base.router({
       return toCategory(updated);
     }),
 
-    move: base.categories.move.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    move: base.categories.move.handler(async ({ input, context }) => {
       const existing = await requireCategory(context.db, input.workspace, input.id);
       return context.db.core.transaction(async db => {
         const siblings = await db.categories.listCategories(input.workspace, existing.tree_code);
@@ -196,7 +197,7 @@ const router = base.router({
       });
     }),
 
-    delete: base.categories.delete.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    delete: base.categories.delete.handler(async ({ input, context }) => {
       await requireCategory(context.db, input.workspace, input.id);
       await orForeign(
         context.db.categories.deleteCategory(input.workspace, input.id),
@@ -213,7 +214,8 @@ const router = base.router({
       const entities = await Promise.all(
         ids.map(id => context.db.entities.getEntity(input.workspace, id))
       );
-      return entities.flatMap(entity => (entity ? [toEntity(entity)] : []));
+      const present = entities.flatMap(entity => (entity ? [entity] : []));
+      return (await visibleTo(context.db, context.event.context.access!, present)).map(toEntity);
     })
   },
 
@@ -223,7 +225,7 @@ const router = base.router({
       return (await context.db.categories.listForEntity(input.workspace, input.id)).map(toCategory);
     }),
 
-    add: base.classification.add.use(requireDataEdit).handler(async ({ input, context }) => {
+    add: base.classification.add.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
       const category = await requireCategory(context.db, input.workspace, input.category_id);
       await context.db.categories.addToCategory(
@@ -235,7 +237,7 @@ const router = base.router({
       return toCategory(category);
     }),
 
-    remove: base.classification.remove.use(requireDataEdit).handler(async ({ input, context }) => {
+    remove: base.classification.remove.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
       const removed = await context.db.categories.removeFromCategory(
         input.workspace,

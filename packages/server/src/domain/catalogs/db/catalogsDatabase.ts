@@ -16,7 +16,7 @@ export type CatalogsDatabase = {
     code: string,
     changes: Pick<CatalogDb, 'label'>
   ): Promise<boolean>;
-  /** True when a channel, a category tree or an entity belongs to the catalog. */
+  /** True when a channel, a category tree, an entity or a member's access belongs to the catalog. */
   isCatalogInUse(workspaceId: string, code: string): Promise<boolean>;
   /** False when the catalog does not exist. Callers check `isCatalogInUse` first. */
   deleteCatalog(workspaceId: string, code: string): Promise<boolean>;

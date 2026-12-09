@@ -1,19 +1,33 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
-import { capabilitySchema, workspaceRoleSchema } from './permissions';
+import { capabilitySchema } from './permissions';
 
 const workspaceSchema = z.object({
   id: z.string().describe('Stable identifier, used in API paths'),
   name: z.string(),
   created_at: z.string(),
-  roles: z.array(workspaceRoleSchema).describe('The roles the current user holds here'),
-  capabilities: z.array(capabilitySchema).describe('What the current user may do here')
+  roles: z.array(z.string()).describe('Ids of the roles the current user holds here'),
+  capabilities: z
+    .array(capabilitySchema)
+    .describe('What the current user may do in the workspace as a whole'),
+  grants: z
+    .array(
+      z.object({
+        capabilities: z.array(capabilitySchema),
+        catalogs: z.array(z.string()).describe('Empty when the grant covers the whole workspace')
+      })
+    )
+    .describe('What the current user holds, to run the same permission check as the server')
 });
 
 /** The workspaces the current user can use: all for administrators, otherwise those they hold a role in. */
 export const workspacesContract = {
   workspaces: {
-    list: oc.route({ method: 'GET', path: '/workspaces' }).output(z.array(workspaceSchema))
+    list: oc
+      .meta(access('authenticated'))
+      .route({ method: 'GET', path: '/workspaces' })
+      .output(z.array(workspaceSchema))
   }
 };
 

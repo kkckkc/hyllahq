@@ -8,6 +8,7 @@ import { CategoryPage } from './categories/CategoryPage';
 import { CategoryTreePage } from './categories/CategoryTreePage';
 import { LocalesPage } from './locales/LocalesPage';
 import { MembersPage } from './members/MembersPage';
+import { RolesPage } from './members/RolesPage';
 import { UsersPage } from './users/UsersPage';
 import { AuditLogPage } from './audit/AuditLogPage';
 import { auditActions, auditKinds, type AuditSearch } from './audit/auditQueries';
@@ -17,6 +18,7 @@ import { FamilyPage } from './entities/FamilyPage';
 import { EntityTypesLayout } from './entities/EntityTypesLayout';
 import { LoginScreen } from './auth/LoginScreen';
 import { safeRedirect } from './auth/safeRedirect';
+import { requireCan } from './auth/routeGuards';
 import { currentUserQuery } from './auth/session';
 import { queryClient } from './lib/queryClient';
 import { AppShell } from './routes/AppShell';
@@ -91,6 +93,7 @@ const catalogRoute = createRoute({
 });
 
 const newEntityRoute = createRoute({
+  beforeLoad: requireCan('data.edit'),
   getParentRoute: () => protectedRoute,
   path: '/catalog/$entityTypeId/new',
   validateSearch: (search: Record<string, unknown>): { family?: string } =>
@@ -220,18 +223,31 @@ const localesRoute = createRoute({
 });
 
 const membersRoute = createRoute({
+  beforeLoad: requireCan('members.manage'),
   getParentRoute: () => settingsRoute,
   path: '/members',
   component: MembersPage
 });
 
+const rolesRoute = createRoute({
+  beforeLoad: requireCan('members.manage'),
+  getParentRoute: () => settingsRoute,
+  path: '/roles',
+  component: RolesPage
+});
+
 const usersRoute = createRoute({
+  beforeLoad: async () => {
+    const user = await queryClient.ensureQueryData(currentUserQuery);
+    if (!user?.can_manage_users) throw redirect({ to: '/' });
+  },
   getParentRoute: () => settingsRoute,
   path: '/users',
   component: UsersPage
 });
 
 const auditLogRoute = createRoute({
+  beforeLoad: requireCan('audit.view'),
   getParentRoute: () => settingsRoute,
   path: '/audit-log',
   validateSearch: (search: Record<string, unknown>): AuditSearch => {
@@ -309,6 +325,7 @@ export const router = createRouter({
         settingsIndexRoute,
         localesRoute,
         membersRoute,
+        rolesRoute,
         usersRoute,
         auditLogRoute
       ])

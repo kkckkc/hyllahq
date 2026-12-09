@@ -8,7 +8,9 @@ export const AUDIT_KINDS = [
   'family',
   'variant_definition',
   'entity',
-  'value'
+  'value',
+  'member',
+  'role'
 ] as const;
 
 export type AuditKind = (typeof AUDIT_KINDS)[number];

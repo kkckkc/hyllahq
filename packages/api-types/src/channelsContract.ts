@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
 
 /** What a category tree is used for by a channel. More roles can be added later. */
@@ -53,10 +54,12 @@ const channelParams = workspaceParam.extend({ channel: z.string() });
 export const channelsContract = {
   channels: {
     list: oc
+      .meta(access({ capability: 'workspace.view' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/channels' })
       .input(workspaceParam)
       .output(z.array(channelSchema)),
     create: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'POST', path: '/workspaces/{workspace}/channels', successStatus: 201 })
       .input(
         workspaceParam.extend({
@@ -70,6 +73,7 @@ export const channelsContract = {
       )
       .output(channelSchema),
     update: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'PATCH',
         path: '/workspaces/{workspace}/channels/{channel}',
@@ -87,6 +91,7 @@ export const channelsContract = {
       )
       .output(channelSchema),
     delete: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'DELETE',
         path: '/workspaces/{workspace}/channels/{channel}',
@@ -96,6 +101,7 @@ export const channelsContract = {
       .input(channelParams)
       .output(ok),
     export: oc
+      .meta(access({ capability: 'data.view' }))
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/channels/{channel}/export',

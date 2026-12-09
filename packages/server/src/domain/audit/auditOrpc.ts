@@ -2,14 +2,14 @@ import { auditContract, type AuditEntry } from '@hyllahq/api-types/auditContract
 import { implement } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
-import { requireCapability } from '../../utils/access';
+import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { requireWorkspace } from '../../utils/orpcHelpers';
 import type { AuditEntryDb } from './db/auditDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
-const base = implement(auditContract).$context<Context>();
+const base = implement(auditContract).$context<Context>().use(enforceAccess);
 
 const toEntry = (entry: AuditEntryDb): AuditEntry => ({
   sequence: entry.sequence,
@@ -36,25 +36,23 @@ const toDate = (iso: string | undefined) => {
 
 const router = base.router({
   audit: {
-    list: base.audit.list
-      .use(requireCapability('audit.view'))
-      .handler(async ({ context, input }) => {
-        await requireWorkspace(context.db, input.workspace);
-        const { items, total } = await context.db.audit.listEntries({
-          workspaceId: input.workspace,
-          q: input.q?.trim() || undefined,
-          kind: input.kind,
-          action: input.action,
-          actor: input.actor,
-          targetId: input.target_id,
-          entityId: input.entity_id,
-          from: toDate(input.from),
-          to: toDate(input.to),
-          limit: input.limit,
-          offset: input.offset
-        });
-        return { items: items.map(toEntry), total };
-      })
+    list: base.audit.list.handler(async ({ context, input }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const { items, total } = await context.db.audit.listEntries({
+        workspaceId: input.workspace,
+        q: input.q?.trim() || undefined,
+        kind: input.kind,
+        action: input.action,
+        actor: input.actor,
+        targetId: input.target_id,
+        entityId: input.entity_id,
+        from: toDate(input.from),
+        to: toDate(input.to),
+        limit: input.limit,
+        offset: input.offset
+      });
+      return { items: items.map(toEntry), total };
+    })
   }
 });
 

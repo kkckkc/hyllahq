@@ -81,10 +81,15 @@ themselves. With any other provider these pages and endpoints are unavailable.
 
 Users are global; what they can do is decided per workspace. Under Settings > Members, workspace
 administrators search for existing users, add them to the workspace and give each one or more
-roles (`workspace_admin`, `editor`, `viewer`, defined in `packages/api-types/src/permissions.ts`).
-Roles add up and map to capabilities (`workspace.view`, `data.edit`, `schema.edit`,
-`members.manage`); endpoints check capabilities, never role names. A user without a role in a
-workspace cannot see it. Platform administrators (`is_admin`) have every capability everywhere and
+roles: the standard ones (`workspace_admin`, `editor`, `viewer`, fixed and seeded by migration 023)
+or custom roles that admins define under Settings > Roles (`role` table, per workspace). A role is a set of capabilities (`workspace.view`, `data.view`, `data.edit`, `schema.edit`,
+`members.manage`, `audit.view`, defined in `packages/api-types/src/permissions.ts`) and a user's
+grants add up. A role about records can be given limited to some catalogs (`member_grant_catalog`):
+the user then sees and edits only the records in them (404 for others, 403 for a visible record
+they may not change), and adds new records only to those catalogs. Every contract procedure declares who may call it (`access` meta, see
+`packages/api-types/src/accessMeta.ts`); `enforceAccess` applies it to every router and refuses
+procedures that declare nothing. The server and the web run the same `authorize` function. A user
+without a grant in a workspace cannot see it. Platform administrators (`is_admin`) have every capability everywhere and
 are the only ones who create users and see the job server.
 
 ### Login protection

@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
 import { entitySchema } from './entitiesContract';
 
@@ -25,10 +26,12 @@ const identifierParams = entityParams.extend({
 export const externalIdentifiersContract = {
   externalIdentifiers: {
     list: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/entities/{id}/identifiers' })
       .input(entityParams)
       .output(z.array(externalIdentifierSchema)),
     add: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/entities/{id}/identifiers',
@@ -37,6 +40,7 @@ export const externalIdentifiersContract = {
       .input(entityParams.extend({ system: systemSchema, identifier: identifierSchema }))
       .output(externalIdentifierSchema),
     remove: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
       .route({
         method: 'DELETE',
         path: '/workspaces/{workspace}/entities/{id}/identifiers/{system}/{identifier}'
@@ -44,6 +48,7 @@ export const externalIdentifiersContract = {
       .input(identifierParams)
       .output(z.object({ ok: z.boolean() })),
     lookup: oc
+      .meta(access({ capability: 'data.view' }))
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/identifiers/{system}/{identifier}',

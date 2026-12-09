@@ -20,7 +20,9 @@ export type AuditContext = {
 };
 
 const SCHEMA_KINDS: ReadonlySet<AuditKind> = new Set(
-  AUDIT_KINDS.filter(kind => kind !== 'entity' && kind !== 'value')
+  AUDIT_KINDS.filter(
+    kind => kind !== 'entity' && kind !== 'value' && kind !== 'member' && kind !== 'role'
+  )
 );
 
 /**
