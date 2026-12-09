@@ -18,6 +18,7 @@ const attribute = (
   localizable: false,
   scopable: false,
   key_attribute: false,
+  overridable: false,
   sort_order,
   archived,
   created_at: '',

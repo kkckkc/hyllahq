@@ -271,6 +271,7 @@ for (const { driver, create, skip } of databases) {
         localizable: false,
         scopable: false,
         key_attribute: false,
+        overridable: false,
         scope_kind: 'global' as const,
         scope_id: null,
         sort_order: 0,

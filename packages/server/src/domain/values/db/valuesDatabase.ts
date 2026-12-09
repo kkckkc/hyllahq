@@ -49,6 +49,8 @@ export type ValuesDatabase = {
   listCandidates(workspaceId: string, entityIds: string[]): Promise<ValueCandidateDb[]>;
   /** Whether any entity holds a candidate for the attribute, in any state. */
   attributeHasValues(workspaceId: string, attributeId: string): Promise<boolean>;
+  /** The entities holding a candidate for the attribute, in any state. */
+  listAttributeEntityIds(workspaceId: string, attributeId: string): Promise<string[]>;
   getCandidate(key: CandidateKey): Promise<ValueCandidateDb | null>;
   /** Throws a `foreign` DatabaseError for an unknown entity or attribute. */
   upsertCandidate(candidate: ValueCandidateDb): Promise<void>;

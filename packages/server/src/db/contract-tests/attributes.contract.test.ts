@@ -31,6 +31,7 @@ const newAttribute = (overrides: Partial<AttributeDb> = {}): AttributeDb => ({
   localizable: false,
   scopable: false,
   key_attribute: false,
+  overridable: false,
   scope_kind: 'global',
   scope_id: null,
   sort_order: 0,
@@ -126,6 +127,7 @@ for (const { driver, create, skip } of databases) {
           localizable: true,
           scopable: true,
           key_attribute: true,
+          overridable: false,
           sort_order: 3,
           archived: true,
           updated_at: later
@@ -139,6 +141,7 @@ for (const { driver, create, skip } of databases) {
         localizable: true,
         scopable: true,
         key_attribute: true,
+        overridable: false,
         scope_kind: 'global',
         scope_id: null,
         sort_order: 3,
@@ -155,6 +158,7 @@ for (const { driver, create, skip } of databases) {
           localizable: false,
           scopable: false,
           key_attribute: false,
+          overridable: false,
           sort_order: 0,
           archived: false,
           updated_at: later

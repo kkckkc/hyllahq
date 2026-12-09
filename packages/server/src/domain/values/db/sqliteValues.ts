@@ -61,6 +61,14 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
     );
   }
 
+  async listAttributeEntityIds(workspaceId: string, attributeId: string) {
+    return this.all(
+      'SELECT DISTINCT entity_id FROM value_candidate WHERE workspace_id = ? AND attribute_id = ?',
+      [workspaceId, attributeId],
+      row => row['entity_id'] as string
+    );
+  }
+
   async getCandidate(key: CandidateKey) {
     return this.get(
       `SELECT * FROM value_candidate WHERE ${KEY_WHERE}`,

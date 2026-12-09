@@ -43,8 +43,16 @@ import { GroupNav, groupElementId, useActiveGroup } from './GroupNav';
 import { MoveVariantDialog } from './MoveVariantDialog';
 import { ClassificationPanel } from './ClassificationPanel';
 import { VariantsPanel } from './VariantsPanel';
+import { displayValue, roleAtLevel } from './levelAttributes';
 import { ancestorsOf, ownerLevel, variantLabel } from './variantTree';
-import { type ValueDraft, changeFromDraft, editKey, sameDraft, valueCell } from './valueDraft';
+import {
+  type ValueDraft,
+  changeFromDraft,
+  draftFromValue,
+  editKey,
+  sameDraft,
+  valueCell
+} from './valueDraft';
 
 const ALL_CHANNELS = 'all';
 
@@ -215,11 +223,45 @@ export const EntityDetailPage = ({
     }
   });
 
-  const sections = useMemo(
+  const treeItems = tree.data?.items ?? [];
+  const definition =
+    definitions.data?.find(candidate => candidate.id === entity.data?.variant_definition_id) ??
+    null;
+  const treeItem = treeItems.find(item => item.id === entityId);
+  const level = treeItem?.level ?? 0;
+
+  // The editor holds what is set at this level or may be overridden here; the rest of what
+  // flows down from above is listed in a table
+  const levels = definition?.levels;
+  const familyAttributes = useMemo(
     () =>
       groupAttributes(family.data?.attribute_ids ?? [], attributes.data ?? [], groups.data ?? []),
     [family.data, attributes.data, groups.data]
   );
+  const sections = useMemo(
+    () =>
+      familyAttributes
+        .map(section => ({
+          ...section,
+          attributes: section.attributes.filter(
+            attribute => roleAtLevel(attribute, levels, level) === 'edit'
+          )
+        }))
+        .filter(section => section.attributes.length > 0),
+    [familyAttributes, levels, level]
+  );
+  const inheritedAttributes = useMemo(() => {
+    const seen = new Set<string>();
+    return familyAttributes
+      .flatMap(section => section.attributes)
+      .filter(attribute => {
+        if (seen.has(attribute.id) || roleAtLevel(attribute, levels, level) !== 'inherited') {
+          return false;
+        }
+        seen.add(attribute.id);
+        return true;
+      });
+  }, [familyAttributes, levels, level]);
   const { activeGroup, setMainElement, goToGroup } = useActiveGroup(sections);
 
   const byAttribute = useMemo(
@@ -228,12 +270,6 @@ export const EntityDetailPage = ({
   );
 
   const entityType = entityTypes.data?.find(type => type.id === entityTypeId);
-  const treeItems = tree.data?.items ?? [];
-  const definition =
-    definitions.data?.find(candidate => candidate.id === entity.data?.variant_definition_id) ??
-    null;
-  const treeItem = treeItems.find(item => item.id === entityId);
-  const level = treeItem?.level ?? 0;
   const inTree = definition !== null && tree.data !== undefined;
   const parents = inTree ? ancestorsOf(treeItems, entityId) : [];
   const failure = [entity, family, values, attributes, groups].find(query => query.error)?.error;
@@ -256,7 +292,7 @@ export const EntityDetailPage = ({
           .pop() ?? item.id);
   };
   /** What stops an attribute being edited here: it belongs to another level of the tree. */
-  const lockOf = (attribute: Attribute, valueFrom: string | undefined) => {
+  const lockOf = (attribute: Attribute, valueFrom: string | undefined, overriding: boolean) => {
     if (!definition) return undefined;
     const owner = ownerLevel(definition.levels, attribute.id);
     if (owner === level) {
@@ -270,11 +306,19 @@ export const EntityDetailPage = ({
         note: 'This value is set on the variants below, not here.'
       };
     }
+    const isAxis = definition.levels.some(candidate => candidate.axes.includes(attribute.id));
+    const overridable = attribute.overridable && !isAxis;
+    // An own value is edited here; without one, the attribute can start one
+    if (overridable && overriding) return undefined;
     const source = valueFrom ?? parents.find(parent => parent.level === owner)?.id;
     return {
       label: 'inherited',
+      canOverride: overridable,
       note: source ? (
-        <>Set on {entityLink(source, nameOf(source))}. Edit it there.</>
+        <>
+          Set on {entityLink(source, nameOf(source))}.{' '}
+          {overridable ? 'Override it here, or edit it there.' : 'Edit it there.'}
+        </>
       ) : (
         'Set on a parent. Edit it there.'
       )
@@ -581,7 +625,7 @@ export const EntityDetailPage = ({
             onSelect={goToGroup}
           />
           <div ref={setMainElement} className={styles.main}>
-            {sections.length === 0 && (
+            {sections.length === 0 && inheritedAttributes.length === 0 && (
               <p className={styles.muted}>This family has no attributes.</p>
             )}
             {sections.map(section => (
@@ -592,6 +636,14 @@ export const EntityDetailPage = ({
                     const resolved = byAttribute.get(attribute.id);
                     const cell = valueCell(attribute, locale, channelCode);
                     const key = editKey(attribute.id, cell.locale, cell.channel);
+                    // Its own value for an attribute that a level above owns, whether or not that
+                    // level has a value of its own
+                    const overridden =
+                      definition !== null &&
+                      ownerLevel(definition.levels, attribute.id) < level &&
+                      resolved?.from.entity_id === entityId &&
+                      resolved.from.locale === cell.locale &&
+                      resolved.from.channel === cell.channel;
                     return (
                       <AttributeValueField
                         key={attribute.id}
@@ -599,10 +651,35 @@ export const EntityDetailPage = ({
                         locale={locale}
                         channel={channelCode}
                         resolved={resolved}
+                        overridden={overridden}
                         edit={pending[key]}
                         error={errors[key]}
                         disabled={save.isPending}
-                        lock={lockOf(attribute, resolved?.from.entity_id)}
+                        lock={lockOf(
+                          attribute,
+                          resolved?.from.entity_id,
+                          overridden || pending[key] !== undefined
+                        )}
+                        onOverride={() =>
+                          setPending(current => ({
+                            ...current,
+                            [key]: {
+                              attribute,
+                              ...cell,
+                              draft: draftFromValue(attribute, resolved?.value)
+                            }
+                          }))
+                        }
+                        onRemoveOverride={() =>
+                          setPending(current => ({
+                            ...current,
+                            [key]: {
+                              attribute,
+                              ...cell,
+                              draft: draftFromValue(attribute, undefined)
+                            }
+                          }))
+                        }
                         onChange={(draft, stored) => {
                           setErrors(current => without(current, key));
                           setPending(current =>
@@ -621,6 +698,42 @@ export const EntityDetailPage = ({
                 </div>
               </section>
             ))}
+            {inheritedAttributes.length > 0 && (
+              <section aria-label="Inherited values" className={styles.section}>
+                <h2 className={styles.sectionTitle}>
+                  Inherited from above{' '}
+                  <span className={styles.muted}>
+                    · {inheritedAttributes.length} values, read-only here
+                  </span>
+                </h2>
+                <table className={styles.inherited}>
+                  <tbody>
+                    {inheritedAttributes.map(attribute => {
+                      const resolved = byAttribute.get(attribute.id);
+                      const source =
+                        resolved?.from.entity_id ??
+                        parents.find(
+                          parent =>
+                            parent.level === ownerLevel(definition?.levels ?? [], attribute.id)
+                        )?.id;
+                      const shown = displayValue(resolved?.value);
+                      return (
+                        <tr key={attribute.id}>
+                          <th scope="row">{attribute.label}</th>
+                          <td className={shown === '' ? styles.muted : undefined}>
+                            {shown === '' ? 'No value' : `↓ ${shown}`}
+                          </td>
+                          <td>{source && <span className={styles.chip}>{nameOf(source)}</span>}</td>
+                          <td className={styles.inheritedAction}>
+                            {source && entityLink(source, `Edit on ${nameOf(source)}`)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </section>
+            )}
           </div>
         </div>
       )}

@@ -23,6 +23,7 @@ import {
   type ScopeUser
 } from './scopeRules';
 import { attributeUsers, groupUsers } from './scopeUsage';
+import { attributeHasOverrides } from '../values/valueService';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -239,6 +240,7 @@ const router = base.router({
             localizable: input.localizable,
             scopable: input.scopable,
             key_attribute: input.key_attribute,
+            overridable: input.overridable,
             archived: false,
             created_at: now,
             updated_at: now
@@ -285,8 +287,20 @@ const router = base.router({
         });
       }
 
+      const overridable = input.overridable ?? current.overridable;
+      if (
+        current.overridable &&
+        !overridable &&
+        (await attributeHasOverrides(context.db, input.workspace, current.id))
+      ) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'Overriding cannot be turned off while variants hold their own values'
+        });
+      }
+
       const updated: AttributeDb = {
         ...current,
+        overridable,
         label: input.label ?? current.label,
         description: input.description ?? current.description,
         config,

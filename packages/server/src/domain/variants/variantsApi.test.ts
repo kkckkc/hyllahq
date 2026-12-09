@@ -67,6 +67,7 @@ const read = async (entityId: string) =>
     attribute_id: string;
     value: unknown;
     inherited: boolean;
+    overridden: boolean;
   }[];
 
 beforeEach(async () => {
@@ -391,6 +392,144 @@ describe('definition migrations', () => {
     expect((await put(medium.id, colourNote, 'Bright')).status).toBe(200);
     expect((await put(red.id, colourNote, 'Bright')).status).toBe(400);
     expect((await call('GET', `${base}/entities/${root.id}`)).status).toBe(200);
+  });
+});
+
+describe('value overrides', () => {
+  const overridable = (attributeId: string, value: boolean) =>
+    call('PATCH', `${base}/attributes/${attributeId}`, { overridable: value });
+  const valueFor = async (entityId: string, attributeId: string) =>
+    (await read(entityId)).find(value => value.attribute_id === attributeId);
+
+  it('lets a variant override an overridable attribute for itself and what is below', async () => {
+    const root = await created({ variant_definition_id: definitionId });
+    const red = await colourOf(root, 'Red');
+    const medium = await sizeOf(red, 'M');
+    const large = await sizeOf(red, 'L');
+    await put(root.id, description, 'A jacket');
+
+    // Only attributes that allow it can be overridden
+    expect((await put(red.id, description, 'Red jacket')).status).toBe(400);
+    expect((await overridable(description, true)).status).toBe(200);
+    expect((await put(red.id, description, 'Red jacket')).status).toBe(200);
+    expect(await valueFor(root.id, description)).toMatchObject({ value: 'A jacket' });
+    expect(await valueFor(red.id, description)).toMatchObject({
+      value: 'Red jacket',
+      inherited: false,
+      overridden: true
+    });
+    expect(await valueFor(medium.id, description)).toMatchObject({
+      value: 'Red jacket',
+      inherited: true,
+      overridden: false
+    });
+
+    // A deeper override wins for its own variant only
+    await put(medium.id, description, 'Medium jacket');
+    expect(await valueFor(medium.id, description)).toMatchObject({ value: 'Medium jacket' });
+    expect(await valueFor(large.id, description)).toMatchObject({ value: 'Red jacket' });
+
+    // Changing the override above keeps the one below
+    await put(red.id, description, 'Crimson jacket');
+    expect(await valueFor(medium.id, description)).toMatchObject({ value: 'Medium jacket' });
+    expect(await valueFor(large.id, description)).toMatchObject({ value: 'Crimson jacket' });
+
+    // Removing an override inherits again
+    const remove = (id: string) =>
+      call('DELETE', `${base}/entities/${id}/values/${description}/*/*`);
+    expect((await remove(medium.id)).status).toBe(200);
+    expect(await valueFor(medium.id, description)).toMatchObject({
+      value: 'Crimson jacket',
+      inherited: true
+    });
+  });
+
+  it('never overrides an axis, and still refuses a level above the owner', async () => {
+    const root = await created({ variant_definition_id: definitionId });
+    const red = await colourOf(root, 'Red');
+    const medium = await sizeOf(red, 'M');
+    await overridable(colour, true);
+    await overridable(ean, true);
+
+    expect((await put(medium.id, colour, 'Blue')).status).toBe(400);
+    expect((await put(red.id, colour, 'Blue')).status).toBe(400);
+    // Values are still not set on a level above the owner
+    expect((await put(red.id, ean, '123')).status).toBe(400);
+  });
+
+  it('keeps overrides locked while they exist', async () => {
+    const root = await created({ variant_definition_id: definitionId });
+    const red = await colourOf(root, 'Red');
+    await overridable(description, true);
+    await put(red.id, description, 'Red jacket');
+
+    expect((await overridable(description, false)).status).toBe(400);
+    await call('DELETE', `${base}/entities/${red.id}/values/${description}/*/*`);
+    expect((await overridable(description, false)).status).toBe(200);
+  });
+
+  it('keeps overrides when a variant moves and inherits from the new parent', async () => {
+    const root = await created({ variant_definition_id: definitionId });
+    const red = await colourOf(root, 'Red');
+    const blue = await colourOf(root, 'Blue');
+    const medium = await sizeOf(red, 'M');
+    const small = await sizeOf(red, 'S');
+    await overridable(description, true);
+    await put(root.id, description, 'A jacket');
+    await put(blue.id, description, 'Blue jacket');
+    await put(medium.id, description, 'Medium jacket');
+
+    const move = (id: string, parentId: string) =>
+      call('POST', `${base}/entities/${id}/move`, { parent_id: parentId });
+    expect((await move(medium.id, blue.id)).status).toBe(200);
+    expect((await move(small.id, blue.id)).status).toBe(200);
+    expect(await valueFor(medium.id, description)).toMatchObject({
+      value: 'Medium jacket',
+      overridden: true
+    });
+    expect(await valueFor(small.id, description)).toMatchObject({
+      value: 'Blue jacket',
+      inherited: true
+    });
+  });
+
+  it('exports the overridden value at the syndication level', async () => {
+    await db.locales.createLocale({
+      workspace_id: 'default',
+      code: 'en',
+      label: 'English',
+      fallback_code: null,
+      created_at: new Date()
+    });
+    await db.locales.createChannel({
+      workspace_id: 'default',
+      code: 'web',
+      label: 'Web',
+      locale_codes: ['en'],
+      catalog_code: null,
+      category_trees: [],
+      syndication_level: 2,
+      created_at: new Date()
+    });
+    const root = await created({ variant_definition_id: definitionId });
+    const red = await colourOf(root, 'Red');
+    const medium = await sizeOf(red, 'M');
+    const large = await sizeOf(red, 'L');
+    await overridable(description, true);
+    await put(root.id, description, 'A jacket');
+    await put(red.id, description, 'Red jacket');
+    await put(large.id, description, 'Large jacket');
+
+    const items = (await (await call('GET', `${base}/channels/web/export?locale=en`)).json()) as {
+      entity_id: string;
+      values: Record<string, unknown>;
+    }[];
+    expect(items.find(item => item.entity_id === medium.id)?.values[description]).toBe(
+      'Red jacket'
+    );
+    expect(items.find(item => item.entity_id === large.id)?.values[description]).toBe(
+      'Large jacket'
+    );
   });
 });
 

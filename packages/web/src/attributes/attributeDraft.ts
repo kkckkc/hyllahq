@@ -79,6 +79,7 @@ export type Draft = {
   localizable: boolean;
   scopable: boolean;
   keyAttribute: boolean;
+  overridable: boolean;
   archived: boolean;
   maxLength: number | null;
   decimals: number;
@@ -104,6 +105,7 @@ export const emptyDraft = (): Draft => ({
   localizable: false,
   scopable: false,
   keyAttribute: false,
+  overridable: false,
   archived: false,
   maxLength: null,
   decimals: 0,
@@ -129,6 +131,7 @@ export const draftFrom = (attribute: Attribute): Draft => {
     localizable: attribute.localizable,
     scopable: attribute.scopable,
     keyAttribute: attribute.key_attribute,
+    overridable: attribute.overridable,
     archived: attribute.archived
   };
 
@@ -236,6 +239,7 @@ export const createPayload = (draft: Draft): CreateAttribute =>
     localizable: draft.localizable,
     scopable: draft.scopable,
     key_attribute: draft.keyAttribute,
+    overridable: draft.overridable,
     type: draft.type,
     config: configFrom(draft)
   }) as CreateAttribute;

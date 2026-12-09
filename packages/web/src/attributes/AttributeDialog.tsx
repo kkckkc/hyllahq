@@ -388,6 +388,7 @@ export const AttributeDialog = ({ attribute, groups, defaultGroupId, onClose }: 
             localizable: draft.localizable,
             scopable: draft.scopable,
             key_attribute: draft.keyAttribute,
+            overridable: draft.overridable,
             archived: draft.archived,
             config: configFrom(draft)
           })
@@ -517,6 +518,12 @@ export const AttributeDialog = ({ attribute, groups, defaultGroupId, onClose }: 
               onCheckedChange={keyAttribute => change({ keyAttribute })}
             >
               Key attribute (shown as a column in the record list)
+            </Switch>
+            <Switch
+              checked={draft.overridable}
+              onCheckedChange={overridable => change({ overridable })}
+            >
+              Overridable (a variant can set its own value instead of the inherited one)
             </Switch>
             {editing && (
               <Switch checked={draft.archived} onCheckedChange={archived => change({ archived })}>
