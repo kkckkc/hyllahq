@@ -1,5 +1,7 @@
 .panel {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   width: 100%;
   max-width: 85rem;
   box-sizing: border-box;
