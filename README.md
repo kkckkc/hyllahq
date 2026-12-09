@@ -31,6 +31,12 @@ runs Playwright against the seeded demo data; it starts the server (port 3190, o
 web app (port 5190) itself. Run `pnpm --filter @hyllahq/e2e exec playwright install chromium` once.
 The UI tests are not part of CI yet.
 
+## CI
+
+Pull requests get a unit test coverage comment (`pnpm test:coverage`, compared with the latest run
+on `main`). A `Security` workflow runs `pnpm audit` and, on pull requests, the GitHub dependency
+review; Dependabot opens weekly update PRs for npm packages and GitHub Actions.
+
 ## Database
 
 SQLite is the default and needs no setup. For PostgreSQL, run `docker compose up -d` and set

@@ -15,6 +15,7 @@
     "bootstrap": "pnpm --filter @hyllahq/server bootstrap",
     "test": "vitest run",
     "test:watch": "vitest watch",
+    "test:coverage": "vitest run --coverage",
     "test:e2e:api": "pnpm --filter @hyllahq/e2e test:api",
     "test:e2e:ui": "pnpm --filter @hyllahq/e2e test:ui",
     "test:db-contract": "vitest run --config packages/server/src/db/contract-tests/vitest.config.ts",
@@ -26,6 +27,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
     "@types/node": "^26.4.0",
+    "@vitest/coverage-v8": "5.1.0",
     "typescript": "7.0.2",
     "vitest": "5.1.0"
   }
