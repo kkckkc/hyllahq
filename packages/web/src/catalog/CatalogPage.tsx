@@ -1,6 +1,7 @@
 import { type EntityStatus, entityStatuses } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Input } from '@hyllahq/components/Input';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import {
   Table,
   TableBody,
@@ -15,12 +16,19 @@ import { useEffect, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
+import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import styles from './CatalogPage.module.css';
 import { PAGE_SIZE, entitySearchQuery } from './entitySearchQueries';
 import { relativeTime } from './relativeTime';
 
-export type CatalogSearch = { q?: string; status?: EntityStatus; page?: number };
+export type CatalogSearch = {
+  q?: string;
+  status?: EntityStatus;
+  /** A locale code: only records with an outdated translation into it */
+  outdated?: string;
+  page?: number;
+};
 
 const ALL = 'all';
 const SEARCH_DELAY_MS = 300;
@@ -43,7 +51,16 @@ export const CatalogPage = ({
   const entityType = entityTypes.data?.find(type => type.id === entityTypeId);
   const q = search.q ?? '';
   const page = search.page ?? 1;
-  const records = useQuery(entitySearchQuery({ entityTypeId, q, status: search.status, page }));
+  const locales = useQuery(localesQuery);
+  const records = useQuery(
+    entitySearchQuery({
+      entityTypeId,
+      q,
+      status: search.status,
+      outdatedLocale: search.outdated,
+      page
+    })
+  );
 
   // The box keeps what is typed; the URL, and so the query, follows after a pause
   const [typed, setTyped] = useState(q);
@@ -113,6 +130,35 @@ export const CatalogPage = ({
               </button>
             ))}
           </div>
+          {locales.data && locales.data.length > 0 && (
+            <Select
+              items={[
+                { value: ALL, label: 'Any translation state' },
+                ...locales.data.map(locale => ({
+                  value: locale.code,
+                  label: `Outdated in ${locale.label}`
+                }))
+              ]}
+              value={search.outdated ?? ALL}
+              onValueChange={value =>
+                onSearchChange({
+                  ...search,
+                  outdated: value === ALL ? undefined : String(value),
+                  page: undefined
+                })
+              }
+            >
+              <SelectTrigger aria-label="Outdated translations" size="sm" />
+              <SelectContent>
+                <SelectItem value={ALL}>Any translation state</SelectItem>
+                {locales.data.map(locale => (
+                  <SelectItem key={locale.code} value={locale.code}>
+                    Outdated in {locale.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         </div>
         {records.error && <p role="alert">{errorMessage(records.error)}</p>}
         {records.data && (
@@ -167,7 +213,7 @@ export const CatalogPage = ({
             </Table>
             {total === 0 && (
               <p className={styles.muted}>
-                {q === '' && search.status === undefined
+                {q === '' && search.status === undefined && search.outdated === undefined
                   ? 'There are no records of this type yet.'
                   : 'No records match.'}
               </p>

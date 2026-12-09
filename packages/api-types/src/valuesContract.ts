@@ -28,6 +28,12 @@ const resolvedValueSchema = z.object({
   dormant: z
     .boolean()
     .describe('True when the attribute is outside the family of the entity; hidden by default'),
+  source_locale: scopeSchema
+    .nullable()
+    .describe('The locale the value was translated from; null when it is not a translation'),
+  outdated: z
+    .boolean()
+    .describe('True when the source of a translation changed after it was written or confirmed'),
   fallback: z
     .object({ locale: scopeSchema })
     .nullable()
@@ -46,7 +52,9 @@ const candidateSchema = z.object({
   channel: scopeSchema,
   source: z.string(),
   state: z.enum(['active', 'proposed', 'rejected']),
-  value: z.unknown()
+  value: z.unknown(),
+  source_locale: scopeSchema.nullable(),
+  outdated: z.boolean()
 });
 
 /** Anyone signed in can read; changes require the data.edit capability. */
@@ -92,8 +100,23 @@ export const valuesContract = {
         method: 'PUT',
         path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}'
       })
-      .input(address.extend({ value: z.unknown() }))
+      .input(
+        address.extend({
+          value: z.unknown(),
+          source_locale: scopeSchema
+            .optional()
+            .describe('The locale translated from; defaults to the fallback of the locale')
+        })
+      )
       .output(resolvedValueSchema.nullable()),
+    markCurrent: oc
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/entities/{id}/values/{attribute_id}/{locale}/{channel}/mark-current',
+        description: 'Confirms a translation still holds after its source changed'
+      })
+      .input(address)
+      .output(z.object({ ok: z.boolean() })),
     remove: oc
       .route({
         method: 'DELETE',

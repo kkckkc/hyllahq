@@ -283,6 +283,15 @@ Prototype this first, with tricky cases: an ERP value overridden by hand, locale
 with a channel override, and a size inheriting from its colour parent. If it stays simple, the rest
 of the model will too.
 
+### Outdated translations (#37)
+
+A localised value written from another locale records `source_locale` and `source_sequence`, the
+latest change sequence of that source at the time. The source locale defaults to the fallback of
+the locale. A translation is outdated when the source address, on the entity or an ancestor, has a
+newer change; nothing is stored for that, so it cannot go stale. Saving the translation, or
+confirming it with `mark-current`, takes the current source sequence. `entities.search` filters on
+`outdated_locale`, matching a record when it or a variant below it has an outdated translation.
+
 ## Variants (#4)
 
 A variant is an entity of the same type and family as its parent, linked by `parent_id`. There is no

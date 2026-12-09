@@ -80,11 +80,12 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
   async upsertCandidate(candidate: ValueCandidateDb) {
     this.run(
       `INSERT INTO value_candidate (workspace_id, entity_id, attribute_id, locale, channel, source,
-         state, value, number, actor, job, raw_ref, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         state, value, number, actor, job, raw_ref, source_locale, source_sequence, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (workspace_id, entity_id, attribute_id, locale, channel, source) DO UPDATE SET
          state = excluded.state, value = excluded.value, number = excluded.number,
          actor = excluded.actor, job = excluded.job, raw_ref = excluded.raw_ref,
+         source_locale = excluded.source_locale, source_sequence = excluded.source_sequence,
          updated_at = excluded.updated_at`,
       [
         ...keyParams(candidate),
@@ -94,6 +95,8 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
         candidate.actor,
         candidate.job,
         candidate.raw_ref,
+        candidate.source_locale,
+        candidate.source_sequence,
         candidate.updated_at.toISOString()
       ]
     );
@@ -161,6 +164,26 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
       [workspaceId, after, upTo],
       mapChange
     );
+  }
+
+  async latestChangeSequence(
+    workspaceId: string,
+    entityIds: string[],
+    attributeId: string,
+    locale: string,
+    channel: string
+  ) {
+    if (entityIds.length === 0) return 0;
+    const marks = entityIds.map(() => '?').join(', ');
+    const row = this.get<{ latest: number | null }>(
+      `SELECT MAX(change_set.sequence) AS latest FROM value_change
+       JOIN change_set ON change_set.id = value_change.change_set_id
+       WHERE change_set.workspace_id = ? AND value_change.attribute_id = ?
+         AND value_change.locale = ? AND value_change.channel IN (?, ?)
+         AND value_change.entity_id IN (${marks})`,
+      [workspaceId, attributeId, locale, channel, '', ...entityIds]
+    );
+    return row?.latest ?? 0;
   }
 
   async listChangeSets(workspaceId: string) {

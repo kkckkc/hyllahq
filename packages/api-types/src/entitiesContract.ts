@@ -93,6 +93,10 @@ export const entitiesContract = {
           q: z.string().optional().describe('Matches id, external identifiers and text values'),
           status: entityStatusSchema.optional(),
           family_id: z.string().optional(),
+          outdated_locale: z
+            .string()
+            .optional()
+            .describe('Only records with a translation into this locale that is outdated'),
           limit: z.coerce.number().int().min(1).max(100).default(50),
           offset: z.coerce.number().int().min(0).default(0)
         })

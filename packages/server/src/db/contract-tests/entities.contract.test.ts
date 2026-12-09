@@ -326,6 +326,8 @@ for (const { driver, create, skip } of databases) {
           actor: null,
           job: null,
           raw_ref: null,
+          source_locale: null,
+          source_sequence: null,
           updated_at: now
         });
       await setText(shirt.id, 'Red Shirt');

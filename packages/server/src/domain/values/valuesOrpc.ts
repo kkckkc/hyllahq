@@ -6,7 +6,15 @@ import { AttributeValueError } from '../attributes/attributeValues';
 import { requireDataEdit } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
-import { readValues, removeValue, setValue, ValueError } from './valueService';
+import {
+  entityChain,
+  isOutdated,
+  markCurrent,
+  readValues,
+  removeValue,
+  setValue,
+  ValueError
+} from './valueService';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -23,13 +31,17 @@ const toApiValue = ({
   overridden,
   dormant,
   from,
-  fallback
+  fallback,
+  source_locale,
+  outdated
 }: Awaited<ReturnType<typeof readValues>>[number]) => ({
   attribute_id,
   value,
   inherited,
   overridden,
   dormant,
+  source_locale: source_locale && toApi(source_locale),
+  outdated,
   fallback: fallback && { locale: toApi(fallback.locale) },
   from: { ...from, locale: toApi(from.locale), channel: toApi(from.channel) }
 });
@@ -68,14 +80,19 @@ const router = base.router({
       await requireWorkspace(context.db, input.workspace);
       found(await context.db.entities.getEntity(input.workspace, input.id), 'Entity not found');
       const candidates = await context.db.values.listCandidates(input.workspace, [input.id]);
-      return candidates.map(candidate => ({
-        attribute_id: candidate.attribute_id,
-        locale: toApi(candidate.locale),
-        channel: toApi(candidate.channel),
-        source: candidate.source,
-        state: candidate.state,
-        value: candidate.value
-      }));
+      const chain = await orBadRequest(entityChain(context.db, input.workspace, input.id));
+      return Promise.all(
+        candidates.map(async candidate => ({
+          attribute_id: candidate.attribute_id,
+          locale: toApi(candidate.locale),
+          channel: toApi(candidate.channel),
+          source: candidate.source,
+          state: candidate.state,
+          value: candidate.value,
+          source_locale: candidate.source_locale,
+          outdated: await isOutdated(context.db, input.workspace, chain, candidate)
+        }))
+      );
     }),
 
     get: values.get.handler(async ({ input, context }) => {
@@ -100,12 +117,31 @@ const router = base.router({
           context.db,
           { workspaceId: input.workspace, actor: context.event.context.user.id },
           { entityId: input.id, attributeId: input.attribute_id, locale, channel, source: 'ui' },
-          input.value
+          input.value,
+          input.source_locale === undefined ? {} : { sourceLocale: toStored(input.source_locale) }
         )
       );
       const resolved = await readValues(context.db, input.workspace, input.id, { locale, channel });
       const match = resolved.find(value => value.attribute_id === input.attribute_id);
       return match ? toApiValue(match) : null;
+    }),
+
+    markCurrent: values.markCurrent.use(requireDataEdit).handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      await orBadRequest(
+        markCurrent(
+          context.db,
+          { workspaceId: input.workspace, actor: context.event.context.user.id },
+          {
+            entityId: input.id,
+            attributeId: input.attribute_id,
+            locale: toStored(input.locale),
+            channel: toStored(input.channel),
+            source: 'ui'
+          }
+        )
+      );
+      return { ok: true };
     }),
 
     remove: values.remove.use(requireDataEdit).handler(async ({ input, context }) => {
