@@ -69,14 +69,14 @@
     cursor: pointer;
     letter-spacing: var(--letter-spacing);
 
-    &[data-active],
-    &:hover:not([data-disabled]) {
-      color: var(--color-foreground-strong);
-    }
-
     &:focus-visible {
       outline: 2px solid var(--color-focus-ring);
       outline-offset: -2px;
+    }
+
+    &[data-active],
+    &:hover:not([data-disabled]) {
+      color: var(--color-foreground-strong);
     }
 
     &[data-disabled] {
