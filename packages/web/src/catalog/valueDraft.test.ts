@@ -1,0 +1,114 @@
+import type { Attribute } from '@hyllahq/api-types/attributesContract';
+import { describe, expect, it } from 'vitest';
+import { changeFromDraft, draftFromValue, valueCell } from './valueDraft';
+
+const base = {
+  id: '1',
+  workspace: 'default',
+  code: 'c',
+  label: 'C',
+  description: '',
+  group_ids: [],
+  scope: { kind: 'global' as const },
+  localizable: false,
+  scopable: false,
+  key_attribute: false,
+  sort_order: 0,
+  archived: false,
+  created_at: '',
+  updated_at: ''
+};
+
+const text: Attribute = { ...base, type: 'text', config: {} };
+const number: Attribute = { ...base, type: 'number', config: { decimals: 0 } };
+const measurement: Attribute = {
+  ...base,
+  type: 'measurement',
+  config: { family: 'length', default_unit: 'cm' }
+};
+const price: Attribute = { ...base, type: 'price', config: {} };
+const table: Attribute = {
+  ...base,
+  type: 'table',
+  config: {
+    columns: [
+      { code: 'name', label: 'Name', kind: 'text', required: false },
+      { code: 'qty', label: 'Qty', kind: 'integer', required: false },
+      { code: 'ok', label: 'Ok', kind: 'boolean', required: false }
+    ]
+  }
+};
+const single: Attribute = {
+  ...base,
+  type: 'entity_reference',
+  config: { entity_types: ['product'], multiple: false }
+};
+
+const roundTrip = (attribute: Attribute, value: unknown) =>
+  changeFromDraft(attribute, draftFromValue(attribute, value));
+
+describe('value cell', () => {
+  it('only scopes by what the attribute is scoped by', () => {
+    expect(valueCell(text, 'en', 'web')).toEqual({ locale: '*', channel: '*' });
+    expect(valueCell({ ...text, localizable: true }, 'en', 'web')).toEqual({
+      locale: 'en',
+      channel: '*'
+    });
+    expect(valueCell({ ...text, scopable: true }, 'en', 'web')).toEqual({
+      locale: '*',
+      channel: 'web'
+    });
+  });
+});
+
+describe('value draft', () => {
+  it('round-trips each shape', () => {
+    expect(roundTrip(text, 'Hello')).toEqual({ action: 'set', value: 'Hello' });
+    expect(roundTrip(number, 12)).toEqual({ action: 'set', value: 12 });
+    expect(roundTrip(measurement, { amount: 2.5, unit: 'm' })).toEqual({
+      action: 'set',
+      value: { amount: 2.5, unit: 'm' }
+    });
+    expect(roundTrip(price, [{ amount: '19.90', currency: 'EUR' }])).toEqual({
+      action: 'set',
+      value: [{ amount: '19.90', currency: 'EUR' }]
+    });
+    expect(roundTrip({ ...base, type: 'boolean', config: {} }, false)).toEqual({
+      action: 'set',
+      value: false
+    });
+    expect(
+      roundTrip({ ...base, type: 'multi_select', config: { options: [] } }, ['a', 'b'])
+    ).toEqual({ action: 'set', value: ['a', 'b'] });
+    expect(roundTrip(table, [{ name: 'A', qty: 3, ok: true }])).toEqual({
+      action: 'set',
+      value: [{ name: 'A', qty: 3, ok: true }]
+    });
+  });
+
+  it('clears empty drafts', () => {
+    expect(roundTrip(text, undefined)).toEqual({ action: 'clear' });
+    expect(roundTrip(text, '  ')).toEqual({ action: 'clear' });
+    expect(roundTrip(price, [])).toEqual({ action: 'clear' });
+    expect(roundTrip(measurement, undefined)).toEqual({ action: 'clear' });
+  });
+
+  it('defaults the unit of a measurement', () => {
+    expect(draftFromValue(measurement, undefined)).toEqual({
+      kind: 'measurement',
+      amount: '',
+      unit: 'cm'
+    });
+  });
+
+  it('sends a single reference as an id and keeps what is not a number as typed', () => {
+    expect(changeFromDraft(single, { kind: 'list', items: ['x'] })).toEqual({
+      action: 'set',
+      value: 'x'
+    });
+    expect(changeFromDraft(number, { kind: 'text', text: 'abc' })).toEqual({
+      action: 'set',
+      value: 'abc'
+    });
+  });
+});

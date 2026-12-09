@@ -42,7 +42,7 @@ const candidateSchema = z.object({
   value: z.unknown()
 });
 
-/** Anyone signed in can read; changes require an administrator. */
+/** Anyone signed in can read; changes require the data.edit capability. */
 export const valuesContract = {
   values: {
     list: oc
