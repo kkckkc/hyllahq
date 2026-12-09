@@ -17,7 +17,16 @@
     "parser": { "cssModules": true }
   },
   "files": {
-    "includes": ["**", "!**/dist", "!**/storybook-static", "!**/coverage", "!**/data", "!.*"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/storybook-static",
+      "!**/coverage",
+      "!**/data",
+      "!**/playwright-report",
+      "!**/test-results",
+      "!.*"
+    ]
   },
   "linter": {
     "enabled": true,

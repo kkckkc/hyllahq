@@ -1,0 +1,19 @@
+{
+  "name": "@hyllahq/e2e",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test:api": "vitest run --config vitest.config.ts",
+    "test:ui": "playwright test"
+  },
+  "dependencies": {
+    "@hyllahq/api-types": "workspace:*",
+    "@orpc/client": "^1.15.0",
+    "@orpc/contract": "^1.15.0",
+    "@orpc/openapi-client": "^1.15.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.60.0"
+  }
+}
