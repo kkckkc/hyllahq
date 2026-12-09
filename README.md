@@ -179,6 +179,12 @@ channel. Each attribute is saved on its own through `values.set` (or `values.rem
 Attributes that are not localizable or scopable are stored under `*`. A value inherited from a
 parent is read-only until overridden, and a rejected value is shown on the attribute it concerns.
 
+Users with `data.edit` can also set the status (draft, active or archived) and change the family
+of a record from its header, and delete it. Changing the family keeps values outside the new family
+as dormant values; it is not possible for a variant tree. `entities.delete` removes the record with
+its values, identifiers, category links and relations, keeps its change history, and is refused with
+409 while the record has variants.
+
 ## Development
 
 ```bash

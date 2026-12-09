@@ -463,6 +463,28 @@ for (const { driver, create, skip } of databases) {
       ).toBe('foreign');
     });
 
+    it('deletes an entity only while it has no children', async () => {
+      const { entityType, family } = await typeWithFamily();
+      const parent = newEntity(entityType.id, family.id);
+      await db.entities.createEntity(parent);
+      const child = newEntity(entityType.id, family.id, { parent_id: parent.id });
+      await db.entities.createEntity(child);
+
+      expect(
+        await codeOf(db.core.transaction(tx => tx.entities.deleteEntity('default', parent.id)))
+      ).toBe('foreign');
+      expect(await db.entities.getEntity('default', parent.id)).not.toBeNull();
+
+      expect(await db.core.transaction(tx => tx.entities.deleteEntity('default', child.id))).toBe(
+        true
+      );
+      expect(await db.core.transaction(tx => tx.entities.deleteEntity('default', parent.id))).toBe(
+        true
+      );
+      expect(await db.entities.getEntity('default', parent.id)).toBeNull();
+      expect(await db.entities.deleteEntity('default', parent.id)).toBe(false);
+    });
+
     it('deletes a family only while it has no entities', async () => {
       const { entityType } = await typeWithFamily();
       const second = newFamily(entityType.id, { code: 'shoes', is_default: false, sort_order: 1 });

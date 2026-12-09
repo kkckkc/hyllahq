@@ -106,6 +106,10 @@
   &[data-status="draft"] {
     background: oklch(0.72 0.13 75);
   }
+
+  &[data-status="archived"] {
+    background: oklch(0.6 0.02 260);
+  }
 }
 
 .scope {
@@ -305,14 +309,15 @@
   resize: vertical;
 }
 
-.saveBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.625rem;
-  padding: 0.625rem 1.25rem;
-  border-top: 1px solid var(--color-border);
-  background: var(--color-background-3);
+.saveState {
+  font-size: 0.71875rem;
+  color: var(--color-foreground-muted);
+}
+
+.hint {
+  display: block;
+  font-size: 0.71875rem;
+  color: var(--color-foreground-muted);
 }
 
 .saveError {

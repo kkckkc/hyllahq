@@ -603,6 +603,23 @@ const router = base.router({
       return toEntity(updated);
     }),
 
+    delete: entities.delete.use(requireDataEdit).handler(async ({ input, context }) => {
+      found(await context.db.entities.getEntity(input.workspace, input.id), 'Entity not found');
+      try {
+        await context.db.core.transaction(async tx => {
+          await tx.entities.deleteEntity(input.workspace, input.id);
+        });
+      } catch (error) {
+        if (error instanceof DatabaseError && error.code === 'foreign') {
+          throw new ORPCError('CONFLICT', {
+            message: 'Delete the variants of this record first'
+          });
+        }
+        throw error;
+      }
+      return { ok: true };
+    }),
+
     move: entities.move
       .use(requireDataEdit)
       .handler(async ({ input, context }) =>

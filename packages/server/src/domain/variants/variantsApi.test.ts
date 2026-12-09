@@ -232,6 +232,14 @@ describe('variant trees', () => {
     expect((await entity({ parent_id: red.id, axis_values: { [size]: 'M' } })).status).toBe(409);
   });
 
+  it('deletes a variant tree from the bottom up', async () => {
+    const root = await created({ variant_definition_id: definitionId });
+    const red = await colourOf(root, 'Red');
+    expect((await call('DELETE', `${base}/entities/${root.id}`)).status).toBe(409);
+    expect((await call('DELETE', `${base}/entities/${red.id}`)).status).toBe(200);
+    expect((await call('DELETE', `${base}/entities/${root.id}`)).status).toBe(200);
+  });
+
   it('moves a variant to another parent', async () => {
     const root = await created({ variant_definition_id: definitionId });
     const red = await colourOf(root, 'Red');

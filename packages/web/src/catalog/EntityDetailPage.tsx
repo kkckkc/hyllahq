@@ -1,8 +1,22 @@
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
+import { type EntityStatus, entityStatuses } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+  Submenu,
+  SubmenuTrigger
+} from '@hyllahq/components/Menu';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
   WORKSPACE,
@@ -10,6 +24,7 @@ import {
   attributesQuery,
   errorMessage
 } from '../attributes/attributeQueries';
+import { useCan } from '../auth/workspaceAccess';
 import {
   channelsQuery,
   effectiveFamilyQuery,
@@ -17,6 +32,7 @@ import {
   familiesQuery
 } from '../entities/entityTypeQueries';
 import { api } from '../lib/apiClient';
+import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { localesQuery } from '../locales/localeQueries';
 import { AttributeValueField } from './AttributeValueField';
 import styles from './EntityDetailPage.module.css';
@@ -26,6 +42,14 @@ import { GroupNav, groupElementId, useActiveGroup } from './GroupNav';
 import { type ValueDraft, changeFromDraft, editKey, sameDraft, valueCell } from './valueDraft';
 
 const ALL_CHANNELS = 'all';
+
+const statusLabel = (status: string) => status.charAt(0).toUpperCase() + status.slice(1);
+
+const statusHints: Record<EntityStatus, string> = {
+  draft: 'Being edited, not ready for use',
+  active: 'In use',
+  archived: 'Kept, but no longer in use'
+};
 
 /** An unsaved edit, with the cell it belongs to so it survives a change of locale or channel. */
 type PendingEdit = {
@@ -141,6 +165,45 @@ export const EntityDetailPage = ({
     onError: failure => setErrors({ page: errorMessage(failure) })
   });
 
+  const navigate = useNavigate();
+  const canEdit = useCan('data.edit');
+  const [dialog, setDialog] = useState<'delete' | null>(null);
+  const [nextFamily, setNextFamily] = useState<string | null>(null);
+
+  const refreshEntity = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['entities'] });
+    await queryClient.invalidateQueries({ queryKey: ['values', WORKSPACE, entityId] });
+    await queryClient.invalidateQueries({ queryKey: ['requirements', 'effective'] });
+  };
+
+  const changeStatus = useMutation({
+    mutationFn: (status: EntityStatus) =>
+      api.entities.update({ workspace: WORKSPACE, id: entityId, status }),
+    onSuccess: refreshEntity,
+    onError: failure => setErrors({ page: errorMessage(failure) })
+  });
+
+  const changeFamily = useMutation({
+    mutationFn: (familyId: string) =>
+      api.entities.update({ workspace: WORKSPACE, id: entityId, family_id: familyId }),
+    onSuccess: async () => {
+      // The attributes depend on the family, so unsaved edits are dropped
+      setPending({});
+      setErrors({});
+      setNextFamily(null);
+      await refreshEntity();
+    }
+  });
+
+  const remove = useMutation({
+    mutationFn: () => api.entities.delete({ workspace: WORKSPACE, id: entityId }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
+      setDialog(null);
+      await navigate({ to: '/catalog/$entityTypeId', params: { entityTypeId } });
+    }
+  });
+
   const sections = useMemo(
     () =>
       groupAttributes(family.data?.attribute_ids ?? [], attributes.data ?? [], groups.data ?? []),
@@ -197,6 +260,107 @@ export const EntityDetailPage = ({
           )}
           <span className={styles.current}>{title}</span>
         </nav>
+        <span className={styles.spacer} />
+        {canEdit && (
+          <>
+            <span className={styles.saveState}>
+              {pendingCount === 0
+                ? 'No unsaved changes'
+                : pendingCount === 1
+                  ? '1 unsaved change'
+                  : `${pendingCount} unsaved changes`}
+            </span>
+            {errors['page'] && (
+              <span role="alert" className={styles.saveError}>
+                {errors['page']}
+              </span>
+            )}
+            {Object.keys(errors).some(key => key !== 'page') && (
+              <span role="alert" className={styles.saveError}>
+                Some values were rejected
+              </span>
+            )}
+            <Button
+              variant="ghost"
+              tone="neutral"
+              disabled={pendingCount === 0 || save.isPending}
+              onClick={() => {
+                setPending({});
+                setErrors({});
+              }}
+            >
+              Discard
+            </Button>
+            <Button disabled={pendingCount === 0 || save.isPending} onClick={() => save.mutate()}>
+              {save.isPending ? 'Saving…' : 'Save'}
+            </Button>
+            <Menu>
+              <MenuTrigger
+                render={<Button variant="outline" tone="neutral" aria-label="More actions" />}
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <circle cx="5" cy="12" r="1.6" />
+                  <circle cx="12" cy="12" r="1.6" />
+                  <circle cx="19" cy="12" r="1.6" />
+                </svg>
+              </MenuTrigger>
+              <MenuContent align="end">
+                <MenuGroup>
+                  <MenuGroupLabel>Status</MenuGroupLabel>
+                  <MenuRadioGroup
+                    value={entity.data.status}
+                    onValueChange={value => changeStatus.mutate(value as EntityStatus)}
+                  >
+                    {entityStatuses.map(item => (
+                      <MenuRadioItem key={item} value={item} disabled={changeStatus.isPending}>
+                        {statusLabel(item)} <span className={styles.hint}>{statusHints[item]}</span>
+                      </MenuRadioItem>
+                    ))}
+                  </MenuRadioGroup>
+                </MenuGroup>
+                <MenuSeparator />
+                <Submenu>
+                  <SubmenuTrigger disabled={entity.data.variant_definition_id !== null}>
+                    Change family…
+                  </SubmenuTrigger>
+                  <MenuContent side="right">
+                    <MenuRadioGroup
+                      value={entity.data.family_id}
+                      onValueChange={value => {
+                        if (String(value) !== entity.data.family_id) {
+                          changeFamily.reset();
+                          setNextFamily(String(value));
+                        }
+                      }}
+                    >
+                      {(families.data ?? []).map(item => (
+                        <MenuRadioItem key={item.id} value={item.id}>
+                          {item.label}
+                        </MenuRadioItem>
+                      ))}
+                    </MenuRadioGroup>
+                  </MenuContent>
+                </Submenu>
+                <MenuSeparator />
+                <MenuItem
+                  tone="danger"
+                  onClick={() => {
+                    remove.reset();
+                    setDialog('delete');
+                  }}
+                >
+                  Delete record…
+                </MenuItem>
+              </MenuContent>
+            </Menu>
+          </>
+        )}
       </header>
 
       <section className={styles.hero}>
@@ -207,7 +371,7 @@ export const EntityDetailPage = ({
             {familyLabel && <span>· Family: {familyLabel}</span>}
             <span className={styles.chip}>
               <span className={styles.dot} data-status={entity.data.status} aria-hidden="true" />
-              {entity.data.status}
+              {statusLabel(entity.data.status)}
             </span>
           </div>
         </div>
@@ -303,32 +467,26 @@ export const EntityDetailPage = ({
           ))}
         </div>
       </div>
-      {(pendingCount > 0 || errors['page']) && (
-        <div className={styles.saveBar}>
-          <span>{pendingCount === 1 ? '1 unsaved change' : `${pendingCount} unsaved changes`}</span>
-          {errors['page'] && <span role="alert">{errors['page']}</span>}
-          {Object.keys(errors).some(key => key !== 'page') && (
-            <span role="alert" className={styles.saveError}>
-              Some values were rejected
-            </span>
-          )}
-          <span className={styles.spacer} />
-          <Button
-            variant="ghost"
-            tone="neutral"
-            disabled={save.isPending}
-            onClick={() => {
-              setPending({});
-              setErrors({});
-            }}
-          >
-            Discard all
-          </Button>
-          <Button disabled={pendingCount === 0 || save.isPending} onClick={() => save.mutate()}>
-            {save.isPending ? 'Saving…' : 'Save changes'}
-          </Button>
-        </div>
-      )}
+      <ConfirmDialog
+        open={nextFamily !== null}
+        title="Change the family?"
+        description={`Values for attributes outside the new family are kept but hidden, and come back if the family is changed back.${pendingCount > 0 ? ' Unsaved changes are discarded.' : ''}`}
+        error={changeFamily.error ? errorMessage(changeFamily.error) : undefined}
+        pending={changeFamily.isPending}
+        confirmLabel="Change family"
+        onConfirm={() => nextFamily && changeFamily.mutate(nextFamily)}
+        onClose={() => setNextFamily(null)}
+      />
+      <ConfirmDialog
+        open={dialog === 'delete'}
+        title={`Delete ${title}?`}
+        description="The record is deleted with its values, identifiers, category links and relations."
+        error={remove.error ? errorMessage(remove.error) : undefined}
+        pending={remove.isPending}
+        confirmLabel="Delete"
+        onConfirm={() => remove.mutate()}
+        onClose={() => setDialog(null)}
+      />
     </div>
   );
 };

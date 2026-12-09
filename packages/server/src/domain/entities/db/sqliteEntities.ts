@@ -1,3 +1,4 @@
+import { DatabaseError } from '../../../db/databaseError';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
   EntitiesDatabase,
@@ -360,6 +361,35 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         update.id
       ]
     );
+    return result.changes === 1;
+  }
+
+  async deleteEntity(workspaceId: string, id: string) {
+    const children = this.all(
+      'SELECT 1 AS n FROM entity WHERE workspace_id = ? AND parent_id = ? LIMIT 1',
+      [workspaceId, id],
+      row => row
+    );
+    if (children.length > 0) {
+      throw new DatabaseError('foreign', 'The entity still has children');
+    }
+    const where = 'workspace_id = ? AND entity_id = ?';
+    for (const table of [
+      'entity_resolved',
+      'value_candidate',
+      'external_identifier',
+      'entity_category'
+    ]) {
+      this.run(`DELETE FROM ${table} WHERE ${where}`, [workspaceId, id]);
+    }
+    this.run(
+      'DELETE FROM entity_relation WHERE workspace_id = ? AND (source_entity_id = ? OR target_entity_id = ?)',
+      [workspaceId, id, id]
+    );
+    const result = this.run('DELETE FROM entity WHERE workspace_id = ? AND id = ?', [
+      workspaceId,
+      id
+    ]);
     return result.changes === 1;
   }
 }
