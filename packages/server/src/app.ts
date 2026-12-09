@@ -7,6 +7,7 @@ import type { DatabaseAdapter } from './db/database';
 import { createAttributesHandler } from './domain/attributes/attributesOrpc';
 import { createEntitiesHandler } from './domain/entities/entitiesOrpc';
 import { createProtectedAuthHandler, createPublicHandler } from './domain/auth/authOrpc';
+import { createDevHandler } from './domain/dev/devOrpc';
 import { createUsersHandler } from './domain/auth/usersOrpc';
 import { createCatalogsHandler } from './domain/catalogs/catalogsOrpc';
 import { createChannelsHandler } from './domain/channels/channelsOrpc';
@@ -22,6 +23,7 @@ import { createMembersHandler } from './domain/workspace/membersOrpc';
 import { createWorkspaceHandler } from './domain/workspace/workspaceOrpc';
 import { createAuthMiddleware } from './middleware/auth';
 import { createWorkspaceAccessMiddleware } from './middleware/workspaceAccess';
+import { createDevLatencyMiddleware } from './middleware/devLatency';
 import { securityHeaders } from './middleware/securityHeaders';
 import { createLogger } from './utils/logger';
 
@@ -46,7 +48,9 @@ export const createApp = (deps: AppDependencies) => {
 
   // The web app is served same-origin (Vite proxies /api in development), so no CORS headers
   app.use(securityHeaders);
+  app.use(createDevLatencyMiddleware(deps.config.dev));
   app.use(createPublicHandler(deps));
+  app.use(createDevHandler(deps));
   app.use(createAuthMiddleware(deps.db.auth, deps.tokenService));
   app.use(createProtectedAuthHandler(deps));
   app.use(createUsersHandler(deps));

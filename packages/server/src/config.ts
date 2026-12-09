@@ -44,8 +44,14 @@ const serverEnvSchema = z.object({
     .min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_ACCESS_TOKEN_EXPIRY: durationSchema.prefault('1h'),
   JWT_REFRESH_TOKEN_EXPIRY: durationSchema.prefault('7d'),
-  TRUSTED_PROXIES: proxyListSchema.prefault('')
+  TRUSTED_PROXIES: proxyListSchema.prefault(''),
+  DEV_API_DELAY_MS: z.coerce.number().int().min(0).default(0),
+  DEV_API_DELAY_VARIANCE_MS: z.coerce.number().int().min(0).default(0),
+  DEV_USER_SWITCHER_ENABLED: z.enum(['true', 'false']).default('false')
 });
+
+// Local development conveniences; they must never be switched on in production
+const devEnvKeys = ['DEV_API_DELAY_MS', 'DEV_API_DELAY_VARIANCE_MS', 'DEV_USER_SWITCHER_ENABLED'];
 
 const positiveInt = (fallback: number) => z.coerce.number().int().positive().default(fallback);
 
@@ -81,6 +87,7 @@ export type ServerConfig = {
   isProduction: boolean;
   authMode: 'local';
   trustedProxies: string[];
+  dev: { apiDelayMs: number; apiDelayVarianceMs: number; userSwitcherEnabled: boolean };
   jwt: { secret: string; accessExpirySeconds: number; refreshExpirySeconds: number };
 };
 
@@ -109,12 +116,25 @@ export const loadDbConfig = (env: Env): DbConfig => {
 };
 
 export const loadServerConfig = (env: Env): ServerConfig => {
-  const values = parse(serverEnvSchema, withoutEmpty(env));
+  const present = withoutEmpty(env);
+  const values = parse(serverEnvSchema, present);
+  const isProduction = values.NODE_ENV === 'production';
+  const usedDevKeys = devEnvKeys.filter(key => key in present);
+  if (isProduction && usedDevKeys.length > 0) {
+    throw new Error(
+      `Invalid configuration:\nDevelopment options are not allowed in production: ${usedDevKeys.join(', ')}`
+    );
+  }
   return {
     port: values.PORT,
-    isProduction: values.NODE_ENV === 'production',
+    isProduction,
     authMode: values.AUTH_MODE,
     trustedProxies: values.TRUSTED_PROXIES,
+    dev: {
+      apiDelayMs: values.DEV_API_DELAY_MS,
+      apiDelayVarianceMs: values.DEV_API_DELAY_VARIANCE_MS,
+      userSwitcherEnabled: values.DEV_USER_SWITCHER_ENABLED === 'true'
+    },
     jwt: {
       secret: values.JWT_SECRET,
       accessExpirySeconds: values.JWT_ACCESS_TOKEN_EXPIRY,

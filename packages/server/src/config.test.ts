@@ -13,6 +13,38 @@ describe('loadServerConfig', () => {
     expect(config.jwt.accessExpirySeconds).toBe(3600);
     expect(config.jwt.refreshExpirySeconds).toBe(7 * 86400);
     expect(config.trustedProxies).toEqual([]);
+    expect(config.dev).toEqual({
+      apiDelayMs: 0,
+      apiDelayVarianceMs: 0,
+      userSwitcherEnabled: false
+    });
+  });
+
+  it('reads the development options', () => {
+    const config = loadServerConfig({
+      JWT_SECRET: secret,
+      DEV_API_DELAY_MS: '500',
+      DEV_API_DELAY_VARIANCE_MS: '200',
+      DEV_USER_SWITCHER_ENABLED: 'true'
+    });
+
+    expect(config.dev).toEqual({
+      apiDelayMs: 500,
+      apiDelayVarianceMs: 200,
+      userSwitcherEnabled: true
+    });
+  });
+
+  it('refuses development options in production', () => {
+    const production = { JWT_SECRET: secret, NODE_ENV: 'production' };
+
+    expect(() => loadServerConfig({ ...production, DEV_USER_SWITCHER_ENABLED: 'false' })).toThrow(
+      'not allowed in production: DEV_USER_SWITCHER_ENABLED'
+    );
+    expect(() => loadServerConfig({ ...production, DEV_API_DELAY_MS: '10' })).toThrow(
+      'not allowed in production: DEV_API_DELAY_MS'
+    );
+    expect(loadServerConfig({ ...production, DEV_API_DELAY_MS: '' }).dev.apiDelayMs).toBe(0);
   });
 
   it.each([
@@ -20,7 +52,9 @@ describe('loadServerConfig', () => {
     [{ JWT_SECRET: 'short' }, 'at least 32 characters'],
     [{ JWT_SECRET: secret, AUTH_MODE: 'oidc' }, 'AUTH_MODE'],
     [{ JWT_SECRET: secret, JWT_ACCESS_TOKEN_EXPIRY: 'soon' }, 'Expected a duration'],
-    [{ JWT_SECRET: secret, TRUSTED_PROXIES: 'nginx' }, 'Not an IP address']
+    [{ JWT_SECRET: secret, TRUSTED_PROXIES: 'nginx' }, 'Not an IP address'],
+    [{ JWT_SECRET: secret, DEV_API_DELAY_MS: '-5' }, 'DEV_API_DELAY_MS'],
+    [{ JWT_SECRET: secret, DEV_USER_SWITCHER_ENABLED: 'yes' }, 'DEV_USER_SWITCHER_ENABLED']
   ])('rejects %o', (env, message) => {
     expect(() => loadServerConfig(env)).toThrow(message);
   });
