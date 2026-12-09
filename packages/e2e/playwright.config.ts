@@ -1,0 +1,57 @@
+import { defineConfig, devices } from '@playwright/test';
+import {
+  adminPassword,
+  adminUsername,
+  authFile,
+  e2eEnv,
+  serverPort,
+  webPort
+} from './src/support/env';
+
+export default defineConfig({
+  testDir: './src/ui',
+  testMatch: '**/*.spec.ts',
+  // Tests share one seeded database
+  workers: 1,
+  fullyParallel: false,
+  forbidOnly: !!process.env['CI'],
+  reporter: [['list'], ['html', { open: 'never' }]],
+  use: {
+    baseURL: `http://localhost:${webPort}`,
+    trace: 'retain-on-failure'
+  },
+  projects: [
+    { name: 'setup', testMatch: '**/auth.setup.ts' },
+    {
+      name: 'chromium',
+      testIgnore: '**/login.spec.ts',
+      use: { ...devices['Desktop Chrome'], storageState: authFile },
+      dependencies: ['setup']
+    },
+    {
+      name: 'chromium-anonymous',
+      testMatch: '**/login.spec.ts',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['setup']
+    }
+  ],
+  webServer: [
+    {
+      // Bootstrap starts from scratch, so every run sees the same seeded data
+      command: 'pnpm --filter @hyllahq/server bootstrap && pnpm --filter @hyllahq/server start',
+      cwd: '../..',
+      url: `http://localhost:${serverPort}/api/health`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: { ...e2eEnv, ADMIN_USERNAME: adminUsername, ADMIN_PASSWORD: adminPassword }
+    },
+    {
+      command: 'pnpm --filter @hyllahq/web dev --bypass-lock',
+      cwd: '../..',
+      url: `http://localhost:${webPort}`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: { PORT: String(webPort), SERVER_PORT: String(serverPort) }
+    }
+  ]
+});

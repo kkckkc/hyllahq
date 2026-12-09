@@ -39,3 +39,6 @@ jobs:
       - run: pnpm test:db-contract
         env:
           TEST_DATABASE_URL: postgresql://hyllahq:hyllahq@localhost:5432/hyllahq
+      - run: pnpm test:e2e:api
+        env:
+          TEST_DATABASE_URL: postgresql://hyllahq:hyllahq@localhost:5432/hyllahq
