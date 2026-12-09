@@ -67,6 +67,9 @@ const catalogRoute = createRoute({
     return {
       ...(typeof search['q'] === 'string' && search['q'] !== '' ? { q: search['q'] } : {}),
       ...(status ? { status } : {}),
+      ...(typeof search['outdated'] === 'string' && search['outdated'] !== ''
+        ? { outdated: search['outdated'] }
+        : {}),
       ...(Number.isInteger(page) && page > 1 ? { page } : {})
     };
   },

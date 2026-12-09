@@ -407,4 +407,53 @@ describe('values API', () => {
       );
     });
   });
+  describe('outdated translations', () => {
+    const entityTypeId = async () =>
+      (await db.entities.getEntity('default', model))!.entity_type_id;
+    const outdatedPath = (entity: string, locale: string) => path(entity, name, locale, '*');
+    const read = async (entity: string, locale: string) =>
+      (await (await call('GET', outdatedPath(entity, locale))).json()) as {
+        outdated: boolean;
+        source_locale: string | null;
+      };
+
+    it('flags a translation when its source changes, and clears it on confirmation', async () => {
+      await call('PUT', outdatedPath(model, 'en'), { value: 'Shirt' });
+      await call('PUT', outdatedPath(model, 'sv-SE'), { value: 'Skjorta' });
+      expect(await read(model, 'sv-SE')).toMatchObject({ outdated: false, source_locale: 'en' });
+
+      await call('PUT', outdatedPath(model, 'en'), { value: 'Blouse' });
+      expect(await read(model, 'sv-SE')).toMatchObject({ outdated: true, source_locale: 'en' });
+      expect((await read(model, 'en')).outdated).toBe(false);
+
+      const search = async (locale: string) =>
+        (
+          (await (
+            await call(
+              'GET',
+              `${base}/entities/search?entity_type_id=${await entityTypeId()}&outdated_locale=${locale}`
+            )
+          ).json()) as { total: number }
+        ).total;
+      expect(await search('sv-SE')).toBe(1);
+      expect(await search('en')).toBe(0);
+
+      expect((await call('POST', `${outdatedPath(model, 'sv-SE')}/mark-current`)).status).toBe(200);
+      expect((await read(model, 'sv-SE')).outdated).toBe(false);
+      expect(await search('sv-SE')).toBe(0);
+    });
+
+    it('does not flag a value without a source, and refuses a source of its own locale', async () => {
+      await call('PUT', outdatedPath(model, 'sv-SE'), { value: 'Skjorta' });
+      expect(await read(model, 'sv-SE')).toMatchObject({ outdated: false, source_locale: null });
+      expect(
+        (
+          await call('PUT', outdatedPath(model, 'sv-SE'), {
+            value: 'Skjorta',
+            source_locale: 'sv-SE'
+          })
+        ).status
+      ).toBe(400);
+    });
+  });
 });

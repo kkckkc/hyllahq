@@ -48,6 +48,8 @@ export type EntitySearchFilter = {
   q?: string;
   status?: EntityStatus;
   family_id?: string;
+  /** Only entities, or variants below them, with a translation into this locale that is outdated. */
+  outdated_locale?: string;
   limit: number;
   offset: number;
 };

@@ -31,7 +31,8 @@ export const AttributeValueField = ({
   onDiscard,
   overridden = false,
   onOverride,
-  onRemoveOverride
+  onRemoveOverride,
+  onMarkCurrent
 }: {
   attribute: Attribute;
   locale: string;
@@ -51,12 +52,15 @@ export const AttributeValueField = ({
   onOverride?: () => void;
   /** Drops the own value of an overridden attribute, so the record inherits again */
   onRemoveOverride?: () => void;
+  /** Confirms the translation still holds after its source changed */
+  onMarkCurrent?: () => void;
 }) => {
   const cell = valueCell(attribute, locale, channel);
   const stored = draftFromValue(attribute, resolved?.value);
   const draft = edit?.draft ?? stored;
 
   const locked = lock !== undefined;
+  const outdated = resolved?.outdated === true && !resolved.inherited;
   // A value that comes from another locale or channel by fallback is not edited in place
   const fallback =
     resolved !== undefined &&
@@ -71,6 +75,7 @@ export const AttributeValueField = ({
         {lock && <span className={styles.chip}>{lock.label}</span>}
         {overridden && <span className={styles.chip}>overridden</span>}
         {fallback && <span className={styles.chip}>fallback</span>}
+        {outdated && <span className={styles.chip}>outdated</span>}
         {edit && <span className={styles.chip}>unsaved</span>}
       </div>
       <ValueInput
@@ -86,6 +91,11 @@ export const AttributeValueField = ({
           Saving sets a value here.
         </FieldDescription>
       )}
+      {outdated && (
+        <FieldDescription>
+          The {resolved.source_locale} text has changed since this was translated.
+        </FieldDescription>
+      )}
       {lock && <FieldDescription>{lock.note}</FieldDescription>}
       <FieldError match={error !== undefined}>{error}</FieldError>
       {!disabled && lock?.canOverride && (
@@ -99,6 +109,13 @@ export const AttributeValueField = ({
         <div className={styles.actions}>
           <Button variant="ghost" tone="neutral" size="sm" onClick={onRemoveOverride}>
             Remove override
+          </Button>
+        </div>
+      )}
+      {!disabled && outdated && !edit && (
+        <div className={styles.actions}>
+          <Button variant="ghost" tone="neutral" size="sm" onClick={onMarkCurrent}>
+            Mark up to date
           </Button>
         </div>
       )}

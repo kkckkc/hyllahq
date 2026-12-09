@@ -150,6 +150,16 @@ export const EntityDetailPage = ({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const pendingCount = Object.keys(pending).length;
 
+  const markCurrent = useMutation({
+    mutationFn: (address: { attribute_id: string; locale: string; channel: string }) =>
+      api.values.markCurrent({ workspace: WORKSPACE, id: entityId, ...address }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['values', WORKSPACE, entityId] });
+      await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
+    },
+    onError: failure => setErrors({ page: errorMessage(failure) })
+  });
+
   const save = useMutation({
     // One at a time: each write is a change set of the same record
     mutationFn: async () => {
@@ -660,6 +670,13 @@ export const EntityDetailPage = ({
                           resolved?.from.entity_id,
                           overridden || pending[key] !== undefined
                         )}
+                        onMarkCurrent={() =>
+                          markCurrent.mutate({
+                            attribute_id: attribute.id,
+                            locale: resolved?.from.locale ?? cell.locale,
+                            channel: resolved?.from.channel ?? cell.channel
+                          })
+                        }
                         onOverride={() =>
                           setPending(current => ({
                             ...current,

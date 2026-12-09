@@ -320,6 +320,37 @@ const checkReferences = async (
 };
 
 /**
+ * What a translation records about its source: the locale it was translated from, and the
+ * sequence of the latest change to that source. Null when the value is not a translation, which is
+ * when it is not localised, has no source locale, or the source has no value to translate from.
+ * The source locale defaults to the fallback of the locale.
+ */
+const sourceMark = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  address: ValueAddress,
+  requested: string | undefined
+) => {
+  const locale = address.locale ?? '';
+  if (locale === '') return null;
+  const source = requested ?? (await db.locales.getLocale(workspaceId, locale))?.fallback_code;
+  if (!source) return null;
+  if (source === locale) throw new ValueError('A value cannot be translated from its own locale');
+  if (!(await db.locales.getLocale(workspaceId, source))) {
+    throw new ValueError(`Locale '${source}' not found`);
+  }
+  const chain = await entityChain(db, workspaceId, address.entityId);
+  const sequence = await db.values.latestChangeSequence(
+    workspaceId,
+    chain,
+    address.attributeId,
+    source,
+    address.channel ?? ''
+  );
+  return sequence === 0 ? null : { source_locale: source, source_sequence: sequence };
+};
+
+/**
  * Sets the value one source has for an address. A proposal (`state: 'proposed'`) is stored but
  * does not resolve until it is accepted.
  */
@@ -331,8 +362,9 @@ export const setValue = async (
   {
     state = 'active',
     allowAxis = false,
+    sourceLocale,
     ...options
-  }: Options & { state?: CandidateState; allowAxis?: boolean } = {}
+  }: Options & { state?: CandidateState; allowAxis?: boolean; sourceLocale?: string } = {}
 ) => {
   const attribute = await db.attributes.getAttribute(context.workspaceId, address.attributeId);
   if (!attribute) throw new ValueError('Attribute not found');
@@ -351,6 +383,7 @@ export const setValue = async (
   const definition = { type: attribute.type, config: attribute.config } as AttributeDefinition;
   const parsed = parseAttributeValue(definition, raw, { previous: existing?.value });
   await checkReferences(db, context.workspaceId, definition, parsed.value, existing?.value);
+  const mark = await sourceMark(db, context.workspaceId, address, sourceLocale);
 
   await applyChange(db, context, address, options, previous => ({
     ...keyOf(context.workspaceId, address),
@@ -360,9 +393,50 @@ export const setValue = async (
     actor: context.actor ?? previous?.actor ?? null,
     job: context.job ?? null,
     raw_ref: context.rawRef ?? null,
+    source_locale: mark?.source_locale ?? null,
+    source_sequence: mark?.source_sequence ?? null,
     updated_at: new Date()
   }));
 };
+
+/**
+ * Confirms that a translation still holds after its source changed, without editing it. Takes
+ * the current state of the source as the one the translation is based on.
+ */
+export const markCurrent = async (
+  db: DatabaseAdapter,
+  context: WriteContext,
+  address: ValueAddress
+) => {
+  const existing = await db.values.getCandidate(keyOf(context.workspaceId, address));
+  if (!existing) throw new ValueError('Value not found');
+  if (existing.source_locale === null) throw new ValueError('The value is not a translation');
+  const mark = await sourceMark(db, context.workspaceId, address, existing.source_locale);
+  await db.values.upsertCandidate({
+    ...existing,
+    source_sequence: mark?.source_sequence ?? existing.source_sequence
+  });
+};
+
+/** Whether the source of a translation has changed since it was written or confirmed. */
+export const isOutdated = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  chain: string[],
+  candidate: Pick<
+    ValueCandidateDb,
+    'attribute_id' | 'channel' | 'source_locale' | 'source_sequence'
+  >
+) =>
+  candidate.source_locale !== null &&
+  candidate.source_sequence !== null &&
+  (await db.values.latestChangeSequence(
+    workspaceId,
+    chain,
+    candidate.attribute_id,
+    candidate.source_locale,
+    candidate.channel
+  )) > candidate.source_sequence;
 
 /** Removes the candidate of one source. Returns false when there was none. */
 export const removeValue = async (
@@ -398,6 +472,10 @@ export type ReadValue = {
   from: { entity_id: string; locale: string; channel: string; source: string };
   /** The locale the value is taken from when a fallback locale supplied it; null otherwise. */
   fallback: { locale: string } | null;
+  /** The locale the value was translated from, when it is a translation. */
+  source_locale: string | null;
+  /** True when the source of the translation changed after it was written or confirmed. */
+  outdated: boolean;
 };
 
 /**
@@ -435,8 +513,18 @@ export const readValues = async (
       ...(rank ? { rank } : {})
     });
     if (result) {
+      const winner = candidates.find(
+        candidate =>
+          candidate.attribute_id === attributeId &&
+          candidate.entity_id === result.from.entity_id &&
+          candidate.locale === result.from.locale &&
+          candidate.channel === result.from.channel &&
+          candidate.source === result.from.source
+      );
       values.push({
         attribute_id: attributeId,
+        source_locale: winner?.source_locale ?? null,
+        outdated: winner ? await isOutdated(db, workspaceId, chain, winner) : false,
         inherited: result.from.entity_id !== entityId,
         overridden:
           result.from.entity_id === entityId &&

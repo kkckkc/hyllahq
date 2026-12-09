@@ -183,6 +183,25 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
             AND jsonb_typeof(v.value) = 'string' AND (v.value #>> '{}') ILIKE ${pattern})
       )`
       }
+      ${
+        filter.outdated_locale === undefined
+          ? this.sql``
+          : this.sql`AND EXISTS (SELECT 1 FROM value_candidate v
+          WHERE v.workspace_id = e.workspace_id AND v.state = 'active' AND v.locale = ${filter.outdated_locale}
+            AND v.source_locale IS NOT NULL AND v.source_sequence IS NOT NULL
+            AND v.entity_id IN (WITH RECURSIVE d(id) AS (
+              SELECT e.id UNION SELECT c.id FROM entity c JOIN d ON c.parent_id = d.id
+                WHERE c.workspace_id = e.workspace_id) SELECT id FROM d)
+            AND v.source_sequence < COALESCE((
+              SELECT MAX(cs.sequence) FROM value_change vc
+              JOIN change_set cs ON cs.id = vc.change_set_id
+              WHERE cs.workspace_id = v.workspace_id AND vc.attribute_id = v.attribute_id
+                AND vc.locale = v.source_locale AND vc.channel IN (v.channel, '')
+                AND vc.entity_id IN (WITH RECURSIVE a(id, parent_id) AS (
+                  SELECT id, parent_id FROM entity WHERE workspace_id = v.workspace_id AND id = v.entity_id
+                  UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
+                    WHERE p.workspace_id = v.workspace_id) SELECT id FROM a)), 0))`
+      }
     `;
     const counts = await this.sql<{ total: number }[]>`
       SELECT COUNT(*)::int AS total FROM entity e WHERE ${where}

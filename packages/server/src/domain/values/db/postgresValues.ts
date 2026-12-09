@@ -51,14 +51,16 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
   async upsertCandidate(candidate: ValueCandidateDb) {
     await this.sql`
       INSERT INTO value_candidate (workspace_id, entity_id, attribute_id, locale, channel, source,
-        state, value, number, actor, job, raw_ref, updated_at)
+        state, value, number, actor, job, raw_ref, source_locale, source_sequence, updated_at)
       VALUES (${candidate.workspace_id}, ${candidate.entity_id}, ${candidate.attribute_id},
         ${candidate.locale}, ${candidate.channel}, ${candidate.source}, ${candidate.state},
         ${this.json(candidate.value)}, ${candidate.number}, ${candidate.actor}, ${candidate.job},
-        ${candidate.raw_ref}, ${candidate.updated_at})
+        ${candidate.raw_ref}, ${candidate.source_locale}, ${candidate.source_sequence},
+        ${candidate.updated_at})
       ON CONFLICT (workspace_id, entity_id, attribute_id, locale, channel, source) DO UPDATE SET
         state = EXCLUDED.state, value = EXCLUDED.value, number = EXCLUDED.number,
         actor = EXCLUDED.actor, job = EXCLUDED.job, raw_ref = EXCLUDED.raw_ref,
+        source_locale = EXCLUDED.source_locale, source_sequence = EXCLUDED.source_sequence,
         updated_at = EXCLUDED.updated_at
     `.catch(normalizePostgresError);
   }
@@ -108,6 +110,24 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
         AND change_set.sequence <= ${upTo}
       ORDER BY change_set.sequence, value_change.ordinal
     `.catch(normalizePostgresError);
+  }
+
+  async latestChangeSequence(
+    workspaceId: string,
+    entityIds: string[],
+    attributeId: string,
+    locale: string,
+    channel: string
+  ) {
+    if (entityIds.length === 0) return 0;
+    const rows = await this.sql<{ latest: number | null }[]>`
+      SELECT MAX(change_set.sequence)::int AS latest FROM value_change
+      JOIN change_set ON change_set.id = value_change.change_set_id
+      WHERE change_set.workspace_id = ${workspaceId} AND value_change.attribute_id = ${attributeId}
+        AND value_change.locale = ${locale} AND value_change.channel IN ${this.sql([channel, ''])}
+        AND value_change.entity_id IN ${this.sql(entityIds)}
+    `.catch(normalizePostgresError);
+    return rows[0]?.latest ?? 0;
   }
 
   async listChangeSets(workspaceId: string) {

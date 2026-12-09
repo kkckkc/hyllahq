@@ -19,6 +19,10 @@ export type ValueCandidateDb = CandidateKey & {
   actor: string | null;
   job: string | null;
   raw_ref: string | null;
+  /** The locale this value was translated from; null when it is not a translation. */
+  source_locale: string | null;
+  /** The sequence of the latest change to the source when this value was written or confirmed. */
+  source_sequence: number | null;
   updated_at: Date;
 };
 
@@ -66,6 +70,17 @@ export type ValuesDatabase = {
     after: number,
     upTo: number
   ): Promise<(ValueChangeDb & { sequence: number })[]>;
+  /**
+   * The newest change sequence among changes to the attribute at the locale on the entities, in
+   * the channel or without one; 0 when there is none. Used to tell when a source has moved on.
+   */
+  latestChangeSequence(
+    workspaceId: string,
+    entityIds: string[],
+    attributeId: string,
+    locale: string,
+    channel: string
+  ): Promise<number>;
   listChangeSets(workspaceId: string): Promise<ChangeSetDb[]>;
 
   getResolved(workspaceId: string, entityId: string): Promise<ResolvedValues | null>;
