@@ -113,4 +113,10 @@ export type EntitiesDatabase = {
     > &
       Partial<Pick<EntityDb, 'variant_definition_id'>>
   ): Promise<boolean>;
+  /**
+   * Removes the entity with its resolved and candidate values, external identifiers, category
+   * links and relations (either end); change history is kept. Throws a `foreign` DatabaseError
+   * while the entity has children.
+   */
+  deleteEntity(workspaceId: string, id: string): Promise<boolean>;
 };

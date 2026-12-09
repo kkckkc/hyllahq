@@ -364,6 +364,16 @@ describe('entities API', () => {
     expect((await call('GET', `${base}/entities/nope`)).status).toBe(404);
   });
 
+  it('deletes an entity for editors only', async () => {
+    const { type } = await setup();
+    const entity = await json(await createEntity({ entity_type_id: type['id'] }));
+    const path = `${base}/entities/${entity['id']}`;
+    expect((await call('DELETE', path, undefined, member)).status).toBe(403);
+    expect((await call('DELETE', path)).status).toBe(200);
+    expect((await call('GET', path)).status).toBe(404);
+    expect((await call('DELETE', path)).status).toBe(404);
+  });
+
   it('does not delete a family that has entities', async () => {
     const { type, family } = await setup();
     await createEntity({ entity_type_id: type['id'], family_id: family['id'] });

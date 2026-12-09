@@ -134,7 +134,16 @@ export const entitiesContract = {
           'Moves a variant, with everything below it, to another parent at the same level of the same tree'
       })
       .input(idParams.extend({ parent_id: z.string() }))
-      .output(entitySchema)
+      .output(entitySchema),
+    delete: oc
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/entities/{id}',
+        description:
+          'Deletes a record with its values, identifiers, category links and relations; refused with 409 while it has variants'
+      })
+      .input(idParams)
+      .output(z.object({ ok: z.literal(true) }))
   }
 };
 

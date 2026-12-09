@@ -192,6 +192,10 @@ family deletes nothing; values for attributes outside the new family are hidden 
 and the projection until the family changes back, or listed with `include_dormant=true` and
 `dormant: true`. Base attribute values never go dormant.
 
+Deleting an entity (`deleteEntity`) removes its candidate and resolved values, external identifiers,
+category links and relations (either end) in one transaction. Change history is kept. It throws
+`foreign` while the entity has children, so a variant tree is deleted from the bottom up.
+
 Implementation (#84), in `005_entities.*.sql`:
 
 - Tables: `entity_type`, `family`, `entity_type_group` (base groups), `family_group` and `entity`.

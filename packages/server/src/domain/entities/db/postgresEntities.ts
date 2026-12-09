@@ -1,3 +1,4 @@
+import { DatabaseError } from '../../../db/databaseError';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
   EntitiesDatabase,
@@ -242,6 +243,35 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         axis_key = ${update.axis_key},
         variant_definition_id = COALESCE(${update.variant_definition_id ?? null}, variant_definition_id)
       WHERE workspace_id = ${update.workspace_id} AND id = ${update.id}
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
+  async deleteEntity(workspaceId: string, id: string) {
+    const children = await this.sql`
+      SELECT 1 FROM entity WHERE workspace_id = ${workspaceId} AND parent_id = ${id} LIMIT 1
+    `.catch(normalizePostgresError);
+    if (children.length > 0) {
+      throw new DatabaseError('foreign', 'The entity still has children');
+    }
+    await this.sql`
+      DELETE FROM entity_resolved WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM value_candidate WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM external_identifier WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM entity_category WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM entity_relation
+      WHERE workspace_id = ${workspaceId} AND (source_entity_id = ${id} OR target_entity_id = ${id})
+    `.catch(normalizePostgresError);
+    const result = await this.sql`
+      DELETE FROM entity WHERE workspace_id = ${workspaceId} AND id = ${id}
     `.catch(normalizePostgresError);
     return result.count === 1;
   }
