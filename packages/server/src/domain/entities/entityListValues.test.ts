@@ -15,6 +15,7 @@ const attribute = (overrides: Partial<AttributeDb>): AttributeDb => ({
   localizable: false,
   scopable: false,
   key_attribute: true,
+  overridable: false,
   sort_order: 0,
   archived: false,
   created_at: new Date(0),

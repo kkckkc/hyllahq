@@ -166,8 +166,9 @@ dormant values. See `docs/data-model.md`.
 A family can have variant definitions: levels (model, colour, size, ...), the axes that tell siblings
 apart, and the attributes owned by each level. A root names its definition, and each variant gives
 the axis values of its level. Values are inherited down the tree and resolved on read; an attribute
-can only be edited at the level that owns it, and `inherited` in the value responses tells whether a
-value is set on the entity or on an ancestor. Definitions are managed under
+can only be edited at the level that owns it, unless the attribute is overridable, when a variant can
+set its own value. `inherited` and `overridden` in the value responses tell whether a value is set on
+the entity or on an ancestor, or overrides one. Definitions are managed under
 `.../families/{family}/variant-definitions`; changing the levels of a tree that exists goes through
 `preview-migration` and `apply-migration`. A channel's `syndication_level` decides which level
 `.../channels/{channel}/export` flattens to.
@@ -182,8 +183,11 @@ the attribute it concerns.
 A record in a variant tree also has a Variants tab: the tree, and a matrix of the combinations of
 the first two levels' axes (when both are a single select) where a missing combination is created
 with one click. `entities.tree` returns the whole tree with the axis values of each variant. On a
-variant, an attribute owned by another level is read-only and says where it is edited, with a link
-to that record, because an attribute can only be edited at the level that owns it. A variant is
+variant, the editor holds the attributes set at its own level and the overridable ones from above;
+an overridable attribute offers an Override action, and an overridden one is marked and has Remove
+override. The other values that flow down are listed in an "Inherited from above" table with the
+level they come from and a link to edit them there. Attributes owned by a level below are not shown.
+A variant is
 moved to another parent at the same level from the more-actions menu. A new record can name a
 variant definition, which is how a tree starts.
 

@@ -22,6 +22,9 @@ const resolvedValueSchema = z.object({
   attribute_id: z.string(),
   value: z.unknown(),
   inherited: z.boolean().describe('True when the value is set on an ancestor, not on the entity'),
+  overridden: z
+    .boolean()
+    .describe('True when the entity sets its own value over one set on an ancestor'),
   dormant: z
     .boolean()
     .describe('True when the attribute is outside the family of the entity; hidden by default'),

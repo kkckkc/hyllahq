@@ -31,6 +31,8 @@ export type AttributeDb = {
   scopable: boolean;
   /** Shown as a column in the list of records. */
   key_attribute: boolean;
+  /** A variant below the owning level may set its own value. */
+  overridable: boolean;
   sort_order: number;
   archived: boolean;
   created_at: Date;
@@ -48,6 +50,7 @@ export type AttributeDbUpdate = Pick<
   | 'localizable'
   | 'scopable'
   | 'key_attribute'
+  | 'overridable'
   | 'sort_order'
   | 'archived'
 > & { updated_at: Date };

@@ -203,11 +203,32 @@ export const seedDemoEntities = async (db: DatabaseAdapter, workspaceId = 'defau
 
       // Variants are drafts until the model is active
       const status = demo.status === 'active' ? 'active' : 'draft';
+      // The short description is overridable: the first colour of a model words its own
+      const shortId = attributes.get('short_description');
+      const overrides = shortId !== undefined && hasEnglish;
+      if (overrides) {
+        await setValue(
+          tx,
+          { workspaceId },
+          { entityId: root.id, attributeId: shortId, locale: 'en', source: 'ui' },
+          `${demo.name}, a model in several colours and sizes`
+        );
+      }
+      let first = true;
       for (const { colour: colourCode, sizes } of demo.colours) {
         const colourEntity = await add(familyId, status, root.id, {
           definitionId: treeId,
           axis: { attributeId: colour, value: colourCode }
         });
+        if (overrides && first) {
+          await setValue(
+            tx,
+            { workspaceId },
+            { entityId: colourEntity.id, attributeId: shortId, locale: 'en', source: 'ui' },
+            `${demo.name} in ${colourCode}`
+          );
+        }
+        first = false;
         for (const sizeCode of sizes) {
           await add(familyId, status, colourEntity.id, {
             definitionId: treeId,

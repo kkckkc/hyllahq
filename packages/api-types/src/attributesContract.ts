@@ -213,6 +213,11 @@ const attributeSchema = variants({
   key_attribute: z
     .boolean()
     .describe('Shown as a column in the list of records; the first one also names a record'),
+  overridable: z
+    .boolean()
+    .describe(
+      'A variant below the owning level may set its own value instead of the inherited one'
+    ),
   sort_order: z.number().int(),
   archived: z.boolean(),
   created_at: z.string(),
@@ -228,6 +233,7 @@ const createAttributeSchema = variants({
   localizable: z.boolean().default(false),
   scopable: z.boolean().default(false),
   key_attribute: z.boolean().default(false),
+  overridable: z.boolean().default(false),
   sort_order: z.number().int().optional().describe('Defaults to the end of the list')
 });
 
@@ -279,6 +285,7 @@ export const attributesContract = {
           localizable: z.boolean().optional(),
           scopable: z.boolean().optional(),
           key_attribute: z.boolean().optional(),
+          overridable: z.boolean().optional(),
           sort_order: z.number().int().optional(),
           archived: z.boolean().optional(),
           config: z

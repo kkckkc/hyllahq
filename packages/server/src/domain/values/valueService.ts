@@ -254,7 +254,7 @@ const checkLevel = async (
   db: DatabaseAdapter,
   workspaceId: string,
   entityId: string,
-  attribute: { id: string; code: string },
+  attribute: { id: string; code: string; overridable: boolean },
   allowAxis: boolean
 ) => {
   const entity = await db.entities.getEntity(workspaceId, entityId);
@@ -264,9 +264,12 @@ const checkLevel = async (
 
   const depth = (await entityChain(db, workspaceId, entityId)).length - 1;
   const owner = ownerLevel(definition.levels, attribute.id);
-  if (owner !== depth) {
+  const isAxis = definition.levels.some(level => level.axes.includes(attribute.id));
+  if (owner !== depth && !(attribute.overridable && depth > owner && !isAxis)) {
     throw new ValueError(
-      `Attribute '${attribute.code}' is edited at level ${owner}, not on an entity at level ${depth}`
+      depth > owner
+        ? `Attribute '${attribute.code}' cannot be overridden on an entity at level ${depth}`
+        : `Attribute '${attribute.code}' is edited at level ${owner}, not on an entity at level ${depth}`
     );
   }
   if (depth > 0 && !allowAxis && definition.levels[depth - 1]?.axes.includes(attribute.id)) {
@@ -274,6 +277,23 @@ const checkLevel = async (
       `Attribute '${attribute.code}' is an axis and is set when the variant is created`
     );
   }
+};
+
+/** Whether any variant holds its own value for an attribute owned by a higher level. */
+export const attributeHasOverrides = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  attributeId: string
+) => {
+  for (const entityId of await db.values.listAttributeEntityIds(workspaceId, attributeId)) {
+    const entity = await db.entities.getEntity(workspaceId, entityId);
+    if (!entity?.variant_definition_id) continue;
+    const definition = await db.variants.getDefinition(workspaceId, entity.variant_definition_id);
+    if (!definition) continue;
+    const depth = (await entityChain(db, workspaceId, entityId)).length - 1;
+    if (depth > ownerLevel(definition.levels, attributeId)) return true;
+  }
+  return false;
 };
 
 /**
@@ -375,6 +395,8 @@ export type ReadValue = {
   value: unknown;
   /** True when the value is set on an ancestor, not on the entity. */
   inherited: boolean;
+  /** True when the entity sets its own value over one set on an ancestor. */
+  overridden: boolean;
   /** True when the attribute is outside the family of the entity; only listed on request. */
   dormant: boolean;
   from: { entity_id: string; locale: string; channel: string; source: string };
@@ -417,6 +439,14 @@ export const readValues = async (
       values.push({
         attribute_id: attributeId,
         inherited: result.from.entity_id !== entityId,
+        overridden:
+          result.from.entity_id === entityId &&
+          candidates.some(
+            candidate =>
+              candidate.attribute_id === attributeId &&
+              candidate.entity_id !== entityId &&
+              candidate.state === 'active'
+          ),
         dormant: !allowed.has(attributeId),
         ...result
       });

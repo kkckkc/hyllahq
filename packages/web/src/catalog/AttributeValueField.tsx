@@ -28,7 +28,10 @@ export const AttributeValueField = ({
   disabled,
   lock,
   onChange,
-  onDiscard
+  onDiscard,
+  overridden = false,
+  onOverride,
+  onRemoveOverride
 }: {
   attribute: Attribute;
   locale: string;
@@ -39,9 +42,15 @@ export const AttributeValueField = ({
   error: string | undefined;
   disabled: boolean;
   /** Why the attribute cannot be edited on this record, when it cannot */
-  lock: { label: string; note: ReactNode } | undefined;
+  lock: { label: string; note: ReactNode; canOverride?: boolean } | undefined;
   onChange: (draft: ValueDraft, stored: ValueDraft) => void;
   onDiscard: () => void;
+  /** The record holds its own value for an attribute owned by a level above */
+  overridden?: boolean;
+  /** Starts an own value for an inherited attribute that may be overridden */
+  onOverride?: () => void;
+  /** Drops the own value of an overridden attribute, so the record inherits again */
+  onRemoveOverride?: () => void;
 }) => {
   const cell = valueCell(attribute, locale, channel);
   const stored = draftFromValue(attribute, resolved?.value);
@@ -60,6 +69,7 @@ export const AttributeValueField = ({
         <FieldLabel optional={false}>{attribute.label}</FieldLabel>
         {scopeLabel(attribute) && <span className={styles.chip}>{scopeLabel(attribute)}</span>}
         {lock && <span className={styles.chip}>{lock.label}</span>}
+        {overridden && <span className={styles.chip}>overridden</span>}
         {fallback && <span className={styles.chip}>fallback</span>}
         {edit && <span className={styles.chip}>unsaved</span>}
       </div>
@@ -77,6 +87,20 @@ export const AttributeValueField = ({
       )}
       {lock && <FieldDescription>{lock.note}</FieldDescription>}
       <FieldError match={error !== undefined}>{error}</FieldError>
+      {!disabled && lock?.canOverride && (
+        <div className={styles.actions}>
+          <Button variant="ghost" tone="neutral" size="sm" onClick={onOverride}>
+            Override
+          </Button>
+        </div>
+      )}
+      {!disabled && overridden && !edit && (
+        <div className={styles.actions}>
+          <Button variant="ghost" tone="neutral" size="sm" onClick={onRemoveOverride}>
+            Remove override
+          </Button>
+        </div>
+      )}
       {!disabled && edit && (
         <div className={styles.actions}>
           <Button variant="ghost" tone="neutral" size="sm" onClick={onDiscard}>

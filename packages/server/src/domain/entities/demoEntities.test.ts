@@ -41,6 +41,16 @@ describe('demo entities', () => {
     const [type] = await db.entities.listEntityTypes('default');
     expect(await db.entities.listFamilies('default', type!.id)).toHaveLength(2);
 
+    // The short description is overridable, and the first colour of each model overrides it
+    const attributes = await db.attributes.listAttributes('default', false);
+    const short = attributes.find(attribute => attribute.code === 'short_description');
+    expect(short?.overridable).toBe(true);
+    const holders = await db.values.listAttributeEntityIds('default', short!.id);
+    const overriding = entities.filter(
+      entity => entity.parent_id !== null && holders.includes(entity.id)
+    );
+    expect(overriding.length).toBeGreaterThan(0);
+
     // Every product is titled by its name, the first key attribute
     const { items } = await db.entities.searchEntities('default', {
       entity_type_id: type!.id,

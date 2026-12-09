@@ -107,16 +107,25 @@ const plan = async (
   const levelRemoved = new Set(
     problems.filter(problem => problem.kind === 'level_removed').map(problem => problem.entity_id)
   );
+  const overridable = new Set(
+    (await db.attributes.listAttributes(definition.workspace_id, true))
+      .filter(attribute => attribute.overridable)
+      .map(attribute => attribute.id)
+  );
+  const isAxis = (attributeId: string) => levels.some(level => level.axes.includes(attributeId));
   for (const candidate of candidates) {
     if (levelRemoved.has(candidate.entity_id)) continue;
     const depth = depths.get(candidate.entity_id) ?? 0;
-    if (ownerLevel(levels, candidate.attribute_id) !== depth) {
+    const owner = ownerLevel(levels, candidate.attribute_id);
+    const isOverride =
+      overridable.has(candidate.attribute_id) && depth > owner && !isAxis(candidate.attribute_id);
+    if (owner !== depth && !isOverride) {
       misplaced.push(candidate);
       problems.push({
         entity_id: candidate.entity_id,
         kind: 'misplaced_value',
         attribute_id: candidate.attribute_id,
-        message: `The value is at level ${depth}, but the attribute is owned by level ${ownerLevel(levels, candidate.attribute_id)}`
+        message: `The value is at level ${depth}, but the attribute is owned by level ${owner}`
       });
     }
   }

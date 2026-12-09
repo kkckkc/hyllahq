@@ -13,6 +13,7 @@ type DemoAttribute = {
   localizable?: boolean;
   scopable?: boolean;
   key_attribute?: boolean;
+  overridable?: boolean;
 };
 
 type DemoGroup = { code: string; label: string; attributes: DemoAttribute[] };
@@ -43,14 +44,16 @@ export const demoGroups: DemoGroup[] = [
         type: 'text',
         config: { max_length: 300 },
         localizable: true,
-        scopable: true
+        scopable: true,
+        overridable: true
       },
       {
         code: 'description',
         label: 'Description',
         type: 'rich_text',
         localizable: true,
-        scopable: true
+        scopable: true,
+        overridable: true
       },
       {
         code: 'brand',
@@ -273,6 +276,7 @@ export const seedDemoAttributes = async (
           localizable: attribute.localizable ?? false,
           scopable: attribute.scopable ?? false,
           key_attribute: attribute.key_attribute ?? false,
+          overridable: attribute.overridable ?? false,
           archived: false,
           created_at: now,
           updated_at: now

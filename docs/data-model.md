@@ -295,16 +295,18 @@ variant_definition  family, code, levels: [{ axes: [attribute], attributes: [att
 - A family can have several definitions (colour and size for jackets, size only for socks, none for
   accessories). The root entity picks one when created. No definition means a root without children,
   with no special case.
-- Each attribute is owned by exactly one level and edited only there. Everything not listed belongs
-  to the root. The entity type's base group says an attribute exists, and the variant definition says
+- Each attribute is owned by exactly one level. It is edited there, and below it only when the
+  attribute is overridable (see below). Everything not listed belongs to the root. The entity type's base group says an attribute exists, and the variant definition says
   at which level.
 - Axes are attributes, usually selects, set once and normally neither localised nor scoped. Sibling
   axis combinations are unique.
 - Children take the family from the root. Changing the family is an operation on the whole tree.
-- No overrides at a lower level by default. If needed, an explicit per-attribute "overridable at
-  level N" flag keeps resolution simple.
-- Moving a variant to another parent is allowed. Its own values move with it and inherited values
-  change.
+- Overrides are off by default. An attribute with the `overridable` flag may be given its own value
+  on any variant below the owning level. The nearest value wins, so an override applies to the
+  variant and everything below it, except variants below that hold an override of their own. Axes
+  are never overridable.
+- Moving a variant to another parent is allowed. Its own values, overrides included, move with it
+  and inherited values change.
 - Changing the variant definition of an existing tree is an explicit, previewable migration, not a
   silent edit.
 - Completeness is calculated on leaves with resolved values, so a missing model description makes
@@ -325,11 +327,14 @@ children of the root, level 2 their children.
   each, a matrix of the combinations that exist and the ones that are missing.
 - Creating a variant needs the axis values of its level. They are stored as ordinary values on the
   variant, and as a canonical `axis_key` that is unique among siblings (a partial unique index).
-- Writing a value is refused unless the attribute is owned by the level of the entity. Axis values
-  cannot be edited after creation. Removing a value is not restricted, so misplaced values can be
-  cleaned up. Entities without a definition are not restricted.
-- No overridable flag: resolution is unchanged and walks the parent chain, but the write rule means
-  only the owning level ever holds a value.
+- Writing a value is refused unless the attribute is owned by the level of the entity, or is
+  overridable and owned by a level above it. Axis values cannot be edited after creation or
+  overridden. Removing a value is not restricted, so misplaced values can be cleaned up, and
+  removing an override makes the variant inherit again. Entities without a definition are not
+  restricted.
+- Resolution is unchanged and walks the parent chain. `overridden` in the value responses tells that
+  the entity holds a value over one set on an ancestor. `overridable` cannot be turned off while a
+  variant holds an override.
 - `POST /entities/{id}/move` moves a variant to a parent at the same level of a tree with the same
   definition. Its values move with it and projections below it are rebuilt. It is not written to a
   change set.
