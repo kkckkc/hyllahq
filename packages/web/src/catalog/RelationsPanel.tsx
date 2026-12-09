@@ -1,0 +1,211 @@
+import type { RelationOption } from './relationGroups';
+import { Button } from '@hyllahq/components/Button';
+import { CloseIcon, PlusIcon } from '@hyllahq/components/icons';
+import { useToast } from '@hyllahq/components/Toast';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
+import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { entityTypesQuery } from '../entities/entityTypeQueries';
+import { api } from '../lib/apiClient';
+import { relationTypesQuery } from '../relations/relationQueries';
+import { AddRelationDialog } from './AddRelationDialog';
+import styles from './ClassificationPanel.module.css';
+import {
+  ClassificationSection,
+  countLabel,
+  ErrorBanner,
+  RelationsIcon
+} from './ClassificationSection';
+import { entityRelationsQuery } from './entityClassificationQueries';
+import { groupRelations } from './relationGroups';
+
+/** The relations of a record, grouped by type and direction, as cards. */
+export const RelationsPanel = ({
+  entityId,
+  entityTitle,
+  entityTypeCode,
+  canEdit
+}: {
+  entityId: string;
+  entityTitle: string;
+  entityTypeCode: string;
+  canEdit: boolean;
+}) => {
+  const queryClient = useQueryClient();
+  const toasts = useToast();
+  const relations = useQuery(entityRelationsQuery(entityId));
+  const types = useQuery(relationTypesQuery);
+  const entityTypes = useQuery(entityTypesQuery);
+  const [adding, setAdding] = useState<
+    { typeCode: string; direction: RelationOption['direction'] } | 'any' | null
+  >(null);
+  const [failure, setFailure] = useState<{ message: string; retry: () => void } | null>(null);
+
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: ['entities', 'relations', WORKSPACE] });
+
+  type Item = NonNullable<typeof relations.data>[number];
+  const remove = useMutation({
+    mutationFn: (item: Item) => api.relations.delete({ workspace: WORKSPACE, id: item.relation.id })
+  });
+
+  const removeWithUndo = async (item: Item) => {
+    setFailure(null);
+    try {
+      await remove.mutateAsync(item);
+    } catch (error) {
+      setFailure({
+        message: `Couldn't save: removing “${item.other_title}” failed (${errorMessage(error)}). Nothing was changed.`,
+        retry: () => void removeWithUndo(item)
+      });
+      return;
+    }
+    await refresh();
+    const { relation } = item;
+    toasts.add({
+      title: `Removed relation to ${item.other_title}`,
+      description: 'Both records stay.',
+      actionProps: {
+        children: 'Undo',
+        onClick: () =>
+          api.relations
+            .create({
+              workspace: WORKSPACE,
+              type_code: relation.type_code,
+              source_id: relation.source_id,
+              target_id: relation.target_id,
+              data: relation.data,
+              sort_order: relation.sort_order
+            })
+            .then(refresh, error =>
+              setFailure({
+                message: `Couldn't restore the relation to “${item.other_title}”: ${errorMessage(error)}`,
+                retry: () => void removeWithUndo(item)
+              })
+            )
+      }
+    });
+  };
+
+  const groups = groupRelations(relations.data ?? [], types.data ?? []);
+  const typeLabel = (id: string) => entityTypes.data?.find(type => type.id === id)?.label ?? '';
+  const loadFailure = relations.error ?? types.error;
+
+  return (
+    <ClassificationSection
+      id="relations-heading"
+      icon={<RelationsIcon />}
+      title="Relations"
+      count={countLabel(relations.data?.length ?? 0, 'relation', 'relations')}
+      actions={
+        canEdit && (
+          <Button
+            variant="outline"
+            tone="neutral"
+            size="sm"
+            disabled={!types.data}
+            onClick={() => setAdding('any')}
+          >
+            <PlusIcon />
+            Add relation
+          </Button>
+        )
+      }
+    >
+      {loadFailure && (
+        <ErrorBanner
+          message={`Couldn't load the relations: ${errorMessage(loadFailure)}`}
+          actionLabel="Retry"
+          onAction={() => {
+            void relations.refetch();
+            void types.refetch();
+          }}
+        />
+      )}
+      {failure && (
+        <ErrorBanner
+          message={failure.message}
+          actionLabel="Try again"
+          onAction={() => {
+            const { retry } = failure;
+            setFailure(null);
+            retry();
+          }}
+        />
+      )}
+      {groups.map(group => (
+        <div key={group.key} className={styles.group}>
+          <span className={styles.groupLabel}>{group.label}</span>
+          <div className={styles.cards}>
+            {group.relations.map(item => (
+              <div key={item.relation.id} className={styles.relation}>
+                <span className={styles.swatch} aria-hidden="true">
+                  {item.other_title.slice(0, 1).toUpperCase()}
+                </span>
+                <span className={styles.relationBody}>
+                  <Link
+                    to="/catalog/$entityTypeId/$entityId"
+                    params={{ entityTypeId: item.other.entity_type_id, entityId: item.other.id }}
+                    search={{}}
+                    className={styles.relationTitle}
+                  >
+                    {item.other_title}
+                  </Link>
+                  <span className={styles.meta}>
+                    <span>{typeLabel(item.other.entity_type_id)}</span>
+                    {Object.entries(item.relation.data).map(([key, value]) => (
+                      <span key={key} className={styles.tag}>
+                        {key}: {String(value)}
+                      </span>
+                    ))}
+                  </span>
+                </span>
+                {canEdit && (
+                  <button
+                    type="button"
+                    className={`${styles.iconButton} ${styles.relationRemove}`}
+                    title="Remove"
+                    aria-label={`Remove relation to ${item.other_title}`}
+                    disabled={remove.isPending}
+                    onClick={() => void removeWithUndo(item)}
+                  >
+                    <CloseIcon />
+                  </button>
+                )}
+              </div>
+            ))}
+            {canEdit && (
+              <button
+                type="button"
+                className={styles.addCard}
+                aria-label={`Add ${group.label.toLowerCase()} relation`}
+                onClick={() =>
+                  setAdding({
+                    typeCode: group.relations[0]!.relation.type_code,
+                    direction: group.direction
+                  })
+                }
+              >
+                + Add
+              </button>
+            )}
+          </div>
+        </div>
+      ))}
+      {groups.length === 0 && !relations.isPending && (
+        <p className={styles.empty}>This record has no relations.</p>
+      )}
+      {adding !== null && (
+        <AddRelationDialog
+          entityId={entityId}
+          entityTitle={entityTitle}
+          entityTypeCode={entityTypeCode}
+          types={types.data ?? []}
+          initial={adding === 'any' ? undefined : adding}
+          onClose={() => setAdding(null)}
+        />
+      )}
+    </ClassificationSection>
+  );
+};

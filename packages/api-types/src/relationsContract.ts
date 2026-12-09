@@ -56,7 +56,8 @@ const relationSchema = z.object({
 const entityRelationSchema = z.object({
   relation: relationSchema,
   direction: z.enum(['outgoing', 'incoming']).describe('Seen from the entity that was asked for'),
-  other: entitySchema.describe('The entity at the other end')
+  other: entitySchema.describe('The entity at the other end'),
+  other_title: z.string().describe('Display title of the entity at the other end')
 });
 
 const workspaceParam = z.object({ workspace: z.string() });
@@ -66,7 +67,7 @@ const entityParams = workspaceParam.extend({ id: z.string().describe('The entity
 const dataSchema = relationSchema.shape.data;
 const ok = z.object({ ok: z.boolean() });
 
-/** Anyone signed in can read; changes require an administrator. */
+/** Anyone signed in can read; relation types need schema.edit, relations on records need data.edit. */
 export const relationsContract = {
   relationTypes: {
     list: oc

@@ -3,7 +3,10 @@ import type { ReactNode } from 'react';
 import { CloseIcon } from './icons';
 import styles from './Toast.module.css';
 
-/** `add({ title, description, type })`, where `type` is a tone: primary, neutral or danger. */
+/**
+ * `add({ title, description, type, actionProps })`, where `type` is a tone: primary, neutral or
+ * danger, and `actionProps` (`{ children, onClick }`) adds a button such as Undo.
+ */
 export const useToast = BaseToast.useToastManager;
 
 const ToastList = () => {
@@ -17,6 +20,7 @@ const ToastList = () => {
     >
       <BaseToast.Title className={styles.title} />
       <BaseToast.Description className={styles.description} />
+      <BaseToast.Action className={styles.action} />
       <BaseToast.Close className={styles.close} aria-label="Dismiss">
         <CloseIcon />
       </BaseToast.Close>

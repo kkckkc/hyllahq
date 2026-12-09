@@ -21,7 +21,7 @@ const identifierParams = entityParams.extend({
   identifier: identifierSchema
 });
 
-/** Anyone signed in can read; changes require an administrator. */
+/** Anyone signed in can read; changes need data.edit. */
 export const externalIdentifiersContract = {
   externalIdentifiers: {
     list: oc

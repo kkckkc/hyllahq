@@ -180,6 +180,40 @@ export type TreeItem = {
   axis_values: Record<string, unknown>;
 };
 
+/** The title of each entity: its first active text value, key attributes first; null if none. */
+export const readTitles = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  ids: string[]
+): Promise<Map<string, string | null>> => {
+  const [candidates, attributes] = await Promise.all([
+    db.values.listCandidates(workspaceId, ids),
+    db.attributes.listAttributes(workspaceId, true)
+  ]);
+  const textAttributes = new Map(
+    attributes
+      .filter(attribute => attribute.type === 'text')
+      .map((attribute, index) => [attribute.id, { index, key: attribute.key_attribute }])
+  );
+  const titles = new Map<string, string | null>(ids.map(id => [id, null]));
+  const best = new Map<string, { key: boolean; index: number }>();
+  for (const candidate of candidates) {
+    const attribute = textAttributes.get(candidate.attribute_id);
+    if (candidate.state !== 'active' || typeof candidate.value !== 'string' || !attribute) continue;
+    const current = best.get(candidate.entity_id);
+    if (
+      current &&
+      (Number(current.key) > Number(attribute.key) ||
+        (current.key === attribute.key && current.index <= attribute.index))
+    ) {
+      continue;
+    }
+    best.set(candidate.entity_id, attribute);
+    titles.set(candidate.entity_id, candidate.value);
+  }
+  return titles;
+};
+
 /**
  * The whole tree the entity belongs to, root first. A record without a definition is a tree of
  * one. Titles are the first active text value, key attributes first.

@@ -41,6 +41,7 @@ import { entityQuery, entityTreeQuery, entityValuesQuery } from './entityDetailQ
 import { groupAttributes } from './entityValueGroups';
 import { GroupNav, groupElementId, useActiveGroup } from './GroupNav';
 import { MoveVariantDialog } from './MoveVariantDialog';
+import { ClassificationPanel } from './ClassificationPanel';
 import { VariantsPanel } from './VariantsPanel';
 import { ancestorsOf, ownerLevel, variantLabel } from './variantTree';
 import { type ValueDraft, changeFromDraft, editKey, sameDraft, valueCell } from './valueDraft';
@@ -90,7 +91,7 @@ export const EntityDetailPage = ({
 }: {
   entityTypeId: string;
   entityId: string;
-  tab: 'content' | 'variants';
+  tab: 'content' | 'variants' | 'classification';
 }) => {
   const entity = useQuery(entityQuery(entityId));
   const tree = useQuery(entityTreeQuery(entityId));
@@ -463,28 +464,40 @@ export const EntityDetailPage = ({
             </span>
           </div>
         </div>
-        {inTree && (
-          <nav aria-label="Record sections" className={styles.sections}>
-            <Link
-              to="/catalog/$entityTypeId/$entityId"
-              params={{ entityTypeId, entityId }}
-              search={{}}
-              className={styles.section_tab}
-              aria-current={tab === 'content' ? 'page' : undefined}
-            >
-              Content
-            </Link>
+        <nav aria-label="Record sections" className={styles.sections}>
+          <Link
+            to="/catalog/$entityTypeId/$entityId"
+            params={{ entityTypeId, entityId }}
+            search={{}}
+            activeOptions={{ exact: true }}
+            className={styles.section_tab}
+            aria-current={tab === 'content' ? 'page' : undefined}
+          >
+            Content
+          </Link>
+          {inTree && (
             <Link
               to="/catalog/$entityTypeId/$entityId"
               params={{ entityTypeId, entityId }}
               search={{ tab: 'variants' }}
+              activeOptions={{ exact: true }}
               className={styles.section_tab}
               aria-current={tab === 'variants' ? 'page' : undefined}
             >
               Variants <span className={styles.muted}>{treeItems.length - 1}</span>
             </Link>
-          </nav>
-        )}
+          )}
+          <Link
+            to="/catalog/$entityTypeId/$entityId"
+            params={{ entityTypeId, entityId }}
+            search={{ tab: 'classification' }}
+            activeOptions={{ exact: true }}
+            className={styles.section_tab}
+            aria-current={tab === 'classification' ? 'page' : undefined}
+          >
+            Classification
+          </Link>
+        </nav>
       </section>
 
       {tab === 'content' && (
@@ -543,7 +556,14 @@ export const EntityDetailPage = ({
         </section>
       )}
 
-      {tab === 'variants' && inTree && tree.data && definition ? (
+      {tab === 'classification' ? (
+        <ClassificationPanel
+          entityId={entityId}
+          entityTitle={title}
+          entityTypeCode={entityType?.code ?? ''}
+          canEdit={canEdit}
+        />
+      ) : tab === 'variants' && inTree && tree.data && definition ? (
         <VariantsPanel
           entityTypeId={entityTypeId}
           entityId={entityId}
