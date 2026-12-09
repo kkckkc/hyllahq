@@ -21,6 +21,7 @@ import {
   orVariantError,
   parseAxisValues,
   entityDepth,
+  readTree,
   VariantError
 } from '../variants/variantTree';
 import { checkScopeUse, toScope, type ScopeUser } from '../attributes/scopeRules';
@@ -429,6 +430,11 @@ const router = base.router({
         found(await context.db.entities.getEntity(input.workspace, input.id), 'Entity not found')
       )
     ),
+
+    tree: entities.tree.handler(async ({ input, context }) => {
+      found(await context.db.entities.getEntity(input.workspace, input.id), 'Entity not found');
+      return await readTree(context.db, input.workspace, input.id);
+    }),
 
     create: entities.create.use(requireDataEdit).handler(async ({ input, context }) => {
       const { db } = context;

@@ -8,6 +8,23 @@ export const entityStatusSchema = z.enum(entityStatuses);
 export type EntityStatus = z.infer<typeof entityStatusSchema>;
 
 /** System fields only; attribute values are handled separately. */
+export const entityTreeItemSchema = z.object({
+  id: z.string(),
+  parent_id: z.string().nullable(),
+  level: z.number().int().describe('0 for the root, 1 for its children, and so on'),
+  status: entityStatusSchema,
+  title: z.string().nullable().describe('The first text value, key attributes first'),
+  axis_values: z
+    .record(z.string(), z.unknown())
+    .describe('The values of the axes of the level, by attribute id; empty for the root')
+});
+
+export const entityTreeSchema = z.object({
+  root_id: z.string(),
+  variant_definition_id: z.string().nullable(),
+  items: z.array(entityTreeItemSchema)
+});
+
 export const entitySchema = z.object({
   id: z.string(),
   workspace: z.string(),
@@ -91,6 +108,15 @@ export const entitiesContract = {
       .route({ method: 'GET', path: '/workspaces/{workspace}/entities/{id}' })
       .input(idParams)
       .output(entitySchema),
+    tree: oc
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/tree',
+        description:
+          'The whole variant tree the record belongs to, root first, with the axis values of each variant. A record without variants returns just itself.'
+      })
+      .input(idParams)
+      .output(entityTreeSchema),
     create: oc
       .route({ method: 'POST', path: '/workspaces/{workspace}/entities', successStatus: 201 })
       .input(
@@ -148,3 +174,5 @@ export const entitiesContract = {
 };
 
 export type Entity = z.infer<typeof entitySchema>;
+export type EntityTree = z.infer<typeof entityTreeSchema>;
+export type EntityTreeItem = z.infer<typeof entityTreeItemSchema>;

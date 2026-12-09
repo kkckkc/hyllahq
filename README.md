@@ -176,8 +176,16 @@ value is set on the entity or on an ancestor. Definitions are managed under
 
 Opening a record in the catalog shows its values by attribute group, for a chosen locale and
 channel. Each attribute is saved on its own through `values.set` (or `values.remove` when emptied).
-Attributes that are not localizable or scopable are stored under `*`. A value inherited from a
-parent is read-only until overridden, and a rejected value is shown on the attribute it concerns.
+Attributes that are not localizable or scopable are stored under `*`. A rejected value is shown on
+the attribute it concerns.
+
+A record in a variant tree also has a Variants tab: the tree, and a matrix of the combinations of
+the first two levels' axes (when both are a single select) where a missing combination is created
+with one click. `entities.tree` returns the whole tree with the axis values of each variant. On a
+variant, an attribute owned by another level is read-only and says where it is edited, with a link
+to that record, because an attribute can only be edited at the level that owns it. A variant is
+moved to another parent at the same level from the more-actions menu. A new record can name a
+variant definition, which is how a tree starts.
 
 Users with `data.edit` can also set the status (draft, active or archived) and change the family
 of a record from its header, and delete it. Changing the family keeps values outside the new family

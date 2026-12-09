@@ -21,3 +21,10 @@ export const entityValuesQuery = (entityId: string, locale: string, channel: str
         include_dormant: 'false'
       })
   });
+
+/** The variant tree the record belongs to, with the axis values of each variant. */
+export const entityTreeQuery = (entityId: string) =>
+  queryOptions({
+    queryKey: ['entities', 'tree', WORKSPACE, entityId],
+    queryFn: () => api.entities.tree({ workspace: WORKSPACE, id: entityId })
+  });
