@@ -239,3 +239,7 @@ pnpm build
 ```
 
 With the compose database, `TEST_DATABASE_URL=postgresql://hyllahq:hyllahq@localhost:5433/hyllahq`.
+
+## License
+
+ISC, see [LICENSE](LICENSE).
