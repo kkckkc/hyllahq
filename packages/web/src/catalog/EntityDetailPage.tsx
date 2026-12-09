@@ -25,6 +25,7 @@ import {
   errorMessage
 } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
+import { entityCatalogsQuery } from './entityClassificationQueries';
 import {
   channelsQuery,
   effectiveFamilyQuery,
@@ -195,7 +196,11 @@ export const EntityDetailPage = ({
   });
 
   const navigate = useNavigate();
-  const canEdit = useCan('data.edit');
+  // Editing is limited to the catalogs the record's root is in, for users limited to catalogs
+  const catalogs = useQuery(entityCatalogsQuery(entityId));
+  const canEdit = useCan('data.edit', {
+    catalogs: (catalogs.data ?? []).map(catalog => catalog.code)
+  });
   const [dialog, setDialog] = useState<'delete' | 'move' | null>(null);
   const [nextFamily, setNextFamily] = useState<string | null>(null);
 

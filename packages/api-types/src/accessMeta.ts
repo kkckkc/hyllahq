@@ -1,0 +1,24 @@
+import type { Capability } from './permissions';
+
+/**
+ * Who may call a procedure, declared on the contract so that every procedure has an answer and
+ * the server can refuse any that does not.
+ * - `public`: anyone, signed in or not
+ * - `authenticated`: any signed in user
+ * - `admin`: platform administrators
+ * - `{ capability }`: users who hold it in the workspace of the path
+ * - `{ capability, entity }`: as above, and for a capability a grant can be limited to a catalog,
+ *   the user must also hold it for each record named by these input fields (a field that is
+ *   not set is skipped). A user whose grant is limited gets 404 for records out of reach; one who
+ *   can see a record but not change it gets 403.
+ */
+export type AccessSpec =
+  | 'public'
+  | 'authenticated'
+  | 'admin'
+  | { capability: Capability; entity?: readonly string[] };
+
+export type AccessMeta = { access?: AccessSpec };
+
+/** The meta to put on a contract procedure: `oc.meta(access('admin'))`. */
+export const access = (spec: AccessSpec): AccessMeta => ({ access: spec });

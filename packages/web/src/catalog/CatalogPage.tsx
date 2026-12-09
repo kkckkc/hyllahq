@@ -14,7 +14,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
-import { useCan } from '../auth/workspaceAccess';
+import { useCanSomewhere } from '../auth/workspaceAccess';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { localesQuery } from '../locales/localeQueries';
@@ -48,7 +48,8 @@ export const CatalogPage = ({
   search: CatalogSearch;
   onSearchChange: (search: CatalogSearch) => void;
 }) => {
-  const canEdit = useCan('data.edit');
+  // Creating a record is for those who may edit in some catalog
+  const canEdit = useCanSomewhere('data.edit');
   const navigate = useNavigate();
   const entityTypes = useQuery(entityTypesQuery);
   const entityType = entityTypes.data?.find(type => type.id === entityTypeId);

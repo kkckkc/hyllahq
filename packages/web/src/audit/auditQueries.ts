@@ -12,7 +12,9 @@ export const auditKinds = [
   'family',
   'variant_definition',
   'entity',
-  'value'
+  'value',
+  'member',
+  'role'
 ] as const satisfies readonly AuditEntry['target_kind'][];
 
 export const auditActions = [

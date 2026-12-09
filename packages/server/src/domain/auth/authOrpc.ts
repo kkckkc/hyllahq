@@ -7,6 +7,7 @@ import type { AppDependencies } from '../../app';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { createClientIpResolver, ipThrottleKey } from '../../utils/clientIp';
 import { clearAuthCookies, REFRESH_TOKEN_COOKIE, setAuthCookies } from '../../utils/cookies';
+import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { releaseAttempt, reserveAttempt } from './loginProtection';
 import { issueTokenPair, revokeRefreshToken, rotateRefreshToken } from './refreshSessions';
@@ -118,7 +119,9 @@ const publicAuthRouter = publicRouter.router({
 
 type ProtectedContext = AppDependencies & { event: AuthenticatedEvent };
 
-const protectedRouter = implement(authProtectedContract).$context<ProtectedContext>();
+const protectedRouter = implement(authProtectedContract)
+  .$context<ProtectedContext>()
+  .use(enforceAccess);
 
 const protectedAuthRouter = protectedRouter.router({
   session: {

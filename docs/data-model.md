@@ -474,9 +474,18 @@ Scope role assignments to the workspace or to a catalog within it. A workspace a
 can manage the shared schema and upstream integrations. A catalog manager can manage that
 catalog's assortment, classification and copy. A user can have different roles in different
 catalogs. A derived workspace can grant its own roles independently from the upstream workspace.
-Users are global. Workspace roles are assigned per user (`workspace_member_role`, several per user
-allowed) and enforced for every workspace endpoint; platform administrators have all rights
-everywhere. Catalog-scoped roles are not built yet and need catalogs first.
+Users are global. A role is a set of capabilities (`role`, `role_capability`); the standard roles
+(workspace admin, editor, viewer) are global and fixed, and a workspace can define custom roles of its own. A user holds a role in a workspace through
+a grant (`member_grant`, several per user allowed), and grants add up. A grant covers the whole
+workspace unless it is limited to catalogs (`member_grant_catalog`); locales and attribute groups
+are meant to limit a grant in the same way later. Only the capabilities about records
+(`data.view`, `data.edit`) can be limited, and a catalog's records are its assortment, where a
+variant is in the catalogs of its root. A limited grant applies to a record when one of the
+record's catalogs is among its catalogs; a record in no catalog is reached only by grants that are
+not limited. Reads outside the reach answer 404, changes to a record that is visible but not
+editable 403. Every endpoint declares the capability it needs (and the input fields that name
+records), the server refuses any that does not, and platform administrators have all rights
+everywhere.
 
 Upstream ownership is separate from the user's role. Source-tagged value candidates can already
 keep upstream data and local edits at separate addresses or as separate candidates at the same

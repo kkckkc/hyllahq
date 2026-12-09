@@ -3,7 +3,7 @@ import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { AttributeValueError } from '../attributes/attributeValues';
-import { requireDataEdit } from '../../utils/access';
+import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import {
@@ -18,7 +18,7 @@ import {
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
-const base = implement(valuesContract).$context<Context>();
+const base = implement(valuesContract).$context<Context>().use(enforceAccess);
 
 /** The API says `*` for not scoped; storage says `''`. */
 export const toStored = (scope: string) => (scope === unscoped ? '' : scope);
@@ -108,7 +108,7 @@ const router = base.router({
       return toApiValue(found(match ?? null, 'No value'));
     }),
 
-    set: values.set.use(requireDataEdit).handler(async ({ input, context }) => {
+    set: values.set.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const locale = toStored(input.locale);
       const channel = toStored(input.channel);
@@ -126,7 +126,7 @@ const router = base.router({
       return match ? toApiValue(match) : null;
     }),
 
-    markCurrent: values.markCurrent.use(requireDataEdit).handler(async ({ input, context }) => {
+    markCurrent: values.markCurrent.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       await orBadRequest(
         markCurrent(
@@ -144,7 +144,7 @@ const router = base.router({
       return { ok: true };
     }),
 
-    remove: values.remove.use(requireDataEdit).handler(async ({ input, context }) => {
+    remove: values.remove.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const removed = await orBadRequest(
         removeValue(

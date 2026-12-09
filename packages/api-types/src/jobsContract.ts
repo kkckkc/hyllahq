@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
 
 const jobRunStatusSchema = z.enum(['queued', 'running', 'succeeded', 'failed', 'cancelled']);
@@ -56,21 +57,30 @@ const byId = z.object({ id: z.string() });
 export const jobsContract = {
   jobs: {
     servers: {
-      list: oc.route({ method: 'GET', path: '/jobs/servers' }).output(z.array(jobServerSchema))
+      list: oc
+        .meta(access('admin'))
+        .route({ method: 'GET', path: '/jobs/servers' })
+        .output(z.array(jobServerSchema))
     },
     schedules: {
-      list: oc.route({ method: 'GET', path: '/jobs/schedules' }).output(z.array(jobScheduleSchema)),
+      list: oc
+        .meta(access('admin'))
+        .route({ method: 'GET', path: '/jobs/schedules' })
+        .output(z.array(jobScheduleSchema)),
       update: oc
+        .meta(access('admin'))
         .route({ method: 'PATCH', path: '/jobs/schedules/{id}' })
         .input(byId.extend({ enabled: z.boolean() }))
         .output(jobScheduleSchema),
       run: oc
+        .meta(access('admin'))
         .route({ method: 'POST', path: '/jobs/schedules/{id}/run' })
         .input(byId)
         .output(jobRunSchema)
     },
     runs: {
       list: oc
+        .meta(access('admin'))
         .route({ method: 'GET', path: '/jobs/runs' })
         .input(
           z.object({
@@ -82,8 +92,13 @@ export const jobsContract = {
           })
         )
         .output(z.object({ items: z.array(jobRunSchema), total: z.number().int() })),
-      get: oc.route({ method: 'GET', path: '/jobs/runs/{id}' }).input(byId).output(jobRunSchema),
+      get: oc
+        .meta(access('admin'))
+        .route({ method: 'GET', path: '/jobs/runs/{id}' })
+        .input(byId)
+        .output(jobRunSchema),
       cancel: oc
+        .meta(access('admin'))
         .route({ method: 'POST', path: '/jobs/runs/{id}/cancel' })
         .input(byId)
         .output(jobRunSchema)

@@ -4,7 +4,8 @@ import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
-import { requireSchemaEdit, requireDataEdit } from '../../utils/access';
+import { enforceAccess } from '../../utils/access';
+import { visibleTo } from '../workspace/recordAccess';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
@@ -18,7 +19,7 @@ import {
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
-const base = implement(relationsContract).$context<Context>();
+const base = implement(relationsContract).$context<Context>().use(enforceAccess);
 
 const toType = ({ workspace_id, created_at, ...type }: RelationTypeDb) => ({
   ...type,
@@ -80,7 +81,7 @@ const router = base.router({
       return (await context.db.relations.listTypes(input.workspace)).map(toType);
     }),
 
-    create: base.relationTypes.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    create: base.relationTypes.create.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const keys = input.fields.map(field => field.key);
       if (new Set(keys).size !== keys.length) throw badRequest('Field keys must be unique');
@@ -107,7 +108,7 @@ const router = base.router({
       return toType(type);
     }),
 
-    update: base.relationTypes.update.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    update: base.relationTypes.update.handler(async ({ input, context }) => {
       const existing = await requireType(context.db, input.workspace, input.type);
       const updated = {
         ...existing,
@@ -120,7 +121,7 @@ const router = base.router({
       return toType(updated);
     }),
 
-    delete: base.relationTypes.delete.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    delete: base.relationTypes.delete.handler(async ({ input, context }) => {
       await requireType(context.db, input.workspace, input.type);
       await orForeign(
         context.db.relations.deleteType(input.workspace, input.type),
@@ -140,7 +141,17 @@ const router = base.router({
           ? relation.target_entity_id
           : relation.source_entity_id
       );
-      const titles = await readTitles(context.db, input.workspace, otherIds);
+      const { access } = context.event.context;
+      const loaded = await Promise.all(
+        otherIds.map(id => context.db.entities.getEntity(input.workspace, id))
+      );
+      const present = loaded.flatMap(entity => (entity ? [entity] : []));
+      const seen = new Set((await visibleTo(context.db, access!, present)).map(e => e.id));
+      const titles = await readTitles(
+        context.db,
+        input.workspace,
+        otherIds.filter(id => seen.has(id))
+      );
       const result = [];
       for (const relation of relations) {
         const outgoing = relation.source_entity_id === input.id;
@@ -149,17 +160,21 @@ const router = base.router({
           await context.db.entities.getEntity(input.workspace, otherId),
           'Entity not found'
         );
+        // The other end is out of reach: that the relation exists is shown, not what it points to
+        const restricted = !seen.has(otherId);
         result.push({
           relation: toRelation(relation),
           direction: outgoing ? ('outgoing' as const) : ('incoming' as const),
-          other: toEntity(other),
-          other_title: titles.get(otherId) ?? other.id
+          other_id: otherId,
+          restricted,
+          other: restricted ? null : toEntity(other),
+          other_title: restricted ? '' : (titles.get(otherId) ?? other.id)
         });
       }
       return result;
     }),
 
-    create: base.relations.create.use(requireDataEdit).handler(async ({ input, context }) => {
+    create: base.relations.create.handler(async ({ input, context }) => {
       const type = await requireType(context.db, input.workspace, input.type_code);
       if (input.source_id === input.target_id) {
         throw badRequest('An entity cannot be related to itself');
@@ -212,7 +227,7 @@ const router = base.router({
       });
     }),
 
-    update: base.relations.update.use(requireDataEdit).handler(async ({ input, context }) => {
+    update: base.relations.update.handler(async ({ input, context }) => {
       const existing = await requireRelation(context.db, input.workspace, input.id);
       const type = found(
         await context.db.relations.getType(input.workspace, existing.type_code),
@@ -226,7 +241,7 @@ const router = base.router({
       return toRelation(updated);
     }),
 
-    delete: base.relations.delete.use(requireDataEdit).handler(async ({ input, context }) => {
+    delete: base.relations.delete.handler(async ({ input, context }) => {
       await requireRelation(context.db, input.workspace, input.id);
       await context.db.relations.deleteRelation(input.workspace, input.id);
       return { ok: true };

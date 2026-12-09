@@ -1,3 +1,4 @@
+import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import { readValues } from '../values/valueService';
@@ -12,11 +13,16 @@ export type ExportedEntity = { entity_id: string; level: number; values: Record<
 export const flattenToLevel = async (
   db: DatabaseAdapter,
   channel: ChannelDb,
-  locale: string
+  locale: string,
+  access?: Access
 ): Promise<ExportedEntity[]> => {
   const workspaceId = channel.workspace_id;
   const level = channel.syndication_level ?? 0;
-  const entities = await db.entities.listEntities(workspaceId, {});
+  const reach = access === undefined ? 'all' : scopeOf(access, 'data.view');
+  const entities = await db.entities.listEntities(
+    workspaceId,
+    reach === 'all' ? {} : { in_catalogs: reach }
+  );
 
   const byId = new Map(entities.map(entity => [entity.id, entity]));
   const parents = new Set(entities.flatMap(entity => (entity.parent_id ? [entity.parent_id] : [])));

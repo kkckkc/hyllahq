@@ -23,6 +23,8 @@ import {
   familiesQuery,
   variantDefinitionsQuery
 } from '../entities/entityTypeQueries';
+import { scopeOf } from '@hyllahq/api-types/permissions';
+import { useAccess } from '../auth/workspaceAccess';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
@@ -50,6 +52,12 @@ export const NewEntityPage = ({
   const locales = useQuery(localesQuery);
   const channels = useQuery(channelsQuery);
   const catalogs = useQuery(catalogsQuery);
+  const access = useAccess();
+  // Users limited to some catalogs add records to those, and have to pick one
+  const reach = access === undefined ? 'all' : scopeOf(access, 'data.edit');
+  const pickable = (catalogs.data ?? []).filter(
+    catalog => reach === 'all' || reach.includes(catalog.code)
+  );
   const [catalogCodes, setCatalogCodes] = useState<string[]>([]);
   const attributes = useQuery(attributesQuery);
   const groups = useQuery(attributeGroupsQuery);
@@ -210,7 +218,7 @@ export const NewEntityPage = ({
                 </SelectContent>
               </Select>
             )}
-            {(catalogs.data ?? []).length > 0 && (
+            {pickable.length > 0 && (
               <Menu>
                 <MenuTrigger render={<Button variant="outline" tone="neutral" size="sm" />}>
                   {catalogCodes.length === 0
@@ -219,7 +227,7 @@ export const NewEntityPage = ({
                   <ChevronDownIcon />
                 </MenuTrigger>
                 <MenuContent align="start">
-                  {(catalogs.data ?? []).map(catalog => (
+                  {pickable.map(catalog => (
                     <MenuCheckboxItem
                       key={catalog.code}
                       checked={catalogCodes.includes(catalog.code)}
@@ -336,7 +344,10 @@ export const NewEntityPage = ({
         >
           Cancel
         </Button>
-        <Button disabled={create.isPending} onClick={() => create.mutate()}>
+        <Button
+          disabled={create.isPending || (reach !== 'all' && catalogCodes.length === 0)}
+          onClick={() => create.mutate()}
+        >
           {create.isPending ? 'Creating…' : 'Create record'}
         </Button>
       </div>

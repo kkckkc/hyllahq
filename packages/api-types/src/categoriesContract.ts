@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
 import { entitySchema } from './entitiesContract';
 
@@ -46,10 +47,12 @@ const ok = z.object({ ok: z.boolean() });
 export const categoriesContract = {
   categoryTrees: {
     list: oc
+      .meta(access({ capability: 'workspace.view' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/category-trees' })
       .input(workspaceParam)
       .output(z.array(categoryTreeSchema)),
     create: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/category-trees',
@@ -65,6 +68,7 @@ export const categoriesContract = {
       )
       .output(categoryTreeSchema),
     update: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'PATCH', path: '/workspaces/{workspace}/category-trees/{tree}' })
       .input(
         treeParams.extend({
@@ -74,6 +78,7 @@ export const categoriesContract = {
       )
       .output(categoryTreeSchema),
     delete: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'DELETE',
         path: '/workspaces/{workspace}/category-trees/{tree}',
@@ -85,6 +90,7 @@ export const categoriesContract = {
   },
   categories: {
     list: oc
+      .meta(access({ capability: 'workspace.view' }))
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/category-trees/{tree}/categories',
@@ -93,6 +99,7 @@ export const categoriesContract = {
       .input(treeParams)
       .output(z.array(categorySchema)),
     create: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/category-trees/{tree}/categories',
@@ -108,12 +115,14 @@ export const categoriesContract = {
       )
       .output(categorySchema),
     update: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'PATCH', path: '/workspaces/{workspace}/categories/{id}' })
       .input(
         categoryParams.extend({ label: label.optional(), sort_order: z.number().int().optional() })
       )
       .output(categorySchema),
     move: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/categories/{id}/move',
@@ -122,6 +131,7 @@ export const categoriesContract = {
       .input(categoryParams.extend({ parent_id: z.string().nullable() }))
       .output(categorySchema),
     delete: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'DELETE',
         path: '/workspaces/{workspace}/categories/{id}',
@@ -130,16 +140,19 @@ export const categoriesContract = {
       .input(categoryParams)
       .output(ok),
     entities: oc
+      .meta(access({ capability: 'data.view' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/categories/{id}/entities' })
       .input(categoryParams)
       .output(z.array(entitySchema))
   },
   classification: {
     list: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/entities/{id}/categories' })
       .input(entityParams)
       .output(z.array(categorySchema)),
     add: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/entities/{id}/categories',
@@ -148,6 +161,7 @@ export const categoriesContract = {
       .input(entityParams.extend({ category_id: z.string() }))
       .output(categorySchema),
     remove: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
       .route({
         method: 'DELETE',
         path: '/workspaces/{workspace}/entities/{id}/categories/{category_id}'

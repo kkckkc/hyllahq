@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
 
 export const variantLevelSchema = z.object({
@@ -52,6 +53,7 @@ const codeSchema = z
 export const variantDefinitionsContract = {
   variantDefinitions: {
     list: oc
+      .meta(access({ capability: 'workspace.view' }))
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/families/{family_id}/variant-definitions'
@@ -59,6 +61,7 @@ export const variantDefinitionsContract = {
       .input(familyParams)
       .output(z.array(variantDefinitionSchema)),
     create: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/families/{family_id}/variant-definitions',
@@ -69,6 +72,7 @@ export const variantDefinitionsContract = {
       )
       .output(variantDefinitionSchema),
     update: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'PATCH',
         path: '/workspaces/{workspace}/variant-definitions/{id}',
@@ -80,10 +84,12 @@ export const variantDefinitionsContract = {
       )
       .output(variantDefinitionSchema),
     delete: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'DELETE', path: '/workspaces/{workspace}/variant-definitions/{id}' })
       .input(idParams)
       .output(z.object({ ok: z.literal(true) })),
     previewMigration: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/variant-definitions/{id}/preview-migration',
@@ -93,6 +99,7 @@ export const variantDefinitionsContract = {
       .input(idParams.extend({ levels: levelsInput }))
       .output(migrationReportSchema),
     applyMigration: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/variant-definitions/{id}/apply-migration',

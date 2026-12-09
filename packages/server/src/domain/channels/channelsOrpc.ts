@@ -3,7 +3,7 @@ import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
-import { requireSchemaEdit } from '../../utils/access';
+import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { ChannelDb, ChannelTreeLink } from '../locales/db/localesDatabase';
@@ -12,7 +12,7 @@ import { orVariantError } from '../variants/variantTree';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
-const base = implement(channelsContract).$context<Context>();
+const base = implement(channelsContract).$context<Context>().use(enforceAccess);
 
 const toChannel = ({ workspace_id, created_at: _created, ...channel }: ChannelDb): Channel => ({
   ...channel,
@@ -74,7 +74,7 @@ const router = base.router({
       return (await context.db.locales.listChannels(input.workspace)).map(toChannel);
     }),
 
-    create: channels.create.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    create: channels.create.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       await requireCatalog(context.db, input.workspace, input.catalog_code);
       const categoryTrees = uniqueLinks(input.category_trees);
@@ -96,7 +96,7 @@ const router = base.router({
       return toChannel(channel);
     }),
 
-    update: channels.update.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    update: channels.update.handler(async ({ input, context }) => {
       const existing = found(
         await context.db.locales.getChannel(input.workspace, input.channel),
         'Channel not found'
@@ -134,7 +134,7 @@ const router = base.router({
       return toChannel(updated);
     }),
 
-    delete: channels.delete.use(requireSchemaEdit).handler(async ({ input, context }) => {
+    delete: channels.delete.handler(async ({ input, context }) => {
       found(
         await context.db.locales.getChannel(input.workspace, input.channel),
         'Channel not found'
@@ -156,7 +156,12 @@ const router = base.router({
         'Channel not found'
       );
       return orVariantError(
-        flattenToLevel(context.db, channel, input.locale === '*' ? '' : input.locale)
+        flattenToLevel(
+          context.db,
+          channel,
+          input.locale === '*' ? '' : input.locale,
+          context.event.context.access!
+        )
       );
     })
   }

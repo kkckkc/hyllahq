@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
 import { scopeSchema, unscoped } from './valuesContract';
 
@@ -72,6 +73,7 @@ const idParams = workspaceParam.extend({ id: z.string() });
 export const entitiesContract = {
   entities: {
     list: oc
+      .meta(access({ capability: 'data.view' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/entities' })
       .input(
         workspaceParam.extend({
@@ -83,6 +85,7 @@ export const entitiesContract = {
       )
       .output(z.array(entitySchema)),
     search: oc
+      .meta(access({ capability: 'data.view' }))
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/entities/search',
@@ -111,10 +114,12 @@ export const entitiesContract = {
         })
       ),
     get: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/entities/{id}' })
       .input(idParams)
       .output(entitySchema),
     tree: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/tree',
@@ -124,6 +129,7 @@ export const entitiesContract = {
       .input(idParams)
       .output(entityTreeSchema),
     create: oc
+      .meta(access({ capability: 'data.edit', entity: ['parent_id'] }))
       .route({ method: 'POST', path: '/workspaces/{workspace}/entities', successStatus: 201 })
       .input(
         workspaceParam.extend({
@@ -154,6 +160,7 @@ export const entitiesContract = {
       )
       .output(entitySchema),
     update: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
       .route({ method: 'PATCH', path: '/workspaces/{workspace}/entities/{id}' })
       .input(
         idParams.extend({
@@ -163,6 +170,7 @@ export const entitiesContract = {
       )
       .output(entitySchema),
     move: oc
+      .meta(access({ capability: 'data.edit', entity: ['id', 'parent_id'] }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/entities/{id}/move',
@@ -172,6 +180,7 @@ export const entitiesContract = {
       .input(idParams.extend({ parent_id: z.string() }))
       .output(entitySchema),
     delete: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
       .route({
         method: 'DELETE',
         path: '/workspaces/{workspace}/entities/{id}',

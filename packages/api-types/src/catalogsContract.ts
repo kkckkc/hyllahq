@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
 import { entitySchema } from './entitiesContract';
 
@@ -28,14 +29,17 @@ const entityParams = workspaceParam.extend({ id: z.string() });
 export const catalogsContract = {
   catalogs: {
     list: oc
+      .meta(access({ capability: 'workspace.view' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/catalogs' })
       .input(workspaceParam)
       .output(z.array(catalogSchema)),
     create: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'POST', path: '/workspaces/{workspace}/catalogs', successStatus: 201 })
       .input(workspaceParam.extend({ code: codeSchema, label }))
       .output(catalogSchema),
     update: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'PATCH',
         path: '/workspaces/{workspace}/catalogs/{catalog}',
@@ -44,6 +48,7 @@ export const catalogsContract = {
       .input(catalogParams.extend({ label: label.optional() }))
       .output(catalogSchema),
     delete: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'DELETE',
         path: '/workspaces/{workspace}/catalogs/{catalog}',
@@ -53,6 +58,7 @@ export const catalogsContract = {
       .input(catalogParams)
       .output(ok),
     entities: oc
+      .meta(access({ capability: 'data.view' }))
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/catalogs/{catalog}/entities',
@@ -63,6 +69,7 @@ export const catalogsContract = {
   },
   assortment: {
     list: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/catalogs',
@@ -72,6 +79,7 @@ export const catalogsContract = {
       .input(entityParams)
       .output(z.array(catalogSchema)),
     add: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/entities/{id}/catalogs',
@@ -81,6 +89,7 @@ export const catalogsContract = {
       .input(entityParams.extend({ catalog_code: codeSchema }))
       .output(catalogSchema),
     remove: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
       .route({
         method: 'DELETE',
         path: '/workspaces/{workspace}/entities/{id}/catalogs/{catalog}'

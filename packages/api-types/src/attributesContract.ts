@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
 import { isUnitInFamily, measurementFamilyNames } from './measurementUnits';
 
@@ -289,6 +290,7 @@ const migrationInput = attributeParams.extend({
 export const attributesContract = {
   attributes: {
     list: oc
+      .meta(access({ capability: 'workspace.view' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/attributes' })
       .input(
         workspaceParam.extend({
@@ -302,14 +304,17 @@ export const attributesContract = {
       )
       .output(z.array(attributeSchema)),
     get: oc
+      .meta(access({ capability: 'workspace.view' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/attributes/{id}' })
       .input(attributeParams)
       .output(attributeSchema),
     create: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'POST', path: '/workspaces/{workspace}/attributes', successStatus: 201 })
       .input(z.intersection(workspaceParam, createAttributeSchema))
       .output(attributeSchema),
     update: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'PATCH', path: '/workspaces/{workspace}/attributes/{id}' })
       .input(
         attributeParams.extend({
@@ -330,6 +335,7 @@ export const attributesContract = {
       )
       .output(attributeSchema),
     previewMigration: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/attributes/{id}/preview-migration',
@@ -339,6 +345,7 @@ export const attributesContract = {
       .input(migrationInput)
       .output(attributeMigrationReportSchema),
     applyMigration: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/attributes/{id}/apply-migration',
@@ -355,16 +362,19 @@ export const attributesContract = {
       )
       .output(attributeMigrationReportSchema.extend({ applied: z.boolean() })),
     promote: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'POST', path: '/workspaces/{workspace}/attributes/{id}/promote' })
       .input(attributeParams.extend({ to: scopeSchema }))
       .output(attributeSchema),
     demote: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'POST', path: '/workspaces/{workspace}/attributes/{id}/demote' })
       .input(attributeParams.extend({ to: scopeSchema }))
       .output(attributeSchema)
   },
   attributeGroups: {
     list: oc
+      .meta(access({ capability: 'workspace.view' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/attribute-groups' })
       .input(
         workspaceParam.extend({
@@ -374,6 +384,7 @@ export const attributesContract = {
       )
       .output(z.array(attributeGroupSchema)),
     create: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/attribute-groups',
@@ -389,6 +400,7 @@ export const attributesContract = {
       )
       .output(attributeGroupSchema),
     update: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'PATCH', path: '/workspaces/{workspace}/attribute-groups/{id}' })
       .input(
         attributeParams.extend({
@@ -398,14 +410,17 @@ export const attributesContract = {
       )
       .output(attributeGroupSchema),
     promote: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'POST', path: '/workspaces/{workspace}/attribute-groups/{id}/promote' })
       .input(attributeParams.extend({ to: scopeSchema }))
       .output(attributeGroupSchema),
     demote: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'POST', path: '/workspaces/{workspace}/attribute-groups/{id}/demote' })
       .input(attributeParams.extend({ to: scopeSchema }))
       .output(attributeGroupSchema),
     delete: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'DELETE', path: '/workspaces/{workspace}/attribute-groups/{id}' })
       .input(attributeParams)
       .output(z.object({ ok: z.boolean() }))

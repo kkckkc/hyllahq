@@ -1,5 +1,4 @@
 import type { WorkspaceMember } from '@hyllahq/api-types/membersContract';
-import { WORKSPACE_ROLES } from '@hyllahq/api-types/permissions';
 import {
   AlertDialog,
   AlertDialogActions,
@@ -24,6 +23,7 @@ import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
 import { MemberDialog } from './MemberDialog';
+import { rolesQuery } from './roleQueries';
 import { membersQuery } from './memberQueries';
 import styles from './MembersPage.module.css';
 
@@ -33,6 +33,9 @@ export const MembersPage = () => {
   const queryClient = useQueryClient();
   const canManage = useCan('members.manage');
   const members = useQuery({ ...membersQuery, enabled: canManage });
+  const roleLabels = new Map(
+    (useQuery({ ...rolesQuery, enabled: canManage }).data ?? []).map(role => [role.id, role.label])
+  );
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [removing, setRemoving] = useState<WorkspaceMember | null>(null);
 
@@ -40,6 +43,7 @@ export const MembersPage = () => {
     mutationFn: (userId: string) => api.members.remove({ workspace: WORKSPACE, user_id: userId }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['members'] });
+      await queryClient.invalidateQueries({ queryKey: ['roles'] });
       await queryClient.invalidateQueries({ queryKey: ['workspaces'] });
     }
   });
@@ -87,7 +91,13 @@ export const MembersPage = () => {
                   {member.display_name} <span className={styles.muted}>{member.username}</span>
                 </TableCell>
                 <TableCell>
-                  {member.roles.map(role => WORKSPACE_ROLES[role].name).join(', ')}
+                  {[
+                    ...member.roles.map(role => roleLabels.get(role) ?? role),
+                    ...member.catalog_roles.map(
+                      grant =>
+                        `${roleLabels.get(grant.role) ?? grant.role} (${grant.catalogs.join(', ')})`
+                    )
+                  ].join(', ')}
                 </TableCell>
                 <TableCell>{member.is_active ? 'Active' : 'Deactivated'}</TableCell>
                 <TableCell>

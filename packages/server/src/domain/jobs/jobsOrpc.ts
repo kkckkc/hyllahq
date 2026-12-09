@@ -3,6 +3,7 @@ import { jobsContract } from '@hyllahq/api-types/jobsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
+import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import type { JobRunDb, JobScheduleDb } from './db/jobsDatabase';
 import { setScheduleEnabled, triggerSchedule } from './scheduling';
@@ -12,14 +13,10 @@ const SERVER_STALE_MS = 120_000;
 
 type JobsContext = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
-const base = implement(jobsContract).$context<JobsContext>();
+const base = implement(jobsContract).$context<JobsContext>().use(enforceAccess);
 
-const router = base.use(({ context, next }) => {
-  if (!context.event.context.user.is_admin) {
-    throw new ORPCError('FORBIDDEN', { message: 'Administrator access required' });
-  }
-  return next();
-});
+/** Only administrators, which the contract declares and `enforceAccess` checks. */
+const router = base;
 
 const toSchedule = ({ payload: _, ...schedule }: JobScheduleDb): JobSchedule => ({
   ...schedule,

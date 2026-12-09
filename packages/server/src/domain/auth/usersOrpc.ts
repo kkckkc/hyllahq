@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { usersContract, type ManagedUser } from '@hyllahq/api-types/usersContract';
-import { implement, ORPCError } from '@orpc/server';
+import { implement, ORPCError, os } from '@orpc/server';
 import type { AppDependencies } from '../../app';
 import type { AuthenticatedEvent } from '../../middleware/auth';
+import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict } from '../../utils/orpcHelpers';
 import type { UserDbResult } from './db/authDatabase';
@@ -10,12 +11,10 @@ import { recordSecurityEvent } from './securityEvents';
 
 type Context = AppDependencies & { event: AuthenticatedEvent };
 
-const base = implement(usersContract).$context<Context>();
+const base = implement(usersContract).$context<Context>().use(enforceAccess);
 
-const requireAdmin = base.middleware(({ context, next }) => {
-  if (!context.event.context.user.is_admin) {
-    throw new ORPCError('FORBIDDEN', { message: 'Administrator access required' });
-  }
+/** Only administrators may call these, which `enforceAccess` checks; the identity provider may own the users. */
+const requireLocalUsers = os.$context<Context>().middleware(({ context, next }) => {
   if (context.config.authMode !== 'local') {
     throw new ORPCError('FORBIDDEN', { message: 'Users are managed by the identity provider' });
   }
@@ -54,10 +53,10 @@ const emailTaken = async (context: Context, email: string | null, userId?: strin
 const router = base.router({
   users: {
     list: base.users.list
-      .use(requireAdmin)
+      .use(requireLocalUsers)
       .handler(async ({ context }) => (await context.db.auth.listUsers()).map(toManagedUser)),
 
-    create: base.users.create.use(requireAdmin).handler(async ({ input, context }) => {
+    create: base.users.create.use(requireLocalUsers).handler(async ({ input, context }) => {
       const { db, passwordHasher } = context;
       await emailTaken(context, input.email);
       const now = new Date();
@@ -85,7 +84,7 @@ const router = base.router({
       return toManagedUser(user);
     }),
 
-    update: base.users.update.use(requireAdmin).handler(async ({ input, context }) => {
+    update: base.users.update.use(requireLocalUsers).handler(async ({ input, context }) => {
       const { db, event } = context;
       const { id, ...changes } = input;
       const current = found(await db.auth.getUser(id), 'User not found');
@@ -114,26 +113,28 @@ const router = base.router({
       return toManagedUser(updated);
     }),
 
-    setPassword: base.users.setPassword.use(requireAdmin).handler(async ({ input, context }) => {
-      const { db, passwordHasher } = context;
-      const user = found(await db.auth.getUser(input.id), 'User not found');
-      requireLocal(user);
+    setPassword: base.users.setPassword
+      .use(requireLocalUsers)
+      .handler(async ({ input, context }) => {
+        const { db, passwordHasher } = context;
+        const user = found(await db.auth.getUser(input.id), 'User not found');
+        requireLocal(user);
 
-      const now = new Date();
-      await db.auth.updateUser(
-        user.id,
-        { password_hash: await passwordHasher.hash(input.password) },
-        now
-      );
-      await db.auth.revokeUserRefreshSessions(user.id, now);
-      await recordSecurityEvent(db, {
-        type: 'password_changed',
-        username: user.username,
-        user_id: user.id,
-        client_ip: null
-      });
-      return { ok: true };
-    })
+        const now = new Date();
+        await db.auth.updateUser(
+          user.id,
+          { password_hash: await passwordHasher.hash(input.password) },
+          now
+        );
+        await db.auth.revokeUserRefreshSessions(user.id, now);
+        await recordSecurityEvent(db, {
+          type: 'password_changed',
+          username: user.username,
+          user_id: user.id,
+          client_ip: null
+        });
+        return { ok: true };
+      })
   }
 });
 

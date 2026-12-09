@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
 
 const simpleCode = '[a-z][a-z0-9_]*';
@@ -62,14 +63,17 @@ const label = z.string().min(1).max(200);
 export const entityTypesContract = {
   entityTypes: {
     list: oc
+      .meta(access({ capability: 'workspace.view' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/entity-types' })
       .input(workspaceParam)
       .output(z.array(entityTypeSchema)),
     get: oc
+      .meta(access({ capability: 'workspace.view' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/entity-types/{id}' })
       .input(idParams)
       .output(entityTypeSchema),
     create: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/entity-types',
@@ -85,6 +89,7 @@ export const entityTypesContract = {
       )
       .output(entityTypeSchema),
     update: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'PATCH', path: '/workspaces/{workspace}/entity-types/{id}' })
       .input(
         idParams.extend({
@@ -97,6 +102,7 @@ export const entityTypesContract = {
   },
   families: {
     list: oc
+      .meta(access({ capability: 'workspace.view' }))
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/entity-types/{entity_type_id}/families'
@@ -104,6 +110,7 @@ export const entityTypesContract = {
       .input(workspaceParam.extend({ entity_type_id: z.string() }))
       .output(z.array(familySchema)),
     create: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/entity-types/{entity_type_id}/families',
@@ -120,6 +127,7 @@ export const entityTypesContract = {
       )
       .output(familySchema),
     update: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'PATCH', path: '/workspaces/{workspace}/families/{id}' })
       .input(
         idParams.extend({
@@ -130,6 +138,7 @@ export const entityTypesContract = {
       )
       .output(familySchema),
     delete: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({ method: 'DELETE', path: '/workspaces/{workspace}/families/{id}' })
       .input(idParams)
       .output(z.object({ ok: z.boolean() }))

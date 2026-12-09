@@ -2,7 +2,7 @@ import { requirementsContract } from '@hyllahq/api-types/requirementsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
-import { requireSchemaEdit } from '../../utils/access';
+import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { checkScopeUse, toScope, type ScopeUser } from '../attributes/scopeRules';
@@ -16,7 +16,7 @@ import type { RequirementKey } from './db/requirementsDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
-const base = implement(requirementsContract).$context<Context>();
+const base = implement(requirementsContract).$context<Context>().use(enforceAccess);
 
 const groupsOf = (links: { owner_id: string; group_id: string }[], ownerId: string) =>
   links.filter(l => l.owner_id === ownerId).map(l => l.group_id);
@@ -85,36 +85,34 @@ const router = base.router({
       );
     }),
 
-    setForEntityType: base.requirements.setForEntityType
-      .use(requireSchemaEdit)
-      .handler(async ({ input, context }) => {
-        await requireWorkspace(context.db, input.workspace);
-        const type = found(
-          await context.db.entities.getEntityType(input.workspace, input.id),
-          'Entity type not found'
-        );
-        if (type.plugin !== null) {
-          throw new ORPCError('FORBIDDEN', {
-            message: `The entity type belongs to plugin '${type.plugin}' and cannot be changed`
-          });
-        }
-        await checkRequirements(
-          context.db,
+    setForEntityType: base.requirements.setForEntityType.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const type = found(
+        await context.db.entities.getEntityType(input.workspace, input.id),
+        'Entity type not found'
+      );
+      if (type.plugin !== null) {
+        throw new ORPCError('FORBIDDEN', {
+          message: `The entity type belongs to plugin '${type.plugin}' and cannot be changed`
+        });
+      }
+      await checkRequirements(
+        context.db,
+        input.workspace,
+        input.requirements,
+        await loadAttributeSet(context.db, input.workspace, null, type.id),
+        { entity_type_id: type.id, family_id: null }
+      );
+      await context.db.core.transaction(tx =>
+        tx.requirements.setRequirements(
           input.workspace,
-          input.requirements,
-          await loadAttributeSet(context.db, input.workspace, null, type.id),
-          { entity_type_id: type.id, family_id: null }
-        );
-        await context.db.core.transaction(tx =>
-          tx.requirements.setRequirements(
-            input.workspace,
-            'entity_type',
-            type.id,
-            keysOf(input.requirements)
-          )
-        );
-        return keysOf(input.requirements);
-      }),
+          'entity_type',
+          type.id,
+          keysOf(input.requirements)
+        )
+      );
+      return keysOf(input.requirements);
+    }),
 
     listForFamily: base.requirements.listForFamily.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
@@ -126,32 +124,30 @@ const router = base.router({
       );
     }),
 
-    setForFamily: base.requirements.setForFamily
-      .use(requireSchemaEdit)
-      .handler(async ({ input, context }) => {
-        await requireWorkspace(context.db, input.workspace);
-        const family = found(
-          await context.db.entities.getFamily(input.workspace, input.id),
-          'Family not found'
-        );
-        const all = await context.db.requirements.listRequirements(input.workspace);
-        const typeReqs = all.filter(
-          r => r.owner_kind === 'entity_type' && r.owner_id === family.entity_type_id
-        );
-        // What the type already requires is inherited and not stored again
-        const own = withoutInherited(typeReqs, input.requirements);
-        await checkRequirements(
-          context.db,
-          input.workspace,
-          own,
-          await loadAttributeSet(context.db, input.workspace, family.id, family.entity_type_id),
-          { entity_type_id: family.entity_type_id, family_id: family.id }
-        );
-        await context.db.core.transaction(tx =>
-          tx.requirements.setRequirements(input.workspace, 'family', family.id, keysOf(own))
-        );
-        return keysOf(own);
-      }),
+    setForFamily: base.requirements.setForFamily.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const family = found(
+        await context.db.entities.getFamily(input.workspace, input.id),
+        'Family not found'
+      );
+      const all = await context.db.requirements.listRequirements(input.workspace);
+      const typeReqs = all.filter(
+        r => r.owner_kind === 'entity_type' && r.owner_id === family.entity_type_id
+      );
+      // What the type already requires is inherited and not stored again
+      const own = withoutInherited(typeReqs, input.requirements);
+      await checkRequirements(
+        context.db,
+        input.workspace,
+        own,
+        await loadAttributeSet(context.db, input.workspace, family.id, family.entity_type_id),
+        { entity_type_id: family.entity_type_id, family_id: family.id }
+      );
+      await context.db.core.transaction(tx =>
+        tx.requirements.setRequirements(input.workspace, 'family', family.id, keysOf(own))
+      );
+      return keysOf(own);
+    }),
 
     effective: base.requirements.effective.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);

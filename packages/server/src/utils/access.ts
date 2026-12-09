@@ -1,18 +1,59 @@
-import type { Capability } from '@hyllahq/api-types/permissions';
+import type { AccessMeta } from '@hyllahq/api-types/accessMeta';
+import { authorize, authorizeSomewhere, isScopable } from '@hyllahq/api-types/permissions';
 import { ORPCError, os } from '@orpc/server';
+import type { DatabaseAdapter } from '../db/database';
+import { requireRecordRight } from '../domain/workspace/recordAccess';
 import type { AuthenticatedEvent } from '../middleware/auth';
+import { createLogger } from './logger';
+
+const logger = createLogger('access');
+
+const forbidden = (message: string) => new ORPCError('FORBIDDEN', { message });
 
 /**
- * Limits a workspace procedure to users whose roles there grant the capability. The workspace
- * access middleware has already resolved them from the path.
+ * Applied once to every router with `.use(enforceAccess)`, so access is denied unless the
+ * procedure's contract says who may call it (see `AccessSpec`). The capability checks use what
+ * the workspace access middleware resolved from the path. A grant limited to catalogs passes for
+ * the capabilities it covers, and the records the procedure names are then checked one by one;
+ * what a procedure lists or creates is left to its handler to limit. It runs before the input is
+ * validated, so it must not trust the input.
  */
-export const requireCapability = (capability: Capability) =>
-  os.$context<{ event: AuthenticatedEvent }>().middleware(({ context, next }) => {
-    if (!context.event.context.capabilities?.has(capability)) {
-      throw new ORPCError('FORBIDDEN', { message: 'You do not have access to do this' });
+export const enforceAccess = os
+  .$context<{ event: AuthenticatedEvent; db: DatabaseAdapter }>()
+  .middleware(async ({ context, procedure, path, next }, input) => {
+    const spec = ((procedure['~orpc'].meta ?? {}) as AccessMeta).access;
+    if (spec === undefined) {
+      logger.error(`No access rule on ${path.join('.')}; refusing it`);
+      throw forbidden('You do not have access to do this');
+    }
+    if (spec === 'public') return next();
+
+    const { user, access } = context.event.context;
+    if (user === undefined) throw new ORPCError('UNAUTHORIZED', { message: 'Sign in first' });
+    if (spec === 'authenticated') return next();
+    if (spec === 'admin') {
+      if (!user.is_admin) throw forbidden('Administrator access required');
+      return next();
+    }
+
+    const { capability, entity } = spec;
+    const held =
+      access !== undefined &&
+      (isScopable(capability)
+        ? authorizeSomewhere(access, capability)
+        : authorize(access, capability));
+    if (!held) throw forbidden('You do not have access to do this');
+
+    if (entity !== undefined && !authorize(access, capability)) {
+      const values = (input ?? {}) as Record<string, unknown>;
+      const workspace = values['workspace'];
+      if (typeof workspace !== 'string') throw forbidden('You do not have access to do this');
+      for (const field of entity) {
+        const id = values[field];
+        if (typeof id === 'string') {
+          await requireRecordRight(context.db, access, workspace, id, capability);
+        }
+      }
     }
     return next();
   });
-
-export const requireSchemaEdit = requireCapability('schema.edit');
-export const requireDataEdit = requireCapability('data.edit');

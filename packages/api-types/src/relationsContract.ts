@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
 import { entitySchema } from './entitiesContract';
 
@@ -56,8 +57,14 @@ const relationSchema = z.object({
 const entityRelationSchema = z.object({
   relation: relationSchema,
   direction: z.enum(['outgoing', 'incoming']).describe('Seen from the entity that was asked for'),
-  other: entitySchema.describe('The entity at the other end'),
-  other_title: z.string().describe('Display title of the entity at the other end')
+  other_id: z.string().describe('The entity at the other end'),
+  restricted: z
+    .boolean()
+    .describe('The user cannot see the entity at the other end, so only its id is given'),
+  other: entitySchema.nullable().describe('The entity at the other end; null when restricted'),
+  other_title: z
+    .string()
+    .describe('Display title of the entity at the other end; empty when restricted')
 });
 
 const workspaceParam = z.object({ workspace: z.string() });
@@ -71,10 +78,12 @@ const ok = z.object({ ok: z.boolean() });
 export const relationsContract = {
   relationTypes: {
     list: oc
+      .meta(access({ capability: 'workspace.view' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/relation-types' })
       .input(workspaceParam)
       .output(z.array(relationTypeSchema)),
     create: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/relation-types',
@@ -95,6 +104,7 @@ export const relationsContract = {
       )
       .output(relationTypeSchema),
     update: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'PATCH',
         path: '/workspaces/{workspace}/relation-types/{type}',
@@ -111,6 +121,7 @@ export const relationsContract = {
       )
       .output(relationTypeSchema),
     delete: oc
+      .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'DELETE',
         path: '/workspaces/{workspace}/relation-types/{type}',
@@ -121,6 +132,7 @@ export const relationsContract = {
   },
   relations: {
     listForEntity: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/relations',
@@ -129,6 +141,7 @@ export const relationsContract = {
       .input(entityParams)
       .output(z.array(entityRelationSchema)),
     create: oc
+      .meta(access({ capability: 'data.edit', entity: ['source_id', 'target_id'] }))
       .route({ method: 'POST', path: '/workspaces/{workspace}/relations', successStatus: 201 })
       .input(
         workspaceParam.extend({
@@ -141,6 +154,7 @@ export const relationsContract = {
       )
       .output(relationSchema),
     update: oc
+      .meta(access({ capability: 'data.edit' }))
       .route({ method: 'PATCH', path: '/workspaces/{workspace}/relations/{id}' })
       .input(
         relationParams.extend({
@@ -150,6 +164,7 @@ export const relationsContract = {
       )
       .output(relationSchema),
     delete: oc
+      .meta(access({ capability: 'data.edit' }))
       .route({ method: 'DELETE', path: '/workspaces/{workspace}/relations/{id}' })
       .input(relationParams)
       .output(ok)

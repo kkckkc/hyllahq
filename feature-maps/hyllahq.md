@@ -21,7 +21,24 @@
 
     - @id:hh.access.workspace-members
       Workspace administrators add existing users to a workspace and give them roles (workspace admin, editor,
-      viewer) that determine what they can see and change.
+      viewer) that determine what they can see and change; changes to who has access are recorded in the audit log.
+
+    - @id:hh.access.roles
+      Roles are sets of capabilities (view the workspace, view records, edit records, edit the schema, manage members,
+      view the audit log) that add up when a user holds several. Every API operation declares the capability it needs
+      and is refused otherwise, and the interface shows only what the user may do.
+
+    - @id:hh.access.custom-roles
+      Workspace administrators can define their own roles as a chosen set of capabilities, change or delete them, and
+      give them to members next to the standard roles; a role that members still hold cannot be deleted, and the last
+      member who can manage members cannot lose that ability. Role changes are recorded in the audit log.
+
+    - @id:hh.access.catalog-scoped
+      A role that is about records (viewing and editing them) can be given to a user for specific catalogs only, so they
+      see and edit only the records in those catalogs, variants included. Records out of reach are missing to them (404)
+      in lists, searches, exports and by id, a record they can see but not change is refused (403), and a related record
+      out of reach shows only as restricted. Such users add new records only to their own catalogs. A role that also
+      allows editing the schema, managing members or reading the audit log cannot be limited.
 
   - @id:hh.model
     Administrators define what can be recorded about products and how records are structured.
@@ -104,8 +121,8 @@
     - @id:hh.catalog.audit-log
       Workspace administrators can search and filter a log of who changed what and when, with the old and new value,
       covering attribute, group, entity type, family and variant definition changes (each as a numbered version of its
-      definition), record create, update, move and delete (including which catalogs a record is in), and value
-      changes.
+      definition), record create, update, move and delete (including which catalogs a record is in), value
+      changes, and changes to workspace members and roles.
 
   - @id:hh.catalogs
     Catalogs group channels and category trees within a workspace.
@@ -118,7 +135,7 @@
       records cannot be deleted.
 
     - @id:hh.catalogs.scoped-content @status:planned
-      A catalog can carry catalog-scoped content, and roles can be limited to a catalog.
+      A catalog can carry catalog-scoped content that differs from the workspace's.
 
     - @id:hh.catalogs.derived-workspaces @status:planned
       A workspace can receive a published selection of data from another workspace and manage its own data from there.

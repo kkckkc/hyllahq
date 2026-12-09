@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
 import { newPasswordSchema } from './usersContract';
 
@@ -33,8 +34,12 @@ const refreshTokenInputSchema = z.object({ refresh_token: z.string().optional() 
 
 export const authPublicContract = {
   auth: {
-    config: oc.route({ method: 'GET', path: '/auth/config' }).output(authConfigSchema),
+    config: oc
+      .meta(access('public'))
+      .route({ method: 'GET', path: '/auth/config' })
+      .output(authConfigSchema),
     login: oc
+      .meta(access('public'))
       .route({ method: 'POST', path: '/auth/login' })
       .input(
         z.object({
@@ -44,10 +49,12 @@ export const authPublicContract = {
       )
       .output(tokenPairSchema),
     refresh: oc
+      .meta(access('public'))
       .route({ method: 'POST', path: '/auth/refresh' })
       .input(refreshTokenInputSchema)
       .output(tokenPairSchema),
     logout: oc
+      .meta(access('public'))
       .route({ method: 'POST', path: '/auth/logout' })
       .input(refreshTokenInputSchema)
       .output(z.object({ ok: z.boolean() }))
@@ -56,8 +63,12 @@ export const authPublicContract = {
 
 export const authProtectedContract = {
   session: {
-    me: oc.route({ method: 'GET', path: '/auth/me' }).output(currentUserSchema),
+    me: oc
+      .meta(access('authenticated'))
+      .route({ method: 'GET', path: '/auth/me' })
+      .output(currentUserSchema),
     changePassword: oc
+      .meta(access('authenticated'))
       .route({ method: 'POST', path: '/auth/password' })
       .input(
         z.object({ current_password: z.string().min(1).max(1024), new_password: newPasswordSchema })

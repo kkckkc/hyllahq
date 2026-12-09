@@ -1,4 +1,5 @@
 import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
 import { z } from 'zod';
 
 export const MIN_PASSWORD_LENGTH = 8;
@@ -25,8 +26,12 @@ const idParam = z.object({ id: z.string() });
 /** Managing users is limited to administrators and to accounts that this application owns. */
 export const usersContract = {
   users: {
-    list: oc.route({ method: 'GET', path: '/users' }).output(z.array(userSchema)),
+    list: oc
+      .meta(access('admin'))
+      .route({ method: 'GET', path: '/users' })
+      .output(z.array(userSchema)),
     create: oc
+      .meta(access('admin'))
       .route({ method: 'POST', path: '/users', successStatus: 201 })
       .input(
         z.object({
@@ -39,6 +44,7 @@ export const usersContract = {
       )
       .output(userSchema),
     update: oc
+      .meta(access('admin'))
       .route({ method: 'PATCH', path: '/users/{id}' })
       .input(
         idParam.extend({
@@ -50,6 +56,7 @@ export const usersContract = {
       )
       .output(userSchema),
     setPassword: oc
+      .meta(access('admin'))
       .route({ method: 'POST', path: '/users/{id}/password' })
       .input(idParam.extend({ password: newPasswordSchema }))
       .output(z.object({ ok: z.boolean() }))
