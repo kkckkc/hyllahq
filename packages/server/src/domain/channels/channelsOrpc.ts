@@ -1,5 +1,7 @@
 import { type Channel, channelsContract } from '@hyllahq/api-types/channelsContract';
+import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
+import { isViewable } from '../workspace/recordAccess';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
@@ -155,13 +157,12 @@ const router = base.router({
         await context.db.locales.getChannel(input.workspace, input.channel),
         'Channel not found'
       );
+      const locale = input.locale === '*' ? '' : input.locale;
+      if (!isViewable(localesAnywhere(context.event.context.access!, 'data.view'), locale)) {
+        throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
+      }
       return orVariantError(
-        flattenToLevel(
-          context.db,
-          channel,
-          input.locale === '*' ? '' : input.locale,
-          context.event.context.access!
-        )
+        flattenToLevel(context.db, channel, locale, context.event.context.access!)
       );
     })
   }

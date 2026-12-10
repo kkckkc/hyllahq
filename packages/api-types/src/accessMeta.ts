@@ -12,13 +12,15 @@ import type { Capability } from './permissions';
  *   the user must also hold it for each record named by these input fields (a field that is
  *   not set is skipped). A user whose grant is limited gets 404 for records out of reach; one who
  *   can see a record but not change it gets 403.
+ *   `locale` names the input field with the locale of a value (`*` for a locale-independent one), so
+ *   that a grant limited to locales is held to it: a locale out of reach gets 403.
  */
 export type AccessSpec =
   | 'public'
   | 'authenticated'
   | 'session'
   | 'admin'
-  | { capability: Capability; entity?: readonly string[] };
+  | { capability: Capability; entity?: readonly string[]; locale?: string };
 
 export type AccessMeta = { access?: AccessSpec };
 

@@ -7,6 +7,7 @@ const mapToken = (row: Record<string, unknown>): ApiTokenDb => ({
   ...(row as ApiTokenDb),
   capabilities: JSON.parse(row['capabilities'] as string) as string[],
   catalogs: JSON.parse(row['catalogs'] as string) as string[],
+  locales: JSON.parse(row['locales'] as string) as string[],
   created_at: new Date(row['created_at'] as string),
   expires_at: toDate(row['expires_at']),
   last_used_at: toDate(row['last_used_at']),
@@ -17,9 +18,9 @@ export class SqliteApiTokensDatabase extends SqliteDatabaseBase implements ApiTo
   async createToken(token: ApiTokenDb) {
     this.run(
       `INSERT INTO api_token (id, user_id, workspace_id, name, token_hash, prefix, capabilities,
-                              catalogs, created_at, expires_at, last_used_at, last_used_ip,
-                              revoked_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                              catalogs, locales, created_at, expires_at, last_used_at,
+                              last_used_ip, revoked_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         token.id,
         token.user_id,
@@ -29,6 +30,7 @@ export class SqliteApiTokensDatabase extends SqliteDatabaseBase implements ApiTo
         token.prefix,
         JSON.stringify(token.capabilities),
         JSON.stringify(token.catalogs),
+        JSON.stringify(token.locales),
         token.created_at.toISOString(),
         token.expires_at?.toISOString() ?? null,
         token.last_used_at?.toISOString() ?? null,

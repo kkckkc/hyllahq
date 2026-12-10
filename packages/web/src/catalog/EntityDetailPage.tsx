@@ -24,7 +24,8 @@ import {
   attributesQuery,
   errorMessage
 } from '../attributes/attributeQueries';
-import { useCan } from '../auth/workspaceAccess';
+import { authorize, localesOf } from '@hyllahq/api-types/permissions';
+import { useAccess, useCan } from '../auth/workspaceAccess';
 import { entityCatalogsQuery } from './entityClassificationQueries';
 import {
   channelsQuery,
@@ -126,12 +127,25 @@ export const EntityDetailPage = ({
 
   const channelList = channels.data ?? [];
   const selectedChannel = channelList.find(candidate => candidate.code === channel);
+  // Editing and reading can be limited to the catalogs the record's root is in and to locales
+  const catalogs = useQuery(entityCatalogsQuery(entityId));
+  const catalogCodes = useMemo(
+    () => (catalogs.data ?? []).map(catalog => catalog.code),
+    [catalogs.data]
+  );
+  const access = useAccess();
+  const readableLocales = access
+    ? localesOf(access, 'data.view', { catalogs: catalogCodes })
+    : 'all';
+  const readableKey = readableLocales === 'all' ? '*' : readableLocales.join(',');
   const localeList = useMemo(() => {
-    const all = locales.data ?? [];
+    const all = (locales.data ?? []).filter(
+      candidate => readableKey === '*' || readableKey.split(',').includes(candidate.code)
+    );
     return selectedChannel && selectedChannel.locale_codes.length > 0
       ? all.filter(candidate => selectedChannel.locale_codes.includes(candidate.code))
       : all;
-  }, [locales.data, selectedChannel]);
+  }, [locales.data, selectedChannel, readableKey]);
 
   // Keep the locale to one the channel offers
   useEffect(() => {
@@ -197,11 +211,13 @@ export const EntityDetailPage = ({
   });
 
   const navigate = useNavigate();
-  // Editing is limited to the catalogs the record's root is in, for users limited to catalogs
-  const catalogs = useQuery(entityCatalogsQuery(entityId));
-  const canEdit = useCan('data.edit', {
-    catalogs: (catalogs.data ?? []).map(catalog => catalog.code)
-  });
+  const canEdit = useCan('data.edit', { catalogs: catalogCodes });
+  // A user limited to locales edits values at those locales, but not the record itself
+  const editableLocales = access ? localesOf(access, 'data.edit', { catalogs: catalogCodes }) : [];
+  const canEditValues = canEdit || editableLocales === 'all' || editableLocales.length > 0;
+  const canEditCell = (cellLocale: string) =>
+    access !== undefined &&
+    authorize(access, 'data.edit', { catalogs: catalogCodes, locale: cellLocale });
   const [dialog, setDialog] = useState<'delete' | 'move' | null>(null);
   const [nextFamily, setNextFamily] = useState<string | null>(null);
 
@@ -398,7 +414,7 @@ export const EntityDetailPage = ({
           <span className={styles.current}>{title}</span>
         </nav>
         <span className={styles.spacer} />
-        {canEdit && (
+        {canEditValues && (
           <>
             <span className={styles.saveState}>
               {pendingCount === 0
@@ -683,7 +699,7 @@ export const EntityDetailPage = ({
                         overridden={overridden}
                         edit={pending[key]}
                         error={errors[key]}
-                        disabled={save.isPending}
+                        disabled={save.isPending || !canEditCell(cell.locale)}
                         lock={lockOf(
                           attribute,
                           resolved?.from.entity_id,

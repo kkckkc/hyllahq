@@ -37,3 +37,14 @@ describe('formatValue', () => {
     expect(formatValue(['x'.repeat(200)]).length).toBe(120);
   });
 });
+
+describe('formatValue for the roles of a member', () => {
+  it('shows what each role is limited to', () => {
+    expect(
+      formatValue([
+        { role: 'viewer', catalogs: [], locales: [] },
+        { role: 'editor', catalogs: ['sweden'], locales: ['sv-SE'] }
+      ])
+    ).toBe('viewer, editor (sweden; sv-SE)');
+  });
+});

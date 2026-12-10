@@ -4,6 +4,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { AttributeValueError } from '../attributes/attributeValues';
 import { enforceAccess } from '../../utils/access';
+import { isViewable, viewableLocales } from '../workspace/recordAccess';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import {
@@ -80,18 +81,26 @@ const router = base.router({
       await requireWorkspace(context.db, input.workspace);
       found(await context.db.entities.getEntity(input.workspace, input.id), 'Entity not found');
       const candidates = await context.db.values.listCandidates(input.workspace, [input.id]);
+      const reach = await viewableLocales(
+        context.db,
+        context.event.context.access!,
+        input.workspace,
+        input.id
+      );
       const chain = await orBadRequest(entityChain(context.db, input.workspace, input.id));
       return Promise.all(
-        candidates.map(async candidate => ({
-          attribute_id: candidate.attribute_id,
-          locale: toApi(candidate.locale),
-          channel: toApi(candidate.channel),
-          source: candidate.source,
-          state: candidate.state,
-          value: candidate.value,
-          source_locale: candidate.source_locale,
-          outdated: await isOutdated(context.db, input.workspace, chain, candidate)
-        }))
+        candidates
+          .filter(candidate => isViewable(reach, candidate.locale))
+          .map(async candidate => ({
+            attribute_id: candidate.attribute_id,
+            locale: toApi(candidate.locale),
+            channel: toApi(candidate.channel),
+            source: candidate.source,
+            state: candidate.state,
+            value: candidate.value,
+            source_locale: candidate.source_locale,
+            outdated: await isOutdated(context.db, input.workspace, chain, candidate)
+          }))
       );
     }),
 

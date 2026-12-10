@@ -44,7 +44,7 @@ export const enforceAccess = os
       return next();
     }
 
-    const { capability, entity } = spec;
+    const { capability, entity, locale: localeField } = spec;
     const held =
       access !== undefined &&
       (isScopable(capability)
@@ -56,10 +56,13 @@ export const enforceAccess = os
       const values = (input ?? {}) as Record<string, unknown>;
       const workspace = values['workspace'];
       if (typeof workspace !== 'string') throw forbidden('You do not have access to do this');
+      // The API says `*` for a locale-independent value; storage says `''`
+      const named = localeField === undefined ? undefined : values[localeField];
+      const locale = typeof named === 'string' ? (named === '*' ? '' : named) : undefined;
       for (const field of entity) {
         const id = values[field];
         if (typeof id === 'string') {
-          await requireRecordRight(context.db, access, workspace, id, capability);
+          await requireRecordRight(context.db, access, workspace, id, capability, false, locale);
         }
       }
     }

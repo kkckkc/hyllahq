@@ -25,6 +25,7 @@ const mapGrant = (row: Record<string, unknown>): GrantDb => ({
   role_id: row['role_id'] as string,
   capabilities: sorted(row['capabilities']),
   catalogs: sorted(row['catalogs']),
+  locales: sorted(row['locales']),
   created_at: new Date(row['created_at'] as string)
 });
 
@@ -53,7 +54,9 @@ const GRANTS = `
     (SELECT json_group_array(rc.capability) FROM role_capability rc
       WHERE rc.role_id = g.role_id) AS capabilities,
     (SELECT json_group_array(c.catalog_code) FROM member_grant_catalog c
-      WHERE c.grant_id = g.id) AS catalogs
+      WHERE c.grant_id = g.id) AS catalogs,
+    (SELECT json_group_array(l.locale_code) FROM member_grant_locale l
+      WHERE l.grant_id = g.id) AS locales
   FROM member_grant g`;
 
 export class SqliteWorkspaceDatabase extends SqliteDatabaseBase implements WorkspaceDatabase {
@@ -168,6 +171,14 @@ export class SqliteWorkspaceDatabase extends SqliteDatabaseBase implements Works
           [id, workspaceId, code]
         );
       }
+      this.run('DELETE FROM member_grant_locale WHERE grant_id = ?', [id]);
+      for (const code of new Set(grant.locales)) {
+        this.run(
+          `INSERT INTO member_grant_locale (grant_id, workspace_id, locale_code)
+           VALUES (?, ?, ?)`,
+          [id, workspaceId, code]
+        );
+      }
     }
   }
 
@@ -175,7 +186,7 @@ export class SqliteWorkspaceDatabase extends SqliteDatabaseBase implements Works
     await this.setMemberGrants(
       workspaceId,
       userId,
-      roleIds.map(role_id => ({ role_id, catalogs: [] })),
+      roleIds.map(role_id => ({ role_id, catalogs: [], locales: [] })),
       at
     );
   }

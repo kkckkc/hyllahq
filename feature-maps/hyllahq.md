@@ -40,9 +40,17 @@
       out of reach shows only as restricted. Such users add new records only to their own catalogs. A role that also
       allows editing the schema, managing members or reading the audit log cannot be limited.
 
+    - @id:hh.access.locale-scoped
+      A role that is about records can also be given to a user for specific locales only, alone or together with
+      catalogs (both must match), so a translator can work on `sv_SE` and nothing else. They see and edit only values at
+      those locales and can read locale-independent values but not change them; other locales are refused (403) when
+      reading, writing, exporting or asking for outdated translations, and are left out of value candidates, search
+      matches and titles, and version history. They can read a record but not change, create or delete it. The limit
+      is shown in the member dialog and the members list, and logged in the audit log.
+
     - @id:hh.access.api-tokens
       Users can create API tokens for systems that sign in without a person. A token belongs to one workspace and
-      carries a chosen subset of what its owner may do (optionally limited to catalogs), never more, and it shrinks
+      carries a chosen subset of what its owner may do (optionally limited to catalogs and locales), never more, and it shrinks
       if the owner loses access. Tokens can expire and be revoked, only a hash of the secret is stored and the secret
       is shown once, and their last use is shown. Tokens cannot use account operations (password, user and token
       management); creating and revoking tokens is recorded as security events and changes made with a token are

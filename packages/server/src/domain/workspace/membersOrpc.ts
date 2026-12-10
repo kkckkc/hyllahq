@@ -20,6 +20,9 @@ const base = implement(membersContract).$context<Context>().use(enforceAccess);
 
 const CANDIDATE_LIMIT = 20;
 
+/** Whether the grant is limited to some catalogs or locales. */
+const isLimited = (grant: GrantDb) => grant.catalogs.length > 0 || grant.locales.length > 0;
+
 const toMember = (
   user: UserDbResult,
   assignments: GrantDb[],
@@ -32,16 +35,16 @@ const toMember = (
   is_active: user.is_active,
   // In the order roles are defined, not assigned
   roles: orderRoleIds(
-    assignments.filter(a => a.catalogs.length === 0).map(a => a.role_id),
+    assignments.filter(a => !isLimited(a)).map(a => a.role_id),
     roles
   ),
-  catalog_roles: orderRoleIds(
-    assignments.filter(a => a.catalogs.length > 0).map(a => a.role_id),
+  scoped_roles: orderRoleIds(
+    assignments.filter(isLimited).map(a => a.role_id),
     roles
-  ).map(role => ({
-    role,
-    catalogs: assignments.find(a => a.role_id === role && a.catalogs.length > 0)!.catalogs
-  })),
+  ).map(role => {
+    const grant = assignments.find(a => a.role_id === role)!;
+    return { role, catalogs: grant.catalogs, locales: grant.locales };
+  }),
   created_at: assignments[0]!.created_at.toISOString()
 });
 
@@ -64,7 +67,8 @@ const matches = (user: UserDbResult, query: string) =>
 const heldBy = async (db: DatabaseAdapter, workspace: string, userId: string) =>
   (await db.workspaces.listUserGrants(userId, workspace)).map(grant => ({
     role: grant.role_id,
-    catalogs: grant.catalogs
+    catalogs: grant.catalogs,
+    locales: grant.locales
   }));
 
 type Held = Awaited<ReturnType<typeof heldBy>>;
@@ -112,13 +116,14 @@ const router = base.router({
     set: base.members.set.handler(async ({ input, context }) => {
       const { db } = context;
       const user = found(await db.auth.getUser(input.user_id), 'User not found');
-      const limited = input.catalog_roles;
+      const limited = input.scoped_roles;
       const ids = [...input.roles, ...limited.map(grant => grant.role)];
       if (ids.length === 0)
         throw new ORPCError('BAD_REQUEST', { message: 'Give at least one role' });
       if (new Set(ids).size !== ids.length) {
         throw new ORPCError('BAD_REQUEST', {
-          message: 'A role is held either for the whole workspace or limited to catalogs, not both'
+          message:
+            'A role is held either for the whole workspace or limited to catalogs or locales, not both'
         });
       }
       for (const grant of limited) {
@@ -135,8 +140,12 @@ const router = base.router({
               input.workspace,
               user.id,
               [
-                ...input.roles.map(role => ({ role_id: role, catalogs: [] })),
-                ...limited.map(grant => ({ role_id: grant.role, catalogs: grant.catalogs }))
+                ...input.roles.map(role => ({ role_id: role, catalogs: [], locales: [] })),
+                ...limited.map(grant => ({
+                  role_id: grant.role,
+                  catalogs: grant.catalogs,
+                  locales: grant.locales
+                }))
               ],
               new Date()
             )
@@ -146,7 +155,7 @@ const router = base.router({
       } catch (error) {
         // The user and the workspace are known, so what the database rejects is a role
         if (error instanceof DatabaseError && error.code === 'foreign') {
-          throw new ORPCError('BAD_REQUEST', { message: 'Unknown role or catalog' });
+          throw new ORPCError('BAD_REQUEST', { message: 'Unknown role, catalog or locale' });
         }
         throw error;
       }

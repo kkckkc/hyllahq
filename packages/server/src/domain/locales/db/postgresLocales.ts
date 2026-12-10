@@ -51,6 +51,8 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
         SELECT 1 FROM locale WHERE workspace_id = ${workspaceId} AND fallback_code = ${code})
       OR EXISTS (
         SELECT 1 FROM value_candidate WHERE workspace_id = ${workspaceId} AND locale = ${code})
+      OR EXISTS (
+        SELECT 1 FROM member_grant_locale WHERE workspace_id = ${workspaceId} AND locale_code = ${code})
     `.catch(normalizePostgresError);
     return rows.length > 0;
   }

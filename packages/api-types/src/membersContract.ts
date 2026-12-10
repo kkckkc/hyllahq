@@ -5,10 +5,21 @@ import { z } from 'zod';
 const workspaceParam = z.object({ workspace: z.string() });
 const userParam = workspaceParam.extend({ user_id: z.string() });
 
-const catalogRoleSchema = z.object({
-  role: z.string().describe('Id of the role'),
-  catalogs: z.array(z.string()).min(1).describe('Codes of the catalogs the role is limited to')
-});
+const scopedRoleSchema = z
+  .object({
+    role: z.string().describe('Id of the role'),
+    catalogs: z
+      .array(z.string())
+      .default([])
+      .describe('Codes of the catalogs the role is limited to; empty for all'),
+    locales: z
+      .array(z.string())
+      .default([])
+      .describe('Codes of the locales the role is limited to; empty for all')
+  })
+  .refine(scope => scope.catalogs.length > 0 || scope.locales.length > 0, {
+    message: 'A limited role needs at least one catalog or locale'
+  });
 
 const memberSchema = z.object({
   user_id: z.string(),
@@ -19,9 +30,9 @@ const memberSchema = z.object({
   roles: z
     .array(z.string())
     .describe('Ids of the roles the user holds for the whole workspace, see `roles.list`'),
-  catalog_roles: z
-    .array(catalogRoleSchema)
-    .describe('Roles the user holds only for the records in some catalogs'),
+  scoped_roles: z
+    .array(scopedRoleSchema)
+    .describe('Roles the user holds only for some catalogs and/or locales'),
   created_at: z.string()
 });
 
@@ -47,7 +58,7 @@ export const membersContract = {
       .output(z.array(candidateSchema)),
     /**
      * Adds the user to the workspace, or replaces their roles there. A role is held either for the
-     * whole workspace (`roles`) or limited to catalogs (`catalog_roles`), not both; at least one is
+     * whole workspace (`roles`) or limited to catalogs or locales (`scoped_roles`), not both; at least one is
      * needed. Only roles that are about records can be limited.
      */
     set: oc
@@ -56,7 +67,7 @@ export const membersContract = {
       .input(
         userParam.extend({
           roles: z.array(z.string()).default([]),
-          catalog_roles: z.array(catalogRoleSchema).default([])
+          scoped_roles: z.array(scopedRoleSchema).default([])
         })
       )
       .output(memberSchema),

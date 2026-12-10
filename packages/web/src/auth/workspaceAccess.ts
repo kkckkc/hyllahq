@@ -25,7 +25,14 @@ export const accessOf = (workspace: Workspace | undefined): Access | undefined =
     isAdmin: false,
     grants: workspace.grants.map(grant => ({
       capabilities: grant.capabilities,
-      ...(grant.catalogs.length > 0 ? { scope: { catalogs: grant.catalogs } } : {})
+      ...(grant.catalogs.length > 0 || grant.locales.length > 0
+        ? {
+            scope: {
+              ...(grant.catalogs.length > 0 ? { catalogs: grant.catalogs } : {}),
+              ...(grant.locales.length > 0 ? { locales: grant.locales } : {})
+            }
+          }
+        : {})
     }))
   };
 

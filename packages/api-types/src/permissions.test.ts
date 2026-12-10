@@ -7,6 +7,7 @@ import {
   type Access,
   type Grant,
   grantsOf,
+  localesOf,
   scopeOf
 } from './permissions';
 
@@ -99,5 +100,62 @@ describe('capabilityProblem', () => {
     expect(capabilityProblem(['data.view'])).toMatch(/Enter the workspace/);
     expect(capabilityProblem([])).toMatch(/Enter the workspace/);
     expect(capabilityProblem(['workspace.view', 'data.edit'])).toMatch(/View records/);
+  });
+});
+
+describe('locale scope', () => {
+  const translator = (...locales: string[]): Grant => ({
+    capabilities: ['workspace.view', 'data.view', 'data.edit'],
+    scope: { locales }
+  });
+  const limited = (catalogs: string[], locales: string[]): Grant => ({
+    capabilities: ['workspace.view', 'data.view', 'data.edit'],
+    scope: { catalogs, locales }
+  });
+
+  it('edits values at its locales only, and reads locale-independent ones', () => {
+    const user = access([translator('sv_SE')]);
+    expect(authorize(user, 'data.edit', { catalogs: ['a'], locale: 'sv_SE' })).toBe(true);
+    expect(authorize(user, 'data.edit', { catalogs: ['a'], locale: 'en_US' })).toBe(false);
+    expect(authorize(user, 'data.view', { catalogs: ['a'], locale: 'en_US' })).toBe(false);
+    expect(authorize(user, 'data.view', { catalogs: ['a'], locale: '' })).toBe(true);
+    expect(authorize(user, 'data.edit', { catalogs: ['a'], locale: '' })).toBe(false);
+  });
+
+  it('can read a record but not edit it as such', () => {
+    const user = access([translator('sv_SE')]);
+    expect(authorize(user, 'data.view', { catalogs: ['a'] })).toBe(true);
+    expect(authorize(user, 'data.edit', { catalogs: ['a'] })).toBe(false);
+    expect(scopeOf(user, 'data.view')).toBe('all');
+    expect(scopeOf(user, 'data.edit')).toEqual([]);
+  });
+
+  it('combines with catalogs using AND', () => {
+    const user = access([limited(['a'], ['sv_SE'])]);
+    expect(authorize(user, 'data.edit', { catalogs: ['a'], locale: 'sv_SE' })).toBe(true);
+    expect(authorize(user, 'data.edit', { catalogs: ['b'], locale: 'sv_SE' })).toBe(false);
+    expect(authorize(user, 'data.edit', { catalogs: ['a'], locale: 'en_US' })).toBe(false);
+    expect(scopeOf(user, 'data.view')).toEqual(['a']);
+  });
+
+  it('does not mix the dimensions of different grants', () => {
+    const user = access([scoped('a'), translator('sv_SE')]);
+    expect(authorize(user, 'data.edit', { catalogs: ['a'], locale: 'en_US' })).toBe(true);
+    expect(authorize(user, 'data.edit', { catalogs: ['b'], locale: 'sv_SE' })).toBe(true);
+    expect(authorize(user, 'data.edit', { catalogs: ['b'], locale: 'en_US' })).toBe(false);
+    expect(scopeOf(user, 'data.edit')).toEqual(['a']);
+    expect(localesOf(user, 'data.edit', { catalogs: ['a'] })).toBe('all');
+    expect(localesOf(user, 'data.edit', { catalogs: ['b'] })).toEqual(['sv_SE']);
+  });
+
+  it('lists the locales reached', () => {
+    const user = access([limited(['a'], ['sv_SE']), limited(['a'], ['da_DK'])]);
+    expect(localesOf(user, 'data.edit', { catalogs: ['a'] })).toEqual(['da_DK', 'sv_SE']);
+    expect(localesOf(user, 'data.edit', { catalogs: ['b'] })).toEqual([]);
+    expect(localesOf(access([], true), 'data.edit')).toBe('all');
+  });
+
+  it('is not a whole-workspace grant', () => {
+    expect(authorize(access([translator('sv_SE')]), 'data.view')).toBe(false);
   });
 });

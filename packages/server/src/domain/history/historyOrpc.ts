@@ -9,7 +9,8 @@ import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { AttributeValueError } from '../attributes/attributeValues';
 import { ValueError } from '../values/valueService';
 import type { EntityChangeDb, HistoryVersionDb } from './db/historyDatabase';
-import { netChanges } from './historyService';
+import { isViewable, viewableLocales } from '../workspace/recordAccess';
+import { netChanges, parseValueTargetKey } from './historyService';
 import { RestoreError, restoreEntity } from './restoreService';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -34,6 +35,21 @@ const toChange = (
   new_value: change.new_value
 });
 
+/** Value changes at locales the user cannot read are left out; other changes are kept. */
+const readable = async <T extends { kind: string; target_key: string }>(
+  context: Context,
+  workspace: string,
+  id: string,
+  changes: T[]
+): Promise<T[]> => {
+  const reach = await viewableLocales(context.db, context.event.context.access!, workspace, id);
+  if (reach === 'all') return changes;
+  return changes.filter(
+    change =>
+      change.kind !== 'value' || isViewable(reach, parseValueTargetKey(change.target_key).locale)
+  );
+};
+
 const router = base.router({
   history: {
     list: base.history.list.handler(async ({ input, context }) => {
@@ -53,7 +69,8 @@ const router = base.router({
         await context.db.history.listChangesAt(input.workspace, input.id, input.sequence),
         'Version not found'
       );
-      return { version: toVersion(result.version), changes: result.changes.map(toChange) };
+      const changes = await readable(context, input.workspace, input.id, result.changes);
+      return { version: toVersion(result.version), changes: changes.map(toChange) };
     }),
 
     compare: base.history.compare.handler(async ({ input, context }) => {
@@ -68,12 +85,14 @@ const router = base.router({
         input.to
       );
       return {
-        changes: netChanges(changes).map(change => ({
-          kind: change.kind,
-          target_key: change.target_key,
-          old_value: change.old,
-          new_value: change.new
-        }))
+        changes: (await readable(context, input.workspace, input.id, netChanges(changes))).map(
+          change => ({
+            kind: change.kind,
+            target_key: change.target_key,
+            old_value: change.old,
+            new_value: change.new
+          })
+        )
       };
     }),
 

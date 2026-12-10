@@ -1,3 +1,5 @@
+import { roleWithLimit } from '../members/limitText';
+
 export type FieldChange = { field: string; before: unknown; after: unknown };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -15,10 +17,18 @@ export const changedFields = (before: unknown, after: unknown): FieldChange[] =>
     .map(field => ({ field, before: old[field], after: next[field] }));
 };
 
-/** A value on one line, for a table cell. */
+const isGrants = (
+  value: unknown
+): value is { role: string; catalogs?: string[]; locales?: string[] }[] =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.every(item => isRecord(item) && typeof item['role'] === 'string');
+
+/** A value on one line, for a table cell. Roles a member holds read as `Editor (sweden; sv-SE)`. */
 export const formatValue = (value: unknown): string => {
   if (value === undefined) return '';
   if (typeof value === 'string') return value;
+  if (isGrants(value)) return value.map(grant => roleWithLimit(grant.role, grant)).join(', ');
   const json = JSON.stringify(value);
   return json.length > 120 ? `${json.slice(0, 117)}...` : json;
 };

@@ -43,7 +43,10 @@ const login = async (username: string) => {
 };
 
 /** A user holding roles, each limited to the catalogs given or, if empty, to none. */
-const userWith = async (username: string, grants: { role: string; catalogs: string[] }[]) => {
+const userWith = async (
+  username: string,
+  grants: { role: string; catalogs: string[]; locales?: string[] }[]
+) => {
   const now = new Date();
   const user = await db.auth.createUser({
     id: randomUUID(),
@@ -60,7 +63,11 @@ const userWith = async (username: string, grants: { role: string; catalogs: stri
   await db.workspaces.setMemberGrants(
     'default',
     user.id,
-    grants.map(grant => ({ role_id: grant.role, catalogs: grant.catalogs })),
+    grants.map(grant => ({
+      role_id: grant.role,
+      catalogs: grant.catalogs,
+      locales: grant.locales ?? []
+    })),
     now
   );
   return { id: user.id, cookie: await login(username) };
@@ -280,12 +287,12 @@ describe('giving members catalog limited roles', () => {
     const { id } = await userWith('sv', [{ role: 'viewer', catalogs: [] }]);
     const response = await set(id, {
       roles: ['viewer'],
-      catalog_roles: [{ role: 'editor', catalogs: ['sweden'] }]
+      scoped_roles: [{ role: 'editor', catalogs: ['sweden'] }]
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       roles: ['viewer'],
-      catalog_roles: [{ role: 'editor', catalogs: ['sweden'] }]
+      scoped_roles: [{ role: 'editor', catalogs: ['sweden'] }]
     });
   });
 
@@ -295,20 +302,20 @@ describe('giving members catalog limited roles', () => {
       (
         await set(id, {
           roles: ['editor'],
-          catalog_roles: [{ role: 'editor', catalogs: ['sweden'] }]
+          scoped_roles: [{ role: 'editor', catalogs: ['sweden'] }]
         })
       ).status
     ).toBe(400);
-    expect((await set(id, { roles: [], catalog_roles: [] })).status).toBe(400);
+    expect((await set(id, { roles: [], scoped_roles: [] })).status).toBe(400);
     expect(
-      (await set(id, { catalog_roles: [{ role: 'editor', catalogs: ['atlantis'] }] })).status
+      (await set(id, { scoped_roles: [{ role: 'editor', catalogs: ['atlantis'] }] })).status
     ).toBe(400);
   });
 
   it('refuses to limit a role that is about more than records', async () => {
     const { id } = await userWith('sv', [{ role: 'viewer', catalogs: [] }]);
     const response = await set(id, {
-      catalog_roles: [{ role: 'workspace_admin', catalogs: ['sweden'] }]
+      scoped_roles: [{ role: 'workspace_admin', catalogs: ['sweden'] }]
     });
     expect(response.status).toBe(400);
   });

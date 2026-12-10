@@ -65,10 +65,10 @@ const requireCustom = async (db: DatabaseAdapter, workspace: string, id: string)
   return role;
 };
 
-/** Whether anyone holds the role limited to some catalogs. */
+/** Whether anyone holds the role limited to some catalogs or locales. */
 const heldLimited = async (db: DatabaseAdapter, workspace: string, role: string) =>
   (await db.workspaces.listMemberGrants(workspace)).some(
-    grant => grant.role_id === role && grant.catalogs.length > 0
+    grant => grant.role_id === role && (grant.catalogs.length > 0 || grant.locales.length > 0)
   );
 
 const router = base.router({
@@ -110,11 +110,11 @@ const router = base.router({
       const before = await requireCustom(context.db, input.workspace, input.role);
       const capabilities = [...new Set(input.capabilities ?? before.capabilities)].sort();
       requireValid(capabilitiesOf(capabilities));
-      // A role that is held limited to catalogs must stay one that can be
+      // A role that is held limited to catalogs or locales must stay one that can be
       const problem = scopeProblem(capabilitiesOf(capabilities));
       if (problem !== null && (await heldLimited(context.db, input.workspace, before.id))) {
         throw new ORPCError('CONFLICT', {
-          message: `${problem}. Some members hold the role limited to catalogs`
+          message: `${problem}. Some members hold the role limited to catalogs or locales`
         });
       }
       const changes = {

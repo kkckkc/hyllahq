@@ -33,6 +33,7 @@ const toApiToken = (token: ApiTokenDb): ApiToken => ({
   workspace: token.workspace_id,
   capabilities: capabilitiesOf(token.capabilities),
   catalogs: token.catalogs,
+  locales: token.locales,
   prefix: token.prefix,
   created_at: token.created_at.toISOString(),
   expires_at: token.expires_at?.toISOString() ?? null,
@@ -45,11 +46,20 @@ const toApiToken = (token: ApiTokenDb): ApiToken => ({
 const beyondOwner = (requested: Grant, owned: ReturnType<typeof narrowToOwner>) =>
   requested.capabilities.filter((capability: Capability) => {
     const holding = owned.grants.filter(grant => grant.capabilities.includes(capability));
-    const wanted = requested.scope?.catalogs;
-    if (wanted === undefined) return !holding.some(grant => grant.scope === undefined);
-    if (holding.some(grant => grant.scope === undefined)) return false;
-    const reach = new Set(holding.flatMap(grant => grant.scope?.catalogs ?? []));
-    return !wanted.every(catalog => reach.has(catalog));
+    // Every combination of catalog and locale asked for must be reached by some grant. A dimension
+    // left out asks for all of it, which only a grant without that limit gives.
+    const ALL = undefined;
+    const catalogs = requested.scope?.catalogs ?? [ALL];
+    const locales = requested.scope?.locales ?? [ALL];
+    const reaches = (limit: readonly string[] | undefined, code: string | undefined) =>
+      limit === undefined || (code !== undefined && limit.includes(code));
+    return !catalogs.every(catalog =>
+      locales.every(locale =>
+        holding.some(
+          grant => reaches(grant.scope?.catalogs, catalog) && reaches(grant.scope?.locales, locale)
+        )
+      )
+    );
   });
 
 const router = base.router({
@@ -66,14 +76,21 @@ const router = base.router({
 
       const capabilities = [...new Set(input.capabilities)];
       const catalogs = [...new Set(input.catalogs)];
+      const locales = [...new Set(input.locales)];
       const problem =
         capabilityProblem(capabilities) ??
-        (catalogs.length > 0 ? scopeProblem(capabilities) : null);
+        (catalogs.length > 0 || locales.length > 0 ? scopeProblem(capabilities) : null);
       if (problem !== null) throw badRequest(problem);
       for (const code of catalogs) {
         if (!(await db.catalogs.getCatalog(input.workspace, code))) {
           throw badRequest(`Catalog '${code}' not found`);
         }
+      }
+      const knownLocales = new Set(
+        (await db.locales.listLocales(input.workspace)).map(l => l.code)
+      );
+      for (const code of locales) {
+        if (!knownLocales.has(code)) throw badRequest(`Locale '${code}' not found`);
       }
 
       const expiresAt = input.expires_at === null ? null : new Date(input.expires_at);
@@ -83,7 +100,14 @@ const router = base.router({
       // A token never gets more than its owner has, so the owner must hold all of it now
       const requested: Grant = {
         capabilities,
-        ...(catalogs.length > 0 ? { scope: { catalogs } } : {})
+        ...(catalogs.length > 0 || locales.length > 0
+          ? {
+              scope: {
+                ...(catalogs.length > 0 ? { catalogs } : {}),
+                ...(locales.length > 0 ? { locales } : {})
+              }
+            }
+          : {})
       };
       const owned = toAccess(user, await db.workspaces.listUserGrants(user.id, input.workspace));
       const excess = beyondOwner(requested, narrowToOwner(requested, owned));
@@ -103,6 +127,7 @@ const router = base.router({
         prefix: secret.prefix,
         capabilities,
         catalogs,
+        locales,
         created_at: now,
         expires_at: expiresAt,
         last_used_at: null,
