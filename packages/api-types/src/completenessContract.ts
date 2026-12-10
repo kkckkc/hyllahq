@@ -48,6 +48,22 @@ export const completenessContract = {
           family_id: z.string().optional()
         })
       )
-      .output(z.object({ cells: z.array(overviewCellSchema) }))
+      .output(z.object({ cells: z.array(overviewCellSchema) })),
+    byFamily: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/completeness/families',
+        description:
+          'Completeness by family, channel and locale, optionally for one entity type. Families without scored records are left out'
+      })
+      .input(z.object({ workspace: z.string(), entity_type_id: z.string().optional() }))
+      .output(
+        z.object({
+          cells: z.array(
+            overviewCellSchema.extend({ entity_type_id: z.string(), family_id: z.string() })
+          )
+        })
+      )
   }
 };

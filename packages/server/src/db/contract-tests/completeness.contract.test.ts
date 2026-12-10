@@ -15,13 +15,13 @@ for (const { driver, create, skip } of databases) {
     let first: string;
     let second: string;
 
-    const entity = async (status: EntityDb['status']) => {
+    const entity = async (status: EntityDb['status'], family = familyId) => {
       const id = randomUUID();
       await db.entities.createEntity({
         id,
         workspace_id: 'default',
         entity_type_id: typeId,
-        family_id: familyId,
+        family_id: family,
         parent_id: null,
         variant_definition_id: null,
         axis_key: null,
@@ -99,6 +99,61 @@ for (const { driver, create, skip } of databases) {
       expect(await db.completeness.overview('default', { family_id: randomUUID() })).toEqual([]);
       expect(await db.completeness.overview('default', { entity_type_id: typeId })).toHaveLength(1);
       expect(await db.completeness.overview('default', { in_catalogs: ['none'] })).toEqual([]);
+    });
+
+    it('splits the totals by family', async () => {
+      const otherFamily = randomUUID();
+      await db.entities.createFamily({
+        id: otherFamily,
+        workspace_id: 'default',
+        entity_type_id: typeId,
+        code: 'other',
+        label: 'Other',
+        is_default: false,
+        sort_order: 1,
+        created_at: now,
+        updated_at: now
+      });
+      const other = await entity('active', otherFamily);
+      await db.completeness.replaceForEntity('default', first, [
+        { channel: 'web', locale: 'en', required: 2, filled: 2, missing: [] }
+      ]);
+      await db.completeness.replaceForEntity('default', second, [
+        { channel: 'web', locale: 'en', required: 2, filled: 1, missing: ['a'] }
+      ]);
+      await db.completeness.replaceForEntity('default', other, [
+        { channel: 'web', locale: 'en', required: 1, filled: 0, missing: ['a'] }
+      ]);
+
+      const rows = await db.completeness.overviewByFamily('default', { entity_type_id: typeId });
+      expect(rows).toHaveLength(2);
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          {
+            entity_type_id: typeId,
+            family_id: familyId,
+            channel: 'web',
+            locale: 'en',
+            entities: 2,
+            complete: 1,
+            required: 4,
+            filled: 3
+          },
+          {
+            entity_type_id: typeId,
+            family_id: otherFamily,
+            channel: 'web',
+            locale: 'en',
+            entities: 1,
+            complete: 0,
+            required: 1,
+            filled: 0
+          }
+        ])
+      );
+      expect(
+        await db.completeness.overviewByFamily('default', { entity_type_id: randomUUID() })
+      ).toEqual([]);
     });
 
     it('removes the rows when the entity is deleted', async () => {

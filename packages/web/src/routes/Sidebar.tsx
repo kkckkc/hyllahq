@@ -22,6 +22,12 @@ const Icon = ({ children }: { children: ReactNode }) => (
   </svg>
 );
 
+const HomeIcon = () => (
+  <Icon>
+    <path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2h-4v-6H10v6H5a2 2 0 0 1-2-2z" />
+  </Icon>
+);
+
 const ProductsIcon = () => (
   <Icon>
     <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
@@ -106,6 +112,12 @@ export const Sidebar = () => {
         <Brand />
       </div>
       <nav aria-label="Main" className={styles.menu}>
+        <div className={styles.section}>
+          <Link to="/" activeOptions={{ exact: true }} className={styles.link}>
+            <HomeIcon />
+            Home
+          </Link>
+        </div>
         <Section label="Products">
           {(entityTypes.data ?? []).map(entityType => (
             <Link

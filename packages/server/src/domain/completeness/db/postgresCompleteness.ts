@@ -1,6 +1,7 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
   CompletenessDatabase,
+  CompletenessFamilyRow,
   CompletenessOverviewFilter,
   CompletenessOverviewRow,
   CompletenessRow
@@ -33,8 +34,18 @@ export class PostgresCompletenessDatabase
   }
 
   async overview(workspaceId: string, filter: CompletenessOverviewFilter) {
-    const rows = await this.sql<CompletenessOverviewRow[]>`
-      SELECT c.channel, c.locale, COUNT(*)::int AS entities,
+    return this.totals(workspaceId, filter, false);
+  }
+
+  async overviewByFamily(workspaceId: string, filter: CompletenessOverviewFilter) {
+    return (await this.totals(workspaceId, filter, true)) as CompletenessFamilyRow[];
+  }
+
+  /** Totals per channel and locale, and per family when asked. */
+  private async totals(workspaceId: string, filter: CompletenessOverviewFilter, byFamily: boolean) {
+    const family = byFamily ? this.sql`e.entity_type_id, e.family_id,` : this.sql``;
+    const rows = await this.sql<(CompletenessOverviewRow & Partial<CompletenessFamilyRow>)[]>`
+      SELECT ${family} c.channel, c.locale, COUNT(*)::int AS entities,
              SUM(CASE WHEN c.filled >= c.required THEN 1 ELSE 0 END)::int AS complete,
              SUM(c.required)::int AS required, SUM(c.filled)::int AS filled
       FROM completeness c
@@ -58,7 +69,7 @@ export class PostgresCompletenessDatabase
               UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
                 WHERE p.workspace_id = e.workspace_id) SELECT id FROM a))`
         }
-      GROUP BY c.channel, c.locale ORDER BY c.channel, c.locale
+      GROUP BY ${family} c.channel, c.locale ORDER BY ${family} c.channel, c.locale
     `.catch(normalizePostgresError);
     return [...rows];
   }

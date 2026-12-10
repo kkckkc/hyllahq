@@ -9,6 +9,7 @@ export type EntitySearch = {
   entityTypeId: string;
   q: string;
   status?: EntityStatus;
+  familyId?: string;
   /** A catalog code: only records in it */
   catalog?: string;
   outdatedLocale?: string;
@@ -24,6 +25,7 @@ export const entitySearchQuery = ({
   entityTypeId,
   q,
   status,
+  familyId,
   catalog,
   outdatedLocale,
   completenessChannel,
@@ -39,6 +41,7 @@ export const entitySearchQuery = ({
       entityTypeId,
       q,
       status ?? null,
+      familyId ?? null,
       catalog ?? null,
       outdatedLocale ?? null,
       completenessChannel ?? null,
@@ -52,6 +55,7 @@ export const entitySearchQuery = ({
         entity_type_id: entityTypeId,
         q: q === '' ? undefined : q,
         status,
+        family_id: familyId,
         catalog,
         outdated_locale: outdatedLocale,
         completeness_channel: completenessChannel,

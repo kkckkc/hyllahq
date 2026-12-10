@@ -15,3 +15,5 @@ data/
 test-results/
 playwright-report/
 .auth/
+.agents/skills/
+.claude/skills/

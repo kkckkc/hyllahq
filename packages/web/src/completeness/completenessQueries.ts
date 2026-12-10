@@ -16,3 +16,9 @@ export const completenessOverviewQuery = (entityTypeId: string | undefined) =>
       api.completeness.overview({ workspace: WORKSPACE, entity_type_id: entityTypeId }),
     enabled: entityTypeId !== undefined
   });
+
+/** Every family of every entity type, so the types with nothing scored can be left out. */
+export const completenessByFamilyQuery = queryOptions({
+  queryKey: ['completeness', 'byFamily', WORKSPACE],
+  queryFn: () => api.completeness.byFamily({ workspace: WORKSPACE })
+});

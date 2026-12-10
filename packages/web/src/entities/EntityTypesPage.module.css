@@ -42,9 +42,11 @@
 }
 
 .family {
+  /* The designs set these screens in 13px, a step above the rest of the app */
+  --font-size: 0.8125rem;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 1.5rem;
 }
 
 .familyHeader {
@@ -70,11 +72,28 @@
   white-space: nowrap;
 }
 
+.plainRow {
+  border-bottom: 0;
+}
+
+/* A group heading: small muted caps, ruled off from the group above it, without a fill */
+.groupHeading:not(:first-child) {
+  border-top: var(--border-width) solid var(--color-border-subtle);
+}
+
 .groupRow {
-  background: var(--color-background-2);
+  height: auto;
+  padding-top: 0.625rem;
+  padding-bottom: 0.25rem;
   color: var(--color-foreground-muted);
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: 0.6875rem;
+  font-weight: 400;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }

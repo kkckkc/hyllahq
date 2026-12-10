@@ -1,0 +1,72 @@
+.levels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.625rem;
+}
+
+.level {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.level {
+  cursor: pointer;
+}
+
+button.level:hover {
+  background: var(--color-background-2);
+}
+
+.levelNumber,
+.levelMeta {
+  color: var(--color-foreground-muted);
+  font-size: 0.6875rem;
+}
+
+.levelName {
+  color: var(--color-foreground-strong);
+  font-weight: 500;
+}
+
+.levelAxis {
+  font-size: 0.75rem;
+}
+
+.add {
+  flex: 0 0 auto;
+  align-self: stretch;
+  min-height: 2.75rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.problems {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.axis {
+  color: var(--color-foreground-muted);
+  font-size: 0.75rem;
+}
+
+.typeColumn {
+  color: var(--color-foreground-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}

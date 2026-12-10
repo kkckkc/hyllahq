@@ -1,20 +1,34 @@
 import type { Attribute, AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import type { EntityType, Family } from '@hyllahq/api-types/entityTypesContract';
 import { Button } from '@hyllahq/components/Button';
-import { Input } from '@hyllahq/components/Input';
-import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
+import { MoreIcon, TrashIcon } from '@hyllahq/components/icons';
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
+import type { Requirement } from '@hyllahq/api-types/requirementsContract';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
+import type { MigrationReport } from '@hyllahq/api-types/variantDefinitionsContract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { WORKSPACE } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
-import { effectiveGroupIds } from './entityTypeDraft';
-import { effectiveFamilyQuery, familyRequirementsQuery } from './entityTypeQueries';
+import { EditableTitle } from './EditableTitle';
+import { PageHeader } from '../routes/PageHeader';
+import { AddAttributesDialog } from './AddAttributesDialog';
+import { effectiveGroupIds, hasRequirement } from './entityTypeDraft';
+import {
+  effectiveFamilyQuery,
+  familyRequirementsQuery,
+  variantDefinitionsQuery
+} from './entityTypeQueries';
+import { isAxis, levelOf, type Levels, sameLevels, setAttributeLevel } from './variantLevelsDraft';
+import { VariantLevels } from './VariantLevels';
+import levelStyles from './VariantLevels.module.css';
+import { VariantMigrationDialog } from './VariantMigrationDialog';
 import { RequirementsEditor } from './RequirementsEditor';
 import styles from './EntityTypesPage.module.css';
-import { GroupChecklist } from './GroupChecklist';
 
-/** One family: its name, groups and per-channel requirements. */
+/** One family: its name, groups, variant levels and per-channel requirements, saved together. */
 export const FamilyRow = ({
+  eyebrow,
   entityType,
   family,
   groups,
@@ -24,6 +38,7 @@ export const FamilyRow = ({
   onError,
   onDeleted
 }: {
+  eyebrow: string;
   entityType: EntityType;
   family: Family;
   groups: AttributeGroup[];
@@ -35,29 +50,131 @@ export const FamilyRow = ({
   onDeleted?: () => void;
 }) => {
   const queryClient = useQueryClient();
-  const [label, setLabel] = useState(family.label);
   const editable = canEdit && entityType.plugin === null;
+
+  // Everything is edited as a draft, and written when the family is saved
+  const [labelDraft, setLabelDraft] = useState<string | null>(null);
+  const [groupDraft, setGroupDraft] = useState<string[] | null>(null);
+  const [requirementDraft, setRequirementDraft] = useState<Requirement[] | null>(null);
+  const [levelDraft, setLevelDraft] = useState<Levels | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [report, setReport] = useState<MigrationReport | null>(null);
 
   const effective = useQuery(effectiveFamilyQuery(family.id));
   const own = useQuery(familyRequirementsQuery(family.id));
+  const definitions = useQuery(variantDefinitionsQuery(family.id));
+  const definition = definitions.data?.[0];
+
+  const label = labelDraft ?? family.label;
+  const ownGroupIds = groupDraft ?? family.group_ids;
+  const groupIds = effectiveGroupIds(entityType.base_group_ids, ownGroupIds);
+  const requirements = requirementDraft ?? own.data ?? [];
+  const savedLevels: Levels = definition?.levels ?? [];
+  const levels = levelDraft ?? savedLevels;
+
+  const familyAttributes = attributes.filter(
+    attribute => !attribute.archived && attribute.group_ids.some(id => groupIds.includes(id))
+  );
+
+  const labelChanged = label.trim() !== '' && label !== family.label;
+  const groupsChanged =
+    groupDraft !== null && [...groupDraft].sort().join() !== [...family.group_ids].sort().join();
+  const savedRequirements = own.data ?? [];
+  const requirementsChanged =
+    requirementDraft !== null &&
+    (requirementDraft.length !== savedRequirements.length ||
+      requirementDraft.some(requirement => !hasRequirement(savedRequirements, requirement)));
+  const levelsChanged = levelDraft !== null && !sameLevels(levelDraft, savedLevels);
+  const dirty = labelChanged || groupsChanged || requirementsChanged || levelsChanged;
+
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ['families'] }),
-      queryClient.invalidateQueries({ queryKey: ['requirements'] })
+      queryClient.invalidateQueries({ queryKey: ['requirements'] }),
+      queryClient.invalidateQueries({ queryKey: ['variantDefinitions'] })
     ]);
-  const setRequirements = useMutation({
-    mutationFn: (requirements: { channel: string; attribute_id: string }[]) =>
-      api.requirements.setForFamily({ workspace: WORKSPACE, id: family.id, requirements }),
-    onSuccess: refresh,
+  const discard = () => {
+    setLabelDraft(null);
+    setGroupDraft(null);
+    setRequirementDraft(null);
+    setLevelDraft(null);
+  };
+
+  const save = useMutation({
+    mutationFn: async () => {
+      if (labelChanged || groupsChanged) {
+        await api.families.update({
+          workspace: WORKSPACE,
+          id: family.id,
+          ...(labelChanged && { label }),
+          ...(groupsChanged && { group_ids: ownGroupIds })
+        });
+      }
+      if (requirementsChanged) {
+        await api.requirements.setForFamily({
+          workspace: WORKSPACE,
+          id: family.id,
+          requirements
+        });
+      }
+      if (!levelsChanged) return null;
+      if (!definition) {
+        await api.variantDefinitions.create({
+          workspace: WORKSPACE,
+          family_id: family.id,
+          code: 'variants',
+          label: 'Variants',
+          levels
+        });
+        return null;
+      }
+      // Levels that records use change through a migration, which is previewed first
+      const preview = await api.variantDefinitions.previewMigration({
+        workspace: WORKSPACE,
+        id: definition.id,
+        levels
+      });
+      if (preview.entity_count > 0) return preview;
+      await api.variantDefinitions.update({ workspace: WORKSPACE, id: definition.id, levels });
+      return null;
+    },
+    onSuccess: async preview => {
+      await refresh();
+      if (preview) {
+        // The rest is saved; the levels wait for the migration to be applied
+        setLabelDraft(null);
+        setGroupDraft(null);
+        setRequirementDraft(null);
+        setReport(preview);
+      } else {
+        discard();
+      }
+    },
     onError
   });
-  const inSet = new Set(effective.data?.attribute_ids ?? []);
-  const update = useMutation({
-    mutationFn: (change: { label?: string; group_ids?: string[] }) =>
-      api.families.update({ workspace: WORKSPACE, id: family.id, ...change }),
-    onSuccess: refresh,
+  const applyMigration = useMutation({
+    mutationFn: (discardMisplaced: boolean) =>
+      api.variantDefinitions.applyMigration({
+        workspace: WORKSPACE,
+        id: definition?.id ?? '',
+        levels,
+        discard_misplaced_values: discardMisplaced
+      }),
+    onSuccess: async result => {
+      if (!result.applied) return setReport(result);
+      await refresh();
+      setReport(null);
+      discard();
+    },
     onError
   });
+  const levelName = (index: number) => {
+    if (index === 0) return 'Root';
+    const axes = levels[index - 1]?.axes ?? [];
+    return axes
+      .map(id => attributes.find(attribute => attribute.id === id)?.label ?? id)
+      .join(', ');
+  };
   const remove = useMutation({
     mutationFn: () => api.families.delete({ workspace: WORKSPACE, id: family.id }),
     onSuccess: async () => {
@@ -69,61 +186,143 @@ export const FamilyRow = ({
 
   return (
     <div className={styles.family}>
-      <div className={styles.familyHeader}>
-        <Input
-          aria-label={`Name of ${family.code}`}
-          disabled={!editable}
-          value={label}
-          onChange={event => setLabel(event.target.value)}
-          onBlur={() => label.trim() && label !== family.label && update.mutate({ label })}
-        />
-        <code>{family.code}</code>
-        {family.is_default ? (
-          <span className={styles.muted}>Default</span>
-        ) : (
-          editable && (
-            <Button
-              type="button"
-              variant="ghost"
-              tone="danger"
-              size="sm"
-              disabled={remove.isPending}
-              onClick={() => {
-                if (window.confirm(`Delete ${family.label}?`)) remove.mutate();
-              }}
-            >
-              Delete
-            </Button>
-          )
-        )}
-      </div>
-      <GroupChecklist
-        groups={groups}
-        value={effectiveGroupIds(entityType.base_group_ids, family.group_ids)}
-        disabledIds={editable ? entityType.base_group_ids : groups.map(group => group.id)}
-        onChange={ids =>
-          update.mutate({ group_ids: ids.filter(id => !entityType.base_group_ids.includes(id)) })
+      <PageHeader
+        eyebrow={eyebrow}
+        title={
+          <EditableTitle
+            value={label}
+            label={`Name of ${family.code}`}
+            editable={editable}
+            onChange={setLabelDraft}
+          />
         }
-      />
+        subtitle={
+          <>
+            <code>{family.code}</code>
+            {family.is_default && ' · Default'}
+          </>
+        }
+      >
+        {editable && (
+          <>
+            {dirty && (
+              <Button type="button" variant="ghost" tone="neutral" onClick={discard}>
+                Discard
+              </Button>
+            )}
+            <Button type="button" variant="outline" tone="neutral" onClick={() => setAdding(true)}>
+              Add attributes
+            </Button>
+            <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+              Save family
+            </Button>
+            {!family.is_default && (
+              <Menu>
+                <MenuTrigger
+                  render={
+                    <Button
+                      variant="outline"
+                      tone="neutral"
+                      aria-label="More actions"
+                      disabled={remove.isPending}
+                    />
+                  }
+                >
+                  <MoreIcon />
+                </MenuTrigger>
+                <MenuContent align="end">
+                  <MenuItem
+                    tone="danger"
+                    icon={<TrashIcon />}
+                    onClick={() => {
+                      if (window.confirm(`Delete ${family.label}?`)) remove.mutate();
+                    }}
+                  >
+                    Delete family
+                  </MenuItem>
+                </MenuContent>
+              </Menu>
+            )}
+          </>
+        )}
+      </PageHeader>
       {family.warnings?.map(warning => (
         <p key={warning} className={styles.muted}>
           {warning}
         </p>
       ))}
-      <Fieldset>
-        <FieldsetLegend>Required per channel</FieldsetLegend>
+      <section aria-label="Variant levels" className={styles.section}>
+        <VariantLevels
+          levels={levels}
+          attributes={familyAttributes}
+          editable={editable}
+          onChange={setLevelDraft}
+        />
+      </section>
+      <section aria-label="Attributes and requirements" className={styles.section}>
         <RequirementsEditor
-          attributes={attributes.filter(attribute => inSet.has(attribute.id))}
-          groups={groups.filter(group =>
-            effectiveGroupIds(entityType.base_group_ids, family.group_ids).includes(group.id)
-          )}
+          attributes={familyAttributes}
+          groups={groups.filter(group => groupIds.includes(group.id))}
           channels={channels}
-          value={own.data ?? []}
+          value={requirements}
           inherited={(effective.data?.requirements ?? []).filter(r => r.inherited)}
           editable={canEdit && entityType.plugin === null}
-          onChange={requirements => setRequirements.mutate(requirements)}
+          extraColumns={[
+            {
+              header: 'Type',
+              render: attribute => <span className={levelStyles.typeColumn}>{attribute.type}</span>
+            },
+            {
+              header: 'Set on level',
+              render: attribute =>
+                isAxis(levels, attribute.id) || !editable ? (
+                  <span className={levelStyles.axis}>
+                    {levelName(levelOf(levels, attribute.id))}
+                    {isAxis(levels, attribute.id) && ' (axis)'}
+                  </span>
+                ) : (
+                  <Select
+                    value={String(levelOf(levels, attribute.id))}
+                    onValueChange={value =>
+                      setLevelDraft(setAttributeLevel(levels, attribute.id, Number(value)))
+                    }
+                  >
+                    <SelectTrigger
+                      size="sm"
+                      aria-label={`Level of ${attribute.label}`}
+                      placeholder="Root"
+                    />
+                    <SelectContent>
+                      {[0, ...levels.map((_, index) => index + 1)].map(level => (
+                        <SelectItem key={level} value={String(level)}>
+                          {levelName(level)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )
+            }
+          ]}
+          onChange={setRequirementDraft}
         />
-      </Fieldset>
+      </section>
+      {adding && (
+        <AddAttributesDialog
+          groups={groups}
+          value={groupIds}
+          lockedIds={entityType.base_group_ids}
+          onApply={ids => setGroupDraft(ids.filter(id => !entityType.base_group_ids.includes(id)))}
+          onClose={() => setAdding(false)}
+        />
+      )}
+      {report && (
+        <VariantMigrationDialog
+          report={report}
+          pending={applyMigration.isPending}
+          onApply={discardValues => applyMigration.mutate(discardValues)}
+          onClose={() => setReport(null)}
+        />
+      )}
     </div>
   );
 };
