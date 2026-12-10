@@ -1,0 +1,72 @@
+import { SqliteDatabaseBase } from '../../../db/sqliteBase';
+import type { ApiTokenDb, ApiTokensDatabase } from './apiTokensDatabase';
+
+const toDate = (value: unknown) => (value === null ? null : new Date(value as string));
+
+const mapToken = (row: Record<string, unknown>): ApiTokenDb => ({
+  ...(row as ApiTokenDb),
+  capabilities: JSON.parse(row['capabilities'] as string) as string[],
+  catalogs: JSON.parse(row['catalogs'] as string) as string[],
+  created_at: new Date(row['created_at'] as string),
+  expires_at: toDate(row['expires_at']),
+  last_used_at: toDate(row['last_used_at']),
+  revoked_at: toDate(row['revoked_at'])
+});
+
+export class SqliteApiTokensDatabase extends SqliteDatabaseBase implements ApiTokensDatabase {
+  async createToken(token: ApiTokenDb) {
+    this.run(
+      `INSERT INTO api_token (id, user_id, workspace_id, name, token_hash, prefix, capabilities,
+                              catalogs, created_at, expires_at, last_used_at, last_used_ip,
+                              revoked_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        token.id,
+        token.user_id,
+        token.workspace_id,
+        token.name,
+        token.token_hash,
+        token.prefix,
+        JSON.stringify(token.capabilities),
+        JSON.stringify(token.catalogs),
+        token.created_at.toISOString(),
+        token.expires_at?.toISOString() ?? null,
+        token.last_used_at?.toISOString() ?? null,
+        token.last_used_ip,
+        token.revoked_at?.toISOString() ?? null
+      ]
+    );
+  }
+
+  async getTokenByHash(hash: string) {
+    return this.get('SELECT * FROM api_token WHERE token_hash = ?', [hash], mapToken);
+  }
+
+  async getToken(id: string) {
+    return this.get('SELECT * FROM api_token WHERE id = ?', [id], mapToken);
+  }
+
+  async listUserTokens(userId: string) {
+    return this.all(
+      'SELECT * FROM api_token WHERE user_id = ? ORDER BY created_at DESC, id',
+      [userId],
+      mapToken
+    );
+  }
+
+  async revokeToken(id: string, at: Date) {
+    const result = this.run(
+      'UPDATE api_token SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL',
+      [at.toISOString(), id]
+    );
+    return result.changes === 1;
+  }
+
+  async recordUse(id: string, at: Date, ip: string | null) {
+    this.run('UPDATE api_token SET last_used_at = ?, last_used_ip = ? WHERE id = ?', [
+      at.toISOString(),
+      ip,
+      id
+    ]);
+  }
+}

@@ -25,7 +25,7 @@ const workspaceSchema = z.object({
 export const workspacesContract = {
   workspaces: {
     list: oc
-      .meta(access('authenticated'))
+      .meta(access('session'))
       .route({ method: 'GET', path: '/workspaces' })
       .output(z.array(workspaceSchema))
   }

@@ -24,7 +24,9 @@ import { createValuesHandler } from './domain/values/valuesOrpc';
 import { createMembersHandler } from './domain/workspace/membersOrpc';
 import { createRolesHandler } from './domain/workspace/rolesOrpc';
 import { createWorkspaceHandler } from './domain/workspace/workspaceOrpc';
+import { createApiTokensHandler } from './domain/apiTokens/apiTokensOrpc';
 import { createAuthMiddleware } from './middleware/auth';
+import { createClientIpResolver } from './utils/clientIp';
 import {
   createLivenessHandler,
   createMetricsHandler,
@@ -73,8 +75,15 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createDevLatencyMiddleware(deps.config.dev));
   app.use(createPublicHandler(deps));
   app.use(createDevHandler(deps));
-  app.use(createAuthMiddleware(deps.db.auth, deps.tokenService));
+  app.use(
+    createAuthMiddleware(
+      deps.db,
+      deps.tokenService,
+      createClientIpResolver(deps.config.trustedProxies)
+    )
+  );
   app.use(createProtectedAuthHandler(deps));
+  app.use(createApiTokensHandler(deps));
   app.use(createUsersHandler(deps));
   app.use(createJobsHandler(deps.db));
   app.use(createWorkspaceAccessMiddleware(deps.db));

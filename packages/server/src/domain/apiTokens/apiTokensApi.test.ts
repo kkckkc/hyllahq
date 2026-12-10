@@ -1,0 +1,238 @@
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../../app';
+import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
+import { createAuthProvider } from '../../auth/authProviderRegistry';
+import { createJwtTokenService } from '../../auth/jwtTokenService';
+import { loadServerConfig } from '../../config';
+import type { DatabaseAdapter } from '../../db/database';
+import { createDatabase } from '../../db/factory';
+import { createAdminUser } from '../auth/createAdminUser';
+import { hashApiToken } from './apiTokens';
+
+const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
+const password = 'correct horse';
+
+let db: DatabaseAdapter;
+let app: ReturnType<typeof createApp>;
+let admin: string;
+let editor: string;
+
+const login = async (username: string) => {
+  const response = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+  expect(response.status).toBe(200);
+  return response.headers
+    .getSetCookie()
+    .map(cookie => cookie.split(';')[0])
+    .join('; ');
+};
+
+const request = (method: string, path: string, headers: Record<string, string>, body?: unknown) =>
+  app.request(`/api${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+
+const call = (method: string, path: string, body?: unknown, cookie = admin) =>
+  request(method, path, { cookie }, body);
+
+const withToken = (method: string, path: string, token: string, body?: unknown) =>
+  request(method, path, { authorization: `Bearer ${token}` }, body);
+
+type Created = { id: string; token: string; prefix: string };
+
+const createToken = async (body: Record<string, unknown> = {}, cookie = admin) => {
+  const response = await call(
+    'POST',
+    '/auth/tokens',
+    {
+      name: 'Importer',
+      workspace: 'default',
+      capabilities: ['workspace.view', 'data.view'],
+      ...body
+    },
+    cookie
+  );
+  return { response, created: (await response.clone().json()) as Created };
+};
+
+beforeEach(async () => {
+  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  const user = await db.auth.createUser({
+    id: randomUUID(),
+    username: 'editor',
+    email: null,
+    display_name: 'editor',
+    auth_provider: 'local',
+    password_hash: await argon2PasswordHasher.hash(password),
+    is_active: true,
+    is_admin: false,
+    created_at: new Date(),
+    updated_at: new Date()
+  });
+  await db.workspaces.setMemberRoles('default', user.id, ['viewer'], new Date());
+  app = createApp({
+    passwordHasher: argon2PasswordHasher,
+    db,
+    config,
+    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    tokenService: createJwtTokenService(config.jwt)
+  });
+  admin = await login('admin');
+  editor = await login('editor');
+});
+
+afterEach(() => db.core.close());
+
+describe('API tokens', () => {
+  it('creates a token, shows the secret once and lists it without the secret', async () => {
+    const { response, created } = await createToken();
+    expect(response.status).toBe(201);
+    expect(created.token).toMatch(/^hqt_/);
+    expect(created.token.startsWith(created.prefix)).toBe(true);
+
+    const listed = (await (await call('GET', '/auth/tokens')).json()) as Record<string, unknown>[];
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({ id: created.id, name: 'Importer', revoked_at: null });
+    expect(JSON.stringify(listed)).not.toContain(created.token);
+  });
+
+  it('stores only a hash of the secret', async () => {
+    const { created } = await createToken();
+    const stored = await db.apiTokens.getToken(created.id);
+
+    expect(stored?.token_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(stored)).not.toContain(created.token);
+  });
+
+  it('signs in with the token within its capabilities', async () => {
+    const { created } = await createToken();
+
+    expect((await withToken('GET', '/workspaces/default/locales', created.token)).status).toBe(200);
+    // Not asked for, so not allowed, even though the owner could
+    const write = await withToken('POST', '/workspaces/default/locales', created.token, {
+      code: 'en',
+      label: 'English',
+      fallback_code: null
+    });
+    expect(write.status).toBe(403);
+  });
+
+  it('records the use of a token', async () => {
+    const { created } = await createToken();
+    expect((await db.apiTokens.getToken(created.id))?.last_used_at).toBeNull();
+
+    await withToken('GET', '/workspaces/default/locales', created.token);
+
+    expect((await db.apiTokens.getToken(created.id))?.last_used_at).not.toBeNull();
+  });
+
+  it('refuses a token that is unknown, expired or revoked', async () => {
+    expect((await withToken('GET', '/workspaces/default/locales', 'hqt_nope')).status).toBe(401);
+
+    const expired = await createToken({ name: 'Short' });
+    const stored = (await db.apiTokens.getToken(expired.created.id))!;
+    await db.apiTokens.createToken({
+      ...stored,
+      id: randomUUID(),
+      token_hash: hashApiToken('hqt_old'),
+      expires_at: new Date(Date.now() - 1000)
+    });
+    expect((await withToken('GET', '/workspaces/default/locales', 'hqt_old')).status).toBe(401);
+
+    const { created } = await createToken();
+    expect((await call('DELETE', `/auth/tokens/${created.id}`)).status).toBe(200);
+    expect((await withToken('GET', '/workspaces/default/locales', created.token)).status).toBe(401);
+    const events = await db.auth.listSecurityEvents();
+    expect(events.map(event => event.type)).toContain('api_token_rejected');
+    expect(events.map(event => event.type)).toContain('api_token_revoked');
+  });
+
+  it('refuses a token whose owner is inactive', async () => {
+    const { created } = await createToken({}, editor);
+    const stored = (await db.apiTokens.getToken(created.id))!;
+    await db.auth.updateUser(stored.user_id, { is_active: false }, new Date());
+
+    expect((await withToken('GET', '/workspaces/default/locales', created.token)).status).toBe(401);
+  });
+
+  it('rejects an expiry in the past', async () => {
+    const { response } = await createToken({ expires_at: '2020-01-01T00:00:00.000Z' });
+    expect(response.status).toBe(400);
+  });
+
+  it('does not give a token more than its owner may do', async () => {
+    const { response } = await createToken(
+      { capabilities: ['workspace.view', 'schema.edit'] },
+      editor
+    );
+    expect(response.status).toBe(403);
+  });
+
+  it('narrows a token when its owner loses access', async () => {
+    const { response, created } = await createToken(
+      { capabilities: ['workspace.view', 'data.view'] },
+      editor
+    );
+    expect(response.status).toBe(201);
+    const owner = (await db.apiTokens.getToken(created.id))!.user_id;
+    await db.workspaces.setMemberRoles('default', owner, [], new Date());
+
+    expect((await withToken('GET', '/workspaces/default/locales', created.token)).status).toBe(403);
+  });
+
+  it('does not reach another workspace', async () => {
+    const { created } = await createToken();
+    expect((await withToken('GET', '/workspaces/other/locales', created.token)).status).toBe(403);
+  });
+
+  it('cannot use account operations', async () => {
+    const { created } = await createToken();
+
+    expect((await withToken('GET', '/auth/me', created.token)).status).toBe(403);
+    expect(
+      (
+        await withToken('POST', '/auth/password', created.token, {
+          current_password: password,
+          new_password: 'another horse'
+        })
+      ).status
+    ).toBe(403);
+    expect((await withToken('GET', '/auth/tokens', created.token)).status).toBe(403);
+    expect((await withToken('POST', '/auth/tokens', created.token, {})).status).toBe(403);
+    expect((await withToken('GET', '/workspaces', created.token)).status).toBe(403);
+  });
+
+  it("cannot use an administrator's powers", async () => {
+    const { created } = await createToken({ capabilities: ['workspace.view'] });
+
+    expect((await withToken('GET', '/users', created.token)).status).toBe(403);
+  });
+
+  it('keeps tokens private to their owner', async () => {
+    const { created } = await createToken();
+
+    expect(
+      ((await (await call('GET', '/auth/tokens', undefined, editor)).json()) as unknown[]).length
+    ).toBe(0);
+    expect((await call('DELETE', `/auth/tokens/${created.id}`, undefined, editor)).status).toBe(
+      404
+    );
+  });
+
+  it('lets a token make the changes it was given', async () => {
+    const { created } = await createToken({ capabilities: ['workspace.view', 'schema.edit'] });
+    const made = await withToken('POST', '/workspaces/default/locales', created.token, {
+      code: 'en',
+      label: 'English',
+      fallback_code: null
+    });
+    expect(made.status).toBe(201);
+  });
+});

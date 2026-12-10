@@ -1,3 +1,4 @@
+import type { ApiTokensDatabase } from '../domain/apiTokens/db/apiTokensDatabase';
 import type { AttributesDatabase } from '../domain/attributes/db/attributesDatabase';
 import type { CatalogsDatabase } from '../domain/catalogs/db/catalogsDatabase';
 import type { CategoriesDatabase } from '../domain/categories/db/categoriesDatabase';
@@ -28,6 +29,7 @@ export type CoreDatabase = {
 export type DatabaseAdapter = {
   core: CoreDatabase;
   auth: AuthDatabase;
+  apiTokens: ApiTokensDatabase;
   jobs: JobsDatabase;
   workspaces: WorkspaceDatabase;
   attributes: AttributesDatabase;

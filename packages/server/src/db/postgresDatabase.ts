@@ -8,6 +8,7 @@ import { PostgresRelationsDatabase } from '../domain/relations/db/postgresRelati
 import { PostgresEntitiesDatabase } from '../domain/entities/db/postgresEntities';
 import { PostgresExternalIdentifiersDatabase } from '../domain/externalIdentifiers/db/postgresExternalIdentifiers';
 import { PostgresJobsDatabase } from '../domain/jobs/db/postgresJobs';
+import { PostgresApiTokensDatabase } from '../domain/apiTokens/db/postgresApiTokens';
 import { PostgresLocalesDatabase } from '../domain/locales/db/postgresLocales';
 import { PostgresHistoryDatabase } from '../domain/history/db/postgresHistory';
 import { PostgresAuditDatabase } from '../domain/audit/db/postgresAudit';
@@ -19,6 +20,7 @@ import { runPostgresMigrations } from './migrate';
 
 const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   auth: new PostgresAuthDatabase(sql),
+  apiTokens: new PostgresApiTokensDatabase(sql),
   jobs: new PostgresJobsDatabase(sql),
   workspaces: new PostgresWorkspaceDatabase(sql),
   attributes: new PostgresAttributesDatabase(sql),
@@ -68,6 +70,7 @@ export const createPostgresDatabase = async (
 
   return {
     auth: new PostgresAuthDatabase(sql),
+    apiTokens: new PostgresApiTokensDatabase(sql),
     jobs: new PostgresJobsDatabase(sql),
     workspaces: new PostgresWorkspaceDatabase(sql),
     attributes: new PostgresAttributesDatabase(sql),

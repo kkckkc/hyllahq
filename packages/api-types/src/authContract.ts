@@ -64,11 +64,11 @@ export const authPublicContract = {
 export const authProtectedContract = {
   session: {
     me: oc
-      .meta(access('authenticated'))
+      .meta(access('session'))
       .route({ method: 'GET', path: '/auth/me' })
       .output(currentUserSchema),
     changePassword: oc
-      .meta(access('authenticated'))
+      .meta(access('session'))
       .route({ method: 'POST', path: '/auth/password' })
       .input(
         z.object({ current_password: z.string().min(1).max(1024), new_password: newPasswordSchema })

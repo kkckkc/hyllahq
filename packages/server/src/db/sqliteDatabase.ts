@@ -8,6 +8,7 @@ import { SqliteRelationsDatabase } from '../domain/relations/db/sqliteRelations'
 import { SqliteEntitiesDatabase } from '../domain/entities/db/sqliteEntities';
 import { SqliteExternalIdentifiersDatabase } from '../domain/externalIdentifiers/db/sqliteExternalIdentifiers';
 import { SqliteJobsDatabase } from '../domain/jobs/db/sqliteJobs';
+import { SqliteApiTokensDatabase } from '../domain/apiTokens/db/sqliteApiTokens';
 import { SqliteLocalesDatabase } from '../domain/locales/db/sqliteLocales';
 import { SqliteHistoryDatabase } from '../domain/history/db/sqliteHistory';
 import { SqliteAuditDatabase } from '../domain/audit/db/sqliteAudit';
@@ -25,6 +26,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   runSqliteMigrations(db);
 
   const auth = new SqliteAuthDatabase(db);
+  const apiTokens = new SqliteApiTokensDatabase(db);
   const jobs = new SqliteJobsDatabase(db);
   const workspaces = new SqliteWorkspaceDatabase(db);
   const attributes = new SqliteAttributesDatabase(db);
@@ -47,6 +49,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
 
   const inTransaction: DatabaseAdapter = {
     auth,
+    apiTokens,
     jobs,
     workspaces,
     attributes,
@@ -87,6 +90,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
 
   return {
     auth,
+    apiTokens,
     jobs,
     workspaces,
     attributes,

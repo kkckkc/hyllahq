@@ -27,6 +27,7 @@ import { entityStatuses } from '@hyllahq/api-types/entitiesContract';
 import { CatalogPage, type CatalogSearch } from './catalog/CatalogPage';
 import { EntityDetailPage } from './catalog/EntityDetailPage';
 import { NewEntityPage } from './catalog/NewEntityPage';
+import { ApiTokensPage } from './settings/ApiTokensPage';
 import { SettingsLayout } from './settings/SettingsLayout';
 
 const rootRoute = createRootRoute();
@@ -250,6 +251,12 @@ const usersRoute = createRoute({
   component: UsersPage
 });
 
+const apiTokensRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: '/api-tokens',
+  component: ApiTokensPage
+});
+
 const auditLogRoute = createRoute({
   beforeLoad: requireCan('audit.view'),
   getParentRoute: () => settingsRoute,
@@ -331,6 +338,7 @@ export const router = createRouter({
         membersRoute,
         rolesRoute,
         usersRoute,
+        apiTokensRoute,
         auditLogRoute
       ])
     ])

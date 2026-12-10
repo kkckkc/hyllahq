@@ -1,6 +1,7 @@
 import { authorize } from '@hyllahq/api-types/permissions';
 import { defineHandler, HTTPError } from 'h3';
 import type { DatabaseAdapter } from '../db/database';
+import { narrowToOwner } from '../domain/apiTokens/apiTokens';
 import { toAccess } from '../domain/workspace/access';
 import type { AuthenticatedEvent } from './auth';
 
@@ -17,12 +18,17 @@ export const createWorkspaceAccessMiddleware = (db: DatabaseAdapter) =>
     if (!match) return;
 
     const workspaceId = decodeURIComponent(match[1] as string);
-    const { user } = (event as AuthenticatedEvent).context;
+    const { user, principal } = (event as AuthenticatedEvent).context;
+    // Checked first, so a token cannot be used to find out which workspaces exist
+    if (principal?.kind === 'token' && principal.workspaceId !== workspaceId) {
+      throw new HTTPError({ status: 403, message: 'This token is for another workspace' });
+    }
     if (!(await db.workspaces.getWorkspace(workspaceId))) {
       throw new HTTPError({ status: 404, message: 'Workspace not found' });
     }
 
-    const access = toAccess(user, await db.workspaces.listUserGrants(user.id, workspaceId));
+    const owned = toAccess(user, await db.workspaces.listUserGrants(user.id, workspaceId));
+    const access = principal?.kind === 'token' ? narrowToOwner(principal.grant, owned) : owned;
     if (!authorize(access, 'workspace.view')) {
       throw new HTTPError({ status: 403, message: 'You are not a member of this workspace' });
     }
