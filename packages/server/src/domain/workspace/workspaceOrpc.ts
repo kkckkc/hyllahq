@@ -46,11 +46,19 @@ const router = base.router({
             // What the web needs to run the same check as the server. Administrators hold
             // everything, so they get one grant that says so.
             grants: user.is_admin
-              ? [{ capabilities: [...CAPABILITIES], catalogs: [], locales: [] }]
+              ? [
+                  {
+                    capabilities: [...CAPABILITIES],
+                    catalogs: [],
+                    locales: [],
+                    attribute_groups: []
+                  }
+                ]
               : access.grants.map((grant, index) => ({
                   capabilities: [...grant.capabilities],
                   catalogs: [...(held[index]?.catalogs ?? [])],
-                  locales: [...(held[index]?.locales ?? [])]
+                  locales: [...(held[index]?.locales ?? [])],
+                  attribute_groups: [...(held[index]?.attribute_groups ?? [])]
                 }))
           }
         ];

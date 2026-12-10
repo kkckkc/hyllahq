@@ -19,7 +19,12 @@ export const changedFields = (before: unknown, after: unknown): FieldChange[] =>
 
 const isGrants = (
   value: unknown
-): value is { role: string; catalogs?: string[]; locales?: string[] }[] =>
+): value is {
+  role: string;
+  catalogs?: string[];
+  locales?: string[];
+  attribute_groups?: string[];
+}[] =>
   Array.isArray(value) &&
   value.length > 0 &&
   value.every(item => isRecord(item) && typeof item['role'] === 'string');

@@ -2,7 +2,7 @@ import type { AccessMeta } from '@hyllahq/api-types/accessMeta';
 import { authorize, authorizeSomewhere, isScopable } from '@hyllahq/api-types/permissions';
 import { ORPCError, os } from '@orpc/server';
 import type { DatabaseAdapter } from '../db/database';
-import { requireRecordRight } from '../domain/workspace/recordAccess';
+import { groupsByAttribute, requireRecordRight } from '../domain/workspace/recordAccess';
 import { type AuthenticatedEvent, isTokenCall } from '../middleware/auth';
 import { createLogger } from './logger';
 
@@ -44,7 +44,7 @@ export const enforceAccess = os
       return next();
     }
 
-    const { capability, entity, locale: localeField } = spec;
+    const { capability, entity, locale: localeField, attribute: attributeField } = spec;
     const held =
       access !== undefined &&
       (isScopable(capability)
@@ -59,10 +59,28 @@ export const enforceAccess = os
       // The API says `*` for a locale-independent value; storage says `''`
       const named = localeField === undefined ? undefined : values[localeField];
       const locale = typeof named === 'string' ? (named === '*' ? '' : named) : undefined;
+      // The groups of the attribute, to hold a grant limited to attribute groups to it
+      const attribute = attributeField === undefined ? undefined : values[attributeField];
+      const attributeGroups =
+        typeof attribute === 'string'
+          ? ((await groupsByAttribute(context.db, workspace)).get(attribute) ?? [])
+          : undefined;
+      const value = {
+        ...(locale === undefined ? {} : { locale }),
+        ...(attributeGroups === undefined ? {} : { attributeGroups })
+      };
       for (const field of entity) {
         const id = values[field];
         if (typeof id === 'string') {
-          await requireRecordRight(context.db, access, workspace, id, capability, false, locale);
+          await requireRecordRight(
+            context.db,
+            access,
+            workspace,
+            id,
+            capability,
+            false,
+            Object.keys(value).length > 0 ? value : undefined
+          );
         }
       }
     }

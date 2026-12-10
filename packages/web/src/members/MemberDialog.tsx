@@ -19,7 +19,7 @@ import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useDeferredValue, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { attributeGroupsQuery, errorMessage, WORKSPACE } from '../attributes/attributeQueries';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { localesQuery } from '../locales/localeQueries';
 import { api } from '../lib/apiClient';
@@ -27,9 +27,10 @@ import { candidatesQuery } from './memberQueries';
 import { rolesQuery } from './roleQueries';
 import styles from './MembersPage.module.css';
 
-type Limit = { catalogs: string[]; locales: string[] };
-const noLimit: Limit = { catalogs: [], locales: [] };
-const isLimited = (limit: Limit) => limit.catalogs.length > 0 || limit.locales.length > 0;
+type Limit = { catalogs: string[]; locales: string[]; attribute_groups: string[] };
+const noLimit: Limit = { catalogs: [], locales: [], attribute_groups: [] };
+const isLimited = (limit: Limit) =>
+  limit.catalogs.length > 0 || limit.locales.length > 0 || limit.attribute_groups.length > 0;
 
 /** A menu to limit a role to some of the options; none chosen means all of them. */
 const LimitMenu = ({
@@ -90,8 +91,9 @@ export const MemberDialog = ({
   const roleList = useQuery(rolesQuery).data ?? [];
   const catalogList = useQuery(catalogsQuery).data ?? [];
   const localeList = useQuery(localesQuery).data ?? [];
-  // The roles the user holds, each with the catalogs and locales it is limited to; empty lists for
-  // no limit
+  const groupList = useQuery(attributeGroupsQuery).data ?? [];
+  // The roles the user holds, each with the catalogs, locales and attribute groups it is limited
+  // to; empty lists for no limit
   const [held, setHeld] = useState<Record<string, Limit>>(
     member
       ? {
@@ -99,7 +101,11 @@ export const MemberDialog = ({
           ...Object.fromEntries(
             member.scoped_roles.map(grant => [
               grant.role,
-              { catalogs: grant.catalogs, locales: grant.locales }
+              {
+                catalogs: grant.catalogs,
+                locales: grant.locales,
+                attribute_groups: grant.attribute_groups
+              }
             ])
           )
         }
@@ -212,6 +218,14 @@ export const MemberDialog = ({
                         options={localeList.map(({ code, label }) => ({ code, label }))}
                         chosen={held[role.id]!.locales}
                         onChange={locales => setLimit(role.id, { locales })}
+                      />
+                      <LimitMenu
+                        all="All attributes"
+                        one="attribute group"
+                        many="attribute groups"
+                        options={groupList.map(({ id, label }) => ({ code: id, label }))}
+                        chosen={held[role.id]!.attribute_groups}
+                        onChange={attribute_groups => setLimit(role.id, { attribute_groups })}
                       />
                     </div>
                   )}

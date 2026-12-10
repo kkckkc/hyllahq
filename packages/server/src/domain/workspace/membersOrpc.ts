@@ -1,4 +1,4 @@
-import { capabilitiesOf } from './access';
+import { capabilitiesOf, isLimited } from './access';
 import { scopeProblem } from '@hyllahq/api-types/permissions';
 import type { WorkspaceMember } from '@hyllahq/api-types/membersContract';
 import { membersContract } from '@hyllahq/api-types/membersContract';
@@ -20,9 +20,6 @@ const base = implement(membersContract).$context<Context>().use(enforceAccess);
 
 const CANDIDATE_LIMIT = 20;
 
-/** Whether the grant is limited to some catalogs or locales. */
-const isLimited = (grant: GrantDb) => grant.catalogs.length > 0 || grant.locales.length > 0;
-
 const toMember = (
   user: UserDbResult,
   assignments: GrantDb[],
@@ -43,7 +40,12 @@ const toMember = (
     roles
   ).map(role => {
     const grant = assignments.find(a => a.role_id === role)!;
-    return { role, catalogs: grant.catalogs, locales: grant.locales };
+    return {
+      role,
+      catalogs: grant.catalogs,
+      locales: grant.locales,
+      attribute_groups: grant.attribute_groups
+    };
   }),
   created_at: assignments[0]!.created_at.toISOString()
 });
@@ -63,13 +65,21 @@ const matches = (user: UserDbResult, query: string) =>
     value.toLowerCase().includes(query)
   );
 
-/** What a member holds, as it is logged: the role and what it is limited to, by role. */
-const heldBy = async (db: DatabaseAdapter, workspace: string, userId: string) =>
-  (await db.workspaces.listUserGrants(userId, workspace)).map(grant => ({
+/**
+ * What a member holds, as it is logged: the role and what it is limited to, by role. Attribute
+ * groups are logged by code, which is what a reader of the log can make sense of.
+ */
+const heldBy = async (db: DatabaseAdapter, workspace: string, userId: string) => {
+  const codes = new Map(
+    (await db.attributes.listGroups(workspace)).map(group => [group.id, group.code])
+  );
+  return (await db.workspaces.listUserGrants(userId, workspace)).map(grant => ({
     role: grant.role_id,
     catalogs: grant.catalogs,
-    locales: grant.locales
+    locales: grant.locales,
+    attribute_groups: grant.attribute_groups.map(id => codes.get(id) ?? id)
   }));
+};
 
 type Held = Awaited<ReturnType<typeof heldBy>>;
 
@@ -123,7 +133,7 @@ const router = base.router({
       if (new Set(ids).size !== ids.length) {
         throw new ORPCError('BAD_REQUEST', {
           message:
-            'A role is held either for the whole workspace or limited to catalogs or locales, not both'
+            'A role is held either for the whole workspace or limited to catalogs, locales or attribute groups, not both'
         });
       }
       for (const grant of limited) {
@@ -140,11 +150,17 @@ const router = base.router({
               input.workspace,
               user.id,
               [
-                ...input.roles.map(role => ({ role_id: role, catalogs: [], locales: [] })),
+                ...input.roles.map(role => ({
+                  role_id: role,
+                  catalogs: [],
+                  locales: [],
+                  attribute_groups: []
+                })),
                 ...limited.map(grant => ({
                   role_id: grant.role,
                   catalogs: grant.catalogs,
-                  locales: grant.locales
+                  locales: grant.locales,
+                  attribute_groups: grant.attribute_groups
                 }))
               ],
               new Date()
@@ -155,7 +171,9 @@ const router = base.router({
       } catch (error) {
         // The user and the workspace are known, so what the database rejects is a role
         if (error instanceof DatabaseError && error.code === 'foreign') {
-          throw new ORPCError('BAD_REQUEST', { message: 'Unknown role, catalog or locale' });
+          throw new ORPCError('BAD_REQUEST', {
+            message: 'Unknown role, catalog, locale or attribute group'
+          });
         }
         throw error;
       }

@@ -1,7 +1,10 @@
 import {
   type Access,
+  attributeGroupsAnywhere,
+  attributeGroupsOf,
   authorize,
   type Capability,
+  isAttributeReached,
   localesOf,
   scopeOf
 } from '@hyllahq/api-types/permissions';
@@ -34,10 +37,13 @@ export const recordCatalogs = async (
 
 export type RecordRight = 'allowed' | 'denied' | 'missing';
 
+/** What a check is about when it is about a value: its locale and the groups of its attribute. */
+export type ValueRef = { locale?: string; attributeGroups?: readonly string[] };
+
 /**
  * Whether the user holds the capability for the record. A user who holds it for the whole
  * workspace is allowed without a look at the record; others are held to its catalogs and, for
- * a value, its locale (`''` for a locale-independent value).
+ * a value, its locale (`''` for a locale-independent value) and the groups of its attribute.
  */
 export const rightOnRecord = async (
   db: DatabaseAdapter,
@@ -45,14 +51,23 @@ export const rightOnRecord = async (
   workspace: string,
   id: string,
   capability: Capability,
-  locale?: string
+  value: ValueRef = {}
 ): Promise<RecordRight> => {
   if (authorize(access, capability)) return 'allowed';
   const catalogs = await recordCatalogs(db, workspace, id);
   if (catalogs === null) return 'missing';
-  return authorize(access, capability, { catalogs, ...(locale === undefined ? {} : { locale }) })
-    ? 'allowed'
-    : 'denied';
+  return authorize(access, capability, { catalogs, ...value }) ? 'allowed' : 'denied';
+};
+
+/** The ids of the groups each attribute is in; an attribute in no group is not listed. */
+export const groupsByAttribute = async (db: DatabaseAdapter, workspace: string) => {
+  const groups = new Map<string, string[]>();
+  for (const membership of await db.attributes.listMemberships(workspace)) {
+    const held = groups.get(membership.attribute_id) ?? [];
+    held.push(membership.group_id);
+    groups.set(membership.attribute_id, held);
+  }
+  return groups;
 };
 
 const notFound = () => new ORPCError('NOT_FOUND', { message: 'Entity not found' });
@@ -60,8 +75,9 @@ const notFound = () => new ORPCError('NOT_FOUND', { message: 'Entity not found' 
 /**
  * Refuses the user a record they have no right to: with 404 when they cannot even see it, so ids
  * cannot be probed, and with 403 when they can see it but not change it. A record that does not
- * exist is left to the caller unless `missingIsNotFound`. For a value, `locale` is its locale; one
- * out of reach of a user who can see the record is refused with 403, whichever the capability.
+ * exist is left to the caller unless `missingIsNotFound`. For a value, `value` names its locale and
+ * the groups of its attribute; one out of reach of a user who can see the record is refused with
+ * 403, whichever the capability.
  */
 export const requireRecordRight = async (
   db: DatabaseAdapter,
@@ -70,9 +86,9 @@ export const requireRecordRight = async (
   id: string,
   capability: Capability,
   missingIsNotFound = false,
-  locale?: string
+  value?: ValueRef
 ) => {
-  const right = await rightOnRecord(db, access, workspace, id, capability, locale);
+  const right = await rightOnRecord(db, access, workspace, id, capability, value);
   if (right === 'allowed') return;
   if (right === 'missing') {
     if (missingIsNotFound) throw notFound();
@@ -81,13 +97,25 @@ export const requireRecordRight = async (
   // What cannot be seen is not found; what can be seen but not changed is forbidden
   const seen = (await rightOnRecord(db, access, workspace, id, 'data.view')) === 'allowed';
   if (!seen) throw notFound();
-  if (locale !== undefined && locale !== '' && capability === 'data.view') {
-    throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
+  // Which part of the value is out of reach: the attribute, or else the locale
+  const attributeOut =
+    value?.attributeGroups !== undefined &&
+    (await rightOnRecord(db, access, workspace, id, capability, {
+      attributeGroups: value.attributeGroups
+    })) === 'denied';
+  if (capability === 'data.view') {
+    if (attributeOut) {
+      throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this attribute' });
+    }
+    if (value?.locale !== undefined && value.locale !== '') {
+      throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
+    }
+    throw notFound();
   }
-  if (capability === 'data.view') throw notFound();
   throw new ORPCError('FORBIDDEN', {
-    message:
-      locale === undefined
+    message: attributeOut
+      ? 'You do not have access to change this attribute'
+      : value === undefined
         ? 'You do not have access to change this record'
         : 'You do not have access to change values at this locale'
   });
@@ -135,3 +163,40 @@ export const viewableLocales = async (
 /** Whether a value at the locale (`''` when it has none) is within what the user can read. */
 export const isViewable = (reach: 'all' | string[], locale: string) =>
   locale === '' || reach === 'all' || reach.includes(locale);
+
+/** Whether the value of an attribute can be read; see `viewableAttributes`. */
+export type AttributeReach = (attributeId: string) => boolean;
+
+const reachOfGroups = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  reach: 'all' | string[]
+): Promise<AttributeReach> => {
+  if (reach === 'all') return () => true;
+  const groups = await groupsByAttribute(db, workspace);
+  // An attribute in no group can be read by anyone who can read the record
+  return attributeId => {
+    const held = groups.get(attributeId) ?? [];
+    return held.length === 0 || isAttributeReached(reach, held);
+  };
+};
+
+/** Which attributes the user can read the values of for the record. */
+export const viewableAttributes = async (
+  db: DatabaseAdapter,
+  access: Access,
+  workspace: string,
+  id: string
+): Promise<AttributeReach> => {
+  if (authorize(access, 'data.view')) return () => true;
+  const catalogs = (await recordCatalogs(db, workspace, id)) ?? [];
+  return reachOfGroups(db, workspace, attributeGroupsOf(access, 'data.view', { catalogs }));
+};
+
+/** Which attributes the user can read the values of for some record; for lists and searches. */
+export const viewableAttributesAnywhere = async (
+  db: DatabaseAdapter,
+  access: Access,
+  workspace: string
+): Promise<AttributeReach> =>
+  reachOfGroups(db, workspace, attributeGroupsAnywhere(access, 'data.view'));

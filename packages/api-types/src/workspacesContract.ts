@@ -16,7 +16,10 @@ const workspaceSchema = z.object({
       z.object({
         capabilities: z.array(capabilitySchema),
         catalogs: z.array(z.string()).describe('Empty when the grant covers the whole workspace'),
-        locales: z.array(z.string()).describe('Empty when the grant covers all locales')
+        locales: z.array(z.string()).describe('Empty when the grant covers all locales'),
+        attribute_groups: z
+          .array(z.string())
+          .describe('Ids of attribute groups; empty when the grant covers all attributes')
       })
     )
     .describe('What the current user holds, to run the same permission check as the server')

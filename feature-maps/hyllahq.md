@@ -48,9 +48,19 @@
       matches and titles, and version history. They can read a record but not change, create or delete it. The limit
       is shown in the member dialog and the members list, and logged in the audit log.
 
+    - @id:hh.access.attribute-group-scoped
+      A role that is about records can also be given to a user for specific attribute groups only, alone or together
+      with catalogs and locales (all must match), so a marketing editor can work on the copy attributes and nothing
+      else. They see and edit only the values of attributes in those groups (an attribute in several groups is
+      reachable through any of them; one in no group can be read but not changed); other attributes are refused (403)
+      when reading or writing and are left out of value lists, candidates, search matches and titles, version
+      history and exports, and are not offered on the record page. They can read a record but not change, create or
+      delete it. The limit is shown in the member dialog and the members list, and logged in the audit log. A group
+      that limits a member's access cannot be deleted.
+
     - @id:hh.access.api-tokens
       Users can create API tokens for systems that sign in without a person. A token belongs to one workspace and
-      carries a chosen subset of what its owner may do (optionally limited to catalogs and locales), never more, and it shrinks
+      carries a chosen subset of what its owner may do (optionally limited to catalogs, locales and attribute groups), never more, and it shrinks
       if the owner loses access. Tokens can expire and be revoked, only a hash of the secret is stored and the secret
       is shown once, and their last use is shown. Tokens cannot use account operations (password, user and token
       management); creating and revoking tokens is recorded as security events and changes made with a token are

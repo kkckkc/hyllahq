@@ -49,7 +49,7 @@ export const scopeProblem = (capabilities: readonly Capability[]): string | null
   );
   if (wholeWorkspace.length === 0) return null;
   const names = wholeWorkspace.map(capability => `"${CAPABILITY_INFO[capability].label}"`);
-  return `Only access to records can be limited to catalogs or locales, and the role also allows ${names.join(', ')}`;
+  return `Only access to records can be limited to catalogs, locales or attribute groups, and the role also allows ${names.join(', ')}`;
 };
 
 /**
@@ -123,6 +123,12 @@ export const SCOPABLE_CAPABILITIES = ['data.view', 'data.edit'] as const satisfi
 export type GrantScope = {
   catalogs?: readonly string[];
   locales?: readonly string[];
+  /**
+   * Limits which attributes' values a user can see and edit: those in the listed groups (any one
+   * group is enough), plus attributes in no group for reading only. Like locales, a grant limited
+   * to attribute groups never edits a record as such, only values.
+   */
+  attributeGroups?: readonly string[];
 };
 
 /** What one role assignment lets a user do, and where. */
@@ -146,6 +152,11 @@ export type Resource = {
    * about the record rather than one of its values.
    */
   locale?: string;
+  /**
+   * The groups of the attribute of a value; empty when it is in no group. Leave it out when the
+   * check is about the record rather than one of its values.
+   */
+  attributeGroups?: readonly string[];
 };
 
 /** Whether a grant can be limited to a part of the data for the capability. */
@@ -153,7 +164,9 @@ export const isScopable = (capability: Capability) =>
   (SCOPABLE_CAPABILITIES as readonly string[]).includes(capability);
 
 const isUnscoped = (grant: Grant) =>
-  grant.scope?.catalogs === undefined && grant.scope?.locales === undefined;
+  grant.scope?.catalogs === undefined &&
+  grant.scope?.locales === undefined &&
+  grant.scope?.attributeGroups === undefined;
 
 const coversCatalogs = (grant: Grant, resource: Resource): boolean => {
   const allowed = grant.scope?.catalogs;
@@ -169,8 +182,20 @@ const coversLocale = (grant: Grant, capability: Capability, resource: Resource):
   return allowed.includes(resource.locale);
 };
 
+const coversAttribute = (grant: Grant, capability: Capability, resource: Resource): boolean => {
+  const allowed = grant.scope?.attributeGroups;
+  if (allowed === undefined) return true;
+  // The record itself and an attribute in no group can be read, never changed
+  if (resource.attributeGroups === undefined || resource.attributeGroups.length === 0) {
+    return capability === 'data.view';
+  }
+  return resource.attributeGroups.some(group => allowed.includes(group));
+};
+
 const covers = (grant: Grant, capability: Capability, resource: Resource): boolean =>
-  coversCatalogs(grant, resource) && coversLocale(grant, capability, resource);
+  coversCatalogs(grant, resource) &&
+  coversLocale(grant, capability, resource) &&
+  coversAttribute(grant, capability, resource);
 
 /**
  * The one permission check, shared by the API and the UI. Without a resource it asks about the
@@ -202,7 +227,8 @@ export const scopeOf = (access: Access, capability: Capability): 'all' | string[
   const reaching = access.grants.filter(
     grant =>
       grant.capabilities.includes(capability) &&
-      (capability === 'data.view' || grant.scope?.locales === undefined)
+      (capability === 'data.view' ||
+        (grant.scope?.locales === undefined && grant.scope?.attributeGroups === undefined))
   );
   if (reaching.some(grant => grant.scope?.catalogs === undefined)) return 'all';
   const catalogs = reaching.flatMap(grant => grant.scope?.catalogs ?? []);
@@ -237,6 +263,45 @@ export const localesAnywhere = (access: Access, capability: Capability): 'all' |
   if (holding.some(grant => grant.scope?.locales === undefined)) return 'all';
   return [...new Set(holding.flatMap(grant => grant.scope?.locales ?? []))].sort();
 };
+
+/**
+ * The attribute groups at which the user holds the capability for a record in the given
+ * catalogs: `'all'`, or the codes (ids) of the groups. Attributes in no group are readable for
+ * `data.view` by anyone who holds it for the record, and never reached through a group.
+ */
+export const attributeGroupsOf = (
+  access: Access,
+  capability: Capability,
+  resource: Resource = {}
+): 'all' | string[] => {
+  if (access.isAdmin) return 'all';
+  const reaching = access.grants.filter(
+    grant => grant.capabilities.includes(capability) && coversCatalogs(grant, resource)
+  );
+  if (reaching.some(grant => grant.scope?.attributeGroups === undefined)) return 'all';
+  return [...new Set(reaching.flatMap(grant => grant.scope?.attributeGroups ?? []))].sort();
+};
+
+/** The attribute groups at which the user holds the capability for some record. */
+export const attributeGroupsAnywhere = (
+  access: Access,
+  capability: Capability
+): 'all' | string[] => {
+  if (access.isAdmin) return 'all';
+  const holding = access.grants.filter(grant => grant.capabilities.includes(capability));
+  if (holding.some(grant => grant.scope?.attributeGroups === undefined)) return 'all';
+  return [...new Set(holding.flatMap(grant => grant.scope?.attributeGroups ?? []))].sort();
+};
+
+/**
+ * Whether an attribute in the given groups is in reach of a group list from `attributeGroupsOf`.
+ * An attribute in no group is only reached when the list is `'all'`; callers that read it
+ * (`data.view`) treat it as reachable themselves.
+ */
+export const isAttributeReached = (
+  reach: 'all' | readonly string[],
+  groups: readonly string[]
+): boolean => reach === 'all' || groups.some(group => reach.includes(group));
 
 /** The grants a set of built-in role names amount to. Unknown roles grant nothing. */
 export const grantsOf = (roles: readonly string[]): Grant[] =>

@@ -566,6 +566,15 @@ const router = base.router({
     }),
 
     delete: groups.delete.handler(async ({ input, context }) => {
+      // A group a member's access is limited to cannot go; their access would silently widen
+      const granted = (await context.db.workspaces.listMemberGrants(input.workspace)).some(grant =>
+        grant.attribute_groups.includes(input.id)
+      );
+      if (granted) {
+        throw new ORPCError('CONFLICT', {
+          message: 'The group limits the access of some members'
+        });
+      }
       const deleted = await context.db.core
         .transaction(async tx => {
           const current = await tx.attributes.getGroup(input.workspace, input.id);

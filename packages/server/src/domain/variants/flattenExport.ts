@@ -2,7 +2,7 @@ import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import { readValues } from '../values/valueService';
-import { isViewable, viewableLocales } from '../workspace/recordAccess';
+import { isViewable, viewableAttributes, viewableLocales } from '../workspace/recordAccess';
 
 export type ExportedEntity = { entity_id: string; level: number; values: Record<string, unknown> };
 
@@ -52,10 +52,19 @@ export const flattenToLevel = async (
     }
 
     const values = await readValues(db, workspaceId, entity.id, { locale, channel: channel.code });
+    // A user limited to attribute groups gets the attributes within reach
+    const readable =
+      access === undefined
+        ? () => true
+        : await viewableAttributes(db, access, workspaceId, entity.id);
     exported.push({
       entity_id: entity.id,
       level: depth,
-      values: Object.fromEntries(values.map(value => [value.attribute_id, value.value]))
+      values: Object.fromEntries(
+        values
+          .filter(value => readable(value.attribute_id))
+          .map(value => [value.attribute_id, value.value])
+      )
     });
   }
   return exported;

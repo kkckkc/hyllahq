@@ -9,7 +9,7 @@ import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { AttributeValueError } from '../attributes/attributeValues';
 import { ValueError } from '../values/valueService';
 import type { EntityChangeDb, HistoryVersionDb } from './db/historyDatabase';
-import { isViewable, viewableLocales } from '../workspace/recordAccess';
+import { isViewable, viewableAttributes, viewableLocales } from '../workspace/recordAccess';
 import { netChanges, parseValueTargetKey } from './historyService';
 import { RestoreError, restoreEntity } from './restoreService';
 
@@ -35,19 +35,24 @@ const toChange = (
   new_value: change.new_value
 });
 
-/** Value changes at locales the user cannot read are left out; other changes are kept. */
+/**
+ * Value changes at locales or of attributes the user cannot read are left out; other changes are
+ * kept.
+ */
 const readable = async <T extends { kind: string; target_key: string }>(
   context: Context,
   workspace: string,
   id: string,
   changes: T[]
 ): Promise<T[]> => {
-  const reach = await viewableLocales(context.db, context.event.context.access!, workspace, id);
-  if (reach === 'all') return changes;
-  return changes.filter(
-    change =>
-      change.kind !== 'value' || isViewable(reach, parseValueTargetKey(change.target_key).locale)
-  );
+  const { db, event } = context;
+  const reach = await viewableLocales(db, event.context.access!, workspace, id);
+  const attributeReach = await viewableAttributes(db, event.context.access!, workspace, id);
+  return changes.filter(change => {
+    if (change.kind !== 'value') return true;
+    const target = parseValueTargetKey(change.target_key);
+    return isViewable(reach, target.locale) && attributeReach(target.attributeId);
+  });
 };
 
 const router = base.router({

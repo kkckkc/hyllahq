@@ -18,7 +18,7 @@ import {
 } from '@hyllahq/components/Table';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { attributeGroupsQuery, errorMessage, WORKSPACE } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
@@ -36,6 +36,12 @@ export const MembersPage = () => {
   const members = useQuery({ ...membersQuery, enabled: canManage });
   const roleLabels = new Map(
     (useQuery({ ...rolesQuery, enabled: canManage }).data ?? []).map(role => [role.id, role.label])
+  );
+  const groupCodes = new Map(
+    (useQuery({ ...attributeGroupsQuery, enabled: canManage }).data ?? []).map(group => [
+      group.id,
+      group.code
+    ])
   );
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [removing, setRemoving] = useState<WorkspaceMember | null>(null);
@@ -95,7 +101,11 @@ export const MembersPage = () => {
                   {[
                     ...member.roles.map(role => roleLabels.get(role) ?? role),
                     ...member.scoped_roles.map(grant =>
-                      roleWithLimit(roleLabels.get(grant.role) ?? grant.role, grant)
+                      roleWithLimit(
+                        roleLabels.get(grant.role) ?? grant.role,
+                        grant,
+                        id => groupCodes.get(id) ?? id
+                      )
                     )
                   ].join(', ')}
                 </TableCell>

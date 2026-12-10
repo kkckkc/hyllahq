@@ -39,11 +39,16 @@ export const narrowToOwner = (token: Grant, owner: Access): Access => {
     if (capabilities.length === 0) continue;
     const catalogs = combineScopes(token.scope?.catalogs, held.scope?.catalogs);
     const locales = combineScopes(token.scope?.locales, held.scope?.locales);
+    const attributeGroups = combineScopes(
+      token.scope?.attributeGroups,
+      held.scope?.attributeGroups
+    );
     // The limits have nothing in common, so the grant reaches nothing
-    if (catalogs?.length === 0 || locales?.length === 0) continue;
+    if (catalogs?.length === 0 || locales?.length === 0 || attributeGroups?.length === 0) continue;
     const scope = {
       ...(catalogs === undefined ? {} : { catalogs }),
-      ...(locales === undefined ? {} : { locales })
+      ...(locales === undefined ? {} : { locales }),
+      ...(attributeGroups === undefined ? {} : { attributeGroups })
     };
     grants.push({ capabilities, ...(Object.keys(scope).length > 0 ? { scope } : {}) });
   }

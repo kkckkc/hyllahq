@@ -4,7 +4,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { AttributeValueError } from '../attributes/attributeValues';
 import { enforceAccess } from '../../utils/access';
-import { isViewable, viewableLocales } from '../workspace/recordAccess';
+import { isViewable, viewableAttributes, viewableLocales } from '../workspace/recordAccess';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import {
@@ -74,7 +74,13 @@ const router = base.router({
           includeDormant: input.include_dormant === 'true'
         })
       );
-      return resolved.map(toApiValue);
+      const readable = await viewableAttributes(
+        context.db,
+        context.event.context.access!,
+        input.workspace,
+        input.id
+      );
+      return resolved.filter(value => readable(value.attribute_id)).map(toApiValue);
     }),
 
     candidates: values.candidates.handler(async ({ input, context }) => {
@@ -87,10 +93,18 @@ const router = base.router({
         input.workspace,
         input.id
       );
+      const readable = await viewableAttributes(
+        context.db,
+        context.event.context.access!,
+        input.workspace,
+        input.id
+      );
       const chain = await orBadRequest(entityChain(context.db, input.workspace, input.id));
       return Promise.all(
         candidates
-          .filter(candidate => isViewable(reach, candidate.locale))
+          .filter(
+            candidate => isViewable(reach, candidate.locale) && readable(candidate.attribute_id)
+          )
           .map(async candidate => ({
             attribute_id: candidate.attribute_id,
             locale: toApi(candidate.locale),

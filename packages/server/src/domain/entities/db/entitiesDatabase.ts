@@ -67,6 +67,11 @@ export type EntitySearchFilter = {
    * Leave out for all locales.
    */
   value_locales?: readonly string[];
+  /**
+   * Limits what is matched and titled to the values of these attributes (ids). Leave out for all
+   * attributes.
+   */
+  value_attributes?: readonly string[];
   limit: number;
   offset: number;
 };

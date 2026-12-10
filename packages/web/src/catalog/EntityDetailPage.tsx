@@ -138,6 +138,19 @@ export const EntityDetailPage = ({
     ? localesOf(access, 'data.view', { catalogs: catalogCodes })
     : 'all';
   const readableKey = readableLocales === 'all' ? '*' : readableLocales.join(',');
+  // Attributes in groups the user cannot read are not offered
+  const readableAttributes = useMemo(
+    () =>
+      (attributes.data ?? []).filter(
+        attribute =>
+          access === undefined ||
+          authorize(access, 'data.view', {
+            catalogs: catalogCodes,
+            attributeGroups: attribute.group_ids
+          })
+      ),
+    [attributes.data, access, catalogCodes]
+  );
   const localeList = useMemo(() => {
     const all = (locales.data ?? []).filter(
       candidate => readableKey === '*' || readableKey.split(',').includes(candidate.code)
@@ -215,9 +228,14 @@ export const EntityDetailPage = ({
   // A user limited to locales edits values at those locales, but not the record itself
   const editableLocales = access ? localesOf(access, 'data.edit', { catalogs: catalogCodes }) : [];
   const canEditValues = canEdit || editableLocales === 'all' || editableLocales.length > 0;
-  const canEditCell = (cellLocale: string) =>
+  // A user limited to attribute groups edits the values of the attributes in them
+  const canEditCell = (cellLocale: string, attribute: { group_ids: string[] }) =>
     access !== undefined &&
-    authorize(access, 'data.edit', { catalogs: catalogCodes, locale: cellLocale });
+    authorize(access, 'data.edit', {
+      catalogs: catalogCodes,
+      locale: cellLocale,
+      attributeGroups: attribute.group_ids
+    });
   const [dialog, setDialog] = useState<'delete' | 'move' | null>(null);
   const [nextFamily, setNextFamily] = useState<string | null>(null);
 
@@ -266,9 +284,8 @@ export const EntityDetailPage = ({
   // flows down from above is listed in a table
   const levels = definition?.levels;
   const familyAttributes = useMemo(
-    () =>
-      groupAttributes(family.data?.attribute_ids ?? [], attributes.data ?? [], groups.data ?? []),
-    [family.data, attributes.data, groups.data]
+    () => groupAttributes(family.data?.attribute_ids ?? [], readableAttributes, groups.data ?? []),
+    [family.data, readableAttributes, groups.data]
   );
   const sections = useMemo(
     () =>
@@ -699,7 +716,7 @@ export const EntityDetailPage = ({
                         overridden={overridden}
                         edit={pending[key]}
                         error={errors[key]}
-                        disabled={save.isPending || !canEditCell(cell.locale)}
+                        disabled={save.isPending || !canEditCell(cell.locale, attribute)}
                         lock={lockOf(
                           attribute,
                           resolved?.from.entity_id,
