@@ -259,6 +259,7 @@ for (const { driver, create, skip } of databases) {
         code: 'en',
         label: 'English',
         fallback_code: null,
+        enabled: true,
         created_at: now
       });
       await db.locales.createChannel({

@@ -106,6 +106,7 @@ beforeEach(async () => {
       code,
       label: code,
       fallback_code: fallback,
+      enabled: true,
       created_at: now
     });
   }

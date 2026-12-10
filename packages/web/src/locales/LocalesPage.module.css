@@ -10,8 +10,24 @@
 }
 
 .code {
-  color: var(--color-foreground-muted);
-  font-size: 0.6875rem;
+  color: var(--color-foreground-strong);
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+
+.chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.chip {
+  padding: 0.0625rem 0.375rem;
+  border-radius: var(--radius-sm, 0.1875rem);
+  background-color: var(--color-background-3);
+  color: var(--color-foreground);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.71875rem;
 }
 
 .actions {
@@ -27,4 +43,25 @@
   background: none;
   color: inherit;
   font: inherit;
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+/* The on/off switch: a mid blue track when on, a muted grey when off, and a light thumb */
+.toggle {
+  &[data-checked] {
+    background-color: oklch(0.55 0.15 258);
+  }
+
+  &:not([data-checked]) {
+    :global([data-theme="dark"]) & {
+      background-color: oklch(0.34 0.005 260);
+    }
+  }
+
+  > span {
+    background-color: oklch(0.96 0.005 260);
+  }
 }

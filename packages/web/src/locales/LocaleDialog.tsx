@@ -69,7 +69,7 @@ export const LocaleDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{locale ? locale.label : 'New locale'}</DialogTitle>
+          <DialogTitle>{locale ? locale.label : 'Add language'}</DialogTitle>
           <DialogDescription>
             {locale
               ? 'The code cannot change. To use another code, delete the locale while nothing uses it and create it again.'

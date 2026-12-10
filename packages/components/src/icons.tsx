@@ -57,3 +57,11 @@ export const TrashIcon = () => (
     <path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.6 8.5h6.8l.6-8.5M6.5 7v4M9.5 7v4" />
   </Icon>
 );
+
+export const MoreIcon = () => (
+  <Icon>
+    <circle cx="3.5" cy="8" r="0.5" />
+    <circle cx="8" cy="8" r="0.5" />
+    <circle cx="12.5" cy="8" r="0.5" />
+  </Icon>
+);

@@ -4,6 +4,8 @@ export type LocaleDb = {
   label: string;
   /** The locale tried next when this one has no value (sv-FI to sv-SE to en) */
   fallback_code: string | null;
+  /** Switched off locales are not offered for editing; their values and fallbacks stay */
+  enabled: boolean;
   created_at: Date;
 };
 
@@ -31,11 +33,11 @@ export type LocalesDatabase = {
   getLocale(workspaceId: string, code: string): Promise<LocaleDb | null>;
   /** Throws a DatabaseError with code `unique` when the code is taken, `foreign` for an unknown fallback. */
   createLocale(locale: LocaleDb): Promise<void>;
-  /** Changes the label and fallback. Throws a DatabaseError with code `foreign` for an unknown fallback. False when the locale does not exist. */
+  /** Changes the label, fallback and whether the locale is enabled. Throws a DatabaseError with code `foreign` for an unknown fallback. False when the locale does not exist. */
   updateLocale(
     workspaceId: string,
     code: string,
-    changes: Pick<LocaleDb, 'label' | 'fallback_code'>
+    changes: Pick<LocaleDb, 'label' | 'fallback_code' | 'enabled'>
   ): Promise<boolean>;
   /** True when a channel, another locale's fallback or a stored value refers to the locale. */
   isLocaleInUse(workspaceId: string, code: string): Promise<boolean>;

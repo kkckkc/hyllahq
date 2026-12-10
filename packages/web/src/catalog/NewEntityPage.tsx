@@ -93,7 +93,7 @@ export const NewEntityPage = ({
   const channelList = channels.data ?? [];
   const selectedChannel = channelList.find(candidate => candidate.code === channel);
   const localeList = useMemo(() => {
-    const all = locales.data ?? [];
+    const all = (locales.data ?? []).filter(candidate => candidate.enabled);
     return selectedChannel && selectedChannel.locale_codes.length > 0
       ? all.filter(candidate => selectedChannel.locale_codes.includes(candidate.code))
       : all;

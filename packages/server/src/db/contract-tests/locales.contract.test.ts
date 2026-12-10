@@ -20,6 +20,7 @@ const locale = (code: string, fallback_code: string | null = null) => ({
   code,
   label: code,
   fallback_code,
+  enabled: true,
   created_at: now
 });
 
@@ -59,18 +60,30 @@ for (const { driver, create, skip } of databases) {
       await db.locales.createLocale(locale('sv-SE', 'en'));
 
       expect(
-        await db.locales.updateLocale('default', 'sv-SE', { label: 'Swedish', fallback_code: null })
+        await db.locales.updateLocale('default', 'sv-SE', {
+          label: 'Swedish',
+          fallback_code: null,
+          enabled: true
+        })
       ).toBe(true);
       expect(await db.locales.getLocale('default', 'sv-SE')).toEqual({
         ...locale('sv-SE'),
         label: 'Swedish'
       });
       expect(
-        await db.locales.updateLocale('default', 'de', { label: 'x', fallback_code: null })
+        await db.locales.updateLocale('default', 'de', {
+          label: 'x',
+          fallback_code: null,
+          enabled: true
+        })
       ).toBe(false);
       expect(
         await codeOf(
-          db.locales.updateLocale('default', 'sv-SE', { label: 'x', fallback_code: 'missing' })
+          db.locales.updateLocale('default', 'sv-SE', {
+            label: 'x',
+            fallback_code: 'missing',
+            enabled: true
+          })
         )
       ).toBe('foreign');
 

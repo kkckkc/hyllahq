@@ -34,10 +34,11 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
   async updateLocale(
     workspaceId: string,
     code: string,
-    changes: Pick<LocaleDb, 'label' | 'fallback_code'>
+    changes: Pick<LocaleDb, 'label' | 'fallback_code' | 'enabled'>
   ) {
     const result = await this.sql`
-      UPDATE locale SET label = ${changes.label}, fallback_code = ${changes.fallback_code}
+      UPDATE locale SET label = ${changes.label}, fallback_code = ${changes.fallback_code},
+        enabled = ${changes.enabled}
       WHERE workspace_id = ${workspaceId} AND code = ${code}
     `.catch(normalizePostgresError);
     return result.count === 1;

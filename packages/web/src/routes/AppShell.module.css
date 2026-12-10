@@ -1,6 +1,6 @@
 .shell {
   display: grid;
-  grid-template-columns: 14.5rem minmax(0, 1fr);
+  grid-template-columns: 11.6rem minmax(0, 1fr);
   grid-template-rows: 100dvh;
   height: 100dvh;
   overflow: hidden;

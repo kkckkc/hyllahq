@@ -3,6 +3,7 @@ import type { ChannelDb, ChannelTreeLink, LocaleDb, LocalesDatabase } from './lo
 
 const mapLocale = (row: Record<string, unknown>): LocaleDb => ({
   ...(row as LocaleDb),
+  enabled: row['enabled'] === 1,
   created_at: new Date(row['created_at'] as string)
 });
 
@@ -28,13 +29,14 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
 
   async createLocale(locale: LocaleDb) {
     this.run(
-      `INSERT INTO locale (workspace_id, code, label, fallback_code, created_at)
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO locale (workspace_id, code, label, fallback_code, enabled, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
       [
         locale.workspace_id,
         locale.code,
         locale.label,
         locale.fallback_code,
+        locale.enabled ? 1 : 0,
         locale.created_at.toISOString()
       ]
     );
@@ -43,11 +45,12 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
   async updateLocale(
     workspaceId: string,
     code: string,
-    changes: Pick<LocaleDb, 'label' | 'fallback_code'>
+    changes: Pick<LocaleDb, 'label' | 'fallback_code' | 'enabled'>
   ) {
     const result = this.run(
-      'UPDATE locale SET label = ?, fallback_code = ? WHERE workspace_id = ? AND code = ?',
-      [changes.label, changes.fallback_code, workspaceId, code]
+      `UPDATE locale SET label = ?, fallback_code = ?, enabled = ?
+       WHERE workspace_id = ? AND code = ?`,
+      [changes.label, changes.fallback_code, changes.enabled ? 1 : 0, workspaceId, code]
     );
     return result.changes === 1;
   }

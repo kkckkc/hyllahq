@@ -143,6 +143,7 @@ for (const { driver, create, skip } of databases) {
           code,
           label: code,
           fallback_code: null,
+          enabled: true,
           created_at: at
         });
       }

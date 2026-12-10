@@ -105,7 +105,8 @@
     Values can differ by language and sales channel.
     - @id:hh.localization.locales
       Administrators can manage locales, each with a fallback locale, so missing translations resolve along a
-      fallback chain.
+      fallback chain. A locale can be switched off, which stops record editors and new channel links from offering it
+      without touching its values.
 
     - @id:hh.localization.channels
       Administrators can manage channels, choose which locales and category trees each uses, and set the variant

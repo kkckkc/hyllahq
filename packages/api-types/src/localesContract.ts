@@ -19,6 +19,7 @@ export const localeSchema = z.object({
   fallback_code: localeCodeSchema
     .nullable()
     .describe('The locale tried next when this one has no value'),
+  enabled: z.boolean().describe('Switched off locales are no longer offered for editing'),
   created_at: z.string()
 });
 
@@ -55,7 +56,8 @@ export const localesContract = {
       .input(
         localeParams.extend({
           label: label.optional(),
-          fallback_code: localeCodeSchema.nullable().optional()
+          fallback_code: localeCodeSchema.nullable().optional(),
+          enabled: z.boolean().optional()
         })
       )
       .output(localeSchema),

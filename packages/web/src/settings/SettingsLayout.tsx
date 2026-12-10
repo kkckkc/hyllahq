@@ -12,16 +12,11 @@ export const SettingsLayout = () => {
   return (
     <SecondaryLayout label="Settings">
       <Link to="/settings/locales" className={secondaryLinkClass}>
-        Locales
+        Languages
       </Link>
       {canManageMembers && (
         <Link to="/settings/members" className={secondaryLinkClass}>
-          Members
-        </Link>
-      )}
-      {canManageMembers && (
-        <Link to="/settings/roles" className={secondaryLinkClass}>
-          Roles
+          Members &amp; roles
         </Link>
       )}
       {user?.can_manage_users && (

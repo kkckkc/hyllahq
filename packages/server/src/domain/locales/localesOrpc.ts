@@ -63,6 +63,7 @@ const router = base.router({
         code: input.code,
         label: input.label,
         fallback_code: input.fallback_code,
+        enabled: true,
         created_at: new Date()
       };
       await orConflict(context.db.locales.createLocale(locale), 'Locale');
@@ -77,7 +78,8 @@ const router = base.router({
       const updated = {
         ...existing,
         label: input.label ?? existing.label,
-        fallback_code: fallback
+        fallback_code: fallback,
+        enabled: input.enabled ?? existing.enabled
       };
       await context.db.locales.updateLocale(input.workspace, existing.code, updated);
       // The stored projection bakes in fallbacks, so a changed chain makes it stale

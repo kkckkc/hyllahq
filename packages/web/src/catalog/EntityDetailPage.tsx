@@ -153,7 +153,9 @@ export const EntityDetailPage = ({
   );
   const localeList = useMemo(() => {
     const all = (locales.data ?? []).filter(
-      candidate => readableKey === '*' || readableKey.split(',').includes(candidate.code)
+      candidate =>
+        candidate.enabled &&
+        (readableKey === '*' || readableKey.split(',').includes(candidate.code))
     );
     return selectedChannel && selectedChannel.locale_codes.length > 0
       ? all.filter(candidate => selectedChannel.locale_codes.includes(candidate.code))
