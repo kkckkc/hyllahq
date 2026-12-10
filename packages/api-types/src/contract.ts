@@ -20,6 +20,7 @@ import { relationsContract } from './relationsContract';
 import { rolesContract } from './rolesContract';
 import { requirementsContract } from './requirementsContract';
 import { usersContract } from './usersContract';
+import { validationContract } from './validationContract';
 import { valuesContract } from './valuesContract';
 import { variantDefinitionsContract } from './variantDefinitionsContract';
 import { workspacesContract } from './workspacesContract';
@@ -53,6 +54,7 @@ export const protectedContract = {
   ...categoriesContract,
   ...relationsContract,
   ...requirementsContract,
+  ...validationContract,
   ...auditContract,
   ...historyContract
 };

@@ -180,3 +180,127 @@ describe('parseAttributeValue', () => {
     });
   });
 });
+
+describe('validation rules', () => {
+  const base = { id: 'a', code: 'a', label: 'A' } as never;
+
+  it('enforces a text pattern with a custom message', () => {
+    const attribute = {
+      ...(base as object),
+      type: 'text',
+      config: { pattern: '^[A-Z0-9-]+$', pattern_message: 'Use capitals' }
+    } as never;
+    expect(parseAttributeValue(attribute, 'AB-1').value).toBe('AB-1');
+    expect(() => parseAttributeValue(attribute, 'ab 1')).toThrow('Use capitals');
+  });
+
+  it('enforces a minimum and maximum text length', () => {
+    const attribute = {
+      ...(base as object),
+      type: 'text',
+      config: { min_length: 2, max_length: 4 }
+    } as never;
+    expect(parseAttributeValue(attribute, 'abc').value).toBe('abc');
+    expect(() => parseAttributeValue(attribute, 'a')).toThrow('Must be at least 2 characters');
+    expect(() => parseAttributeValue(attribute, 'abcde')).toThrow('Must be at most 4 characters');
+  });
+
+  it('checks text formats', () => {
+    const attribute = { ...(base as object), type: 'text', config: { format: 'gtin' } } as never;
+    expect(parseAttributeValue(attribute, '4006381333931').value).toBe('4006381333931');
+    expect(() => parseAttributeValue(attribute, '4006381333932')).toThrow(/GTIN/);
+  });
+
+  it('counts visible characters of rich text', () => {
+    const attribute = {
+      ...(base as object),
+      type: 'rich_text',
+      config: { max_length: 5 }
+    } as never;
+    expect(parseAttributeValue(attribute, '<p><b>Hello</b></p>').value).toBe('<p><b>Hello</b></p>');
+    expect(() => parseAttributeValue(attribute, '<p>Hello!</p>')).toThrow(/at most 5/);
+  });
+
+  it('limits how many options a multi-select takes', () => {
+    const attribute = {
+      ...(base as object),
+      type: 'multi_select',
+      config: {
+        options: ['a', 'b', 'c'].map(code => ({ code, label: code, retired: false })),
+        min_items: 1,
+        max_items: 2
+      }
+    } as never;
+    expect(() => parseAttributeValue(attribute, [])).toThrow('Choose at least 1');
+    expect(() => parseAttributeValue(attribute, ['a', 'b', 'c'])).toThrow('Choose at most 2');
+    expect(parseAttributeValue(attribute, ['a']).value).toEqual(['a']);
+  });
+
+  it('limits dates and prices', () => {
+    const date = {
+      ...(base as object),
+      type: 'date',
+      config: { min: '2026-01-01', not_in_past: true }
+    } as never;
+    expect(() => parseAttributeValue(date, '2025-12-31', { today: '2026-06-01' })).toThrow();
+    expect(parseAttributeValue(date, '2026-06-02', { today: '2026-06-01' }).value).toBe(
+      '2026-06-02'
+    );
+
+    const price = { ...(base as object), type: 'price', config: { min: 1, max: 100 } } as never;
+    expect(() => parseAttributeValue(price, [{ amount: '0.50', currency: 'EUR' }])).toThrow(
+      /between 1 and 100/
+    );
+    expect(parseAttributeValue(price, [{ amount: '19.90', currency: 'EUR' }]).value).toEqual([
+      { amount: '19.90', currency: 'EUR' }
+    ]);
+  });
+
+  it('applies table column rules and prefixes the row', () => {
+    const attribute = {
+      ...(base as object),
+      type: 'table',
+      config: {
+        columns: [
+          { code: 'size', label: 'Size', kind: 'text', required: false, pattern: '^[SML]$' },
+          { code: 'qty', label: 'Qty', kind: 'integer', required: false, min: 1, max: 9 }
+        ]
+      }
+    } as never;
+    expect(() => parseAttributeValue(attribute, [{ size: 'XL' }])).toThrow(/Row 1, Size/);
+    expect(() => parseAttributeValue(attribute, [{ qty: 10 }])).toThrow(
+      /Row 1, Qty: Must be between 1 and 9/
+    );
+    expect(parseAttributeValue(attribute, [{ size: 'M', qty: 2 }]).value).toEqual([
+      { size: 'M', qty: 2 }
+    ]);
+  });
+
+  it('collects broken rules as warnings instead of refusing the value', () => {
+    const attribute = {
+      ...(base as object),
+      type: 'text',
+      config: { max_length: 3, pattern: '^a+$' }
+    } as never;
+    const warnings: string[] = [];
+    expect(parseAttributeValue(attribute, 'xxxx', { warnings }).value).toBe('xxxx');
+    expect(warnings).toHaveLength(2);
+    // A wrong type is never only a warning
+    expect(() => parseAttributeValue(attribute, 5, { warnings: [] })).toThrow();
+  });
+
+  it('enforces a measurement range across units', () => {
+    const attribute = {
+      ...(base as object),
+      type: 'measurement',
+      config: { family: 'length', default_unit: 'cm', min: 10, max: 200 }
+    } as never;
+    expect(parseAttributeValue(attribute, { amount: 1, unit: 'm' }).value).toEqual({
+      amount: 1,
+      unit: 'm'
+    });
+    expect(() => parseAttributeValue(attribute, { amount: 5, unit: 'cm' })).toThrow(
+      'Must be between 10 and 200 cm'
+    );
+  });
+});

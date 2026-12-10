@@ -25,7 +25,7 @@ const keysOf = (rows: { channel: string; attribute_id: string }[]): RequirementK
   rows.map(({ channel, attribute_id }) => ({ channel, attribute_id }));
 
 /** The attributes of a type's base groups, or of a family's base and own groups. */
-const loadAttributeSet = async (
+export const loadAttributeSet = async (
   db: DatabaseAdapter,
   workspace: string,
   familyId: string | null,

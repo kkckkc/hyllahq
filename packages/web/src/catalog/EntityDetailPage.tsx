@@ -39,7 +39,12 @@ import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { localesQuery } from '../locales/localeQueries';
 import { AttributeValueField } from './AttributeValueField';
 import styles from './EntityDetailPage.module.css';
-import { entityQuery, entityTreeQuery, entityValuesQuery } from './entityDetailQueries';
+import {
+  entityQuery,
+  entityTreeQuery,
+  entityValuesQuery,
+  validationQuery
+} from './entityDetailQueries';
 import { groupAttributes } from './entityValueGroups';
 import { GroupNav, groupElementId, useActiveGroup } from './GroupNav';
 import { MoveVariantDialog } from './MoveVariantDialog';
@@ -106,6 +111,7 @@ export const EntityDetailPage = ({
 }) => {
   const entity = useQuery(entityQuery(entityId));
   const tree = useQuery(entityTreeQuery(entityId));
+  const validation = useQuery(validationQuery(entityId));
   const entityTypes = useQuery(entityTypesQuery);
   const families = useQuery(familiesQuery(entityTypeId));
   const locales = useQuery(localesQuery);
@@ -689,6 +695,20 @@ export const EntityDetailPage = ({
             onSelect={goToGroup}
           />
           <div ref={setMainElement} className={styles.main}>
+            {(validation.data?.issues.length ?? 0) > 0 && (
+              <section className={styles.section} aria-label="Needs attention">
+                <h2 className={styles.sectionTitle}>Needs attention</h2>
+                <ul className={styles.missing}>
+                  {validation.data?.issues.map(issue => (
+                    <li
+                      key={`${issue.code}:${issue.attribute_id}:${issue.locale}:${issue.channel}:${issue.message}`}
+                    >
+                      {issue.message}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {sections.length === 0 && inheritedAttributes.length === 0 && (
               <p className={styles.muted}>This family has no attributes.</p>
             )}

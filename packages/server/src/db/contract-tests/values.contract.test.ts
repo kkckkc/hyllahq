@@ -191,6 +191,20 @@ for (const { driver, create, skip } of databases) {
       expect(candidates.find(c => c.source === 'erp')?.value).toBe('two');
     });
 
+    it('finds the entities holding an exact active value at an address', async () => {
+      const [a, b, c] = [await entity(), await entity(), await entity()];
+      await set(a, 'ui', 'same', { locale: 'en' });
+      await set(b, 'erp', 'same', { locale: 'en' });
+      await set(c, 'ui', 'other', { locale: 'en' });
+      await set(c, 'ui', 'same', { locale: 'sv-SE' });
+
+      const holders = (locale: string, value: unknown) =>
+        db.values.listEntityIdsWithValue('default', text.id, locale, '', value);
+      expect((await holders('en', 'same')).toSorted()).toEqual([a, b].toSorted());
+      expect(await holders('sv-SE', 'same')).toEqual([c]);
+      expect(await holders('en', 'missing')).toEqual([]);
+    });
+
     it('rejects candidates for another workspace or unknown entity', async () => {
       const key = {
         workspace_id: 'default',

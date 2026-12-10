@@ -30,6 +30,22 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
     return rows.length > 0;
   }
 
+  async listEntityIdsWithValue(
+    workspaceId: string,
+    attributeId: string,
+    locale: string,
+    channel: string,
+    value: unknown
+  ) {
+    const rows = await this.sql<{ entity_id: string }[]>`
+      SELECT DISTINCT entity_id FROM value_candidate
+      WHERE workspace_id = ${workspaceId} AND attribute_id = ${attributeId}
+        AND locale = ${locale} AND channel = ${channel}
+        AND state = 'active' AND value = ${this.json(value)}
+    `.catch(normalizePostgresError);
+    return rows.map(row => row.entity_id);
+  }
+
   async listAttributeEntityIds(workspaceId: string, attributeId: string) {
     const rows = await this.sql<{ entity_id: string }[]>`
       SELECT DISTINCT entity_id FROM value_candidate

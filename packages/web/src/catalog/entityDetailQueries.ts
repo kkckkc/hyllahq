@@ -28,3 +28,10 @@ export const entityTreeQuery = (entityId: string) =>
     queryKey: ['entities', 'tree', WORKSPACE, entityId],
     queryFn: () => api.entities.tree({ workspace: WORKSPACE, id: entityId })
   });
+
+/** Missing required values and stored values that break a rule. Keyed under the values so saving refreshes it. */
+export const validationQuery = (entityId: string) =>
+  queryOptions({
+    queryKey: ['values', WORKSPACE, entityId, 'validation'],
+    queryFn: () => api.validation.check({ workspace: WORKSPACE, id: entityId })
+  });
