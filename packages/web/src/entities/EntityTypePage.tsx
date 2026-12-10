@@ -1,15 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { Button } from '@hyllahq/components/Button';
 import { Navigate, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { attributeGroupsQuery, errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
-import { PageHeader } from '../routes/PageHeader';
-import { EntityTypeForm } from './EntityTypeForm';
+import { EntityTypeEditor } from './EntityTypeEditor';
 import { FamilyDialog } from './FamilyDialog';
 import { entityTypesQuery } from './entityTypeQueries';
 import styles from './EntityTypesPage.module.css';
-import { TypeRequirements } from './TypeRequirements';
 
 /** The first entity type, or a hint when there is none. */
 export const EntityTypesIndexPage = () => {
@@ -28,23 +25,6 @@ export const EntityTypesIndexPage = () => {
           ? 'No entity types yet.'
           : ''}
     </p>
-  );
-};
-
-export const NewEntityTypePage = () => {
-  const navigate = useNavigate();
-  const groups = useQuery(attributeGroupsQuery);
-  return (
-    <div className={styles.page}>
-      <PageHeader eyebrow="Entity types" title="New entity type" />
-      <EntityTypeForm
-        entityType={null}
-        groups={groups.data ?? []}
-        onSaved={saved =>
-          navigate({ to: '/entity-types/$entityTypeId', params: { entityTypeId: saved.id } })
-        }
-      />
-    </div>
   );
 };
 
@@ -72,21 +52,14 @@ export const EntityTypePage = ({ entityTypeId }: { entityTypeId: string }) => {
 
   return (
     <div className={styles.page}>
-      <PageHeader
-        eyebrow="Entity type"
-        title={entityType.label}
-        subtitle={
-          <>
-            <code>{entityType.code}</code> · {entityType.plugin ?? 'Custom'}
-          </>
-        }
-      >
-        {canEdit && entityType.plugin === null && (
-          <Button onClick={() => setAddingFamily(true)}>New family</Button>
-        )}
-      </PageHeader>
-      {/* A fresh form for each entity type */}
-      <EntityTypeForm key={entityType.id} entityType={entityType} groups={groups.data ?? []} />
+      {/* A fresh editor for each entity type */}
+      <EntityTypeEditor
+        key={entityType.id}
+        entityType={entityType}
+        groups={groups.data ?? []}
+        canEdit={canEdit}
+        onNewFamily={() => setAddingFamily(true)}
+      />
       {addingFamily && (
         <FamilyDialog
           entityTypeId={entityType.id}
@@ -99,12 +72,6 @@ export const EntityTypePage = ({ entityTypeId }: { entityTypeId: string }) => {
           onClose={() => setAddingFamily(false)}
         />
       )}
-      <TypeRequirements
-        key={`requirements-${entityType.id}`}
-        entityType={entityType}
-        groups={groups.data ?? []}
-        canEdit={canEdit}
-      />
     </div>
   );
 };

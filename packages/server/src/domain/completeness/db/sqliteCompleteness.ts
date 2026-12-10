@@ -1,6 +1,7 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
   CompletenessDatabase,
+  CompletenessFamilyRow,
   CompletenessOverviewFilter,
   CompletenessOverviewRow,
   CompletenessRow
@@ -46,6 +47,15 @@ export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements Co
   }
 
   async overview(workspaceId: string, filter: CompletenessOverviewFilter) {
+    return this.totals(workspaceId, filter, false);
+  }
+
+  async overviewByFamily(workspaceId: string, filter: CompletenessOverviewFilter) {
+    return this.totals(workspaceId, filter, true) as CompletenessFamilyRow[];
+  }
+
+  /** Totals per channel and locale, and per family when asked. */
+  private totals(workspaceId: string, filter: CompletenessOverviewFilter, byFamily: boolean) {
     const conditions = ["e.status <> 'archived'"];
     const params: unknown[] = [workspaceId];
     if (filter.entity_type_id !== undefined) {
@@ -67,16 +77,23 @@ export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements Co
               WHERE p.workspace_id = e.workspace_id) SELECT id FROM a))`);
       params.push(JSON.stringify(filter.in_catalogs));
     }
-    return this.all<CompletenessOverviewRow>(
-      `SELECT c.channel, c.locale, COUNT(*) AS entities,
+    const family = byFamily ? 'e.entity_type_id, e.family_id, ' : '';
+    return this.all<CompletenessOverviewRow & Partial<CompletenessFamilyRow>>(
+      `SELECT ${family}c.channel, c.locale, COUNT(*) AS entities,
               SUM(CASE WHEN c.filled >= c.required THEN 1 ELSE 0 END) AS complete,
               SUM(c.required) AS required, SUM(c.filled) AS filled
        FROM completeness c
        JOIN entity e ON e.workspace_id = c.workspace_id AND e.id = c.entity_id
        WHERE c.workspace_id = ? AND ${conditions.join(' AND ')}
-       GROUP BY c.channel, c.locale ORDER BY c.channel, c.locale`,
+       GROUP BY ${family}c.channel, c.locale ORDER BY ${family}c.channel, c.locale`,
       params,
       row => ({
+        ...(byFamily
+          ? {
+              entity_type_id: row['entity_type_id'] as string,
+              family_id: row['family_id'] as string
+            }
+          : {}),
         channel: row['channel'] as string,
         locale: row['locale'] as string,
         entities: Number(row['entities']),

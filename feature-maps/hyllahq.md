@@ -103,7 +103,9 @@
 
     - @id:hh.model.variant-definitions
       Administrators can define variant levels (model, colour, size, ...) for a family, the axes that distinguish
-      siblings, the attributes owned by each level, and migrate an existing tree to changed levels.
+      siblings, the attributes owned by each level, and migrate an existing tree to changed levels. On the family
+      screen the levels are shown as cards, edited through their axes, and each attribute is assigned to a level;
+      when records already use the levels, the change is previewed and applied as a migration.
 
     - @id:hh.model.guarded-migrations
       Changing the locale or channel settings of an attribute that has values, or its type, is previewed first: the
@@ -145,11 +147,14 @@
         Users can show the completeness of a channel and locale in the record list, and limit it to incomplete records.
       - @id:hh.localization.completeness.overview
         An overview shows completeness by channel and locale for an entity type, linking to the incomplete records.
+      - @id:hh.localization.completeness.home
+        The home page shows completeness as a heatmap of families by channel and locale for an entity type, with
+        each cell opening the incomplete records of that family.
 
   - @id:hh.catalog
     Users browse, create and edit product records.
     - @id:hh.catalog.list
-      Users can list, search and filter records, including by catalog.
+      Users can list, search and filter records, including by catalog and family.
 
     - @id:hh.catalog.create
       Users with edit rights can create records of any entity type and family, and add them to catalogs as they are

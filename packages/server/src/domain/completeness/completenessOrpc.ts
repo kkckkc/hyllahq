@@ -7,11 +7,40 @@ import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
+import type {
+  CompletenessOverviewFilter,
+  CompletenessOverviewRow
+} from './db/completenessDatabase';
 import { isViewable, viewableAttributes, viewableLocales } from '../workspace/recordAccess';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(completenessContract).$context<Context>().use(enforceAccess);
+
+/**
+ * Totals over the records the user can view, at the locales they can read, with their scores. Those
+ * who view only some catalogs see only the records in them.
+ */
+const scoredTotals = async <Row extends CompletenessOverviewRow>(
+  context: Context,
+  { workspace, ...filter }: { workspace: string } & CompletenessOverviewFilter,
+  totals: (workspace: string, filter: CompletenessOverviewFilter) => Promise<Row[]>
+) => {
+  const { db } = context;
+  await requireWorkspace(db, workspace);
+  const access = context.event.context.access!;
+  const reach = scopeOf(access, 'data.view');
+  const readable = localesAnywhere(access, 'data.view');
+  const rows = await totals(workspace, {
+    ...filter,
+    ...(reach === 'all' ? {} : { in_catalogs: reach })
+  });
+  return {
+    cells: rows
+      .filter(row => isViewable(readable, row.locale))
+      .map(row => ({ ...row, score: completenessScore(row.required, row.filled) }))
+  };
+};
 
 const router = base.router({
   completeness: {
@@ -34,23 +63,17 @@ const router = base.router({
       };
     }),
 
-    overview: base.completeness.overview.handler(async ({ input, context }) => {
-      const { db } = context;
-      await requireWorkspace(db, input.workspace);
-      const access = context.event.context.access!;
-      const reach = scopeOf(access, 'data.view');
-      const readable = localesAnywhere(access, 'data.view');
-      const { workspace, ...filter } = input;
-      const rows = await db.completeness.overview(workspace, {
-        ...filter,
-        ...(reach === 'all' ? {} : { in_catalogs: reach })
-      });
-      return {
-        cells: rows
-          .filter(row => isViewable(readable, row.locale))
-          .map(row => ({ ...row, score: completenessScore(row.required, row.filled) }))
-      };
-    })
+    overview: base.completeness.overview.handler(({ input, context }) =>
+      scoredTotals(context, input, (workspace, filter) =>
+        context.db.completeness.overview(workspace, filter)
+      )
+    ),
+
+    byFamily: base.completeness.byFamily.handler(({ input, context }) =>
+      scoredTotals(context, input, (workspace, filter) =>
+        context.db.completeness.overviewByFamily(workspace, filter)
+      )
+    )
   }
 });
 

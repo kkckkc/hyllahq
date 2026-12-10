@@ -16,7 +16,7 @@ import { JobsPage } from './jobs/JobsPage';
 import { type JobsSearch, jobRunStatuses } from './jobs/jobQueries';
 import { auditActions, auditKinds, type AuditSearch } from './audit/auditQueries';
 import { RelationTypesPage } from './relations/RelationTypesPage';
-import { EntityTypePage, EntityTypesIndexPage, NewEntityTypePage } from './entities/EntityTypePage';
+import { EntityTypePage, EntityTypesIndexPage } from './entities/EntityTypePage';
 import { FamilyPage } from './entities/FamilyPage';
 import { EntityTypesLayout } from './entities/EntityTypesLayout';
 import { LoginScreen } from './auth/LoginScreen';
@@ -75,6 +75,9 @@ const catalogRoute = createRoute({
     return {
       ...(typeof search['q'] === 'string' && search['q'] !== '' ? { q: search['q'] } : {}),
       ...(status ? { status } : {}),
+      ...(typeof search['family'] === 'string' && search['family'] !== ''
+        ? { family: search['family'] }
+        : {}),
       ...(typeof search['catalog'] === 'string' && search['catalog'] !== ''
         ? { catalog: search['catalog'] }
         : {}),
@@ -197,12 +200,6 @@ const entityTypesIndexRoute = createRoute({
   getParentRoute: () => entityTypesRoute,
   path: '/',
   component: EntityTypesIndexPage
-});
-
-const newEntityTypeRoute = createRoute({
-  getParentRoute: () => entityTypesRoute,
-  path: 'new',
-  component: NewEntityTypePage
 });
 
 const entityTypeRoute = createRoute({
@@ -392,12 +389,7 @@ export const router = createRouter({
         editAttributeRoute,
         groupAttributesRoute
       ]),
-      entityTypesRoute.addChildren([
-        entityTypesIndexRoute,
-        newEntityTypeRoute,
-        entityTypeRoute,
-        familyRoute
-      ]),
+      entityTypesRoute.addChildren([entityTypesIndexRoute, entityTypeRoute, familyRoute]),
       categoryTreesRoute.addChildren([categoryTreesIndexRoute, categoryTreeRoute, categoryRoute]),
       relationTypesRoute,
       catalogsRoute,

@@ -3,7 +3,7 @@ import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { WORKSPACE } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 
-export const AUDIT_PAGE_SIZE = 25;
+export const AUDIT_PAGE_SIZE = 15;
 
 export const auditKinds = [
   'attribute',

@@ -18,6 +18,11 @@ export type CompletenessOverviewRow = {
   filled: number;
 };
 
+export type CompletenessFamilyRow = CompletenessOverviewRow & {
+  entity_type_id: string;
+  family_id: string;
+};
+
 export type CompletenessOverviewFilter = {
   entity_type_id?: string;
   family_id?: string;
@@ -34,5 +39,10 @@ export type CompletenessDatabase = {
     workspaceId: string,
     filter: CompletenessOverviewFilter
   ): Promise<CompletenessOverviewRow[]>;
+  /** The same totals, split by the family of the entities. */
+  overviewByFamily(
+    workspaceId: string,
+    filter: CompletenessOverviewFilter
+  ): Promise<CompletenessFamilyRow[]>;
   deleteAll(workspaceId: string): Promise<void>;
 };

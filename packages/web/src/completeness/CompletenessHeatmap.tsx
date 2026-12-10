@@ -1,0 +1,174 @@
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
+import { errorMessage } from '../attributes/attributeQueries';
+import { channelsQuery } from '../channels/channelQueries';
+import { entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
+import { completenessByFamilyQuery } from './completenessQueries';
+import { heatTier, heatTiers, heatmapLayout } from './heatmapLayout';
+import styles from './CompletenessHeatmap.module.css';
+
+/** Completeness of each family by channel and locale, each cell opening the incomplete records. */
+export const CompletenessHeatmap = () => {
+  const entityTypes = useQuery(entityTypesQuery);
+  const channels = useQuery(channelsQuery);
+  const totals = useQuery(completenessByFamilyQuery);
+  // Only the types with something scored are worth choosing
+  const scoredTypes = (entityTypes.data ?? []).filter(type =>
+    totals.data?.cells.some(cell => cell.entity_type_id === type.id)
+  );
+  const [chosen, setChosen] = useState<string | undefined>(undefined);
+  const entityTypeId = scoredTypes.find(type => type.id === chosen)?.id ?? scoredTypes[0]?.id;
+  const families = useQuery({ ...familiesQuery(entityTypeId ?? ''), enabled: !!entityTypeId });
+
+  const layout =
+    entityTypeId && totals.data && channels.data && families.data
+      ? heatmapLayout(
+          totals.data.cells.filter(cell => cell.entity_type_id === entityTypeId),
+          channels.data,
+          families.data
+        )
+      : undefined;
+  const loaded = entityTypes.data && totals.data;
+  const failure = entityTypes.error ?? channels.error ?? families.error ?? totals.error;
+
+  return (
+    <section aria-labelledby="completeness-heading" className={styles.card}>
+      <div className={styles.header}>
+        <h2 id="completeness-heading" className={styles.title}>
+          Completeness
+        </h2>
+        <span className={styles.muted}>
+          Share of required values filled, per family, channel and locale
+        </span>
+        <span className={styles.grow} />
+        {scoredTypes.length > 1 && entityTypeId && (
+          <Select
+            items={scoredTypes.map(type => ({ value: type.id, label: type.label }))}
+            value={entityTypeId}
+            onValueChange={value => setChosen(String(value))}
+          >
+            <SelectTrigger aria-label="Entity type" size="sm" />
+            <SelectContent>
+              {scoredTypes.map(type => (
+                <SelectItem key={type.id} value={type.id}>
+                  {type.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </div>
+      <div className={styles.body}>
+        {failure && <p role="alert">{errorMessage(failure)}</p>}
+        {!failure && (!loaded || (entityTypeId && !layout)) && (
+          <p className={styles.muted}>Loading…</p>
+        )}
+        {loaded && scoredTypes.length === 0 && (
+          <p className={styles.muted}>
+            Nothing is scored yet. Mark attributes as required for a channel on the{' '}
+            <Link to="/entity-types">entity type or family</Link>.
+          </p>
+        )}
+        {layout && layout.rows.length > 0 && entityTypeId && (
+          <>
+            <div className={styles.scroll}>
+              <table className={styles.table}>
+                <caption className={styles.hidden}>
+                  Completeness by family, channel and locale
+                </caption>
+                <thead>
+                  <tr>
+                    <td />
+                    {layout.channels.map(channel => (
+                      <th
+                        key={channel.code}
+                        scope="colgroup"
+                        colSpan={channel.locales.length}
+                        className={styles.channel}
+                      >
+                        {channel.label}
+                      </th>
+                    ))}
+                  </tr>
+                  <tr>
+                    <th scope="col" className={styles.hidden}>
+                      Family
+                    </th>
+                    {layout.columns.map(({ channel, locale }) => (
+                      <th key={`${channel}|${locale}`} scope="col" className={styles.locale}>
+                        {locale === '' ? 'All' : locale}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {layout.rows.map(row => (
+                    <tr key={row.id}>
+                      <th scope="row">
+                        <span className={styles.family}>
+                          <span>{row.label}</span>
+                          <span className={styles.records} title={`${row.records} records scored`}>
+                            {row.records}
+                          </span>
+                        </span>
+                      </th>
+                      {layout.columns.map((column, index) => {
+                        const cell = row.cells[index];
+                        const key = `${column.channel}|${column.locale}`;
+                        if (!cell) {
+                          return (
+                            <td key={key}>
+                              <span
+                                className={styles.cell}
+                                data-tier="none"
+                                title="Nothing is required here"
+                              >
+                                –
+                              </span>
+                            </td>
+                          );
+                        }
+                        const where = `${row.label} · ${column.channelLabel}${column.locale === '' ? '' : ` · ${column.locale}`}`;
+                        const incomplete = cell.entities - cell.complete;
+                        return (
+                          <td key={key}>
+                            <Link
+                              to="/catalog/$entityTypeId"
+                              params={{ entityTypeId }}
+                              search={{
+                                family: row.id,
+                                completenessChannel: cell.channel,
+                                completenessLocale: cell.locale,
+                                incomplete: true
+                              }}
+                              className={styles.cell}
+                              data-tier={heatTier(cell.score)}
+                              title={`${where}: ${cell.score}% of required values filled, ${incomplete} of ${cell.entities} records incomplete`}
+                            >
+                              {cell.score}%
+                            </Link>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className={styles.legend}>
+              {heatTiers.map(({ tier, label }) => (
+                <span key={tier} className={styles.legendItem}>
+                  <span className={styles.swatch} data-tier={tier} />
+                  {label}
+                </span>
+              ))}
+              <span>Select a cell to open the incomplete records</span>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+};

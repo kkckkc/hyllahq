@@ -300,4 +300,35 @@ describe('completeness API', () => {
       })
     ]);
   });
+
+  it('adds up completeness per family', async () => {
+    await require([sku]);
+    const response = await call('GET', `${base}/completeness/families`);
+    expect(response.status).toBe(200);
+    const { cells: overview } = (await response.json()) as {
+      cells: {
+        entity_type_id: string;
+        family_id: string;
+        locale: string;
+        entities: number;
+        score: number;
+      }[];
+    };
+    expect(overview).toEqual([
+      expect.objectContaining({
+        entity_type_id: typeId,
+        family_id: familyId,
+        locale: 'en',
+        entities: 2,
+        score: 0
+      }),
+      expect.objectContaining({
+        entity_type_id: typeId,
+        family_id: familyId,
+        locale: 'sv-SE',
+        entities: 2,
+        score: 0
+      })
+    ]);
+  });
 });

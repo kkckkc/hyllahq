@@ -7,7 +7,6 @@ import {
   errorMessage
 } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
-import { PageHeader } from '../routes/PageHeader';
 import { channelsQuery, entityTypesQuery, familiesQuery } from './entityTypeQueries';
 import styles from './EntityTypesPage.module.css';
 import { FamilyRow } from './FamilyRow';
@@ -47,13 +46,9 @@ export const FamilyPage = ({
 
   return (
     <div className={styles.page}>
-      <PageHeader
-        eyebrow={`Family of ${entityType.label}`}
-        title={family.label}
-        subtitle={<code>{family.code}</code>}
-      />
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       <FamilyRow
+        eyebrow={`Family of ${entityType.label}`}
         key={family.id}
         entityType={entityType}
         family={family}

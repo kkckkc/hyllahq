@@ -16,7 +16,7 @@ import { useEffect, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { useAccess, useCanSomewhere } from '../auth/workspaceAccess';
-import { entityTypesQuery } from '../entities/entityTypeQueries';
+import { entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { channelsQuery } from '../channels/channelQueries';
 import { localesQuery } from '../locales/localeQueries';
@@ -28,6 +28,8 @@ import { relativeTime } from './relativeTime';
 export type CatalogSearch = {
   q?: string;
   status?: EntityStatus;
+  /** A family id: only records of that family */
+  family?: string;
   /** A catalog code: only records in that catalog */
   catalog?: string;
   /** A locale code: only records with an outdated translation into it */
@@ -71,6 +73,7 @@ export const CatalogPage = ({
       readable === 'all' ? list : list.filter(locale => readable.includes(locale.code))
   });
   const catalogs = useQuery(catalogsQuery);
+  const families = useQuery(familiesQuery(entityTypeId));
   const channels = useQuery(channelsQuery);
   // Each locale a channel serves is scored on its own; a channel without one is scored as a whole
   const scorings = (channels.data ?? []).flatMap(channel =>
@@ -90,6 +93,7 @@ export const CatalogPage = ({
       entityTypeId,
       q,
       status: search.status,
+      familyId: search.family,
       catalog: search.catalog,
       outdatedLocale: search.outdated,
       completenessChannel: search.completenessChannel,
@@ -167,6 +171,32 @@ export const CatalogPage = ({
               </button>
             ))}
           </div>
+          {families.data && families.data.length > 1 && (
+            <Select
+              items={[
+                { value: ALL, label: 'Any family' },
+                ...families.data.map(family => ({ value: family.id, label: family.label }))
+              ]}
+              value={search.family ?? ALL}
+              onValueChange={value =>
+                onSearchChange({
+                  ...search,
+                  family: value === ALL ? undefined : String(value),
+                  page: undefined
+                })
+              }
+            >
+              <SelectTrigger aria-label="Family" size="sm" />
+              <SelectContent>
+                <SelectItem value={ALL}>Any family</SelectItem>
+                {families.data.map(family => (
+                  <SelectItem key={family.id} value={family.id}>
+                    {family.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           {catalogs.data && catalogs.data.length > 0 && (
             <Select
               items={[

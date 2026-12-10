@@ -1,10 +1,11 @@
 import { Button } from '@hyllahq/components/Button';
 import { PlusIcon } from '@hyllahq/components/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useCan } from '../auth/workspaceAccess';
 import { SecondaryChildren, SecondaryLayout, secondaryLinkClass } from '../routes/SecondaryLayout';
+import { EntityTypeDialog } from './EntityTypeDialog';
 import { entityTypesQuery, familiesQuery } from './entityTypeQueries';
 
 /** The secondary sidebar of the entity types. The selected type shows its families below it. */
@@ -17,6 +18,7 @@ export const EntityTypesLayout = () => {
     enabled: entityTypeId !== undefined
   });
   const canEdit = useCan('schema.edit');
+  const [adding, setAdding] = useState(false);
 
   return (
     <SecondaryLayout
@@ -28,7 +30,7 @@ export const EntityTypesLayout = () => {
             tone="neutral"
             size="sm"
             aria-label="New entity type"
-            onClick={() => navigate({ to: '/entity-types/new' })}
+            onClick={() => setAdding(true)}
           >
             <PlusIcon />
           </Button>
@@ -62,6 +64,14 @@ export const EntityTypesLayout = () => {
           )}
         </Fragment>
       ))}
+      {adding && (
+        <EntityTypeDialog
+          onCreated={entityType =>
+            navigate({ to: '/entity-types/$entityTypeId', params: { entityTypeId: entityType.id } })
+          }
+          onClose={() => setAdding(false)}
+        />
+      )}
     </SecondaryLayout>
   );
 };
