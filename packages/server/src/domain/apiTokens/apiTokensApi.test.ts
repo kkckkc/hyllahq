@@ -44,7 +44,7 @@ const call = (method: string, path: string, body?: unknown, cookie = admin) =>
 const withToken = (method: string, path: string, token: string, body?: unknown) =>
   request(method, path, { authorization: `Bearer ${token}` }, body);
 
-type Created = { id: string; token: string; prefix: string };
+type Created = { id: string; token: string; prefix: string; locales: string[] };
 
 const createToken = async (body: Record<string, unknown> = {}, cookie = admin) => {
   const response = await call(
@@ -185,6 +185,39 @@ describe('API tokens', () => {
     await db.workspaces.setMemberRoles('default', owner, [], new Date());
 
     expect((await withToken('GET', '/workspaces/default/locales', created.token)).status).toBe(403);
+  });
+
+  it('limits a token to locales, never beyond those of its owner', async () => {
+    for (const code of ['sv-SE', 'da-DK']) {
+      await db.locales.createLocale({
+        workspace_id: 'default',
+        code,
+        label: code,
+        fallback_code: null,
+        created_at: new Date()
+      });
+    }
+    const limited = await createToken({ locales: ['sv-SE'] });
+    expect(limited.response.status).toBe(201);
+    expect(limited.created.locales).toEqual(['sv-SE']);
+
+    expect((await createToken({ locales: ['xx-XX'] })).response.status).toBe(400);
+    expect(
+      (await createToken({ capabilities: ['workspace.view', 'audit.view'], locales: ['sv-SE'] }))
+        .response.status
+    ).toBe(400);
+
+    // An owner limited to a locale cannot hand out another one, nor all of them
+    const owner = await db.auth.getUserByUsername('editor');
+    await db.workspaces.setMemberGrants(
+      'default',
+      owner!.id,
+      [{ role_id: 'viewer', catalogs: [], locales: ['sv-SE'] }],
+      new Date()
+    );
+    expect((await createToken({ locales: ['sv-SE'] }, editor)).response.status).toBe(201);
+    expect((await createToken({ locales: ['da-DK'] }, editor)).response.status).toBe(403);
+    expect((await createToken({}, editor)).response.status).toBe(403);
   });
 
   it('does not reach another workspace', async () => {

@@ -178,6 +178,11 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
   }
 
   async searchEntities(workspaceId: string, filter: EntitySearchFilter) {
+    // Values at locales out of reach are left out of matching and titles
+    const localeFilter =
+      filter.value_locales === undefined
+        ? this.sql``
+        : this.sql`AND (v.locale = '' OR v.locale = ANY(${[...filter.value_locales]}::text[]))`;
     const pattern = filter.q === undefined || filter.q === '' ? null : likePattern(filter.q);
     const where = this.sql`
       e.workspace_id = ${workspaceId}
@@ -208,7 +213,8 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           WHERE x.workspace_id = e.workspace_id AND x.entity_id = e.id AND x.id ILIKE ${pattern})
         OR EXISTS (SELECT 1 FROM value_candidate v
           WHERE v.workspace_id = e.workspace_id AND v.entity_id = e.id AND v.state = 'active'
-            AND jsonb_typeof(v.value) = 'string' AND (v.value #>> '{}') ILIKE ${pattern})
+            AND jsonb_typeof(v.value) = 'string' AND (v.value #>> '{}') ILIKE ${pattern}
+            ${localeFilter})
       )`
       }
       ${
@@ -250,6 +256,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         WHERE v.workspace_id = ${workspaceId} AND v.state = 'active'
           AND jsonb_typeof(v.value) = 'string'
           AND v.entity_id IN ${this.sql(rows.map(row => row.id))}
+          ${localeFilter}
         ORDER BY v.entity_id, a.key_attribute DESC, a.sort_order, a.code,
           v.locale, v.channel, v.source
       `.catch(normalizePostgresError);

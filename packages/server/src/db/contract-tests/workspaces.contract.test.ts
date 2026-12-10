@@ -67,6 +67,7 @@ for (const { driver, create, skip } of databases) {
         role_id: 'editor',
         capabilities: ['data.edit', 'data.view', 'workspace.view'],
         catalogs: [],
+        locales: [],
         created_at: at
       });
       expect(await db.workspaces.listUserGrants(userId, 'default')).toHaveLength(1);
@@ -101,7 +102,7 @@ for (const { driver, create, skip } of databases) {
       await db.workspaces.setMemberGrants(
         'default',
         userId,
-        [{ role_id: 'editor', catalogs: ['sweden', 'norway', 'sweden'] }],
+        [{ role_id: 'editor', catalogs: ['sweden', 'norway', 'sweden'], locales: [] }],
         at
       );
       expect((await db.workspaces.listUserGrants(userId))[0]?.catalogs).toEqual([
@@ -113,13 +114,65 @@ for (const { driver, create, skip } of databases) {
       await db.workspaces.setMemberGrants(
         'default',
         userId,
-        [{ role_id: 'editor', catalogs: [] }],
+        [{ role_id: 'editor', catalogs: [], locales: [] }],
         later
       );
       const [grant] = await db.workspaces.listUserGrants(userId);
       expect(grant?.catalogs).toEqual([]);
       expect(grant?.created_at).toEqual(at);
       expect(await db.catalogs.isCatalogInUse('default', 'sweden')).toBe(false);
+    });
+
+    it('limits a grant to locales, alone or with catalogs, and replaces the limit', async () => {
+      await db.catalogs.createCatalog({
+        workspace_id: 'default',
+        code: 'sweden',
+        label: 'sweden',
+        created_at: at
+      });
+      for (const code of ['sv-SE', 'da-DK']) {
+        await db.locales.createLocale({
+          workspace_id: 'default',
+          code,
+          label: code,
+          fallback_code: null,
+          created_at: at
+        });
+      }
+      await db.workspaces.setMemberGrants(
+        'default',
+        userId,
+        [{ role_id: 'editor', catalogs: [], locales: ['sv-SE', 'da-DK', 'sv-SE'] }],
+        at
+      );
+      const [alone] = await db.workspaces.listUserGrants(userId);
+      expect(alone).toMatchObject({ catalogs: [], locales: ['da-DK', 'sv-SE'] });
+      expect(await db.locales.isLocaleInUse('default', 'sv-SE')).toBe(true);
+
+      await db.workspaces.setMemberGrants(
+        'default',
+        userId,
+        [{ role_id: 'editor', catalogs: ['sweden'], locales: ['sv-SE'] }],
+        at
+      );
+      const [both] = await db.workspaces.listUserGrants(userId);
+      expect(both).toMatchObject({ catalogs: ['sweden'], locales: ['sv-SE'] });
+      expect(await db.locales.isLocaleInUse('default', 'da-DK')).toBe(false);
+
+      await db.workspaces.setMemberRoles('default', userId, ['editor'], at);
+      expect((await db.workspaces.listUserGrants(userId))[0]?.locales).toEqual([]);
+      expect(await db.locales.isLocaleInUse('default', 'sv-SE')).toBe(false);
+    });
+
+    it('rejects a grant limited to an unknown locale', async () => {
+      await expect(
+        db.workspaces.setMemberGrants(
+          'default',
+          userId,
+          [{ role_id: 'editor', catalogs: [], locales: ['xx-XX'] }],
+          at
+        )
+      ).rejects.toMatchObject({ code: 'foreign' });
     });
 
     it('rejects an unknown workspace, user, role or catalog', async () => {
@@ -136,7 +189,7 @@ for (const { driver, create, skip } of databases) {
         db.workspaces.setMemberGrants(
           'default',
           userId,
-          [{ role_id: 'editor', catalogs: ['finland'] }],
+          [{ role_id: 'editor', catalogs: ['finland'], locales: [] }],
           at
         )
       ).rejects.toMatchObject({ code: 'foreign' });

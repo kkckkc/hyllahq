@@ -15,6 +15,7 @@ const token = (userId: string, overrides: Partial<ApiTokenDb> = {}): ApiTokenDb 
   prefix: 'hqt_abc123',
   capabilities: ['workspace.view', 'data.view'],
   catalogs: [],
+  locales: [],
   created_at: now,
   expires_at: null,
   last_used_at: null,
@@ -51,6 +52,7 @@ for (const { driver, create, skip } of databases) {
     it('stores a token and finds it by its hash', async () => {
       const input = token(userId, {
         catalogs: ['web'],
+        locales: ['sv-SE'],
         expires_at: new Date('2026-06-01T00:00:00.000Z')
       });
       await db.apiTokens.createToken(input);

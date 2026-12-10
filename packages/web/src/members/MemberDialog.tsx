@@ -21,10 +21,52 @@ import { type FormEvent, useDeferredValue, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
 import { catalogsQuery } from '../catalogs/catalogQueries';
+import { localesQuery } from '../locales/localeQueries';
 import { api } from '../lib/apiClient';
 import { candidatesQuery } from './memberQueries';
 import { rolesQuery } from './roleQueries';
 import styles from './MembersPage.module.css';
+
+type Limit = { catalogs: string[]; locales: string[] };
+const noLimit: Limit = { catalogs: [], locales: [] };
+const isLimited = (limit: Limit) => limit.catalogs.length > 0 || limit.locales.length > 0;
+
+/** A menu to limit a role to some of the options; none chosen means all of them. */
+const LimitMenu = ({
+  all,
+  one,
+  many,
+  options,
+  chosen,
+  onChange
+}: {
+  all: string;
+  one: string;
+  many: string;
+  options: { code: string; label: string }[];
+  chosen: string[];
+  onChange: (chosen: string[]) => void;
+}) => (
+  <Menu>
+    <MenuTrigger render={<Button variant="outline" tone="neutral" size="sm" />}>
+      {chosen.length === 0 ? all : `Only ${chosen.length} ${chosen.length === 1 ? one : many}`}
+      <ChevronDownIcon />
+    </MenuTrigger>
+    <MenuContent align="start">
+      {options.map(option => (
+        <MenuCheckboxItem
+          key={option.code}
+          checked={chosen.includes(option.code)}
+          onCheckedChange={on =>
+            onChange(on ? [...chosen, option.code] : chosen.filter(code => code !== option.code))
+          }
+        >
+          {option.label}
+        </MenuCheckboxItem>
+      ))}
+    </MenuContent>
+  </Menu>
+);
 
 const label = (user: Pick<MemberCandidate, 'display_name' | 'username'>) =>
   user.display_name === user.username ? user.username : `${user.display_name} (${user.username})`;
@@ -47,14 +89,21 @@ export const MemberDialog = ({
   const [picked, setPicked] = useState<MemberCandidate | null>(null);
   const roleList = useQuery(rolesQuery).data ?? [];
   const catalogList = useQuery(catalogsQuery).data ?? [];
-  // The roles the user holds, each with the catalogs it is limited to; none for the whole workspace
-  const [held, setHeld] = useState<Record<string, string[]>>(
+  const localeList = useQuery(localesQuery).data ?? [];
+  // The roles the user holds, each with the catalogs and locales it is limited to; empty lists for
+  // no limit
+  const [held, setHeld] = useState<Record<string, Limit>>(
     member
       ? {
-          ...Object.fromEntries(member.roles.map(role => [role, []])),
-          ...Object.fromEntries(member.catalog_roles.map(grant => [grant.role, grant.catalogs]))
+          ...Object.fromEntries(member.roles.map(role => [role, noLimit])),
+          ...Object.fromEntries(
+            member.scoped_roles.map(grant => [
+              grant.role,
+              { catalogs: grant.catalogs, locales: grant.locales }
+            ])
+          )
         }
-      : { viewer: [] }
+      : { viewer: noLimit }
   );
   const heldRoles = Object.keys(held);
 
@@ -67,10 +116,10 @@ export const MemberDialog = ({
       return api.members.set({
         workspace: WORKSPACE,
         user_id: userId,
-        roles: heldRoles.filter(role => held[role]!.length === 0),
-        catalog_roles: heldRoles
-          .filter(role => held[role]!.length > 0)
-          .map(role => ({ role, catalogs: held[role]! }))
+        roles: heldRoles.filter(role => !isLimited(held[role]!)),
+        scoped_roles: heldRoles
+          .filter(role => isLimited(held[role]!))
+          .map(role => ({ role, ...held[role]! }))
       });
     },
     onSuccess: async () => {
@@ -84,10 +133,10 @@ export const MemberDialog = ({
   });
 
   const toggle = (role: string, on: boolean) =>
-    setHeld(({ [role]: _, ...rest }) => (on ? { ...rest, [role]: [] } : rest));
+    setHeld(({ [role]: _, ...rest }) => (on ? { ...rest, [role]: noLimit } : rest));
 
-  const setCatalogs = (role: string, catalogs: string[]) =>
-    setHeld(current => ({ ...current, [role]: catalogs }));
+  const setLimit = (role: string, limit: Partial<Limit>) =>
+    setHeld(current => ({ ...current, [role]: { ...current[role]!, ...limit } }));
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -147,32 +196,24 @@ export const MemberDialog = ({
                   </Checkbox>
                   <div className={styles.roleHint}>{role.description}</div>
                   {role.id in held && scopeProblem(role.capabilities) === null && (
-                    <Menu>
-                      <MenuTrigger render={<Button variant="outline" tone="neutral" size="sm" />}>
-                        {held[role.id]!.length === 0
-                          ? 'All catalogs'
-                          : `Only ${held[role.id]!.length} ${held[role.id]!.length === 1 ? 'catalog' : 'catalogs'}`}
-                        <ChevronDownIcon />
-                      </MenuTrigger>
-                      <MenuContent align="start">
-                        {catalogList.map(catalog => (
-                          <MenuCheckboxItem
-                            key={catalog.code}
-                            checked={held[role.id]!.includes(catalog.code)}
-                            onCheckedChange={on =>
-                              setCatalogs(
-                                role.id,
-                                on
-                                  ? [...held[role.id]!, catalog.code]
-                                  : held[role.id]!.filter(code => code !== catalog.code)
-                              )
-                            }
-                          >
-                            {catalog.label}
-                          </MenuCheckboxItem>
-                        ))}
-                      </MenuContent>
-                    </Menu>
+                    <div className={styles.limits}>
+                      <LimitMenu
+                        all="All catalogs"
+                        one="catalog"
+                        many="catalogs"
+                        options={catalogList.map(({ code, label }) => ({ code, label }))}
+                        chosen={held[role.id]!.catalogs}
+                        onChange={catalogs => setLimit(role.id, { catalogs })}
+                      />
+                      <LimitMenu
+                        all="All locales"
+                        one="locale"
+                        many="locales"
+                        options={localeList.map(({ code, label }) => ({ code, label }))}
+                        chosen={held[role.id]!.locales}
+                        onChange={locales => setLimit(role.id, { locales })}
+                      />
+                    </div>
                   )}
                 </div>
               ))}

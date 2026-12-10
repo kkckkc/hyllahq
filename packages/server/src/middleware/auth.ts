@@ -86,7 +86,14 @@ export const createAuthMiddleware = (
       workspaceId: token.workspace_id,
       grant: {
         capabilities: capabilitiesOf(token.capabilities),
-        ...(token.catalogs.length > 0 ? { scope: { catalogs: token.catalogs } } : {})
+        ...(token.catalogs.length > 0 || token.locales.length > 0
+          ? {
+              scope: {
+                ...(token.catalogs.length > 0 ? { catalogs: token.catalogs } : {}),
+                ...(token.locales.length > 0 ? { locales: token.locales } : {})
+              }
+            }
+          : {})
       }
     } satisfies Principal;
   };

@@ -10,10 +10,19 @@ import type { GrantDb } from './db/workspaceDatabase';
 export const capabilitiesOf = (capabilities: readonly string[]): Capability[] =>
   CAPABILITIES.filter(capability => capabilities.includes(capability));
 
+/** The limits of a stored grant, if it has any. */
+const scopeOf = (grant: GrantDb): Pick<Grant, 'scope'> => {
+  const scope = {
+    ...(grant.catalogs.length > 0 ? { catalogs: grant.catalogs } : {}),
+    ...(grant.locales.length > 0 ? { locales: grant.locales } : {})
+  };
+  return Object.keys(scope).length > 0 ? { scope } : {};
+};
+
 /** A stored grant as the shared permission check sees it. */
 export const toGrant = (grant: GrantDb): Grant => ({
   capabilities: capabilitiesOf(grant.capabilities),
-  ...(grant.catalogs.length > 0 ? { scope: { catalogs: grant.catalogs } } : {})
+  ...scopeOf(grant)
 });
 
 /** What a user may do in one workspace. Administrators may do everything. */

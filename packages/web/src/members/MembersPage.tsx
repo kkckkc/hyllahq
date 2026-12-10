@@ -23,6 +23,7 @@ import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
 import { MemberDialog } from './MemberDialog';
+import { roleWithLimit } from './limitText';
 import { rolesQuery } from './roleQueries';
 import { membersQuery } from './memberQueries';
 import styles from './MembersPage.module.css';
@@ -93,9 +94,8 @@ export const MembersPage = () => {
                 <TableCell>
                   {[
                     ...member.roles.map(role => roleLabels.get(role) ?? role),
-                    ...member.catalog_roles.map(
-                      grant =>
-                        `${roleLabels.get(grant.role) ?? grant.role} (${grant.catalogs.join(', ')})`
+                    ...member.scoped_roles.map(grant =>
+                      roleWithLimit(roleLabels.get(grant.role) ?? grant.role, grant)
                     )
                   ].join(', ')}
                 </TableCell>

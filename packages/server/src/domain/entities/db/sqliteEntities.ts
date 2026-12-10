@@ -266,6 +266,13 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
   }
 
   async searchEntities(workspaceId: string, filter: EntitySearchFilter) {
+    // Values at locales out of reach are left out of matching and titles
+    const localeCondition = (alias: string) =>
+      filter.value_locales === undefined
+        ? ''
+        : `AND (${alias}.locale = '' OR ${alias}.locale IN (SELECT value FROM json_each(?)))`;
+    const localeParams =
+      filter.value_locales === undefined ? [] : [JSON.stringify(filter.value_locales)];
     const conditions = ['e.workspace_id = ?', 'e.entity_type_id = ?', 'e.parent_id IS NULL'];
     const params: unknown[] = [workspaceId, filter.entity_type_id];
     if (filter.status !== undefined) {
@@ -295,9 +302,10 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
           WHERE x.workspace_id = e.workspace_id AND x.entity_id = e.id AND x.id LIKE ? ESCAPE '\\')
         OR EXISTS (SELECT 1 FROM value_candidate v
           WHERE v.workspace_id = e.workspace_id AND v.entity_id = e.id AND v.state = 'active'
-            AND json_type(v.value) = 'text' AND json_extract(v.value, '$') LIKE ? ESCAPE '\\')
+            AND json_type(v.value) = 'text' AND json_extract(v.value, '$') LIKE ? ESCAPE '\\'
+            ${localeCondition('v')})
       )`);
-      params.push(pattern, pattern, pattern);
+      params.push(pattern, pattern, pattern, ...localeParams);
     }
     if (filter.outdated_locale !== undefined) {
       conditions.push(`EXISTS (SELECT 1 FROM value_candidate v
@@ -339,9 +347,10 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
          JOIN attribute a ON a.workspace_id = v.workspace_id AND a.id = v.attribute_id
          WHERE v.workspace_id = ? AND v.state = 'active' AND json_type(v.value) = 'text'
            AND v.entity_id IN (${marks})
+           ${localeCondition('v')}
          ORDER BY a.key_attribute ASC, a.sort_order DESC, a.code DESC,
            v.locale DESC, v.channel DESC, v.source DESC`,
-        [workspaceId, ...rows.map(row => row['id'])],
+        [workspaceId, ...rows.map(row => row['id']), ...localeParams],
         row => row
       );
       // Rows come in reverse order, so the first by key order is written last and wins

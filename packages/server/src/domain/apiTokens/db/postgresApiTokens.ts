@@ -1,15 +1,17 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type { ApiTokenDb, ApiTokensDatabase } from './apiTokensDatabase';
 
-type Row = Omit<ApiTokenDb, 'capabilities' | 'catalogs'> & {
+type Row = Omit<ApiTokenDb, 'capabilities' | 'catalogs' | 'locales'> & {
   capabilities: string;
   catalogs: string;
+  locales: string;
 };
 
 const toToken = (row: Row): ApiTokenDb => ({
   ...row,
   capabilities: JSON.parse(row.capabilities) as string[],
-  catalogs: JSON.parse(row.catalogs) as string[]
+  catalogs: JSON.parse(row.catalogs) as string[],
+  locales: JSON.parse(row.locales) as string[]
 });
 
 export class PostgresApiTokensDatabase extends PostgresDatabaseBase implements ApiTokensDatabase {
@@ -18,7 +20,8 @@ export class PostgresApiTokensDatabase extends PostgresDatabaseBase implements A
       INSERT INTO api_token ${this.sql({
         ...token,
         capabilities: JSON.stringify(token.capabilities),
-        catalogs: JSON.stringify(token.catalogs)
+        catalogs: JSON.stringify(token.catalogs),
+        locales: JSON.stringify(token.locales)
       })}
     `.catch(normalizePostgresError);
   }

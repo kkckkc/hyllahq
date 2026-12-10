@@ -62,6 +62,11 @@ export type EntitySearchFilter = {
   in_catalogs?: readonly string[];
   /** Only entities, or variants below them, with a translation into this locale that is outdated. */
   outdated_locale?: string;
+  /**
+   * Matching and titles look at text values at these locales, and at locale-independent ones, only.
+   * Leave out for all locales.
+   */
+  value_locales?: readonly string[];
   limit: number;
   offset: number;
 };

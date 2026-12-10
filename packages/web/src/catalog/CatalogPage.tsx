@@ -14,7 +14,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
-import { useCanSomewhere } from '../auth/workspaceAccess';
+import { localesAnywhere } from '@hyllahq/api-types/permissions';
+import { useAccess, useCanSomewhere } from '../auth/workspaceAccess';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { localesQuery } from '../locales/localeQueries';
@@ -55,7 +56,14 @@ export const CatalogPage = ({
   const entityType = entityTypes.data?.find(type => type.id === entityTypeId);
   const q = search.q ?? '';
   const page = search.page ?? 1;
-  const locales = useQuery(localesQuery);
+  const access = useAccess();
+  const readable = access ? localesAnywhere(access, 'data.view') : 'all';
+  // Translations can only be asked about at the locales the user can read
+  const locales = useQuery({
+    ...localesQuery,
+    select: list =>
+      readable === 'all' ? list : list.filter(locale => readable.includes(locale.code))
+  });
   const catalogs = useQuery(catalogsQuery);
   const records = useQuery(
     entitySearchQuery({

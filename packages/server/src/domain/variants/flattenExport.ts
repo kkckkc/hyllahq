@@ -2,6 +2,7 @@ import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import { readValues } from '../values/valueService';
+import { isViewable, viewableLocales } from '../workspace/recordAccess';
 
 export type ExportedEntity = { entity_id: string; level: number; values: Record<string, unknown> };
 
@@ -42,6 +43,13 @@ export const flattenToLevel = async (
   for (const entity of entities) {
     const depth = depthOf(entity.id);
     if (depth !== level && !(depth < level && !parents.has(entity.id))) continue;
+    // A user limited to locales gets the records for which the locale is within reach
+    if (
+      access !== undefined &&
+      !isViewable(await viewableLocales(db, access, workspaceId, entity.id), locale)
+    ) {
+      continue;
+    }
 
     const values = await readValues(db, workspaceId, entity.id, { locale, channel: channel.code });
     exported.push({

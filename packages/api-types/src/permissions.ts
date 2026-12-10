@@ -49,7 +49,7 @@ export const scopeProblem = (capabilities: readonly Capability[]): string | null
   );
   if (wholeWorkspace.length === 0) return null;
   const names = wholeWorkspace.map(capability => `"${CAPABILITY_INFO[capability].label}"`);
-  return `Only access to records can be limited to catalogs, and the role also allows ${names.join(', ')}`;
+  return `Only access to records can be limited to catalogs or locales, and the role also allows ${names.join(', ')}`;
 };
 
 /**
@@ -114,10 +114,15 @@ export const SCOPABLE_CAPABILITIES = ['data.view', 'data.edit'] as const satisfi
 
 /**
  * Restrictions on a grant. A dimension left out is unrestricted; dimensions combine with AND.
- * Only `catalogs` exists so far; locale and attribute group will be added the same way.
+ * Attribute group will be added the same way.
+ *
+ * `locales` limits which values a user can see and edit: those at the listed locales, plus
+ * locale-independent values for reading only. A grant limited to locales never edits a record
+ * as such (create, delete, move, relations), only values at its locales.
  */
 export type GrantScope = {
   catalogs?: readonly string[];
+  locales?: readonly string[];
 };
 
 /** What one role assignment lets a user do, and where. */
@@ -136,19 +141,36 @@ export type Access = {
 export type Resource = {
   /** The catalogs the record is in; a variant has those of its root. */
   catalogs?: readonly string[];
+  /**
+   * The locale of a value. `''` is a locale-independent value. Leave it out when the check is
+   * about the record rather than one of its values.
+   */
+  locale?: string;
 };
 
 /** Whether a grant can be limited to a part of the data for the capability. */
 export const isScopable = (capability: Capability) =>
   (SCOPABLE_CAPABILITIES as readonly string[]).includes(capability);
 
-const isUnscoped = (grant: Grant) => grant.scope?.catalogs === undefined;
+const isUnscoped = (grant: Grant) =>
+  grant.scope?.catalogs === undefined && grant.scope?.locales === undefined;
 
-const covers = (grant: Grant, resource: Resource): boolean => {
+const coversCatalogs = (grant: Grant, resource: Resource): boolean => {
   const allowed = grant.scope?.catalogs;
   if (allowed === undefined) return true;
   return (resource.catalogs ?? []).some(catalog => allowed.includes(catalog));
 };
+
+const coversLocale = (grant: Grant, capability: Capability, resource: Resource): boolean => {
+  const allowed = grant.scope?.locales;
+  if (allowed === undefined) return true;
+  // Locale-independent values and the record itself can be read, never changed
+  if (resource.locale === undefined || resource.locale === '') return capability === 'data.view';
+  return allowed.includes(resource.locale);
+};
+
+const covers = (grant: Grant, capability: Capability, resource: Resource): boolean =>
+  coversCatalogs(grant, resource) && coversLocale(grant, capability, resource);
 
 /**
  * The one permission check, shared by the API and the UI. Without a resource it asks about the
@@ -162,7 +184,7 @@ export const authorize = (access: Access, capability: Capability, resource?: Res
   if (capability === 'workspace.view') return holding.length > 0;
   if (!isScopable(capability)) return holding.some(isUnscoped);
   return holding.some(
-    grant => isUnscoped(grant) || (resource !== undefined && covers(grant, resource))
+    grant => isUnscoped(grant) || (resource !== undefined && covers(grant, capability, resource))
   );
 };
 
@@ -170,13 +192,50 @@ export const authorize = (access: Access, capability: Capability, resource?: Res
 export const authorizeSomewhere = (access: Access, capability: Capability): boolean =>
   access.isAdmin || access.grants.some(grant => grant.capabilities.includes(capability));
 
-/** The catalogs the capability reaches: `'all'`, or the codes of the catalogs it is limited to. */
+/**
+ * The catalogs the capability reaches for records: `'all'`, or the codes of the catalogs it is
+ * limited to. A grant limited to locales can read records but not edit them, so it only counts
+ * for `data.view`. Use `localesOf` for which values of a record can be reached.
+ */
 export const scopeOf = (access: Access, capability: Capability): 'all' | string[] => {
   if (authorize(access, capability)) return 'all';
-  const catalogs = access.grants
-    .filter(grant => grant.capabilities.includes(capability))
-    .flatMap(grant => grant.scope?.catalogs ?? []);
+  const reaching = access.grants.filter(
+    grant =>
+      grant.capabilities.includes(capability) &&
+      (capability === 'data.view' || grant.scope?.locales === undefined)
+  );
+  if (reaching.some(grant => grant.scope?.catalogs === undefined)) return 'all';
+  const catalogs = reaching.flatMap(grant => grant.scope?.catalogs ?? []);
   return [...new Set(catalogs)].sort();
+};
+
+/**
+ * The locales at which the user holds the capability for a record in the given catalogs: `'all'`,
+ * or the codes of the locales. Locale-independent values are not included; they are readable for
+ * `data.view` by anyone who holds it for the record.
+ */
+export const localesOf = (
+  access: Access,
+  capability: Capability,
+  resource: Resource = {}
+): 'all' | string[] => {
+  if (access.isAdmin) return 'all';
+  const reaching = access.grants.filter(
+    grant => grant.capabilities.includes(capability) && coversCatalogs(grant, resource)
+  );
+  if (reaching.some(grant => grant.scope?.locales === undefined)) return 'all';
+  return [...new Set(reaching.flatMap(grant => grant.scope?.locales ?? []))].sort();
+};
+
+/**
+ * The locales at which the user holds the capability for some record: `'all'`, or the union of
+ * the locales of the grants that hold it. Use `localesOf` when the record is known.
+ */
+export const localesAnywhere = (access: Access, capability: Capability): 'all' | string[] => {
+  if (access.isAdmin) return 'all';
+  const holding = access.grants.filter(grant => grant.capabilities.includes(capability));
+  if (holding.some(grant => grant.scope?.locales === undefined)) return 'all';
+  return [...new Set(holding.flatMap(grant => grant.scope?.locales ?? []))].sort();
 };
 
 /** The grants a set of built-in role names amount to. Unknown roles grant nothing. */

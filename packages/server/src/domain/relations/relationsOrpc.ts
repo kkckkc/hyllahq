@@ -10,6 +10,7 @@ import { visibleTo } from '../workspace/recordAccess';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
+import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { readTitles } from '../variants/variantTree';
 import type { RelationDb, RelationTypeDb } from './db/relationsDatabase';
 import {
@@ -156,7 +157,8 @@ const router = base.router({
       const titles = await readTitles(
         context.db,
         input.workspace,
-        otherIds.filter(id => seen.has(id))
+        otherIds.filter(id => seen.has(id)),
+        localesAnywhere(access!, 'data.view')
       );
       const result = [];
       for (const relation of relations) {

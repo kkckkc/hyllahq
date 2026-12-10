@@ -1,5 +1,6 @@
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import { isViewable } from '../workspace/recordAccess';
 import { DatabaseError } from '../../db/databaseError';
 import {
   type AttributeDefinition,
@@ -184,12 +185,14 @@ export type TreeItem = {
 export const readTitles = async (
   db: DatabaseAdapter,
   workspaceId: string,
-  ids: string[]
+  ids: string[],
+  locales: 'all' | string[] = 'all'
 ): Promise<Map<string, string | null>> => {
-  const [candidates, attributes] = await Promise.all([
+  const [allCandidates, attributes] = await Promise.all([
     db.values.listCandidates(workspaceId, ids),
     db.attributes.listAttributes(workspaceId, true)
   ]);
+  const candidates = allCandidates.filter(candidate => isViewable(locales, candidate.locale));
   const textAttributes = new Map(
     attributes
       .filter(attribute => attribute.type === 'text')
@@ -218,7 +221,12 @@ export const readTitles = async (
  * The whole tree the entity belongs to, root first. A record without a definition is a tree of
  * one. Titles are the first active text value, key attributes first.
  */
-export const readTree = async (db: DatabaseAdapter, workspaceId: string, entityId: string) => {
+export const readTree = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  entityId: string,
+  locales: 'all' | string[] = 'all'
+) => {
   const chain = await entityChain(db, workspaceId, entityId);
   const rootId = chain[chain.length - 1]!;
   const root = (await db.entities.getEntity(workspaceId, rootId))!;
@@ -230,10 +238,11 @@ export const readTree = async (db: DatabaseAdapter, workspaceId: string, entityI
     root.variant_definition_id === null
       ? null
       : await db.variants.getDefinition(workspaceId, root.variant_definition_id);
-  const [candidates, attributes] = await Promise.all([
+  const [allCandidates, attributes] = await Promise.all([
     db.values.listCandidates(workspaceId, ids),
     db.attributes.listAttributes(workspaceId, true)
   ]);
+  const candidates = allCandidates.filter(candidate => isViewable(locales, candidate.locale));
 
   const levelOf = (id: string) => {
     let level = 0;
