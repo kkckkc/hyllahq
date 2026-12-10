@@ -62,6 +62,10 @@ export type EntitySearchFilter = {
   in_catalogs?: readonly string[];
   /** Only entities, or variants below them, with a translation into this locale that is outdated. */
   outdated_locale?: string;
+  /** With `completeness_locale`: scores each record, and keeps those at or below the maximum. */
+  completeness_channel?: string;
+  completeness_locale?: string;
+  completeness_max?: number;
   /**
    * Matching and titles look at text values at these locales, and at locale-independent ones, only.
    * Leave out for all locales.
@@ -81,6 +85,8 @@ export type EntitySearchRow = {
   family_label: string;
   /** The first active text value of the entity; null when it has none. */
   title: string | null;
+  /** Percentage for the requested completeness channel and locale; null when none was requested. */
+  completeness: number | null;
 };
 
 /** Escapes `%`, `_` and the escape character itself, for `LIKE ... ESCAPE '\'`. */

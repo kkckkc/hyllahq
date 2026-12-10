@@ -1,3 +1,4 @@
+import { refreshCompleteness } from '../completeness/completenessService';
 import { randomUUID } from 'node:crypto';
 import {
   type Access,
@@ -533,6 +534,12 @@ const router = base.router({
       if (filter.outdated_locale !== undefined && !isViewable(readable, filter.outdated_locale)) {
         throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
       }
+      if (
+        filter.completeness_locale !== undefined &&
+        !isViewable(readable, filter.completeness_locale)
+      ) {
+        throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
+      }
       // Attributes out of reach are left out of matching, titles and the key columns
       const attributeReach = await viewableAttributesAnywhere(db, access, workspace);
       const limitedAttributes = attributeGroupsAnywhere(access, 'data.view') !== 'all';
@@ -578,10 +585,11 @@ const router = base.router({
       return {
         total,
         columns: keyAttributes.map(({ id, label }) => ({ attribute_id: id, label })),
-        items: items.map(({ entity, family_label, title }, index) => ({
+        items: items.map(({ entity, family_label, title, completeness }, index) => ({
           entity: toEntity(entity),
           family_label,
           title: title ?? entity.id,
+          ...(completeness === null ? {} : { completeness }),
           values: Object.fromEntries(
             keyAttributes.flatMap(attribute => {
               const text = listDisplayValue(attribute, resolved[index]?.[attribute.id]);
@@ -785,6 +793,7 @@ const router = base.router({
           await writeInitialValues(tx, changeSet, created.id);
         })
       );
+      await refreshCompleteness(db, input.workspace, created.id);
       return toEntity(created);
     }),
 

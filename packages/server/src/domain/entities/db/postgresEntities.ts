@@ -188,6 +188,15 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         ? this.sql``
         : this.sql`AND v.attribute_id = ANY(${[...filter.value_attributes]}::text[])`;
     const pattern = filter.q === undefined || filter.q === '' ? null : likePattern(filter.q);
+    // No row means nothing is required for the channel and locale, so the record is complete
+    const scored =
+      filter.completeness_channel !== undefined && filter.completeness_locale !== undefined;
+    const score = scored
+      ? this.sql`COALESCE((SELECT CASE WHEN c.required = 0 THEN 100
+          ELSE (c.filled * 100) / c.required END FROM completeness c
+        WHERE c.workspace_id = e.workspace_id AND c.entity_id = e.id
+          AND c.channel = ${filter.completeness_channel!} AND c.locale = ${filter.completeness_locale!}), 100)`
+      : this.sql`NULL`;
     const where = this.sql`
       e.workspace_id = ${workspaceId}
       AND e.entity_type_id = ${filter.entity_type_id}
@@ -222,6 +231,11 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       )`
       }
       ${
+        scored && filter.completeness_max !== undefined
+          ? this.sql`AND ${score} <= ${filter.completeness_max}`
+          : this.sql``
+      }
+      ${
         filter.outdated_locale === undefined
           ? this.sql``
           : this.sql`AND EXISTS (SELECT 1 FROM value_candidate v
@@ -245,8 +259,10 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     const counts = await this.sql<{ total: number }[]>`
       SELECT COUNT(*)::int AS total FROM entity e WHERE ${where}
     `.catch(normalizePostgresError);
-    const rows = await this.sql<(EntityDb & { family_label: string })[]>`
-      SELECT e.*, f.label AS family_label FROM entity e
+    const rows = await this.sql<
+      (EntityDb & { family_label: string; completeness: number | null })[]
+    >`
+      SELECT e.*, f.label AS family_label, ${score}::int AS completeness FROM entity e
       JOIN family f ON f.workspace_id = e.workspace_id AND f.id = e.family_id
       WHERE ${where}
       ORDER BY e.created_at, e.id LIMIT ${filter.limit} OFFSET ${filter.offset}
@@ -270,10 +286,11 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
 
     return {
       total: counts[0]!.total,
-      items: rows.map(({ family_label, ...entity }) => ({
+      items: rows.map(({ family_label, completeness, ...entity }) => ({
         entity,
         family_label,
-        title: titles.get(entity.id) ?? null
+        title: titles.get(entity.id) ?? null,
+        completeness
       }))
     };
   }
@@ -315,6 +332,9 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     }
     await this.sql`
       DELETE FROM entity_resolved WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM completeness WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
     `.catch(normalizePostgresError);
     await this.sql`
       DELETE FROM value_candidate WHERE workspace_id = ${workspaceId} AND entity_id = ${id}

@@ -1,3 +1,4 @@
+import { completenessQuery } from '../completeness/completenessQueries';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { type EntityStatus, entityStatuses } from '@hyllahq/api-types/entitiesContract';
@@ -112,6 +113,7 @@ export const EntityDetailPage = ({
   const entity = useQuery(entityQuery(entityId));
   const tree = useQuery(entityTreeQuery(entityId));
   const validation = useQuery(validationQuery(entityId));
+  const completeness = useQuery(completenessQuery(entityId));
   const entityTypes = useQuery(entityTypesQuery);
   const families = useQuery(familiesQuery(entityTypeId));
   const locales = useQuery(localesQuery);
@@ -695,6 +697,28 @@ export const EntityDetailPage = ({
             onSelect={goToGroup}
           />
           <div ref={setMainElement} className={styles.main}>
+            {(completeness.data?.cells.length ?? 0) > 0 && (
+              <section className={styles.section} aria-label="Completeness">
+                <h2 className={styles.sectionTitle}>Completeness</h2>
+                <ul className={styles.missing}>
+                  {completeness.data?.cells.map(cell => {
+                    const channelLabel =
+                      channels.data?.find(channel => channel.code === cell.channel)?.label ??
+                      cell.channel;
+                    const missing = cell.missing.map(
+                      id => attributes.data?.find(attribute => attribute.id === id)?.label ?? id
+                    );
+                    return (
+                      <li key={`${cell.channel}:${cell.locale}`}>
+                        {channelLabel}
+                        {cell.locale === '' ? '' : ` (${cell.locale})`}: {cell.score}%
+                        {missing.length > 0 && `, missing ${missing.join(', ')}`}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
             {(validation.data?.issues.length ?? 0) > 0 && (
               <section className={styles.section} aria-label="Needs attention">
                 <h2 className={styles.sectionTitle}>Needs attention</h2>

@@ -1,5 +1,6 @@
 import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
 import { CatalogsPage } from './catalogs/CatalogsPage';
+import { CompletenessPage } from './completeness/CompletenessPage';
 import { ChannelsPage } from './channels/ChannelsPage';
 import { AttributeEditorPage } from './attributes/AttributeEditorPage';
 import { AttributesLayout } from './attributes/AttributesLayout';
@@ -79,6 +80,17 @@ const catalogRoute = createRoute({
         : {}),
       ...(typeof search['outdated'] === 'string' && search['outdated'] !== ''
         ? { outdated: search['outdated'] }
+        : {}),
+      ...(typeof search['completenessChannel'] === 'string' &&
+      search['completenessChannel'] !== '' &&
+      typeof search['completenessLocale'] === 'string'
+        ? {
+            completenessChannel: search['completenessChannel'],
+            completenessLocale: search['completenessLocale']
+          }
+        : {}),
+      ...(search['incomplete'] === true || search['incomplete'] === 'true'
+        ? { incomplete: true }
         : {}),
       ...(Number.isInteger(page) && page > 1 ? { page } : {})
     };
@@ -351,6 +363,12 @@ const channelsRoute = createRoute({
   component: ChannelsPage
 });
 
+const completenessRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: '/completeness',
+  component: CompletenessPage
+});
+
 const familyRoute = createRoute({
   getParentRoute: () => entityTypesRoute,
   path: '$entityTypeId/families/$familyId',
@@ -384,6 +402,7 @@ export const router = createRouter({
       relationTypesRoute,
       catalogsRoute,
       channelsRoute,
+      completenessRoute,
       settingsRoute.addChildren([
         settingsIndexRoute,
         localesRoute,

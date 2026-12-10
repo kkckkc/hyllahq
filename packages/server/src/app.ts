@@ -20,6 +20,7 @@ import { createHistoryHandler } from './domain/history/historyOrpc';
 import { createRequirementsHandler } from './domain/requirements/requirementsOrpc';
 import { createExternalIdentifiersHandler } from './domain/externalIdentifiers/externalIdentifiersOrpc';
 import { createJobsHandler } from './domain/jobs/jobsOrpc';
+import { createCompletenessHandler } from './domain/completeness/completenessOrpc';
 import { createValidationHandler } from './domain/validation/validationOrpc';
 import { createValuesHandler } from './domain/values/valuesOrpc';
 import { createMembersHandler } from './domain/workspace/membersOrpc';
@@ -95,6 +96,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createEntitiesHandler(deps.db));
   app.use(createValuesHandler(deps.db));
   app.use(createValidationHandler(deps.db));
+  app.use(createCompletenessHandler(deps.db));
   app.use(createExternalIdentifiersHandler(deps.db));
   app.use(createCategoriesHandler(deps.db));
   app.use(createRelationsHandler(deps.db));

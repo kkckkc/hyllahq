@@ -16,6 +16,7 @@ import {
   type ChangeSetHandle
 } from '../history/historyService';
 import { resolveValue, type SourceRank } from './resolveValue';
+import { refreshCompleteness } from '../completeness/completenessService';
 
 export class ValueError extends Error {}
 
@@ -176,6 +177,7 @@ export const rebuildProjection = async (
   }
 
   await db.values.setResolved(workspaceId, entityId, resolved);
+  await refreshCompleteness(db, workspaceId, entityId);
   return resolved;
 };
 

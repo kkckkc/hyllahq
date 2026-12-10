@@ -1,3 +1,4 @@
+import { refreshAllCompleteness } from '../completeness/completenessService';
 import { type Channel, channelsContract } from '@hyllahq/api-types/channelsContract';
 import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
@@ -129,9 +130,13 @@ const router = base.router({
             : input.syndication_level
       };
       await orUnknownLocale(
-        context.db.core.transaction(tx =>
-          tx.locales.updateChannel(input.workspace, input.channel, updated)
-        )
+        context.db.core.transaction(async tx => {
+          await tx.locales.updateChannel(input.workspace, input.channel, updated);
+          // The locales a channel serves decide what its records are scored on
+          if (updated.locale_codes.join() !== existing.locale_codes.join()) {
+            await refreshAllCompleteness(tx, input.workspace);
+          }
+        })
       );
       return toChannel(updated);
     }),

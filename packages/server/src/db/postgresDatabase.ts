@@ -1,4 +1,5 @@
 import postgres from 'postgres';
+import { PostgresCompletenessDatabase } from '../domain/completeness/db/postgresCompleteness';
 import { PostgresRequirementsDatabase } from '../domain/requirements/db/postgresRequirements';
 import { PostgresAttributesDatabase } from '../domain/attributes/db/postgresAttributes';
 import { PostgresAuthDatabase } from '../domain/auth/db/postgresAuth';
@@ -33,6 +34,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   categories: new PostgresCategoriesDatabase(sql),
   relations: new PostgresRelationsDatabase(sql),
   requirements: new PostgresRequirementsDatabase(sql),
+  completeness: new PostgresCompletenessDatabase(sql),
   audit: new PostgresAuditDatabase(sql),
   history: new PostgresHistoryDatabase(sql),
   core: {
@@ -83,6 +85,7 @@ export const createPostgresDatabase = async (
     categories: new PostgresCategoriesDatabase(sql),
     relations: new PostgresRelationsDatabase(sql),
     requirements: new PostgresRequirementsDatabase(sql),
+    completeness: new PostgresCompletenessDatabase(sql),
     audit: new PostgresAuditDatabase(sql),
     history: new PostgresHistoryDatabase(sql),
     core: {
