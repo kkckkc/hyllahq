@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
 import { CatalogsPage } from './catalogs/CatalogsPage';
 import { ChannelsPage } from './channels/ChannelsPage';
+import { AttributeEditorPage } from './attributes/AttributeEditorPage';
 import { AttributesLayout } from './attributes/AttributesLayout';
 import { AttributesPage } from './attributes/AttributesPage';
 import { CategoriesLayout } from './categories/CategoriesLayout';
@@ -8,7 +9,6 @@ import { CategoryPage } from './categories/CategoryPage';
 import { CategoryTreePage } from './categories/CategoryTreePage';
 import { LocalesPage } from './locales/LocalesPage';
 import { MembersPage } from './members/MembersPage';
-import { RolesPage } from './members/RolesPage';
 import { UsersPage } from './users/UsersPage';
 import { AuditLogPage } from './audit/AuditLogPage';
 import { JobsPage } from './jobs/JobsPage';
@@ -152,6 +152,29 @@ const groupAttributesRoute = createRoute({
   component: () => <AttributesPage groupId={groupAttributesRoute.useParams().groupId} />
 });
 
+const newAttributeRoute = createRoute({
+  beforeLoad: requireCan('schema.edit'),
+  getParentRoute: () => attributesRoute,
+  path: 'new',
+  validateSearch: (search: Record<string, unknown>): { group?: string } =>
+    typeof search['group'] === 'string' ? { group: search['group'] } : {},
+  component: () => <AttributeEditorPage defaultGroupId={newAttributeRoute.useSearch().group} />
+});
+
+const editAttributeRoute = createRoute({
+  beforeLoad: requireCan('schema.edit'),
+  getParentRoute: () => attributesRoute,
+  path: '$attributeId/edit',
+  validateSearch: (search: Record<string, unknown>): { group?: string } =>
+    typeof search['group'] === 'string' ? { group: search['group'] } : {},
+  component: () => (
+    <AttributeEditorPage
+      attributeId={editAttributeRoute.useParams().attributeId}
+      defaultGroupId={editAttributeRoute.useSearch().group}
+    />
+  )
+});
+
 const entityTypesRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/entity-types',
@@ -234,13 +257,6 @@ const membersRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: '/members',
   component: MembersPage
-});
-
-const rolesRoute = createRoute({
-  beforeLoad: requireCan('members.manage'),
-  getParentRoute: () => settingsRoute,
-  path: '/roles',
-  component: RolesPage
 });
 
 const usersRoute = createRoute({
@@ -352,7 +368,12 @@ export const router = createRouter({
       catalogRoute,
       newEntityRoute,
       entityRoute,
-      attributesRoute.addChildren([allAttributesRoute, groupAttributesRoute]),
+      attributesRoute.addChildren([
+        allAttributesRoute,
+        newAttributeRoute,
+        editAttributeRoute,
+        groupAttributesRoute
+      ]),
       entityTypesRoute.addChildren([
         entityTypesIndexRoute,
         newEntityTypeRoute,
@@ -367,7 +388,6 @@ export const router = createRouter({
         settingsIndexRoute,
         localesRoute,
         membersRoute,
-        rolesRoute,
         usersRoute,
         apiTokensRoute,
         auditLogRoute,

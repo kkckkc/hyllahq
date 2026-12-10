@@ -1,0 +1,241 @@
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.head {
+  padding: 1.25rem 1.5rem 1rem;
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+}
+
+.eyebrow {
+  margin-bottom: 0.25rem;
+  color: var(--color-foreground-muted);
+  font-size: 0.65rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.eyebrow a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.eyebrow a:hover {
+  color: var(--color-foreground-strong);
+}
+
+.title {
+  margin: 0;
+  color: var(--color-foreground-strong);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.subtitle {
+  margin: 0.25rem 0 0;
+  color: var(--color-foreground-muted);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+
+.definition {
+  display: flex;
+  flex: 999 1 35rem;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+  padding: 1.25rem 1.5rem;
+}
+
+.identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.heading {
+  color: var(--color-foreground);
+  font-size: 0.75rem;
+}
+
+.hint {
+  color: var(--color-foreground-muted);
+  font-size: 0.71875rem;
+}
+
+.types {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.375rem, 1fr));
+  gap: 0.375rem;
+}
+
+.type {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  padding: 0.5rem 0.625rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-background);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.type[aria-checked="true"] {
+  border-color: var(--color-primary-solid-border);
+  background: color-mix(in oklab, var(--color-primary-bg) 14%, transparent);
+}
+
+.type:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.typeName {
+  color: var(--color-foreground-strong);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.875rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.cardTitle {
+  color: var(--color-foreground-strong);
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.125rem;
+}
+
+.switches {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.switchRow {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.preview {
+  display: flex;
+  flex: 1 1 20rem;
+  flex-direction: column;
+  gap: 0.875rem;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 1.25rem 1.5rem;
+  border-left: var(--border-width) solid var(--color-border-subtle);
+  background: var(--color-surface);
+}
+
+.previewBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.75rem;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-background);
+}
+
+.previewLabel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--color-foreground);
+}
+
+.badge {
+  padding: 0 0.3125rem;
+  border-radius: var(--radius-sm, 0.1875rem);
+  background: var(--color-background-3);
+  color: var(--color-foreground);
+  font-size: 0.65rem;
+}
+
+.sample {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.875rem;
+  padding: 0 0.5625rem;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-control);
+  color: var(--color-foreground-strong);
+}
+
+.sample span:first-child {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.75rem 1.5rem;
+  border-top: var(--border-width) solid var(--color-border-subtle);
+  background: var(--color-surface);
+}
+
+.summary {
+  flex: 1 1 15rem;
+  color: var(--color-foreground-muted);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger-bg);
+}
+
+.review {
+  padding: 0.75rem;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.review p {
+  margin: 0.25rem 0 0;
+}
+
+.muted {
+  color: var(--color-foreground-muted);
+}
+
+.message {
+  padding: 1.25rem 1.5rem;
+}

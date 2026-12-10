@@ -200,6 +200,7 @@ describe('API tokens', () => {
         code,
         label: code,
         fallback_code: null,
+        enabled: true,
         created_at: new Date()
       });
     }

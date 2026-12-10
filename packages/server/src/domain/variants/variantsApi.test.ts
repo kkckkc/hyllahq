@@ -499,6 +499,7 @@ describe('value overrides', () => {
       code: 'en',
       label: 'English',
       fallback_code: null,
+      enabled: true,
       created_at: new Date()
     });
     await db.locales.createChannel({
@@ -540,6 +541,7 @@ describe('channel export', () => {
       code: 'en',
       label: 'English',
       fallback_code: null,
+      enabled: true,
       created_at: new Date()
     });
     await db.locales.createChannel({

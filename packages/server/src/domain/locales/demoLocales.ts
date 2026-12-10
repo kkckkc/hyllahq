@@ -23,7 +23,12 @@ export const seedDemoLocales = async (db: DatabaseAdapter, workspaceId = 'defaul
     if ((await tx.locales.listLocales(workspaceId)).length > 0) return { locales: 0, channels: 0 };
     const now = new Date();
     for (const locale of demoLocales) {
-      await tx.locales.createLocale({ ...locale, workspace_id: workspaceId, created_at: now });
+      await tx.locales.createLocale({
+        ...locale,
+        workspace_id: workspaceId,
+        enabled: true,
+        created_at: now
+      });
     }
     for (const channel of demoChannels) {
       await tx.locales.createChannel({

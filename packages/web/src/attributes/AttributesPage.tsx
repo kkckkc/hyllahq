@@ -10,16 +10,14 @@ import {
   TableRow
 } from '@hyllahq/components/Table';
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useCan } from '../auth/workspaceAccess';
 import { PageHeader } from '../routes/PageHeader';
-import { AttributeDialog } from './AttributeDialog';
 import styles from './AttributesPage.module.css';
 import { typeLabels } from './attributeDraft';
 import { scopeLabel } from './scopeLabel';
 import { attributeGroupsQuery, attributesQuery, errorMessage } from './attributeQueries';
-
-type Dialogs = { attribute: Attribute | null } | null;
 
 const AttributeTable = ({
   attributes,
@@ -86,7 +84,7 @@ const AttributeTable = ({
 export const AttributesPage = ({ groupId }: { groupId?: string }) => {
   const attributes = useQuery(attributesQuery);
   const groups = useQuery(attributeGroupsQuery);
-  const [dialog, setDialog] = useState<Dialogs>(null);
+  const navigate = useNavigate();
   const [filter, setFilter] = useState('');
   const canEdit = useCan('schema.edit');
 
@@ -137,7 +135,15 @@ export const AttributesPage = ({ groupId }: { groupId?: string }) => {
           value={filter}
           onChange={event => setFilter(event.target.value)}
         />
-        {canEdit && <Button onClick={() => setDialog({ attribute: null })}>New attribute</Button>}
+        {canEdit && (
+          <Button
+            onClick={() =>
+              navigate({ to: '/attributes/new', search: groupId ? { group: groupId } : {} })
+            }
+          >
+            New attribute
+          </Button>
+        )}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {groups.data && groupId !== undefined && !group && (
@@ -154,21 +160,17 @@ export const AttributesPage = ({ groupId }: { groupId?: string }) => {
           attributes={shown}
           groupLabels={groupLabels}
           canEdit={canEdit}
-          onOpen={attribute => setDialog({ attribute })}
+          onOpen={attribute =>
+            navigate({
+              to: '/attributes/$attributeId/edit',
+              params: { attributeId: attribute.id },
+              search: groupId ? { group: groupId } : {}
+            })
+          }
         />
       )}
       {query && shown.length === 0 && all.length > 0 && (
         <p className={styles.empty}>No attributes match.</p>
-      )}
-      {dialog && (
-        <AttributeDialog
-          // A fresh form for each attribute
-          key={dialog.attribute?.id ?? 'new'}
-          attribute={dialog.attribute}
-          defaultGroupId={group?.id}
-          groups={groupList}
-          onClose={() => setDialog(null)}
-        />
       )}
     </div>
   );

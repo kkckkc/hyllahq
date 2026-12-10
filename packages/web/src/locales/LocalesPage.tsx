@@ -8,6 +8,9 @@ import {
   AlertDialogTitle
 } from '@hyllahq/components/AlertDialog';
 import { Button } from '@hyllahq/components/Button';
+import { MoreIcon, TrashIcon } from '@hyllahq/components/icons';
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
+import { Switch } from '@hyllahq/components/Switch';
 import {
   Table,
   TableBody,
@@ -41,19 +44,23 @@ export const LocalesPage = () => {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['locales'] })
   });
 
-  const failure = locales.error ?? remove.error;
+  const toggle = useMutation({
+    mutationFn: (change: { code: string; enabled: boolean }) =>
+      api.locales.update({ workspace: WORKSPACE, locale: change.code, enabled: change.enabled }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['locales'] })
+  });
+
+  const failure = locales.error ?? remove.error ?? toggle.error;
   const localeList = locales.data ?? [];
-  const labelOf = (code: string | null) =>
-    code === null ? '' : (localeList.find(locale => locale.code === code)?.label ?? code);
 
   return (
     <div className={styles.page}>
       <PageHeader
         eyebrow="Settings"
-        title="Locales"
-        subtitle={locales.data ? `${locales.data.length} locales` : undefined}
+        title="Languages"
+        subtitle="Each language falls back along a chain when a value is missing. The chain is used everywhere: editor, assets, feeds."
       >
-        {canEdit && <Button onClick={() => setDialog({ locale: null })}>New locale</Button>}
+        {canEdit && <Button onClick={() => setDialog({ locale: null })}>Add language</Button>}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {locales.data?.length === 0 && (
@@ -66,46 +73,79 @@ export const LocalesPage = () => {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Locale</TableHead>
+              <TableHead>Code</TableHead>
+              <TableHead>Name</TableHead>
               <TableHead>Falls back to</TableHead>
+              <TableHead>On</TableHead>
               {canEdit && <TableHead />}
             </TableRow>
           </TableHeader>
           <TableBody>
             {localeList.map(locale => (
-              <TableRow key={locale.code}>
+              <TableRow
+                key={locale.code}
+                className={canEdit ? styles.clickable : undefined}
+                onClick={canEdit ? () => setDialog({ locale }) : undefined}
+              >
                 <TableCell>
-                  {locale.label} <code className={styles.code}>{locale.code}</code>
+                  <code className={styles.code}>{locale.code}</code>
                 </TableCell>
+                <TableCell>{locale.label}</TableCell>
                 <TableCell>
-                  {locale.fallback_code === null ? (
-                    <span className={styles.muted}>None</span>
-                  ) : (
-                    fallbackChainOf(localeList, locale.code).map(labelOf).join(' → ')
-                  )}
+                  <span className={styles.chain}>
+                    {fallbackChainOf(localeList, locale.code).map(code => (
+                      <code key={code} className={styles.chip}>
+                        {code}
+                      </code>
+                    ))}
+                    {locale.fallback_code === null && (
+                      <span className={styles.muted}>base language</span>
+                    )}
+                  </span>
+                </TableCell>
+                <TableCell onClick={event => event.stopPropagation()}>
+                  <Switch
+                    size="sm"
+                    className={styles.toggle}
+                    aria-label={`${locale.label} enabled`}
+                    checked={locale.enabled}
+                    disabled={!canEdit || toggle.isPending}
+                    onCheckedChange={enabled => {
+                      toggle.reset();
+                      toggle.mutate({ code: locale.code, enabled });
+                    }}
+                  />
                 </TableCell>
                 {canEdit && (
-                  <TableCell>
+                  <TableCell onClick={event => event.stopPropagation()}>
                     <span className={styles.actions}>
-                      <Button
-                        variant="ghost"
-                        tone="neutral"
-                        size="sm"
-                        onClick={() => setDialog({ locale })}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        tone="danger"
-                        size="sm"
-                        onClick={() => {
-                          remove.reset();
-                          setDeleting(locale);
-                        }}
-                      >
-                        Delete
-                      </Button>
+                      <Menu>
+                        <MenuTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              tone="neutral"
+                              size="sm"
+                              aria-label={`Actions for ${locale.label}`}
+                            />
+                          }
+                        >
+                          <MoreIcon />
+                        </MenuTrigger>
+                        <MenuContent align="end">
+                          <MenuItem onClick={() => setDialog({ locale })}>Edit</MenuItem>
+                          <MenuItem
+                            tone="danger"
+                            icon={<TrashIcon />}
+                            onClick={() => {
+                              remove.reset();
+                              setDeleting(locale);
+                            }}
+                          >
+                            Delete
+                          </MenuItem>
+                        </MenuContent>
+                      </Menu>
                     </span>
                   </TableCell>
                 )}

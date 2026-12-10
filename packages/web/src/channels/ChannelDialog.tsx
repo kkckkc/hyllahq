@@ -144,22 +144,24 @@ export const ChannelDialog = ({
               <FieldsetLegend>Locales</FieldsetLegend>
               <div className={styles.checks}>
                 {locales.length === 0 && <span className={styles.muted}>Add locales first</span>}
-                {locales.map(locale => (
-                  <label key={locale.code} className={styles.inline}>
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(locale.code)}
-                      onChange={event =>
-                        setSelected(
-                          event.target.checked
-                            ? [...selected, locale.code]
-                            : selected.filter(code => code !== locale.code)
-                        )
-                      }
-                    />
-                    {locale.label}
-                  </label>
-                ))}
+                {locales
+                  .filter(locale => locale.enabled || selected.includes(locale.code))
+                  .map(locale => (
+                    <label key={locale.code} className={styles.inline}>
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(locale.code)}
+                        onChange={event =>
+                          setSelected(
+                            event.target.checked
+                              ? [...selected, locale.code]
+                              : selected.filter(code => code !== locale.code)
+                          )
+                        }
+                      />
+                      {locale.label}
+                    </label>
+                  ))}
               </div>
             </Fieldset>
             <Fieldset>

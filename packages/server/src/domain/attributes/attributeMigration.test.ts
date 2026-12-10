@@ -209,6 +209,7 @@ describe('attribute migration API', () => {
       code: 'sv',
       label: 'Swedish',
       fallback_code: null,
+      enabled: true,
       created_at: new Date()
     });
     const { id, entity, set, read } = await setup({

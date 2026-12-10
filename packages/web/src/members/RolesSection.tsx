@@ -9,6 +9,8 @@ import {
   AlertDialogTitle
 } from '@hyllahq/components/AlertDialog';
 import { Button } from '@hyllahq/components/Button';
+import { MoreIcon, TrashIcon } from '@hyllahq/components/icons';
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
 import {
   Table,
   TableBody,
@@ -22,7 +24,6 @@ import { useState } from 'react';
 import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
-import { PageHeader } from '../routes/PageHeader';
 import styles from './MembersPage.module.css';
 import { RoleDialog } from './RoleDialog';
 import { rolesQuery } from './roleQueries';
@@ -30,7 +31,7 @@ import { rolesQuery } from './roleQueries';
 type Dialogs = { role: Role | null } | null;
 
 /** The standard roles and the custom roles of the workspace, which workspace admins manage. */
-export const RolesPage = () => {
+export const RolesSection = () => {
   const queryClient = useQueryClient();
   const canManage = useCan('members.manage');
   const roles = useQuery({ ...rolesQuery, enabled: canManage });
@@ -42,26 +43,22 @@ export const RolesPage = () => {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['roles'] })
   });
 
-  if (!canManage) {
-    return (
-      <div className={styles.page}>
-        <PageHeader eyebrow="Settings" title="Roles" />
-        <p className={styles.muted}>Only workspace administrators can manage roles.</p>
-      </div>
-    );
-  }
-
   const failure = roles.error ?? remove.error;
 
   return (
-    <div className={styles.page}>
-      <PageHeader
-        eyebrow="Settings"
-        title="Roles"
-        subtitle={roles.data ? `${roles.data.length} roles` : undefined}
-      >
-        <Button onClick={() => setDialog({ role: null })}>New role</Button>
-      </PageHeader>
+    <section className={styles.section}>
+      <div className={styles.sectionHeader}>
+        <div>
+          <h2 className={styles.sectionTitle}>Roles</h2>
+          <p className={styles.sectionHint}>
+            {roles.data ? `${roles.data.length} roles. ` : ''}What each role can do. Give them to
+            members above.
+          </p>
+        </div>
+        <Button variant="outline" tone="neutral" onClick={() => setDialog({ role: null })}>
+          New role
+        </Button>
+      </div>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {roles.data && (
         <Table>
@@ -77,9 +74,11 @@ export const RolesPage = () => {
             {roles.data.map(role => (
               <TableRow key={role.id}>
                 <TableCell>
-                  {role.label}{' '}
-                  <span className={styles.muted}>
-                    {role.is_system ? 'Standard' : (role.description ?? '')}
+                  <span className={styles.name}>
+                    <span className={styles.nameText}>{role.label}</span>
+                    <span className={styles.sub}>
+                      {role.is_system ? 'Standard' : (role.description ?? '')}
+                    </span>
                   </span>
                 </TableCell>
                 <TableCell>
@@ -91,25 +90,33 @@ export const RolesPage = () => {
                 <TableCell>
                   {!role.is_system && (
                     <span className={styles.actions}>
-                      <Button
-                        variant="ghost"
-                        tone="neutral"
-                        size="sm"
-                        onClick={() => setDialog({ role })}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        tone="danger"
-                        size="sm"
-                        onClick={() => {
-                          remove.reset();
-                          setDeleting(role);
-                        }}
-                      >
-                        Delete
-                      </Button>
+                      <Menu>
+                        <MenuTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              tone="neutral"
+                              size="sm"
+                              aria-label={`Actions for ${role.label}`}
+                            />
+                          }
+                        >
+                          <MoreIcon />
+                        </MenuTrigger>
+                        <MenuContent align="end">
+                          <MenuItem onClick={() => setDialog({ role })}>Edit</MenuItem>
+                          <MenuItem
+                            tone="danger"
+                            icon={<TrashIcon />}
+                            onClick={() => {
+                              remove.reset();
+                              setDeleting(role);
+                            }}
+                          >
+                            Delete
+                          </MenuItem>
+                        </MenuContent>
+                      </Menu>
                     </span>
                   )}
                 </TableCell>
@@ -144,6 +151,6 @@ export const RolesPage = () => {
           </AlertDialogActions>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </section>
   );
 };

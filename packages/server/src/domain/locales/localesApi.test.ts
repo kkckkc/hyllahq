@@ -81,7 +81,15 @@ describe('locales', () => {
     expect(((await listed.json()) as { code: string }[]).map(l => l.code)).toEqual(['en', 'sv-SE']);
 
     const updated = await call('PATCH', `${base}/sv-SE`, { label: 'Swedish', fallback_code: null });
-    expect(await updated.json()).toMatchObject({ label: 'Swedish', fallback_code: null });
+    expect(await updated.json()).toMatchObject({
+      label: 'Swedish',
+      fallback_code: null,
+      enabled: true
+    });
+    const off = await call('PATCH', `${base}/sv-SE`, { enabled: false });
+    expect(await off.json()).toMatchObject({ label: 'Swedish', enabled: false });
+    const on = await call('PATCH', `${base}/sv-SE`, { enabled: true });
+    expect(await on.json()).toMatchObject({ enabled: true });
 
     expect((await call('DELETE', `${base}/sv-SE`)).status).toBe(200);
     expect((await call('DELETE', `${base}/sv-SE`)).status).toBe(404);

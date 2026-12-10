@@ -8,6 +8,8 @@ import {
   AlertDialogTitle
 } from '@hyllahq/components/AlertDialog';
 import { Button } from '@hyllahq/components/Button';
+import { MoreIcon, TrashIcon } from '@hyllahq/components/icons';
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
 import {
   Table,
   TableBody,
@@ -23,10 +25,23 @@ import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
 import { MemberDialog } from './MemberDialog';
-import { roleWithLimit } from './limitText';
+import { limitText } from './limitText';
 import { rolesQuery } from './roleQueries';
+import { RolesSection } from './RolesSection';
 import { membersQuery } from './memberQueries';
 import styles from './MembersPage.module.css';
+
+const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(part => part !== '')
+    .slice(0, 2)
+    .map(part => part[0]?.toUpperCase())
+    .join('');
+
+/** A stable colour per person */
+const hueOf = (id: string) =>
+  [...id].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 360, 7);
 
 type Dialogs = { member: WorkspaceMember | null } | null;
 
@@ -37,6 +52,7 @@ export const MembersPage = () => {
   const roleLabels = new Map(
     (useQuery({ ...rolesQuery, enabled: canManage }).data ?? []).map(role => [role.id, role.label])
   );
+  const roleName = (id: string) => roleLabels.get(id) ?? id;
   const groupCodes = new Map(
     (useQuery({ ...attributeGroupsQuery, enabled: canManage }).data ?? []).map(group => [
       group.id,
@@ -58,7 +74,7 @@ export const MembersPage = () => {
   if (!canManage) {
     return (
       <div className={styles.page}>
-        <PageHeader eyebrow="Settings" title="Members" />
+        <PageHeader eyebrow="Settings" title="Members & roles" />
         <p className={styles.muted}>Only workspace administrators can manage who has access.</p>
       </div>
     );
@@ -70,10 +86,10 @@ export const MembersPage = () => {
     <div className={styles.page}>
       <PageHeader
         eyebrow="Settings"
-        title="Members"
-        subtitle={members.data ? `${members.data.length} users have access` : undefined}
+        title="Members & roles"
+        subtitle="Roles combine what someone can do with where: attribute groups, languages and categories."
       >
-        <Button onClick={() => setDialog({ member: null })}>Add user</Button>
+        <Button onClick={() => setDialog({ member: null })}>Add member</Button>
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {members.data?.length === 0 && (
@@ -85,52 +101,84 @@ export const MembersPage = () => {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>User</TableHead>
+              <TableHead>Member</TableHead>
               <TableHead>Roles</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead>Scope</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
           <TableBody>
             {members.data.map(member => (
-              <TableRow key={member.user_id}>
+              <TableRow
+                key={member.user_id}
+                className={styles.clickable}
+                onClick={() => setDialog({ member })}
+              >
                 <TableCell>
-                  {member.display_name} <span className={styles.muted}>{member.username}</span>
+                  <span className={styles.person}>
+                    <span
+                      className={styles.avatar}
+                      style={{ background: `oklch(0.48 0.1 ${hueOf(member.user_id)})` }}
+                      aria-hidden="true"
+                    >
+                      {initialsOf(member.display_name)}
+                    </span>
+                    <span className={styles.name}>
+                      <span className={styles.nameText}>{member.display_name}</span>
+                      <span className={styles.sub}>
+                        {member.email ?? member.username}
+                        {!member.is_active && ' · Deactivated'}
+                      </span>
+                    </span>
+                  </span>
                 </TableCell>
                 <TableCell>
                   {[
-                    ...member.roles.map(role => roleLabels.get(role) ?? role),
-                    ...member.scoped_roles.map(grant =>
-                      roleWithLimit(
-                        roleLabels.get(grant.role) ?? grant.role,
-                        grant,
-                        id => groupCodes.get(id) ?? id
-                      )
-                    )
+                    ...new Set([
+                      ...member.roles.map(roleName),
+                      ...member.scoped_roles.map(grant => roleName(grant.role))
+                    ])
                   ].join(', ')}
                 </TableCell>
-                <TableCell>{member.is_active ? 'Active' : 'Deactivated'}</TableCell>
                 <TableCell>
+                  {member.scoped_roles.length === 0
+                    ? 'Everything'
+                    : member.scoped_roles
+                        .map(
+                          grant =>
+                            `${roleName(grant.role)} · ${limitText(grant, id => groupCodes.get(id) ?? id)}`
+                        )
+                        .join(', ')}
+                </TableCell>
+                <TableCell onClick={event => event.stopPropagation()}>
                   <span className={styles.actions}>
-                    <Button
-                      variant="ghost"
-                      tone="neutral"
-                      size="sm"
-                      onClick={() => setDialog({ member })}
-                    >
-                      Edit roles
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      tone="danger"
-                      size="sm"
-                      onClick={() => {
-                        remove.reset();
-                        setRemoving(member);
-                      }}
-                    >
-                      Remove
-                    </Button>
+                    <Menu>
+                      <MenuTrigger
+                        render={
+                          <Button
+                            variant="ghost"
+                            tone="neutral"
+                            size="sm"
+                            aria-label={`Actions for ${member.display_name}`}
+                          />
+                        }
+                      >
+                        <MoreIcon />
+                      </MenuTrigger>
+                      <MenuContent align="end">
+                        <MenuItem onClick={() => setDialog({ member })}>Edit roles</MenuItem>
+                        <MenuItem
+                          tone="danger"
+                          icon={<TrashIcon />}
+                          onClick={() => {
+                            remove.reset();
+                            setRemoving(member);
+                          }}
+                        >
+                          Remove
+                        </MenuItem>
+                      </MenuContent>
+                    </Menu>
                   </span>
                 </TableCell>
               </TableRow>
@@ -138,6 +186,7 @@ export const MembersPage = () => {
           </TableBody>
         </Table>
       )}
+      <RolesSection />
       {dialog && (
         <MemberDialog
           key={dialog.member?.user_id ?? 'new'}
