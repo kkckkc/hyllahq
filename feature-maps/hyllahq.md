@@ -85,6 +85,22 @@
       Administrators can require attributes per channel on an entity type or family; a family can tighten but not
       loosen the requirements of its type.
 
+    - @id:hh.model.validation-rules
+      Administrators can restrict attribute values: text length, regular expressions and built-in formats (GTIN,
+      URL, email, country code), numeric, measurement (after unit conversion), price and date ranges, the number
+      of options in a multi-select, visible length of rich text, and per-column rules in tables. The same rules
+      apply in the UI, the API and any bulk write.
+
+    - @id:hh.model.unique-values
+      Text and number attributes can be marked unique, so no other record may hold the same value.
+
+    - @id:hh.model.rule-severity
+      A rule can only warn: the value is saved and the record is flagged instead of the value being refused.
+
+    - @id:hh.model.required-by-channel-check
+      A record lists which values its channels still require, per locale where the attribute is localized, and
+      stored values that break a rule.
+
     - @id:hh.model.variant-definitions
       Administrators can define variant levels (model, colour, size, ...) for a family, the axes that distinguish
       siblings, the attributes owned by each level, and migrate an existing tree to changed levels.

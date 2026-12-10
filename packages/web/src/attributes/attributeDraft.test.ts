@@ -21,6 +21,73 @@ const base = {
 };
 
 describe('attribute draft', () => {
+  it('round-trips a text pattern and a measurement range', () => {
+    const text = draftFrom({
+      ...base,
+      type: 'text',
+      config: { min_length: 2, pattern: '^[A-Z]+$', pattern_message: 'Capitals only' }
+    });
+    expect(text.pattern).toBe('^[A-Z]+$');
+    expect(configFrom(text)).toEqual({
+      min_length: 2,
+      pattern: '^[A-Z]+$',
+      pattern_message: 'Capitals only'
+    });
+    expect(configFrom({ ...text, pattern: '' })).toEqual({ min_length: 2 });
+
+    const measurement = draftFrom({
+      ...base,
+      type: 'measurement',
+      config: { family: 'length', default_unit: 'cm', min: 10, max: 200 }
+    });
+    expect(configFrom(measurement)).toEqual({
+      family: 'length',
+      default_unit: 'cm',
+      min: 10,
+      max: 200
+    });
+  });
+
+  it('round-trips the rules of every type that has them', () => {
+    const configs = [
+      ['text', { format: 'gtin', unique: true, severity: 'warning' }],
+      ['rich_text', { min_length: 10, max_length: 200 }],
+      ['number', { decimals: 0, min: 1, unique: true }],
+      ['measurement', { family: 'length', default_unit: 'cm', decimals: 2, severity: 'warning' }],
+      [
+        'multi_select',
+        {
+          options: [{ code: 'a', label: 'A', retired: false }],
+          min_items: 1,
+          max_items: 2
+        }
+      ],
+      ['date', { min: '2026-01-01', max: '2026-12-31', not_in_past: true }],
+      ['price', { currencies: ['EUR'], min: 1, max: 99 }],
+      [
+        'table',
+        {
+          columns: [
+            {
+              code: 'size',
+              label: 'Size',
+              kind: 'text',
+              required: false,
+              max_length: 3,
+              pattern: '^[SML]$'
+            },
+            { code: 'qty', label: 'Qty', kind: 'integer', required: true, min: 1, max: 9 }
+          ],
+          severity: 'warning'
+        }
+      ]
+    ] as const;
+    for (const [type, config] of configs) {
+      const attribute = { ...base, type, config } as unknown as Attribute;
+      expect(configFrom(draftFrom(attribute))).toEqual(config);
+    }
+  });
+
   it('suggests codes from labels', () => {
     expect(codeFromLabel('Net weight')).toBe('net_weight');
     expect(codeFromLabel('  Färg (primär) ')).toBe('farg_primar');

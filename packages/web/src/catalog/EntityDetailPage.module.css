@@ -429,3 +429,10 @@
   text-align: right;
   white-space: nowrap;
 }
+
+.missing {
+  margin: 0;
+  padding-left: 1.25rem;
+  color: var(--color-foreground-muted);
+  font-size: 0.8125rem;
+}

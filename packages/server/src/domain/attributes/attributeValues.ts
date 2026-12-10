@@ -1,5 +1,15 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { normalizeMeasurement } from '@hyllahq/api-types/measurementUnits';
+import {
+  validateDate,
+  validateItemCount,
+  validateLength,
+  validateMeasurement,
+  validateRange,
+  validateTextFormat,
+  validateTextPattern,
+  visibleLength
+} from '@hyllahq/api-types/validation';
 
 /** The part of an attribute that decides what a valid value looks like. */
 export type AttributeDefinition = Attribute extends infer A
@@ -15,11 +25,18 @@ export type ParsedValue = {
   number: number | null;
 };
 
+/** Reports a broken rule: throws, or collects the message when rules only warn. */
+type Rule = (message: string | null) => void;
+
 export class AttributeValueError extends Error {}
 
 type ParseOptions = {
   /** The value being replaced, so that a retired option that is already set stays valid. */
   previous?: unknown;
+  /** When given, broken rules are collected here instead of refusing the value. */
+  warnings?: string[];
+  /** Today as YYYY-MM-DD, for date rules */
+  today?: string;
 };
 
 const fail = (message: string): never => {
@@ -70,17 +87,23 @@ const currencyDigits = (currency: string) => {
 
 type TableColumn = Extract<AttributeDefinition, { type: 'table' }>['config']['columns'][number];
 
-const tableCell = (column: TableColumn, raw: unknown, previous: readonly string[]) => {
+const tableCell = (column: TableColumn, raw: unknown, previous: readonly string[], rule: Rule) => {
   switch (column.kind) {
-    case 'text':
-      return text(raw, 2000);
+    case 'text': {
+      const value = text(raw, 2000);
+      rule(validateLength(value.length, undefined, column.max_length));
+      rule(validateTextPattern(value, column.pattern));
+      return value;
+    }
     case 'integer':
       if (typeof raw !== 'number' || !Number.isInteger(raw)) return fail('Expected a whole number');
+      rule(validateRange(raw, column.min, column.max));
       return raw;
     case 'decimal':
       if (typeof raw !== 'string' || !DECIMAL_PATTERN.test(raw)) {
         return fail('Expected a decimal string such as "19.90"');
       }
+      rule(validateRange(Number(raw), column.min, column.max));
       return raw;
     case 'boolean':
       if (typeof raw !== 'boolean') return fail('Expected true or false');
@@ -115,14 +138,29 @@ const previousList = (previous: unknown): string[] =>
 export const parseAttributeValue = (
   attribute: AttributeDefinition,
   raw: unknown,
-  { previous }: ParseOptions = {}
+  { previous, warnings, today }: ParseOptions = {}
 ): ParsedValue => {
+  const rule: Rule = message => {
+    if (message === null) return;
+    if (warnings) warnings.push(message);
+    else fail(message);
+  };
   switch (attribute.type) {
-    case 'text':
-      return { value: text(raw, attribute.config.max_length), number: null };
+    case 'text': {
+      const value = text(raw);
+      const { min_length, max_length, pattern, pattern_message, format } = attribute.config;
+      rule(validateLength(value.length, min_length, max_length));
+      rule(validateTextPattern(value, pattern, pattern_message));
+      rule(validateTextFormat(value, format));
+      return { value, number: null };
+    }
 
-    case 'rich_text':
-      return { value: text(raw), number: null };
+    case 'rich_text': {
+      const value = text(raw);
+      const { min_length, max_length } = attribute.config;
+      rule(validateLength(visibleLength(value), min_length, max_length));
+      return { value, number: null };
+    }
 
     case 'number': {
       const { decimals, min, max } = attribute.config;
@@ -130,8 +168,8 @@ export const parseAttributeValue = (
       if (decimalPlaces(raw) > decimals) {
         fail(decimals === 0 ? 'Expected a whole number' : `At most ${decimals} decimal places`);
       }
-      if (min !== undefined && raw < min) fail(`Must be at least ${min}`);
-      if (max !== undefined && raw > max) fail(`Must be at most ${max}`);
+      if (min !== undefined && raw < min) rule(`Must be at least ${min}`);
+      if (max !== undefined && raw > max) rule(`Must be at most ${max}`);
       return { value: raw, number: raw };
     }
 
@@ -148,6 +186,7 @@ export const parseAttributeValue = (
       } catch {
         return fail(`'${unit}' is not a ${family} unit`);
       }
+      rule(validateMeasurement(attribute.config, raw['amount'], unit));
       return { value: { amount: raw['amount'], unit }, number };
     }
 
@@ -164,6 +203,7 @@ export const parseAttributeValue = (
       const codes = raw as string[];
       if (new Set(codes).size !== codes.length) fail('Options must not repeat');
       optionCodes(attribute.config.options, codes, previousList(previous));
+      rule(validateItemCount(codes.length, attribute.config.min_items, attribute.config.max_items));
       return { value: codes, number: null };
     }
 
@@ -177,6 +217,7 @@ export const parseAttributeValue = (
       if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== raw) {
         fail('Not a valid date');
       }
+      rule(validateDate(raw, attribute.config, today ?? new Date().toISOString().slice(0, 10)));
       return { value: raw, number: null };
     }
 
@@ -199,6 +240,7 @@ export const parseAttributeValue = (
         if ((amount.split('.')[1]?.length ?? 0) > currencyDigits(currency)) {
           fail(`Too many decimals for ${currency}`);
         }
+        rule(validateRange(Number(amount), attribute.config.min, attribute.config.max));
         return { amount, currency };
       });
       return { value: prices, number: null };
@@ -217,7 +259,12 @@ export const parseAttributeValue = (
           if (cell === null || cell === undefined) continue;
           const earlier = previousRows.flatMap(previousRow => previousList(previousRow[code]));
           try {
-            parsed[code] = tableCell(column, cell, earlier);
+            // Errors get their row and column prefix below; warnings are prefixed here
+            parsed[code] = tableCell(column, cell, earlier, message => {
+              if (message === null) return;
+              if (warnings) warnings.push(`Row ${index + 1}, ${column.label}: ${message}`);
+              else fail(message);
+            });
           } catch (error) {
             if (error instanceof AttributeValueError) {
               return fail(`Row ${index + 1}, ${column.label}: ${error.message}`);

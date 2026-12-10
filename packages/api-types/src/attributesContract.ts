@@ -2,6 +2,7 @@ import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { z } from 'zod';
 import { isUnitInFamily, measurementFamilyNames } from './measurementUnits';
+import { isValidPattern, textFormats } from './validation';
 
 /** Codes are permanent, so keep them simple and portable. */
 const codeSchema = z
@@ -35,14 +36,63 @@ const optionsSchema = z
   })
   .describe('Option codes cannot be removed once added, only retired');
 
-const textConfigSchema = z.object({ max_length: z.number().int().min(1).optional() });
+/** Whether breaking a rule refuses the value (the default) or only flags the record. */
+const severitySchema = z
+  .enum(['error', 'warning'])
+  .optional()
+  .describe('A warning lets the value be saved and flags the record instead of refusing it');
+
+const lengthRange = (config: {
+  min_length?: number | undefined;
+  max_length?: number | undefined;
+}) =>
+  config.min_length === undefined ||
+  config.max_length === undefined ||
+  config.min_length <= config.max_length;
+
+const textConfigSchema = z
+  .object({
+    min_length: z.number().int().min(1).optional(),
+    max_length: z.number().int().min(1).optional(),
+    pattern: z
+      .string()
+      .max(500)
+      .refine(isValidPattern, 'Not a valid regular expression')
+      .optional(),
+    pattern_message: z.string().max(200).optional(),
+    format: z.enum(textFormats).optional(),
+    unique: z.boolean().optional().describe('No other record may hold the same value'),
+    severity: severitySchema
+  })
+  .refine(lengthRange, {
+    path: ['min_length'],
+    message: 'min_length must not be greater than max_length'
+  });
+
+const richTextConfigSchema = z
+  .object({
+    min_length: z.number().int().min(1).optional(),
+    max_length: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe('Counts the characters a reader sees, not markup'),
+    severity: severitySchema
+  })
+  .refine(lengthRange, {
+    path: ['min_length'],
+    message: 'min_length must not be greater than max_length'
+  });
 const emptyConfigSchema = z.object({});
 
 const numberConfigSchema = z
   .object({
     decimals: z.number().int().min(0).max(10).default(0),
     min: z.number().optional(),
-    max: z.number().optional()
+    max: z.number().optional(),
+    unique: z.boolean().optional().describe('No other record may hold the same value'),
+    severity: severitySchema
   })
   .refine(
     config => config.min === undefined || config.max === undefined || config.min <= config.max,
@@ -55,22 +105,73 @@ const numberConfigSchema = z
 const measurementConfigSchema = z
   .object({
     family: z.enum(measurementFamilyNames),
-    default_unit: z.string()
+    default_unit: z.string(),
+    min: z.number().optional(),
+    max: z.number().optional(),
+    decimals: z.number().int().min(0).max(10).optional(),
+    severity: severitySchema
   })
   .refine(config => isUnitInFamily(config.family, config.default_unit), {
     path: ['default_unit'],
     message: 'The default unit must belong to the unit family'
-  });
+  })
+  .refine(
+    config => config.min === undefined || config.max === undefined || config.min <= config.max,
+    { path: ['min'], message: 'min must not be greater than max' }
+  );
 
 const selectConfigSchema = z.object({ options: optionsSchema });
 
-const priceConfigSchema = z.object({
-  currencies: z
-    .array(z.string().regex(/^[A-Z]{3}$/, 'Use three-letter upper case currency codes'))
-    .refine(list => new Set(list).size === list.length, 'Currencies must be unique')
-    .optional()
-    .describe('When set, only these currencies are accepted')
-});
+const multiSelectConfigSchema = z
+  .object({
+    options: optionsSchema,
+    min_items: z.number().int().min(1).optional(),
+    max_items: z.number().int().min(1).optional(),
+    severity: severitySchema
+  })
+  .refine(
+    config =>
+      config.min_items === undefined ||
+      config.max_items === undefined ||
+      config.min_items <= config.max_items,
+    { path: ['min_items'], message: 'min_items must not be greater than max_items' }
+  );
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+
+const dateConfigSchema = z
+  .object({
+    min: isoDate.optional(),
+    max: isoDate.optional(),
+    not_in_past: z.boolean().optional(),
+    severity: severitySchema
+  })
+  .refine(
+    config => config.min === undefined || config.max === undefined || config.min <= config.max,
+    {
+      path: ['min'],
+      message: 'min must not be later than max'
+    }
+  );
+
+const priceConfigSchema = z
+  .object({
+    currencies: z
+      .array(z.string().regex(/^[A-Z]{3}$/, 'Use three-letter upper case currency codes'))
+      .refine(list => new Set(list).size === list.length, 'Currencies must be unique')
+      .optional()
+      .describe('When set, only these currencies are accepted'),
+    min: z.number().min(0).optional().describe('The lowest accepted amount, in every currency'),
+    max: z.number().min(0).optional().describe('The highest accepted amount, in every currency'),
+    severity: severitySchema
+  })
+  .refine(
+    config => config.min === undefined || config.max === undefined || config.min <= config.max,
+    {
+      path: ['min'],
+      message: 'min must not be greater than max'
+    }
+  );
 
 export const tableColumnKinds = [
   'text',
@@ -88,6 +189,15 @@ const tableColumnSchema = z
     kind: z.enum(tableColumnKinds),
     required: z.boolean().default(false),
     unit: z.string().max(32).optional().describe('Shown next to decimal and integer columns'),
+    min: z.number().optional().describe('Integer and decimal columns only'),
+    max: z.number().optional().describe('Integer and decimal columns only'),
+    max_length: z.number().int().min(1).optional().describe('Text columns only'),
+    pattern: z
+      .string()
+      .max(500)
+      .refine(isValidPattern, 'Not a valid regular expression')
+      .optional()
+      .describe('Text columns only'),
     options: optionsSchema.optional().describe('Required for select columns')
   })
   .superRefine((column, ctx) => {
@@ -96,6 +206,27 @@ const tableColumnSchema = z
         code: 'custom',
         path: ['options'],
         message: 'Select columns need at least one option'
+      });
+    }
+    const numeric = column.kind === 'integer' || column.kind === 'decimal';
+    if (!numeric && (column.min !== undefined || column.max !== undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['min'],
+        message: 'Only integer and decimal columns have a range'
+      });
+    }
+    if (column.min !== undefined && column.max !== undefined && column.min > column.max) {
+      ctx.addIssue({ code: 'custom', path: ['min'], message: 'min must not be greater than max' });
+    }
+    if (
+      column.kind !== 'text' &&
+      (column.pattern !== undefined || column.max_length !== undefined)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['pattern'],
+        message: 'Only text columns have a pattern or a length'
       });
     }
     if (column.kind !== 'select' && column.options !== undefined) {
@@ -124,7 +255,8 @@ const tableConfigSchema = z.object({
         seen.add(column.code);
       }
     })
-    .describe('Column codes cannot change kind once the attribute is in use')
+    .describe('Column codes cannot change kind once the attribute is in use'),
+  severity: severitySchema
 });
 
 const entityReferenceConfigSchema = z.object({
@@ -158,13 +290,13 @@ export type AttributeType = z.infer<typeof attributeTypeSchema>;
 /** The settings of each type; the type itself can never change. */
 export const attributeConfigSchemas = {
   text: textConfigSchema,
-  rich_text: emptyConfigSchema,
+  rich_text: richTextConfigSchema,
   number: numberConfigSchema,
   measurement: measurementConfigSchema,
   select: selectConfigSchema,
-  multi_select: selectConfigSchema,
+  multi_select: multiSelectConfigSchema,
   boolean: emptyConfigSchema,
-  date: emptyConfigSchema,
+  date: dateConfigSchema,
   price: priceConfigSchema,
   asset_reference: emptyConfigSchema,
   table: tableConfigSchema,
@@ -174,13 +306,13 @@ export const attributeConfigSchemas = {
 const variants = <T extends z.ZodRawShape>(base: T) =>
   z.discriminatedUnion('type', [
     z.object({ ...base, type: z.literal('text'), config: textConfigSchema }),
-    z.object({ ...base, type: z.literal('rich_text'), config: emptyConfigSchema }),
+    z.object({ ...base, type: z.literal('rich_text'), config: richTextConfigSchema }),
     z.object({ ...base, type: z.literal('number'), config: numberConfigSchema }),
     z.object({ ...base, type: z.literal('measurement'), config: measurementConfigSchema }),
     z.object({ ...base, type: z.literal('select'), config: selectConfigSchema }),
-    z.object({ ...base, type: z.literal('multi_select'), config: selectConfigSchema }),
+    z.object({ ...base, type: z.literal('multi_select'), config: multiSelectConfigSchema }),
     z.object({ ...base, type: z.literal('boolean'), config: emptyConfigSchema }),
-    z.object({ ...base, type: z.literal('date'), config: emptyConfigSchema }),
+    z.object({ ...base, type: z.literal('date'), config: dateConfigSchema }),
     z.object({ ...base, type: z.literal('price'), config: priceConfigSchema }),
     z.object({ ...base, type: z.literal('asset_reference'), config: emptyConfigSchema }),
     z.object({ ...base, type: z.literal('table'), config: tableConfigSchema }),

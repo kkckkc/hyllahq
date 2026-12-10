@@ -95,6 +95,30 @@ export const entityChain = async (db: DatabaseAdapter, workspaceId: string, enti
   return chain;
 };
 
+/**
+ * A message when another record already holds the value of a unique attribute. A variant may
+ * repeat what its ancestors hold, since it only overrides what it inherits.
+ */
+export const uniqueConflict = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  attribute: { id: string; type: string; config: unknown },
+  address: { entityId: string; locale?: string; channel?: string },
+  value: unknown
+) => {
+  const unique = (attribute.config as { unique?: boolean }).unique === true;
+  if (!unique || (attribute.type !== 'text' && attribute.type !== 'number')) return null;
+  const holders = await db.values.listEntityIdsWithValue(
+    workspaceId,
+    attribute.id,
+    address.locale ?? '',
+    address.channel ?? '',
+    value
+  );
+  const own = new Set(await entityChain(db, workspaceId, address.entityId));
+  return holders.some(id => !own.has(id)) ? 'Another record already has this value' : null;
+};
+
 /** The entity and everything below it. */
 export const subtree = async (db: DatabaseAdapter, workspaceId: string, entityId: string) => {
   const ids = [entityId];
@@ -426,7 +450,22 @@ export const setValue = async (
   await checkScope(db, context.workspaceId, attribute, address);
 
   const definition = { type: attribute.type, config: attribute.config } as AttributeDefinition;
-  const parsed = parseAttributeValue(definition, raw, { previous: existing?.value });
+  // A warning only flags the record (see validation.check) instead of refusing the value
+  const warnOnly = (attribute.config as { severity?: string }).severity === 'warning';
+  const parsed = parseAttributeValue(definition, raw, {
+    previous: existing?.value,
+    ...(warnOnly ? { warnings: [] } : {})
+  });
+  if (state === 'active' && !warnOnly) {
+    const conflict = await uniqueConflict(
+      db,
+      context.workspaceId,
+      attribute,
+      address,
+      parsed.value
+    );
+    if (conflict !== null) throw new ValueError(conflict);
+  }
   await checkReferences(db, context.workspaceId, definition, parsed.value, existing?.value);
   const mark = await sourceMark(db, context.workspaceId, address, sourceLocale);
 
