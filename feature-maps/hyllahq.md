@@ -40,6 +40,14 @@
       out of reach shows only as restricted. Such users add new records only to their own catalogs. A role that also
       allows editing the schema, managing members or reading the audit log cannot be limited.
 
+    - @id:hh.access.api-tokens
+      Users can create API tokens for systems that sign in without a person. A token belongs to one workspace and
+      carries a chosen subset of what its owner may do (optionally limited to catalogs), never more, and it shrinks
+      if the owner loses access. Tokens can expire and be revoked, only a hash of the secret is stored and the secret
+      is shown once, and their last use is shown. Tokens cannot use account operations (password, user and token
+      management); creating and revoking tokens is recorded as security events and changes made with a token are
+      marked in the audit log.
+
   - @id:hh.model
     Administrators define what can be recorded about products and how records are structured.
     - @id:hh.model.attributes

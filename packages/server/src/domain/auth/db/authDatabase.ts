@@ -46,7 +46,10 @@ export type SecurityEventType =
   | 'user_created'
   | 'user_updated'
   | 'user_deactivated'
-  | 'password_changed';
+  | 'password_changed'
+  | 'api_token_created'
+  | 'api_token_revoked'
+  | 'api_token_rejected';
 
 export type SecurityEventDb = {
   id: string;

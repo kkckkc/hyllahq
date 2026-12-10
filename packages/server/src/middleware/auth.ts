@@ -1,16 +1,38 @@
-import type { Access } from '@hyllahq/api-types/permissions';
+import type { Access, Grant } from '@hyllahq/api-types/permissions';
 import { defineHandler, getCookie, type H3Event, HTTPError } from 'h3';
 import type { TokenService } from '../auth/tokenService';
-import type { AuthDatabase, UserDbResult } from '../domain/auth/db/authDatabase';
+import type { DatabaseAdapter } from '../db/database';
+import { hashApiToken, isApiToken } from '../domain/apiTokens/apiTokens';
+import type { UserDbResult } from '../domain/auth/db/authDatabase';
+import { recordSecurityEvent } from '../domain/auth/securityEvents';
+import { capabilitiesOf } from '../domain/workspace/access';
+import type { createClientIpResolver } from '../utils/clientIp';
 import { ACCESS_TOKEN_COOKIE } from '../utils/cookies';
+
+/** Who is calling: a person with a session, or a system with an API token that acts as its owner. */
+export type Principal =
+  | { kind: 'session' }
+  | { kind: 'token'; tokenId: string; workspaceId: string; grant: Grant };
 
 export type AuthenticatedEvent = H3Event & {
   context: {
     user: UserDbResult;
-    /** What the user may do in the workspace of the request path, if it has one */
+    /** Absent means a session */
+    principal?: Principal;
+    /** What the caller may do in the workspace of the request path, if it has one */
     access?: Access;
   };
 };
+
+/** The caller is a system using an API token, which may not do what only a person may. */
+export const isTokenCall = (event: AuthenticatedEvent) => event.context.principal?.kind === 'token';
+
+/** The `source` the audit log records for changes made by this caller. */
+export const auditSourceOf = (event: AuthenticatedEvent) =>
+  isTokenCall(event) ? 'api-token' : 'ui';
+
+/** How often a token's last use is written, so a busy client does not write on every request. */
+const USE_RECORD_INTERVAL_MS = 60_000;
 
 const extractToken = (event: H3Event) => {
   const header = event.req.headers.get('authorization');
@@ -20,16 +42,68 @@ const extractToken = (event: H3Event) => {
 
 const unauthorized = (message: string) => new HTTPError({ status: 401, message });
 
-export const createAuthMiddleware = (db: AuthDatabase, tokenService: TokenService) =>
-  defineHandler(async event => {
+export const createAuthMiddleware = (
+  db: DatabaseAdapter,
+  tokenService: TokenService,
+  resolveClientIp: ReturnType<typeof createClientIpResolver>
+) => {
+  const authenticateApiToken = async (event: H3Event, secret: string) => {
+    const clientIp = resolveClientIp(event.req.ip, event.req.headers.get('x-forwarded-for'));
+    const token = await db.apiTokens.getTokenByHash(hashApiToken(secret));
+    if (!token) throw unauthorized('Invalid API token');
+
+    const user = await db.auth.getUser(token.user_id);
+    const now = new Date();
+    const problem =
+      token.revoked_at !== null
+        ? 'revoked'
+        : token.expires_at !== null && token.expires_at <= now
+          ? 'expired'
+          : !user?.is_active
+            ? 'owner inactive'
+            : null;
+    if (problem !== null || !user) {
+      await recordSecurityEvent(db, {
+        type: 'api_token_rejected',
+        username: user?.username ?? token.user_id,
+        user_id: token.user_id,
+        client_ip: clientIp
+      });
+      throw unauthorized('Invalid or expired API token');
+    }
+
+    if (
+      token.last_used_at === null ||
+      now.getTime() - token.last_used_at.getTime() >= USE_RECORD_INTERVAL_MS
+    ) {
+      await db.apiTokens.recordUse(token.id, now, clientIp);
+    }
+
+    event.context['user'] = user;
+    event.context['principal'] = {
+      kind: 'token',
+      tokenId: token.id,
+      workspaceId: token.workspace_id,
+      grant: {
+        capabilities: capabilitiesOf(token.capabilities),
+        ...(token.catalogs.length > 0 ? { scope: { catalogs: token.catalogs } } : {})
+      }
+    } satisfies Principal;
+  };
+
+  return defineHandler(async event => {
     const token = extractToken(event);
     if (!token) throw unauthorized('Missing access token');
+
+    if (isApiToken(token)) return authenticateApiToken(event, token);
 
     const claims = tokenService.verify(token);
     if (claims?.type !== 'access') throw unauthorized('Invalid or expired token');
 
-    const user = await db.getUser(claims.sub);
+    const user = await db.auth.getUser(claims.sub);
     if (!user?.is_active) throw unauthorized('User not found or inactive');
 
     event.context['user'] = user;
+    event.context['principal'] = { kind: 'session' } satisfies Principal;
   });
+};

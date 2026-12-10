@@ -9,7 +9,7 @@ import {
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
-import type { AuthenticatedEvent } from '../../middleware/auth';
+import { type AuthenticatedEvent, auditSourceOf } from '../../middleware/auth';
 import { applyAttributeMigration, previewAttributeMigration } from './attributeMigration';
 import { recordAudit, snapshot } from '../audit/auditService';
 import { enforceAccess } from '../../utils/access';
@@ -215,7 +215,8 @@ const changeGroupScope = async (
 
 const auditContext = (context: Context, workspaceId: string) => ({
   workspaceId,
-  actor: context.event.context.user.id
+  actor: context.event.context.user.id,
+  source: auditSourceOf(context.event)
 });
 
 const attributes = base.attributes;

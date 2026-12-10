@@ -4,7 +4,8 @@ import type { Capability } from './permissions';
  * Who may call a procedure, declared on the contract so that every procedure has an answer and
  * the server can refuse any that does not.
  * - `public`: anyone, signed in or not
- * - `authenticated`: any signed in user
+ * - `authenticated`: any signed in user, or an API token
+ * - `session`: a user signed in as a person; an API token is refused. For account operations
  * - `admin`: platform administrators
  * - `{ capability }`: users who hold it in the workspace of the path
  * - `{ capability, entity }`: as above, and for a capability a grant can be limited to a catalog,
@@ -15,6 +16,7 @@ import type { Capability } from './permissions';
 export type AccessSpec =
   | 'public'
   | 'authenticated'
+  | 'session'
   | 'admin'
   | { capability: Capability; entity?: readonly string[] };
 

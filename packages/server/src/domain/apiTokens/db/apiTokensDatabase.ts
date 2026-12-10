@@ -1,0 +1,30 @@
+export type ApiTokenDb = {
+  id: string;
+  user_id: string;
+  workspace_id: string;
+  name: string;
+  /** sha256 of the secret, hex. The secret itself is never stored. */
+  token_hash: string;
+  /** The start of the secret, to tell tokens apart in a list */
+  prefix: string;
+  capabilities: string[];
+  /** Limits records to these catalogs; empty for all */
+  catalogs: string[];
+  created_at: Date;
+  expires_at: Date | null;
+  last_used_at: Date | null;
+  last_used_ip: string | null;
+  revoked_at: Date | null;
+};
+
+export type ApiTokensDatabase = {
+  /** Throws DatabaseError `unique` for a hash in use and `foreign` for an unknown user or workspace. */
+  createToken(token: ApiTokenDb): Promise<void>;
+  getTokenByHash(hash: string): Promise<ApiTokenDb | null>;
+  getToken(id: string): Promise<ApiTokenDb | null>;
+  /** Newest first. */
+  listUserTokens(userId: string): Promise<ApiTokenDb[]>;
+  /** False when the token is unknown or already revoked. */
+  revokeToken(id: string, at: Date): Promise<boolean>;
+  recordUse(id: string, at: Date, ip: string | null): Promise<void>;
+};

@@ -3,7 +3,7 @@ import { authorize, authorizeSomewhere, isScopable } from '@hyllahq/api-types/pe
 import { ORPCError, os } from '@orpc/server';
 import type { DatabaseAdapter } from '../db/database';
 import { requireRecordRight } from '../domain/workspace/recordAccess';
-import type { AuthenticatedEvent } from '../middleware/auth';
+import { type AuthenticatedEvent, isTokenCall } from '../middleware/auth';
 import { createLogger } from './logger';
 
 const logger = createLogger('access');
@@ -30,8 +30,16 @@ export const enforceAccess = os
 
     const { user, access } = context.event.context;
     if (user === undefined) throw new ORPCError('UNAUTHORIZED', { message: 'Sign in first' });
+    // A token acts for its owner but only within what its grant allows, so it is never an
+    // administrator and may not do what is meant for a person, such as managing the account
+    const byToken = isTokenCall(context.event);
     if (spec === 'authenticated') return next();
+    if (spec === 'session') {
+      if (byToken) throw forbidden('Not available to API tokens');
+      return next();
+    }
     if (spec === 'admin') {
+      if (byToken) throw forbidden('Not available to API tokens');
       if (!user.is_admin) throw forbidden('Administrator access required');
       return next();
     }

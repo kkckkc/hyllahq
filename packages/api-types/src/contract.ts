@@ -5,6 +5,7 @@ import { catalogsContract } from './catalogsContract';
 import { categoriesContract } from './categoriesContract';
 import { channelsContract } from './channelsContract';
 import { auditContract } from './auditContract';
+import { apiTokensContract } from './apiTokensContract';
 import { attributesContract } from './attributesContract';
 import { authProtectedContract, authPublicContract } from './authContract';
 import { devContract } from './devContract';
@@ -33,6 +34,7 @@ export const publicContract = { ...healthContract, ...authPublicContract };
 
 export const protectedContract = {
   ...authProtectedContract,
+  ...apiTokensContract,
   ...usersContract,
   ...jobsContract,
   ...workspacesContract,

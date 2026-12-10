@@ -1,0 +1,46 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { API_TOKEN_PREFIX } from '@hyllahq/api-types/apiTokensContract';
+import type { Access, Grant } from '@hyllahq/api-types/permissions';
+
+/** How much of the secret is kept in the clear, to tell tokens apart. */
+const DISPLAY_LENGTH = API_TOKEN_PREFIX.length + 6;
+
+/** Tokens are random, so a fast hash is enough and lets a request find its token by the hash. */
+export const hashApiToken = (secret: string) => createHash('sha256').update(secret).digest('hex');
+
+export const isApiToken = (secret: string) => secret.startsWith(API_TOKEN_PREFIX);
+
+export const generateApiToken = () => {
+  const secret = `${API_TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`;
+  return { secret, hash: hashApiToken(secret), prefix: secret.slice(0, DISPLAY_LENGTH) };
+};
+
+/** The catalogs two limits allow together; `undefined` is no limit. */
+const combineScopes = (a: readonly string[] | undefined, b: readonly string[] | undefined) => {
+  if (a === undefined) return b;
+  if (b === undefined) return a;
+  return a.filter(catalog => b.includes(catalog));
+};
+
+/**
+ * What a token may do: its own grant, narrowed to what its owner may do now. A token never gets
+ * more than the user, so losing access takes it from their tokens too, and it is never an
+ * administrator.
+ */
+export const narrowToOwner = (token: Grant, owner: Access): Access => {
+  const grants: Grant[] = [];
+  const ownerGrants: readonly Grant[] = owner.isAdmin
+    ? [{ capabilities: token.capabilities }]
+    : owner.grants;
+  for (const held of ownerGrants) {
+    const capabilities = token.capabilities.filter(capability =>
+      held.capabilities.includes(capability)
+    );
+    if (capabilities.length === 0) continue;
+    const catalogs = combineScopes(token.scope?.catalogs, held.scope?.catalogs);
+    // The limits have nothing in common, so the grant reaches no records
+    if (catalogs !== undefined && catalogs.length === 0) continue;
+    grants.push({ capabilities, ...(catalogs === undefined ? {} : { scope: { catalogs } }) });
+  }
+  return { isAdmin: false, grants };
+};
