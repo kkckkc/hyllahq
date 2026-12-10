@@ -1,0 +1,57 @@
+export const HISTORY_KINDS = [
+  'field',
+  'value',
+  'catalog',
+  'relation',
+  'category',
+  'identifier'
+] as const;
+
+export type HistoryKind = (typeof HISTORY_KINDS)[number];
+
+export type EntityChangeDb = {
+  change_set_id: string;
+  ordinal: number;
+  workspace_id: string;
+  entity_id: string;
+  kind: HistoryKind;
+  target_key: string;
+  /** Null when the target did not exist before */
+  old_value: unknown;
+  /** Null when the target does not exist any more */
+  new_value: unknown;
+};
+
+export type HistoryVersionDb = {
+  sequence: number;
+  actor: string | null;
+  source: string;
+  message: string | null;
+  created_at: Date;
+  change_count: number;
+};
+
+export type HistoryDatabase = {
+  /** Appends changes to an existing change set. */
+  insertChanges(changes: EntityChangeDb[]): Promise<void>;
+  /** The versions of one record, newest first. */
+  listVersions(
+    workspaceId: string,
+    entityId: string,
+    limit: number,
+    offset: number
+  ): Promise<{ items: HistoryVersionDb[]; total: number }>;
+  /** The changes a record had at `sequence`, in order; empty when it had none then. */
+  listChangesAt(
+    workspaceId: string,
+    entityId: string,
+    sequence: number
+  ): Promise<{ version: HistoryVersionDb; changes: EntityChangeDb[] } | null>;
+  /** Changes to the record with `after < sequence <= upTo`, in sequence order. */
+  listChangesBetween(
+    workspaceId: string,
+    entityId: string,
+    after: number,
+    upTo: number
+  ): Promise<(EntityChangeDb & { sequence: number })[]>;
+};

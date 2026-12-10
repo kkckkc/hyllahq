@@ -542,7 +542,7 @@ fast.
 - A release (#34) is a selection plus a sequence. Reading it takes the latest change per value up
   to that sequence, which will likely need materialising for large releases.
 - Creating, moving and deleting entities, and every definition change, are recorded in change sets
-  too (#20). Relations are not recorded yet.
+  too (#20).
 - Schema changes are versioned too (#20), with guarded migrations for risky ones (changing a type,
   changing the locale or channel settings of an attribute that has values). Schema snapshots tie
   into releases.
@@ -559,6 +559,22 @@ the events of one definition from 1; old and new value hold the whole definition
 be read back. An attribute migration (`attributeMigration.ts`) works like the variant migration: a
 preview that writes nothing, then an apply in one transaction that needs the caller to accept the
 values that cannot be kept, and that is logged as a `migrate` event.
+
+```text
+entity_change change_set, ordinal, workspace_id, entity_id, kind, target_key, old_value, new_value
+```
+
+`entity_change` holds the versions of a record (#33). A version is a change set, and everything one
+request changes shares it, so creating a record with its first values is one version. `kind` is
+`field`, `value`, `catalog`, `relation`, `category` or `identifier`, and `target_key` says which
+(a field name, `attribute|locale|channel|source`, a catalog code, a relation or category id,
+`system|identifier`). Old and new value are null when the target did not exist before or does not
+any more. A relation is recorded on both of its records. Like `audit_event` it has no foreign keys.
+Comparing two versions nets the changes between them (first old, last new per target); restoring
+version N applies the old value of every target changed since, through the same validated paths as
+a normal edit, as one new change set. A restore stops with an error when something it needs is gone,
+or when the record has been moved or restructured since, and it cannot go back to before the record
+was created. `markCurrent` and changes to definitions are not versions of a record.
 
 - Drafts and approvals (#30) are a later layer of proposed changes over these tables, as Arch
   Register's change cases are. The `proposed` candidate state covers the simple case.

@@ -43,6 +43,7 @@ import { groupAttributes } from './entityValueGroups';
 import { GroupNav, groupElementId, useActiveGroup } from './GroupNav';
 import { MoveVariantDialog } from './MoveVariantDialog';
 import { ClassificationPanel } from './ClassificationPanel';
+import { HistoryPanel } from './HistoryPanel';
 import { VariantsPanel } from './VariantsPanel';
 import { displayValue, roleAtLevel } from './levelAttributes';
 import { ancestorsOf, ownerLevel, variantLabel } from './variantTree';
@@ -100,7 +101,7 @@ export const EntityDetailPage = ({
 }: {
   entityTypeId: string;
   entityId: string;
-  tab: 'content' | 'variants' | 'classification';
+  tab: 'content' | 'variants' | 'classification' | 'history';
 }) => {
   const entity = useQuery(entityQuery(entityId));
   const tree = useQuery(entityTreeQuery(entityId));
@@ -556,6 +557,16 @@ export const EntityDetailPage = ({
           >
             Classification
           </Link>
+          <Link
+            to="/catalog/$entityTypeId/$entityId"
+            params={{ entityTypeId, entityId }}
+            search={{ tab: 'history' }}
+            activeOptions={{ exact: true }}
+            className={styles.section_tab}
+            aria-current={tab === 'history' ? 'page' : undefined}
+          >
+            History
+          </Link>
         </nav>
       </section>
 
@@ -615,7 +626,9 @@ export const EntityDetailPage = ({
         </section>
       )}
 
-      {tab === 'classification' ? (
+      {tab === 'history' ? (
+        <HistoryPanel entityId={entityId} canEdit={canEdit} />
+      ) : tab === 'classification' ? (
         <ClassificationPanel
           entityId={entityId}
           entityTitle={title}

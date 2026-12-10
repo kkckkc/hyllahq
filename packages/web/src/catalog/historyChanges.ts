@@ -1,0 +1,87 @@
+import type { HistoryChange } from '@hyllahq/api-types/historyContract';
+import { formatValue } from '../audit/auditDiff';
+
+export type ChangeLine = {
+  kind: HistoryChange['kind'];
+  /** What changed, readable */
+  label: string;
+  before: string | undefined;
+  after: string | undefined;
+};
+
+type Names = { attribute: (id: string) => string };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** A candidate as stored in a version: its value, with the state when it is not active. */
+const shownValue = (value: unknown): string | undefined => {
+  if (value == null) return undefined;
+  if (!isRecord(value)) return formatValue(value);
+  const text = formatValue(value['value']);
+  return value['state'] === 'active' ? text : `${text} (${String(value['state'])})`;
+};
+
+const shownRelation = (value: unknown): string | undefined =>
+  isRecord(value)
+    ? `${String(value['type_code'])}: ${String(value['source_entity_id'])} → ${String(value['target_entity_id'])}`
+    : undefined;
+
+const shownCategory = (value: unknown): string | undefined =>
+  isRecord(value) ? `${String(value['tree_code'])} / ${String(value['label'])}` : undefined;
+
+const present = (value: unknown, text: string | undefined) => (value == null ? undefined : text);
+
+/** One change as a line of text. A created or removed target has no before or no after. */
+export const describeChange = (change: HistoryChange, names: Names): ChangeLine => {
+  const { kind, target_key: key, old_value: old, new_value: next } = change;
+  switch (kind) {
+    case 'value': {
+      const [attribute = '', locale = '', channel = '', source = ''] = key.split('|');
+      const scope = [locale, channel, source !== 'ui' ? source : ''].filter(Boolean).join(', ');
+      return {
+        kind,
+        label: scope ? `${names.attribute(attribute)} (${scope})` : names.attribute(attribute),
+        before: shownValue(old),
+        after: shownValue(next)
+      };
+    }
+    case 'field':
+      return {
+        kind,
+        label: key.replace(/_id$/, '').replaceAll('_', ' '),
+        before: present(old, formatValue(old)),
+        after: present(next, formatValue(next))
+      };
+    case 'catalog':
+      return {
+        kind,
+        label: `Catalog ${key}`,
+        before: present(old, 'In catalog'),
+        after: present(next, 'In catalog')
+      };
+    case 'relation':
+      return {
+        kind,
+        label: 'Relation',
+        before: shownRelation(old),
+        after: shownRelation(next)
+      };
+    case 'category':
+      return {
+        kind,
+        label: 'Category',
+        before: shownCategory(old),
+        after: shownCategory(next)
+      };
+    case 'identifier': {
+      const [system = '', identifier = ''] = key.split('|');
+      return {
+        kind,
+        label: `Identifier in ${system}`,
+        before: present(old, identifier),
+        after: present(next, identifier)
+      };
+    }
+  }
+};

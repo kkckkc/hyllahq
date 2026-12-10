@@ -1,3 +1,4 @@
+import { recordChanges, type HistoryInput } from '../history/historyService';
 import { externalIdentifiersContract } from '@hyllahq/api-types/externalIdentifiersContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
@@ -27,6 +28,24 @@ const requireEntity = async (db: DatabaseAdapter, workspace: string, id: string)
 
 const identifiers = base.externalIdentifiers;
 
+const historyContext = (context: Context, workspaceId: string) => ({
+  workspaceId,
+  actor: context.event.context.user.id
+});
+
+const identifierChange = (
+  entityId: string,
+  system: string,
+  identifier: string,
+  removed: boolean
+): HistoryInput => ({
+  entityId,
+  kind: 'identifier',
+  targetKey: `${system}|${identifier}`,
+  old: removed ? { system, identifier } : null,
+  new: removed ? null : { system, identifier }
+});
+
 const router = base.router({
   externalIdentifiers: {
     list: identifiers.list.handler(async ({ input, context }) => {
@@ -45,7 +64,12 @@ const router = base.router({
         created_at: new Date()
       };
       try {
-        await context.db.externalIdentifiers.add(identifier);
+        await context.db.core.transaction(async tx => {
+          await tx.externalIdentifiers.add(identifier);
+          await recordChanges(tx, historyContext(context, input.workspace), [
+            identifierChange(input.id, input.system, input.identifier, false)
+          ]);
+        });
       } catch (error) {
         if (error instanceof DatabaseError && error.code === 'unique') {
           throw new ORPCError('CONFLICT', {
@@ -59,13 +83,18 @@ const router = base.router({
 
     remove: identifiers.remove.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
-      const removed = await context.db.externalIdentifiers.remove(
-        input.workspace,
-        input.id,
-        input.system,
-        input.identifier
-      );
-      if (!removed) throw new ORPCError('NOT_FOUND', { message: 'Identifier not found' });
+      await context.db.core.transaction(async tx => {
+        const removed = await tx.externalIdentifiers.remove(
+          input.workspace,
+          input.id,
+          input.system,
+          input.identifier
+        );
+        if (!removed) throw new ORPCError('NOT_FOUND', { message: 'Identifier not found' });
+        await recordChanges(tx, historyContext(context, input.workspace), [
+          identifierChange(input.id, input.system, input.identifier, true)
+        ]);
+      });
       return { ok: true };
     }),
 

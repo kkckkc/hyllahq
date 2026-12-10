@@ -1,0 +1,127 @@
+import { randomUUID } from 'node:crypto';
+import type { DatabaseAdapter } from '../../db/database';
+import type { HistoryKind } from './db/historyDatabase';
+
+/**
+ * An open change set. Everything one request changes is written under one, so that the request
+ * is one version. Ordinals are shared by everything written under it.
+ */
+export type ChangeSetHandle = {
+  id: string;
+  workspaceId: string;
+  sequence: number;
+  nextOrdinal: () => number;
+};
+
+export type ChangeSetOptions = {
+  workspaceId: string;
+  actor?: string | null;
+  source?: string;
+  message?: string | null;
+};
+
+/** Opens a change set. Call it with the adapter of the transaction that makes the changes. */
+export const openChangeSet = async (
+  db: DatabaseAdapter,
+  options: ChangeSetOptions
+): Promise<ChangeSetHandle> => {
+  const id = randomUUID();
+  const sequence = await db.values.nextSequence(options.workspaceId);
+  await db.values.createChangeSet({
+    id,
+    workspace_id: options.workspaceId,
+    sequence,
+    actor: options.actor ?? null,
+    source: options.source ?? 'ui',
+    message: options.message ?? null,
+    created_at: new Date()
+  });
+  let ordinal = 0;
+  return { id, workspaceId: options.workspaceId, sequence, nextOrdinal: () => ordinal++ };
+};
+
+export type HistoryInput = {
+  entityId: string;
+  kind: HistoryKind;
+  targetKey: string;
+  old: unknown;
+  new: unknown;
+};
+
+const sameJson = (a: unknown, b: unknown) =>
+  JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** Adds changes to the versions of records. Changes that leave the value as it was are skipped. */
+export const recordHistory = async (
+  db: DatabaseAdapter,
+  changeSet: ChangeSetHandle,
+  inputs: HistoryInput[]
+) => {
+  const changes = inputs
+    .filter(input => !sameJson(input.old, input.new))
+    .map(input => ({
+      change_set_id: changeSet.id,
+      ordinal: changeSet.nextOrdinal(),
+      workspace_id: changeSet.workspaceId,
+      entity_id: input.entityId,
+      kind: input.kind,
+      target_key: input.targetKey,
+      old_value: input.old ?? null,
+      new_value: input.new ?? null
+    }));
+  if (changes.length > 0) await db.history.insertChanges(changes);
+};
+
+/** The key of a value change: where the candidate lives. */
+export const valueTargetKey = (address: {
+  attributeId: string;
+  locale: string;
+  channel: string;
+  source: string;
+}) => [address.attributeId, address.locale, address.channel, address.source].join('|');
+
+export const parseValueTargetKey = (key: string) => {
+  const [attributeId = '', locale = '', channel = '', source = ''] = key.split('|');
+  return { attributeId, locale, channel, source };
+};
+
+/** Net changes between versions: the first old and the last new per target; unchanged ones drop. */
+export const netChanges = <
+  T extends {
+    kind: HistoryKind;
+    target_key: string;
+    entity_id?: string;
+    old_value: unknown;
+    new_value: unknown;
+  }
+>(
+  changes: T[]
+) => {
+  const net = new Map<
+    string,
+    { kind: HistoryKind; target_key: string; old: unknown; new: unknown }
+  >();
+  for (const change of changes) {
+    const key = `${change.entity_id ?? ''}\u0000${change.kind}\u0000${change.target_key}`;
+    const existing = net.get(key);
+    if (existing) existing.new = change.new_value;
+    else
+      net.set(key, {
+        kind: change.kind,
+        target_key: change.target_key,
+        old: change.old_value,
+        new: change.new_value
+      });
+  }
+  return [...net.values()].filter(change => !sameJson(change.old, change.new));
+};
+
+/** Opens a change set of its own for changes that are not part of a larger request. */
+export const recordChanges = async (
+  db: DatabaseAdapter,
+  options: ChangeSetOptions & { changeSet?: ChangeSetHandle },
+  inputs: HistoryInput[]
+) => {
+  if (inputs.every(input => sameJson(input.old, input.new))) return;
+  await recordHistory(db, options.changeSet ?? (await openChangeSet(db, options)), inputs);
+};

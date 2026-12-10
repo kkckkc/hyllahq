@@ -1,0 +1,112 @@
+import { historyContract, type HistoryVersion } from '@hyllahq/api-types/historyContract';
+import { implement, ORPCError } from '@orpc/server';
+import type { DatabaseAdapter } from '../../db/database';
+import { DatabaseError } from '../../db/databaseError';
+import type { AuthenticatedEvent } from '../../middleware/auth';
+import { enforceAccess } from '../../utils/access';
+import { createOrpcHandler } from '../../utils/orpcHandler';
+import { found, requireWorkspace } from '../../utils/orpcHelpers';
+import { AttributeValueError } from '../attributes/attributeValues';
+import { ValueError } from '../values/valueService';
+import type { EntityChangeDb, HistoryVersionDb } from './db/historyDatabase';
+import { netChanges } from './historyService';
+import { RestoreError, restoreEntity } from './restoreService';
+
+type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
+
+const base = implement(historyContract).$context<Context>().use(enforceAccess);
+
+const toVersion = (version: HistoryVersionDb): HistoryVersion => ({
+  sequence: version.sequence,
+  created_at: version.created_at.toISOString(),
+  actor: version.actor,
+  source: version.source,
+  message: version.message,
+  change_count: version.change_count
+});
+
+const toChange = (
+  change: Pick<EntityChangeDb, 'kind' | 'target_key' | 'old_value' | 'new_value'>
+) => ({
+  kind: change.kind,
+  target_key: change.target_key,
+  old_value: change.old_value,
+  new_value: change.new_value
+});
+
+const router = base.router({
+  history: {
+    list: base.history.list.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const { items, total } = await context.db.history.listVersions(
+        input.workspace,
+        input.id,
+        input.limit,
+        input.offset
+      );
+      return { items: items.map(toVersion), total };
+    }),
+
+    get: base.history.get.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const result = found(
+        await context.db.history.listChangesAt(input.workspace, input.id, input.sequence),
+        'Version not found'
+      );
+      return { version: toVersion(result.version), changes: result.changes.map(toChange) };
+    }),
+
+    compare: base.history.compare.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      if (input.from >= input.to) {
+        throw new ORPCError('BAD_REQUEST', { message: '`from` must be before `to`' });
+      }
+      const changes = await context.db.history.listChangesBetween(
+        input.workspace,
+        input.id,
+        input.from,
+        input.to
+      );
+      return {
+        changes: netChanges(changes).map(change => ({
+          kind: change.kind,
+          target_key: change.target_key,
+          old_value: change.old,
+          new_value: change.new
+        }))
+      };
+    }),
+
+    restore: base.history.restore.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      try {
+        const sequence = await context.db.core.transaction(tx =>
+          restoreEntity(
+            tx,
+            { workspaceId: input.workspace, actor: context.event.context.user.id },
+            input.id,
+            input.sequence
+          )
+        );
+        return { sequence };
+      } catch (error) {
+        if (
+          error instanceof RestoreError ||
+          error instanceof ValueError ||
+          error instanceof AttributeValueError
+        ) {
+          throw new ORPCError('BAD_REQUEST', { message: error.message });
+        }
+        if (error instanceof DatabaseError && error.code === 'foreign') {
+          throw new ORPCError('BAD_REQUEST', {
+            message: 'Something the version refers to is gone'
+          });
+        }
+        throw error;
+      }
+    })
+  }
+});
+
+export const createHistoryHandler = (db: DatabaseAdapter) =>
+  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { type AttributeDefinition, parseAttributeValue } from '../attributes/attributeValues';
 import type { DatabaseAdapter } from '../../db/database';
 import { effectiveAttributeIds } from '../entities/familyRules';
@@ -10,6 +9,12 @@ import type {
   ValueChangeDb
 } from './db/valuesDatabase';
 import { ownerLevel } from '../variants/db/variantsDatabase';
+import {
+  openChangeSet,
+  recordHistory,
+  valueTargetKey,
+  type ChangeSetHandle
+} from '../history/historyService';
 import { resolveValue, type SourceRank } from './resolveValue';
 
 export class ValueError extends Error {}
@@ -25,6 +30,8 @@ export type WriteContext = {
   job?: string | null;
   rawRef?: string | null;
   message?: string | null;
+  /** Records under this change set instead of opening one, so a request is one version */
+  changeSet?: ChangeSetHandle;
 };
 
 export type ValueAddress = {
@@ -181,21 +188,18 @@ const applyChange = async (
     if (updated) await tx.values.upsertCandidate(updated);
     else await tx.values.deleteCandidate(key);
 
-    const now = new Date();
-    const changeSetId = randomUUID();
-    await tx.values.createChangeSet({
-      id: changeSetId,
-      workspace_id: context.workspaceId,
-      sequence: await tx.values.nextSequence(context.workspaceId),
-      actor: context.actor ?? null,
-      source: address.source,
-      message: context.message ?? null,
-      created_at: now
-    });
+    const changeSet =
+      context.changeSet ??
+      (await openChangeSet(tx, {
+        workspaceId: context.workspaceId,
+        actor: context.actor ?? null,
+        source: address.source,
+        message: context.message ?? null
+      }));
 
     const change: ValueChangeDb = {
-      change_set_id: changeSetId,
-      ordinal: 0,
+      change_set_id: changeSet.id,
+      ordinal: changeSet.nextOrdinal(),
       entity_id: key.entity_id,
       attribute_id: key.attribute_id,
       locale: key.locale,
@@ -207,6 +211,22 @@ const applyChange = async (
       new_value: updated?.value ?? null
     };
     await tx.values.insertValueChanges([change]);
+    const snapshot = (candidate: ValueCandidateDb | null) =>
+      candidate && { state: candidate.state, value: candidate.value };
+    await recordHistory(tx, changeSet, [
+      {
+        entityId: key.entity_id,
+        kind: 'value',
+        targetKey: valueTargetKey({
+          attributeId: key.attribute_id,
+          locale: key.locale,
+          channel: key.channel,
+          source: key.source
+        }),
+        old: snapshot(previous),
+        new: snapshot(updated)
+      }
+    ]);
 
     const attribute = await tx.attributes.getAttribute(context.workspaceId, key.attribute_id);
     const describe = (candidate: ValueCandidateDb | null) =>
@@ -219,8 +239,8 @@ const applyChange = async (
       };
     await tx.audit.insertEvents([
       {
-        change_set_id: changeSetId,
-        ordinal: 0,
+        change_set_id: changeSet.id,
+        ordinal: changeSet.nextOrdinal(),
         workspace_id: context.workspaceId,
         target_kind: 'value',
         target_id: key.attribute_id,

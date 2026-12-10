@@ -1,0 +1,210 @@
+import type { DatabaseAdapter } from '../../db/database';
+import { recordEntityEvent } from '../entities/entityAudit';
+import type { EntityDb } from '../entities/db/entitiesDatabase';
+import type { RelationDb } from '../relations/db/relationsDatabase';
+import { recordRelationChange } from '../relations/relationHistory';
+import { rebuildProjection, removeValue, setValue, subtree } from '../values/valueService';
+import {
+  netChanges,
+  openChangeSet,
+  parseValueTargetKey,
+  recordChanges,
+  type ChangeSetHandle
+} from './historyService';
+
+export class RestoreError extends Error {}
+
+type Net = ReturnType<typeof netChanges>[number];
+
+type Context = { workspaceId: string; actor: string };
+
+const NEWEST = Number.MAX_SAFE_INTEGER;
+
+/** Applies what a net change says the target looked like before, for the kinds besides fields. */
+const restoreOther = async (
+  tx: DatabaseAdapter,
+  context: Context & { changeSet: ChangeSetHandle },
+  entityId: string,
+  change: Net
+) => {
+  const { workspaceId } = context;
+  const old = change.old as Record<string, unknown> | null;
+  switch (change.kind) {
+    case 'value': {
+      const address = { entityId, ...parseValueTargetKey(change.target_key) };
+      const state = old as { state: 'active' | 'proposed' | 'rejected'; value: unknown } | null;
+      if (state === null) {
+        await removeValue(tx, context, address);
+      } else {
+        await setValue(tx, context, address, state.value, { state: state.state, allowAxis: true });
+      }
+      return;
+    }
+    case 'relation': {
+      const current = await tx.relations.getRelation(workspaceId, change.target_key);
+      if (old === null) {
+        if (current) {
+          await tx.relations.deleteRelation(workspaceId, current.id);
+          await recordRelationChange(tx, context, current, undefined);
+        }
+        return;
+      }
+      const state = old as Pick<
+        RelationDb,
+        'type_code' | 'source_entity_id' | 'target_entity_id' | 'data' | 'sort_order'
+      >;
+      if (current) {
+        const updated = { ...current, data: state.data, sort_order: state.sort_order };
+        await tx.relations.updateRelation(updated);
+        await recordRelationChange(tx, context, current, updated);
+        return;
+      }
+      for (const id of [state.source_entity_id, state.target_entity_id]) {
+        if (!(await tx.entities.getEntity(workspaceId, id))) {
+          throw new RestoreError('A record the relation pointed to no longer exists');
+        }
+      }
+      const recreated: RelationDb = {
+        ...state,
+        workspace_id: workspaceId,
+        id: change.target_key,
+        created_at: new Date()
+      };
+      await tx.relations.createRelation(recreated);
+      await recordRelationChange(tx, context, undefined, recreated);
+      return;
+    }
+    case 'category': {
+      const category = old ? await tx.categories.getCategory(workspaceId, change.target_key) : null;
+      if (old && !category) throw new RestoreError(`Category '${old['code']}' no longer exists`);
+      if (old)
+        await tx.categories.addToCategory(workspaceId, entityId, change.target_key, new Date());
+      else await tx.categories.removeFromCategory(workspaceId, entityId, change.target_key);
+      await recordChanges(tx, context, [
+        {
+          entityId,
+          kind: 'category',
+          targetKey: change.target_key,
+          old: change.new,
+          new: change.old
+        }
+      ]);
+      return;
+    }
+    case 'identifier': {
+      const [system = '', identifier = ''] = change.target_key.split('|');
+      if (old) {
+        await tx.externalIdentifiers.add({
+          workspace_id: workspaceId,
+          system,
+          id: identifier,
+          entity_id: entityId,
+          created_at: new Date()
+        });
+      } else {
+        await tx.externalIdentifiers.remove(workspaceId, entityId, system, identifier);
+      }
+      await recordChanges(tx, context, [
+        {
+          entityId,
+          kind: 'identifier',
+          targetKey: change.target_key,
+          old: change.new,
+          new: change.old
+        }
+      ]);
+      return;
+    }
+    default:
+      return;
+  }
+};
+
+/**
+ * Returns a record to its state as of a version by writing the difference as a new version. The
+ * whole restore is one change set, labelled with the version it returns to. Returns the sequence
+ * of the new version, or null when the record already is as it was. Run in a transaction.
+ */
+export const restoreEntity = async (
+  tx: DatabaseAdapter,
+  context: Context,
+  entityId: string,
+  sequence: number
+) => {
+  const { workspaceId } = context;
+  const entity = await tx.entities.getEntity(workspaceId, entityId);
+  if (!entity) throw new RestoreError('Entity not found');
+
+  const net = netChanges(
+    await tx.history.listChangesBetween(workspaceId, entityId, sequence, NEWEST)
+  );
+  if (net.length === 0) return null;
+
+  const fields = net.filter(change => change.kind === 'field');
+  if (fields.some(change => change.target_key === 'entity_type_id' && change.old === null)) {
+    throw new RestoreError('The version is from before the record was created');
+  }
+  const updated: EntityDb = { ...entity };
+  for (const change of fields) {
+    if (change.target_key === 'family_id' || change.target_key === 'status') {
+      Object.assign(updated, { [change.target_key]: change.old });
+    } else {
+      throw new RestoreError(
+        `The record has since been moved or restructured (${change.target_key}), which a restore cannot undo`
+      );
+    }
+  }
+  if (updated.family_id !== entity.family_id && entity.variant_definition_id !== null) {
+    throw new RestoreError('The family of a tree with a variant definition cannot be changed');
+  }
+
+  const changeSet = await openChangeSet(tx, {
+    workspaceId,
+    actor: context.actor,
+    message: `Restored version ${sequence}`
+  });
+  const scoped = { ...context, changeSet };
+
+  const catalogChanges = net.filter(change => change.kind === 'catalog');
+  if (fields.length > 0 || catalogChanges.length > 0) {
+    const before = (await tx.catalogs.listForEntity(workspaceId, entityId)).map(c => c.code);
+    const after = new Set(before);
+    for (const change of catalogChanges) {
+      if (change.old === null) after.delete(change.target_key);
+      else after.add(change.target_key);
+    }
+    for (const code of before.filter(code => !after.has(code))) {
+      await tx.catalogs.removeFromCatalog(workspaceId, entityId, code);
+    }
+    for (const code of [...after].filter(code => !before.includes(code))) {
+      if (!(await tx.catalogs.getCatalog(workspaceId, code))) {
+        throw new RestoreError(`Catalog '${code}' no longer exists`);
+      }
+      await tx.catalogs.addToCatalog(workspaceId, entityId, code, new Date());
+    }
+    if (fields.length > 0) {
+      updated.updated_at = new Date();
+      await tx.entities.updateEntity(updated);
+    }
+    await recordEntityEvent(
+      tx,
+      scoped,
+      'update',
+      entity,
+      updated,
+      entity.parent_id === null ? { before, after: [...after] } : {}
+    );
+    if (updated.family_id !== entity.family_id) {
+      for (const id of await subtree(tx, workspaceId, entityId)) {
+        await rebuildProjection(tx, workspaceId, id);
+      }
+    }
+  }
+
+  for (const change of net) {
+    if (change.kind !== 'field' && change.kind !== 'catalog') {
+      await restoreOther(tx, scoped, entityId, change);
+    }
+  }
+  return changeSet.sequence;
+};

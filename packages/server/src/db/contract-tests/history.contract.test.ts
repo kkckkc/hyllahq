@@ -1,0 +1,101 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { EntityChangeDb } from '../../domain/history/db/historyDatabase';
+import type { DatabaseAdapter } from '../database';
+import { databases } from './databases';
+
+const day = (n: number) => new Date(`2026-01-0${n}T12:00:00.000Z`);
+
+for (const { driver, create, skip } of databases) {
+  describe.skipIf(skip)(`version history (${driver})`, () => {
+    let db: DatabaseAdapter;
+    let dispose: () => Promise<void>;
+
+    beforeEach(async () => {
+      ({ db, dispose } = await create());
+    });
+
+    afterEach(() => dispose());
+
+    const changeSet = async (id: string, at: Date) => {
+      const sequence = await db.values.nextSequence('default');
+      await db.values.createChangeSet({
+        id,
+        workspace_id: 'default',
+        sequence,
+        actor: null,
+        source: 'ui',
+        message: id === 'c3' ? 'Restored version 1' : null,
+        created_at: at
+      });
+      return sequence;
+    };
+
+    const change = (
+      changeSetId: string,
+      ordinal: number,
+      overrides: Partial<EntityChangeDb> = {}
+    ): EntityChangeDb => ({
+      change_set_id: changeSetId,
+      ordinal,
+      workspace_id: 'default',
+      entity_id: 'e1',
+      kind: 'value',
+      target_key: 'a1|||ui',
+      old_value: null,
+      new_value: { state: 'active', value: 'Shoe' },
+      ...overrides
+    });
+
+    it('lists the versions of one record, newest first, with their change counts', async () => {
+      await changeSet('c1', day(1));
+      await changeSet('c2', day(2));
+      await db.history.insertChanges([
+        change('c1', 0),
+        change('c1', 1, { kind: 'field', target_key: 'status', new_value: 'draft' }),
+        change('c2', 0, {
+          old_value: { state: 'active', value: 'Shoe' },
+          new_value: { state: 'active', value: 'Boot' }
+        }),
+        change('c2', 1, { entity_id: 'other' })
+      ]);
+
+      const { items, total } = await db.history.listVersions('default', 'e1', 10, 0);
+      expect(total).toBe(2);
+      expect(items.map(item => [item.sequence, item.change_count])).toEqual([
+        [2, 1],
+        [1, 2]
+      ]);
+      expect((await db.history.listVersions('default', 'e1', 1, 1)).items[0]!.sequence).toBe(1);
+    });
+
+    it('stores JSON old and new values and reads one version', async () => {
+      await changeSet('c1', day(1));
+      await db.history.insertChanges([
+        change('c1', 0),
+        change('c1', 1, { kind: 'catalog', target_key: 'web', new_value: true })
+      ]);
+
+      const found = await db.history.listChangesAt('default', 'e1', 1);
+      expect(found!.version.change_count).toBe(2);
+      expect(found!.changes.map(c => [c.kind, c.old_value, c.new_value])).toEqual([
+        ['value', null, { state: 'active', value: 'Shoe' }],
+        ['catalog', null, true]
+      ]);
+      expect(await db.history.listChangesAt('default', 'e1', 9)).toBeNull();
+    });
+
+    it('lists the changes between two sequences in order', async () => {
+      await changeSet('c1', day(1));
+      await changeSet('c2', day(2));
+      await changeSet('c3', day(3));
+      await db.history.insertChanges([
+        change('c1', 0),
+        change('c2', 0, { new_value: { state: 'active', value: 'Boot' } }),
+        change('c3', 0, { new_value: { state: 'active', value: 'Sandal' } })
+      ]);
+
+      const between = await db.history.listChangesBetween('default', 'e1', 1, 3);
+      expect(between.map(c => c.sequence)).toEqual([2, 3]);
+    });
+  });
+}

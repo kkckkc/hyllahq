@@ -118,6 +118,12 @@
     - @id:hh.catalog.change-history
       Changes to records are kept, including after a record is deleted.
 
+    - @id:hh.catalog.version-history
+      A record's History tab lists its versions, one per change made in one go (for example a create with its first
+      values, or a restore). A version shows what it changed in fields, values, catalogs, relations, categories and
+      identifiers; two versions can be compared, and an earlier version can be restored, which is saved as a new
+      version. Reading history needs access to the record; restoring needs permission to edit it.
+
     - @id:hh.catalog.audit-log
       Workspace administrators can search and filter a log of who changed what and when, with the old and new value,
       covering attribute, group, entity type, family and variant definition changes (each as a numbered version of its

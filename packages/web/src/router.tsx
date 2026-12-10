@@ -109,8 +109,12 @@ const newEntityRoute = createRoute({
 const entityRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/catalog/$entityTypeId/$entityId',
-  validateSearch: (search: Record<string, unknown>): { tab?: 'variants' | 'classification' } =>
-    search['tab'] === 'variants' || search['tab'] === 'classification'
+  validateSearch: (
+    search: Record<string, unknown>
+  ): { tab?: 'variants' | 'classification' | 'history' } =>
+    search['tab'] === 'variants' ||
+    search['tab'] === 'classification' ||
+    search['tab'] === 'history'
       ? { tab: search['tab'] }
       : {},
   component: () => {
