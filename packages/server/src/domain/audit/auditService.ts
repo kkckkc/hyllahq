@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from '../../db/database';
+import { openChangeSet, type ChangeSetHandle } from '../history/historyService';
 import { AUDIT_KINDS, type AuditAction, type AuditKind } from './db/auditDatabase';
 
 export type AuditInput = {
@@ -17,6 +17,8 @@ export type AuditContext = {
   actor?: string | null;
   source?: string;
   message?: string | null;
+  /** Records under this change set instead of opening one, so a request is one version */
+  changeSet?: ChangeSetHandle;
 };
 
 const SCHEMA_KINDS: ReadonlySet<AuditKind> = new Set(
@@ -36,20 +38,10 @@ export const recordAudit = async (
   inputs: AuditInput[]
 ) => {
   if (inputs.length === 0) return;
-  const changeSetId = randomUUID();
-  await db.values.createChangeSet({
-    id: changeSetId,
-    workspace_id: context.workspaceId,
-    sequence: await db.values.nextSequence(context.workspaceId),
-    actor: context.actor ?? null,
-    source: context.source ?? 'ui',
-    message: context.message ?? null,
-    created_at: new Date()
-  });
-
+  const changeSet = context.changeSet ?? (await openChangeSet(db, context));
   const pending = new Map<string, number>();
   const events = [];
-  for (const [ordinal, input] of inputs.entries()) {
+  for (const input of inputs) {
     let schemaVersion: number | null = null;
     if (SCHEMA_KINDS.has(input.kind)) {
       const key = `${input.kind}\u0000${input.targetId}`;
@@ -59,8 +51,8 @@ export const recordAudit = async (
       pending.set(key, schemaVersion + 1);
     }
     events.push({
-      change_set_id: changeSetId,
-      ordinal,
+      change_set_id: changeSet.id,
+      ordinal: changeSet.nextOrdinal(),
       workspace_id: context.workspaceId,
       target_kind: input.kind,
       target_id: input.targetId,

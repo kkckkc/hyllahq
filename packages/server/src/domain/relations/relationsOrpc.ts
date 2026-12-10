@@ -1,3 +1,4 @@
+import { recordRelationChange } from './relationHistory';
 import { randomUUID } from 'node:crypto';
 import { relationsContract } from '@hyllahq/api-types/relationsContract';
 import { implement, ORPCError } from '@orpc/server';
@@ -18,6 +19,11 @@ import {
 } from './relationRules';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
+
+const historyContext = (context: Context, workspaceId: string) => ({
+  workspaceId,
+  actor: context.event.context.user.id
+});
 
 const base = implement(relationsContract).$context<Context>().use(enforceAccess);
 
@@ -223,6 +229,12 @@ const router = base.router({
           created_at: new Date()
         };
         await db.relations.createRelation(relation);
+        await recordRelationChange(
+          db,
+          historyContext(context, input.workspace),
+          undefined,
+          relation
+        );
         return toRelation(relation);
       });
     }),
@@ -237,13 +249,24 @@ const router = base.router({
       const invalid = validateRelationData(type.fields, data);
       if (invalid) throw badRequest(invalid);
       const updated = { ...existing, data, sort_order: input.sort_order ?? existing.sort_order };
-      await context.db.relations.updateRelation(updated);
+      await context.db.core.transaction(async tx => {
+        await tx.relations.updateRelation(updated);
+        await recordRelationChange(tx, historyContext(context, input.workspace), existing, updated);
+      });
       return toRelation(updated);
     }),
 
     delete: base.relations.delete.handler(async ({ input, context }) => {
-      await requireRelation(context.db, input.workspace, input.id);
-      await context.db.relations.deleteRelation(input.workspace, input.id);
+      const existing = await requireRelation(context.db, input.workspace, input.id);
+      await context.db.core.transaction(async tx => {
+        await tx.relations.deleteRelation(input.workspace, input.id);
+        await recordRelationChange(
+          tx,
+          historyContext(context, input.workspace),
+          existing,
+          undefined
+        );
+      });
       return { ok: true };
     })
   }

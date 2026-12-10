@@ -1,3 +1,4 @@
+import { recordChanges, type HistoryInput } from '../history/historyService';
 import { randomUUID } from 'node:crypto';
 import { categoriesContract } from '@hyllahq/api-types/categoriesContract';
 import { implement, ORPCError } from '@orpc/server';
@@ -13,6 +14,23 @@ import { wouldCreateCycle } from './categoryTree';
 import type { CategoryDb, CategoryTreeDb } from './db/categoriesDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
+
+const historyContext = (context: Context, workspaceId: string) => ({
+  workspaceId,
+  actor: context.event.context.user.id
+});
+
+/** A placement in a category as a version holds it: by category id, naming the category. */
+const categoryChange = (entityId: string, category: CategoryDb, removed: boolean): HistoryInput => {
+  const state = { tree_code: category.tree_code, code: category.code, label: category.label };
+  return {
+    entityId,
+    kind: 'category',
+    targetKey: category.id,
+    old: removed ? state : null,
+    new: removed ? null : state
+  };
+};
 
 const base = implement(categoriesContract).$context<Context>().use(enforceAccess);
 
@@ -228,24 +246,37 @@ const router = base.router({
     add: base.classification.add.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
       const category = await requireCategory(context.db, input.workspace, input.category_id);
-      await context.db.categories.addToCategory(
-        input.workspace,
-        input.id,
-        input.category_id,
-        new Date()
-      );
+      await context.db.core.transaction(async tx => {
+        const already = (await tx.categories.listForEntity(input.workspace, input.id)).some(
+          existing => existing.id === category.id
+        );
+        await tx.categories.addToCategory(input.workspace, input.id, input.category_id, new Date());
+        if (!already) {
+          await recordChanges(tx, historyContext(context, input.workspace), [
+            categoryChange(input.id, category, false)
+          ]);
+        }
+      });
       return toCategory(category);
     }),
 
     remove: base.classification.remove.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
-      const removed = await context.db.categories.removeFromCategory(
-        input.workspace,
-        input.id,
-        input.category_id
-      );
-      if (!removed)
-        throw new ORPCError('NOT_FOUND', { message: 'The entity is not in the category' });
+      await context.db.core.transaction(async tx => {
+        const category = await tx.categories.getCategory(input.workspace, input.category_id);
+        const removed = await tx.categories.removeFromCategory(
+          input.workspace,
+          input.id,
+          input.category_id
+        );
+        if (!removed)
+          throw new ORPCError('NOT_FOUND', { message: 'The entity is not in the category' });
+        if (category) {
+          await recordChanges(tx, historyContext(context, input.workspace), [
+            categoryChange(input.id, category, true)
+          ]);
+        }
+      });
       return { ok: true };
     })
   }

@@ -1,0 +1,89 @@
+import { SqliteDatabaseBase } from '../../../db/sqliteBase';
+import type { EntityChangeDb, HistoryDatabase, HistoryVersionDb } from './historyDatabase';
+
+const parse = (json: unknown) => (typeof json === 'string' ? JSON.parse(json) : null);
+const stringify = (value: unknown) => (value == null ? null : JSON.stringify(value));
+
+const mapChange = (row: Record<string, unknown>) =>
+  ({
+    ...row,
+    old_value: parse(row['old_value']),
+    new_value: parse(row['new_value'])
+  }) as EntityChangeDb & { sequence: number };
+
+const mapVersion = (row: Record<string, unknown>) =>
+  ({ ...row, created_at: new Date(row['created_at'] as string) }) as HistoryVersionDb;
+
+const versionColumns = `c.sequence, c.actor, c.source, c.message, c.created_at,
+  COUNT(*) AS change_count`;
+
+export class SqliteHistoryDatabase extends SqliteDatabaseBase implements HistoryDatabase {
+  async insertChanges(changes: EntityChangeDb[]) {
+    for (const change of changes) {
+      this.run(
+        `INSERT INTO entity_change (change_set_id, ordinal, workspace_id, entity_id, kind,
+           target_key, old_value, new_value)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          change.change_set_id,
+          change.ordinal,
+          change.workspace_id,
+          change.entity_id,
+          change.kind,
+          change.target_key,
+          stringify(change.old_value),
+          stringify(change.new_value)
+        ]
+      );
+    }
+  }
+
+  async listVersions(workspaceId: string, entityId: string, limit: number, offset: number) {
+    const { total } = this.get<{ total: number }>(
+      `SELECT COUNT(DISTINCT change_set_id) AS total FROM entity_change
+       WHERE workspace_id = ? AND entity_id = ?`,
+      [workspaceId, entityId]
+    )!;
+    const items = this.all(
+      `SELECT ${versionColumns}
+       FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
+       WHERE e.workspace_id = ? AND e.entity_id = ?
+       GROUP BY c.id ORDER BY c.sequence DESC LIMIT ? OFFSET ?`,
+      [workspaceId, entityId, limit, offset],
+      mapVersion
+    );
+    return { items, total };
+  }
+
+  async listChangesAt(workspaceId: string, entityId: string, sequence: number) {
+    const version = this.all(
+      `SELECT ${versionColumns}
+       FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
+       WHERE e.workspace_id = ? AND e.entity_id = ? AND c.sequence = ?
+       GROUP BY c.id`,
+      [workspaceId, entityId, sequence],
+      mapVersion
+    )[0];
+    if (!version) return null;
+    const changes = this.all(
+      `SELECT e.*, c.sequence
+       FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
+       WHERE e.workspace_id = ? AND e.entity_id = ? AND c.sequence = ?
+       ORDER BY e.ordinal`,
+      [workspaceId, entityId, sequence],
+      mapChange
+    );
+    return { version, changes };
+  }
+
+  async listChangesBetween(workspaceId: string, entityId: string, after: number, upTo: number) {
+    return this.all(
+      `SELECT e.*, c.sequence
+       FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
+       WHERE e.workspace_id = ? AND e.entity_id = ? AND c.sequence > ? AND c.sequence <= ?
+       ORDER BY c.sequence, e.ordinal`,
+      [workspaceId, entityId, after, upTo],
+      mapChange
+    );
+  }
+}

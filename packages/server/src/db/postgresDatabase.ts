@@ -9,6 +9,7 @@ import { PostgresEntitiesDatabase } from '../domain/entities/db/postgresEntities
 import { PostgresExternalIdentifiersDatabase } from '../domain/externalIdentifiers/db/postgresExternalIdentifiers';
 import { PostgresJobsDatabase } from '../domain/jobs/db/postgresJobs';
 import { PostgresLocalesDatabase } from '../domain/locales/db/postgresLocales';
+import { PostgresHistoryDatabase } from '../domain/history/db/postgresHistory';
 import { PostgresAuditDatabase } from '../domain/audit/db/postgresAudit';
 import { PostgresValuesDatabase } from '../domain/values/db/postgresValues';
 import { PostgresVariantsDatabase } from '../domain/variants/db/postgresVariants';
@@ -31,6 +32,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   relations: new PostgresRelationsDatabase(sql),
   requirements: new PostgresRequirementsDatabase(sql),
   audit: new PostgresAuditDatabase(sql),
+  history: new PostgresHistoryDatabase(sql),
   core: {
     driver: 'postgres',
     close: async () => {
@@ -79,6 +81,7 @@ export const createPostgresDatabase = async (
     relations: new PostgresRelationsDatabase(sql),
     requirements: new PostgresRequirementsDatabase(sql),
     audit: new PostgresAuditDatabase(sql),
+    history: new PostgresHistoryDatabase(sql),
     core: {
       driver: 'postgres',
       close: () => sql.end(),

@@ -16,6 +16,7 @@ import { createCategoriesHandler } from './domain/categories/categoriesOrpc';
 import { createLocalesHandler } from './domain/locales/localesOrpc';
 import { createRelationsHandler } from './domain/relations/relationsOrpc';
 import { createAuditHandler } from './domain/audit/auditOrpc';
+import { createHistoryHandler } from './domain/history/historyOrpc';
 import { createRequirementsHandler } from './domain/requirements/requirementsOrpc';
 import { createExternalIdentifiersHandler } from './domain/externalIdentifiers/externalIdentifiersOrpc';
 import { createJobsHandler } from './domain/jobs/jobsOrpc';
@@ -88,6 +89,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createRelationsHandler(deps.db));
   app.use(createRequirementsHandler(deps.db));
   app.use(createAuditHandler(deps.db));
+  app.use(createHistoryHandler(deps.db));
   app.use(createVariantsHandler(deps.db));
   app.use(createChannelsHandler(deps.db));
   app.use(createLocalesHandler(deps.db));

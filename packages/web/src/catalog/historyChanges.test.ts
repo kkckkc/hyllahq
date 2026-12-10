@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { describeChange } from './historyChanges';
+
+const names = { attribute: (id: string) => (id === 'a1' ? 'Title' : id) };
+
+describe('describeChange', () => {
+  it('names the attribute and scope of a value, and marks proposals', () => {
+    expect(
+      describeChange(
+        {
+          kind: 'value',
+          target_key: 'a1|sv|web|ui',
+          old_value: { state: 'active', value: 'Sko' },
+          new_value: { state: 'proposed', value: 'Känga' }
+        },
+        names
+      )
+    ).toEqual({
+      kind: 'value',
+      label: 'Title (sv, web)',
+      before: 'Sko',
+      after: 'Känga (proposed)'
+    });
+  });
+
+  it('has no before for a created value and no after for a removed one', () => {
+    const created = describeChange(
+      {
+        kind: 'value',
+        target_key: 'a1|||ui',
+        old_value: null,
+        new_value: { state: 'active', value: 1 }
+      },
+      names
+    );
+    expect(created).toMatchObject({ label: 'Title', before: undefined, after: '1' });
+    const removed = describeChange(
+      { kind: 'catalog', target_key: 'web', old_value: true, new_value: null },
+      names
+    );
+    expect(removed).toMatchObject({ label: 'Catalog web', before: 'In catalog', after: undefined });
+  });
+
+  it('reads fields, relations and identifiers', () => {
+    expect(
+      describeChange(
+        { kind: 'field', target_key: 'family_id', old_value: 'f1', new_value: 'f2' },
+        names
+      )
+    ).toMatchObject({ label: 'family', before: 'f1', after: 'f2' });
+    expect(
+      describeChange(
+        { kind: 'identifier', target_key: 'erp|42', old_value: null, new_value: { system: 'erp' } },
+        names
+      )
+    ).toMatchObject({ label: 'Identifier in erp', after: '42' });
+  });
+});

@@ -11,6 +11,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { recordAudit, snapshot } from '../audit/auditService';
+import { openChangeSet, type ChangeSetHandle } from '../history/historyService';
 import { recordEntityEvent } from './entityAudit';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
@@ -623,13 +624,17 @@ const router = base.router({
       }
 
       // Every rejected value is reported; throwing rolls the whole create back
-      const writeInitialValues = async (tx: DatabaseAdapter, entityId: string) => {
+      const writeInitialValues = async (
+        tx: DatabaseAdapter,
+        changeSet: ChangeSetHandle,
+        entityId: string
+      ) => {
         const fieldErrors: Record<string, string> = {};
         for (const { attribute_id, locale, channel, value } of input.values) {
           try {
             await setValue(
               tx,
-              { workspaceId: input.workspace, actor: context.event.context.user.id },
+              { workspaceId: input.workspace, actor: context.event.context.user.id, changeSet },
               {
                 entityId,
                 attributeId: attribute_id,
@@ -655,13 +660,14 @@ const router = base.router({
 
       const recordEntity = (
         tx: DatabaseAdapter,
+        changeSet: ChangeSetHandle,
         action: 'create' | 'update' | 'delete' | 'move',
         before: EntityDb | undefined,
         after: EntityDb | undefined
       ) =>
         recordEntityEvent(
           tx,
-          auditContext(context, input.workspace),
+          { ...auditContext(context, input.workspace), changeSet },
           action,
           before,
           after,
@@ -684,6 +690,8 @@ const router = base.router({
       };
       await orVariantError(
         db.core.transaction(async tx => {
+          // The record, its catalogs and its first values are one version
+          const changeSet = await openChangeSet(tx, auditContext(context, input.workspace));
           if (parent === null || definition === null) {
             if (Object.keys(input.axis_values).length > 0) {
               throw new VariantError('Only a variant has axis values');
@@ -692,8 +700,8 @@ const router = base.router({
             for (const code of catalogCodes) {
               await tx.catalogs.addToCatalog(input.workspace, created.id, code, now);
             }
-            await recordEntity(tx, 'create', undefined, created);
-            await writeInitialValues(tx, created.id);
+            await recordEntity(tx, changeSet, 'create', undefined, created);
+            await writeInitialValues(tx, changeSet, created.id);
             return;
           }
 
@@ -705,17 +713,17 @@ const router = base.router({
           const axes = await parseAxisValues(tx, input.workspace, level, input.axis_values);
           created.axis_key = axes.key;
           await tx.entities.createEntity(created);
-          await recordEntity(tx, 'create', undefined, created);
+          await recordEntity(tx, changeSet, 'create', undefined, created);
           for (const [attributeId, value] of axes.values) {
             await setValue(
               tx,
-              { workspaceId: input.workspace, actor: context.event.context.user.id },
+              { workspaceId: input.workspace, actor: context.event.context.user.id, changeSet },
               { entityId: created.id, attributeId, source: 'ui' },
               value,
               { allowAxis: true }
             );
           }
-          await writeInitialValues(tx, created.id);
+          await writeInitialValues(tx, changeSet, created.id);
         })
       );
       return toEntity(created);
