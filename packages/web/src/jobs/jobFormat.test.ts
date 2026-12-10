@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { describeRecurrence, runDuration } from './jobFormat';
+
+describe('describeRecurrence', () => {
+  it('describes intervals in minutes and hours', () => {
+    expect(describeRecurrence({ type: 'interval', minutes: 1 })).toBe('Every minute');
+    expect(describeRecurrence({ type: 'interval', minutes: 15 })).toBe('Every 15 minutes');
+    expect(describeRecurrence({ type: 'interval', minutes: 60 })).toBe('Every hour');
+    expect(describeRecurrence({ type: 'interval', minutes: 360 })).toBe('Every 6 hours');
+  });
+
+  it('describes daily and weekly schedules', () => {
+    expect(describeRecurrence({ type: 'daily', timeUtc: '03:30' })).toBe('Daily at 03:30 UTC');
+    expect(describeRecurrence({ type: 'weekly', weekdayUtc: 1, timeUtc: '06:00' })).toBe(
+      'Monday at 06:00 UTC'
+    );
+  });
+});
+
+describe('runDuration', () => {
+  it('is null until the run has finished', () => {
+    expect(runDuration(null, null)).toBeNull();
+    expect(runDuration('2026-01-01T00:00:00Z', null)).toBeNull();
+  });
+
+  it('formats milliseconds, seconds and minutes', () => {
+    expect(runDuration('2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.250Z')).toBe('250 ms');
+    expect(runDuration('2026-01-01T00:00:00Z', '2026-01-01T00:00:05Z')).toBe('5 s');
+    expect(runDuration('2026-01-01T00:00:00Z', '2026-01-01T00:02:05Z')).toBe('2 min 5 s');
+  });
+});
