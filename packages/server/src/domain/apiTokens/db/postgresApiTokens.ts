@@ -1,17 +1,19 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type { ApiTokenDb, ApiTokensDatabase } from './apiTokensDatabase';
 
-type Row = Omit<ApiTokenDb, 'capabilities' | 'catalogs' | 'locales'> & {
+type Row = Omit<ApiTokenDb, 'capabilities' | 'catalogs' | 'locales' | 'attribute_groups'> & {
   capabilities: string;
   catalogs: string;
   locales: string;
+  attribute_groups: string;
 };
 
 const toToken = (row: Row): ApiTokenDb => ({
   ...row,
   capabilities: JSON.parse(row.capabilities) as string[],
   catalogs: JSON.parse(row.catalogs) as string[],
-  locales: JSON.parse(row.locales) as string[]
+  locales: JSON.parse(row.locales) as string[],
+  attribute_groups: JSON.parse(row.attribute_groups) as string[]
 });
 
 export class PostgresApiTokensDatabase extends PostgresDatabaseBase implements ApiTokensDatabase {
@@ -21,7 +23,8 @@ export class PostgresApiTokensDatabase extends PostgresDatabaseBase implements A
         ...token,
         capabilities: JSON.stringify(token.capabilities),
         catalogs: JSON.stringify(token.catalogs),
-        locales: JSON.stringify(token.locales)
+        locales: JSON.stringify(token.locales),
+        attribute_groups: JSON.stringify(token.attribute_groups)
       })}
     `.catch(normalizePostgresError);
   }

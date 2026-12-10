@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { type Access, localesAnywhere, scopeOf } from '@hyllahq/api-types/permissions';
+import {
+  type Access,
+  attributeGroupsAnywhere,
+  localesAnywhere,
+  scopeOf
+} from '@hyllahq/api-types/permissions';
 import { type Entity, entitiesContract } from '@hyllahq/api-types/entitiesContract';
 import {
   type EntityType,
@@ -30,7 +35,12 @@ import {
 } from '../variants/variantTree';
 import { checkScopeUse, toScope, type ScopeUser } from '../attributes/scopeRules';
 import { attributeUsers, groupUsers } from '../attributes/scopeUsage';
-import { isViewable, viewableLocales } from '../workspace/recordAccess';
+import {
+  isViewable,
+  viewableAttributes,
+  viewableAttributesAnywhere,
+  viewableLocales
+} from '../workspace/recordAccess';
 import { appliesToType, listDisplayValue } from './entityListValues';
 import { createEntityTypeWithDefaultFamily } from './entityTypeService';
 
@@ -523,30 +533,45 @@ const router = base.router({
       if (filter.outdated_locale !== undefined && !isViewable(readable, filter.outdated_locale)) {
         throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
       }
+      // Attributes out of reach are left out of matching, titles and the key columns
+      const attributeReach = await viewableAttributesAnywhere(db, access, workspace);
+      const limitedAttributes = attributeGroupsAnywhere(access, 'data.view') !== 'all';
+      const everyAttribute = await db.attributes.listAttributes(workspace, true);
       const { items, total } = await db.entities.searchEntities(workspace, {
         ...filter,
         ...catalogReach(access),
-        ...(readable === 'all' ? {} : { value_locales: readable })
+        ...(readable === 'all' ? {} : { value_locales: readable }),
+        ...(limitedAttributes
+          ? { value_attributes: everyAttribute.map(a => a.id).filter(attributeReach) }
+          : {})
       });
-      const keyAttributes = (await db.attributes.listAttributes(workspace, false)).filter(
-        attribute => attribute.key_attribute && appliesToType(attribute, filter.entity_type_id)
+      const keyAttributes = everyAttribute.filter(
+        attribute =>
+          !attribute.archived &&
+          attribute.key_attribute &&
+          appliesToType(attribute, filter.entity_type_id) &&
+          attributeReach(attribute.id)
       );
       const resolved = await Promise.all(
         items.map(async ({ entity }) => {
           if (keyAttributes.length === 0) return null;
           const values = await db.values.getResolved(workspace, entity.id);
-          if (readable === 'all' || values === null) return values;
-          // Keep what is at the locales the user can read for this record; keys are 'locale|channel'
+          if ((readable === 'all' && !limitedAttributes) || values === null) return values;
+          // Keep what is at the locales and of the attributes the user can read for this record;
+          // keys are 'locale|channel'
           const reach = await viewableLocales(db, access, workspace, entity.id);
+          const attributes = await viewableAttributes(db, access, workspace, entity.id);
           return Object.fromEntries(
-            Object.entries(values).map(([attributeId, cells]) => [
-              attributeId,
-              Object.fromEntries(
-                Object.entries(cells as Record<string, unknown>).filter(([key]) =>
-                  isViewable(reach, key.split('|')[0] ?? '')
+            Object.entries(values)
+              .filter(([attributeId]) => attributes(attributeId))
+              .map(([attributeId, cells]) => [
+                attributeId,
+                Object.fromEntries(
+                  Object.entries(cells as Record<string, unknown>).filter(([key]) =>
+                    isViewable(reach, key.split('|')[0] ?? '')
+                  )
                 )
-              )
-            ])
+              ])
           );
         })
       );
@@ -581,7 +606,13 @@ const router = base.router({
         input.workspace,
         input.id
       );
-      return await readTree(context.db, input.workspace, input.id, reach);
+      const attributes = await viewableAttributes(
+        context.db,
+        context.event.context.access!,
+        input.workspace,
+        input.id
+      );
+      return await readTree(context.db, input.workspace, input.id, reach, attributes);
     }),
 
     create: entities.create.handler(async ({ input, context }) => {

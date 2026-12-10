@@ -43,8 +43,8 @@ describe('formatValue for the roles of a member', () => {
     expect(
       formatValue([
         { role: 'viewer', catalogs: [], locales: [] },
-        { role: 'editor', catalogs: ['sweden'], locales: ['sv-SE'] }
+        { role: 'editor', catalogs: ['sweden'], locales: ['sv-SE'], attribute_groups: ['copy'] }
       ])
-    ).toBe('viewer, editor (sweden; sv-SE)');
+    ).toBe('viewer, editor (sweden; sv-SE; copy)');
   });
 });

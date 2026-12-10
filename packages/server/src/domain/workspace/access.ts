@@ -10,14 +10,23 @@ import type { GrantDb } from './db/workspaceDatabase';
 export const capabilitiesOf = (capabilities: readonly string[]): Capability[] =>
   CAPABILITIES.filter(capability => capabilities.includes(capability));
 
-/** The limits of a stored grant, if it has any. */
-const scopeOf = (grant: GrantDb): Pick<Grant, 'scope'> => {
+/** The limits stored for a grant or a token, if there are any; an empty list is no limit. */
+export const scopeOf = (limits: {
+  catalogs: readonly string[];
+  locales: readonly string[];
+  attribute_groups: readonly string[];
+}): Pick<Grant, 'scope'> => {
   const scope = {
-    ...(grant.catalogs.length > 0 ? { catalogs: grant.catalogs } : {}),
-    ...(grant.locales.length > 0 ? { locales: grant.locales } : {})
+    ...(limits.catalogs.length > 0 ? { catalogs: limits.catalogs } : {}),
+    ...(limits.locales.length > 0 ? { locales: limits.locales } : {}),
+    ...(limits.attribute_groups.length > 0 ? { attributeGroups: limits.attribute_groups } : {})
   };
   return Object.keys(scope).length > 0 ? { scope } : {};
 };
+
+/** Whether a stored grant is limited to some catalogs, locales or attribute groups. */
+export const isLimited = (grant: GrantDb) =>
+  grant.catalogs.length > 0 || grant.locales.length > 0 || grant.attribute_groups.length > 0;
 
 /** A stored grant as the shared permission check sees it. */
 export const toGrant = (grant: GrantDb): Grant => ({

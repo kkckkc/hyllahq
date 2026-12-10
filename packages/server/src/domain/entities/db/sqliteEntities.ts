@@ -273,6 +273,12 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         : `AND (${alias}.locale = '' OR ${alias}.locale IN (SELECT value FROM json_each(?)))`;
     const localeParams =
       filter.value_locales === undefined ? [] : [JSON.stringify(filter.value_locales)];
+    const attributeCondition = (alias: string) =>
+      filter.value_attributes === undefined
+        ? ''
+        : `AND ${alias}.attribute_id IN (SELECT value FROM json_each(?))`;
+    const attributeParams =
+      filter.value_attributes === undefined ? [] : [JSON.stringify(filter.value_attributes)];
     const conditions = ['e.workspace_id = ?', 'e.entity_type_id = ?', 'e.parent_id IS NULL'];
     const params: unknown[] = [workspaceId, filter.entity_type_id];
     if (filter.status !== undefined) {
@@ -303,13 +309,14 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         OR EXISTS (SELECT 1 FROM value_candidate v
           WHERE v.workspace_id = e.workspace_id AND v.entity_id = e.id AND v.state = 'active'
             AND json_type(v.value) = 'text' AND json_extract(v.value, '$') LIKE ? ESCAPE '\\'
-            ${localeCondition('v')})
+            ${localeCondition('v')} ${attributeCondition('v')})
       )`);
-      params.push(pattern, pattern, pattern, ...localeParams);
+      params.push(pattern, pattern, pattern, ...localeParams, ...attributeParams);
     }
     if (filter.outdated_locale !== undefined) {
       conditions.push(`EXISTS (SELECT 1 FROM value_candidate v
           WHERE v.workspace_id = e.workspace_id AND v.state = 'active' AND v.locale = ?
+            ${attributeCondition('v')}
             AND v.source_locale IS NOT NULL AND v.source_sequence IS NOT NULL
             AND v.entity_id IN (WITH RECURSIVE d(id) AS (
               SELECT e.id UNION SELECT c.id FROM entity c JOIN d ON c.parent_id = d.id
@@ -323,7 +330,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
                   SELECT id, parent_id FROM entity WHERE workspace_id = v.workspace_id AND id = v.entity_id
                   UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
                     WHERE p.workspace_id = v.workspace_id) SELECT id FROM a)), 0))`);
-      params.push(filter.outdated_locale);
+      params.push(filter.outdated_locale, ...attributeParams);
     }
     const where = conditions.join(' AND ');
 
@@ -347,10 +354,10 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
          JOIN attribute a ON a.workspace_id = v.workspace_id AND a.id = v.attribute_id
          WHERE v.workspace_id = ? AND v.state = 'active' AND json_type(v.value) = 'text'
            AND v.entity_id IN (${marks})
-           ${localeCondition('v')}
+           ${localeCondition('v')} ${attributeCondition('v')}
          ORDER BY a.key_attribute ASC, a.sort_order DESC, a.code DESC,
            v.locale DESC, v.channel DESC, v.source DESC`,
-        [workspaceId, ...rows.map(row => row['id']), ...localeParams],
+        [workspaceId, ...rows.map(row => row['id']), ...localeParams, ...attributeParams],
         row => row
       );
       // Rows come in reverse order, so the first by key order is written last and wins

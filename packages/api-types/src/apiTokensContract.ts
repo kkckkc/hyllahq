@@ -13,6 +13,9 @@ const apiTokenSchema = z.object({
   capabilities: z.array(z.enum(CAPABILITIES)),
   catalogs: z.array(z.string()).describe('Limits records to these catalogs; empty for all'),
   locales: z.array(z.string()).describe('Limits values to these locales; empty for all'),
+  attribute_groups: z
+    .array(z.string())
+    .describe('Limits values to attributes in these groups (ids); empty for all'),
   prefix: z.string().describe('The start of the token, to tell tokens apart'),
   created_at: z.string(),
   expires_at: z.string().nullable(),
@@ -45,6 +48,7 @@ export const apiTokensContract = {
           capabilities: z.array(z.enum(CAPABILITIES)).min(1),
           catalogs: z.array(z.string()).default([]),
           locales: z.array(z.string()).default([]),
+          attribute_groups: z.array(z.string()).default([]),
           expires_at: z.iso.datetime().nullable().default(null)
         })
       )

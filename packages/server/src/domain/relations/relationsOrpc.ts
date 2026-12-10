@@ -6,7 +6,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
-import { visibleTo } from '../workspace/recordAccess';
+import { viewableAttributesAnywhere, visibleTo } from '../workspace/recordAccess';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
@@ -158,7 +158,8 @@ const router = base.router({
         context.db,
         input.workspace,
         otherIds.filter(id => seen.has(id)),
-        localesAnywhere(access!, 'data.view')
+        localesAnywhere(access!, 'data.view'),
+        await viewableAttributesAnywhere(context.db, access!, input.workspace)
       );
       const result = [];
       for (const relation of relations) {

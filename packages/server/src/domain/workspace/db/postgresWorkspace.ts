@@ -10,10 +10,11 @@ import type {
   WorkspaceDb
 } from './workspaceDatabase';
 
-type GrantRow = Omit<GrantDb, 'capabilities' | 'catalogs' | 'locales'> & {
+type GrantRow = Omit<GrantDb, 'capabilities' | 'catalogs' | 'locales' | 'attribute_groups'> & {
   capabilities: string[];
   catalogs: string[];
   locales: string[];
+  attribute_groups: string[];
 };
 
 type RoleRow = Omit<RoleDb, 'member_count' | 'capabilities'> & {
@@ -32,7 +33,8 @@ const mapGrant = (row: GrantRow): GrantDb => ({
   ...row,
   capabilities: [...row.capabilities].sort(),
   catalogs: [...row.catalogs].sort(),
-  locales: [...row.locales].sort()
+  locales: [...row.locales].sort(),
+  attribute_groups: [...row.attribute_groups].sort()
 });
 
 export class PostgresWorkspaceDatabase extends PostgresDatabaseBase implements WorkspaceDatabase {
@@ -116,7 +118,8 @@ export class PostgresWorkspaceDatabase extends PostgresDatabaseBase implements W
       SELECT g.id, g.workspace_id, g.user_id, g.role_id, g.created_at,
         ARRAY(SELECT rc.capability FROM role_capability rc WHERE rc.role_id = g.role_id) AS capabilities,
         ARRAY(SELECT c.catalog_code FROM member_grant_catalog c WHERE c.grant_id = g.id) AS catalogs,
-        ARRAY(SELECT l.locale_code FROM member_grant_locale l WHERE l.grant_id = g.id) AS locales
+        ARRAY(SELECT l.locale_code FROM member_grant_locale l WHERE l.grant_id = g.id) AS locales,
+        ARRAY(SELECT a.group_id FROM member_grant_attribute_group a WHERE a.grant_id = g.id) AS attribute_groups
       FROM member_grant g WHERE g.workspace_id = ${workspaceId}
       ORDER BY g.created_at, g.user_id, g.role_id
     `.catch(normalizePostgresError);
@@ -128,7 +131,8 @@ export class PostgresWorkspaceDatabase extends PostgresDatabaseBase implements W
       SELECT g.id, g.workspace_id, g.user_id, g.role_id, g.created_at,
         ARRAY(SELECT rc.capability FROM role_capability rc WHERE rc.role_id = g.role_id) AS capabilities,
         ARRAY(SELECT c.catalog_code FROM member_grant_catalog c WHERE c.grant_id = g.id) AS catalogs,
-        ARRAY(SELECT l.locale_code FROM member_grant_locale l WHERE l.grant_id = g.id) AS locales
+        ARRAY(SELECT l.locale_code FROM member_grant_locale l WHERE l.grant_id = g.id) AS locales,
+        ARRAY(SELECT a.group_id FROM member_grant_attribute_group a WHERE a.grant_id = g.id) AS attribute_groups
       FROM member_grant g
       WHERE g.user_id = ${userId}
         AND (${workspaceId ?? null}::text IS NULL OR g.workspace_id = ${workspaceId ?? null})
@@ -176,6 +180,15 @@ export class PostgresWorkspaceDatabase extends PostgresDatabaseBase implements W
           VALUES (${id}, ${workspaceId}, ${code})
         `.catch(normalizePostgresError);
       }
+      await this.sql`DELETE FROM member_grant_attribute_group WHERE grant_id = ${id}`.catch(
+        normalizePostgresError
+      );
+      for (const groupId of new Set(grant.attribute_groups)) {
+        await this.sql`
+          INSERT INTO member_grant_attribute_group (grant_id, workspace_id, group_id)
+          VALUES (${id}, ${workspaceId}, ${groupId})
+        `.catch(normalizePostgresError);
+      }
     }
   }
 
@@ -183,7 +196,7 @@ export class PostgresWorkspaceDatabase extends PostgresDatabaseBase implements W
     await this.setMemberGrants(
       workspaceId,
       userId,
-      roleIds.map(role_id => ({ role_id, catalogs: [], locales: [] })),
+      roleIds.map(role_id => ({ role_id, catalogs: [], locales: [], attribute_groups: [] })),
       at
     );
   }

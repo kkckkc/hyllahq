@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   authorize,
+  attributeGroupsAnywhere,
+  attributeGroupsOf,
   authorizeSomewhere,
+  isAttributeReached,
   capabilityProblem,
   scopeProblem,
   type Access,
@@ -157,5 +160,86 @@ describe('locale scope', () => {
 
   it('is not a whole-workspace grant', () => {
     expect(authorize(access([translator('sv_SE')]), 'data.view')).toBe(false);
+  });
+});
+
+describe('attribute group scope', () => {
+  const marketing = (...attributeGroups: string[]): Grant => ({
+    capabilities: ['workspace.view', 'data.view', 'data.edit'],
+    scope: { attributeGroups }
+  });
+  const limited = (scope: Grant['scope']): Grant => ({
+    capabilities: ['workspace.view', 'data.view', 'data.edit'],
+    scope
+  });
+
+  it('edits and reads attributes in its groups only', () => {
+    const user = access([marketing('copy')]);
+    expect(authorize(user, 'data.edit', { catalogs: ['a'], attributeGroups: ['copy'] })).toBe(true);
+    expect(authorize(user, 'data.edit', { catalogs: ['a'], attributeGroups: ['tech'] })).toBe(
+      false
+    );
+    expect(authorize(user, 'data.view', { catalogs: ['a'], attributeGroups: ['tech'] })).toBe(
+      false
+    );
+  });
+
+  it('reaches an attribute in several groups through any of them', () => {
+    const user = access([marketing('copy')]);
+    expect(authorize(user, 'data.edit', { attributeGroups: ['tech', 'copy'] })).toBe(true);
+  });
+
+  it('reads an attribute in no group, but never changes it', () => {
+    const user = access([marketing('copy')]);
+    expect(authorize(user, 'data.view', { attributeGroups: [] })).toBe(true);
+    expect(authorize(user, 'data.edit', { attributeGroups: [] })).toBe(false);
+    expect(authorize(access([limited(undefined)]), 'data.edit', { attributeGroups: [] })).toBe(
+      true
+    );
+  });
+
+  it('can read a record but not edit it as such', () => {
+    const user = access([marketing('copy')]);
+    expect(authorize(user, 'data.view', { catalogs: ['a'] })).toBe(true);
+    expect(authorize(user, 'data.edit', { catalogs: ['a'] })).toBe(false);
+    expect(scopeOf(user, 'data.view')).toBe('all');
+    expect(scopeOf(user, 'data.edit')).toEqual([]);
+    expect(authorize(user, 'data.view')).toBe(false);
+  });
+
+  it('combines with catalogs and locales using AND', () => {
+    const user = access([
+      limited({ catalogs: ['a'], locales: ['sv_SE'], attributeGroups: ['copy'] })
+    ]);
+    const ok = { catalogs: ['a'], locale: 'sv_SE', attributeGroups: ['copy'] };
+    expect(authorize(user, 'data.edit', ok)).toBe(true);
+    expect(authorize(user, 'data.edit', { ...ok, catalogs: ['b'] })).toBe(false);
+    expect(authorize(user, 'data.edit', { ...ok, locale: 'en_US' })).toBe(false);
+    expect(authorize(user, 'data.edit', { ...ok, attributeGroups: ['tech'] })).toBe(false);
+  });
+
+  it('does not mix the dimensions of different grants', () => {
+    const user = access([limited({ catalogs: ['a'] }), marketing('copy')]);
+    expect(authorize(user, 'data.edit', { catalogs: ['a'], attributeGroups: ['tech'] })).toBe(true);
+    expect(authorize(user, 'data.edit', { catalogs: ['b'], attributeGroups: ['copy'] })).toBe(true);
+    expect(authorize(user, 'data.edit', { catalogs: ['b'], attributeGroups: ['tech'] })).toBe(
+      false
+    );
+    expect(attributeGroupsOf(user, 'data.edit', { catalogs: ['a'] })).toBe('all');
+    expect(attributeGroupsOf(user, 'data.edit', { catalogs: ['b'] })).toEqual(['copy']);
+  });
+
+  it('lists the groups reached', () => {
+    const user = access([
+      limited({ catalogs: ['a'], attributeGroups: ['copy'] }),
+      limited({ catalogs: ['a'], attributeGroups: ['tech'] })
+    ]);
+    expect(attributeGroupsOf(user, 'data.edit', { catalogs: ['a'] })).toEqual(['copy', 'tech']);
+    expect(attributeGroupsOf(user, 'data.edit', { catalogs: ['b'] })).toEqual([]);
+    expect(attributeGroupsAnywhere(user, 'data.edit')).toEqual(['copy', 'tech']);
+    expect(attributeGroupsOf(access([], true), 'data.edit')).toBe('all');
+    expect(isAttributeReached('all', [])).toBe(true);
+    expect(isAttributeReached(['copy'], ['tech', 'copy'])).toBe(true);
+    expect(isAttributeReached(['copy'], [])).toBe(false);
   });
 });

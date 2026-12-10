@@ -89,8 +89,11 @@ the user then sees and edits only the records in them (404 for others, 403 for a
 they may not change), and adds new records only to those catalogs. It can likewise be limited to
 locales (`member_grant_locale`, combined with catalogs using AND): the user then reads and edits only
 values at those locales, plus locale-independent values for reading, and cannot change records as
-such. `authorize(access, capability, { catalogs, locale })` is the one check; `localesOf` lists the
-reachable locales. Every contract procedure declares who may call it (`access` meta, see
+such. And to attribute groups (`member_grant_attribute_group`, combined with the others using AND):
+the user then reads and edits only the values of attributes in those groups (any one group of an
+attribute is enough; an attribute in no group is read-only), and cannot change records as such.
+`authorize(access, capability, { catalogs, locale, attributeGroups })` is the one check;
+`localesOf` and `attributeGroupsOf` list what is reachable. Every contract procedure declares who may call it (`access` meta, see
 `packages/api-types/src/accessMeta.ts`); `enforceAccess` applies it to every router and refuses
 procedures that declare nothing. The server and the web run the same `authorize` function. A user
 without a grant in a workspace cannot see it. Platform administrators (`is_admin`) have every capability everywhere and

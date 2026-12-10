@@ -15,11 +15,17 @@ const scopedRoleSchema = z
     locales: z
       .array(z.string())
       .default([])
-      .describe('Codes of the locales the role is limited to; empty for all')
+      .describe('Codes of the locales the role is limited to; empty for all'),
+    attribute_groups: z
+      .array(z.string())
+      .default([])
+      .describe('Ids of the attribute groups the role is limited to; empty for all')
   })
-  .refine(scope => scope.catalogs.length > 0 || scope.locales.length > 0, {
-    message: 'A limited role needs at least one catalog or locale'
-  });
+  .refine(
+    scope =>
+      scope.catalogs.length > 0 || scope.locales.length > 0 || scope.attribute_groups.length > 0,
+    { message: 'A limited role needs at least one catalog, locale or attribute group' }
+  );
 
 const memberSchema = z.object({
   user_id: z.string(),
@@ -32,7 +38,7 @@ const memberSchema = z.object({
     .describe('Ids of the roles the user holds for the whole workspace, see `roles.list`'),
   scoped_roles: z
     .array(scopedRoleSchema)
-    .describe('Roles the user holds only for some catalogs and/or locales'),
+    .describe('Roles the user holds only for some catalogs, locales and/or attribute groups'),
   created_at: z.string()
 });
 
@@ -58,7 +64,7 @@ export const membersContract = {
       .output(z.array(candidateSchema)),
     /**
      * Adds the user to the workspace, or replaces their roles there. A role is held either for the
-     * whole workspace (`roles`) or limited to catalogs or locales (`scoped_roles`), not both; at least one is
+     * whole workspace (`roles`) or limited to catalogs, locales or attribute groups (`scoped_roles`), not both; at least one is
      * needed. Only roles that are about records can be limited.
      */
     set: oc

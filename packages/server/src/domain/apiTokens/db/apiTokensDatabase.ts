@@ -12,6 +12,8 @@ export type ApiTokenDb = {
   catalogs: string[];
   /** Limits values to these locales; empty for all */
   locales: string[];
+  /** Limits values to attributes in these groups (ids); empty for all */
+  attribute_groups: string[];
   created_at: Date;
   expires_at: Date | null;
   last_used_at: Date | null;

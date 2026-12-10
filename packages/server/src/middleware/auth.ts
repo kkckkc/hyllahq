@@ -5,7 +5,7 @@ import type { DatabaseAdapter } from '../db/database';
 import { hashApiToken, isApiToken } from '../domain/apiTokens/apiTokens';
 import type { UserDbResult } from '../domain/auth/db/authDatabase';
 import { recordSecurityEvent } from '../domain/auth/securityEvents';
-import { capabilitiesOf } from '../domain/workspace/access';
+import { capabilitiesOf, scopeOf } from '../domain/workspace/access';
 import type { createClientIpResolver } from '../utils/clientIp';
 import { ACCESS_TOKEN_COOKIE } from '../utils/cookies';
 
@@ -86,14 +86,7 @@ export const createAuthMiddleware = (
       workspaceId: token.workspace_id,
       grant: {
         capabilities: capabilitiesOf(token.capabilities),
-        ...(token.catalogs.length > 0 || token.locales.length > 0
-          ? {
-              scope: {
-                ...(token.catalogs.length > 0 ? { catalogs: token.catalogs } : {}),
-                ...(token.locales.length > 0 ? { locales: token.locales } : {})
-              }
-            }
-          : {})
+        ...scopeOf(token)
       }
     } satisfies Principal;
   };

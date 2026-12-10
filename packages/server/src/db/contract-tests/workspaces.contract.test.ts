@@ -102,7 +102,14 @@ for (const { driver, create, skip } of databases) {
       await db.workspaces.setMemberGrants(
         'default',
         userId,
-        [{ role_id: 'editor', catalogs: ['sweden', 'norway', 'sweden'], locales: [] }],
+        [
+          {
+            role_id: 'editor',
+            catalogs: ['sweden', 'norway', 'sweden'],
+            locales: [],
+            attribute_groups: []
+          }
+        ],
         at
       );
       expect((await db.workspaces.listUserGrants(userId))[0]?.catalogs).toEqual([
@@ -114,7 +121,7 @@ for (const { driver, create, skip } of databases) {
       await db.workspaces.setMemberGrants(
         'default',
         userId,
-        [{ role_id: 'editor', catalogs: [], locales: [] }],
+        [{ role_id: 'editor', catalogs: [], locales: [], attribute_groups: [] }],
         later
       );
       const [grant] = await db.workspaces.listUserGrants(userId);
@@ -142,7 +149,14 @@ for (const { driver, create, skip } of databases) {
       await db.workspaces.setMemberGrants(
         'default',
         userId,
-        [{ role_id: 'editor', catalogs: [], locales: ['sv-SE', 'da-DK', 'sv-SE'] }],
+        [
+          {
+            role_id: 'editor',
+            catalogs: [],
+            locales: ['sv-SE', 'da-DK', 'sv-SE'],
+            attribute_groups: []
+          }
+        ],
         at
       );
       const [alone] = await db.workspaces.listUserGrants(userId);
@@ -152,7 +166,7 @@ for (const { driver, create, skip } of databases) {
       await db.workspaces.setMemberGrants(
         'default',
         userId,
-        [{ role_id: 'editor', catalogs: ['sweden'], locales: ['sv-SE'] }],
+        [{ role_id: 'editor', catalogs: ['sweden'], locales: ['sv-SE'], attribute_groups: [] }],
         at
       );
       const [both] = await db.workspaces.listUserGrants(userId);
@@ -169,7 +183,62 @@ for (const { driver, create, skip } of databases) {
         db.workspaces.setMemberGrants(
           'default',
           userId,
-          [{ role_id: 'editor', catalogs: [], locales: ['xx-XX'] }],
+          [{ role_id: 'editor', catalogs: [], locales: ['xx-XX'], attribute_groups: [] }],
+          at
+        )
+      ).rejects.toMatchObject({ code: 'foreign' });
+    });
+
+    it('limits a grant to attribute groups, with other limits, and replaces the limit', async () => {
+      const groupIds: string[] = [];
+      for (const code of ['copy', 'tech']) {
+        const id = randomUUID();
+        groupIds.push(id);
+        await db.attributes.createGroup({
+          id,
+          workspace_id: 'default',
+          code,
+          label: code,
+          scope_kind: 'global',
+          scope_id: null,
+          sort_order: 0,
+          created_at: at,
+          updated_at: at
+        });
+      }
+      const [copy, tech] = groupIds as [string, string];
+      await db.workspaces.setMemberGrants(
+        'default',
+        userId,
+        [{ role_id: 'editor', catalogs: [], locales: [], attribute_groups: [tech, copy, tech] }],
+        at
+      );
+      const [limited] = await db.workspaces.listUserGrants(userId);
+      expect(limited?.attribute_groups).toEqual([copy, tech].sort());
+
+      await db.workspaces.setMemberGrants(
+        'default',
+        userId,
+        [{ role_id: 'editor', catalogs: [], locales: [], attribute_groups: [copy] }],
+        at
+      );
+      expect((await db.workspaces.listUserGrants(userId))[0]?.attribute_groups).toEqual([copy]);
+      // A group a grant is limited to cannot be deleted
+      await expect(db.attributes.deleteGroup('default', copy)).rejects.toMatchObject({
+        code: 'foreign'
+      });
+
+      await db.workspaces.setMemberRoles('default', userId, ['editor'], at);
+      expect((await db.workspaces.listUserGrants(userId))[0]?.attribute_groups).toEqual([]);
+      expect(await db.attributes.deleteGroup('default', copy)).toBe(true);
+    });
+
+    it('rejects a grant limited to an unknown attribute group', async () => {
+      await expect(
+        db.workspaces.setMemberGrants(
+          'default',
+          userId,
+          [{ role_id: 'editor', catalogs: [], locales: [], attribute_groups: ['nope'] }],
           at
         )
       ).rejects.toMatchObject({ code: 'foreign' });
@@ -189,7 +258,7 @@ for (const { driver, create, skip } of databases) {
         db.workspaces.setMemberGrants(
           'default',
           userId,
-          [{ role_id: 'editor', catalogs: ['finland'], locales: [] }],
+          [{ role_id: 'editor', catalogs: ['finland'], locales: [], attribute_groups: [] }],
           at
         )
       ).rejects.toMatchObject({ code: 'foreign' });

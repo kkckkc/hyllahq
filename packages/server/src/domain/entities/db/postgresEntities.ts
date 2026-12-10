@@ -183,6 +183,10 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       filter.value_locales === undefined
         ? this.sql``
         : this.sql`AND (v.locale = '' OR v.locale = ANY(${[...filter.value_locales]}::text[]))`;
+    const attributeFilter =
+      filter.value_attributes === undefined
+        ? this.sql``
+        : this.sql`AND v.attribute_id = ANY(${[...filter.value_attributes]}::text[])`;
     const pattern = filter.q === undefined || filter.q === '' ? null : likePattern(filter.q);
     const where = this.sql`
       e.workspace_id = ${workspaceId}
@@ -214,7 +218,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         OR EXISTS (SELECT 1 FROM value_candidate v
           WHERE v.workspace_id = e.workspace_id AND v.entity_id = e.id AND v.state = 'active'
             AND jsonb_typeof(v.value) = 'string' AND (v.value #>> '{}') ILIKE ${pattern}
-            ${localeFilter})
+            ${localeFilter} ${attributeFilter})
       )`
       }
       ${
@@ -222,6 +226,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           ? this.sql``
           : this.sql`AND EXISTS (SELECT 1 FROM value_candidate v
           WHERE v.workspace_id = e.workspace_id AND v.state = 'active' AND v.locale = ${filter.outdated_locale}
+            ${attributeFilter}
             AND v.source_locale IS NOT NULL AND v.source_sequence IS NOT NULL
             AND v.entity_id IN (WITH RECURSIVE d(id) AS (
               SELECT e.id UNION SELECT c.id FROM entity c JOIN d ON c.parent_id = d.id
@@ -256,7 +261,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         WHERE v.workspace_id = ${workspaceId} AND v.state = 'active'
           AND jsonb_typeof(v.value) = 'string'
           AND v.entity_id IN ${this.sql(rows.map(row => row.id))}
-          ${localeFilter}
+          ${localeFilter} ${attributeFilter}
         ORDER BY v.entity_id, a.key_attribute DESC, a.sort_order, a.code,
           v.locale, v.channel, v.source
       `.catch(normalizePostgresError);

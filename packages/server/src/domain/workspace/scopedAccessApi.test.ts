@@ -66,7 +66,8 @@ const userWith = async (
     grants.map(grant => ({
       role_id: grant.role,
       catalogs: grant.catalogs,
-      locales: grant.locales ?? []
+      locales: grant.locales ?? [],
+      attribute_groups: []
     })),
     now
   );

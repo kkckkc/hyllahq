@@ -33,6 +33,8 @@ export type GrantDb = {
   catalogs: string[];
   /** The locales the grant is limited to, sorted; empty when it covers all locales. */
   locales: string[];
+  /** The attribute groups (ids) the grant is limited to, sorted; empty when it covers all. */
+  attribute_groups: string[];
   created_at: Date;
 };
 
@@ -42,6 +44,8 @@ export type GrantInput = {
   catalogs: string[];
   /** Limits the grant to values at these locales; empty for all locales. */
   locales: string[];
+  /** Limits the grant to values of attributes in these groups (ids); empty for all. */
+  attribute_groups: string[];
 };
 
 export type WorkspaceDatabase = {

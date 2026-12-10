@@ -1,6 +1,7 @@
 import { WORKSPACE_ROLE_IDS } from '@hyllahq/api-types/permissions';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import { isLimited } from './access';
 import type { RoleDb } from './db/workspaceDatabase';
 
 const standardOrder = (id: string) => {
@@ -22,12 +23,7 @@ export const orderRoleIds = (ids: string[], roles: Pick<RoleDb, 'id' | 'label'>[
 const managers = async (db: DatabaseAdapter, workspace: string) =>
   new Set(
     (await db.workspaces.listMemberGrants(workspace))
-      .filter(
-        grant =>
-          grant.capabilities.includes('members.manage') &&
-          grant.catalogs.length === 0 &&
-          grant.locales.length === 0
-      )
+      .filter(grant => grant.capabilities.includes('members.manage') && !isLimited(grant))
       .map(grant => grant.user_id)
   ).size;
 

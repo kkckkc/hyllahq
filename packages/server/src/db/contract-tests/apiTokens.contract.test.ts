@@ -16,6 +16,7 @@ const token = (userId: string, overrides: Partial<ApiTokenDb> = {}): ApiTokenDb 
   capabilities: ['workspace.view', 'data.view'],
   catalogs: [],
   locales: [],
+  attribute_groups: [],
   created_at: now,
   expires_at: null,
   last_used_at: null,

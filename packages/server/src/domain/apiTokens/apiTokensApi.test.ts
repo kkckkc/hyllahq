@@ -44,7 +44,13 @@ const call = (method: string, path: string, body?: unknown, cookie = admin) =>
 const withToken = (method: string, path: string, token: string, body?: unknown) =>
   request(method, path, { authorization: `Bearer ${token}` }, body);
 
-type Created = { id: string; token: string; prefix: string; locales: string[] };
+type Created = {
+  id: string;
+  token: string;
+  prefix: string;
+  locales: string[];
+  attribute_groups: string[];
+};
 
 const createToken = async (body: Record<string, unknown> = {}, cookie = admin) => {
   const response = await call(
@@ -212,11 +218,47 @@ describe('API tokens', () => {
     await db.workspaces.setMemberGrants(
       'default',
       owner!.id,
-      [{ role_id: 'viewer', catalogs: [], locales: ['sv-SE'] }],
+      [{ role_id: 'viewer', catalogs: [], locales: ['sv-SE'], attribute_groups: [] }],
       new Date()
     );
     expect((await createToken({ locales: ['sv-SE'] }, editor)).response.status).toBe(201);
     expect((await createToken({ locales: ['da-DK'] }, editor)).response.status).toBe(403);
+    expect((await createToken({}, editor)).response.status).toBe(403);
+  });
+
+  it('limits a token to attribute groups, never beyond those of its owner', async () => {
+    const group = async (code: string) => {
+      const id = randomUUID();
+      await db.attributes.createGroup({
+        id,
+        workspace_id: 'default',
+        code,
+        label: code,
+        scope_kind: 'global',
+        scope_id: null,
+        sort_order: 0,
+        created_at: new Date(),
+        updated_at: new Date()
+      });
+      return id;
+    };
+    const copy = await group('copy');
+    const tech = await group('tech');
+    const limited = await createToken({ attribute_groups: [copy] });
+    expect(limited.response.status).toBe(201);
+    expect(limited.created.attribute_groups).toEqual([copy]);
+
+    expect((await createToken({ attribute_groups: ['nope'] })).response.status).toBe(400);
+
+    const owner = await db.auth.getUserByUsername('editor');
+    await db.workspaces.setMemberGrants(
+      'default',
+      owner!.id,
+      [{ role_id: 'viewer', catalogs: [], locales: [], attribute_groups: [copy] }],
+      new Date()
+    );
+    expect((await createToken({ attribute_groups: [copy] }, editor)).response.status).toBe(201);
+    expect((await createToken({ attribute_groups: [tech] }, editor)).response.status).toBe(403);
     expect((await createToken({}, editor)).response.status).toBe(403);
   });
 
