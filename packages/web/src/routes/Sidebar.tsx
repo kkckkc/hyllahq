@@ -77,6 +77,13 @@ const ChannelsIcon = () => (
   </Icon>
 );
 
+const CompletenessIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M8 12.5l2.7 2.7L16 9.5" />
+  </Icon>
+);
+
 const SettingsIcon = () => (
   <Icon>
     <circle cx="12" cy="12" r="3" />
@@ -138,6 +145,10 @@ export const Sidebar = () => {
           <Link to="/channels" className={styles.link}>
             <ChannelsIcon />
             Channels
+          </Link>
+          <Link to="/completeness" className={styles.link}>
+            <CompletenessIcon />
+            Completeness
           </Link>
         </Section>
         <Section label="System">

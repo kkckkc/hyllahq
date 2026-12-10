@@ -12,6 +12,11 @@ export type EntitySearch = {
   /** A catalog code: only records in it */
   catalog?: string;
   outdatedLocale?: string;
+  /** With the locale: scores the records for this channel */
+  completenessChannel?: string;
+  completenessLocale?: string;
+  /** Only records that are not fully complete */
+  incomplete?: boolean;
   page: number;
 };
 
@@ -21,6 +26,9 @@ export const entitySearchQuery = ({
   status,
   catalog,
   outdatedLocale,
+  completenessChannel,
+  completenessLocale,
+  incomplete,
   page
 }: EntitySearch) =>
   queryOptions({
@@ -33,6 +41,9 @@ export const entitySearchQuery = ({
       status ?? null,
       catalog ?? null,
       outdatedLocale ?? null,
+      completenessChannel ?? null,
+      completenessLocale ?? null,
+      incomplete ?? false,
       page
     ],
     queryFn: () =>
@@ -43,6 +54,9 @@ export const entitySearchQuery = ({
         status,
         catalog,
         outdated_locale: outdatedLocale,
+        completeness_channel: completenessChannel,
+        completeness_locale: completenessLocale,
+        completeness_max: incomplete ? 99 : undefined,
         limit: PAGE_SIZE,
         offset: (page - 1) * PAGE_SIZE
       }),

@@ -1,3 +1,4 @@
+import { refreshAllCompleteness } from '../completeness/completenessService';
 import { requirementsContract } from '@hyllahq/api-types/requirementsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
@@ -103,14 +104,15 @@ const router = base.router({
         await loadAttributeSet(context.db, input.workspace, null, type.id),
         { entity_type_id: type.id, family_id: null }
       );
-      await context.db.core.transaction(tx =>
-        tx.requirements.setRequirements(
+      await context.db.core.transaction(async tx => {
+        await tx.requirements.setRequirements(
           input.workspace,
           'entity_type',
           type.id,
           keysOf(input.requirements)
-        )
-      );
+        );
+        await refreshAllCompleteness(tx, input.workspace);
+      });
       return keysOf(input.requirements);
     }),
 
@@ -143,9 +145,10 @@ const router = base.router({
         await loadAttributeSet(context.db, input.workspace, family.id, family.entity_type_id),
         { entity_type_id: family.entity_type_id, family_id: family.id }
       );
-      await context.db.core.transaction(tx =>
-        tx.requirements.setRequirements(input.workspace, 'family', family.id, keysOf(own))
-      );
+      await context.db.core.transaction(async tx => {
+        await tx.requirements.setRequirements(input.workspace, 'family', family.id, keysOf(own));
+        await refreshAllCompleteness(tx, input.workspace);
+      });
       return keysOf(own);
     }),
 

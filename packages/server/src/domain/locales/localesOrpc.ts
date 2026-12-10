@@ -1,3 +1,4 @@
+import { refreshAllCompleteness } from '../completeness/completenessService';
 import { type Locale, localesContract } from '@hyllahq/api-types/localesContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
@@ -85,6 +86,8 @@ const router = base.router({
       // The stored projection bakes in fallbacks, so a changed chain makes it stale
       if (fallback !== existing.fallback_code) {
         await rebuildAllProjections(context.db, input.workspace);
+      } else if (updated.enabled !== existing.enabled) {
+        await refreshAllCompleteness(context.db, input.workspace);
       }
       return toLocale(updated);
     }),

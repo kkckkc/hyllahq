@@ -1,0 +1,53 @@
+import { oc } from '@orpc/contract';
+import { access } from './accessMeta';
+import { z } from 'zod';
+
+const cellSchema = z.object({
+  channel: z.string(),
+  locale: z.string().describe("'' when the channel has no enabled locale"),
+  required: z.number().int(),
+  filled: z.number().int(),
+  score: z.number().int().describe('Whole percentage, 100 when nothing is required'),
+  missing: z.array(z.string()).describe('Ids of the required attributes without a value')
+});
+
+const overviewCellSchema = z.object({
+  channel: z.string(),
+  locale: z.string(),
+  entities: z.number().int(),
+  complete: z.number().int().describe('Entities with a score of 100'),
+  required: z.number().int(),
+  filled: z.number().int(),
+  score: z.number().int()
+});
+
+/** Anyone who can view an entity can see how complete it is. */
+export const completenessContract = {
+  completeness: {
+    get: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/completeness',
+        description:
+          'How complete an entity is for each channel and locale, and which required attributes are missing. Only values on the entity or inherited from its variant parents count, not locale fallbacks'
+      })
+      .input(z.object({ workspace: z.string(), id: z.string() }))
+      .output(z.object({ cells: z.array(cellSchema) })),
+    overview: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/completeness',
+        description: 'Completeness by channel and locale, optionally for one entity type or family'
+      })
+      .input(
+        z.object({
+          workspace: z.string(),
+          entity_type_id: z.string().optional(),
+          family_id: z.string().optional()
+        })
+      )
+      .output(z.object({ cells: z.array(overviewCellSchema) }))
+  }
+};

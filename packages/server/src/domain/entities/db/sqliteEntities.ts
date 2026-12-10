@@ -313,6 +313,18 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       )`);
       params.push(pattern, pattern, pattern, ...localeParams, ...attributeParams);
     }
+    // No row means nothing is required for the channel and locale, so the record is complete
+    const scored =
+      filter.completeness_channel !== undefined && filter.completeness_locale !== undefined;
+    const scoreSql = `COALESCE((SELECT CASE WHEN c.required = 0 THEN 100
+        ELSE (c.filled * 100) / c.required END FROM completeness c
+      WHERE c.workspace_id = e.workspace_id AND c.entity_id = e.id
+        AND c.channel = ? AND c.locale = ?), 100)`;
+    const scoreParams = scored ? [filter.completeness_channel, filter.completeness_locale] : [];
+    if (scored && filter.completeness_max !== undefined) {
+      conditions.push(`${scoreSql} <= ?`);
+      params.push(...scoreParams, filter.completeness_max);
+    }
     if (filter.outdated_locale !== undefined) {
       conditions.push(`EXISTS (SELECT 1 FROM value_candidate v
           WHERE v.workspace_id = e.workspace_id AND v.state = 'active' AND v.locale = ?
@@ -339,10 +351,11 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       params
     )!;
     const rows = this.all(
-      `SELECT e.*, f.label AS family_label FROM entity e
+      `SELECT e.*, f.label AS family_label, ${scored ? scoreSql : 'NULL'} AS completeness
+       FROM entity e
        JOIN family f ON f.workspace_id = e.workspace_id AND f.id = e.family_id
        WHERE ${where} ORDER BY e.created_at, e.id LIMIT ? OFFSET ?`,
-      [...params, filter.limit, filter.offset],
+      [...scoreParams, ...params, filter.limit, filter.offset],
       row => row
     );
 
@@ -366,10 +379,11 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
 
     return {
       total,
-      items: rows.map(({ family_label, ...row }) => ({
+      items: rows.map(({ family_label, completeness, ...row }) => ({
         entity: mapEntity(row),
         family_label: family_label as string,
-        title: titles.get(row['id'] as string) ?? null
+        title: titles.get(row['id'] as string) ?? null,
+        completeness: completeness === null ? null : Number(completeness)
       }))
     };
   }
@@ -439,6 +453,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     const where = 'workspace_id = ? AND entity_id = ?';
     for (const table of [
       'entity_resolved',
+      'completeness',
       'value_candidate',
       'external_identifier',
       'entity_category',

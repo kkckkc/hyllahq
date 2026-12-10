@@ -12,6 +12,7 @@ import { devContract } from './devContract';
 import { entitiesContract } from './entitiesContract';
 import { externalIdentifiersContract } from './externalIdentifiersContract';
 import { entityTypesContract } from './entityTypesContract';
+import { completenessContract } from './completenessContract';
 import { historyContract } from './historyContract';
 import { jobsContract } from './jobsContract';
 import { membersContract } from './membersContract';
@@ -55,6 +56,7 @@ export const protectedContract = {
   ...relationsContract,
   ...requirementsContract,
   ...validationContract,
+  ...completenessContract,
   ...auditContract,
   ...historyContract
 };

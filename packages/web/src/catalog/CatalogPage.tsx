@@ -18,6 +18,7 @@ import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { useAccess, useCanSomewhere } from '../auth/workspaceAccess';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { catalogsQuery } from '../catalogs/catalogQueries';
+import { channelsQuery } from '../channels/channelQueries';
 import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import styles from './CatalogPage.module.css';
@@ -31,6 +32,11 @@ export type CatalogSearch = {
   catalog?: string;
   /** A locale code: only records with an outdated translation into it */
   outdated?: string;
+  /** With the locale ('' for a channel without one): scores the records for the channel */
+  completenessChannel?: string;
+  completenessLocale?: string;
+  /** Only records that are not fully complete */
+  incomplete?: boolean;
   page?: number;
 };
 
@@ -65,6 +71,20 @@ export const CatalogPage = ({
       readable === 'all' ? list : list.filter(locale => readable.includes(locale.code))
   });
   const catalogs = useQuery(catalogsQuery);
+  const channels = useQuery(channelsQuery);
+  // Each locale a channel serves is scored on its own; a channel without one is scored as a whole
+  const scorings = (channels.data ?? []).flatMap(channel =>
+    (channel.locale_codes.length === 0 ? [''] : channel.locale_codes)
+      .filter(locale => locale === '' || readable === 'all' || readable.includes(locale))
+      .map(locale => ({
+        value: `${channel.code}|${locale}`,
+        label: locale === '' ? channel.label : `${channel.label} · ${locale}`
+      }))
+  );
+  const scoring =
+    search.completenessChannel === undefined
+      ? undefined
+      : `${search.completenessChannel}|${search.completenessLocale ?? ''}`;
   const records = useQuery(
     entitySearchQuery({
       entityTypeId,
@@ -72,6 +92,9 @@ export const CatalogPage = ({
       status: search.status,
       catalog: search.catalog,
       outdatedLocale: search.outdated,
+      completenessChannel: search.completenessChannel,
+      completenessLocale: search.completenessLocale,
+      incomplete: search.incomplete,
       page
     })
   );
@@ -199,6 +222,49 @@ export const CatalogPage = ({
               </SelectContent>
             </Select>
           )}
+          {scorings.length > 0 && (
+            <Select
+              items={[{ value: ALL, label: 'Completeness' }, ...scorings]}
+              value={scoring ?? ALL}
+              onValueChange={value => {
+                const [channel, locale] = String(value).split('|');
+                onSearchChange({
+                  ...search,
+                  completenessChannel: value === ALL ? undefined : channel,
+                  completenessLocale: value === ALL ? undefined : (locale ?? ''),
+                  incomplete: value === ALL ? undefined : search.incomplete,
+                  page: undefined
+                });
+              }}
+            >
+              <SelectTrigger aria-label="Completeness for" size="sm" />
+              <SelectContent>
+                <SelectItem value={ALL}>Completeness</SelectItem>
+                {scorings.map(option => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          {scoring !== undefined && (
+            <Button
+              variant={search.incomplete ? 'solid' : 'ghost'}
+              tone="neutral"
+              size="sm"
+              aria-pressed={search.incomplete === true}
+              onClick={() =>
+                onSearchChange({
+                  ...search,
+                  incomplete: search.incomplete ? undefined : true,
+                  page: undefined
+                })
+              }
+            >
+              Incomplete only
+            </Button>
+          )}
         </div>
         {records.error && <p role="alert">{errorMessage(records.error)}</p>}
         {records.data && (
@@ -211,12 +277,13 @@ export const CatalogPage = ({
                   {records.data.columns.map(column => (
                     <TableHead key={column.attribute_id}>{column.label}</TableHead>
                   ))}
+                  {scoring !== undefined && <TableHead>Completeness</TableHead>}
                   <TableHead>Status</TableHead>
                   <TableHead align="end">Updated</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {records.data.items.map(({ entity, title, family_label, values }) => (
+                {records.data.items.map(({ entity, title, family_label, values, completeness }) => (
                   <TableRow key={entity.id}>
                     <TableCell>
                       <Link
@@ -234,6 +301,9 @@ export const CatalogPage = ({
                         {values[column.attribute_id] ?? <span className={styles.muted}>-</span>}
                       </TableCell>
                     ))}
+                    {scoring !== undefined && (
+                      <TableCell>{completeness === undefined ? '-' : `${completeness}%`}</TableCell>
+                    )}
                     <TableCell>
                       <span className={styles.status}>
                         <span
@@ -256,7 +326,8 @@ export const CatalogPage = ({
                 {q === '' &&
                 search.status === undefined &&
                 search.catalog === undefined &&
-                search.outdated === undefined
+                search.outdated === undefined &&
+                scoring === undefined
                   ? 'There are no records of this type yet.'
                   : 'No records match.'}
               </p>

@@ -5,6 +5,7 @@ import { argon2PasswordHasher } from './auth/argon2PasswordHasher';
 import { createAuthProvider } from './auth/authProviderRegistry';
 import { createJwtTokenService } from './auth/jwtTokenService';
 import { loadDbConfig, loadServerConfig } from './config';
+import { backfillCompleteness } from './domain/completeness/completenessService';
 import { createDatabase } from './db/factory';
 import { configureLogger, createLogger } from './utils/logger';
 
@@ -15,6 +16,7 @@ const main = async () => {
   configureLogger(config.logging);
   const readiness = { shuttingDown: false };
   const db = await createDatabase(loadDbConfig(process.env));
+  await backfillCompleteness(db);
   const app = createApp({
     db,
     config,

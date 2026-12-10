@@ -49,7 +49,12 @@ export const entitySearchItemSchema = z.object({
     .describe('The first text value of the record, key attributes first; its id when it has none'),
   values: z
     .record(z.string(), z.string())
-    .describe('Display text per key attribute id; attributes without a value are left out')
+    .describe('Display text per key attribute id; attributes without a value are left out'),
+  completeness: z
+    .number()
+    .int()
+    .optional()
+    .describe('Percentage for the requested completeness channel and locale')
 });
 
 export const entityColumnSchema = z.object({
@@ -102,6 +107,25 @@ export const entitiesContract = {
             .string()
             .optional()
             .describe('Only records with a translation into this locale that is outdated'),
+          completeness_channel: z
+            .string()
+            .optional()
+            .describe('The channel whose completeness filters and scores the records'),
+          completeness_locale: z
+            .string()
+            .optional()
+            .describe(
+              "With the channel: the locale, or '' for a channel without an enabled locale"
+            ),
+          completeness_max: z.coerce
+            .number()
+            .int()
+            .min(0)
+            .max(100)
+            .optional()
+            .describe(
+              'Only records whose completeness is at most this percentage, so 99 is incomplete'
+            ),
           limit: z.coerce.number().int().min(1).max(100).default(50),
           offset: z.coerce.number().int().min(0).default(0)
         })

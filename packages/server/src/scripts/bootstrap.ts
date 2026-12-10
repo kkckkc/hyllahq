@@ -9,6 +9,7 @@ import { seedDemoCategories } from '../domain/categories/demoCategories';
 import { seedDemoRelations } from '../domain/relations/demoRelations';
 import { seedDemoLocales } from '../domain/locales/demoLocales';
 import { seedDemoEntities } from '../domain/entities/demoEntities';
+import { seedDemoRequirements } from '../domain/requirements/demoRequirements';
 import { seedDemoEntityTypes } from '../domain/entities/demoEntityTypes';
 
 /** Starts over: deletes all data, then creates the admin user and the demo data. */
@@ -53,6 +54,9 @@ const main = async () => {
 
     const entities = await seedDemoEntities(db);
     console.log(`Added ${entities} entities.`);
+
+    const requirements = await seedDemoRequirements(db);
+    console.log(`Added ${requirements} required attributes per channel.`);
 
     const trees = await seedDemoCategories(db);
     console.log(`Added ${trees.trees} category trees with ${trees.categories} categories.`);

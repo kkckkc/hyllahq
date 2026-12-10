@@ -135,6 +135,17 @@
       Translations are flagged as outdated when their source value changes, and records with outdated translations
       can be found.
 
+    - @id:hh.localization.completeness
+      Every record is scored for each channel and locale as the share of the values its channels require that are
+      filled. Only the record's own values and those inherited from its variant parents count, so a missing
+      translation is not hidden by a fallback locale.
+      - @id:hh.localization.completeness.missing
+        A record lists which required attributes are missing for each channel and locale.
+      - @id:hh.localization.completeness.filter
+        Users can show the completeness of a channel and locale in the record list, and limit it to incomplete records.
+      - @id:hh.localization.completeness.overview
+        An overview shows completeness by channel and locale for an entity type, linking to the incomplete records.
+
   - @id:hh.catalog
     Users browse, create and edit product records.
     - @id:hh.catalog.list

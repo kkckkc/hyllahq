@@ -15,7 +15,7 @@ export const resetDatabase = async (config: DbConfig) => {
   try {
     await sql`
       DROP TABLE IF EXISTS
-        requirement,
+        requirement, completeness,
         entity_relation, relation_type,
         entity_category, category, category_tree, catalog_entity,
         external_identifier,
