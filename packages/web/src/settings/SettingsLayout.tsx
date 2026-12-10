@@ -37,6 +37,11 @@ export const SettingsLayout = () => {
           Audit log
         </Link>
       )}
+      {user?.is_admin && (
+        <Link to="/settings/jobs" className={secondaryLinkClass}>
+          Jobs
+        </Link>
+      )}
     </SecondaryLayout>
   );
 };

@@ -11,6 +11,8 @@ import { MembersPage } from './members/MembersPage';
 import { RolesPage } from './members/RolesPage';
 import { UsersPage } from './users/UsersPage';
 import { AuditLogPage } from './audit/AuditLogPage';
+import { JobsPage } from './jobs/JobsPage';
+import { type JobsSearch, jobRunStatuses } from './jobs/jobQueries';
 import { auditActions, auditKinds, type AuditSearch } from './audit/auditQueries';
 import { RelationTypesPage } from './relations/RelationTypesPage';
 import { EntityTypePage, EntityTypesIndexPage, NewEntityTypePage } from './entities/EntityTypePage';
@@ -292,6 +294,35 @@ const auditLogRoute = createRoute({
   }
 });
 
+const jobsRoute = createRoute({
+  beforeLoad: async () => {
+    const user = await queryClient.ensureQueryData(currentUserQuery);
+    if (!user?.is_admin) throw redirect({ to: '/' });
+  },
+  getParentRoute: () => settingsRoute,
+  path: '/jobs',
+  validateSearch: (search: Record<string, unknown>): JobsSearch => {
+    const page = Number(search['page']);
+    const status = jobRunStatuses.find(candidate => candidate === search['status']);
+    return {
+      ...(status ? { status } : {}),
+      ...(typeof search['type'] === 'string' && search['type'] !== ''
+        ? { type: search['type'] }
+        : {}),
+      ...(Number.isInteger(page) && page > 1 ? { page } : {})
+    };
+  },
+  component: () => {
+    const navigate = jobsRoute.useNavigate();
+    return (
+      <JobsPage
+        search={jobsRoute.useSearch()}
+        onSearchChange={search => navigate({ search, replace: true })}
+      />
+    );
+  }
+});
+
 const catalogsRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/catalogs',
@@ -339,7 +370,8 @@ export const router = createRouter({
         rolesRoute,
         usersRoute,
         apiTokensRoute,
-        auditLogRoute
+        auditLogRoute,
+        jobsRoute
       ])
     ])
   ])

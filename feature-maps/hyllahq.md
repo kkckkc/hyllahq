@@ -166,7 +166,8 @@
     Background processing and administration.
     - @id:hh.operations.jobs
       Background and recurring jobs run on one or more job servers with retries; platform administrators can inspect
-      servers, schedules and runs, trigger or enable schedules and cancel queued runs.
+      servers, schedules and runs, trigger or enable schedules and cancel queued runs. A Jobs page under Settings shows
+      server availability, schedules and run history filtered by status and type, with attempts, errors and results.
 
     - @id:hh.operations.logging
       The server writes structured JSON logs with a request id on every response and log line, and one access log line
