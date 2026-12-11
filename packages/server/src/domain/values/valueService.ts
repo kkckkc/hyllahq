@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { type AttributeDefinition, parseAttributeValue } from '../attributes/attributeValues';
 import type { DatabaseAdapter } from '../../db/database';
@@ -21,9 +22,12 @@ import type { PrecedenceOutcome } from '@hyllahq/api-types/valuesContract';
 import {
   type EffectivePolicy,
   effectivePolicy,
+  isUpstreamSource,
   mayWrite,
-  ownerOf
+  ownerOf,
+  UI_SOURCE
 } from '@hyllahq/api-types/attributeOwnership';
+import type { ConflictDb } from '../conflicts/db/conflictsDatabase';
 import { policiesByAttribute, policyOf } from '../attributes/attributePolicy';
 import { refreshCompleteness } from '../completeness/completenessService';
 
@@ -252,6 +256,75 @@ export const rebuildAllProjections = async (
 };
 
 /**
+ * Keeps the conflicts at an address in step with a change to one of its candidates. An upstream
+ * source that changes its value to one other than the active value set by hand opens a conflict,
+ * or updates the open one, so the hand edit is never overwritten unseen. A hand edit keeps the
+ * conflicts it is still in up to date. A conflict that no longer holds, because the values agree
+ * or one of them is gone or set aside, is closed as superseded.
+ */
+const syncConflicts = async (
+  tx: DatabaseAdapter,
+  context: WriteContext,
+  key: CandidateKey,
+  previous: ValueCandidateDb | null,
+  updated: ValueCandidateDb | null
+) => {
+  if (key.source !== UI_SOURCE && !isUpstreamSource(key.source)) return;
+  const address = {
+    workspace_id: key.workspace_id,
+    entity_id: key.entity_id,
+    attribute_id: key.attribute_id,
+    locale: key.locale,
+    channel: key.channel
+  };
+  const now = new Date();
+  const active = (candidate: ValueCandidateDb | null) =>
+    candidate?.state === 'active' ? candidate : null;
+  const open = await tx.conflicts.listOpenAt(address);
+  const supersede = (conflict: ConflictDb) =>
+    tx.conflicts.closeConflict(key.workspace_id, conflict.id, 'superseded', null, now);
+
+  if (key.source === UI_SOURCE) {
+    const manual = active(updated);
+    for (const conflict of open) {
+      const upstream = active(
+        await tx.values.getCandidate({ ...address, source: conflict.source })
+      );
+      if (manual && upstream && !isDeepStrictEqual(manual.value, upstream.value)) {
+        await tx.conflicts.upsertOpen({ ...conflict, manual_value: manual.value, updated_at: now });
+      } else {
+        await supersede(conflict);
+      }
+    }
+    return;
+  }
+
+  const current = open.find(conflict => conflict.source === key.source);
+  const upstream = active(updated);
+  const manual = active(await tx.values.getCandidate({ ...address, source: UI_SOURCE }));
+  if (!upstream || !manual || isDeepStrictEqual(manual.value, upstream.value)) {
+    if (current) await supersede(current);
+    return;
+  }
+  // Only a change from upstream is news; the same value written again leaves things as they are
+  const changed = active(previous) === null || !isDeepStrictEqual(previous?.value, upstream.value);
+  if (!changed && !current) return;
+  await tx.conflicts.upsertOpen({
+    id: randomUUID(),
+    ...address,
+    source: key.source,
+    manual_value: manual.value,
+    upstream_value: upstream.value,
+    job: changed ? (context.job ?? null) : (current?.job ?? null),
+    status: 'open',
+    resolved_by: null,
+    resolved_at: null,
+    created_at: now,
+    updated_at: now
+  });
+};
+
+/**
  * Applies one change to a candidate: records it in a change set, in the same transaction, and
  * refreshes the projection of the entity and of everything that inherits from it.
  */
@@ -271,6 +344,7 @@ const applyChange = async (
 
     if (updated) await tx.values.upsertCandidate(updated);
     else await tx.values.deleteCandidate(key);
+    await syncConflicts(tx, context, key, previous, updated);
 
     const changeSet =
       context.changeSet ??
@@ -537,9 +611,12 @@ export const setValue = async (
   });
   if (
     skipUnchanged &&
-    existing?.state === state &&
     sourceLocale === undefined &&
-    isDeepStrictEqual(existing.value, parsed.value)
+    existing !== null &&
+    isDeepStrictEqual(existing.value, parsed.value) &&
+    // A value rejected in review stays rejected until its source sends another
+    (existing.state === state ||
+      (existing.state === 'rejected' && state === 'active' && isUpstreamSource(address.source)))
   ) {
     return false;
   }
@@ -669,8 +746,16 @@ export type ReadValue = {
   from: { entity_id: string; locale: string; channel: string; source: string };
   /** The locale the value is taken from when a fallback locale supplied it; null otherwise. */
   fallback: { locale: string } | null;
-  /** Other sources with a different value at the same address, which lost on precedence. */
-  conflicts: { source: string; value: unknown; provenance: Provenance }[];
+  /**
+   * Other sources with a different value at the same address, which lost on precedence, with the
+   * open conflict to review between that value and the one set by hand, if there is one.
+   */
+  conflicts: {
+    source: string;
+    value: unknown;
+    provenance: Provenance;
+    conflict_id: string | null;
+  }[];
   /** Where the value shown came from. */
   provenance: Provenance;
   /** Why the value won: the policy that applied and every candidate resolution looked at. */
@@ -714,6 +799,7 @@ export const readValues = async (
   const policies = await policiesByAttribute(db, workspaceId);
   const locales = await localesOf(db, workspaceId, override);
   const candidates = await db.values.listCandidates(workspaceId, chain);
+  const openConflicts = await db.conflicts.listOpenForEntities(workspaceId, chain);
 
   const allowed = await familyAttributeIds(db, workspaceId, entityId);
   const attributeIds = [...new Set(candidates.map(candidate => candidate.attribute_id))]
@@ -759,10 +845,28 @@ export const readValues = async (
         value: result.value,
         from: result.from,
         fallback: result.fallback,
-        conflicts: result.conflicts.map(conflict => ({
-          ...conflict,
-          provenance: provenanceOf(at(conflict.source))
-        })),
+        conflicts: result.conflicts.map(conflict => {
+          // A conflict is between the value set by hand and an upstream one, whichever won
+          const upstream =
+            result.from.source === UI_SOURCE
+              ? conflict.source
+              : conflict.source === UI_SOURCE
+                ? result.from.source
+                : null;
+          const open = openConflicts.find(
+            candidate =>
+              candidate.attribute_id === attributeId &&
+              candidate.entity_id === result.from.entity_id &&
+              candidate.locale === result.from.locale &&
+              candidate.channel === result.from.channel &&
+              candidate.source === upstream
+          );
+          return {
+            ...conflict,
+            provenance: provenanceOf(at(conflict.source)),
+            conflict_id: open?.id ?? null
+          };
+        }),
         provenance: provenanceOf(winner),
         precedence: {
           policy: policy.sources,

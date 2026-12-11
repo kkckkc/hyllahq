@@ -291,7 +291,27 @@ standalone workspace is the same as one where the UI owns everything.
   attribute.
 - A resolved value carries `conflicts`: other sources at the winning address with a different
   value. A hand edit over an import value therefore stays visible as a conflict in the record
-  editor. Accepting or rejecting a conflict is #14.
+  editor.
+
+### Conflict review (#14)
+
+`value_conflict` records an upstream change that hit a value set by hand, so it can be reviewed.
+
+- An upstream source is any source but `ui` and `rule:*`. When one writes an active value that
+  differs from its previous one, and an active `ui` candidate at the same address (entity,
+  attribute, locale, channel) holds a different value, a conflict is opened in the same
+  transaction. A hand edit over an upstream value opens none: that is a choice, not a collision.
+- There is at most one open conflict per address and upstream source (a partial unique index).
+  A further upstream change updates it, and so does a hand edit that still differs. One that no
+  longer holds, because the values agree or either candidate is removed or set aside, is closed
+  as `superseded`.
+- Precedence is unchanged: an owning upstream source still shows at once, but the conflict is
+  raised all the same.
+- Resolving: `accept` rejects the `ui` candidate, `reject` rejects the upstream one, `dismiss`
+  changes no value. Each is a normal change with history and audit. A rejected upstream value
+  stays rejected when the source sends the same value again; a different one activates it and
+  raises a new conflict.
+- A resolved value lists `conflict_id` on each entry of `conflicts` that has an open conflict.
 
 ### Precedence per group (#12)
 

@@ -14,6 +14,7 @@ import type { LocalesDatabase } from '../domain/locales/db/localesDatabase';
 import type { JobsDatabase } from '../domain/jobs/db/jobsDatabase';
 import type { JobFilesDatabase } from '../domain/jobFiles/db/jobFilesDatabase';
 import type { ImportSourcesDatabase } from '../domain/importSources/db/importSourcesDatabase';
+import type { ConflictsDatabase } from '../domain/conflicts/db/conflictsDatabase';
 import type { VariantsDatabase } from '../domain/variants/db/variantsDatabase';
 import type { ValuesDatabase } from '../domain/values/db/valuesDatabase';
 import type { WorkspaceDatabase } from '../domain/workspace/db/workspaceDatabase';
@@ -40,6 +41,7 @@ export type DatabaseAdapter = {
   attributes: AttributesDatabase;
   entities: EntitiesDatabase;
   values: ValuesDatabase;
+  conflicts: ConflictsDatabase;
   locales: LocalesDatabase;
   catalogs: CatalogsDatabase;
   externalIdentifiers: ExternalIdentifiersDatabase;

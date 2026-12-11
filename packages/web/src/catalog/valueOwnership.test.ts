@@ -32,7 +32,12 @@ describe('ownershipLock', () => {
 
 describe('sourceNotes', () => {
   it('says nothing about a value set by hand that no one disagrees with', () => {
-    expect(sourceNotes(resolved('ui'))).toEqual({ from: null, conflict: null, conflicts: [] });
+    expect(sourceNotes(resolved('ui'))).toEqual({
+      from: null,
+      conflict: null,
+      review: false,
+      conflicts: []
+    });
   });
 
   it('names the source of an upstream value', () => {
@@ -41,7 +46,14 @@ describe('sourceNotes', () => {
 
   it('shows a hand edit over an upstream value as an override', () => {
     const notes = sourceNotes(
-      resolved('ui', [{ source: 'import:erp', value: 'E-1', provenance: provenance('import:erp') }])
+      resolved('ui', [
+        {
+          source: 'import:erp',
+          value: 'E-1',
+          provenance: provenance('import:erp'),
+          conflict_id: null
+        }
+      ])
     );
     expect(notes.conflict).toBe('overrides import:erp');
     expect(notes.conflicts).toEqual(['import:erp: E-1']);
@@ -49,10 +61,28 @@ describe('sourceNotes', () => {
 
   it('shows a hand edit that lost to the owner as a conflict', () => {
     const notes = sourceNotes(
-      resolved('import:erp', [{ source: 'ui', value: 'by hand', provenance: provenance('ui') }])
+      resolved('import:erp', [
+        { source: 'ui', value: 'by hand', provenance: provenance('ui'), conflict_id: null }
+      ])
     );
     expect(notes).toMatchObject({ from: 'import:erp', conflict: 'conflict' });
     expect(notes.conflicts).toEqual(['Set by hand: by hand']);
+  });
+});
+
+describe('sourceNotes for conflicts to review', () => {
+  it('flags an upstream change to a value set by hand that is not reviewed yet', () => {
+    const notes = sourceNotes(
+      resolved('ui', [
+        {
+          source: 'import:erp',
+          value: 'E-2',
+          provenance: provenance('import:erp'),
+          conflict_id: 'c1'
+        }
+      ])
+    );
+    expect(notes).toMatchObject({ conflict: 'needs review', review: true });
   });
 });
 

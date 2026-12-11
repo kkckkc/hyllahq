@@ -137,6 +137,19 @@
   font-weight: 500;
 }
 
+/* Settling an open conflict from the record, under the value it is about */
+.reviewActions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.reviewButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .dot {
   width: 0.4375rem;
   height: 0.4375rem;

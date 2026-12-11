@@ -118,7 +118,8 @@
       an external source is read-only in the record editor, and a source the policy does not list cannot write it (an
       import reports it on the record). Values from every source are kept side by side, and the value shown comes
       from the source with the highest precedence. When another source holds a different value, for example an import
-      value overridden by hand, the record shows the conflict. Attributes let every source write by default, with
+      value overridden by hand, the record shows the conflict, and an upstream change to a value set by hand is raised
+      for review (see hh.integration.conflict-review). Attributes let every source write by default, with
       hand edits first, and policy changes are versioned in the audit log. An attribute without a policy of its own
       follows the one of its attribute group (see hh.model.source-precedence).
 
@@ -249,8 +250,18 @@
     - @id:hh.integration.import-sources
       Users can save the mapping of an upstream system as an import source, reuse it for later files, and write its values
       as that system's own source (`import:<code>`), so an import replaces only what the system set before and values set
-      by hand are kept; the attribute's ownership policy decides which of them is shown. An empty cell removes the source's own value. Administrators list, edit and delete sources on an
+      by hand are kept; the attribute's ownership policy decides which of them is shown, and a change to a value set by
+      hand is raised as a conflict to review. An empty cell removes the source's own value. Administrators list, edit and delete sources on an
       Import sources page, and changes to them are recorded in the audit log.
+
+    - @id:hh.integration.conflict-review
+      When an import changes a value to something other than the value set by hand at the same place, a conflict is
+      raised, so no manual enrichment is overwritten unseen, even where the import owns the attribute and its value is
+      shown. Users review open conflicts on a Conflicts page, counted in the sidebar and linked from the import that
+      raised them, or from the value in the record editor. For each they can use the upstream value (the value set by
+      hand is set aside), keep their own (the upstream value is rejected until the source sends a different one), or
+      dismiss it and let precedence decide. Further changes update an open conflict, one that no longer holds closes by
+      itself, and each decision is recorded in the record's history. Reviewing requires the right to edit the value.
 
     - @id:hh.integration.delta-sync
       An import skips each row that is unchanged since its source last applied it, and applies only the values that

@@ -49,6 +49,13 @@ export const mayWrite = (sources: readonly string[], source: string) =>
 /** The source that owns the attribute: the first of its policy. */
 export const ownerOf = (sources: readonly string[]) => sources[0] ?? UI_SOURCE;
 
+/**
+ * A source that brings data from outside, such as an import, as opposed to a hand edit or a rule.
+ * A change it makes to a value set by hand is raised as a conflict to review.
+ */
+export const isUpstreamSource = (source: string) =>
+  source !== UI_SOURCE && !source.startsWith('rule:');
+
 /** Values of the attribute can be edited by hand only when the UI owns it. */
 export const isUiEditable = (sources: readonly string[]) => ownerOf(sources) === UI_SOURCE;
 

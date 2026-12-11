@@ -11,6 +11,7 @@ import { SqliteExternalIdentifiersDatabase } from '../domain/externalIdentifiers
 import { SqliteJobsDatabase } from '../domain/jobs/db/sqliteJobs';
 import { SqliteJobFilesDatabase } from '../domain/jobFiles/db/sqliteJobFiles';
 import { SqliteImportSourcesDatabase } from '../domain/importSources/db/sqliteImportSources';
+import { SqliteConflictsDatabase } from '../domain/conflicts/db/sqliteConflicts';
 import { SqliteApiTokensDatabase } from '../domain/apiTokens/db/sqliteApiTokens';
 import { SqliteLocalesDatabase } from '../domain/locales/db/sqliteLocales';
 import { SqliteHistoryDatabase } from '../domain/history/db/sqliteHistory';
@@ -37,6 +38,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   const attributes = new SqliteAttributesDatabase(db);
   const entities = new SqliteEntitiesDatabase(db);
   const values = new SqliteValuesDatabase(db);
+  const conflicts = new SqliteConflictsDatabase(db);
   const locales = new SqliteLocalesDatabase(db);
   const catalogs = new SqliteCatalogsDatabase(db);
   const externalIdentifiers = new SqliteExternalIdentifiersDatabase(db);
@@ -63,6 +65,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     attributes,
     entities,
     values,
+    conflicts,
     locales,
     catalogs,
     externalIdentifiers,
@@ -107,6 +110,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     attributes,
     entities,
     values,
+    conflicts,
     locales,
     catalogs,
     externalIdentifiers,

@@ -3,6 +3,7 @@ import {
   DEFAULT_SOURCES,
   effectivePolicy,
   isUiEditable,
+  isUpstreamSource,
   matchedPattern,
   mayWrite,
   ownerOf,
@@ -102,5 +103,14 @@ describe('matchedPattern', () => {
   it('names the entry that gives a source its rank', () => {
     expect(matchedPattern(['ui', 'import:*'], 'import:erp')).toBe('import:*');
     expect(matchedPattern(['ui'], 'import:erp')).toBeNull();
+  });
+});
+
+describe('isUpstreamSource', () => {
+  it('counts imports and other systems, but not hand edits or rules', () => {
+    expect(isUpstreamSource('import')).toBe(true);
+    expect(isUpstreamSource('import:erp')).toBe(true);
+    expect(isUpstreamSource('ui')).toBe(false);
+    expect(isUpstreamSource('rule:abc')).toBe(false);
   });
 });

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useCanSomewhere } from '../auth/workspaceAccess';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
+import { openConflictCountQuery } from '../conflicts/conflictQueries';
 import type { ReactNode } from 'react';
 import { Brand } from './Brand';
 import styles from './Sidebar.module.css';
@@ -107,6 +108,15 @@ const ImportSourcesIcon = () => (
   </Icon>
 );
 
+const ConflictsIcon = () => (
+  <Icon>
+    <path d="M7 4v10" />
+    <path d="m4 11 3 3 3-3" />
+    <path d="M17 20V10" />
+    <path d="m14 13 3-3 3 3" />
+  </Icon>
+);
+
 const JobsIcon = () => (
   <Icon>
     <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
@@ -130,6 +140,7 @@ const Section = ({ label, children }: { label: string; children: ReactNode }) =>
 export const Sidebar = () => {
   const entityTypes = useQuery(entityTypesQuery);
   const canImport = useCanSomewhere('data.edit');
+  const openConflicts = useQuery(openConflictCountQuery()).data?.open ?? 0;
   return (
     <div className={styles.sidebar}>
       <div className={styles.brand}>
@@ -197,6 +208,16 @@ export const Sidebar = () => {
           <Link to="/import-sources" className={styles.link}>
             <ImportSourcesIcon />
             Import sources
+          </Link>
+          <Link to="/conflicts" search={{}} className={styles.link}>
+            <ConflictsIcon />
+            Conflicts
+            {openConflicts > 0 && (
+              <span className={styles.count}>
+                {openConflicts}
+                <span className={styles.visuallyHidden}> to review</span>
+              </span>
+            )}
           </Link>
           <Link to="/jobs" search={{}} className={styles.link}>
             <JobsIcon />
