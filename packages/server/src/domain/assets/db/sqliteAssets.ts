@@ -1,0 +1,147 @@
+import { SqliteDatabaseBase } from '../../../db/sqliteBase';
+import type { AssetDb, AssetFilter, AssetRowDb, AssetsDatabase } from './assetsDatabase';
+
+/** Escapes LIKE wildcards so that the search text is matched literally. */
+const like = (text: string) => `%${text.replace(/[\\%_]/g, match => `\\${match}`)}%`;
+
+const SELECT = `
+  SELECT a.*, u.display_name AS created_by_name,
+    (SELECT json_group_array(tag) FROM (SELECT tag FROM asset_tag WHERE asset_id = a.id ORDER BY tag))
+      AS tags
+  FROM asset a LEFT JOIN app_user u ON u.id = a.created_by`;
+
+const mapAsset = (row: Record<string, unknown>): AssetRowDb =>
+  ({
+    ...row,
+    has_thumbnail: row['has_thumbnail'] === 1,
+    tags: JSON.parse(row['tags'] as string) as string[],
+    created_at: new Date(row['created_at'] as string),
+    updated_at: new Date(row['updated_at'] as string)
+  }) as AssetRowDb;
+
+const conditions = (filter: AssetFilter) => {
+  const clauses = ['a.workspace_id = ?'];
+  const params: unknown[] = [filter.workspaceId];
+  if (filter.kind !== undefined) {
+    clauses.push('a.kind = ?');
+    params.push(filter.kind);
+  }
+  if (filter.search !== undefined && filter.search !== '') {
+    clauses.push("a.name LIKE ? ESCAPE '\\'");
+    params.push(like(filter.search));
+  }
+  const tags = [...new Set(filter.tags ?? [])];
+  if (tags.length > 0) {
+    clauses.push(
+      `(SELECT COUNT(*) FROM asset_tag t WHERE t.asset_id = a.id
+         AND t.tag IN (${tags.map(() => '?').join(', ')})) = ?`
+    );
+    params.push(...tags, tags.length);
+  }
+  return { where: `WHERE ${clauses.join(' AND ')}`, params };
+};
+
+const ORDER: Record<AssetFilter['sort'], string> = {
+  recent: 'a.created_at DESC, a.id',
+  largest: 'a.size DESC, a.created_at DESC, a.id'
+};
+
+export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDatabase {
+  async listAssets(filter: AssetFilter) {
+    const { where, params } = conditions(filter);
+    const total = this.get<{ total: number }>(
+      `SELECT COUNT(*) AS total FROM asset a ${where}`,
+      params
+    )!.total;
+    const items = this.all(
+      `${SELECT} ${where} ORDER BY ${ORDER[filter.sort]} LIMIT ? OFFSET ?`,
+      [...params, filter.limit, filter.offset],
+      mapAsset
+    );
+    return { items, total };
+  }
+
+  async getAsset(workspaceId: string, id: string) {
+    return this.get(`${SELECT} WHERE a.workspace_id = ? AND a.id = ?`, [workspaceId, id], mapAsset);
+  }
+
+  async createAsset(asset: AssetDb) {
+    this.run(
+      `INSERT INTO asset (id, workspace_id, kind, name, content_type, size, sha256, file_key, width,
+         height, duration_ms, has_thumbnail, created_by, updated_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        asset.id,
+        asset.workspace_id,
+        asset.kind,
+        asset.name,
+        asset.content_type,
+        asset.size,
+        asset.sha256,
+        asset.file_key,
+        asset.width,
+        asset.height,
+        asset.duration_ms,
+        asset.has_thumbnail ? 1 : 0,
+        asset.created_by,
+        asset.updated_by,
+        asset.created_at.toISOString(),
+        asset.updated_at.toISOString()
+      ]
+    );
+    this.insertTags(asset.id, asset.tags);
+  }
+
+  async updateAsset(asset: AssetDb) {
+    const changed =
+      this.run(
+        `UPDATE asset SET kind = ?, name = ?, content_type = ?, size = ?, sha256 = ?, file_key = ?,
+           width = ?, height = ?, duration_ms = ?, has_thumbnail = ?, updated_by = ?, updated_at = ?
+         WHERE workspace_id = ? AND id = ?`,
+        [
+          asset.kind,
+          asset.name,
+          asset.content_type,
+          asset.size,
+          asset.sha256,
+          asset.file_key,
+          asset.width,
+          asset.height,
+          asset.duration_ms,
+          asset.has_thumbnail ? 1 : 0,
+          asset.updated_by,
+          asset.updated_at.toISOString(),
+          asset.workspace_id,
+          asset.id
+        ]
+      ).changes === 1;
+    if (changed) {
+      this.run('DELETE FROM asset_tag WHERE asset_id = ?', [asset.id]);
+      this.insertTags(asset.id, asset.tags);
+    }
+    return changed;
+  }
+
+  async deleteAsset(workspaceId: string, id: string) {
+    const asset = await this.getAsset(workspaceId, id);
+    if (asset === null) return null;
+    this.run('DELETE FROM asset WHERE workspace_id = ? AND id = ?', [workspaceId, id]);
+    const { created_by_name: _, ...deleted } = asset;
+    return deleted;
+  }
+
+  async listTags(workspaceId: string) {
+    return this.all(
+      `SELECT t.tag, COUNT(*) AS count FROM asset_tag t JOIN asset a ON a.id = t.asset_id
+       WHERE a.workspace_id = ? GROUP BY t.tag ORDER BY t.tag`,
+      [workspaceId],
+      row => ({ tag: row['tag'] as string, count: row['count'] as number })
+    );
+  }
+
+  private insertTags(assetId: string, tags: string[]) {
+    for (const tag of new Set(tags)) {
+      this.run('INSERT INTO asset_tag (asset_id, tag) VALUES (?, ?)', [assetId, tag]);
+    }
+  }
+}

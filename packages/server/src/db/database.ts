@@ -1,3 +1,4 @@
+import type { AssetsDatabase } from '../domain/assets/db/assetsDatabase';
 import type { ApiTokensDatabase } from '../domain/apiTokens/db/apiTokensDatabase';
 import type { AttributesDatabase } from '../domain/attributes/db/attributesDatabase';
 import type { CatalogsDatabase } from '../domain/catalogs/db/catalogsDatabase';
@@ -56,4 +57,5 @@ export type DatabaseAdapter = {
   history: HistoryDatabase;
   events: EventsDatabase;
   webhooks: WebhooksDatabase;
+  assets: AssetsDatabase;
 };

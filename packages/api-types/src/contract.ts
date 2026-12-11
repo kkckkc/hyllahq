@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { catalogsContract } from './catalogsContract';
 import { categoriesContract } from './categoriesContract';
 import { channelsContract } from './channelsContract';
+import { assetFilesContract, assetsContract } from './assetsContract';
 import { auditContract } from './auditContract';
 import { apiTokensContract } from './apiTokensContract';
 import { attributesContract } from './attributesContract';
@@ -72,7 +73,9 @@ export const protectedContract = {
   ...transfersContract,
   ...importSourcesContract,
   ...eventsContract,
-  ...webhooksContract
+  ...webhooksContract,
+  ...assetsContract,
+  ...assetFilesContract
 };
 
 // Dev routes are public, so the user switcher works from the login screen, but each handler

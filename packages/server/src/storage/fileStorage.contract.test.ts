@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { FileNotFoundError, type FileStorage } from './fileStorage';
+import { bytesOf, FileNotFoundError, type FileStorage, streamOf } from './fileStorage';
 import { createFsStorage } from './fsStorage';
 import { createMemoryStorage } from './memoryStorage';
 
@@ -24,15 +24,25 @@ const storages: [string, () => Promise<FileStorage>][] = [
   ['memory', async () => createMemoryStorage()]
 ];
 
-const bytes = (text: string) => new TextEncoder().encode(text);
-const text = (content: Uint8Array) => new TextDecoder().decode(content);
+const bytes = (text: string) => streamOf(new TextEncoder().encode(text));
+const text = async (content: Promise<ReadableStream<Uint8Array>>) =>
+  new TextDecoder().decode(await bytesOf(await content));
+
+/** A stream that yields the chunks, then fails. */
+const failing = (...chunks: string[]) =>
+  new ReadableStream<Uint8Array>({
+    start: controller => {
+      for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+      controller.error(new Error('Upload aborted'));
+    }
+  });
 
 describe.each(storages)('%s file storage', (_, createStorage) => {
   it('reads back what was written', async () => {
     const storage = await createStorage();
     await storage.write('ws', 'assets', 'a', bytes('hello'));
 
-    expect(text(await storage.read('ws', 'assets', 'a'))).toBe('hello');
+    expect(await text(storage.read('ws', 'assets', 'a'))).toBe('hello');
     expect(await storage.exists('ws', 'assets', 'a')).toBe(true);
   });
 
@@ -41,7 +51,7 @@ describe.each(storages)('%s file storage', (_, createStorage) => {
     await storage.write('ws', 'assets', 'a', bytes('old'));
     await storage.write('ws', 'assets', 'a', bytes('new'));
 
-    expect(text(await storage.read('ws', 'assets', 'a'))).toBe('new');
+    expect(await text(storage.read('ws', 'assets', 'a'))).toBe('new');
   });
 
   it('reports a missing file', async () => {
@@ -77,14 +87,45 @@ describe.each(storages)('%s file storage', (_, createStorage) => {
     expect(await storage.exists('other', 'assets', 'a')).toBe(true);
   });
 
+  it('writes a stream of many chunks and reports its size', async () => {
+    const storage = await createStorage();
+    const parts = Array.from({ length: 100 }, (_, index) => `${index},`);
+    const content = new ReadableStream<Uint8Array>({
+      start: controller => {
+        for (const part of parts) controller.enqueue(new TextEncoder().encode(part));
+        controller.close();
+      }
+    });
+
+    const { size } = await storage.write('ws', 'assets', 'a', content);
+
+    expect(await text(storage.read('ws', 'assets', 'a'))).toBe(parts.join(''));
+    expect(size).toBe(parts.join('').length);
+  });
+
+  it('keeps the old content when the stream fails', async () => {
+    const storage = await createStorage();
+    await storage.write('ws', 'assets', 'a', bytes('old'));
+
+    await expect(storage.write('ws', 'assets', 'a', failing('ne', 'w'))).rejects.toThrow(
+      'Upload aborted'
+    );
+    await expect(storage.write('ws', 'assets', 'b', failing('x'))).rejects.toThrow(
+      'Upload aborted'
+    );
+
+    expect(await text(storage.read('ws', 'assets', 'a'))).toBe('old');
+    expect(await storage.exists('ws', 'assets', 'b')).toBe(false);
+  });
+
   it('does not share buffers with callers', async () => {
     const storage = await createStorage();
-    const content = bytes('abc');
-    await storage.write('ws', 'assets', 'a', content);
+    const content = new TextEncoder().encode('abc');
+    await storage.write('ws', 'assets', 'a', streamOf(content));
     content[0] = 0;
-    (await storage.read('ws', 'assets', 'a'))[1] = 0;
+    (await bytesOf(await storage.read('ws', 'assets', 'a')))[1] = 0;
 
-    expect(text(await storage.read('ws', 'assets', 'a'))).toBe('abc');
+    expect(await text(storage.read('ws', 'assets', 'a'))).toBe('abc');
   });
 
   it.each(['', '.', '..', 'a/b', 'a\\b', 'a\0b'])('rejects the segment %j', async segment => {

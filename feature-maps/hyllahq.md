@@ -233,6 +233,21 @@
       category changes (each as a numbered version of its definition), record create, update, move and delete
       (including which catalogs a record is in), value changes, and changes to workspace members and roles.
 
+  - @id:hh.assets
+    Each workspace has a library of images, videos and documents.
+    - @id:hh.assets.library
+      Users can browse the asset library as thumbnails, filter it by kind (image, video, document) and tags, search
+      it by file name, and sort it by most recently added or largest.
+
+    - @id:hh.assets.upload
+      Users with edit rights can upload JPG, PNG, WebP, TIFF, MP4 and PDF files up to a configurable size. Each
+      asset records its kind, file name, type, size, image dimensions or video duration, and who uploaded it and
+      when; images get a thumbnail.
+
+    - @id:hh.assets.manage
+      Users with edit rights can rename and tag an asset, replace its file, and delete it, which removes the file
+      from storage. Anyone who can view data can download an asset's file.
+
   - @id:hh.catalogs
     Catalogs group channels and category trees within a workspace.
     - @id:hh.catalogs.management

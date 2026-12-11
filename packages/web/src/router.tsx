@@ -1,4 +1,6 @@
 import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
+import { AssetLibraryPage } from './assets/AssetLibraryPage';
+import { type AssetSearch, validateAssetSearch } from './assets/assetQueries';
 import { CatalogsPage } from './catalogs/CatalogsPage';
 import { CompletenessPage } from './completeness/CompletenessPage';
 import { ChannelsPage } from './channels/ChannelsPage';
@@ -424,6 +426,22 @@ const jobsRoute = createRoute({
   }
 });
 
+const assetsRoute = createRoute({
+  beforeLoad: requireCan('data.view'),
+  getParentRoute: () => workspaceRoute,
+  path: 'assets',
+  validateSearch: (search: Record<string, unknown>): AssetSearch => validateAssetSearch(search),
+  component: () => {
+    const navigate = assetsRoute.useNavigate();
+    return (
+      <AssetLibraryPage
+        search={assetsRoute.useSearch()}
+        onSearchChange={search => navigate({ search, replace: true })}
+      />
+    );
+  }
+});
+
 const catalogsRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'catalogs',
@@ -533,6 +551,7 @@ export const router = createRouter({
         entityTypesRoute.addChildren([entityTypesIndexRoute, entityTypeRoute, familyRoute]),
         categoryTreesRoute.addChildren([categoryTreesIndexRoute, categoryTreeRoute, categoryRoute]),
         relationTypesRoute,
+        assetsRoute,
         catalogsRoute,
         channelsRoute,
         completenessRoute,

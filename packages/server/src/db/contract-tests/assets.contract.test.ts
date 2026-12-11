@@ -1,0 +1,169 @@
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { AssetDb } from '../../domain/assets/db/assetsDatabase';
+import type { DatabaseAdapter } from '../database';
+import { databases } from './databases';
+
+const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 12, minute));
+
+for (const { driver, create, skip } of databases) {
+  describe.skipIf(skip)(`assets repository (${driver})`, () => {
+    let db: DatabaseAdapter;
+    let dispose: () => Promise<void>;
+    let userId: string;
+
+    beforeEach(async () => {
+      ({ db, dispose } = await create());
+      userId = randomUUID();
+      await db.auth.createUser({
+        id: userId,
+        username: `user_${userId.slice(0, 8)}`,
+        email: null,
+        display_name: 'Anna',
+        auth_provider: 'local',
+        password_hash: null,
+        is_active: true,
+        is_admin: false,
+        created_at: at(0),
+        updated_at: at(0)
+      });
+      await db.workspaces.createWorkspace({ id: 'hemma', name: 'Hemma', created_at: at(0) });
+    });
+
+    afterEach(() => dispose());
+
+    const newAsset = (overrides: Partial<AssetDb> = {}): AssetDb => ({
+      id: randomUUID(),
+      workspace_id: 'default',
+      kind: 'image',
+      name: 'moss_front.jpg',
+      content_type: 'image/jpeg',
+      size: 1000,
+      sha256: 'a'.repeat(64),
+      file_key: randomUUID(),
+      width: 4000,
+      height: 3000,
+      duration_ms: null,
+      has_thumbnail: true,
+      tags: [],
+      created_by: userId,
+      updated_by: userId,
+      created_at: at(1),
+      updated_at: at(1),
+      ...overrides
+    });
+
+    const names = (items: AssetDb[]) => items.map(item => item.name);
+
+    it('creates and reads an asset with its tags and uploader', async () => {
+      const asset = newAsset({ tags: ['studio', 'front'], size: 3_000_000_000 });
+      await db.assets.createAsset(asset);
+
+      expect(await db.assets.getAsset('default', asset.id)).toEqual({
+        ...asset,
+        tags: ['front', 'studio'],
+        created_by_name: 'Anna'
+      });
+      expect(await db.assets.getAsset('hemma', asset.id)).toBeNull();
+    });
+
+    it('lists by recency or size, with paging and a total', async () => {
+      await db.assets.createAsset(newAsset({ name: 'a', size: 10, created_at: at(1) }));
+      await db.assets.createAsset(newAsset({ name: 'b', size: 30, created_at: at(2) }));
+      await db.assets.createAsset(newAsset({ name: 'c', size: 20, created_at: at(3) }));
+      await db.assets.createAsset(newAsset({ name: 'other', workspace_id: 'hemma' }));
+      const base = { workspaceId: 'default', limit: 10, offset: 0 } as const;
+
+      const recent = await db.assets.listAssets({ ...base, sort: 'recent' });
+      expect(names(recent.items)).toEqual(['c', 'b', 'a']);
+      expect(recent.total).toBe(3);
+      expect(names((await db.assets.listAssets({ ...base, sort: 'largest' })).items)).toEqual([
+        'b',
+        'c',
+        'a'
+      ]);
+      const page = await db.assets.listAssets({ ...base, sort: 'recent', limit: 1, offset: 1 });
+      expect(names(page.items)).toEqual(['b']);
+      expect(page.total).toBe(3);
+    });
+
+    it('filters on kind, every tag given, and part of the name', async () => {
+      await db.assets.createAsset(newAsset({ name: 'Moss_Front.jpg', tags: ['moss', 'front'] }));
+      await db.assets.createAsset(newAsset({ name: 'moss_back.jpg', tags: ['moss'] }));
+      await db.assets.createAsset(
+        newAsset({ name: 'teaser.mp4', kind: 'video', content_type: 'video/mp4' })
+      );
+      await db.assets.createAsset(newAsset({ name: '100%_off.pdf', kind: 'document' }));
+      const list = async (filter: object) =>
+        names(
+          (
+            await db.assets.listAssets({
+              workspaceId: 'default',
+              sort: 'largest',
+              limit: 10,
+              offset: 0,
+              ...filter
+            })
+          ).items
+        ).sort();
+
+      expect(await list({ kind: 'video' })).toEqual(['teaser.mp4']);
+      expect(await list({ tags: ['moss'] })).toEqual(['Moss_Front.jpg', 'moss_back.jpg']);
+      expect(await list({ tags: ['moss', 'front'] })).toEqual(['Moss_Front.jpg']);
+      expect(await list({ tags: ['front', 'front', 'moss'] })).toEqual(['Moss_Front.jpg']);
+      expect(await list({ search: 'MOSS_' })).toEqual(['Moss_Front.jpg', 'moss_back.jpg']);
+      expect(await list({ search: '%' })).toEqual(['100%_off.pdf']);
+      expect(await list({ search: '_f' })).toEqual(['Moss_Front.jpg']);
+      expect(await list({ kind: 'image', tags: ['moss'], search: 'back' })).toEqual([
+        'moss_back.jpg'
+      ]);
+    });
+
+    it('updates the fields and replaces the tags', async () => {
+      const asset = newAsset({ tags: ['old', 'kept'] });
+      await db.assets.createAsset(asset);
+      const updated: AssetDb = {
+        ...asset,
+        name: 'renamed.png',
+        content_type: 'image/png',
+        size: 5,
+        file_key: randomUUID(),
+        width: 10,
+        height: 20,
+        has_thumbnail: false,
+        tags: ['kept', 'new'],
+        updated_at: at(5)
+      };
+
+      expect(await db.assets.updateAsset(updated)).toBe(true);
+      expect(await db.assets.getAsset('default', asset.id)).toEqual({
+        ...updated,
+        created_by_name: 'Anna'
+      });
+      expect(await db.assets.updateAsset({ ...updated, workspace_id: 'hemma' })).toBe(false);
+      expect(await db.assets.updateAsset({ ...updated, id: randomUUID() })).toBe(false);
+    });
+
+    it('counts the tags of the workspace', async () => {
+      await db.assets.createAsset(newAsset({ tags: ['moss', 'front'] }));
+      await db.assets.createAsset(newAsset({ tags: ['moss'] }));
+      await db.assets.createAsset(newAsset({ workspace_id: 'hemma', tags: ['moss', 'other'] }));
+
+      expect(await db.assets.listTags('default')).toEqual([
+        { tag: 'front', count: 1 },
+        { tag: 'moss', count: 2 }
+      ]);
+    });
+
+    it('deletes an asset with its tags and returns it', async () => {
+      const asset = newAsset({ tags: ['moss'] });
+      await db.assets.createAsset(asset);
+
+      expect(await db.assets.deleteAsset('hemma', asset.id)).toBeNull();
+      expect(await db.assets.deleteAsset('default', asset.id)).toEqual(asset);
+      expect(await db.assets.getAsset('default', asset.id)).toBeNull();
+      expect(await db.assets.listTags('default')).toEqual([]);
+      expect(await db.assets.deleteAsset('default', asset.id)).toBeNull();
+    });
+  });
+}

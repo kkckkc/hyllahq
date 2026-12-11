@@ -1,0 +1,197 @@
+import { randomUUID } from 'node:crypto';
+import { ASSET_CONTENT_TYPES, type Asset } from '@hyllahq/api-types/assetsContract';
+import type { DatabaseAdapter } from '../../db/database';
+import { type FileStorage, streamOf } from '../../storage/fileStorage';
+import { createLogger } from '../../utils/logger';
+import { createIngest } from './assetIngest';
+import { readImage, readMp4Duration } from './assetMetadata';
+import type { AssetDb, AssetRowDb } from './db/assetsDatabase';
+
+const logger = createLogger('assets');
+
+/** Where the files of assets are kept, by their file key. */
+export const ASSET_SCOPE = 'assets';
+export const THUMBNAIL_SCOPE = 'asset-thumbnails';
+
+export const toAsset = (row: AssetRowDb): Asset => ({
+  id: row.id,
+  kind: row.kind,
+  name: row.name,
+  content_type: row.content_type,
+  size: row.size,
+  width: row.width,
+  height: row.height,
+  duration_ms: row.duration_ms,
+  has_thumbnail: row.has_thumbnail,
+  tags: row.tags,
+  created_by:
+    row.created_by === null
+      ? null
+      : { id: row.created_by, display_name: row.created_by_name ?? '' },
+  created_at: row.created_at.toISOString(),
+  updated_at: row.updated_at.toISOString()
+});
+
+/** Removes the files of an asset; a failure is logged, as the asset itself is gone already. */
+export const removeFiles = async (
+  storage: FileStorage,
+  workspaceId: string,
+  file: Pick<AssetDb, 'file_key' | 'has_thumbnail'>
+) => {
+  try {
+    await storage.delete(workspaceId, ASSET_SCOPE, file.file_key);
+    if (file.has_thumbnail) await storage.delete(workspaceId, THUMBNAIL_SCOPE, file.file_key);
+  } catch (error) {
+    logger.error(`Could not remove the files of asset file ${file.file_key}`, error);
+  }
+};
+
+type StoredFile = Pick<
+  AssetDb,
+  | 'kind'
+  | 'content_type'
+  | 'size'
+  | 'sha256'
+  | 'file_key'
+  | 'width'
+  | 'height'
+  | 'duration_ms'
+  | 'has_thumbnail'
+>;
+
+/**
+ * Streams an upload into storage under a new file key, refusing it when it is too large or not a
+ * type an asset may have, then reads its dimensions or duration and makes a thumbnail of an image.
+ * Nothing is left in storage when it fails.
+ */
+const storeFile = async (
+  storage: FileStorage,
+  workspaceId: string,
+  body: ReadableStream<Uint8Array>,
+  maxBytes: number
+): Promise<StoredFile> => {
+  const fileKey = randomUUID();
+  const ingest = createIngest(maxBytes);
+  await storage.write(workspaceId, ASSET_SCOPE, fileKey, body.pipeThrough(ingest.transform));
+  const { size, sha256, contentType } = ingest.result();
+  const kind = ASSET_CONTENT_TYPES[contentType];
+  const file: StoredFile = {
+    kind,
+    content_type: contentType,
+    size,
+    sha256,
+    file_key: fileKey,
+    width: null,
+    height: null,
+    duration_ms: null,
+    has_thumbnail: false
+  };
+  try {
+    if (kind === 'image') {
+      const image = await readImage(await storage.read(workspaceId, ASSET_SCOPE, fileKey));
+      await storage.write(workspaceId, THUMBNAIL_SCOPE, fileKey, streamOf(image.thumbnail));
+      return { ...file, width: image.width, height: image.height, has_thumbnail: true };
+    }
+    if (kind === 'video') {
+      const duration = await readMp4Duration(await storage.read(workspaceId, ASSET_SCOPE, fileKey));
+      return { ...file, duration_ms: duration };
+    }
+    return file;
+  } catch (error) {
+    await removeFiles(storage, workspaceId, { file_key: fileKey, has_thumbnail: true });
+    throw error;
+  }
+};
+
+/** Runs the database part of an upload, removing the stored files again if it fails. */
+const recording = async <T>(
+  storage: FileStorage,
+  workspaceId: string,
+  file: StoredFile,
+  record: () => Promise<T>
+) => {
+  try {
+    return await record();
+  } catch (error) {
+    await removeFiles(storage, workspaceId, file);
+    throw error;
+  }
+};
+
+export type UploadRequest = {
+  db: DatabaseAdapter;
+  storage: FileStorage;
+  maxBytes: number;
+  workspaceId: string;
+  userId: string;
+  /** From the upload, or null when it gave none. */
+  name: string | null;
+  body: ReadableStream<Uint8Array>;
+};
+
+/** A new asset from an upload. */
+export const uploadAsset = async (request: UploadRequest): Promise<Asset> => {
+  const { db, storage, workspaceId, userId } = request;
+  const file = await storeFile(storage, workspaceId, request.body, request.maxBytes);
+  const now = new Date();
+  const id = randomUUID();
+  await recording(storage, workspaceId, file, () =>
+    db.assets.createAsset({
+      ...file,
+      id,
+      workspace_id: workspaceId,
+      name: request.name ?? defaultName(file),
+      tags: [],
+      created_by: userId,
+      updated_by: userId,
+      created_at: now,
+      updated_at: now
+    })
+  );
+  return toAsset((await db.assets.getAsset(workspaceId, id))!);
+};
+
+/**
+ * Replaces the file of an asset, keeping its id and tags, and its name unless the upload gives
+ * one. The old file is removed once the asset points at the new one, so it is never missing.
+ */
+export const replaceAssetFile = async (
+  request: UploadRequest & { id: string }
+): Promise<Asset | null> => {
+  const { db, storage, workspaceId, userId, id } = request;
+  if ((await db.assets.getAsset(workspaceId, id)) === null) return null;
+  const file = await storeFile(storage, workspaceId, request.body, request.maxBytes);
+  const previous = await recording(storage, workspaceId, file, () =>
+    db.core.transaction(async tx => {
+      // Read again, so that the file replaced is the one the asset has now
+      const current = await tx.assets.getAsset(workspaceId, id);
+      if (current === null) return null;
+      const { created_by_name: _, ...asset } = current;
+      await tx.assets.updateAsset({
+        ...asset,
+        ...file,
+        name: request.name ?? asset.name,
+        updated_by: userId,
+        updated_at: new Date()
+      });
+      return current;
+    })
+  );
+  if (previous === null) {
+    await removeFiles(storage, workspaceId, file);
+    return null;
+  }
+  await removeFiles(storage, workspaceId, previous);
+  return toAsset((await db.assets.getAsset(workspaceId, id))!);
+};
+
+const EXTENSIONS: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/tiff': 'tiff',
+  'video/mp4': 'mp4',
+  'application/pdf': 'pdf'
+};
+
+const defaultName = (file: StoredFile) => `upload.${EXTENSIONS[file.content_type] ?? 'bin'}`;
