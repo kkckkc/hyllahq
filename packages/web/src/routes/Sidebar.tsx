@@ -200,6 +200,10 @@ export const Sidebar = () => {
             <RelationTypesIcon />
             Relation types
           </Link>
+          <Link to="/$workspace/asset-roles" params={{ workspace }} className={styles.link}>
+            <AssetsIcon />
+            Asset roles
+          </Link>
         </Section>
         <Section label="Distribution">
           <Link to="/$workspace/catalogs" params={{ workspace }} className={styles.link}>

@@ -1,0 +1,67 @@
+import type { AssetKind } from './assetsDatabase';
+
+export type AssetRoleDb = {
+  workspace_id: string;
+  code: string;
+  label: string;
+  /** The kinds of asset that may have this role. */
+  kinds: AssetKind[];
+  /** A level has at most one link in a single role, such as the main image. */
+  single: boolean;
+  /** Where a link of a single role goes when another asset takes its place; null unlinks it. */
+  demote_to: string | null;
+  sort_order: number;
+  created_at: Date;
+};
+
+export type AssetLinkDb = {
+  workspace_id: string;
+  id: string;
+  entity_id: string;
+  asset_id: string;
+  role_code: string;
+  sort_order: number;
+  created_by: string | null;
+  created_at: Date;
+};
+
+export type AssetHiddenDb = { entity_id: string; link_id: string };
+
+/**
+ * Errors are DatabaseErrors: `unique` for a taken role code or an asset linked twice in the same
+ * role on a record, `foreign` for an unknown record, asset or role, for deleting a role that still
+ * has links, and for deleting an asset that is still linked.
+ */
+export type AssetLinksDatabase = {
+  listRoles(workspaceId: string): Promise<AssetRoleDb[]>;
+  getRole(workspaceId: string, code: string): Promise<AssetRoleDb | null>;
+  createRole(role: AssetRoleDb): Promise<void>;
+  updateRole(
+    role: Pick<
+      AssetRoleDb,
+      'workspace_id' | 'code' | 'label' | 'kinds' | 'single' | 'demote_to' | 'sort_order'
+    >
+  ): Promise<void>;
+  /** Whether the role existed. Roles that demote to it stop doing so. */
+  deleteRole(workspaceId: string, code: string): Promise<boolean>;
+
+  getLink(workspaceId: string, id: string): Promise<AssetLinkDb | null>;
+  createLink(link: AssetLinkDb): Promise<void>;
+  updateLink(
+    link: Pick<AssetLinkDb, 'workspace_id' | 'id' | 'role_code' | 'sort_order'>
+  ): Promise<void>;
+  /** Whether the link existed. Hides of it go with it. */
+  deleteLink(workspaceId: string, id: string): Promise<boolean>;
+  /** The links on any of the records, by record, then role order and sort order. */
+  listLinks(workspaceId: string, entityIds: readonly string[]): Promise<AssetLinkDb[]>;
+  /** The links of an asset, for where it is used. */
+  listLinksOfAsset(workspaceId: string, assetId: string): Promise<AssetLinkDb[]>;
+
+  listHidden(workspaceId: string, entityIds: readonly string[]): Promise<AssetHiddenDb[]>;
+  /** The records that hide the link. */
+  listHiddenOfLink(workspaceId: string, linkId: string): Promise<AssetHiddenDb[]>;
+  /** Does nothing when the link is hidden already. */
+  hide(workspaceId: string, entityId: string, linkId: string, at: Date): Promise<void>;
+  /** Whether the link was hidden. */
+  show(workspaceId: string, entityId: string, linkId: string): Promise<boolean>;
+};

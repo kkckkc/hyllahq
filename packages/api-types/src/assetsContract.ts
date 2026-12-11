@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { access } from './accessMeta';
 
 export const ASSET_KINDS = ['image', 'video', 'document'] as const;
-export const ASSET_SORTS = ['recent', 'largest'] as const;
+export const ASSET_SORTS = ['recent', 'largest', 'used'] as const;
 
 /** The types an asset can have, by what its content is rather than what the upload claims. */
 export const ASSET_CONTENT_TYPES = {
@@ -40,6 +40,7 @@ export const assetSchema = z.object({
   duration_ms: z.number().int().nullable().describe('Of a video'),
   has_thumbnail: z.boolean().describe('Whether the thumbnail endpoint has an image'),
   tags: z.array(z.string()),
+  usage_count: z.number().int().describe('How many links to records the asset has'),
   created_by: z
     .object({ id: z.string(), display_name: z.string() })
     .nullable()

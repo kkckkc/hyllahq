@@ -55,4 +55,27 @@ describe('describeChange', () => {
       )
     ).toMatchObject({ label: 'Identifier in erp', after: '42' });
   });
+
+  it('describes asset links and hides', () => {
+    const state = { asset_id: 'x', asset_name: 'front.jpg', role: 'size_chart' };
+    expect(
+      describeChange({ kind: 'asset', target_key: 'l1', old_value: null, new_value: state }, names)
+    ).toEqual({
+      kind: 'asset',
+      label: 'Asset',
+      before: undefined,
+      after: 'front.jpg as size chart'
+    });
+    expect(
+      describeChange(
+        { kind: 'asset_hidden', target_key: 'l1', old_value: state, new_value: null },
+        names
+      )
+    ).toEqual({
+      kind: 'asset_hidden',
+      label: 'Inherited asset',
+      before: 'front.jpg as size chart (hidden)',
+      after: undefined
+    });
+  });
 });

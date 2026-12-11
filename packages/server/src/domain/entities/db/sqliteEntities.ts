@@ -490,7 +490,9 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       'import_fingerprint',
       'value_conflict',
       'entity_category',
-      'catalog_entity'
+      'catalog_entity',
+      'asset_link_hidden',
+      'asset_link'
     ]) {
       this.run(`DELETE FROM ${table} WHERE ${where}`, [workspaceId, id]);
     }

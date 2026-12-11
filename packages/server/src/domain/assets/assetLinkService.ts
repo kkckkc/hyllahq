@@ -1,0 +1,160 @@
+import { randomUUID } from 'node:crypto';
+import type { EntityAsset } from '@hyllahq/api-types/assetLinksContract';
+import type { DatabaseAdapter } from '../../db/database';
+import type { ChangeSetHandle } from '../history/historyService';
+import { entityChain } from '../values/valueService';
+import { recordHiddenChange, recordLinkChange } from './assetLinkHistory';
+import { toAsset } from './assetService';
+import type { AssetLinkDb, AssetRoleDb } from './db/assetLinksDatabase';
+import { resolveAssets } from './resolveAssets';
+
+/** What the changes of one request are written under; run it in the transaction that makes them. */
+export type LinkContext = { workspaceId: string; actor: string; changeSet: ChangeSetHandle };
+
+/** The sort order after the last link of a role. */
+const nextOrder = (links: readonly AssetLinkDb[], role: string) =>
+  Math.max(-1, ...links.filter(link => link.role_code === role).map(link => link.sort_order)) + 1;
+
+/** Unlinks. The records that hide the link lose the hide with it, which their history shows. */
+export const removeLink = async (tx: DatabaseAdapter, context: LinkContext, link: AssetLinkDb) => {
+  for (const { entity_id } of await tx.assetLinks.listHiddenOfLink(link.workspace_id, link.id)) {
+    await recordHiddenChange(tx, context, entity_id, link, false);
+  }
+  await tx.assetLinks.deleteLink(link.workspace_id, link.id);
+  await recordLinkChange(tx, context, link, undefined);
+};
+
+/**
+ * Makes room in a role that allows one link per level: the link that is there moves to the role
+ * `demote_to`, or is unlinked when there is none, the asset is in it already or it does not take
+ * the kind of asset. Returns the links the record has afterwards.
+ */
+const makeRoom = async (
+  tx: DatabaseAdapter,
+  context: LinkContext,
+  links: AssetLinkDb[],
+  role: AssetRoleDb,
+  roles: ReadonlyMap<string, AssetRoleDb>,
+  except?: string
+) => {
+  if (!role.single) return links;
+  let own = links;
+  const target = role.demote_to === null ? undefined : roles.get(role.demote_to);
+  for (const old of links.filter(link => link.role_code === role.code && link.id !== except)) {
+    const asset = await tx.assets.getAsset(context.workspaceId, old.asset_id);
+    const demote =
+      target !== undefined &&
+      asset !== null &&
+      target.kinds.includes(asset.kind) &&
+      !own.some(link => link.asset_id === old.asset_id && link.role_code === target.code);
+    if (demote) {
+      const moved = { ...old, role_code: target.code, sort_order: nextOrder(own, target.code) };
+      await tx.assetLinks.updateLink(moved);
+      await recordLinkChange(tx, context, old, moved);
+      own = own.map(link => (link.id === old.id ? moved : link));
+    } else {
+      await removeLink(tx, context, old);
+      own = own.filter(link => link.id !== old.id);
+    }
+  }
+  return own;
+};
+
+export class LinkConflict extends Error {}
+
+/** Links an asset on a record, last in the role, making room first in a single role. */
+export const linkAsset = async (
+  tx: DatabaseAdapter,
+  context: LinkContext,
+  entityId: string,
+  assetId: string,
+  role: AssetRoleDb
+) => {
+  const roles = new Map((await tx.assetLinks.listRoles(context.workspaceId)).map(r => [r.code, r]));
+  const own = await tx.assetLinks.listLinks(context.workspaceId, [entityId]);
+  if (own.some(link => link.asset_id === assetId && link.role_code === role.code)) {
+    throw new LinkConflict('The asset is already linked in this role');
+  }
+  const remaining = await makeRoom(tx, context, own, role, roles);
+  const link: AssetLinkDb = {
+    workspace_id: context.workspaceId,
+    id: randomUUID(),
+    entity_id: entityId,
+    asset_id: assetId,
+    role_code: role.code,
+    sort_order: nextOrder(remaining, role.code),
+    created_by: context.actor,
+    created_at: new Date()
+  };
+  await tx.assetLinks.createLink(link);
+  await recordLinkChange(tx, context, undefined, link);
+  return link;
+};
+
+/** Moves a link to another role, last in it, making room first in a single role. */
+export const moveLink = async (
+  tx: DatabaseAdapter,
+  context: LinkContext,
+  link: AssetLinkDb,
+  role: AssetRoleDb
+) => {
+  const roles = new Map((await tx.assetLinks.listRoles(context.workspaceId)).map(r => [r.code, r]));
+  const own = await tx.assetLinks.listLinks(context.workspaceId, [link.entity_id]);
+  if (own.some(other => other.asset_id === link.asset_id && other.role_code === role.code)) {
+    throw new LinkConflict('The asset is already linked in this role');
+  }
+  const remaining = await makeRoom(tx, context, own, role, roles, link.id);
+  const moved = { ...link, role_code: role.code, sort_order: nextOrder(remaining, role.code) };
+  await tx.assetLinks.updateLink(moved);
+  await recordLinkChange(tx, context, link, moved);
+  return moved;
+};
+
+/**
+ * The links of a record and of the records above it, each with whether the record has the asset.
+ * Resolution is `resolveAssets`; nothing here is stored.
+ */
+export const listEntityAssets = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  entityId: string
+): Promise<EntityAsset[]> => {
+  const chain = await entityChain(db, workspaceId, entityId);
+  const [links, hidden, roles] = await Promise.all([
+    db.assetLinks.listLinks(workspaceId, chain),
+    db.assetLinks.listHidden(workspaceId, chain),
+    db.assetLinks.listRoles(workspaceId)
+  ]);
+  const singleRoles = new Set(roles.filter(role => role.single).map(role => role.code));
+  // Nearest level first, then by role as configured; the order within a role is kept
+  const roleOrder = new Map(roles.map((role, index) => [role.code, index]));
+  const resolved = resolveAssets({ chain, links, hidden, singleRoles }).toSorted(
+    (a, b) =>
+      a.depth - b.depth ||
+      (roleOrder.get(a.link.role_code) ?? 0) - (roleOrder.get(b.link.role_code) ?? 0)
+  );
+  const assets = new Map<string, ReturnType<typeof toAsset>>();
+  for (const assetId of new Set(resolved.map(entry => entry.link.asset_id))) {
+    const asset = await db.assets.getAsset(workspaceId, assetId);
+    if (asset !== null) assets.set(assetId, toAsset(asset));
+  }
+  return resolved.flatMap(({ link, depth, hidden_here, hidden_above, effective }) => {
+    const asset = assets.get(link.asset_id);
+    return asset === undefined
+      ? []
+      : [
+          {
+            id: link.id,
+            entity_id: link.entity_id,
+            asset,
+            role: link.role_code,
+            sort_order: link.sort_order,
+            depth,
+            inherited: depth > 0,
+            hidden_here,
+            hidden_above,
+            effective
+          }
+        ];
+  });
+};

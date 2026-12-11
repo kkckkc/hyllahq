@@ -6,6 +6,7 @@ const like = (text: string) => `%${text.replace(/[\\%_]/g, match => `\\${match}`
 
 const SELECT = `
   SELECT a.*, u.display_name AS created_by_name,
+    (SELECT COUNT(*) FROM asset_link l WHERE l.asset_id = a.id) AS usage_count,
     (SELECT json_group_array(tag) FROM (SELECT tag FROM asset_tag WHERE asset_id = a.id ORDER BY tag))
       AS tags
   FROM asset a LEFT JOIN app_user u ON u.id = a.created_by`;
@@ -43,7 +44,8 @@ const conditions = (filter: AssetFilter) => {
 
 const ORDER: Record<AssetFilter['sort'], string> = {
   recent: 'a.created_at DESC, a.id',
-  largest: 'a.size DESC, a.created_at DESC, a.id'
+  largest: 'a.size DESC, a.created_at DESC, a.id',
+  used: 'usage_count DESC, a.created_at DESC, a.id'
 };
 
 export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDatabase {
@@ -126,7 +128,7 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
     const asset = await this.getAsset(workspaceId, id);
     if (asset === null) return null;
     this.run('DELETE FROM asset WHERE workspace_id = ? AND id = ?', [workspaceId, id]);
-    const { created_by_name: _, ...deleted } = asset;
+    const { created_by_name: _, usage_count: __, ...deleted } = asset;
     return deleted;
   }
 

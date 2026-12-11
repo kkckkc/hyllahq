@@ -17,6 +17,7 @@ import { AuditLogPage } from './audit/AuditLogPage';
 import { JobsPage } from './jobs/JobsPage';
 import { type JobsSearch, jobRunStatuses } from './jobs/jobQueries';
 import { auditActions, auditKinds, type AuditSearch } from './audit/auditQueries';
+import { AssetRolesPage } from './assets/AssetRolesPage';
 import { RelationTypesPage } from './relations/RelationTypesPage';
 import { EntityTypePage, EntityTypesIndexPage } from './entities/EntityTypePage';
 import { FamilyPage } from './entities/FamilyPage';
@@ -194,9 +195,10 @@ const entityRoute = createRoute({
   path: 'catalog/$entityTypeId/$entityId',
   validateSearch: (
     search: Record<string, unknown>
-  ): { tab?: 'variants' | 'classification' | 'history' } =>
+  ): { tab?: 'variants' | 'classification' | 'assets' | 'history' } =>
     search['tab'] === 'variants' ||
     search['tab'] === 'classification' ||
+    search['tab'] === 'assets' ||
     search['tab'] === 'history'
       ? { tab: search['tab'] }
       : {},
@@ -304,6 +306,12 @@ const relationTypesRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'relation-types',
   component: RelationTypesPage
+});
+
+const assetRolesRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: 'asset-roles',
+  component: AssetRolesPage
 });
 
 const settingsRoute = createRoute({
@@ -551,6 +559,7 @@ export const router = createRouter({
         entityTypesRoute.addChildren([entityTypesIndexRoute, entityTypeRoute, familyRoute]),
         categoryTreesRoute.addChildren([categoryTreesIndexRoute, categoryTreeRoute, categoryRoute]),
         relationTypesRoute,
+        assetRolesRoute,
         assetsRoute,
         catalogsRoute,
         channelsRoute,

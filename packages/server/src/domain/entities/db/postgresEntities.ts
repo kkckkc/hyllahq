@@ -381,6 +381,12 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       DELETE FROM catalog_entity WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
     `.catch(normalizePostgresError);
     await this.sql`
+      DELETE FROM asset_link_hidden WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM asset_link WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
+    `.catch(normalizePostgresError);
+    await this.sql`
       DELETE FROM entity_relation
       WHERE workspace_id = ${workspaceId} AND (source_entity_id = ${id} OR target_entity_id = ${id})
     `.catch(normalizePostgresError);

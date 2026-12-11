@@ -1,6 +1,6 @@
 import type { Asset } from '@hyllahq/api-types/assetsContract';
 import { describe, expect, it } from 'vitest';
-import { assetFacts, formatDuration, formatSize, normalizeTag } from './assetFormat';
+import { assetFacts, formatDuration, formatSize, normalizeTag, usageText } from './assetFormat';
 
 const asset = (overrides: Partial<Asset>): Asset => ({
   id: 'a',
@@ -13,6 +13,7 @@ const asset = (overrides: Partial<Asset>): Asset => ({
   duration_ms: null,
   has_thumbnail: false,
   tags: [],
+  usage_count: 0,
   created_by: null,
   created_at: '2026-12-11T10:00:00.000Z',
   updated_at: '2026-12-11T10:00:00.000Z',
@@ -57,5 +58,15 @@ describe('normalizeTag', () => {
     expect(normalizeTag(' ')).toBeNull();
     expect(normalizeTag('a,b')).toBeNull();
     expect(normalizeTag('x'.repeat(51))).toBeNull();
+  });
+});
+
+describe('usageText', () => {
+  it.each([
+    [0, 'Not used'],
+    [1, 'On 1 record'],
+    [14, 'On 14 records']
+  ])('says %d as %s', (count, text) => {
+    expect(usageText(count)).toBe(text);
   });
 });

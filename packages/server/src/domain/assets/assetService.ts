@@ -24,6 +24,7 @@ export const toAsset = (row: AssetRowDb): Asset => ({
   duration_ms: row.duration_ms,
   has_thumbnail: row.has_thumbnail,
   tags: row.tags,
+  usage_count: row.usage_count,
   created_by:
     row.created_by === null
       ? null
@@ -166,7 +167,7 @@ export const replaceAssetFile = async (
       // Read again, so that the file replaced is the one the asset has now
       const current = await tx.assets.getAsset(workspaceId, id);
       if (current === null) return null;
-      const { created_by_name: _, ...asset } = current;
+      const { created_by_name: _, usage_count: __, ...asset } = current;
       await tx.assets.updateAsset({
         ...asset,
         ...file,

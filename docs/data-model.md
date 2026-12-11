@@ -496,7 +496,8 @@ master taxonomy always belongs to the workspace.
 - **Locales** have fallback chains.
 - **Classification** links an entity to nodes in several trees. Retailer taxonomies (Google, GS1
   GPC, Amazon) are further trees with mapping tables, which are not built yet.
-- **Assets** are entities with their own values (alt text is localisable) and renditions per channel.
+- **Assets** are files in a workspace library (#170) that records link to in a role (#163, see
+  [Assets](#assets-170-163)). Alt text per locale and renditions per channel are not built yet.
 - Channel specific content is a scope on a value, never a new attribute. A `title_amazon` means the
   model has leaked.
 
@@ -654,9 +655,9 @@ entity_change change_set, ordinal, workspace_id, entity_id, kind, target_key, ol
 
 `entity_change` holds the versions of a record (#33). A version is a change set, and everything one
 request changes shares it, so creating a record with its first values is one version. `kind` is
-`field`, `value`, `catalog`, `relation`, `category` or `identifier`, and `target_key` says which
-(a field name, `attribute|locale|channel|source`, a catalog code, a relation or category id,
-`system|identifier`). Old and new value are null when the target did not exist before or does not
+`field`, `value`, `catalog`, `relation`, `category`, `identifier`, `asset` or `asset_hidden`, and
+`target_key` says which (a field name, `attribute|locale|channel|source`, a catalog code, a
+relation, category or asset link id, `system|identifier`). Old and new value are null when the target did not exist before or does not
 any more. A relation is recorded on both of its records. Like `audit_event` it has no foreign keys.
 Comparing two versions nets the changes between them (first old, last new per target); restoring
 version N applies the old value of every target changed since, through the same validated paths as
@@ -691,6 +692,43 @@ direction. Reference entity links (#8) and associations (#7) both use this.
 - **API.** `/relation-types` manages types, `/relations` creates, updates and deletes relations, and
   `/entities/{id}/relations` lists both directions with the entity at the other end. Anyone signed in
   can read; changes require an administrator.
+
+## Assets (#170, #163)
+
+The library is the `asset` table (the file in `FileStorage`, its metadata and tags). A record gets
+assets by linking them, in a role, at the level of its variant tree where they belong:
+
+```text
+asset_role         workspace_id, code, label, kinds, single, demote_to, sort_order
+asset_link         workspace_id, id, entity_id, asset_id, role_code, sort_order
+asset_link_hidden  workspace_id, entity_id, link_id
+```
+
+- **Roles** are configured per workspace (`/asset-roles`) and seeded with main image, gallery,
+  detail, lifestyle, swatch, 360° spin, product video, size chart, care instructions, certificate,
+  test report and safety information. `kinds` says which kinds of asset a role takes. A `single` role
+  (the main image) allows one link per level; when another asset takes its place the old link moves
+  to `demote_to`, or is unlinked when that is empty or cannot take it.
+- **Links.** One asset can be linked on any number of records, and once per record and role. The
+  link is on the level it belongs to, and nothing is copied down. `sort_order` orders a record's
+  links within a role. An asset with links cannot be deleted (the reference has no `ON DELETE`
+  action), and a role with links cannot be deleted.
+- **Inheritance** follows value resolution: `resolveAssets` takes the chain of a record, its links
+  and its hides, and decides what the record has. Multi-link roles collect the links of every
+  level, the nearest first. In a `single` role the nearest level with a link that is not hidden
+  wins, so a level without its own main image gets the nearest ancestor's.
+- **Hiding.** A record hides an inherited link for itself and everything below it with an
+  `asset_link_hidden` row, and shows it again by deleting the row. A record cannot hide its own
+  link (it unlinks it), and a hide made on a level above cannot be undone from below. Moving a
+  variant keeps its links and hides; what it inherits comes from the new parent. Deleting a link
+  deletes the hides of it.
+- **History and events.** Linking, moving, ordering and unlinking are `asset` changes on the record
+  the asset is linked on, and hiding and showing are `asset_hidden` changes on the record that hides
+  it; both carry the asset's name at the time. They are part of the versions of a record, can be
+  restored, and reach the change feed as `record.updated` events.
+- **API.** `/entities/{id}/assets` lists a record's links with whether each is inherited, hidden
+  and effective, and links, moves and unlinks; `/entities/{id}/asset-order` orders a role;
+  `…/assets/{link}/hidden` hides and shows; `/assets/{id}/usage` lists where an asset is used.
 
 ## Decide now, build later
 

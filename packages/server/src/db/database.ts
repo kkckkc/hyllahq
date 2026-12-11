@@ -1,3 +1,4 @@
+import type { AssetLinksDatabase } from '../domain/assets/db/assetLinksDatabase';
 import type { AssetsDatabase } from '../domain/assets/db/assetsDatabase';
 import type { ApiTokensDatabase } from '../domain/apiTokens/db/apiTokensDatabase';
 import type { AttributesDatabase } from '../domain/attributes/db/attributesDatabase';
@@ -58,4 +59,5 @@ export type DatabaseAdapter = {
   events: EventsDatabase;
   webhooks: WebhooksDatabase;
   assets: AssetsDatabase;
+  assetLinks: AssetLinksDatabase;
 };

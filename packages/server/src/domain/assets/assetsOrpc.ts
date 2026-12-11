@@ -1,6 +1,7 @@
 import { assetsContract } from '@hyllahq/api-types/assetsContract';
-import { implement } from '@orpc/server';
+import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import type { FileStorage } from '../../storage/fileStorage';
 import { enforceAccess } from '../../utils/access';
@@ -44,10 +45,11 @@ export const createAssetsRouter = (storage: FileStorage) =>
         await requireWorkspace(context.db, workspace);
         const name = input.name === undefined ? undefined : cleanFileName(input.name);
         await context.db.core.transaction(async tx => {
-          const { created_by_name: _, ...asset } = found(
-            await tx.assets.getAsset(workspace, id),
-            NOT_FOUND
-          );
+          const {
+            created_by_name: _,
+            usage_count: __,
+            ...asset
+          } = found(await tx.assets.getAsset(workspace, id), NOT_FOUND);
           await tx.assets.updateAsset({
             ...asset,
             name: name ?? asset.name,
@@ -62,7 +64,17 @@ export const createAssetsRouter = (storage: FileStorage) =>
       delete: base.assets.delete.handler(async ({ input, context }) => {
         await requireWorkspace(context.db, input.workspace);
         const deleted = found(
-          await context.db.core.transaction(tx => tx.assets.deleteAsset(input.workspace, input.id)),
+          await context.db.core
+            .transaction(tx => tx.assets.deleteAsset(input.workspace, input.id))
+            .catch(error => {
+              // An asset that is linked on a record stays until it is unlinked
+              if (error instanceof DatabaseError && error.code === 'foreign') {
+                throw new ORPCError('CONFLICT', {
+                  message: 'The asset is still linked to records. Unlink it first'
+                });
+              }
+              throw error;
+            }),
           NOT_FOUND
         );
         await removeFiles(storage, input.workspace, deleted);
