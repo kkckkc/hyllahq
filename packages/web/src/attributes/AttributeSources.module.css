@@ -1,0 +1,71 @@
+.sources {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm, 0.1875rem);
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.375rem 0.25rem 0.625rem;
+}
+
+.item + .item {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.position {
+  min-width: 1rem;
+  color: var(--color-foreground-muted);
+  font-size: 0.71875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 0.375rem;
+  color: var(--color-foreground);
+  font-size: 0.8125rem;
+}
+
+.code {
+  color: var(--color-foreground-muted);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.6875rem;
+}
+
+.owner {
+  padding: 0 0.3125rem;
+  border-radius: var(--radius-sm, 0.1875rem);
+  background: var(--color-primary-bg);
+  color: var(--color-foreground-strong);
+  font-size: 0.65rem;
+}
+
+.actions {
+  display: flex;
+  gap: 0.125rem;
+}
+
+/* Hidden from sight but read out; display: none would silence it */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

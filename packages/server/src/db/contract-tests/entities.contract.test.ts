@@ -290,6 +290,7 @@ for (const { driver, create, skip } of databases) {
         scopable: false,
         key_attribute: false,
         overridable: false,
+        sources: ['ui', 'rule:*', '*'],
         scope_kind: 'global' as const,
         scope_id: null,
         sort_order: 0,

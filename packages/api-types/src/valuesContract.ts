@@ -44,7 +44,10 @@ const resolvedValueSchema = z.object({
     locale: scopeSchema,
     channel: scopeSchema,
     source: z.string()
-  })
+  }),
+  conflicts: z
+    .array(z.object({ source: z.string(), value: z.unknown() }))
+    .describe('Other sources that set a different value at the same address and lost on precedence')
 });
 
 const candidateSchema = z.object({

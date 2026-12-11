@@ -112,6 +112,15 @@
       report shows which stored values are converted and which cannot be kept, and nothing changes unless the
       administrator confirms. Changing the type is available through the API only. @status:partial
 
+    - @id:hh.model.attribute-ownership
+      Each attribute has an ownership policy: the sources that may write it (hand edits, an import source, every
+      import, rules or any source), in order of precedence. The first source owns the attribute. An attribute owned by
+      an external source is read-only in the record editor, and a source the policy does not list cannot write it (an
+      import reports it on the record). Values from every source are kept side by side, and the value shown comes
+      from the source with the highest precedence. When another source holds a different value, for example an import
+      value overridden by hand, the record shows the conflict. Attributes let every source write by default, with
+      hand edits first, and policy changes are versioned in the audit log.
+
     - @id:hh.model.relation-types
       Administrators can define relation types between entity types.
 
@@ -223,7 +232,7 @@
     - @id:hh.integration.import-sources
       Users can save the mapping of an upstream system as an import source, reuse it for later files, and write its values
       as that system's own source (`import:<code>`), so an import replaces only what the system set before and values set
-      by hand are kept. An empty cell removes the source's own value. Administrators list, edit and delete sources on an
+      by hand are kept; the attribute's ownership policy decides which of them is shown. An empty cell removes the source's own value. Administrators list, edit and delete sources on an
       Import sources page, and changes to them are recorded in the audit log.
 
     - @id:hh.integration.delta-sync

@@ -16,15 +16,34 @@ import {
   valueTargetKey,
   type ChangeSetHandle
 } from '../history/historyService';
-import { resolveValue, type SourceRank } from './resolveValue';
+import { resolveValue } from './resolveValue';
+import { mayWrite, ownerOf } from '@hyllahq/api-types/attributeOwnership';
 import { refreshCompleteness } from '../completeness/completenessService';
 
 export class ValueError extends Error {}
 
+/** The attribute's ownership policy does not let the source write it. */
+export class OwnershipError extends ValueError {}
+
+/**
+ * Only the sources an attribute's policy lists may write it. Removing a source's own value is
+ * always allowed, so a hand edit over an upstream value can be taken back.
+ */
+export const checkOwnership = (
+  attribute: { code: string; sources: readonly string[] },
+  source: string
+) => {
+  if (!mayWrite(attribute.sources, source)) {
+    throw new OwnershipError(
+      `Attribute '${attribute.code}' is owned by ${ownerOf(attribute.sources)}; ${source} may not write it`
+    );
+  }
+};
+
 /** The locales to try after `locale`. By default they come from the locale tables. */
 export type LocaleFallbacks = (locale: string) => readonly string[];
 
-type Options = { fallbacks?: LocaleFallbacks; rank?: SourceRank };
+type Options = { fallbacks?: LocaleFallbacks };
 
 export type WriteContext = {
   workspaceId: string;
@@ -143,14 +162,26 @@ const localesOf = async (
   override: LocaleFallbacks | undefined
 ) => (override ? [] : await db.locales.listLocales(workspaceId));
 
+const withSources = (sources: readonly string[] | undefined) => (sources ? { sources } : {});
+
+/** The ownership policy of each attribute in the workspace, archived ones included. */
+export const sourcesByAttribute = async (db: DatabaseAdapter, workspaceId: string) =>
+  new Map(
+    (await db.attributes.listAttributes(workspaceId, true)).map(attribute => [
+      attribute.id,
+      attribute.sources
+    ])
+  );
+
 /** Rebuilds what is shown for one entity from the candidates on it and its ancestors. */
 export const rebuildProjection = async (
   db: DatabaseAdapter,
   workspaceId: string,
   entityId: string,
-  { fallbacks: override, rank }: Options = {}
+  { fallbacks: override }: Options = {}
 ) => {
   const locales = await localesOf(db, workspaceId, override);
+  const policies = await sourcesByAttribute(db, workspaceId);
   const chain = await entityChain(db, workspaceId, entityId);
   const allowed = await familyAttributeIds(db, workspaceId, entityId);
   const candidates = (await db.values.listCandidates(workspaceId, chain)).filter(
@@ -175,7 +206,7 @@ export const rebuildProjection = async (
       channel,
       locales,
       ...(override ? { fallbacks: override(locale) } : {}),
-      ...(rank ? { rank } : {})
+      ...withSources(policies.get(attribute))
     });
     if (result) {
       resolved[attribute] = { ...resolved[attribute], [`${locale}|${channel}`]: result.value };
@@ -185,6 +216,20 @@ export const rebuildProjection = async (
   await db.values.setResolved(workspaceId, entityId, resolved);
   await refreshCompleteness(db, workspaceId, entityId);
   return resolved;
+};
+
+/** Rebuilds the projection of every entity that holds or inherits a value of the attribute. */
+export const rebuildAttributeProjections = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  attributeId: string
+) => {
+  const ids = new Set<string>();
+  for (const holder of await db.values.listAttributeEntityIds(workspaceId, attributeId)) {
+    if (ids.has(holder)) continue;
+    for (const id of await subtree(db, workspaceId, holder)) ids.add(id);
+  }
+  for (const id of ids) await rebuildProjection(db, workspaceId, id);
 };
 
 /** Rebuilds the projection of every entity in the workspace. */
@@ -442,6 +487,7 @@ export const setValue = async (
     allowAxis = false,
     sourceLocale,
     skipUnchanged = false,
+    enforceOwnership = true,
     ...options
   }: Options & {
     state?: CandidateState;
@@ -449,10 +495,16 @@ export const setValue = async (
     sourceLocale?: string;
     /** Leaves a candidate that already holds the value, in the state, untouched. */
     skipUnchanged?: boolean;
+    /**
+     * False only to put back what a source held before, as a restore does; a value its policy
+     * no longer lists is kept but does not resolve.
+     */
+    enforceOwnership?: boolean;
   } = {}
 ): Promise<boolean> => {
   const attribute = await db.attributes.getAttribute(context.workspaceId, address.attributeId);
   if (!attribute) throw new ValueError('Attribute not found');
+  if (enforceOwnership) checkOwnership(attribute, address.source);
 
   if (!(await db.entities.getEntity(context.workspaceId, address.entityId))) {
     throw new ValueError('Entity not found');
@@ -520,6 +572,8 @@ export const markCurrent = async (
   const existing = await db.values.getCandidate(keyOf(context.workspaceId, address));
   if (!existing) throw new ValueError('Value not found');
   if (existing.source_locale === null) throw new ValueError('The value is not a translation');
+  const attribute = await db.attributes.getAttribute(context.workspaceId, address.attributeId);
+  if (attribute) checkOwnership(attribute, address.source);
   const mark = await sourceMark(db, context.workspaceId, address, existing.source_locale);
   await db.values.upsertCandidate({
     ...existing,
@@ -581,6 +635,8 @@ export type ReadValue = {
   from: { entity_id: string; locale: string; channel: string; source: string };
   /** The locale the value is taken from when a fallback locale supplied it; null otherwise. */
   fallback: { locale: string } | null;
+  /** Other sources with a different value at the same address, which lost on precedence. */
+  conflicts: { source: string; value: unknown }[];
   /** The locale the value was translated from, when it is a translation. */
   source_locale: string | null;
   /** True when the source of the translation changed after it was written or confirmed. */
@@ -600,9 +656,10 @@ export const readValues = async (
     channel = '',
     includeDormant = false
   }: { locale?: string; channel?: string; includeDormant?: boolean },
-  { fallbacks: override, rank }: Options = {}
+  { fallbacks: override }: Options = {}
 ): Promise<ReadValue[]> => {
   const chain = await entityChain(db, workspaceId, entityId);
+  const policies = await sourcesByAttribute(db, workspaceId);
   const locales = await localesOf(db, workspaceId, override);
   const candidates = await db.values.listCandidates(workspaceId, chain);
 
@@ -619,7 +676,7 @@ export const readValues = async (
       channel,
       locales,
       ...(override ? { fallbacks: override(locale) } : {}),
-      ...(rank ? { rank } : {})
+      ...withSources(policies.get(attributeId))
     });
     if (result) {
       const winner = candidates.find(

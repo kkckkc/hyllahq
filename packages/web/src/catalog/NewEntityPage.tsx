@@ -1,3 +1,4 @@
+import { ownershipLock } from './valueOwnership';
 import {
   type CreateFieldErrors,
   type EntityStatus,
@@ -314,7 +315,7 @@ export const NewEntityPage = ({
                             : { ...rest, [key]: { attribute, ...cell, draft } }
                         );
                       }}
-                      lock={undefined}
+                      lock={ownershipLock(attribute)}
                       onDiscard={() => {
                         setErrors(({ [key]: _cleared, ...rest }) => rest);
                         setEdits(({ [key]: _previous, ...rest }) => rest);

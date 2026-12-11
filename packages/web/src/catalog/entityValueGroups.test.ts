@@ -19,6 +19,7 @@ const attribute = (
   scopable: false,
   key_attribute: false,
   overridable: false,
+  sources: ['ui', 'rule:*', '*'],
   sort_order,
   archived,
   created_at: '',

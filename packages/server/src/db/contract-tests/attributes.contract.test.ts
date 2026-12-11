@@ -32,6 +32,7 @@ const newAttribute = (overrides: Partial<AttributeDb> = {}): AttributeDb => ({
   scopable: false,
   key_attribute: false,
   overridable: false,
+  sources: ['ui', 'rule:*', '*'],
   scope_kind: 'global',
   scope_id: null,
   sort_order: 0,
@@ -128,6 +129,7 @@ for (const { driver, create, skip } of databases) {
           scopable: true,
           key_attribute: true,
           overridable: false,
+          sources: ['import:erp', 'ui'],
           sort_order: 3,
           archived: true,
           updated_at: later
@@ -142,6 +144,7 @@ for (const { driver, create, skip } of databases) {
         scopable: true,
         key_attribute: true,
         overridable: false,
+        sources: ['import:erp', 'ui'],
         scope_kind: 'global',
         scope_id: null,
         sort_order: 3,
@@ -159,6 +162,7 @@ for (const { driver, create, skip } of databases) {
           scopable: false,
           key_attribute: false,
           overridable: false,
+          sources: ['ui', 'rule:*', '*'],
           sort_order: 0,
           archived: false,
           updated_at: later

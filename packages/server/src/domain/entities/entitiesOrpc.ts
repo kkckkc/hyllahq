@@ -789,7 +789,8 @@ const router = base.router({
               { workspaceId: input.workspace, actor: context.event.context.user.id, changeSet },
               { entityId: created.id, attributeId, source: 'ui' },
               value,
-              { allowAxis: true }
+              // Axis values name the variant, so they are set whoever owns the attribute
+              { allowAxis: true, enforceOwnership: false }
             );
           }
           await writeInitialValues(tx, changeSet, created.id);

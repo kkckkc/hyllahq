@@ -15,7 +15,13 @@ import { type ChangeSetHandle, openChangeSet, recordHistory } from '../history/h
 import type { JobRecordErrorInput } from '../jobs/db/jobsDatabase';
 import type { JobDefinition } from '../jobs/jobDefinition';
 import { PermanentJobError } from '../jobs/jobRetry';
-import { removeValue, setValue, ValueError, type WriteContext } from '../values/valueService';
+import {
+  OwnershipError,
+  removeValue,
+  setValue,
+  ValueError,
+  type WriteContext
+} from '../values/valueService';
 import { groupsByAttribute } from '../workspace/recordAccess';
 import { isBlankRecord, readCsvRecords } from './csv';
 import { CellError } from './csvValues';
@@ -280,6 +286,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
           });
         } catch (error) {
           if (error instanceof MappingError) valueError(error.code, error.message);
+          else if (error instanceof OwnershipError) valueError('source_not_allowed', error.message);
           else if (isValueError(error)) valueError('invalid_value', (error as Error).message);
           else throw error;
         }

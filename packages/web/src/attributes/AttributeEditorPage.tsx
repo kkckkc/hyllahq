@@ -25,6 +25,8 @@ import {
 } from './attributeDraft';
 import { attributeGroupsQuery, attributesQuery, errorMessage, WORKSPACE } from './attributeQueries';
 import { TypeSettings } from './AttributeTypeSettings';
+import { AttributeSources } from './AttributeSources';
+import { isUiEditable, ownerOf } from '@hyllahq/api-types/attributeOwnership';
 
 const NO_GROUP = '__none__';
 
@@ -152,6 +154,7 @@ const Editor = ({
             scopable: draft.scopable,
             key_attribute: draft.keyAttribute,
             overridable: draft.overridable,
+            sources: draft.sources,
             archived: draft.archived,
             config: configFrom(draft)
           })
@@ -170,7 +173,8 @@ const Editor = ({
   const badges = [
     ...(draft.localizable ? ['per language'] : []),
     ...(draft.scopable ? ['per channel'] : []),
-    ...(draft.keyAttribute ? ['key'] : [])
+    ...(draft.keyAttribute ? ['key'] : []),
+    ...(isUiEditable(draft.sources) ? [] : [`owned by ${ownerOf(draft.sources)}`])
   ];
   const groupLabel = groups.find(group => group.id === draft.groupIds[0])?.label;
   const label = draft.label.trim() === '' ? 'Untitled attribute' : draft.label;
@@ -344,6 +348,21 @@ const Editor = ({
                 </Switch>
               )}
             </div>
+          </div>
+
+          <div className={styles.group}>
+            <span className={styles.heading}>
+              Sources{' '}
+              <span className={styles.hint}>
+                · who may write it, highest precedence first; the first owns it
+              </span>
+            </span>
+            <AttributeSources sources={draft.sources} onChange={sources => change({ sources })} />
+            {!isUiEditable(draft.sources) && (
+              <span className={styles.hint}>
+                Owned by {ownerOf(draft.sources)}, so it is read-only in the record editor.
+              </span>
+            )}
           </div>
         </section>
 
