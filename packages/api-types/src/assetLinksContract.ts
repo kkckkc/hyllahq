@@ -56,6 +56,9 @@ export const entityAssetSchema = z.object({
   alt: z
     .record(z.string(), z.string())
     .describe('The alt text of an image link by locale; empty for other kinds and when unset'),
+  channels: z
+    .array(z.string())
+    .describe('The channels the link is limited to; empty when it goes to every channel'),
   depth: z.number().int().describe('How many levels up the link is; 0 for the record’s own'),
   inherited: z.boolean().describe('The link is on a record above'),
   hidden_here: z.boolean().describe('The record hides the link; it can be shown again'),

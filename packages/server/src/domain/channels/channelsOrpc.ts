@@ -11,10 +11,12 @@ import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { recordAudit, snapshot } from '../audit/auditService';
 import type { ChannelDb, ChannelTreeLink } from '../locales/db/localesDatabase';
+import type { FileStorage } from '../../storage/fileStorage';
+import { removeRenditionFiles } from '../assets/assetRenditionStore';
 import { flattenToLevel } from '../variants/flattenExport';
 import { orVariantError } from '../variants/variantTree';
 
-type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
+type Context = { db: DatabaseAdapter; storage: FileStorage; event: AuthenticatedEvent };
 
 const base = implement(channelsContract).$context<Context>().use(enforceAccess);
 
@@ -184,7 +186,19 @@ const router = base.router({
           message: 'The channel is still used by a requirement or a value'
         });
       }
+      // Renditions are not tied to the channel in the database, so that their files can be found
+      const renditions = await context.db.assetDelivery.listRenditions(input.workspace, {
+        channel: input.channel
+      });
       await context.db.core.transaction(async tx => {
+        for (const rendition of renditions) {
+          await tx.assetDelivery.deleteRendition(
+            input.workspace,
+            rendition.asset_id,
+            rendition.channel_code,
+            rendition.rendition_code
+          );
+        }
         await tx.locales.deleteChannel(input.workspace, input.channel);
         await recordAudit(tx, auditContextOf(context.event, input.workspace), [
           {
@@ -196,6 +210,7 @@ const router = base.router({
           }
         ]);
       });
+      await removeRenditionFiles(context.storage, input.workspace, renditions);
       return { ok: true };
     }),
 
@@ -217,8 +232,9 @@ const router = base.router({
   }
 });
 
-export const createChannelsHandler = (db: DatabaseAdapter) =>
+export const createChannelsHandler = (db: DatabaseAdapter, storage: FileStorage) =>
   createOrpcHandler(router, event => ({
     db,
+    storage,
     event: event as AuthenticatedEvent
   }));

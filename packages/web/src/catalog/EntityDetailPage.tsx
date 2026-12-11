@@ -771,6 +771,8 @@ export const EntityDetailPage = ({
                         )?.asset.name;
                         return name === undefined ? 'alt text' : `alt text of ${name}`;
                       }
+                      // `asset_rule:` and a rule: the assets do not meet it, see the Assets tab
+                      if (id.startsWith('asset_rule:')) return 'an asset rule';
                       return attributes.data?.find(attribute => attribute.id === id)?.label ?? id;
                     });
                     return (

@@ -11,7 +11,7 @@ import type {
   CompletenessOverviewFilter,
   CompletenessOverviewRow
 } from './db/completenessDatabase';
-import { ALT_MISSING_PREFIX } from './completenessService';
+import { ALT_MISSING_PREFIX, RULE_MISSING_PREFIX } from './completenessService';
 import { isViewable, viewableAttributes, viewableLocales } from '../workspace/recordAccess';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -62,7 +62,12 @@ const router = base.router({
           .map(row => ({
             ...row,
             score: completenessScore(row.required, row.filled),
-            missing: row.missing.filter(id => id.startsWith(ALT_MISSING_PREFIX) || attributes(id))
+            missing: row.missing.filter(
+              id =>
+                id.startsWith(ALT_MISSING_PREFIX) ||
+                id.startsWith(RULE_MISSING_PREFIX) ||
+                attributes(id)
+            )
           }))
       };
     }),

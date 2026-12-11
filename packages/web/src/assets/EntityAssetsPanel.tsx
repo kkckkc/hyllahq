@@ -11,6 +11,8 @@ import { ancestorsOf, variantLabel } from '../catalog/variantTree';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { AddAssetsDialog, type AddMode } from './AddAssetsDialog';
 import { assetFacts } from './assetFormat';
+import { ChannelPreview } from './ChannelPreview';
+import { LinkChannels } from './LinkChannels';
 import { Preview, useFilePicker } from './AssetLibraryPage';
 import {
   assetRolesQuery,
@@ -88,6 +90,7 @@ const Tile = ({
       <span className={styles.facts}>{assetFacts(item.asset)}</span>
       {item.inherited && <span className={styles.from}>↓ from {levelName(item.entity_id)}</span>}
       {STATE_NOTES[state] && <span className={styles.note}>{STATE_NOTES[state]}</span>}
+      <LinkChannels item={item} entityId={entityId} canEdit={canEdit} />
       <LocalisedMetadata item={item} canEdit={canEdit} entityId={entityId} />
       {canEdit && (
         <div className={styles.actions}>
@@ -339,7 +342,13 @@ export const EntityAssetsPanel = ({
           </section>
         ))}
       </div>
-      <Effective items={items} title={here} />
+      <div className={styles.side}>
+        <Effective items={items} title={here} />
+        <ChannelPreview
+          entityId={entityId}
+          roleLabel={code => roleList.find(role => role.code === code)?.label ?? code}
+        />
+      </div>
       {adding && (
         <AddAssetsDialog
           mode={adding.mode}

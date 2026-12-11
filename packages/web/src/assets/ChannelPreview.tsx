@@ -1,0 +1,178 @@
+import type { PreviewItem } from '@hyllahq/api-types/assetDeliveryContract';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { errorMessage } from '../attributes/attributeQueries';
+import { channelsQuery } from '../channels/channelQueries';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { Preview } from './AssetLibraryPage';
+import { assetPreviewQuery } from './channelAssetQueries';
+import { describeRule, FORMAT_LABELS, HELD_BACK_LABELS } from './channelAssetsDraft';
+import { formatSize } from './assetFormat';
+import styles from './ChannelPreview.module.css';
+
+/** How an asset is delivered, such as “WebP 2000 × 1500 · 120 KB, JPG 1200 × 1200 · 80 KB”. */
+const deliveryText = (item: PreviewItem) => {
+  if (item.as === 'link') return 'Sent as a link';
+  if (item.as === 'file') return 'Sent as the original file';
+  return item.renditions
+    .map(rendition =>
+      rendition.ready
+        ? `${FORMAT_LABELS[rendition.format]} ${rendition.width} × ${rendition.height} · ${formatSize(rendition.size ?? 0)}`
+        : `${FORMAT_LABELS[rendition.format]} not generated yet`
+    )
+    .join(', ');
+};
+
+const localeNote = (label: string, locale: string | null, shown: string) =>
+  locale === null ? null : locale === shown ? label : `${label} (from ${locale})`;
+
+const Item = ({ item, shown }: { item: PreviewItem; shown: string }) => {
+  const notes = [
+    item.alt === null
+      ? null
+      : `Alt: “${item.alt}”${item.alt_locale === shown ? '' : ` (from ${item.alt_locale})`}`,
+    localeNote('Language version', item.version_locale, shown),
+    localeNote('Caption', item.caption_locale, shown)
+  ].filter(note => note !== null);
+  return (
+    <li className={styles.item} data-held={!item.delivered}>
+      <div className={styles.thumb}>
+        <Preview asset={item.asset} size="card" />
+      </div>
+      <div className={styles.details}>
+        <span className={styles.name} title={item.asset.name}>
+          {item.asset.name}
+        </span>
+        <span className={styles.meta}>{item.role.replaceAll('_', ' ')}</span>
+        {item.delivered && <span className={styles.meta}>{deliveryText(item)}</span>}
+        {item.reason !== null && (
+          <span className={styles.reason}>{HELD_BACK_LABELS[item.reason]}</span>
+        )}
+        {item.delivered &&
+          notes.map(note => (
+            <span key={note} className={styles.meta}>
+              {note}
+            </span>
+          ))}
+        {item.delivered && item.asset.kind === 'image' && item.alt === null && (
+          <span className={styles.reason}>No alt text in this locale or its fallbacks</span>
+        )}
+      </div>
+    </li>
+  );
+};
+
+/** What shoppers see on a channel: the assets delivered to it in a locale, and what is held back. */
+export const ChannelPreview = ({
+  entityId,
+  roleLabel
+}: {
+  entityId: string;
+  roleLabel: (code: string) => string;
+}) => {
+  const workspace = useWorkspaceId();
+  const channels = useQuery(channelsQuery(workspace));
+  const [channelCode, setChannelCode] = useState('');
+  const [localeCode, setLocaleCode] = useState('');
+  const list = channels.data ?? [];
+  const channel = list.find(candidate => candidate.code === channelCode) ?? list[0];
+  const locale = channel?.locale_codes.includes(localeCode)
+    ? localeCode
+    : (channel?.locale_codes[0] ?? '');
+  const preview = useQuery({
+    ...assetPreviewQuery(workspace, entityId, channel?.code ?? '', locale),
+    enabled: channel !== undefined && locale !== ''
+  });
+
+  if (channels.isPending) return null;
+  if (channel === undefined) {
+    return <p className={styles.meta}>Create a channel to preview what it receives.</p>;
+  }
+  const items = preview.data?.items ?? [];
+  const delivered = items.filter(item => item.delivered);
+  const held = items.filter(item => !item.delivered);
+
+  return (
+    <section aria-label="What shoppers see" className={styles.preview}>
+      <h2 className={styles.heading}>What shoppers see</h2>
+      <div className={styles.controls}>
+        <label className={styles.label}>
+          Channel
+          <select
+            className={styles.select}
+            value={channel.code}
+            onChange={event => setChannelCode(event.target.value)}
+          >
+            {list.map(candidate => (
+              <option key={candidate.code} value={candidate.code}>
+                {candidate.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.label}>
+          Locale
+          <select
+            className={styles.select}
+            value={locale}
+            onChange={event => setLocaleCode(event.target.value)}
+            disabled={channel.locale_codes.length === 0}
+          >
+            {channel.locale_codes.map(code => (
+              <option key={code} value={code}>
+                {code}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {channel.locale_codes.length === 0 && (
+        <p className={styles.meta}>The channel has no locales to preview.</p>
+      )}
+      {preview.error && (
+        <p className={styles.error} role="alert">
+          {errorMessage(preview.error)}
+        </p>
+      )}
+      {preview.data && (
+        <>
+          {delivered.length === 0 ? (
+            <p className={styles.meta}>Nothing is delivered to this channel.</p>
+          ) : (
+            <ul className={styles.list} aria-label="Delivered">
+              {delivered.map(item => (
+                <Item key={item.link_id} item={item} shown={locale} />
+              ))}
+            </ul>
+          )}
+          {held.length > 0 && (
+            <>
+              <h3 className={styles.heading}>Held back</h3>
+              <ul className={styles.list} aria-label="Held back">
+                {held.map(item => (
+                  <Item key={item.link_id} item={item} shown={locale} />
+                ))}
+              </ul>
+            </>
+          )}
+          {preview.data.rules.length > 0 && (
+            <>
+              <h3 className={styles.heading}>Rules</h3>
+              <ul className={styles.list} aria-label="Rules">
+                {preview.data.rules.map(result => (
+                  <li key={result.rule.id} className={styles.rule} data-passed={result.passed}>
+                    <span aria-hidden="true">{result.passed ? '✓' : '✗'}</span>
+                    <span>
+                      {describeRule(result.rule, roleLabel)}
+                      {!result.passed && ` — ${result.message}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+};

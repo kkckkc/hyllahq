@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest';
+import type { AssetRenditionDb, ChannelAssetConfigDb } from './db/assetDeliveryDatabase';
+import type { AssetLocaleFileDb } from './db/assetsDatabase';
+import { renditionSpec, resolveChannelAssets } from './resolveChannelAssets';
+import type { ResolvedLink } from './resolveAssets';
+
+type Link = { id: string; entity_id: string; role_code: string; asset_id: string };
+
+const webp = {
+  code: 'web',
+  format: 'webp' as const,
+  max_width: 2000,
+  max_height: 2000,
+  fit: 'inside' as const,
+  quality: 80
+};
+const config = (overrides: Partial<ChannelAssetConfigDb> = {}): ChannelAssetConfigDb => ({
+  channel_code: 'web',
+  video: 'file',
+  document: 'file',
+  renditions: [webp],
+  rules: [],
+  ...overrides
+});
+const link = (id: string, role: string, assetId: string): ResolvedLink<Link> => ({
+  link: { id, entity_id: 'e', role_code: role, asset_id: assetId },
+  depth: 0,
+  hidden_here: false,
+  hidden_above: false,
+  effective: true
+});
+const rendition = (
+  assetId: string,
+  overrides: Partial<AssetRenditionDb> = {}
+): AssetRenditionDb => ({
+  workspace_id: 'w',
+  asset_id: assetId,
+  channel_code: 'web',
+  rendition_code: 'web',
+  file_key: 'k',
+  content_type: 'image/webp',
+  width: 1000,
+  height: 800,
+  size: 10,
+  source_sha256: 'sha',
+  spec: renditionSpec(webp),
+  created_at: new Date(0),
+  ...overrides
+});
+const assets = new Map([
+  ['img', { id: 'img', kind: 'image' as const, sha256: 'sha' }],
+  ['doc', { id: 'doc', kind: 'document' as const, sha256: 'd' }],
+  ['vid', { id: 'vid', kind: 'video' as const, sha256: 'v' }]
+]);
+
+const run = (
+  resolved: ResolvedLink<Link>[],
+  extra: Partial<
+    Parameters<
+      typeof resolveChannelAssets<typeof assets extends Map<string, infer A> ? A : never, Link>
+    >[0]
+  > = {}
+) =>
+  resolveChannelAssets({
+    channel: 'web',
+    locale: 'sv-FI',
+    fallbacks: ['sv-SE', 'en'],
+    resolved,
+    assets,
+    linkChannels: new Map(),
+    config: config(),
+    renditions: [rendition('img')],
+    alt: new Map(),
+    localeFiles: [],
+    ...extra
+  });
+
+describe('resolveChannelAssets', () => {
+  it('delivers an image with its ready renditions', () => {
+    const [entry] = run([link('l1', 'main', 'img')]);
+    expect(entry).toMatchObject({ delivered: true, reason: null, as: 'renditions' });
+    expect(entry?.renditions).toEqual([
+      { code: 'web', format: 'webp', width: 1000, height: 800, size: 10, ready: true }
+    ]);
+  });
+
+  it('holds an image back while a rendition is missing or made from an older file', () => {
+    expect(run([link('l1', 'main', 'img')], { renditions: [] })[0]).toMatchObject({
+      delivered: false,
+      reason: 'rendition_pending'
+    });
+    expect(
+      run([link('l1', 'main', 'img')], {
+        renditions: [rendition('img', { source_sha256: 'old' })]
+      })[0]?.reason
+    ).toBe('rendition_pending');
+    expect(
+      run([link('l1', 'main', 'img')], { renditions: [rendition('img', { spec: '[]' })] })[0]
+        ?.reason
+    ).toBe('rendition_pending');
+  });
+
+  it('delivers the file when a channel has no renditions', () => {
+    const [entry] = run([link('l1', 'main', 'img')], { config: config({ renditions: [] }) });
+    expect(entry).toMatchObject({ delivered: true, as: 'file' });
+  });
+
+  it('holds back a link limited to other channels, and delivers one limited to this', () => {
+    const resolved = [link('l1', 'safety_information', 'doc')];
+    expect(
+      run(resolved, { linkChannels: new Map([['l1', new Set(['amazon'])]]) })[0]
+    ).toMatchObject({
+      delivered: false,
+      reason: 'not_in_channel'
+    });
+    expect(
+      run(resolved, { linkChannels: new Map([['l1', new Set(['amazon', 'web'])]]) })[0]?.delivered
+    ).toBe(true);
+  });
+
+  it('reports hidden and outranked links as held back', () => {
+    const hidden = { ...link('l1', 'main', 'img'), hidden_above: true, effective: false };
+    const outranked = { ...link('l2', 'main', 'img'), effective: false };
+    expect(run([hidden, outranked]).map(entry => entry.reason)).toEqual(['hidden', 'outranked']);
+  });
+
+  it('sends documents and videos as the channel says', () => {
+    const resolved = [link('l1', 'safety_information', 'doc'), link('l2', 'product_video', 'vid')];
+    expect(run(resolved).map(entry => entry.as)).toEqual(['file', 'file']);
+    expect(run(resolved, { config: config({ document: 'link' }) }).map(entry => entry.as)).toEqual([
+      'link',
+      'file'
+    ]);
+  });
+
+  it('follows the fallback chain for alt text, captions and language versions', () => {
+    const file = (purpose: 'caption' | 'version', asset: string, locale: string) =>
+      ({ asset_id: asset, purpose, locale }) as AssetLocaleFileDb;
+    const entries = run(
+      [
+        link('l1', 'main', 'img'),
+        link('l2', 'safety_information', 'doc'),
+        link('l3', 'product_video', 'vid')
+      ],
+      {
+        alt: new Map([['l1', { en: 'A chair', 'sv-SE': 'En stol' }]]),
+        localeFiles: [file('version', 'doc', 'en'), file('caption', 'vid', 'sv-FI')]
+      }
+    );
+    expect(entries[0]).toMatchObject({ alt: 'En stol', alt_locale: 'sv-SE' });
+    expect(entries[1]?.version_locale).toBe('en');
+    expect(entries[2]?.caption_locale).toBe('sv-FI');
+  });
+});

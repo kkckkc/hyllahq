@@ -1,0 +1,198 @@
+import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
+import type {
+  AssetDeliveryDatabase,
+  AssetRenditionDb,
+  ChannelAssetConfigDb,
+  ChannelAssetRuleDb,
+  ChannelRenditionDb
+} from './assetDeliveryDatabase';
+
+// size is a BIGINT, which the driver returns as a string
+const mapRendition = (row: AssetRenditionDb): AssetRenditionDb => ({
+  ...row,
+  size: Number(row.size)
+});
+
+type Row = Record<string, unknown>;
+
+export class PostgresAssetDeliveryDatabase
+  extends PostgresDatabaseBase
+  implements AssetDeliveryDatabase
+{
+  async listLinkChannels(workspaceId: string, linkIds: readonly string[]) {
+    if (linkIds.length === 0) return [];
+    const rows = await this.sql<{ link_id: string; channel_code: string }[]>`
+      SELECT link_id, channel_code FROM asset_link_channel
+      WHERE workspace_id = ${workspaceId} AND link_id = ANY (${[...linkIds]}::text[])
+      ORDER BY link_id, channel_code
+    `.catch(normalizePostgresError);
+    return rows.map(row => ({ link_id: row.link_id, channel_code: row.channel_code }));
+  }
+
+  async setLinkChannels(workspaceId: string, linkId: string, channels: readonly string[]) {
+    await this.sql`
+      DELETE FROM asset_link_channel WHERE workspace_id = ${workspaceId} AND link_id = ${linkId}
+    `.catch(normalizePostgresError);
+    for (const channel of new Set(channels)) {
+      await this.sql`
+        INSERT INTO asset_link_channel (workspace_id, link_id, channel_code)
+        VALUES (${workspaceId}, ${linkId}, ${channel})
+      `.catch(normalizePostgresError);
+    }
+  }
+
+  private async configs(workspaceId: string, channel?: string): Promise<ChannelAssetConfigDb[]> {
+    const only = (column: string) =>
+      channel === undefined ? this.sql`` : this.sql`AND ${this.sql(column)} = ${channel}`;
+    const byChannel = new Map<string, ChannelAssetConfigDb>();
+    const configOf = (code: string) => {
+      const config = byChannel.get(code) ?? {
+        channel_code: code,
+        video: 'file' as const,
+        document: 'file' as const,
+        renditions: [],
+        rules: []
+      };
+      byChannel.set(code, config);
+      return config;
+    };
+    const delivery = await this.sql<Row[]>`
+      SELECT * FROM channel_asset_delivery WHERE workspace_id = ${workspaceId} ${only('channel_code')}
+    `.catch(normalizePostgresError);
+    for (const row of delivery) {
+      Object.assign(configOf(row['channel_code'] as string), {
+        video: row['video'],
+        document: row['document']
+      });
+    }
+    const renditions = await this.sql<Row[]>`
+      SELECT * FROM channel_rendition WHERE workspace_id = ${workspaceId} ${only('channel_code')}
+      ORDER BY channel_code, position
+    `.catch(normalizePostgresError);
+    for (const row of renditions) {
+      const { workspace_id: _w, channel_code, position: _p, ...rendition } = row;
+      configOf(channel_code as string).renditions.push(rendition as ChannelRenditionDb);
+    }
+    const rules = await this.sql<Row[]>`
+      SELECT * FROM channel_asset_rule WHERE workspace_id = ${workspaceId} ${only('channel_code')}
+      ORDER BY channel_code, position
+    `.catch(normalizePostgresError);
+    for (const row of rules) {
+      configOf(row['channel_code'] as string).rules.push({
+        id: row['id'],
+        type: row['type'],
+        role_code: row['role_code'],
+        count: row['count']
+      } as ChannelAssetRuleDb);
+    }
+    return [...byChannel.values()];
+  }
+
+  async getChannelConfig(workspaceId: string, channel: string) {
+    return (
+      (await this.configs(workspaceId, channel))[0] ?? {
+        channel_code: channel,
+        video: 'file',
+        document: 'file',
+        renditions: [],
+        rules: []
+      }
+    );
+  }
+
+  async listChannelConfigs(workspaceId: string) {
+    return this.configs(workspaceId);
+  }
+
+  async replaceChannelConfig(workspaceId: string, config: ChannelAssetConfigDb) {
+    const channel = config.channel_code;
+    await this.sql`
+      DELETE FROM channel_asset_delivery
+      WHERE workspace_id = ${workspaceId} AND channel_code = ${channel}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM channel_rendition WHERE workspace_id = ${workspaceId} AND channel_code = ${channel}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM channel_asset_rule WHERE workspace_id = ${workspaceId} AND channel_code = ${channel}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      INSERT INTO channel_asset_delivery (workspace_id, channel_code, video, document)
+      VALUES (${workspaceId}, ${channel}, ${config.video}, ${config.document})
+    `.catch(normalizePostgresError);
+    for (const [position, r] of config.renditions.entries()) {
+      await this.sql`
+        INSERT INTO channel_rendition
+          (workspace_id, channel_code, code, format, max_width, max_height, fit, quality, position)
+        VALUES (${workspaceId}, ${channel}, ${r.code}, ${r.format}, ${r.max_width}, ${r.max_height},
+                ${r.fit}, ${r.quality}, ${position})
+      `.catch(normalizePostgresError);
+    }
+    for (const [position, rule] of config.rules.entries()) {
+      await this.sql`
+        INSERT INTO channel_asset_rule (workspace_id, channel_code, id, type, role_code, count, position)
+        VALUES (${workspaceId}, ${channel}, ${rule.id}, ${rule.type}, ${rule.role_code},
+                ${rule.count}, ${position})
+      `.catch(normalizePostgresError);
+    }
+  }
+
+  async listRenditions(
+    workspaceId: string,
+    filter: { assetIds?: readonly string[]; channel?: string }
+  ) {
+    if (filter.assetIds?.length === 0) return [];
+    const rows = await this.sql<AssetRenditionDb[]>`
+      SELECT * FROM asset_rendition WHERE workspace_id = ${workspaceId}
+      ${filter.assetIds === undefined ? this.sql`` : this.sql`AND asset_id = ANY (${[...filter.assetIds]}::text[])`}
+      ${filter.channel === undefined ? this.sql`` : this.sql`AND channel_code = ${filter.channel}`}
+      ORDER BY asset_id, channel_code, rendition_code
+    `.catch(normalizePostgresError);
+    return rows.map(mapRendition);
+  }
+
+  async upsertRendition(r: AssetRenditionDb) {
+    await this.sql`
+      INSERT INTO asset_rendition ${this.sql(r)}
+      ON CONFLICT (asset_id, channel_code, rendition_code) DO UPDATE SET
+        file_key = EXCLUDED.file_key, content_type = EXCLUDED.content_type,
+        width = EXCLUDED.width, height = EXCLUDED.height, size = EXCLUDED.size,
+        source_sha256 = EXCLUDED.source_sha256, spec = EXCLUDED.spec,
+        created_at = EXCLUDED.created_at
+    `.catch(normalizePostgresError);
+  }
+
+  async deleteRendition(workspaceId: string, assetId: string, channel: string, code: string) {
+    const rows = await this.sql`
+      DELETE FROM asset_rendition
+      WHERE workspace_id = ${workspaceId} AND asset_id = ${assetId}
+        AND channel_code = ${channel} AND rendition_code = ${code}
+      RETURNING asset_id
+    `.catch(normalizePostgresError);
+    return rows.length > 0;
+  }
+
+  async listImageAssetIds(workspaceId: string) {
+    const rows = await this.sql<{ id: string }[]>`
+      SELECT id FROM asset WHERE workspace_id = ${workspaceId} AND kind = 'image' ORDER BY id
+    `.catch(normalizePostgresError);
+    return rows.map(row => row.id);
+  }
+
+  async listWhiteBackground(workspaceId: string, assetIds: readonly string[]) {
+    if (assetIds.length === 0) return new Map<string, boolean>();
+    const rows = await this.sql<{ id: string; white_background: boolean }[]>`
+      SELECT id, white_background FROM asset
+      WHERE workspace_id = ${workspaceId} AND id = ANY (${[...assetIds]}::text[])
+        AND white_background IS NOT NULL
+    `.catch(normalizePostgresError);
+    return new Map(rows.map(row => [row.id, row.white_background]));
+  }
+
+  async setWhiteBackground(workspaceId: string, assetId: string, white: boolean | null) {
+    await this.sql`
+      UPDATE asset SET white_background = ${white}
+      WHERE workspace_id = ${workspaceId} AND id = ${assetId}
+    `.catch(normalizePostgresError);
+  }
+}

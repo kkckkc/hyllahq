@@ -14,6 +14,7 @@ import {
 
 const item = (id: string, overrides: Partial<EntityAsset> = {}): EntityAsset => ({
   id,
+  channels: [],
   entity_id: 'colour',
   asset: {
     id: `asset-${id}`,

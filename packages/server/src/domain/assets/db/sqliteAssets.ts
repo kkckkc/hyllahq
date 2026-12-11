@@ -18,7 +18,8 @@ const SELECT = `
       AS tags
   FROM asset a LEFT JOIN app_user u ON u.id = a.created_by`;
 
-const mapAsset = (row: Record<string, unknown>): AssetRowDb =>
+// white_background belongs to asset delivery, which reads and writes it
+const mapAsset = ({ white_background: _white, ...row }: Record<string, unknown>): AssetRowDb =>
   ({
     ...row,
     has_thumbnail: row['has_thumbnail'] === 1,

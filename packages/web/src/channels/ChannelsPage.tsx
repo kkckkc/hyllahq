@@ -25,6 +25,7 @@ import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
+import { ChannelAssetsDialog } from './ChannelAssetsDialog';
 import { ChannelDialog } from './ChannelDialog';
 import { describeLevel, TREE_ROLE_LABELS } from './channelDraft';
 import { channelsQuery } from './channelQueries';
@@ -42,6 +43,7 @@ export const ChannelsPage = () => {
   const trees = useQuery(categoryTreesQuery(workspace));
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [deleting, setDeleting] = useState<Channel | null>(null);
+  const [assetsOf, setAssetsOf] = useState<Channel | null>(null);
   const canEdit = useCan('schema.edit');
 
   const remove = useMutation({
@@ -131,6 +133,14 @@ export const ChannelsPage = () => {
                       </Button>
                       <Button
                         variant="ghost"
+                        tone="neutral"
+                        size="sm"
+                        onClick={() => setAssetsOf(channel)}
+                      >
+                        Assets
+                      </Button>
+                      <Button
+                        variant="ghost"
                         tone="danger"
                         size="sm"
                         onClick={() => {
@@ -156,6 +166,13 @@ export const ChannelsPage = () => {
           catalogs={catalogs.data ?? []}
           trees={trees.data ?? []}
           onClose={() => setDialog(null)}
+        />
+      )}
+      {assetsOf && (
+        <ChannelAssetsDialog
+          key={assetsOf.code}
+          channel={assetsOf}
+          onClose={() => setAssetsOf(null)}
         />
       )}
       <AlertDialog open={deleting !== null} onOpenChange={open => !open && setDeleting(null)}>

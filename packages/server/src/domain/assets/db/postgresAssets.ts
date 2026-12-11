@@ -17,7 +17,11 @@ const mapFile = (row: AssetLocaleFileDb): AssetLocaleFileDb => ({
   size: Number(row.size)
 });
 
-const mapAsset = (row: AssetRowDb): AssetRowDb => ({
+// white_background belongs to asset delivery, which reads and writes it
+const mapAsset = ({
+  white_background: _white,
+  ...row
+}: AssetRowDb & { white_background?: unknown }): AssetRowDb => ({
   ...row,
   size: Number(row.size)
 });

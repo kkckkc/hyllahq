@@ -9,6 +9,7 @@ import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { cleanFileName } from './assetFileNames';
 import { removeLocaleFiles } from './assetLocaleFiles';
+import { removeRenditionFiles } from './assetRenditionStore';
 import { removeFiles, toAssets } from './assetService';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -69,6 +70,9 @@ export const createAssetsRouter = (storage: FileStorage) =>
       delete: base.assets.delete.handler(async ({ input, context }) => {
         await requireWorkspace(context.db, input.workspace);
         const localeFiles = await context.db.assets.listLocaleFiles(input.workspace, [input.id]);
+        const renditions = await context.db.assetDelivery.listRenditions(input.workspace, {
+          assetIds: [input.id]
+        });
         const deleted = found(
           await context.db.core
             .transaction(tx => tx.assets.deleteAsset(input.workspace, input.id))
@@ -85,6 +89,7 @@ export const createAssetsRouter = (storage: FileStorage) =>
         );
         await removeFiles(storage, input.workspace, deleted);
         await removeLocaleFiles(storage, input.workspace, localeFiles);
+        await removeRenditionFiles(storage, input.workspace, renditions);
         return { deleted: true as const };
       }),
 
