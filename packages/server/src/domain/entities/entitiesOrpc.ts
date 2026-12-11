@@ -15,7 +15,7 @@ import {
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
-import { type AuthenticatedEvent, auditSourceOf } from '../../middleware/auth';
+import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { recordAudit, snapshot } from '../audit/auditService';
 import { openChangeSet, type ChangeSetHandle } from '../history/historyService';
 import { insertRootEntity } from './createEntity';
@@ -185,11 +185,8 @@ const requireFamilyOfType = async (
   return family;
 };
 
-const auditContext = (context: Context, workspaceId: string) => ({
-  workspaceId,
-  actor: context.event.context.user.id,
-  source: auditSourceOf(context.event)
-});
+const auditContext = (context: Context, workspaceId: string) =>
+  auditContextOf(context.event, workspaceId);
 
 const entityTypes = base.entityTypes;
 const families = base.families;
@@ -702,7 +699,7 @@ const router = base.router({
           try {
             await setValue(
               tx,
-              { workspaceId: input.workspace, actor: context.event.context.user.id, changeSet },
+              { ...auditContext(context, input.workspace), changeSet },
               {
                 entityId,
                 attributeId: attribute_id,
@@ -786,7 +783,7 @@ const router = base.router({
           for (const [attributeId, value] of axes.values) {
             await setValue(
               tx,
-              { workspaceId: input.workspace, actor: context.event.context.user.id, changeSet },
+              { ...auditContext(context, input.workspace), changeSet },
               { entityId: created.id, attributeId, source: 'ui' },
               value,
               // Axis values name the variant, so they are set whoever owns the attribute

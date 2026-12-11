@@ -93,6 +93,50 @@
   white-space: nowrap;
 }
 
+/* A chip that opens details, such as where a value came from */
+.chipButton {
+  composes: chip;
+  background: none;
+  font: inherit;
+  font-size: 0.6875rem;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-foreground);
+  }
+}
+
+.provenance {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  font-size: 0.8125rem;
+
+  & dt {
+    color: var(--color-foreground-muted);
+  }
+
+  & dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.provenanceOther {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.provenanceValue {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
 .dot {
   width: 0.4375rem;
   height: 0.4375rem;

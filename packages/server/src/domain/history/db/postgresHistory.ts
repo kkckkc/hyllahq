@@ -25,7 +25,7 @@ export class PostgresHistoryDatabase extends PostgresDatabaseBase implements His
       WHERE workspace_id = ${workspaceId} AND entity_id = ${entityId}
     `.catch(normalizePostgresError);
     const items = await this.sql<HistoryVersionDb[]>`
-      SELECT c.sequence, c.actor, c.source, c.message, c.created_at, COUNT(*)::int AS change_count
+      SELECT c.sequence, c.actor, c.token, c.job, c.source, c.message, c.created_at, COUNT(*)::int AS change_count
       FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
       WHERE e.workspace_id = ${workspaceId} AND e.entity_id = ${entityId}
       GROUP BY c.id ORDER BY c.sequence DESC LIMIT ${limit} OFFSET ${offset}
@@ -35,7 +35,7 @@ export class PostgresHistoryDatabase extends PostgresDatabaseBase implements His
 
   async listChangesAt(workspaceId: string, entityId: string, sequence: number) {
     const versions = await this.sql<HistoryVersionDb[]>`
-      SELECT c.sequence, c.actor, c.source, c.message, c.created_at, COUNT(*)::int AS change_count
+      SELECT c.sequence, c.actor, c.token, c.job, c.source, c.message, c.created_at, COUNT(*)::int AS change_count
       FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
       WHERE e.workspace_id = ${workspaceId} AND e.entity_id = ${entityId}
         AND c.sequence = ${sequence}

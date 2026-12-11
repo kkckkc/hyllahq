@@ -536,3 +536,107 @@ describe('attribute ownership', () => {
     }
   });
 });
+
+describe('value provenance', () => {
+  type Provenance = {
+    source: string;
+    actor: { id: string; name: string } | null;
+    token: { id: string; name: string } | null;
+    job: string | null;
+    raw_ref: string | null;
+    updated_at: string;
+  };
+  const read = async (entity: string, attributeId: string) =>
+    (await (await call('GET', path(entity, attributeId))).json()) as {
+      provenance: Provenance;
+      conflicts: { source: string; provenance: Provenance }[];
+    };
+
+  it('records who set a value by hand and when', async () => {
+    const before = Date.now();
+    await call('PUT', path(model, sku), { value: 'S-1' });
+    const { provenance } = await read(model, sku);
+    const admin = await db.auth.getUserByUsername('admin');
+    expect(provenance).toMatchObject({
+      source: 'ui',
+      actor: { id: admin!.id, name: admin!.display_name },
+      token: null,
+      job: null,
+      raw_ref: null
+    });
+    expect(Date.parse(provenance.updated_at)).toBeGreaterThanOrEqual(before - 1000);
+  });
+
+  it('records the API token a value was written through', async () => {
+    const created = (await (
+      await call('POST', '/auth/tokens', {
+        name: 'Feed',
+        workspace: 'default',
+        capabilities: ['workspace.view', 'data.view', 'data.edit']
+      })
+    ).json()) as { id: string; token: string };
+    const written = await app.request(`/api${path(model, sku)}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${created.token}` },
+      body: JSON.stringify({ value: 'S-2' })
+    });
+    expect(written.status).toBe(200);
+    expect(await written.json()).toMatchObject({
+      provenance: { source: 'ui', token: { id: created.id, name: 'Feed' } }
+    });
+    const [changeSet] = (await db.values.listChangeSets('default')).slice(-1);
+    expect(changeSet).toMatchObject({ source: 'api-token', token: created.id });
+  });
+
+  it('describes only the latest write, never a mix with the one before', async () => {
+    await setValue(
+      db,
+      { workspaceId: 'default', actor: 'importer', job: 'run-1', rawRef: 'a.csv, row 2' },
+      { entityId: model, attributeId: sku, source: 'ui' },
+      'S-1'
+    );
+    await call('PUT', path(model, sku), { value: 'S-2' });
+    expect((await read(model, sku)).provenance).toMatchObject({ job: null, raw_ref: null });
+  });
+
+  it('gives each conflicting source its own provenance', async () => {
+    await setValue(
+      db,
+      { workspaceId: 'default', job: 'run-1', rawRef: "erp.csv, row 2, column 'SKU'" },
+      { entityId: model, attributeId: sku, source: 'import:erp' },
+      'E-1'
+    );
+    await call('PUT', path(model, sku), { value: 'by hand' });
+    const value = await read(model, sku);
+    expect(value.provenance).toMatchObject({ source: 'ui', job: null });
+    expect(value.conflicts).toEqual([
+      expect.objectContaining({
+        source: 'import:erp',
+        provenance: expect.objectContaining({
+          source: 'import:erp',
+          actor: null,
+          job: 'run-1',
+          raw_ref: "erp.csv, row 2, column 'SKU'"
+        })
+      })
+    ]);
+  });
+
+  it('lists the provenance of every candidate', async () => {
+    await setValue(
+      db,
+      { workspaceId: 'default', job: 'run-1' },
+      { entityId: model, attributeId: sku, source: 'import:erp' },
+      'E-1'
+    );
+    const candidates = await (
+      await call('GET', `${base}/entities/${model}/value-candidates`)
+    ).json();
+    expect(candidates).toContainEqual(
+      expect.objectContaining({
+        source: 'import:erp',
+        provenance: expect.objectContaining({ job: 'run-1', actor: null })
+      })
+    );
+  });
+});

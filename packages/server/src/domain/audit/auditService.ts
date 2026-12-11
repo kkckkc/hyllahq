@@ -15,6 +15,9 @@ export type AuditInput = {
 export type AuditContext = {
   workspaceId: string;
   actor?: string | null;
+  /** The API token the change is made through */
+  token?: string | null;
+  job?: string | null;
   source?: string;
   message?: string | null;
   /** Records under this change set instead of opening one, so a request is one version */

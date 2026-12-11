@@ -131,7 +131,9 @@ export const importPayloadSchema = z.object({
   reapply: z.boolean().default(false),
   /** Rows are applied again when the mapping they were applied with changes. */
   mapping_hash: z.string().default(''),
-  token_grant: grantSchema.nullable().default(null)
+  token_grant: grantSchema.nullable().default(null),
+  /** The API token that started the import, recorded as the provenance of its values */
+  token_id: z.string().nullable().default(null)
 });
 export const exportPayloadSchema = exportSpecSchema.extend({
   token_grant: grantSchema.nullable().default(null)

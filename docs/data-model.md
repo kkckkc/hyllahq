@@ -228,7 +228,7 @@ value_candidate
   state     active | proposed | rejected
   value     JSON, shaped by the attribute type
   number    base-unit amount or number, for filtering
-  provenance (actor, job, raw reference), updated_at
+  provenance (actor, API token, job, raw reference), updated_at
   primary key (workspace_id, entity_id, attribute_id, locale, channel, source)
 ```
 
@@ -570,7 +570,7 @@ schema change into a migration.
 ## History (#20, #33)
 
 ```text
-change_set    workspace_id, sequence, actor, source, message, created_at
+change_set    workspace_id, sequence, actor, token, job, source, message, created_at
 value_change  change_set, entity_id, attribute_id, locale, channel, source, old_value, new_value
 ```
 

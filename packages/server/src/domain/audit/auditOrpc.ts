@@ -16,6 +16,8 @@ const toEntry = (entry: AuditEntryDb): AuditEntry => ({
   ordinal: entry.ordinal,
   created_at: entry.created_at.toISOString(),
   actor: entry.actor,
+  token: entry.token,
+  job: entry.job,
   source: entry.source,
   message: entry.message,
   target_kind: entry.target_kind,

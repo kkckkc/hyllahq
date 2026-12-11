@@ -343,6 +343,7 @@ for (const { driver, create, skip } of databases) {
           value,
           number: null,
           actor: null,
+          token: null,
           job: null,
           raw_ref: null,
           source_locale: null,

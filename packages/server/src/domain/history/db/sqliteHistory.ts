@@ -14,7 +14,7 @@ const mapChange = (row: Record<string, unknown>) =>
 const mapVersion = (row: Record<string, unknown>) =>
   ({ ...row, created_at: new Date(row['created_at'] as string) }) as HistoryVersionDb;
 
-const versionColumns = `c.sequence, c.actor, c.source, c.message, c.created_at,
+const versionColumns = `c.sequence, c.actor, c.token, c.job, c.source, c.message, c.created_at,
   COUNT(*) AS change_count`;
 
 export class SqliteHistoryDatabase extends SqliteDatabaseBase implements HistoryDatabase {

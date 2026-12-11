@@ -23,6 +23,8 @@ for (const { driver, create, skip } of databases) {
         workspace_id: 'default',
         sequence,
         actor: null,
+        token: null,
+        job: null,
         source: 'ui',
         message: id === 'c3' ? 'Restored version 1' : null,
         created_at: at

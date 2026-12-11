@@ -31,6 +31,20 @@ export const isTokenCall = (event: AuthenticatedEvent) => event.context.principa
 export const auditSourceOf = (event: AuthenticatedEvent) =>
   isTokenCall(event) ? 'api-token' : 'ui';
 
+/** The API token of this call, or null for a session. */
+export const tokenIdOf = (event: AuthenticatedEvent) => {
+  const principal = event.context.principal;
+  return principal?.kind === 'token' ? principal.tokenId : null;
+};
+
+/** Who makes the changes of this call, as the audit log and value provenance record it. */
+export const auditContextOf = (event: AuthenticatedEvent, workspaceId: string) => ({
+  workspaceId,
+  actor: event.context.user.id,
+  token: tokenIdOf(event),
+  source: auditSourceOf(event)
+});
+
 /** How often a token's last use is written, so a busy client does not write on every request. */
 const USE_RECORD_INTERVAL_MS = 60_000;
 

@@ -221,6 +221,7 @@ for (const { driver, create, skip } of databases) {
         value: 'x',
         number: null,
         actor: null,
+        token: null,
         job: null,
         raw_ref: null,
         source_locale: null,
@@ -292,6 +293,45 @@ for (const { driver, create, skip } of databases) {
       expect(await resolved(id)).toEqual({ '|': 'suggestion' });
       await setValueState(db, context, address, 'rejected');
       expect(await resolved(id)).toEqual({});
+    });
+
+    it('keeps where a value came from on the candidate and its change set', async () => {
+      const id = await entity();
+      const key = { entityId: id, attributeId: text.id, source: 'import:erp' };
+      await setValue(
+        db,
+        {
+          workspaceId: 'default',
+          actor: 'tester',
+          token: 'token-1',
+          job: 'run-1',
+          rawRef: "erp.csv, row 2, column 'Name'"
+        },
+        key,
+        'from erp'
+      );
+      const candidate = await db.values.getCandidate({
+        workspace_id: 'default',
+        entity_id: id,
+        attribute_id: text.id,
+        locale: '',
+        channel: '',
+        source: 'import:erp'
+      });
+      expect(candidate).toMatchObject({
+        actor: 'tester',
+        token: 'token-1',
+        job: 'run-1',
+        raw_ref: "erp.csv, row 2, column 'Name'"
+      });
+      expect(candidate?.updated_at).toBeInstanceOf(Date);
+      const [changeSet] = await db.values.listChangeSets('default');
+      expect(changeSet).toMatchObject({ actor: 'tester', token: 'token-1', job: 'run-1' });
+
+      // A later write replaces all of it, so the candidate never mixes two writers
+      await setValue(db, { workspaceId: 'default' }, key, 'changed');
+      const rewritten = (await db.values.listCandidates('default', [id]))[0];
+      expect(rewritten).toMatchObject({ actor: null, token: null, job: null, raw_ref: null });
     });
 
     it('records every write in a change set with gapless, increasing sequences', async () => {

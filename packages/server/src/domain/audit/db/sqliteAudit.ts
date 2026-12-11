@@ -79,7 +79,7 @@ export class SqliteAuditDatabase extends SqliteDatabaseBase implements AuditData
     const from = `FROM audit_event e JOIN change_set c ON c.id = e.change_set_id ${where}`;
     const { total } = this.get<{ total: number }>(`SELECT COUNT(*) AS total ${from}`, params)!;
     const items = this.all(
-      `SELECT e.*, c.sequence, c.actor, c.source, c.message, c.created_at ${from}
+      `SELECT e.*, c.sequence, c.actor, c.token, c.job, c.source, c.message, c.created_at ${from}
        ORDER BY c.sequence DESC, e.ordinal LIMIT ? OFFSET ?`,
       [...params, filter.limit, filter.offset],
       mapEntry

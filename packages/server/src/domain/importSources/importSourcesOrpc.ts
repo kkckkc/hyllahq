@@ -4,7 +4,7 @@ import { importSourceValueSource } from '@hyllahq/api-types/transfersContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
-import { type AuthenticatedEvent, auditSourceOf } from '../../middleware/auth';
+import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
@@ -16,11 +16,8 @@ type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(importSourcesContract).$context<Context>().use(enforceAccess);
 
-const auditContext = (context: Context, workspaceId: string) => ({
-  workspaceId,
-  actor: context.event.context.user.id,
-  source: auditSourceOf(context.event)
-});
+const auditContext = (context: Context, workspaceId: string) =>
+  auditContextOf(context.event, workspaceId);
 
 const toApi = (source: ImportSourceDb): ImportSource => ({
   id: source.id,
