@@ -8,6 +8,7 @@ import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { createDatabase } from '../../db/factory';
 import { createAdminUser } from '../auth/createAdminUser';
+import { setValue } from './valueService';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 const password = 'correct horse';
@@ -456,5 +457,82 @@ describe('values API', () => {
         ).status
       ).toBe(400);
     });
+  });
+});
+
+describe('attribute ownership', () => {
+  const fromErp = (entity: string, attributeId: string, value: unknown) =>
+    setValue(
+      db,
+      { workspaceId: 'default' },
+      { entityId: entity, attributeId, source: 'import:erp' },
+      value
+    );
+
+  it('lets every source write by default, with values set by hand first', async () => {
+    const list = (await (await call('GET', `${base}/attributes`)).json()) as {
+      sources: string[];
+    }[];
+    expect(list.map(a => a.sources)).toEqual([
+      ['ui', 'rule:*', '*'],
+      ['ui', 'rule:*', '*']
+    ]);
+  });
+
+  it('refuses a hand edit to an attribute the policy does not let the UI write', async () => {
+    await call('PATCH', `${base}/attributes/${sku}`, { sources: ['import:erp'] });
+    const refused = await call('PUT', path(model, sku), { value: 'by hand' });
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ message: expect.stringMatching(/import:erp/) });
+
+    await fromErp(model, sku, 'E-1');
+    expect(await (await call('GET', path(model, sku))).json()).toMatchObject({
+      value: 'E-1',
+      from: { source: 'import:erp' }
+    });
+  });
+
+  it('shows an upstream value overridden by hand as a conflict', async () => {
+    await fromErp(model, sku, 'E-1');
+    await call('PUT', path(model, sku), { value: 'by hand' });
+    expect(await (await call('GET', path(model, sku))).json()).toMatchObject({
+      value: 'by hand',
+      conflicts: [{ source: 'import:erp', value: 'E-1' }]
+    });
+  });
+
+  it('resolves and projects again when the precedence changes', async () => {
+    await fromErp(model, sku, 'E-1');
+    await call('PUT', path(model, sku), { value: 'by hand' });
+    const change = await call('PATCH', `${base}/attributes/${sku}`, {
+      sources: ['import:erp', 'ui']
+    });
+    expect(change.status).toBe(200);
+    expect(await change.json()).toMatchObject({ sources: ['import:erp', 'ui'] });
+
+    // The variant inherits what its parent resolves to
+    expect(await (await call('GET', path(size, sku))).json()).toMatchObject({
+      value: 'E-1',
+      conflicts: [{ source: 'ui', value: 'by hand' }]
+    });
+    expect((await db.values.getResolved('default', model))?.[sku]).toEqual({ '|': 'E-1' });
+    expect((await db.values.getResolved('default', size))?.[sku]).toEqual({ '|': 'E-1' });
+  });
+
+  it('keeps the values of a source the policy drops, without resolving them', async () => {
+    await fromErp(model, sku, 'E-1');
+    await call('PATCH', `${base}/attributes/${sku}`, { sources: ['ui'] });
+    expect((await call('GET', path(model, sku))).status).toBe(404);
+    const candidates = await (
+      await call('GET', `${base}/entities/${model}/value-candidates`)
+    ).json();
+    expect(candidates).toContainEqual(expect.objectContaining({ source: 'import:erp' }));
+  });
+
+  it('refuses a malformed policy', async () => {
+    for (const sources of [[], ['ui', 'ui'], ['Import:ERP']]) {
+      const change = await call('PATCH', `${base}/attributes/${sku}`, { sources });
+      expect(change.status).toBe(400);
+    }
   });
 });

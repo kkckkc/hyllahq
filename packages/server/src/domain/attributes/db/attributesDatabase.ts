@@ -33,6 +33,8 @@ export type AttributeDb = {
   key_attribute: boolean;
   /** A variant below the owning level may set its own value. */
   overridable: boolean;
+  /** The sources that may write the attribute, highest precedence first; the first owns it. */
+  sources: string[];
   sort_order: number;
   archived: boolean;
   created_at: Date;
@@ -51,6 +53,7 @@ export type AttributeDbUpdate = Pick<
   | 'scopable'
   | 'key_attribute'
   | 'overridable'
+  | 'sources'
   | 'sort_order'
   | 'archived'
 > & { updated_at: Date };

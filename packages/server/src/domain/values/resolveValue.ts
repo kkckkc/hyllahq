@@ -1,5 +1,7 @@
+import { isDeepStrictEqual } from 'node:util';
 import { fallbackChain, type LocaleDb } from '../locales/db/localesDatabase';
 import type { CandidateState } from './db/valuesDatabase';
+import { DEFAULT_SOURCES, sourceRank } from '@hyllahq/api-types/attributeOwnership';
 
 /** The part of a value candidate that resolution looks at, for one attribute. */
 export type ResolvableCandidate = {
@@ -11,15 +13,14 @@ export type ResolvableCandidate = {
   value: unknown;
 };
 
-/** Lower rank wins. Replaced by the attribute's ownership policy with #10. */
-export type SourceRank = (source: string) => number;
+/** Lower rank wins; null for a source that may not write the attribute, whose values are ignored. */
+export type SourceRank = (source: string) => number | null;
 
-/** A value set by hand beats a rule, which beats everything that arrives from other systems. */
-export const defaultSourceRank: SourceRank = source => {
-  if (source === 'ui') return 0;
-  if (source.startsWith('rule:')) return 1;
-  return 2;
-};
+/** The rank given by an attribute's ownership policy: its position in the list of sources. */
+export const rankFor =
+  (sources: readonly string[]): SourceRank =>
+  source =>
+    sourceRank(sources, source);
 
 export type ResolveRequest = {
   /** The entity first, then its parent, up to the root. */
@@ -34,6 +35,9 @@ export type ResolveRequest = {
   locales?: readonly Pick<LocaleDb, 'code' | 'fallback_code'>[];
   /** Locales to try after `locale`, nearest first. Replaces the chain taken from `locales`. */
   fallbacks?: readonly string[];
+  /** The attribute's ownership policy, highest precedence first. */
+  sources?: readonly string[];
+  /** Replaces the rank taken from `sources`. */
   rank?: SourceRank;
 };
 
@@ -42,6 +46,8 @@ export type ResolvedValue = {
   from: { entity_id: string; locale: string; channel: string; source: string };
   /** The locale the value is taken from when it is not the one asked for; null otherwise. */
   fallback: { locale: string } | null;
+  /** Other sources with a different value at the same address, which lost on precedence. */
+  conflicts: { source: string; value: unknown }[];
 };
 
 type Address = { locale: string; channel: string };
@@ -67,8 +73,9 @@ const addressesFor = (locales: readonly string[], channel: string): Address[] =>
 /**
  * The one place that decides which value a read gets. On each entity the addresses are tried in
  * order: the locale and its fallbacks, each with the channel and then without it, followed by what
- * is not localised. Only when the entity has nothing does the parent get its turn. At each address the active candidates are ordered by source rank. Nothing that is
- * inherited or fallen back to is copied anywhere.
+ * is not localised. Only when the entity has nothing does the parent get its turn. At each address
+ * the active candidates are ordered by the attribute's ownership policy, and sources it does not
+ * list are ignored. Nothing that is inherited or fallen back to is copied anywhere.
  */
 export const resolveValue = ({
   chain,
@@ -77,7 +84,8 @@ export const resolveValue = ({
   channel,
   locales: configured = [],
   fallbacks = fallbackChain(configured, locale),
-  rank = defaultSourceRank
+  sources = DEFAULT_SOURCES,
+  rank = rankFor(sources)
 }: ResolveRequest): ResolvedValue | null => {
   const locales = [locale, ...fallbacks].filter(
     (code, index, all) => code !== '' && all.indexOf(code) === index
@@ -85,21 +93,31 @@ export const resolveValue = ({
   const addresses = addressesFor(locales, channel);
 
   for (const entityId of chain) {
-    const own = candidates.filter(
-      candidate => candidate.entity_id === entityId && candidate.state === 'active'
-    );
+    const own = candidates
+      .filter(candidate => candidate.entity_id === entityId && candidate.state === 'active')
+      .flatMap(candidate => {
+        const order = rank(candidate.source);
+        return order === null ? [] : [{ candidate, order }];
+      });
     if (own.length === 0) continue;
 
     for (const address of addresses) {
-      const winner = own
+      const [first, ...losers] = own
         .filter(
-          candidate => candidate.locale === address.locale && candidate.channel === address.channel
+          ({ candidate }) =>
+            candidate.locale === address.locale && candidate.channel === address.channel
         )
-        .toSorted((a, b) => rank(a.source) - rank(b.source) || a.source.localeCompare(b.source))[0];
+        .toSorted(
+          (a, b) => a.order - b.order || a.candidate.source.localeCompare(b.candidate.source)
+        );
 
-      if (winner) {
+      if (first) {
+        const winner = first.candidate;
         return {
           value: winner.value,
+          conflicts: losers
+            .filter(({ candidate }) => !isDeepStrictEqual(candidate.value, winner.value))
+            .map(({ candidate }) => ({ source: candidate.source, value: candidate.value })),
           fallback:
             winner.locale !== '' && winner.locale !== locale ? { locale: winner.locale } : null,
           from: {

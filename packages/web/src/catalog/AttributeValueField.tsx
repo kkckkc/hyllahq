@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import styles from './EntityDetailPage.module.css';
 import { ValueInput } from './ValueInput';
 import { type ValueDraft, draftFromValue, valueCell } from './valueDraft';
+import { sourceNotes } from './valueOwnership';
 
 const scopeLabel = (attribute: Attribute) =>
   [attribute.scopable && 'per channel', attribute.localizable && 'per locale']
@@ -60,6 +61,7 @@ export const AttributeValueField = ({
   const draft = edit?.draft ?? stored;
 
   const locked = lock !== undefined;
+  const sources = sourceNotes(resolved);
   const outdated = resolved?.outdated === true && !resolved.inherited;
   // A value that comes from another locale or channel by fallback is not edited in place
   const fallback =
@@ -73,6 +75,10 @@ export const AttributeValueField = ({
         <FieldLabel optional={false}>{attribute.label}</FieldLabel>
         {scopeLabel(attribute) && <span className={styles.chip}>{scopeLabel(attribute)}</span>}
         {lock && <span className={styles.chip}>{lock.label}</span>}
+        {sources.from && sources.from !== lock?.label && (
+          <span className={styles.chip}>from {sources.from}</span>
+        )}
+        {sources.conflict && <span className={styles.chip}>{sources.conflict}</span>}
         {overridden && <span className={styles.chip}>overridden</span>}
         {fallback && <span className={styles.chip}>fallback</span>}
         {outdated && <span className={styles.chip}>outdated</span>}
@@ -97,6 +103,9 @@ export const AttributeValueField = ({
         </FieldDescription>
       )}
       {lock && <FieldDescription>{lock.note}</FieldDescription>}
+      {sources.conflicts.length > 0 && (
+        <FieldDescription>Also set by {sources.conflicts.join('; ')}.</FieldDescription>
+      )}
       <FieldError match={error !== undefined}>{error}</FieldError>
       {!disabled && lock?.canOverride && (
         <div className={styles.actions}>

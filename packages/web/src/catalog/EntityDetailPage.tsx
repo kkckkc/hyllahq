@@ -1,3 +1,5 @@
+import { isUiEditable } from '@hyllahq/api-types/attributeOwnership';
+import { ownershipLock } from './valueOwnership';
 import { completenessQuery } from '../completeness/completenessQueries';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
@@ -239,8 +241,10 @@ export const EntityDetailPage = ({
   const editableLocales = access ? localesOf(access, 'data.edit', { catalogs: catalogCodes }) : [];
   const canEditValues = canEdit || editableLocales === 'all' || editableLocales.length > 0;
   // A user limited to attribute groups edits the values of the attributes in them
-  const canEditCell = (cellLocale: string, attribute: { group_ids: string[] }) =>
+  const canEditCell = (cellLocale: string, attribute: Pick<Attribute, 'group_ids' | 'sources'>) =>
     access !== undefined &&
+    // An attribute another source owns is read-only here, whatever the user's role
+    isUiEditable(attribute.sources) &&
     authorize(access, 'data.edit', {
       catalogs: catalogCodes,
       locale: cellLocale,
@@ -350,8 +354,17 @@ export const EntityDetailPage = ({
           .split(' · ')
           .pop() ?? item.id);
   };
-  /** What stops an attribute being edited here: it belongs to another level of the tree. */
-  const lockOf = (attribute: Attribute, valueFrom: string | undefined, overriding: boolean) => {
+  /**
+   * What stops an attribute being edited here: another source owns it, or it belongs to another
+   * level of the tree.
+   */
+  const lockOf = (attribute: Attribute, valueFrom: string | undefined, overriding: boolean) =>
+    ownershipLock(attribute) ?? variantLockOf(attribute, valueFrom, overriding);
+  const variantLockOf = (
+    attribute: Attribute,
+    valueFrom: string | undefined,
+    overriding: boolean
+  ) => {
     if (!definition) return undefined;
     const owner = ownerLevel(definition.levels, attribute.id);
     if (owner === level) {

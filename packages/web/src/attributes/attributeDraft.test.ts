@@ -1,6 +1,13 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { describe, expect, it } from 'vitest';
-import { codeFromLabel, configFrom, createPayload, draftFrom, emptyDraft } from './attributeDraft';
+import {
+  codeFromLabel,
+  configFrom,
+  createPayload,
+  draftFrom,
+  emptyDraft,
+  moveSource
+} from './attributeDraft';
 
 const base = {
   id: '1',
@@ -14,6 +21,7 @@ const base = {
   scopable: false,
   key_attribute: false,
   overridable: false,
+  sources: ['ui', 'rule:*', '*'],
   sort_order: 0,
   archived: false,
   created_at: '',
@@ -165,5 +173,25 @@ describe('attribute draft', () => {
     expect(
       configFrom({ ...emptyDraft(), type: 'measurement', family: 'weight', unit: 'kg' })
     ).toEqual({ family: 'weight', default_unit: 'kg' });
+  });
+
+  it('carries the ownership policy through the draft and the payload', () => {
+    expect(createPayload(emptyDraft())).toMatchObject({ sources: ['ui', 'rule:*', '*'] });
+    const attribute: Attribute = {
+      ...base,
+      type: 'text',
+      config: {},
+      sources: ['import:erp', 'ui']
+    };
+    const draft = draftFrom(attribute);
+    expect(draft.sources).toEqual(['import:erp', 'ui']);
+    expect(createPayload(draft)).toMatchObject({ sources: ['import:erp', 'ui'] });
+  });
+
+  it('moves a source up and down, staying within the list', () => {
+    expect(moveSource(['ui', 'import:erp', '*'], 1, -1)).toEqual(['import:erp', 'ui', '*']);
+    expect(moveSource(['ui', 'import:erp', '*'], 1, 1)).toEqual(['ui', '*', 'import:erp']);
+    expect(moveSource(['ui', 'import:erp'], 0, -1)).toEqual(['ui', 'import:erp']);
+    expect(moveSource(['ui', 'import:erp'], 1, 1)).toEqual(['ui', 'import:erp']);
   });
 });

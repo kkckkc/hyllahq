@@ -36,7 +36,11 @@ const restoreOther = async (
       if (state === null) {
         await removeValue(tx, context, address);
       } else {
-        await setValue(tx, context, address, state.value, { state: state.state, allowAxis: true });
+        await setValue(tx, context, address, state.value, {
+          state: state.state,
+          allowAxis: true,
+          enforceOwnership: false
+        });
       }
       return;
     }

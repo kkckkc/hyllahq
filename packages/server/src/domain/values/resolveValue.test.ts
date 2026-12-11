@@ -178,4 +178,54 @@ describe('resolveValue', () => {
       })
     ).toBeNull();
   });
+
+  describe('with an ownership policy', () => {
+    const request = { chain: ['self'], locale: '', channel: '' };
+    const erp = candidate({ source: 'import:erp', value: 'from erp' });
+    const ui = candidate({ source: 'ui', value: 'by hand' });
+
+    it('lets the owner win over a value set by hand', () => {
+      const result = resolveValue({
+        ...request,
+        candidates: [erp, ui],
+        sources: ['import:erp', 'ui']
+      });
+      expect(result?.from.source).toBe('import:erp');
+      expect(result?.conflicts).toEqual([{ source: 'ui', value: 'by hand' }]);
+    });
+
+    it('keeps an upstream value overridden by hand visible as a conflict', () => {
+      const result = resolveValue({
+        ...request,
+        candidates: [erp, ui],
+        sources: ['ui', 'import:*']
+      });
+      expect(result?.value).toBe('by hand');
+      expect(result?.conflicts).toEqual([{ source: 'import:erp', value: 'from erp' }]);
+    });
+
+    it('reports no conflict when the sources agree', () => {
+      const same = candidate({ source: 'import:erp', value: 'by hand' });
+      expect(resolveValue({ ...request, candidates: [same, ui] })?.conflicts).toEqual([]);
+    });
+
+    it('ignores the values of a source the policy does not list', () => {
+      expect(resolveValue({ ...request, candidates: [erp, ui], sources: ['ui'] })).toMatchObject({
+        value: 'by hand',
+        conflicts: []
+      });
+      expect(resolveValue({ ...request, candidates: [erp], sources: ['ui'] })).toBeNull();
+    });
+
+    it('falls through to the parent when the entity only has values the policy ignores', () => {
+      const parent = candidate({ entity_id: 'parent', source: 'ui', value: 'inherited' });
+      const result = resolveValue({
+        ...request,
+        chain: ['self', 'parent'],
+        candidates: [erp, parent],
+        sources: ['ui']
+      });
+      expect(result?.from.entity_id).toBe('parent');
+    });
+  });
 });

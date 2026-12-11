@@ -548,6 +548,26 @@ describe('import sources', () => {
     expect(await value(chair, colour)).toBe('red');
   });
 
+  it('reports values the attribute does not let the source write, applying the rest', async () => {
+    await call('PATCH', `${base}/attributes/${weight}`, { sources: ['ui'] });
+    const source = await createSource();
+    const run = await importWith(source.id, `${header}E-1,Chair,4.5,RD,\n`);
+    expect(run.progress).toMatchObject({ done: 1, changed: 1, failed: 1 });
+    expect(await errorsOf(run.id)).toMatchObject([
+      { entity_id: chair, field: 'weight:*:*', code: 'source_not_allowed' }
+    ]);
+    expect(await value(chair, weight)).toBeUndefined();
+    expect(await value(chair, colour)).toBe('red');
+  });
+
+  it('lets an owning source win over a value set by hand', async () => {
+    await call('PATCH', `${base}/attributes/${name}`, { sources: ['import:erp', 'ui'] });
+    const source = await createSource();
+    await call('PUT', `${base}/entities/${chair}/values/${name}/en/*`, { value: 'Armchair' });
+    await importWith(source.id, `${header}E-1,Chair,4.5,RD,\n`);
+    expect(await value(chair, name, 'en')).toBe('Chair');
+  });
+
   it('retries a row with errors on the next import', async () => {
     const source = await createSource();
     const first = await importWith(source.id, `${header}E-1,Chair,heavy,RD,\n`);

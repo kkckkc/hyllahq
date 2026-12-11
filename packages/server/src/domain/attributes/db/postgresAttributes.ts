@@ -34,9 +34,13 @@ export class PostgresAttributesDatabase extends PostgresDatabaseBase implements 
   }
 
   async createAttribute(attribute: AttributeDb) {
-    const { config, ...rest } = attribute;
+    const { config, sources, ...rest } = attribute;
     await this.sql`
-      INSERT INTO attribute ${this.sql({ ...rest, config: this.sql.json(config as postgres.JSONValue) })}
+      INSERT INTO attribute ${this.sql({
+        ...rest,
+        config: this.sql.json(config as postgres.JSONValue),
+        sources: this.sql.json(sources)
+      })}
     `.catch(normalizePostgresError);
   }
 
@@ -62,7 +66,8 @@ export class PostgresAttributesDatabase extends PostgresDatabaseBase implements 
         sort_order = ${update.sort_order},
         archived = ${update.archived}, localizable = ${update.localizable},
         scopable = ${update.scopable}, key_attribute = ${update.key_attribute},
-        overridable = ${update.overridable}, updated_at = ${update.updated_at}
+        overridable = ${update.overridable}, sources = ${this.sql.json(update.sources)},
+        updated_at = ${update.updated_at}
       WHERE workspace_id = ${update.workspace_id} AND id = ${update.id}
     `.catch(normalizePostgresError);
     return result.count === 1;

@@ -58,7 +58,8 @@ An attribute has a `code`, a `type`, type-specific `config` and a group.
   attributes became neither. A value can only be written at a locale or channel the attribute
   declares and that exists, and the flags cannot change once the attribute has values (changing
   them later is a guarded migration, #20).
-- Later: an ownership policy, which sources may write the attribute and in what precedence (#10).
+- An ownership policy, `sources`, lists the sources that may write the attribute, highest
+  precedence first (#10). See [Ownership](#ownership-10).
 
 | Type               | Config                                                                                                                                     | Value                                                                          |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
@@ -254,8 +255,8 @@ Implementation (#85), in `006_values.*.sql` and `server/src/domain/values/`:
 - `setValue`, `removeValue` and `setValueState` in `valueService.ts` write the candidate, the change
   set and the projection of the entity and its descendants in one transaction. `rebuildProjection`
   and `rebuildAllProjections` recreate the projection from the candidates.
-- Until the ownership policy (#10), `resolveValue` ranks sources as `ui`, then `rule:*`, then all
-  others by name. Only `active` candidates resolve.
+- `resolveValue` ranks the candidates at an address by the attribute's ownership policy, then by
+  source name. Only `active` candidates resolve.
 
 Implementation (#5), in `007_locales_channels.*.sql`, `server/src/domain/locales/` and
 `server/src/domain/values/valuesOrpc.ts`:
@@ -265,6 +266,31 @@ Implementation (#5), in `007_locales_channels.*.sql`, `server/src/domain/locales
   key to them, so the service checks that a locale or channel exists.
 - The API addresses a value as `/entities/{id}/values/{attribute}/{locale}/{channel}`, where `*`
   means not scoped by it. It is never `null` and never left out. Storage maps `*` to `''`.
+
+### Ownership (#10)
+
+`attribute.sources` (`031_attribute_sources.*.sql`) is an ordered list of source patterns:
+
+- an exact source: `ui`, `import`, `import:erp`, `rule:<id>`
+- every source with a prefix: `import:*`, `rule:*`
+- any source: `*`
+
+A source's rank is the position of the first pattern it matches, and lower wins. The first entry
+owns the attribute. When the owner is not `ui`, the record editor shows the attribute read-only. The
+default, `['ui', 'rule:*', '*']`, is the ranking that applied before policies existed, so a
+standalone workspace is the same as one where the UI owns everything.
+
+- `setValue` and `markCurrent` refuse a source the policy does not list (`OwnershipError`). The
+  API answers 403, and an import reports `source_not_allowed` on the record while the rest of the row
+  applies.
+- Removing a source's own value is always allowed, so a hand edit can be taken back.
+- A restore and the axis values of a new variant write whatever the policy says.
+- Candidates of a source the policy does not list are kept but do not resolve.
+- Changing the policy rebuilds the projection of every entity that holds or inherits a value of the
+  attribute.
+- A resolved value carries `conflicts`: other sources at the winning address with a different
+  value. A hand edit over an import value therefore stays visible as a conflict in the record
+  editor. Accepting or rejecting a conflict is #14, and precedence per attribute group is #12.
 
 ### Resolution
 
@@ -506,8 +532,8 @@ everywhere.
 
 Upstream ownership is separate from the user's role. Source-tagged value candidates can already
 keep upstream data and local edits at separate addresses or as separate candidates at the same
-address. The current resolver prefers manual edits at the same address. The planned attribute
-ownership policy (#10) covers value precedence and write access. Publication also needs rules
+address. The attribute ownership policy (#10) decides which of them resolves and which sources may
+write, independently of the user's role. Publication also needs rules
 for editing imported schema.
 
 ## Storage

@@ -10,6 +10,7 @@ import {
   unitsInFamily
 } from '@hyllahq/api-types/measurementUnits';
 import type { TextFormat } from '@hyllahq/api-types/validation';
+import { DEFAULT_SOURCES } from '@hyllahq/api-types/attributeOwnership';
 
 export const typeLabels: Record<AttributeType, string> = {
   text: 'Text',
@@ -91,6 +92,8 @@ export type Draft = {
   scopable: boolean;
   keyAttribute: boolean;
   overridable: boolean;
+  /** The sources that may write the attribute, highest precedence first; the first owns it */
+  sources: string[];
   archived: boolean;
   minLength: number | null;
   maxLength: number | null;
@@ -135,6 +138,7 @@ export const emptyDraft = (): Draft => ({
   scopable: false,
   keyAttribute: false,
   overridable: false,
+  sources: [...DEFAULT_SOURCES],
   archived: false,
   minLength: null,
   maxLength: null,
@@ -173,6 +177,7 @@ export const draftFrom = (attribute: Attribute): Draft => {
     scopable: attribute.scopable,
     keyAttribute: attribute.key_attribute,
     overridable: attribute.overridable,
+    sources: attribute.sources,
     archived: attribute.archived
   };
   if ('severity' in attribute.config && attribute.config.severity === 'warning') {
@@ -368,9 +373,19 @@ export const createPayload = (draft: Draft): CreateAttribute =>
     scopable: draft.scopable,
     key_attribute: draft.keyAttribute,
     overridable: draft.overridable,
+    sources: draft.sources,
     type: draft.type,
     config: configFrom(draft)
   }) as CreateAttribute;
+
+/** Moves the source at `index` one step towards the top (-1) or bottom (1) of the list. */
+export const moveSource = (sources: readonly string[], index: number, step: -1 | 1) => {
+  const target = index + step;
+  if (index < 0 || target < 0 || target >= sources.length) return [...sources];
+  const moved = [...sources];
+  [moved[index], moved[target]] = [moved[target]!, moved[index]!];
+  return moved;
+};
 
 /** A code suggested from a label, such as "Net weight" becoming net_weight. */
 export const codeFromLabel = (label: string) =>

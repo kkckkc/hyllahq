@@ -3,6 +3,7 @@ import { access } from './accessMeta';
 import { z } from 'zod';
 import { isUnitInFamily, measurementFamilyNames } from './measurementUnits';
 import { isValidPattern, textFormats } from './validation';
+import { DEFAULT_SOURCES, sourcesSchema } from './attributeOwnership';
 
 /** Codes are permanent, so keep them simple and portable. */
 const codeSchema = z
@@ -351,6 +352,7 @@ const attributeSchema = variants({
     .describe(
       'A variant below the owning level may set its own value instead of the inherited one'
     ),
+  sources: sourcesSchema,
   sort_order: z.number().int(),
   archived: z.boolean(),
   created_at: z.string(),
@@ -367,6 +369,7 @@ const createAttributeSchema = variants({
   scopable: z.boolean().default(false),
   key_attribute: z.boolean().default(false),
   overridable: z.boolean().default(false),
+  sources: sourcesSchema.default([...DEFAULT_SOURCES]),
   sort_order: z.number().int().optional().describe('Defaults to the end of the list')
 });
 
@@ -457,6 +460,7 @@ export const attributesContract = {
           scopable: z.boolean().optional(),
           key_attribute: z.boolean().optional(),
           overridable: z.boolean().optional(),
+          sources: sourcesSchema.optional(),
           sort_order: z.number().int().optional(),
           archived: z.boolean().optional(),
           config: z

@@ -40,6 +40,7 @@ for (const { driver, create, skip } of databases) {
         scopable: false,
         key_attribute: false,
         overridable: false,
+        sources: ['ui', 'rule:*', '*'],
         sort_order: 0,
         archived: false,
         created_at: now,

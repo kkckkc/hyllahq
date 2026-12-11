@@ -11,6 +11,7 @@ import type {
 const mapAttribute = (row: Record<string, unknown>): AttributeDb => ({
   ...(row as AttributeDb),
   config: JSON.parse(row['config'] as string),
+  sources: JSON.parse(row['sources'] as string),
   localizable: row['localizable'] === 1,
   scopable: row['scopable'] === 1,
   key_attribute: row['key_attribute'] === 1,
@@ -56,8 +57,8 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
     this.run(
       `INSERT INTO attribute (id, workspace_id, code, label, description, type, config,
          sort_order, archived, localizable, scopable, key_attribute, overridable,
-         scope_kind, scope_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         sources, scope_kind, scope_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         attribute.id,
         attribute.workspace_id,
@@ -72,6 +73,7 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
         attribute.scopable ? 1 : 0,
         attribute.key_attribute ? 1 : 0,
         attribute.overridable ? 1 : 0,
+        JSON.stringify(attribute.sources),
         attribute.scope_kind,
         attribute.scope_id,
         attribute.created_at.toISOString(),
@@ -98,7 +100,7 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
     const result = this.run(
       `UPDATE attribute SET label = ?, description = ?, config = ?, sort_order = ?,
          archived = ?, localizable = ?, scopable = ?, key_attribute = ?,
-         overridable = ?, updated_at = ?
+         overridable = ?, sources = ?, updated_at = ?
        WHERE workspace_id = ? AND id = ?`,
       [
         update.label,
@@ -110,6 +112,7 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
         update.scopable ? 1 : 0,
         update.key_attribute ? 1 : 0,
         update.overridable ? 1 : 0,
+        JSON.stringify(update.sources),
         update.updated_at.toISOString(),
         update.workspace_id,
         update.id

@@ -14,6 +14,7 @@ import {
   readValues,
   removeValue,
   setValue,
+  OwnershipError,
   ValueError
 } from './valueService';
 
@@ -34,7 +35,8 @@ const toApiValue = ({
   from,
   fallback,
   source_locale,
-  outdated
+  outdated,
+  conflicts
 }: Awaited<ReturnType<typeof readValues>>[number]) => ({
   attribute_id,
   value,
@@ -44,7 +46,8 @@ const toApiValue = ({
   source_locale: source_locale && toApi(source_locale),
   outdated,
   fallback: fallback && { locale: toApi(fallback.locale) },
-  from: { ...from, locale: toApi(from.locale), channel: toApi(from.channel) }
+  from: { ...from, locale: toApi(from.locale), channel: toApi(from.channel) },
+  conflicts
 });
 
 /** Service errors are about what the caller asked for. */
@@ -52,6 +55,9 @@ const orBadRequest = async <T>(promise: Promise<T>) => {
   try {
     return await promise;
   } catch (error) {
+    if (error instanceof OwnershipError) {
+      throw new ORPCError('FORBIDDEN', { message: error.message });
+    }
     if (error instanceof ValueError || error instanceof AttributeValueError) {
       const missing = /^(Entity|Attribute) not found$/.test(error.message);
       throw new ORPCError(missing ? 'NOT_FOUND' : 'BAD_REQUEST', { message: error.message });

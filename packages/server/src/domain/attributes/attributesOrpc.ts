@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import {
   type Attribute,
   type Scope,
@@ -25,7 +26,7 @@ import {
   type ScopeUser
 } from './scopeRules';
 import { attributeUsers, groupUsers } from './scopeUsage';
-import { attributeHasOverrides } from '../values/valueService';
+import { attributeHasOverrides, rebuildAttributeProjections } from '../values/valueService';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -275,6 +276,7 @@ const router = base.router({
             scopable: input.scopable,
             key_attribute: input.key_attribute,
             overridable: input.overridable,
+            sources: input.sources,
             archived: false,
             created_at: now,
             updated_at: now
@@ -342,9 +344,13 @@ const router = base.router({
         });
       }
 
+      const sources = input.sources ?? current.sources;
+      const policyChanged = !isDeepStrictEqual(sources, current.sources);
+
       const updated: AttributeDb = {
         ...current,
         overridable,
+        sources,
         label: input.label ?? current.label,
         description: input.description ?? current.description,
         config,
@@ -358,6 +364,10 @@ const router = base.router({
       const groupIds = await context.db.core.transaction(async tx => {
         const before = await groupIdsOf(tx, input.workspace, input.id);
         await tx.attributes.updateAttribute(updated);
+        if (policyChanged) {
+          // Precedence decides what resolves, so what shows the attribute's values is rebuilt
+          await rebuildAttributeProjections(tx, input.workspace, current.id);
+        }
         if (input.group_ids !== undefined) {
           await tx.attributes.setAttributeGroups(input.workspace, input.id, input.group_ids);
         }
