@@ -32,6 +32,12 @@ const shownCategory = (value: unknown): string | undefined =>
 
 const present = (value: unknown, text: string | undefined) => (value == null ? undefined : text);
 
+/** A linked asset as a version holds it: its name when it was written, and the role it is in. */
+const shownAsset = (value: unknown): string | undefined =>
+  isRecord(value)
+    ? `${String(value['asset_name'] ?? value['asset_id'])} as ${String(value['role']).replaceAll('_', ' ')}`
+    : undefined;
+
 /** One change as a line of text. A created or removed target has no before or no after. */
 export const describeChange = (change: HistoryChange, names: Names): ChangeLine => {
   const { kind, target_key: key, old_value: old, new_value: next } = change;
@@ -73,6 +79,20 @@ export const describeChange = (change: HistoryChange, names: Names): ChangeLine 
         label: 'Category',
         before: shownCategory(old),
         after: shownCategory(next)
+      };
+    case 'asset':
+      return {
+        kind,
+        label: 'Asset',
+        before: shownAsset(old),
+        after: shownAsset(next)
+      };
+    case 'asset_hidden':
+      return {
+        kind,
+        label: 'Inherited asset',
+        before: present(old, `${shownAsset(old)} (hidden)`),
+        after: present(next, `${shownAsset(next)} (hidden)`)
       };
     case 'identifier': {
       const [system = '', identifier = ''] = key.split('|');

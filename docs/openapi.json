@@ -36814,7 +36814,9 @@
                               "catalog",
                               "relation",
                               "category",
-                              "identifier"
+                              "identifier",
+                              "asset",
+                              "asset_hidden"
                             ],
                             "type": "string"
                           },
@@ -36913,7 +36915,9 @@
                               "catalog",
                               "relation",
                               "category",
-                              "identifier"
+                              "identifier",
+                              "asset",
+                              "asset_hidden"
                             ],
                             "type": "string"
                           },
@@ -40202,7 +40206,9 @@
                                         "catalog",
                                         "relation",
                                         "category",
-                                        "identifier"
+                                        "identifier",
+                                        "asset",
+                                        "asset_hidden"
                                       ],
                                       "type": "string"
                                     },
@@ -41753,7 +41759,8 @@
             "schema": {
               "enum": [
                 "recent",
-                "largest"
+                "largest",
+                "used"
               ],
               "type": "string",
               "default": "recent"
@@ -41872,6 +41879,12 @@
                               "type": "string"
                             }
                           },
+                          "usage_count": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "How many links to records the asset has"
+                          },
                           "created_by": {
                             "anyOf": [
                               {
@@ -41913,6 +41926,7 @@
                           "duration_ms",
                           "has_thumbnail",
                           "tags",
+                          "usage_count",
                           "created_by",
                           "created_at",
                           "updated_at"
@@ -42056,6 +42070,12 @@
                         "type": "string"
                       }
                     },
+                    "usage_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many links to records the asset has"
+                    },
                     "created_by": {
                       "anyOf": [
                         {
@@ -42097,6 +42117,7 @@
                     "duration_ms",
                     "has_thumbnail",
                     "tags",
+                    "usage_count",
                     "created_by",
                     "created_at",
                     "updated_at"
@@ -42211,6 +42232,12 @@
                         "type": "string"
                       }
                     },
+                    "usage_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many links to records the asset has"
+                    },
                     "created_by": {
                       "anyOf": [
                         {
@@ -42252,6 +42279,7 @@
                     "duration_ms",
                     "has_thumbnail",
                     "tags",
+                    "usage_count",
                     "created_by",
                     "created_at",
                     "updated_at"
@@ -42390,6 +42418,12 @@
                         "type": "string"
                       }
                     },
+                    "usage_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many links to records the asset has"
+                    },
                     "created_by": {
                       "anyOf": [
                         {
@@ -42431,6 +42465,7 @@
                     "duration_ms",
                     "has_thumbnail",
                     "tags",
+                    "usage_count",
                     "created_by",
                     "created_at",
                     "updated_at"
@@ -42522,6 +42557,1166 @@
                       "count"
                     ]
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/asset-roles": {
+      "get": {
+        "operationId": "assetRoles.list",
+        "description": "Access: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "workspace": {
+                        "type": "string"
+                      },
+                      "code": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "kinds": {
+                        "type": "array",
+                        "items": {
+                          "enum": [
+                            "image",
+                            "video",
+                            "document"
+                          ],
+                          "type": "string"
+                        },
+                        "description": "The kinds of asset that may have the role"
+                      },
+                      "single": {
+                        "type": "boolean",
+                        "description": "A level has at most one link in the role, and a level without one inherits it"
+                      },
+                      "demote_to": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 64,
+                            "pattern": "^[a-z][a-z0-9_]*$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The role a link of a single role moves to when another asset takes its place"
+                      },
+                      "sort_order": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "created_at": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "workspace",
+                      "code",
+                      "label",
+                      "kinds",
+                      "single",
+                      "demote_to",
+                      "sort_order",
+                      "created_at"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "assetRoles.create",
+        "description": "Access: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "kinds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "image",
+                        "video",
+                        "document"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "single": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "demote_to": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 64,
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  }
+                },
+                "required": [
+                  "code",
+                  "label",
+                  "kinds"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "pattern": "^[a-z][a-z0-9_]*$"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "kinds": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "image",
+                          "video",
+                          "document"
+                        ],
+                        "type": "string"
+                      },
+                      "description": "The kinds of asset that may have the role"
+                    },
+                    "single": {
+                      "type": "boolean",
+                      "description": "A level has at most one link in the role, and a level without one inherits it"
+                    },
+                    "demote_to": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 64,
+                          "pattern": "^[a-z][a-z0-9_]*$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The role a link of a single role moves to when another asset takes its place"
+                    },
+                    "sort_order": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "created_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "workspace",
+                    "code",
+                    "label",
+                    "kinds",
+                    "single",
+                    "demote_to",
+                    "sort_order",
+                    "created_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/asset-roles/{role}": {
+      "patch": {
+        "operationId": "assetRoles.update",
+        "description": "Access: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "kinds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "image",
+                        "video",
+                        "document"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "single": {
+                    "type": "boolean"
+                  },
+                  "demote_to": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 64,
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sort_order": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "pattern": "^[a-z][a-z0-9_]*$"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "kinds": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "image",
+                          "video",
+                          "document"
+                        ],
+                        "type": "string"
+                      },
+                      "description": "The kinds of asset that may have the role"
+                    },
+                    "single": {
+                      "type": "boolean",
+                      "description": "A level has at most one link in the role, and a level without one inherits it"
+                    },
+                    "demote_to": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 64,
+                          "pattern": "^[a-z][a-z0-9_]*$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The role a link of a single role moves to when another asset takes its place"
+                    },
+                    "sort_order": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "created_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "workspace",
+                    "code",
+                    "label",
+                    "kinds",
+                    "single",
+                    "demote_to",
+                    "sort_order",
+                    "created_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "assetRoles.delete",
+        "description": "Only a role without links can be deleted\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/assets": {
+      "get": {
+        "operationId": "entityAssets.list",
+        "description": "The links of the record and of every record above it, each with whether it is hidden and whether the record has the asset. Own links come first, then those of each ancestor in turn, in the order they are shown\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The record"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "The link"
+                      },
+                      "entity_id": {
+                        "type": "string",
+                        "description": "The record the asset is linked on"
+                      },
+                      "asset": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "image",
+                              "video",
+                              "document"
+                            ],
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "The file name"
+                          },
+                          "content_type": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "In bytes"
+                          },
+                          "width": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Of an image, in pixels"
+                          },
+                          "height": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Of an image, in pixels"
+                          },
+                          "duration_ms": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Of a video"
+                          },
+                          "has_thumbnail": {
+                            "type": "boolean",
+                            "description": "Whether the thumbnail endpoint has an image"
+                          },
+                          "tags": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "usage_count": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "How many links to records the asset has"
+                          },
+                          "created_by": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "display_name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "display_name"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Who uploaded it"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "updated_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "name",
+                          "content_type",
+                          "size",
+                          "width",
+                          "height",
+                          "duration_ms",
+                          "has_thumbnail",
+                          "tags",
+                          "usage_count",
+                          "created_by",
+                          "created_at",
+                          "updated_at"
+                        ]
+                      },
+                      "role": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      },
+                      "sort_order": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "depth": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "How many levels up the link is; 0 for the record’s own"
+                      },
+                      "inherited": {
+                        "type": "boolean",
+                        "description": "The link is on a record above"
+                      },
+                      "hidden_here": {
+                        "type": "boolean",
+                        "description": "The record hides the link; it can be shown again"
+                      },
+                      "hidden_above": {
+                        "type": "boolean",
+                        "description": "A record above hides the link; it can only be shown again there"
+                      },
+                      "effective": {
+                        "type": "boolean",
+                        "description": "The record has the asset: the link is not hidden and, in a role with one link per level, no link on a nearer level takes its place"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "entity_id",
+                      "asset",
+                      "role",
+                      "sort_order",
+                      "depth",
+                      "inherited",
+                      "hidden_here",
+                      "hidden_above",
+                      "effective"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "entityAssets.link",
+        "description": "Links an asset on the record in a role, last in the role. In a role with one link per level the new link takes the place of the old one, which moves to the role’s `demote_to` or is unlinked. The same asset can be linked on any number of records\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The record"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "asset_id": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  }
+                },
+                "required": [
+                  "asset_id",
+                  "role"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "entity_id": {
+                      "type": "string",
+                      "description": "The record the asset is linked on"
+                    },
+                    "asset_id": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "pattern": "^[a-z][a-z0-9_]*$"
+                    },
+                    "sort_order": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Orders the links of a record in a role"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "entity_id",
+                    "asset_id",
+                    "role",
+                    "sort_order",
+                    "created_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/assets/{link}": {
+      "patch": {
+        "operationId": "entityAssets.update",
+        "description": "Moves a link to another role, last in it\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The record"
+            }
+          },
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The link"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  }
+                },
+                "required": [
+                  "role"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "entity_id": {
+                      "type": "string",
+                      "description": "The record the asset is linked on"
+                    },
+                    "asset_id": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "pattern": "^[a-z][a-z0-9_]*$"
+                    },
+                    "sort_order": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Orders the links of a record in a role"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "entity_id",
+                    "asset_id",
+                    "role",
+                    "sort_order",
+                    "created_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "entityAssets.unlink",
+        "description": "Access: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The record"
+            }
+          },
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The link"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/asset-order": {
+      "put": {
+        "operationId": "entityAssets.reorder",
+        "description": "Orders the record’s own links in a role. `links` names every one of them, in the new order\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The record"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "links": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "role",
+                  "links"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/assets/{link}/hidden": {
+      "put": {
+        "operationId": "entityAssets.hide",
+        "description": "Hides a link of a record above, for this record and the records below it. A record cannot hide its own links; unlink them\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The record"
+            }
+          },
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The link"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "entityAssets.show",
+        "description": "Shows a link again that this record hid\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The record"
+            }
+          },
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The link"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/assets/{id}/usage": {
+      "get": {
+        "operationId": "assetUsage.list",
+        "description": "Where an asset is linked: the records, their levels and the roles\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The record"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "link_id": {
+                            "type": "string"
+                          },
+                          "entity_id": {
+                            "type": "string"
+                          },
+                          "entity_type_id": {
+                            "type": "string",
+                            "description": "The type of the record, to link to it"
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "Display title of the record"
+                          },
+                          "level": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "0 for a model, 1 for its colours, and so on"
+                          },
+                          "role": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "pattern": "^[a-z][a-z0-9_]*$"
+                          }
+                        },
+                        "required": [
+                          "link_id",
+                          "entity_id",
+                          "entity_type_id",
+                          "title",
+                          "level",
+                          "role"
+                        ]
+                      }
+                    },
+                    "restricted": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Links on records the user cannot see, which are not listed"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "restricted"
+                  ]
                 }
               }
             }
@@ -42659,6 +43854,12 @@
                         "type": "string"
                       }
                     },
+                    "usage_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many links to records the asset has"
+                    },
                     "created_by": {
                       "anyOf": [
                         {
@@ -42700,6 +43901,7 @@
                     "duration_ms",
                     "has_thumbnail",
                     "tags",
+                    "usage_count",
                     "created_by",
                     "created_at",
                     "updated_at"

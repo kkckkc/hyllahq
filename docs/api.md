@@ -126,6 +126,18 @@ curl -X POST https://hyllahq.example.com/api/workspaces/default/assets \
 `GET …/assets/{id}/file` downloads the file and `GET …/assets/{id}/thumbnail` gives a small WebP
 preview of an image. Name and tags are changed with `PATCH …/assets/{id}`.
 
+## Linking assets to records
+
+An asset is linked to a record in a role (`GET …/asset-roles` lists them) with
+`POST …/entities/{id}/assets` and `{ "asset_id": …, "role": "gallery" }`. The link belongs to that
+record's level of the variant tree, and the records below it inherit it.
+`GET …/entities/{id}/assets` returns the links of the record and of every record above it, each
+with `inherited`, `hidden_here`, `hidden_above` and `effective`, the last being whether the record
+has the asset. A record hides an inherited link with `PUT …/entities/{id}/assets/{link}/hidden`
+and shows it again with `DELETE` on the same path. Links within a role are ordered with
+`PUT …/entities/{id}/asset-order`. `GET …/assets/{id}/usage` lists where an asset is linked, and an
+asset that is still linked cannot be deleted (409).
+
 ## Idempotency
 
 Bulk writes match records by identifier and skip values that have not changed, so sending the same

@@ -62,7 +62,8 @@ for (const { driver, create, skip } of databases) {
       expect(await db.assets.getAsset('default', asset.id)).toEqual({
         ...asset,
         tags: ['front', 'studio'],
-        created_by_name: 'Anna'
+        created_by_name: 'Anna',
+        usage_count: 0
       });
       expect(await db.assets.getAsset('hemma', asset.id)).toBeNull();
     });
@@ -138,7 +139,8 @@ for (const { driver, create, skip } of databases) {
       expect(await db.assets.updateAsset(updated)).toBe(true);
       expect(await db.assets.getAsset('default', asset.id)).toEqual({
         ...updated,
-        created_by_name: 'Anna'
+        created_by_name: 'Anna',
+        usage_count: 0
       });
       expect(await db.assets.updateAsset({ ...updated, workspace_id: 'hemma' })).toBe(false);
       expect(await db.assets.updateAsset({ ...updated, id: randomUUID() })).toBe(false);

@@ -52,3 +52,7 @@ export const normalizeTag = (text: string) => {
   const tag = text.trim().toLowerCase();
   return tag === '' || tag.length > 50 || tag.includes(',') ? null : tag;
 };
+
+/** How much an asset is used, as `Not used`, `On 1 record` or `On 3 records`. */
+export const usageText = (count: number) =>
+  count === 0 ? 'Not used' : `On ${count} ${count === 1 ? 'record' : 'records'}`;

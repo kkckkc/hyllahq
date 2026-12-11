@@ -1,0 +1,650 @@
+import { randomUUID } from 'node:crypto';
+import type { EntityAsset } from '@hyllahq/api-types/assetLinksContract';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../../app';
+import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
+import { createAuthProvider } from '../../auth/authProviderRegistry';
+import { createJwtTokenService } from '../../auth/jwtTokenService';
+import { loadServerConfig } from '../../config';
+import type { DatabaseAdapter } from '../../db/database';
+import { createDatabase } from '../../db/factory';
+import { createAdminUser } from '../auth/createAdminUser';
+import type { AssetDb } from './db/assetsDatabase';
+
+const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
+const password = 'correct horse';
+const base = '/workspaces/default';
+const now = new Date();
+
+let db: DatabaseAdapter;
+let app: ReturnType<typeof createApp>;
+let admin: string;
+
+type Json = Record<string, unknown> & { id: string };
+
+const login = async (username: string) => {
+  const response = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+  expect(response.status).toBe(200);
+  return response.headers
+    .getSetCookie()
+    .map(cookie => cookie.split(';')[0])
+    .join('; ');
+};
+
+const userWith = async (username: string, role: string, catalogs: string[] = []) => {
+  const user = await db.auth.createUser({
+    id: randomUUID(),
+    username,
+    email: null,
+    display_name: username,
+    auth_provider: 'local',
+    password_hash: await argon2PasswordHasher.hash(password),
+    is_active: true,
+    is_admin: false,
+    created_at: now,
+    updated_at: now
+  });
+  await db.workspaces.setMemberGrants(
+    'default',
+    user.id,
+    [{ role_id: role, catalogs, locales: [], attribute_groups: [] }],
+    now
+  );
+  return login(username);
+};
+
+const call = (method: string, path: string, body?: unknown, cookie = admin) =>
+  app.request(`/api${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', cookie },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+
+const create = async (path: string, body: Record<string, unknown>) => {
+  const response = await call('POST', path, body);
+  expect(response.status, await response.clone().text()).toBe(201);
+  return (await response.json()) as Json;
+};
+
+let typeId: string;
+let colour: string;
+let size: string;
+let model: Json;
+let moss: Json;
+let mossM: Json;
+let black: Json;
+
+const assetNamed = async (name: string, kind: AssetDb['kind'] = 'image') => {
+  const asset: AssetDb = {
+    id: randomUUID(),
+    workspace_id: 'default',
+    kind,
+    name,
+    content_type:
+      kind === 'image' ? 'image/jpeg' : kind === 'video' ? 'video/mp4' : 'application/pdf',
+    size: 1000,
+    sha256: 'a'.repeat(64),
+    file_key: randomUUID(),
+    width: null,
+    height: null,
+    duration_ms: null,
+    has_thumbnail: false,
+    tags: [],
+    created_by: null,
+    updated_by: null,
+    created_at: now,
+    updated_at: now
+  };
+  await db.assets.createAsset(asset);
+  return asset;
+};
+
+const entityAssets = `${base}/entities`;
+
+const link = (entityId: string, assetId: string, role: string, cookie = admin) =>
+  call('POST', `${entityAssets}/${entityId}/assets`, { asset_id: assetId, role }, cookie);
+
+const linked = async (entityId: string, assetId: string, role: string) => {
+  const response = await link(entityId, assetId, role);
+  expect(response.status, await response.clone().text()).toBe(201);
+  return (await response.json()) as Json;
+};
+
+const list = async (entityId: string, cookie = admin) => {
+  const response = await call('GET', `${entityAssets}/${entityId}/assets`, undefined, cookie);
+  expect(response.status).toBe(200);
+  return (await response.json()) as EntityAsset[];
+};
+
+/** What the record has: the effective links as `role:name`. */
+const has = async (entityId: string) =>
+  (await list(entityId)).filter(a => a.effective).map(a => `${a.role}:${a.asset.name}`);
+
+beforeEach(async () => {
+  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  app = createApp({
+    passwordHasher: argon2PasswordHasher,
+    db,
+    config,
+    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    tokenService: createJwtTokenService(config.jwt)
+  });
+  admin = await login('admin');
+
+  const group = await create(`${base}/attribute-groups`, { code: 'general', label: 'General' });
+  const attribute = async (code: string) =>
+    (
+      await create(`${base}/attributes`, {
+        code,
+        label: code,
+        type: 'text',
+        config: {},
+        group_ids: [group.id]
+      })
+    ).id;
+  colour = await attribute('colour');
+  size = await attribute('size');
+  const type = await create(`${base}/entity-types`, {
+    code: 'product',
+    label: 'Product',
+    base_group_ids: [group.id]
+  });
+  typeId = type.id;
+  const definition = await create(
+    `${base}/families/${type['default_family_id']}/variant-definitions`,
+    {
+      code: 'colour_size',
+      label: 'Colour and size',
+      levels: [
+        { axes: [colour], attributes: [] },
+        { axes: [size], attributes: [] }
+      ]
+    }
+  );
+  const entity = (body: Record<string, unknown>) =>
+    create(`${base}/entities`, { entity_type_id: typeId, ...body });
+  model = await entity({ variant_definition_id: definition.id });
+  moss = await entity({ parent_id: model.id, axis_values: { [colour]: 'Moss' } });
+  black = await entity({ parent_id: model.id, axis_values: { [colour]: 'Black' } });
+  mossM = await entity({ parent_id: moss.id, axis_values: { [size]: 'M' } });
+});
+
+afterEach(() => db.core.close());
+
+describe('asset roles', () => {
+  it('starts a workspace with the usual roles, and a new workspace too', async () => {
+    const roles = (await (await call('GET', `${base}/asset-roles`)).json()) as {
+      code: string;
+      single: boolean;
+      demote_to: string | null;
+    }[];
+    expect(roles.map(role => role.code)).toEqual([
+      'main',
+      'gallery',
+      'detail',
+      'lifestyle',
+      'swatch',
+      'spin_360',
+      'product_video',
+      'size_chart',
+      'care_instructions',
+      'certificate',
+      'test_report',
+      'safety_information'
+    ]);
+    expect(roles[0]).toMatchObject({ single: true, demote_to: 'gallery' });
+
+    await create('/workspaces', { id: 'second', name: 'Second' });
+    const second = (await (
+      await call('GET', '/workspaces/second/asset-roles')
+    ).json()) as unknown[];
+    expect(second).toHaveLength(12);
+  });
+
+  it('creates, changes and deletes roles, and keeps those with links', async () => {
+    const created = await call('POST', `${base}/asset-roles`, {
+      code: 'manual',
+      label: 'Manual',
+      kinds: ['document']
+    });
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({ single: false, demote_to: null });
+    expect(
+      (await call('POST', `${base}/asset-roles`, { code: 'manual', label: 'x', kinds: ['image'] }))
+        .status
+    ).toBe(409);
+    // Only a role with one link per level demotes, and to one that takes its kinds
+    expect(
+      (
+        await call('POST', `${base}/asset-roles`, {
+          code: 'hero',
+          label: 'Hero',
+          kinds: ['image'],
+          single: true,
+          demote_to: 'manual'
+        })
+      ).status
+    ).toBe(400);
+    expect(
+      (await call('PATCH', `${base}/asset-roles/manual`, { label: 'User manual' })).status
+    ).toBe(200);
+
+    const pdf = await assetNamed('manual.pdf', 'document');
+    await linked(model.id, pdf.id, 'manual');
+    expect((await call('DELETE', `${base}/asset-roles/manual`)).status).toBe(409);
+    expect((await call('DELETE', `${base}/asset-roles/detail`)).status).toBe(200);
+  });
+
+  it('lets only those who edit the schema change roles', async () => {
+    const editor = await userWith('editor', 'editor');
+    expect((await call('GET', `${base}/asset-roles`, undefined, editor)).status).toBe(200);
+    expect(
+      (
+        await call(
+          'POST',
+          `${base}/asset-roles`,
+          { code: 'x', label: 'X', kinds: ['image'] },
+          editor
+        )
+      ).status
+    ).toBe(403);
+  });
+});
+
+describe('linking assets', () => {
+  it('links an asset in a role and lists it, last in the role', async () => {
+    const front = await assetNamed('front.jpg');
+    const back = await assetNamed('back.jpg');
+    await linked(moss.id, front.id, 'gallery');
+    await linked(moss.id, back.id, 'gallery');
+    expect(await list(moss.id)).toMatchObject([
+      { asset: { name: 'front.jpg', usage_count: 1 }, role: 'gallery', sort_order: 0, depth: 0 },
+      { asset: { name: 'back.jpg' }, role: 'gallery', sort_order: 1, inherited: false }
+    ]);
+  });
+
+  it('checks the role, the kind of asset, and links once per role', async () => {
+    const front = await assetNamed('front.jpg');
+    const teaser = await assetNamed('teaser.mp4', 'video');
+    expect((await link(model.id, front.id, 'nope')).status).toBe(404);
+    expect((await link(model.id, 'nope', 'gallery')).status).toBe(404);
+    expect((await link(model.id, teaser.id, 'gallery')).status).toBe(400);
+    expect((await link('nope', front.id, 'gallery')).status).toBe(404);
+    await linked(model.id, front.id, 'gallery');
+    expect((await link(model.id, front.id, 'gallery')).status).toBe(409);
+    // The same asset can have another role, on the same or another record
+    await linked(model.id, front.id, 'detail');
+    await linked(black.id, front.id, 'gallery');
+  });
+
+  it('inherits links down the tree and not sideways', async () => {
+    const chart = await assetNamed('sizes.pdf', 'document');
+    const front = await assetNamed('front.jpg');
+    await linked(model.id, chart.id, 'size_chart');
+    await linked(moss.id, front.id, 'gallery');
+
+    expect(await list(mossM.id)).toMatchObject([
+      { asset: { name: 'front.jpg' }, depth: 1, inherited: true, entity_id: moss.id },
+      { asset: { name: 'sizes.pdf' }, depth: 2, inherited: true, entity_id: model.id }
+    ]);
+    expect(await has(black.id)).toEqual(['size_chart:sizes.pdf']);
+    expect(await has(model.id)).toEqual(['size_chart:sizes.pdf']);
+  });
+
+  it('moves a link to another role, last in it', async () => {
+    const front = await assetNamed('front.jpg');
+    const back = await assetNamed('back.jpg');
+    const first = await linked(moss.id, front.id, 'gallery');
+    await linked(moss.id, back.id, 'detail');
+    const moved = await call('PATCH', `${entityAssets}/${moss.id}/assets/${first.id}`, {
+      role: 'detail'
+    });
+    expect(moved.status).toBe(200);
+    expect(await moved.json()).toMatchObject({ role: 'detail', sort_order: 1 });
+    // Another record's link is not found through this record
+    expect(
+      (await call('PATCH', `${entityAssets}/${black.id}/assets/${first.id}`, { role: 'gallery' }))
+        .status
+    ).toBe(404);
+    const teaser = await assetNamed('teaser.mp4', 'video');
+    const video = await linked(moss.id, teaser.id, 'product_video');
+    expect(
+      (await call('PATCH', `${entityAssets}/${moss.id}/assets/${video.id}`, { role: 'main' }))
+        .status
+    ).toBe(400);
+  });
+
+  it('unlinks, and keeps the asset', async () => {
+    const front = await assetNamed('front.jpg');
+    const created = await linked(moss.id, front.id, 'gallery');
+    expect((await call('DELETE', `${entityAssets}/${moss.id}/assets/${created.id}`)).status).toBe(
+      200
+    );
+    expect(await list(moss.id)).toEqual([]);
+    expect(await db.assets.getAsset('default', front.id)).not.toBeNull();
+    expect((await call('DELETE', `${entityAssets}/${moss.id}/assets/${created.id}`)).status).toBe(
+      404
+    );
+  });
+
+  it('orders the links of a role', async () => {
+    const [a, b, c] = [
+      await assetNamed('a.jpg'),
+      await assetNamed('b.jpg'),
+      await assetNamed('c.jpg')
+    ];
+    const links = [
+      await linked(moss.id, a.id, 'gallery'),
+      await linked(moss.id, b.id, 'gallery'),
+      await linked(moss.id, c.id, 'gallery')
+    ];
+    const order = (ids: string[]) =>
+      call('PUT', `${entityAssets}/${moss.id}/asset-order`, { role: 'gallery', links: ids });
+    expect((await order([links[2]!.id, links[0]!.id, links[1]!.id])).status).toBe(200);
+    expect(await has(moss.id)).toEqual(['gallery:c.jpg', 'gallery:a.jpg', 'gallery:b.jpg']);
+    // Every link of the role, once each
+    expect((await order([links[0]!.id, links[1]!.id])).status).toBe(400);
+    expect((await order([links[0]!.id, links[0]!.id, links[1]!.id])).status).toBe(400);
+  });
+});
+
+describe('main image', () => {
+  it('lets a new main image take the place of the old, which moves to the gallery', async () => {
+    const old = await assetNamed('old.jpg');
+    const fresh = await assetNamed('fresh.jpg');
+    await linked(moss.id, old.id, 'main');
+    await linked(moss.id, fresh.id, 'main');
+    expect(await has(moss.id)).toEqual(['main:fresh.jpg', 'gallery:old.jpg']);
+  });
+
+  it('unlinks the old main image when it cannot move to the gallery', async () => {
+    const old = await assetNamed('old.jpg');
+    const fresh = await assetNamed('fresh.jpg');
+    await linked(moss.id, old.id, 'gallery');
+    await linked(moss.id, old.id, 'main');
+    // The old one is in the gallery already, so the main image is just replaced
+    await linked(moss.id, fresh.id, 'main');
+    expect(await has(moss.id)).toEqual(['main:fresh.jpg', 'gallery:old.jpg']);
+    expect((await list(moss.id)).filter(a => a.asset.id === old.id)).toHaveLength(1);
+  });
+
+  it('falls back to the nearest ancestor’s main image', async () => {
+    const group = await assetNamed('all_colours.jpg');
+    const front = await assetNamed('moss_front.jpg');
+    await linked(model.id, group.id, 'main');
+    expect(await has(black.id)).toEqual(['main:all_colours.jpg']);
+    expect(await has(mossM.id)).toEqual(['main:all_colours.jpg']);
+
+    await linked(moss.id, front.id, 'main');
+    expect(await has(mossM.id)).toEqual(['main:moss_front.jpg']);
+    expect(await has(black.id)).toEqual(['main:all_colours.jpg']);
+    // The model’s main image is still listed for the colour, as one that is not used
+    expect(await list(moss.id)).toMatchObject([
+      { asset: { name: 'moss_front.jpg' }, effective: true },
+      { asset: { name: 'all_colours.jpg' }, effective: false, hidden_here: false }
+    ]);
+  });
+});
+
+describe('hiding inherited assets', () => {
+  it('hides for the record and below, shows again, and leaves siblings alone', async () => {
+    const lifestyle = await assetNamed('campfire.jpg');
+    const created = await linked(model.id, lifestyle.id, 'lifestyle');
+    const hidden = `${entityAssets}/${moss.id}/assets/${created.id}/hidden`;
+
+    expect((await call('PUT', hidden)).status).toBe(200);
+    expect(await has(moss.id)).toEqual([]);
+    expect(await has(mossM.id)).toEqual([]);
+    expect(await has(black.id)).toEqual(['lifestyle:campfire.jpg']);
+    expect(await list(moss.id)).toMatchObject([{ hidden_here: true, hidden_above: false }]);
+    expect(await list(mossM.id)).toMatchObject([{ hidden_here: false, hidden_above: true }]);
+    // Hiding twice changes nothing
+    expect((await call('PUT', hidden)).status).toBe(200);
+
+    expect((await call('DELETE', hidden)).status).toBe(200);
+    expect(await has(mossM.id)).toEqual(['lifestyle:campfire.jpg']);
+  });
+
+  it('refuses to hide a record’s own link, or one that is not above it', async () => {
+    const front = await assetNamed('front.jpg');
+    const own = await linked(moss.id, front.id, 'gallery');
+    expect((await call('PUT', `${entityAssets}/${moss.id}/assets/${own.id}/hidden`)).status).toBe(
+      400
+    );
+    expect((await call('PUT', `${entityAssets}/${black.id}/assets/${own.id}/hidden`)).status).toBe(
+      400
+    );
+    expect((await call('PUT', `${entityAssets}/${moss.id}/assets/nope/hidden`)).status).toBe(404);
+  });
+
+  it('lets a hidden main image fall through to the next ancestor’s', async () => {
+    const group = await assetNamed('all_colours.jpg');
+    const front = await assetNamed('moss_front.jpg');
+    await linked(model.id, group.id, 'main');
+    const colourMain = await linked(moss.id, front.id, 'main');
+    await call('PUT', `${entityAssets}/${mossM.id}/assets/${colourMain.id}/hidden`);
+    expect(await has(mossM.id)).toEqual(['main:all_colours.jpg']);
+  });
+
+  it('drops the hides of a link that is unlinked', async () => {
+    const lifestyle = await assetNamed('campfire.jpg');
+    const created = await linked(model.id, lifestyle.id, 'lifestyle');
+    await call('PUT', `${entityAssets}/${moss.id}/assets/${created.id}/hidden`);
+    expect((await call('DELETE', `${entityAssets}/${model.id}/assets/${created.id}`)).status).toBe(
+      200
+    );
+    expect(await db.assetLinks.listHidden('default', [moss.id])).toEqual([]);
+  });
+});
+
+describe('where an asset is used', () => {
+  it('lists the records, levels and roles, and keeps a linked asset from being deleted', async () => {
+    const chart = await assetNamed('sizes.pdf', 'document');
+    const other = await create(`${base}/entities`, { entity_type_id: typeId });
+    await linked(model.id, chart.id, 'size_chart');
+    await linked(other.id, chart.id, 'size_chart');
+    await linked(moss.id, chart.id, 'certificate');
+
+    const usage = (await (await call('GET', `${base}/assets/${chart.id}/usage`)).json()) as {
+      items: { entity_id: string; entity_type_id: string; level: number; role: string }[];
+      restricted: number;
+    };
+    expect(usage.restricted).toBe(0);
+    expect(usage.items.every(item => item.entity_type_id === typeId)).toBe(true);
+    expect(usage.items.map(item => [item.entity_id, item.level, item.role]).toSorted()).toEqual(
+      [
+        [model.id, 0, 'size_chart'],
+        [other.id, 0, 'size_chart'],
+        [moss.id, 1, 'certificate']
+      ].toSorted()
+    );
+
+    expect(
+      ((await (await call('GET', `${base}/assets/${chart.id}`)).json()) as { usage_count: number })
+        .usage_count
+    ).toBe(3);
+    expect((await call('DELETE', `${base}/assets/${chart.id}`)).status).toBe(409);
+    for (const item of await db.assetLinks.listLinksOfAsset('default', chart.id)) {
+      await db.assetLinks.deleteLink('default', item.id);
+    }
+    expect((await call('DELETE', `${base}/assets/${chart.id}`)).status).toBe(200);
+  });
+
+  it('sorts the library by most used', async () => {
+    const [a, b] = [await assetNamed('a.jpg'), await assetNamed('b.jpg')];
+    await linked(model.id, b.id, 'gallery');
+    await linked(moss.id, b.id, 'gallery');
+    await linked(black.id, a.id, 'gallery');
+    const page = (await (await call('GET', `${base}/assets?sort=used`)).json()) as {
+      items: { name: string }[];
+    };
+    expect(page.items.map(item => item.name)).toEqual(['b.jpg', 'a.jpg']);
+  });
+
+  it('counts the links on records out of reach rather than listing them', async () => {
+    expect(
+      (await call('POST', `${base}/catalogs`, { code: 'sweden', label: 'Sweden' })).status
+    ).toBe(201);
+    const limited = await userWith('limited', 'editor', ['sweden']);
+    const front = await assetNamed('front.jpg');
+    await linked(model.id, front.id, 'gallery');
+    const usage = (await (
+      await call('GET', `${base}/assets/${front.id}/usage`, undefined, limited)
+    ).json()) as { items: unknown[]; restricted: number };
+    expect(usage).toEqual({ items: [], restricted: 1 });
+  });
+});
+
+describe('access', () => {
+  it('lets viewers read but not change, and hides records out of reach', async () => {
+    expect(
+      (await call('POST', `${base}/catalogs`, { code: 'sweden', label: 'Sweden' })).status
+    ).toBe(201);
+    const viewer = await userWith('viewer', 'viewer');
+    const limited = await userWith('limited', 'editor', ['sweden']);
+    const front = await assetNamed('front.jpg');
+    const created = await linked(model.id, front.id, 'gallery');
+
+    expect(await list(model.id, viewer)).toHaveLength(1);
+    expect((await link(model.id, front.id, 'detail', viewer)).status).toBe(403);
+    expect(
+      (await call('DELETE', `${entityAssets}/${model.id}/assets/${created.id}`, undefined, viewer))
+        .status
+    ).toBe(403);
+
+    // A record in no catalog of theirs is not found for them
+    expect(
+      (await call('GET', `${entityAssets}/${model.id}/assets`, undefined, limited)).status
+    ).toBe(404);
+    expect((await link(model.id, front.id, 'detail', limited)).status).toBe(404);
+  });
+});
+
+describe('history and events', () => {
+  const versions = async (entityId: string) =>
+    (
+      (await (await call('GET', `${base}/entities/${entityId}/history`)).json()) as {
+        items: { sequence: number }[];
+      }
+    ).items;
+
+  const changesOf = async (entityId: string, sequence: number) =>
+    (
+      (await (await call('GET', `${base}/entities/${entityId}/history/${sequence}`)).json()) as {
+        changes: { kind: string; old_value: unknown; new_value: unknown }[];
+      }
+    ).changes;
+
+  it('records linking, moving, hiding and unlinking on the record they change', async () => {
+    const lifestyle = await assetNamed('campfire.jpg');
+    const created = await linked(model.id, lifestyle.id, 'lifestyle');
+    const [linkVersion] = await versions(model.id);
+    expect(await changesOf(model.id, linkVersion!.sequence)).toEqual([
+      expect.objectContaining({
+        kind: 'asset',
+        old_value: null,
+        new_value: {
+          asset_id: lifestyle.id,
+          asset_name: 'campfire.jpg',
+          role: 'lifestyle',
+          sort_order: 0
+        }
+      })
+    ]);
+
+    await call('PUT', `${entityAssets}/${moss.id}/assets/${created.id}/hidden`);
+    const [hideVersion] = await versions(moss.id);
+    expect(await changesOf(moss.id, hideVersion!.sequence)).toEqual([
+      expect.objectContaining({
+        kind: 'asset_hidden',
+        old_value: null,
+        new_value: {
+          asset_id: lifestyle.id,
+          asset_name: 'campfire.jpg',
+          role: 'lifestyle',
+          linked_on: model.id
+        }
+      })
+    ]);
+
+    // Unlinking is a change of the record that had the link and of the one that hid it
+    await call('DELETE', `${entityAssets}/${model.id}/assets/${created.id}`);
+    const [unlinkVersion] = await versions(model.id);
+    expect(await changesOf(model.id, unlinkVersion!.sequence)).toEqual([
+      expect.objectContaining({ kind: 'asset', new_value: null })
+    ]);
+    const [showVersion] = await versions(moss.id);
+    expect(showVersion!.sequence).toBe(unlinkVersion!.sequence);
+    expect(await changesOf(moss.id, showVersion!.sequence)).toEqual([
+      expect.objectContaining({ kind: 'asset_hidden', new_value: null })
+    ]);
+  });
+
+  it('writes one version for a main image that takes another’s place', async () => {
+    const old = await assetNamed('old.jpg');
+    const fresh = await assetNamed('fresh.jpg');
+    await linked(moss.id, old.id, 'main');
+    await linked(moss.id, fresh.id, 'main');
+    const [latest] = await versions(moss.id);
+    expect((await changesOf(moss.id, latest!.sequence)).map(change => change.kind)).toEqual([
+      'asset',
+      'asset'
+    ]);
+  });
+
+  it('emits change events for links and hides', async () => {
+    const lifestyle = await assetNamed('campfire.jpg');
+    const created = await linked(model.id, lifestyle.id, 'lifestyle');
+    await call('PUT', `${entityAssets}/${moss.id}/assets/${created.id}/hidden`);
+    const response = await call('GET', `${base}/events?topics=records`);
+    expect(response.status).toBe(200);
+    const { events } = (await response.json()) as {
+      events: { type: string; subject: { id: string }; changes: { kind: string }[] }[];
+    };
+    const mine = events.filter(event => [model.id, moss.id].includes(event.subject.id));
+    expect(mine.map(event => [event.type, event.subject.id, event.changes[0]?.kind])).toEqual(
+      expect.arrayContaining([
+        ['record.updated', model.id, 'asset'],
+        ['record.updated', moss.id, 'asset_hidden']
+      ])
+    );
+  });
+
+  it('restores an earlier version of the links and hides of a record', async () => {
+    const front = await assetNamed('front.jpg');
+    const lifestyle = await assetNamed('campfire.jpg');
+    const inherited = await linked(model.id, lifestyle.id, 'lifestyle');
+    const own = await linked(moss.id, front.id, 'gallery');
+    const [before] = await versions(moss.id);
+
+    await call('PUT', `${entityAssets}/${moss.id}/assets/${inherited.id}/hidden`);
+    await call('DELETE', `${entityAssets}/${moss.id}/assets/${own.id}`);
+    expect(await has(moss.id)).toEqual([]);
+
+    const restored = await call(
+      'POST',
+      `${base}/entities/${moss.id}/history/${before!.sequence}/restore`
+    );
+    expect(restored.status, await restored.clone().text()).toBe(200);
+    expect(await has(moss.id)).toEqual(['gallery:front.jpg', 'lifestyle:campfire.jpg']);
+  });
+});
+
+describe('deleting a record', () => {
+  it('takes its links and hides with it', async () => {
+    const front = await assetNamed('front.jpg');
+    const lifestyle = await assetNamed('campfire.jpg');
+    const inherited = await linked(model.id, lifestyle.id, 'lifestyle');
+    await linked(mossM.id, front.id, 'gallery');
+    await call('PUT', `${entityAssets}/${mossM.id}/assets/${inherited.id}/hidden`);
+    expect((await call('DELETE', `${base}/entities/${mossM.id}`)).status).toBe(200);
+    expect(await db.assetLinks.listLinks('default', [mossM.id])).toEqual([]);
+    expect(await db.assetLinks.listHidden('default', [mossM.id])).toEqual([]);
+    expect((await db.assets.getAsset('default', front.id))!.usage_count).toBe(0);
+  });
+});

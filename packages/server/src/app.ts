@@ -35,6 +35,7 @@ import { createServiceAccountsHandler } from './domain/serviceAccounts/serviceAc
 import { createWorkspaceHandler } from './domain/workspace/workspaceOrpc';
 import { createApiTokensHandler } from './domain/apiTokens/apiTokensOrpc';
 import { createAssetFilesHandler } from './domain/assets/assetFilesHandler';
+import { createAssetLinksHandler } from './domain/assets/assetLinksOrpc';
 import { createAssetsHandler } from './domain/assets/assetsOrpc';
 import { createAuthMiddleware } from './middleware/auth';
 import { createClientIpResolver } from './utils/clientIp';
@@ -138,6 +139,7 @@ export const createApp = (deps: AppDependencies) => {
     })
   );
   app.use(createAssetsHandler(deps.db, storage));
+  app.use(createAssetLinksHandler(deps.db));
 
   return app;
 };

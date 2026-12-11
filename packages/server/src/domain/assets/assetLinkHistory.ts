@@ -1,0 +1,67 @@
+import type { DatabaseAdapter } from '../../db/database';
+import { recordChanges, type ChangeSetHandle } from '../history/historyService';
+import type { AssetLinkDb } from './db/assetLinksDatabase';
+
+type Context = { workspaceId: string; actor: string; changeSet?: ChangeSetHandle };
+
+/** The name an asset has when a version is written, so that history reads after it is renamed. */
+const nameOf = async (tx: DatabaseAdapter, link: AssetLinkDb) =>
+  (await tx.assets.getAsset(link.workspace_id, link.asset_id))?.name ?? null;
+
+/** A link as a version of its record holds it. */
+export const linkState = (link: AssetLinkDb | undefined, name: string | null) =>
+  link && {
+    asset_id: link.asset_id,
+    asset_name: name,
+    role: link.role_code,
+    sort_order: link.sort_order
+  };
+
+/** A hide as a version of the record that hides holds it: which link, and where that is. */
+export const hiddenState = (link: AssetLinkDb | undefined, name: string | null) =>
+  link && {
+    asset_id: link.asset_id,
+    asset_name: name,
+    role: link.role_code,
+    linked_on: link.entity_id
+  };
+
+/** Linking, moving, ordering and unlinking are changes to the record the asset is linked on. */
+export const recordLinkChange = async (
+  tx: DatabaseAdapter,
+  context: Context,
+  before: AssetLinkDb | undefined,
+  after: AssetLinkDb | undefined
+) => {
+  const link = (after ?? before)!;
+  const name = await nameOf(tx, link);
+  await recordChanges(tx, context, [
+    {
+      entityId: link.entity_id,
+      kind: 'asset',
+      targetKey: link.id,
+      old: linkState(before, name) ?? null,
+      new: linkState(after, name) ?? null
+    }
+  ]);
+};
+
+/** Hiding and showing an inherited link are changes to the record that hides it. */
+export const recordHiddenChange = async (
+  tx: DatabaseAdapter,
+  context: Context,
+  entityId: string,
+  link: AssetLinkDb,
+  hidden: boolean
+) => {
+  const state = hiddenState(link, await nameOf(tx, link)) ?? null;
+  await recordChanges(tx, context, [
+    {
+      entityId,
+      kind: 'asset_hidden',
+      targetKey: link.id,
+      old: hidden ? null : state,
+      new: hidden ? state : null
+    }
+  ]);
+};

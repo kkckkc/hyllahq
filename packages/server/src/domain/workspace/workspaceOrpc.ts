@@ -1,3 +1,4 @@
+import { seedAssetRoles } from '../assets/defaultAssetRoles';
 import { type Access, authorize, CAPABILITIES } from '@hyllahq/api-types/permissions';
 import { workspacesContract } from '@hyllahq/api-types/workspacesContract';
 import { implement, ORPCError } from '@orpc/server';
@@ -65,6 +66,7 @@ const router = base.router({
       try {
         await db.core.transaction(async tx => {
           await tx.workspaces.createWorkspace(workspace);
+          await seedAssetRoles(tx, workspace.id, workspace.created_at);
           // The creator manages the new workspace, and stays in it should they lose admin rights
           await tx.workspaces.setMemberRoles(
             workspace.id,

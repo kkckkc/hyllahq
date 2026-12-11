@@ -1,4 +1,6 @@
 import type { DatabaseAdapter } from '../../db/database';
+import { recordHiddenChange, recordLinkChange } from '../assets/assetLinkHistory';
+import type { AssetLinkDb } from '../assets/db/assetLinksDatabase';
 import { recordEntityEvent } from '../entities/entityAudit';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import type { RelationDb } from '../relations/db/relationsDatabase';
@@ -76,6 +78,62 @@ const restoreOther = async (
       };
       await tx.relations.createRelation(recreated);
       await recordRelationChange(tx, context, undefined, recreated);
+      return;
+    }
+    case 'asset': {
+      const current = await tx.assetLinks.getLink(workspaceId, change.target_key);
+      if (old === null) {
+        if (current) {
+          // Hides of the link by other records go with it, as when it is unlinked
+          for (const { entity_id } of await tx.assetLinks.listHiddenOfLink(
+            workspaceId,
+            current.id
+          )) {
+            await recordHiddenChange(tx, context, entity_id, current, false);
+          }
+          await tx.assetLinks.deleteLink(workspaceId, current.id);
+          await recordLinkChange(tx, context, current, undefined);
+        }
+        return;
+      }
+      const state = old as { asset_id: string; role: string; sort_order: number };
+      if (!(await tx.assetLinks.getRole(workspaceId, state.role))) {
+        throw new RestoreError(`The asset role '${state.role}' no longer exists`);
+      }
+      if (current) {
+        const updated = { ...current, role_code: state.role, sort_order: state.sort_order };
+        await tx.assetLinks.updateLink(updated);
+        await recordLinkChange(tx, context, current, updated);
+        return;
+      }
+      if (!(await tx.assets.getAsset(workspaceId, state.asset_id))) {
+        throw new RestoreError('An asset the record was linked to no longer exists');
+      }
+      const recreated: AssetLinkDb = {
+        workspace_id: workspaceId,
+        id: change.target_key,
+        entity_id: entityId,
+        asset_id: state.asset_id,
+        role_code: state.role,
+        sort_order: state.sort_order,
+        created_by: context.actor,
+        created_at: new Date()
+      };
+      await tx.assetLinks.createLink(recreated);
+      await recordLinkChange(tx, context, undefined, recreated);
+      return;
+    }
+    case 'asset_hidden': {
+      const link = await tx.assetLinks.getLink(workspaceId, change.target_key);
+      if (old === null) {
+        if (link && (await tx.assetLinks.show(workspaceId, entityId, link.id))) {
+          await recordHiddenChange(tx, context, entityId, link, false);
+        }
+        return;
+      }
+      if (!link) throw new RestoreError('An asset link the record hid no longer exists');
+      await tx.assetLinks.hide(workspaceId, entityId, link.id, new Date());
+      await recordHiddenChange(tx, context, entityId, link, true);
       return;
     }
     case 'category': {

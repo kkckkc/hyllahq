@@ -1,6 +1,6 @@
 export type AssetKind = 'image' | 'video' | 'document';
 
-export type AssetSort = 'recent' | 'largest';
+export type AssetSort = 'recent' | 'largest' | 'used';
 
 export type AssetDb = {
   id: string;
@@ -25,7 +25,11 @@ export type AssetDb = {
 };
 
 /** An asset as read, with the display name of the user who uploaded it. */
-export type AssetRowDb = AssetDb & { created_by_name: string | null };
+export type AssetRowDb = AssetDb & {
+  created_by_name: string | null;
+  /** How many links to records the asset has. */
+  usage_count: number;
+};
 
 export type AssetFilter = {
   workspaceId: string;

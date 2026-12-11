@@ -11,6 +11,7 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
   private select() {
     return this.sql`
       SELECT a.*, u.display_name AS created_by_name,
+        (SELECT COUNT(*)::int FROM asset_link l WHERE l.asset_id = a.id) AS usage_count,
         COALESCE((SELECT array_agg(tag ORDER BY tag) FROM asset_tag WHERE asset_id = a.id), '{}')
           AS tags
       FROM asset a LEFT JOIN app_user u ON u.id = a.created_by`;
@@ -39,7 +40,9 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
     const order =
       filter.sort === 'largest'
         ? this.sql`a.size DESC, a.created_at DESC, a.id`
-        : this.sql`a.created_at DESC, a.id`;
+        : filter.sort === 'used'
+          ? this.sql`usage_count DESC, a.created_at DESC, a.id`
+          : this.sql`a.created_at DESC, a.id`;
     const counts = await this.sql<{ total: number }[]>`
       SELECT COUNT(*)::int AS total FROM asset a ${where}
     `.catch(normalizePostgresError);
@@ -85,7 +88,7 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
     await this.sql`
       DELETE FROM asset WHERE workspace_id = ${workspaceId} AND id = ${id}
     `.catch(normalizePostgresError);
-    const { created_by_name: _, ...deleted } = asset;
+    const { created_by_name: _, usage_count: __, ...deleted } = asset;
     return deleted;
   }
 

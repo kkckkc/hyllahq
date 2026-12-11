@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { catalogsContract } from './catalogsContract';
 import { categoriesContract } from './categoriesContract';
 import { channelsContract } from './channelsContract';
+import { assetLinksContract } from './assetLinksContract';
 import { assetFilesContract, assetsContract } from './assetsContract';
 import { auditContract } from './auditContract';
 import { apiTokensContract } from './apiTokensContract';
@@ -75,6 +76,7 @@ export const protectedContract = {
   ...eventsContract,
   ...webhooksContract,
   ...assetsContract,
+  ...assetLinksContract,
   ...assetFilesContract
 };
 

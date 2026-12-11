@@ -159,6 +159,12 @@
     - @id:hh.model.relation-types
       Administrators can define relation types between entity types.
 
+    - @id:hh.model.asset-roles
+      Administrators can configure the roles an asset can have when it is linked to a record (main image, gallery,
+      detail, lifestyle, swatch, 360° spin, product video, size chart, care instructions, certificate, test report,
+      safety information, or their own), which kinds of asset each takes, and which role allows only one link per
+      level, such as the main image. A role that still has links cannot be deleted.
+
     - @id:hh.model.category-trees
       Administrators can maintain category trees (a master taxonomy and channel-specific trees) for navigation and
       classification.
@@ -223,9 +229,9 @@
 
     - @id:hh.catalog.version-history
       A record's History tab lists its versions, one per change made in one go (for example a create with its first
-      values, or a restore). A version shows what it changed in fields, values, catalogs, relations, categories and
-      identifiers; two versions can be compared, and an earlier version can be restored, which is saved as a new
-      version. Reading history needs access to the record; restoring needs permission to edit it.
+      values, or a restore). A version shows what it changed in fields, values, catalogs, relations, categories,
+      identifiers and linked assets; two versions can be compared, and an earlier version can be restored, which is
+      saved as a new version. Reading history needs access to the record; restoring needs permission to edit it.
 
     - @id:hh.catalog.audit-log
       Workspace administrators can search and filter a log of who changed what and when, with the old and new value,
@@ -237,7 +243,7 @@
     Each workspace has a library of images, videos and documents.
     - @id:hh.assets.library
       Users can browse the asset library as thumbnails, filter it by kind (image, video, document) and tags, search
-      it by file name, and sort it by most recently added or largest.
+      it by file name, and sort it by most recently added, largest or most used.
 
     - @id:hh.assets.upload
       Users with edit rights can upload JPG, PNG, WebP, TIFF, MP4 and PDF files up to a configurable size. Each
@@ -247,6 +253,22 @@
     - @id:hh.assets.manage
       Users with edit rights can rename and tag an asset, replace its file, and delete it, which removes the file
       from storage. Anyone who can view data can download an asset's file.
+
+    - @id:hh.assets.links
+      Users with edit rights can link an asset to a record in a role, on any level of its variant tree (model, colour,
+      size), and unlink it again. A record's Assets tab groups its assets into images, video and documents, links can
+      be reordered within a role and moved to another role, and one asset can be linked to any number of records, such
+      as a size chart shared by a family. Files can be uploaded straight from the tab to the current level or a level
+      above, choosing a role and level for each file, or picked from the library.
+
+    - @id:hh.assets.inheritance
+      A record inherits the assets linked on the levels above it. A lower level can hide an inherited asset and show it
+      again. A level has at most one main image, and a level without its own uses the nearest ancestor's. The tab
+      shows which assets a record has once inheritance and hiding are applied.
+
+    - @id:hh.assets.usage
+      The asset library shows where each asset is used (record, level and role), and an asset that is still linked
+      cannot be deleted.
 
   - @id:hh.catalogs
     Catalogs group channels and category trees within a workspace.

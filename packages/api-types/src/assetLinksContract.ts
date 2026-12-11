@@ -1,0 +1,221 @@
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+import { access } from './accessMeta';
+import { assetKindSchema, assetSchema } from './assetsContract';
+
+const codeSchema = z
+  .string()
+  .max(64)
+  .regex(
+    /^[a-z][a-z0-9_]*$/,
+    'Use lower case letters, digits and underscores, starting with a letter'
+  );
+const label = z.string().min(1).max(200);
+
+export const assetRoleSchema = z.object({
+  workspace: z.string(),
+  code: codeSchema,
+  label: z.string(),
+  kinds: z.array(assetKindSchema).describe('The kinds of asset that may have the role'),
+  single: z
+    .boolean()
+    .describe('A level has at most one link in the role, and a level without one inherits it'),
+  demote_to: codeSchema
+    .nullable()
+    .describe('The role a link of a single role moves to when another asset takes its place'),
+  sort_order: z.number().int(),
+  created_at: z.string()
+});
+
+export type AssetRole = z.infer<typeof assetRoleSchema>;
+
+/** A link as it is stored: an asset on a record in a role. */
+export const assetLinkSchema = z.object({
+  id: z.string(),
+  entity_id: z.string().describe('The record the asset is linked on'),
+  asset_id: z.string(),
+  role: codeSchema,
+  sort_order: z.number().int().describe('Orders the links of a record in a role'),
+  created_at: z.string()
+});
+
+export type AssetLink = z.infer<typeof assetLinkSchema>;
+
+/** A link as one record sees it, whether it is its own or inherited. */
+export const entityAssetSchema = z.object({
+  id: z.string().describe('The link'),
+  entity_id: z.string().describe('The record the asset is linked on'),
+  asset: assetSchema,
+  role: codeSchema,
+  sort_order: z.number().int(),
+  depth: z.number().int().describe('How many levels up the link is; 0 for the record’s own'),
+  inherited: z.boolean().describe('The link is on a record above'),
+  hidden_here: z.boolean().describe('The record hides the link; it can be shown again'),
+  hidden_above: z
+    .boolean()
+    .describe('A record above hides the link; it can only be shown again there'),
+  effective: z
+    .boolean()
+    .describe(
+      'The record has the asset: the link is not hidden and, in a role with one link per level, ' +
+        'no link on a nearer level takes its place'
+    )
+});
+
+export type EntityAsset = z.infer<typeof entityAssetSchema>;
+
+export const assetUsageSchema = z.object({
+  link_id: z.string(),
+  entity_id: z.string(),
+  entity_type_id: z.string().describe('The type of the record, to link to it'),
+  title: z.string().describe('Display title of the record'),
+  level: z.number().int().describe('0 for a model, 1 for its colours, and so on'),
+  role: codeSchema
+});
+
+export type AssetUsage = z.infer<typeof assetUsageSchema>;
+
+const workspaceParam = z.object({ workspace: z.string() });
+const roleParams = workspaceParam.extend({ role: codeSchema });
+const entityParams = workspaceParam.extend({ id: z.string().describe('The record') });
+const linkParams = entityParams.extend({ link: z.string().describe('The link') });
+const ok = z.object({ ok: z.boolean() });
+
+/**
+ * Roles are configured by those who may edit the schema; assets are linked, ordered and hidden by
+ * those who may edit the record.
+ */
+export const assetLinksContract = {
+  assetRoles: {
+    list: oc
+      .meta(access({ capability: 'workspace.view' }))
+      .route({ method: 'GET', path: '/workspaces/{workspace}/asset-roles' })
+      .input(workspaceParam)
+      .output(z.array(assetRoleSchema)),
+    create: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({ method: 'POST', path: '/workspaces/{workspace}/asset-roles', successStatus: 201 })
+      .input(
+        workspaceParam.extend({
+          code: codeSchema,
+          label,
+          kinds: z.array(assetKindSchema).min(1),
+          single: z.boolean().default(false),
+          demote_to: codeSchema.nullable().default(null)
+        })
+      )
+      .output(assetRoleSchema),
+    update: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({ method: 'PATCH', path: '/workspaces/{workspace}/asset-roles/{role}' })
+      .input(
+        roleParams.extend({
+          label: label.optional(),
+          kinds: z.array(assetKindSchema).min(1).optional(),
+          single: z.boolean().optional(),
+          demote_to: codeSchema.nullable().optional(),
+          sort_order: z.number().int().optional()
+        })
+      )
+      .output(assetRoleSchema),
+    delete: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/asset-roles/{role}',
+        description: 'Only a role without links can be deleted'
+      })
+      .input(roleParams)
+      .output(ok)
+  },
+  entityAssets: {
+    list: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/assets',
+        description:
+          'The links of the record and of every record above it, each with whether it is hidden ' +
+          'and whether the record has the asset. Own links come first, then those of each ' +
+          'ancestor in turn, in the order they are shown'
+      })
+      .input(entityParams)
+      .output(z.array(entityAssetSchema)),
+    link: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/entities/{id}/assets',
+        successStatus: 201,
+        description:
+          'Links an asset on the record in a role, last in the role. In a role with one link per ' +
+          'level the new link takes the place of the old one, which moves to the role’s ' +
+          '`demote_to` or is unlinked. The same asset can be linked on any number of records'
+      })
+      .input(entityParams.extend({ asset_id: z.string(), role: codeSchema }))
+      .output(assetLinkSchema),
+    update: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
+      .route({
+        method: 'PATCH',
+        path: '/workspaces/{workspace}/entities/{id}/assets/{link}',
+        description: 'Moves a link to another role, last in it'
+      })
+      .input(linkParams.extend({ role: codeSchema }))
+      .output(assetLinkSchema),
+    unlink: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
+      .route({ method: 'DELETE', path: '/workspaces/{workspace}/entities/{id}/assets/{link}' })
+      .input(linkParams)
+      .output(ok),
+    reorder: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/entities/{id}/asset-order',
+        description:
+          'Orders the record’s own links in a role. `links` names every one of them, in the new order'
+      })
+      .input(entityParams.extend({ role: codeSchema, links: z.array(z.string()) }))
+      .output(ok),
+    hide: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/entities/{id}/assets/{link}/hidden',
+        description:
+          'Hides a link of a record above, for this record and the records below it. ' +
+          'A record cannot hide its own links; unlink them'
+      })
+      .input(linkParams)
+      .output(ok),
+    show: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/entities/{id}/assets/{link}/hidden',
+        description: 'Shows a link again that this record hid'
+      })
+      .input(linkParams)
+      .output(ok)
+  },
+  assetUsage: {
+    list: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/assets/{id}/usage',
+        description: 'Where an asset is linked: the records, their levels and the roles'
+      })
+      .input(entityParams.describe('The asset'))
+      .output(
+        z.object({
+          items: z.array(assetUsageSchema),
+          restricted: z
+            .number()
+            .int()
+            .describe('Links on records the user cannot see, which are not listed')
+        })
+      )
+  }
+};

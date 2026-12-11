@@ -11,6 +11,7 @@ import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useToast } from '@hyllahq/components/Toast';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCanSomewhere } from '../auth/workspaceAccess';
@@ -18,7 +19,14 @@ import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { assetFileUrl, assetThumbnailUrl } from './assetFiles';
-import { assetFacts, formatDuration, formatSize, normalizeTag, typeLabel } from './assetFormat';
+import {
+  assetFacts,
+  formatDuration,
+  formatSize,
+  normalizeTag,
+  typeLabel,
+  usageText
+} from './assetFormat';
 import {
   ASSET_PAGE_SIZE,
   type AssetSearch,
@@ -29,12 +37,13 @@ import {
   useUpdateAsset,
   useUploadAsset
 } from './assetQueries';
+import { assetRolesQuery, assetUsageQuery } from './entityAssetQueries';
 import styles from './AssetLibraryPage.module.css';
 
 const SEARCH_DELAY_MS = 300;
 
 /** The types the server takes, for the file picker. */
-const ACCEPT = '.jpg,.jpeg,.png,.webp,.tif,.tiff,.mp4,.pdf';
+export const ACCEPT = '.jpg,.jpeg,.png,.webp,.tif,.tiff,.mp4,.pdf';
 
 const KINDS: { value: AssetKind | undefined; label: string }[] = [
   { value: undefined, label: 'All' },
@@ -45,7 +54,8 @@ const KINDS: { value: AssetKind | undefined; label: string }[] = [
 
 const SORTS: { value: AssetSort; label: string }[] = [
   { value: 'recent', label: 'Recently added' },
-  { value: 'largest', label: 'Largest' }
+  { value: 'largest', label: 'Largest' },
+  { value: 'used', label: 'Most used' }
 ];
 
 const Glyph = ({ size, children }: { size: number; children: ReactNode }) => (
@@ -84,7 +94,7 @@ const KindIcon = ({ kind, size }: { kind: AssetKind; size: number }) =>
   );
 
 /** The thumbnail of an asset, or the icon of its kind when it has none. */
-const Preview = ({ asset, size }: { asset: Asset; size: 'card' | 'large' }) => {
+export const Preview = ({ asset, size }: { asset: Asset; size: 'card' | 'large' }) => {
   const workspace = useWorkspaceId();
   return (
     <span className={styles.preview} data-size={size} data-kind={asset.kind}>
@@ -103,7 +113,7 @@ const Preview = ({ asset, size }: { asset: Asset; size: 'card' | 'large' }) => {
 };
 
 /** Picks files without showing an input of its own; `open` asks for them. */
-const useFilePicker = (multiple: boolean, onPick: (files: File[]) => void) => {
+export const useFilePicker = (multiple: boolean, onPick: (files: File[]) => void) => {
   const input = useRef<HTMLInputElement>(null);
   const element = (
     <input
@@ -221,6 +231,43 @@ const NameField = ({ asset }: { asset: Asset }) => {
   );
 };
 
+/** The records an asset is linked on, by role; those out of the user's reach are only counted. */
+const UsedIn = ({ asset }: { asset: Asset }) => {
+  const workspace = useWorkspaceId();
+  const usage = useQuery(assetUsageQuery(workspace, asset.id));
+  const roles = useQuery(assetRolesQuery(workspace));
+  if (asset.usage_count === 0) return <p className={styles.muted}>Not linked to any record.</p>;
+  if (usage.error) return <p role="alert">{errorMessage(usage.error)}</p>;
+  return (
+    <>
+      <ul className={styles.usage}>
+        {usage.data?.items.map(item => (
+          <li key={item.link_id}>
+            <Link
+              to="/$workspace/catalog/$entityTypeId/$entityId"
+              params={{
+                workspace,
+                entityTypeId: item.entity_type_id,
+                entityId: item.entity_id
+              }}
+              search={{ tab: 'assets' }}
+            >
+              {item.title}
+            </Link>
+            <span className={styles.muted}>
+              {item.level === 0 ? 'Model' : `Variant level ${item.level}`} ·{' '}
+              {roles.data?.find(role => role.code === item.role)?.label ?? item.role}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {(usage.data?.restricted ?? 0) > 0 && (
+        <p className={styles.muted}>And {usage.data?.restricted} more on records you cannot see.</p>
+      )}
+    </>
+  );
+};
+
 const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
   const workspace = useWorkspaceId();
   const replace = useReplaceAssetFile(workspace);
@@ -274,6 +321,10 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
         <span className={styles.label}>Tags</span>
         <TagEditor asset={asset} canEdit={canEdit} />
       </div>
+      <div className={styles.block}>
+        <span className={styles.label}>Used in</span>
+        <UsedIn asset={asset} />
+      </div>
       <div className={styles.actions}>
         {canEdit && (
           <Button
@@ -296,7 +347,15 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
           Download
         </Button>
         {canEdit && (
-          <Button size="sm" variant="ghost" tone="danger" onClick={() => setConfirming(true)}>
+          <Button
+            size="sm"
+            variant="ghost"
+            tone="danger"
+            // A linked asset stays until it is unlinked everywhere
+            disabled={asset.usage_count > 0}
+            title={asset.usage_count > 0 ? 'Unlink it from every record to delete it' : undefined}
+            onClick={() => setConfirming(true)}
+          >
             Delete
           </Button>
         )}
@@ -499,7 +558,10 @@ export const AssetLibraryPage = ({
               >
                 <Preview asset={asset} size="card" />
                 <span className={styles.cardName}>{asset.name}</span>
-                <span className={styles.cardFacts}>{assetFacts(asset)}</span>
+                <span className={styles.cardFacts}>
+                  {assetFacts(asset)}
+                  {asset.usage_count > 0 && ` · ${usageText(asset.usage_count)}`}
+                </span>
               </button>
             ))}
           </div>

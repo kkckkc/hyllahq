@@ -51,6 +51,8 @@ import { groupAttributes } from './entityValueGroups';
 import { GroupNav, groupElementId, useActiveGroup } from './GroupNav';
 import { MoveVariantDialog } from './MoveVariantDialog';
 import { ClassificationPanel } from './ClassificationPanel';
+import { EntityAssetsPanel } from '../assets/EntityAssetsPanel';
+import { entityAssetsQuery } from '../assets/entityAssetQueries';
 import { HistoryPanel } from './HistoryPanel';
 import { VariantsPanel } from './VariantsPanel';
 import { displayValue, roleAtLevel } from './levelAttributes';
@@ -110,12 +112,13 @@ export const EntityDetailPage = ({
 }: {
   entityTypeId: string;
   entityId: string;
-  tab: 'content' | 'variants' | 'classification' | 'history';
+  tab: 'content' | 'variants' | 'classification' | 'assets' | 'history';
 }) => {
   const workspace = useWorkspaceId();
   const entity = useQuery(entityQuery(workspace, entityId));
   const tree = useQuery(entityTreeQuery(workspace, entityId));
   const validation = useQuery(validationQuery(workspace, entityId));
+  const assetLinks = useQuery(entityAssetsQuery(workspace, entityId));
   const completeness = useQuery(completenessQuery(workspace, entityId));
   const entityTypes = useQuery(entityTypesQuery(workspace));
   const families = useQuery(familiesQuery(workspace, entityTypeId));
@@ -622,6 +625,21 @@ export const EntityDetailPage = ({
           <Link
             to="/$workspace/catalog/$entityTypeId/$entityId"
             params={{ workspace, entityTypeId, entityId }}
+            search={{ tab: 'assets' }}
+            activeOptions={{ exact: true }}
+            className={styles.section_tab}
+            aria-current={tab === 'assets' ? 'page' : undefined}
+          >
+            Assets{' '}
+            {assetLinks.data && (
+              <span className={styles.muted}>
+                {assetLinks.data.filter(link => link.effective).length}
+              </span>
+            )}
+          </Link>
+          <Link
+            to="/$workspace/catalog/$entityTypeId/$entityId"
+            params={{ workspace, entityTypeId, entityId }}
             search={{ tab: 'history' }}
             activeOptions={{ exact: true }}
             className={styles.section_tab}
@@ -690,6 +708,13 @@ export const EntityDetailPage = ({
 
       {tab === 'history' ? (
         <HistoryPanel entityId={entityId} canEdit={canEdit} />
+      ) : tab === 'assets' ? (
+        <EntityAssetsPanel
+          entityId={entityId}
+          treeItems={inTree ? treeItems : []}
+          attributes={attributes.data ?? []}
+          canEdit={canEdit}
+        />
       ) : tab === 'classification' ? (
         <ClassificationPanel
           entityId={entityId}

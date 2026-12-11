@@ -8,7 +8,9 @@ export const historyKindSchema = z.enum([
   'catalog',
   'relation',
   'category',
-  'identifier'
+  'identifier',
+  'asset',
+  'asset_hidden'
 ]);
 
 export type HistoryKind = z.infer<typeof historyKindSchema>;
