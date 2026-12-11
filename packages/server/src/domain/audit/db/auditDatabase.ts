@@ -10,7 +10,8 @@ export const AUDIT_KINDS = [
   'entity',
   'value',
   'member',
-  'role'
+  'role',
+  'import_source'
 ] as const;
 
 export type AuditKind = (typeof AUDIT_KINDS)[number];

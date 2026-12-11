@@ -22,8 +22,12 @@ let app: ReturnType<typeof createApp>;
 let cookie: string;
 let name: string;
 let weight: string;
+let colour: string;
+let related: string;
 let chair: string;
 let table: string;
+let typeId: string;
+let familyId: string;
 
 const call = (method: string, path: string, body?: unknown) =>
   app.request(`/api${path}`, {
@@ -99,8 +103,8 @@ beforeEach(async () => {
     enabled: true,
     created_at: now
   });
-  const typeId = randomUUID();
-  const familyId = randomUUID();
+  typeId = randomUUID();
+  familyId = randomUUID();
   await db.entities.createEntityType({
     id: typeId,
     workspace_id: 'default',
@@ -154,6 +158,23 @@ beforeEach(async () => {
     label: 'Weight',
     type: 'number',
     config: { decimals: 1 }
+  });
+  colour = await attribute({
+    code: 'colour',
+    label: 'Colour',
+    type: 'select',
+    config: {
+      options: [
+        { code: 'red', label: 'Red' },
+        { code: 'blue', label: 'Blue' }
+      ]
+    }
+  });
+  related = await attribute({
+    code: 'related',
+    label: 'Related',
+    type: 'entity_reference',
+    config: { entity_types: ['product'], multiple: true }
   });
 
   const entity = async (erp: string) => {
@@ -318,6 +339,268 @@ describe('imports', () => {
     );
     expect((await start({ columns: [{ column: 'Name', attribute_id: name }] })).status).toBe(400);
     expect((await start({ match: { column: 'SKU', system: 'erp' } })).status).toBe(400);
+  });
+});
+
+type Run = { id: string; status: string; progress: Record<string, number | null> };
+
+const candidatesOf = async (entity: string) =>
+  json<{ attribute_id: string; locale: string; source: string; value: unknown }[]>(
+    call('GET', `${base}/entities/${entity}/value-candidates`)
+  );
+
+const versionsOf = async (entity: string) =>
+  (await json<{ items: unknown[] }>(call('GET', `${base}/entities/${entity}/history`))).items
+    .length;
+
+const errorsOf = async (run: string) =>
+  (
+    await json<{ items: Record<string, unknown>[] }>(
+      call('GET', `${base}/transfers/runs/${run}/errors`)
+    )
+  ).items;
+
+describe('import sources', () => {
+  const createSource = async (body: Record<string, unknown> = {}) =>
+    json<{ id: string; code: string }>(
+      call('POST', `${base}/import-sources`, {
+        code: 'erp',
+        name: 'ERP',
+        match: { column: 'ERP', system: 'erp' },
+        columns: [
+          { column: 'Name', attribute_id: name, locale: 'en' },
+          { column: 'Weight', attribute_id: weight },
+          { column: 'Colour', attribute_id: colour, value_map: { RD: 'red', BL: 'blue' } },
+          { column: 'Related', attribute_id: related, reference_system: 'erp' }
+        ],
+        ...body
+      })
+    );
+
+  /** Uploads a file and imports it through the source, then returns the finished run. */
+  const importWith = async (
+    sourceId: string,
+    text: string,
+    extra: Record<string, unknown> = {}
+  ) => {
+    const file = await json<{ id: string }>(upload(text));
+    const started = await call('POST', `${base}/transfers/imports`, {
+      file_id: file.id,
+      source_id: sourceId,
+      ...extra
+    });
+    expect(started.status).toBe(200);
+    const run = await json<Run>(started);
+    await runJobs();
+    return json<Run>(call('GET', `${base}/transfers/runs/${run.id}`));
+  };
+
+  const header = 'ERP,Name,Weight,Colour,Related\n';
+
+  it('saves, lists, changes and deletes sources, checking their mapping', async () => {
+    const source = await createSource();
+    expect(source).toMatchObject({ code: 'erp', name: 'ERP', create: null });
+    expect(
+      (
+        await call('POST', `${base}/import-sources`, {
+          code: 'erp',
+          name: 'Again',
+          match: { column: 'ERP', system: 'erp' },
+          columns: [{ column: 'Weight', attribute_id: weight }]
+        })
+      ).status
+    ).toBe(409);
+
+    const invalid = (columns: unknown[]) =>
+      call('POST', `${base}/import-sources`, {
+        code: 'other',
+        name: 'Other',
+        match: { column: 'ERP', system: 'erp' },
+        columns
+      });
+    expect(
+      (await invalid([{ column: 'Weight', attribute_id: weight, value_map: { a: 'b' } }])).status
+    ).toBe(400);
+    expect(
+      (await invalid([{ column: 'Colour', attribute_id: colour, value_map: { RD: 'green' } }]))
+        .status
+    ).toBe(400);
+    expect(
+      (await invalid([{ column: 'Weight', attribute_id: weight, reference_system: 'erp' }])).status
+    ).toBe(400);
+    expect(
+      (
+        await invalid([
+          { column: 'Weight', attribute_id: weight },
+          { column: 'Mass', attribute_id: weight }
+        ])
+      ).status
+    ).toBe(400);
+
+    const updated = await json(
+      call('PUT', `${base}/import-sources/${source.id}`, {
+        name: 'The ERP',
+        match: { column: 'SKU', system: 'erp' },
+        columns: [{ column: 'Weight', attribute_id: weight }]
+      })
+    );
+    expect(updated).toMatchObject({ code: 'erp', name: 'The ERP', match: { column: 'SKU' } });
+    expect(await json<unknown[]>(call('GET', `${base}/import-sources`))).toHaveLength(1);
+    const log = await json<{ items: { target_kind: string; action: string }[] }>(
+      call('GET', `${base}/audit?kind=import_source`)
+    );
+    expect(log.items.map(item => item.action).sort()).toEqual(['create', 'update']);
+
+    expect((await call('DELETE', `${base}/import-sources/${source.id}`)).status).toBe(200);
+    expect((await call('GET', `${base}/import-sources/${source.id}`)).status).toBe(404);
+  });
+
+  it('writes values as the source, mapping codes and references', async () => {
+    const source = await createSource();
+    const run = await importWith(source.id, `${header}E-1,Chair,4.5,RD,E-2\nE-2,Table,12,BL,\n`);
+    expect(run).toMatchObject({
+      status: 'succeeded',
+      progress: { total: 2, done: 2, changed: 2, failed: 0, unchanged: 0 }
+    });
+    expect(await value(chair, colour)).toBe('red');
+    expect(await value(table, colour)).toBe('blue');
+    expect(await value(chair, related)).toEqual([table]);
+    expect(new Set((await candidatesOf(chair)).map(candidate => candidate.source))).toEqual(
+      new Set(['import:erp'])
+    );
+  });
+
+  it('reports codes and references the mapping cannot resolve on their record', async () => {
+    const source = await createSource();
+    const run = await importWith(source.id, `${header}E-1,Chair,4.5,XX,E-9\nE-2,Table,12,BL,\n`);
+    expect(run.progress).toMatchObject({ done: 2, changed: 2, failed: 1 });
+    expect(await errorsOf(run.id)).toMatchObject([
+      { record_ref: 'row 2', entity_id: chair, field: 'colour:*:*', code: 'unmapped_value' },
+      { record_ref: 'row 2', entity_id: chair, field: 'related:*:*', code: 'unknown_reference' }
+    ]);
+    expect(await value(chair, name, 'en')).toBe('Chair');
+    expect(await value(table, colour)).toBe('blue');
+  });
+
+  it('applies only the rows and values that changed since the last import', async () => {
+    const source = await createSource();
+    await importWith(source.id, `${header}E-1,Chair,4.5,RD,\nE-2,Table,12,BL,\n`);
+    const versions = await versionsOf(chair);
+
+    const same = await importWith(source.id, `${header}E-1,Chair,4.5,RD,\nE-2,Table,12,BL,\n`);
+    expect(same.progress).toMatchObject({ done: 2, changed: 0, unchanged: 2, failed: 0 });
+    expect(await versionsOf(chair)).toBe(versions);
+
+    const one = await importWith(source.id, `${header}E-1,Chair,5,RD,\nE-2,Table,12,BL,\n`);
+    expect(one.progress).toMatchObject({ done: 2, changed: 1, unchanged: 1 });
+    expect(await value(chair, weight)).toBe(5);
+    const history = await json<{ items: { change_count: number }[] }>(
+      call('GET', `${base}/entities/${chair}/history`)
+    );
+    expect(history.items[0]?.change_count).toBe(1);
+
+    // Applying everything again changes nothing and leaves no empty versions
+    const all = await importWith(source.id, `${header}E-1,Chair,5,RD,\nE-2,Table,12,BL,\n`, {
+      reapply: true
+    });
+    expect(all.progress).toMatchObject({ done: 2, changed: 0, unchanged: 0 });
+    expect(await versionsOf(chair)).toBe(versions + 1);
+  });
+
+  it('applies every row again once the mapping changes', async () => {
+    const source = await createSource();
+    await importWith(source.id, `${header}E-1,Chair,4.5,RD,\n`);
+    await call('PUT', `${base}/import-sources/${source.id}`, {
+      name: 'ERP',
+      match: { column: 'ERP', system: 'erp' },
+      columns: [{ column: 'Colour', attribute_id: colour, value_map: { RD: 'blue' } }]
+    });
+    const run = await importWith(source.id, `${header}E-1,Chair,4.5,RD,\n`);
+    expect(run.progress).toMatchObject({ changed: 1, unchanged: 0 });
+    expect(await value(chair, colour)).toBe('blue');
+  });
+
+  it("clears the source's own value for an empty cell, keeping values set by hand", async () => {
+    const source = await createSource();
+    await importWith(source.id, `${header}E-1,Chair,4.5,RD,\n`);
+    await call('PUT', `${base}/entities/${chair}/values/${name}/en/*`, { value: 'Armchair' });
+
+    const run = await importWith(source.id, `${header}E-1,,,RD,\n`);
+    expect(run.progress).toMatchObject({ changed: 1, failed: 0 });
+    expect(await value(chair, weight)).toBeUndefined();
+    expect(await value(chair, name, 'en')).toBe('Armchair');
+    expect((await candidatesOf(chair)).map(c => [c.attribute_id, c.source]).sort()).toEqual(
+      [
+        [colour, 'import:erp'],
+        [name, 'ui']
+      ].sort()
+    );
+
+    // A one-off import keeps values for empty cells unless asked
+    const file = await json<{ id: string }>(upload('ERP,Colour\nE-1,\n'));
+    await call('POST', `${base}/transfers/imports`, {
+      file_id: file.id,
+      match: { column: 'ERP', system: 'erp' },
+      columns: [{ column: 'Colour', attribute_id: colour }],
+      source: 'import:erp'
+    });
+    await runJobs();
+    expect(await value(chair, colour)).toBe('red');
+  });
+
+  it('retries a row with errors on the next import', async () => {
+    const source = await createSource();
+    const first = await importWith(source.id, `${header}E-1,Chair,heavy,RD,\n`);
+    expect(first.progress).toMatchObject({ failed: 1 });
+    const again = await importWith(source.id, `${header}E-1,Chair,heavy,RD,\n`);
+    expect(again.progress).toMatchObject({ failed: 1, unchanged: 0 });
+  });
+
+  it('creates records for identifiers no record has, when the source says so', async () => {
+    await call('POST', `${base}/catalogs`, { code: 'web', label: 'Web' });
+    const source = await createSource({
+      create: { entity_type_id: typeId, family_id: familyId, catalog_codes: ['web'] }
+    });
+    const run = await importWith(source.id, `${header}E-3,Stool,2,BL,E-1\n`);
+    expect(run.progress).toMatchObject({ done: 1, changed: 1, failed: 0 });
+
+    const stool = (await json<{ id: string }>(call('GET', `${base}/identifiers/erp/E-3`))).id;
+    expect(await value(stool, name, 'en')).toBe('Stool');
+    expect(await value(stool, related)).toEqual([chair]);
+    const history = await json<{ items: { change_count: number }[] }>(
+      call('GET', `${base}/entities/${stool}/history`)
+    );
+    expect(history.items).toHaveLength(1);
+
+    const unknown = await importWith(
+      (await createSource({ code: 'plm' })).id,
+      'ERP,Name,Weight,Colour,Related\nE-4,Bench,,,\n'
+    );
+    expect(await errorsOf(unknown.id)).toMatchObject([{ code: 'unknown_record' }]);
+  });
+
+  it('refuses a source and a mapping together, and a source that is gone', async () => {
+    const source = await createSource();
+    const file = await json<{ id: string }>(upload(`${header}E-1,Chair,1,RD,\n`));
+    expect(
+      (
+        await call('POST', `${base}/transfers/imports`, {
+          ...mapping(file.id),
+          source_id: source.id
+        })
+      ).status
+    ).toBe(400);
+    expect(
+      (
+        await call('POST', `${base}/transfers/imports`, {
+          file_id: file.id,
+          source_id: 'missing'
+        })
+      ).status
+    ).toBe(404);
+    expect((await call('POST', `${base}/transfers/imports`, { file_id: file.id })).status).toBe(
+      400
+    );
   });
 });
 

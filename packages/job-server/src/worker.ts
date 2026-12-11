@@ -131,6 +131,7 @@ export const createJobServer = (options: JobServerOptions) => {
             done: chunk.done,
             changed: chunk.changed ?? 0,
             failed: chunk.failed ?? 0,
+            unchanged: chunk.unchanged ?? 0,
             ...(chunk.total === undefined ? {} : { total: chunk.total }),
             checkpoint: chunk.checkpoint
           },

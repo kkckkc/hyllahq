@@ -10,6 +10,7 @@ import { SqliteEntitiesDatabase } from '../domain/entities/db/sqliteEntities';
 import { SqliteExternalIdentifiersDatabase } from '../domain/externalIdentifiers/db/sqliteExternalIdentifiers';
 import { SqliteJobsDatabase } from '../domain/jobs/db/sqliteJobs';
 import { SqliteJobFilesDatabase } from '../domain/jobFiles/db/sqliteJobFiles';
+import { SqliteImportSourcesDatabase } from '../domain/importSources/db/sqliteImportSources';
 import { SqliteApiTokensDatabase } from '../domain/apiTokens/db/sqliteApiTokens';
 import { SqliteLocalesDatabase } from '../domain/locales/db/sqliteLocales';
 import { SqliteHistoryDatabase } from '../domain/history/db/sqliteHistory';
@@ -31,6 +32,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   const apiTokens = new SqliteApiTokensDatabase(db);
   const jobs = new SqliteJobsDatabase(db);
   const jobFiles = new SqliteJobFilesDatabase(db);
+  const importSources = new SqliteImportSourcesDatabase(db);
   const workspaces = new SqliteWorkspaceDatabase(db);
   const attributes = new SqliteAttributesDatabase(db);
   const entities = new SqliteEntitiesDatabase(db);
@@ -56,6 +58,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     apiTokens,
     jobs,
     jobFiles,
+    importSources,
     workspaces,
     attributes,
     entities,
@@ -99,6 +102,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     apiTokens,
     jobs,
     jobFiles,
+    importSources,
     workspaces,
     attributes,
     entities,

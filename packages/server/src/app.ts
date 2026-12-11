@@ -11,6 +11,7 @@ import { createDevHandler } from './domain/dev/devOrpc';
 import { createUsersHandler } from './domain/auth/usersOrpc';
 import { createCatalogsHandler } from './domain/catalogs/catalogsOrpc';
 import { createTransfersHandler } from './domain/transfers/transfersOrpc';
+import { createImportSourcesHandler } from './domain/importSources/importSourcesOrpc';
 import { createChannelsHandler } from './domain/channels/channelsOrpc';
 import { createVariantsHandler } from './domain/variants/variantsOrpc';
 import { createCategoriesHandler } from './domain/categories/categoriesOrpc';
@@ -109,6 +110,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createLocalesHandler(deps.db));
   app.use(createCatalogsHandler(deps.db));
   app.use(createTransfersHandler(deps.db, deps.config.transfers.maxFileBytes));
+  app.use(createImportSourcesHandler(deps.db));
 
   return app;
 };

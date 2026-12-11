@@ -33,6 +33,7 @@ import { NewEntityPage } from './catalog/NewEntityPage';
 import { ApiTokensPage } from './settings/ApiTokensPage';
 import { SettingsLayout } from './settings/SettingsLayout';
 import { ImportPage } from './transfers/ImportPage';
+import { ImportSourcesPage } from './transfers/ImportSourcesPage';
 import { TransfersPage } from './transfers/TransfersPage';
 import type { TransfersSearch } from './transfers/transferQueries';
 
@@ -401,6 +402,12 @@ const importRoute = createRoute({
   component: ImportPage
 });
 
+const importSourcesRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: '/import-sources',
+  component: ImportSourcesPage
+});
+
 const familyRoute = createRoute({
   getParentRoute: () => entityTypesRoute,
   path: '$entityTypeId/families/$familyId',
@@ -432,6 +439,7 @@ export const router = createRouter({
       completenessRoute,
       transfersRoute,
       importRoute,
+      importSourcesRoute,
       settingsRoute.addChildren([
         settingsIndexRoute,
         localesRoute,

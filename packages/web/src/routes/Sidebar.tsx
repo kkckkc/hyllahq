@@ -99,6 +99,14 @@ const ImportIcon = () => (
   </Icon>
 );
 
+const ImportSourcesIcon = () => (
+  <Icon>
+    <ellipse cx="12" cy="5" rx="8" ry="3" />
+    <path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
+    <path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
+  </Icon>
+);
+
 const JobsIcon = () => (
   <Icon>
     <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
@@ -186,6 +194,10 @@ export const Sidebar = () => {
               Import
             </Link>
           )}
+          <Link to="/import-sources" className={styles.link}>
+            <ImportSourcesIcon />
+            Import sources
+          </Link>
           <Link to="/jobs" search={{}} className={styles.link}>
             <JobsIcon />
             Jobs

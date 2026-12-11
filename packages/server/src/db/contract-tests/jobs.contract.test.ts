@@ -81,6 +81,7 @@ for (const { driver, create, skip } of databases) {
         progress_done: 0,
         progress_changed: 0,
         progress_failed: 0,
+        progress_unchanged: 0,
         checkpoint: null,
         cancel_requested_at: null
       });
@@ -217,7 +218,14 @@ for (const { driver, create, skip } of databases) {
       ) => db.core.transaction(tx => tx.jobs.saveProgress(id, token, later(10), update, errors));
 
       expect(
-        await save('token', { done: 0, changed: 0, failed: 0, total: 10, checkpoint: { row: 1 } })
+        await save('token', {
+          done: 0,
+          changed: 0,
+          failed: 0,
+          unchanged: 0,
+          total: 10,
+          checkpoint: { row: 1 }
+        })
       ).toBe(true);
       expect(
         await db.core.transaction(tx =>
@@ -225,20 +233,26 @@ for (const { driver, create, skip } of databases) {
             id,
             'token',
             later(20),
-            { done: 4, changed: 3, failed: 1, checkpoint: { row: 5 } },
+            { done: 4, changed: 3, failed: 1, unchanged: 0, checkpoint: { row: 5 } },
             [error('row 3'), error('row 4')]
           )
         )
       ).toBe(true);
-      expect(await save('other', { done: 1, changed: 1, failed: 0, checkpoint: { row: 9 } })).toBe(
-        false
-      );
+      expect(
+        await save('other', {
+          done: 1,
+          changed: 1,
+          failed: 0,
+          unchanged: 0,
+          checkpoint: { row: 9 }
+        })
+      ).toBe(false);
       await db.core.transaction(tx =>
         tx.jobs.saveProgress(
           id,
           'token',
           later(30),
-          { done: 1, changed: 0, failed: 1, checkpoint: { row: 6 } },
+          { done: 1, changed: 0, failed: 1, unchanged: 2, checkpoint: { row: 6 } },
           [error('row 6')]
         )
       );
@@ -248,6 +262,7 @@ for (const { driver, create, skip } of databases) {
         progress_done: 5,
         progress_changed: 3,
         progress_failed: 2,
+        progress_unchanged: 2,
         checkpoint: { row: 6 }
       });
       const errors = await db.jobs.listRecordErrors(id, 0, 10);
@@ -282,7 +297,7 @@ for (const { driver, create, skip } of databases) {
           id,
           'token',
           later(10),
-          { done: 2, changed: 2, failed: 0, checkpoint: { row: 3 } },
+          { done: 2, changed: 2, failed: 0, unchanged: 0, checkpoint: { row: 3 } },
           []
         )
       );

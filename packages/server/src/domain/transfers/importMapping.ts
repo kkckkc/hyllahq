@@ -1,0 +1,183 @@
+import { createHash } from 'node:crypto';
+import {
+  type ColumnMapping,
+  CSV_LIST_SEPARATOR,
+  type CreateRecords
+} from '@hyllahq/api-types/transfersContract';
+import type { DatabaseAdapter } from '../../db/database';
+import type { AttributeDb } from '../attributes/db/attributesDatabase';
+import { unprotectField } from './csv';
+import { cellToValue } from './csvValues';
+
+/** A cell that the mapping of its column cannot turn into a value; reported on its record. */
+export class MappingError extends Error {
+  constructor(
+    readonly code: 'unmapped_value' | 'unknown_reference',
+    message: string
+  ) {
+    super(message);
+  }
+}
+
+/** A mapping the schema does not allow; the import is refused before it starts. */
+export class MappingProblem extends Error {}
+
+type AttributeShape = Pick<AttributeDb, 'type' | 'config' | 'code'>;
+
+type MappedColumn = Pick<ColumnMapping, 'value_map' | 'reference_system'>;
+
+const isMultiple = (attribute: AttributeShape) =>
+  (attribute.config as { multiple?: boolean } | null)?.multiple === true;
+
+const optionCodes = (attribute: AttributeShape) =>
+  new Set(
+    ((attribute.config as { options?: { code: string }[] } | null)?.options ?? []).map(
+      option => option.code
+    )
+  );
+
+const list = (cell: string) =>
+  cell
+    .split(CSV_LIST_SEPARATOR)
+    .map(item => item.trim())
+    .filter(item => item !== '');
+
+/**
+ * The value a cell gives an attribute through the mapping of its column: upstream codes are
+ * translated to option codes, and references named by an external identifier are looked up.
+ * Cells the mapping does not touch are read by `cellToValue`. Call only for a non-empty cell.
+ */
+export const mapCell = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  attribute: AttributeShape,
+  column: MappedColumn,
+  raw: string
+): Promise<unknown> => {
+  if (column.value_map !== undefined) {
+    const map = column.value_map;
+    const translate = (code: string) => {
+      const mapped = map[code];
+      if (mapped === undefined) {
+        throw new MappingError('unmapped_value', `'${code}' has no option in the value map`);
+      }
+      return mapped;
+    };
+    const cell = unprotectField(raw);
+    return attribute.type === 'multi_select' ? list(cell).map(translate) : translate(cell.trim());
+  }
+  if (column.reference_system !== undefined) {
+    const system = column.reference_system;
+    const cell = unprotectField(raw);
+    const ids: string[] = [];
+    for (const key of isMultiple(attribute) ? list(cell) : [cell.trim()]) {
+      const id = await db.externalIdentifiers.findEntityId(workspaceId, system, key);
+      if (id === null) {
+        throw new MappingError('unknown_reference', `No record has ${system} identifier '${key}'`);
+      }
+      ids.push(id);
+    }
+    return isMultiple(attribute) ? ids : ids[0];
+  }
+  return cellToValue(attribute, raw);
+};
+
+type Mapping = {
+  match: { column: string; system: string };
+  columns: ColumnMapping[];
+  create?: CreateRecords | null;
+};
+
+/**
+ * Checks a mapping against the schema: every column maps to an attribute that is in use, with a
+ * locale and channel exactly where the attribute has them, no two columns write the same value,
+ * value maps target options and references name a system. Throws a `MappingProblem`.
+ */
+export const checkMapping = async (db: DatabaseAdapter, workspaceId: string, mapping: Mapping) => {
+  const targets = new Set<string>();
+  for (const column of mapping.columns) {
+    const problem = (message: string) =>
+      new MappingProblem(`Column '${column.column}': ${message}`);
+    const locale = column.locale ?? '*';
+    const channel = column.channel ?? '*';
+    if (column.column.trim() === mapping.match.column.trim()) {
+      throw problem('it holds the identifier of the record');
+    }
+    const attribute = await db.attributes.getAttribute(workspaceId, column.attribute_id);
+    if (attribute === null || attribute.archived) throw problem('attribute not found');
+    if (attribute.localizable !== (locale !== '*')) {
+      throw problem(
+        `${attribute.code} ${attribute.localizable ? 'needs a locale' : 'is not localizable'}`
+      );
+    }
+    if (attribute.scopable !== (channel !== '*')) {
+      throw problem(
+        `${attribute.code} ${attribute.scopable ? 'needs a channel' : 'is not channel specific'}`
+      );
+    }
+    const target = `${attribute.id}:${locale}:${channel}`;
+    if (targets.has(target)) {
+      throw problem(`another column already sets ${attribute.code} at this locale and channel`);
+    }
+    targets.add(target);
+
+    if (column.value_map !== undefined) {
+      if (attribute.type !== 'select' && attribute.type !== 'multi_select') {
+        throw problem('only select attributes take a value map');
+      }
+      const codes = optionCodes(attribute);
+      for (const [from, to] of Object.entries(column.value_map)) {
+        if (!codes.has(to)) {
+          throw problem(`'${from}' maps to '${to}', which is not an option of ${attribute.code}`);
+        }
+      }
+    }
+    if (column.reference_system !== undefined && attribute.type !== 'entity_reference') {
+      throw problem('only entity references are matched by an identifier system');
+    }
+    if (column.value_map !== undefined && column.reference_system !== undefined) {
+      throw problem('a column has a value map or a reference system, not both');
+    }
+  }
+
+  const create = mapping.create;
+  if (create) {
+    const type = await db.entities.getEntityType(workspaceId, create.entity_type_id);
+    if (type === null) throw new MappingProblem('The entity type of new records is not found');
+    const family = await db.entities.getFamily(workspaceId, create.family_id);
+    if (family === null || family.entity_type_id !== type.id) {
+      throw new MappingProblem('The family of new records is not a family of their type');
+    }
+    for (const code of create.catalog_codes) {
+      if ((await db.catalogs.getCatalog(workspaceId, code)) === null) {
+        throw new MappingProblem(`Catalog ${code} not found`);
+      }
+    }
+  }
+};
+
+const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+
+/** Identifies a mapping, so rows are applied again once it changes. */
+export const mappingHash = (mapping: Mapping) =>
+  sha256(
+    JSON.stringify({
+      match: mapping.match,
+      columns: mapping.columns.map(column => ({
+        column: column.column,
+        attribute_id: column.attribute_id,
+        locale: column.locale ?? '*',
+        channel: column.channel ?? '*',
+        value_map:
+          column.value_map === undefined
+            ? null
+            : Object.entries(column.value_map).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        reference_system: column.reference_system ?? null
+      })),
+      create: mapping.create ?? null
+    })
+  );
+
+/** Identifies what a row asks of its record under a mapping: its key and its mapped cells. */
+export const rowHash = (mapping: string, key: string, cells: readonly string[]) =>
+  sha256(JSON.stringify([mapping, key, cells]));

@@ -161,6 +161,15 @@ job server (`import.csv-values`, `export.csv-values`). The Jobs page in the web 
   source `import`, so values set by hand win. Empty cells and unchanged values are skipped. Rows for
   unknown records, values that are not valid and values the user may not change become record
   errors; the rest of the row still applies.
+- `/api/workspaces/{workspace}/import-sources` saves the mapping of an upstream system (managing
+  them needs `schema.edit`). An import with `source_id` uses it and writes values as
+  `import:<code>`. Its columns can translate upstream codes to options (`value_map`), name
+  references by an identifier system (`reference_system`), and create records for unknown
+  identifiers (`create`). An empty cell removes the source's own value (`clear_empty`).
+- Delta sync: the hash of each applied row is kept per source and identifier
+  (`import_fingerprint`), so a row unchanged since the last import is skipped and counted as
+  `unchanged`; a changed mapping or `reapply: true` applies every row again. Rows with errors are
+  not remembered, so they are tried again.
 - A failed or cancelled run can be resumed and continues from its last checkpoint. Its record
   errors, error report and file are for the user who started it and workspace administrators.
 

@@ -108,6 +108,12 @@ const RunPanel = ({ id }: { id: string }) => {
           <dt>Changed</dt>
           <dd>{data.progress.changed.toLocaleString('en')}</dd>
         </div>
+        {data.kind === 'import' && (
+          <div className={styles.tile}>
+            <dt>Unchanged</dt>
+            <dd>{data.progress.unchanged.toLocaleString('en')}</dd>
+          </div>
+        )}
         <div className={styles.tile}>
           <dt>Failed</dt>
           <dd className={failed > 0 ? styles.warning : undefined}>{failed.toLocaleString('en')}</dd>

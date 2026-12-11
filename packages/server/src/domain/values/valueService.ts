@@ -34,6 +34,11 @@ export type WriteContext = {
   message?: string | null;
   /** Records under this change set instead of opening one, so a request is one version */
   changeSet?: ChangeSetHandle;
+  /**
+   * Without `changeSet`: gives the change set to record under, called only when something
+   * changes, so that work which changes nothing leaves no empty version
+   */
+  lazyChangeSet?: (db: DatabaseAdapter) => Promise<ChangeSetHandle>;
 };
 
 export type ValueAddress = {
@@ -217,6 +222,7 @@ const applyChange = async (
 
     const changeSet =
       context.changeSet ??
+      (await context.lazyChangeSet?.(tx)) ??
       (await openChangeSet(tx, {
         workspaceId: context.workspaceId,
         actor: context.actor ?? null,

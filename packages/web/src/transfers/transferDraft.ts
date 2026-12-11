@@ -1,4 +1,9 @@
-import type { TransferRun } from '@hyllahq/api-types/transfersContract';
+import type { ImportSource } from '@hyllahq/api-types/importSourcesContract';
+import {
+  type ColumnMapping,
+  CSV_LIST_SEPARATOR,
+  type TransferRun
+} from '@hyllahq/api-types/transfersContract';
 
 /** What the mapping step needs to know of an attribute. */
 export type MappableAttribute = {
@@ -7,7 +12,24 @@ export type MappableAttribute = {
   label: string;
   localizable: boolean;
   scopable: boolean;
+  type: string;
+  config: unknown;
 };
+
+/** The options of a select attribute, for a value map. */
+export const optionsOf = (attribute: MappableAttribute | null) =>
+  attribute?.type === 'select' || attribute?.type === 'multi_select'
+    ? (
+        (attribute.config as { options?: { code: string; label: string; retired?: boolean }[] })
+          .options ?? []
+      ).filter(option => !option.retired)
+    : [];
+
+export const takesValueMap = (attribute: MappableAttribute | null) =>
+  attribute?.type === 'select' || attribute?.type === 'multi_select';
+
+export const takesReferenceSystem = (attribute: MappableAttribute | null) =>
+  attribute?.type === 'entity_reference';
 
 /** How one column of the file is imported; no attribute means the column is ignored. */
 export type ColumnDraft = {
@@ -16,6 +38,10 @@ export type ColumnDraft = {
   /** `*` for an attribute that is not localizable; '' until a locale is picked. */
   locale: string;
   channel: string;
+  /** Upstream code to option code; undefined reads cells as option codes. */
+  value_map?: Record<string, string>;
+  /** Cells hold identifiers in this system rather than record ids. */
+  reference_system?: string;
 };
 
 const SYSTEM_CODE = /^[a-z0-9_-]{1,64}$/;
@@ -47,7 +73,13 @@ export const withAttribute = (
   attribute: MappableAttribute | null,
   keep: { locale: string; channel: string } = { locale: draft.locale, channel: draft.channel }
 ): ColumnDraft => ({
-  ...draft,
+  column: draft.column,
+  ...(attribute?.id === draft.attribute_id && draft.value_map
+    ? { value_map: draft.value_map }
+    : {}),
+  ...(attribute?.id === draft.attribute_id && draft.reference_system !== undefined
+    ? { reference_system: draft.reference_system }
+    : {}),
   attribute_id: attribute?.id ?? null,
   locale: attribute?.localizable ? (keep.locale === '*' ? '' : keep.locale) : '*',
   channel: attribute?.scopable ? (keep.channel === '*' ? '' : keep.channel) : '*'
@@ -72,8 +104,140 @@ export const mappingProblem = (
   if (mapped.length === 0) return 'Map at least one column to an attribute';
   const incomplete = mapped.find(draft => draft.locale === '' || draft.channel === '');
   if (incomplete) return `Choose the locale and channel of column ${incomplete.column}`;
+  const unmapped = mapped.find(draft =>
+    Object.values(draft.value_map ?? {}).some(option => option === '')
+  );
+  if (unmapped) return `Choose an option for every code in the value map of ${unmapped.column}`;
+  const system = mapped.find(
+    draft => draft.reference_system !== undefined && !SYSTEM_CODE.test(draft.reference_system)
+  );
+  if (system) return `Name the identifier system of the references in ${system.column}`;
   return null;
 };
+
+/** The mapping the API takes: the columns mapped to an attribute. */
+export const toColumnMappings = (drafts: readonly ColumnDraft[]): ColumnMapping[] =>
+  drafts.flatMap(draft =>
+    draft.attribute_id === null
+      ? []
+      : [
+          {
+            column: draft.column,
+            attribute_id: draft.attribute_id,
+            locale: draft.locale,
+            channel: draft.channel,
+            ...(draft.value_map && Object.keys(draft.value_map).length > 0
+              ? { value_map: draft.value_map }
+              : {}),
+            ...(draft.reference_system ? { reference_system: draft.reference_system } : {})
+          }
+        ]
+  );
+
+/**
+ * The drafts for the columns of a file under a saved source: its columns keep their mapping and
+ * the rest are ignored. Also the mapped columns the file lacks.
+ */
+export const draftsFromSource = (
+  columns: readonly string[],
+  source: Pick<ImportSource, 'match' | 'columns'>
+) => {
+  const mapped = new Map(source.columns.map(mapping => [mapping.column.trim(), mapping]));
+  const drafts: ColumnDraft[] = columns.map(column => {
+    const mapping = mapped.get(column.trim());
+    return mapping
+      ? {
+          column,
+          attribute_id: mapping.attribute_id,
+          locale: mapping.locale ?? '*',
+          channel: mapping.channel ?? '*',
+          ...(mapping.value_map ? { value_map: { ...mapping.value_map } } : {}),
+          ...(mapping.reference_system !== undefined
+            ? { reference_system: mapping.reference_system }
+            : {})
+        }
+      : { column, attribute_id: null, locale: '*', channel: '*' };
+  });
+  const present = new Set(columns.map(column => column.trim()));
+  const missing = [source.match.column, ...source.columns.map(mapping => mapping.column)].filter(
+    column => !present.has(column.trim())
+  );
+  return { drafts, match: { ...source.match }, missing };
+};
+
+const canonical = (columns: readonly ColumnMapping[]) =>
+  JSON.stringify(
+    columns
+      .map(column => ({
+        column: column.column.trim(),
+        attribute_id: column.attribute_id,
+        locale: column.locale ?? '*',
+        channel: column.channel ?? '*',
+        value_map: column.value_map ? Object.entries(column.value_map).sort() : null,
+        reference_system: column.reference_system ?? null
+      }))
+      .sort((a, b) => (a.column < b.column ? -1 : a.column > b.column ? 1 : 0))
+  );
+
+/** Whether the mapping on screen is the one the source has saved. */
+export const sameMapping = (
+  source: Pick<ImportSource, 'match' | 'columns'>,
+  match: { column: string; system: string },
+  drafts: readonly ColumnDraft[]
+) =>
+  source.match.column === match.column &&
+  source.match.system === match.system &&
+  canonical(source.columns) === canonical(toColumnMappings(drafts));
+
+/** The distinct codes in the sample of a column, each item of a list on its own. */
+export const sampleCodes = (samples: readonly string[], multiple: boolean) => [
+  ...new Set(
+    samples
+      .flatMap(cell => (multiple ? cell.split(CSV_LIST_SEPARATOR) : [cell]))
+      .map(code => code.trim())
+      .filter(code => code !== '')
+  )
+];
+
+/**
+ * A value map for the codes: kept where it maps them already, else the option whose code or label
+ * is the code in any case, else none yet (`''`).
+ */
+export const guessValueMap = (
+  codes: readonly string[],
+  options: readonly { code: string; label: string }[],
+  current: Record<string, string> = {}
+) => {
+  const map: Record<string, string> = { ...current };
+  for (const code of codes) {
+    if (map[code] !== undefined) continue;
+    const key = code.toLowerCase();
+    map[code] =
+      options.find(
+        option => option.code.toLowerCase() === key || option.label.toLowerCase() === key
+      )?.code ?? '';
+  }
+  return map;
+};
+
+const SOURCE_CODE = /^[a-z0-9_.-]{1,48}$/;
+
+/** A source code from a name, e.g. `erp` for ERP or `acme-plm` for Acme PLM. */
+export const guessSourceCode = (name: string) =>
+  name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_.-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+
+/** What is wrong with the name and code of a new source, or null. */
+export const sourceProblem = (source: { name: string; code: string }) =>
+  source.name.trim() === ''
+    ? 'Name the source'
+    : SOURCE_CODE.test(source.code)
+      ? null
+      : 'The code of a source uses lower case letters, digits, ., - and _';
 
 /** How far a run has come, 0 to 1; null while the total is unknown. */
 export const progressRatio = ({ total, done }: TransferRun['progress']) =>

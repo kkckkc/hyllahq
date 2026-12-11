@@ -10,33 +10,85 @@ export const EXPORT_JOB_TYPE = 'export.csv-values';
 /** The separator of several values in one cell: options, prices, references. */
 export const CSV_LIST_SEPARATOR = '|';
 
-const systemSchema = z
+export const systemSchema = z
   .string()
   .min(1)
   .max(64)
   .describe('The system whose identifiers name the records, e.g. erp or gtin');
 
-const columnMappingSchema = z.object({
+export const columnMappingSchema = z.object({
   column: z.string().min(1).describe('The header of the column in the file'),
   attribute_id: z.string(),
   locale: scopeSchema.default(unscoped),
-  channel: scopeSchema.default(unscoped)
+  channel: scopeSchema.default(unscoped),
+  value_map: z
+    .record(z.string(), z.string())
+    .optional()
+    .describe(
+      'Select and multi-select only: the option code for each upstream code. A code missing ' +
+        'from the map is reported on its record'
+    ),
+  reference_system: systemSchema
+    .optional()
+    .describe('Entity references only: cells hold identifiers in this system instead of record ids')
 });
 
-/** Values from a CSV file, matched to records by an external identifier. */
-export const importSpecSchema = z.object({
-  file_id: z.string().describe('From files.upload'),
-  match: z.object({
-    column: z.string().min(1).describe('The column holding the identifier of each record'),
-    system: systemSchema
-  }),
-  columns: z.array(columnMappingSchema).min(1).max(500),
-  source: z
-    .string()
-    .regex(/^import(:[a-z0-9_.-]{1,48})?$/)
-    .default('import')
-    .describe('The source the values are written as; values set by hand still win')
+export const matchSchema = z.object({
+  column: z.string().min(1).describe('The column holding the identifier of each record'),
+  system: systemSchema
 });
+
+/** A record an unmatched row creates: a root of the type and family, in the catalogs. */
+export const createRecordsSchema = z.object({
+  entity_type_id: z.string(),
+  family_id: z.string(),
+  catalog_codes: z.array(z.string()).max(50).default([])
+});
+
+export const IMPORT_SOURCE_PREFIX = 'import';
+export const sourceCodeSchema = z
+  .string()
+  .regex(/^[a-z0-9_.-]{1,48}$/)
+  .describe(`Values are written as source ${IMPORT_SOURCE_PREFIX}:<code>`);
+
+/** The value source a saved import source writes. */
+export const importSourceValueSource = (code: string) => `${IMPORT_SOURCE_PREFIX}:${code}`;
+
+/**
+ * Values from a CSV file, matched to records by an external identifier. Either names a saved
+ * source, whose mapping is used, or gives the mapping itself.
+ */
+export const importSpecSchema = z
+  .object({
+    file_id: z.string().describe('From files.upload'),
+    source_id: z
+      .string()
+      .optional()
+      .describe('A saved import source: its mapping is used and its values are its own'),
+    match: matchSchema.optional().describe('Required without source_id'),
+    columns: z.array(columnMappingSchema).min(1).max(500).optional(),
+    source: z
+      .string()
+      .regex(/^import(:[a-z0-9_.-]{1,48})?$/)
+      .optional()
+      .describe(
+        'Without source_id: the source the values are written as, default import. Values set ' +
+          'by hand still win'
+      ),
+    clear_empty: z
+      .boolean()
+      .optional()
+      .describe(
+        "An empty cell removes the source's own value; default true with source_id, else false"
+      ),
+    reapply: z
+      .boolean()
+      .default(false)
+      .describe('Applies every row, also those unchanged since the source last applied them')
+  })
+  .refine(spec => spec.source_id !== undefined || (spec.match && spec.columns), {
+    message: 'Give source_id, or match and columns'
+  });
 
 /** One row per record, one column per attribute and locale. */
 export const exportSpecSchema = z.object({
@@ -68,7 +120,17 @@ const grantSchema = z.object({
  * What the job of a run receives. Runs act with the rights of the user who started them, looked
  * up when they run, narrowed to the token's grant when started with an API token.
  */
-export const importPayloadSchema = importSpecSchema.extend({
+export const importPayloadSchema = z.object({
+  file_id: z.string(),
+  source_id: z.string().nullable().default(null),
+  match: matchSchema,
+  columns: z.array(columnMappingSchema),
+  create: createRecordsSchema.nullable().default(null),
+  source: z.string(),
+  clear_empty: z.boolean().default(false),
+  reapply: z.boolean().default(false),
+  /** Rows are applied again when the mapping they were applied with changes. */
+  mapping_hash: z.string().default(''),
   token_grant: grantSchema.nullable().default(null)
 });
 export const exportPayloadSchema = exportSpecSchema.extend({
@@ -104,7 +166,11 @@ const transferRunSchema = z.object({
     total: z.number().int().nullable(),
     done: z.number().int(),
     changed: z.number().int(),
-    failed: z.number().int().describe('Records with at least one error')
+    failed: z.number().int().describe('Records with at least one error'),
+    unchanged: z
+      .number()
+      .int()
+      .describe('Records skipped as they are unchanged since the source last applied them')
   }),
   error: z.string().nullable().describe('Why the run as a whole stopped'),
   file: transferFileSchema.nullable().describe('The file imported, or the one an export wrote'),
@@ -122,7 +188,12 @@ const recordErrorSchema = z.object({
   record_key: z.string().nullable().describe('The identifier of the record in the input'),
   entity_id: z.string().nullable(),
   field: z.string().nullable().describe('attribute code, locale and channel of the value'),
-  code: z.string(),
+  code: z
+    .string()
+    .describe(
+      'e.g. missing_identifier, unknown_record, invalid_value, unmapped_value, ' +
+        'unknown_reference, create_failed, forbidden'
+    ),
   message: z.string()
 });
 
@@ -147,7 +218,7 @@ export const transfersContract = {
       start: oc
         .meta(access({ capability: 'data.edit' }))
         .route({ method: 'POST', path: '/workspaces/{workspace}/transfers/imports' })
-        .input(workspaceParam.extend(importSpecSchema.shape))
+        .input(z.intersection(workspaceParam, importSpecSchema))
         .output(transferRunSchema)
     },
     exports: {
@@ -242,5 +313,7 @@ export type TransferKind = z.infer<typeof transferKindSchema>;
 export type ImportSpec = z.input<typeof importSpecSchema>;
 export type ExportSpec = z.input<typeof exportSpecSchema>;
 export type ImportPayload = z.infer<typeof importPayloadSchema>;
+export type ColumnMapping = z.input<typeof columnMappingSchema>;
+export type CreateRecords = z.infer<typeof createRecordsSchema>;
 export type ExportPayload = z.infer<typeof exportPayloadSchema>;
 export type UploadedFile = z.infer<typeof uploadedFileSchema>;

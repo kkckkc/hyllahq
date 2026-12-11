@@ -1,4 +1,5 @@
-import { recordChanges, type HistoryInput } from '../history/historyService';
+import { recordChanges } from '../history/historyService';
+import { identifierChange } from './identifierHistory';
 import { externalIdentifiersContract } from '@hyllahq/api-types/externalIdentifiersContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
@@ -31,19 +32,6 @@ const identifiers = base.externalIdentifiers;
 const historyContext = (context: Context, workspaceId: string) => ({
   workspaceId,
   actor: context.event.context.user.id
-});
-
-const identifierChange = (
-  entityId: string,
-  system: string,
-  identifier: string,
-  removed: boolean
-): HistoryInput => ({
-  entityId,
-  kind: 'identifier',
-  targetKey: `${system}|${identifier}`,
-  old: removed ? { system, identifier } : null,
-  new: removed ? null : { system, identifier }
 });
 
 const router = base.router({

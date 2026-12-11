@@ -26,7 +26,8 @@ const KINDS: { value: AuditEntry['target_kind']; label: string; noun: string }[]
   { value: 'entity', label: 'Records', noun: 'record' },
   { value: 'value', label: 'Values', noun: 'value' },
   { value: 'member', label: 'Members', noun: 'member' },
-  { value: 'role', label: 'Roles', noun: 'role' }
+  { value: 'role', label: 'Roles', noun: 'role' },
+  { value: 'import_source', label: 'Import sources', noun: 'import source' }
 ];
 
 const ACTIONS: { value: AuditEntry['action']; label: string }[] = [

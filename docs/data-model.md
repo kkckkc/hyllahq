@@ -365,6 +365,23 @@ Implemented: the primary key is `(workspace_id, system, id)`, so an id is unique
 while an entity can hold several per system. Any entity, parent or variant, can carry identifiers.
 The API lists, adds and removes them per entity, and looks an entity up by `system` and `id`.
 
+### Import sources and delta sync (#13)
+
+An upstream system that sends files is an `import_source (workspace, code, name, match column and
+system, columns, create_spec)`. Its values are candidates with source `import:<code>`, so the
+attribute's precedence decides between it and local edits, and an import replaces only what that
+system set before. A column maps to an attribute, locale and channel, and can translate upstream
+codes to option codes or name references by an identifier system. A row whose identifier matches no
+record is reported, or creates a root record when the source has a `create_spec`. An empty cell
+removes the source's own candidate.
+
+`import_fingerprint (workspace, source, record_key) -> entity, hash` holds what a source last applied
+to each record: a hash of the mapping and the row's mapped cells. An import skips a row whose hash
+is unchanged before parsing anything, so a full upstream drop applies only the delta. Rows with
+errors are not fingerprinted, a changed mapping changes every hash, and deleting the record drops
+its fingerprints. Records missing from a file are left alone; withdrawals need an explicit
+mechanism. JSON pushes through the same sources are planned (#150).
+
 ## Category trees (#6)
 
 A workspace has any number of independent trees: at most one `master` taxonomy, plus `channel`
