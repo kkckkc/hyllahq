@@ -2,24 +2,57 @@ import { describe, expect, it } from 'vitest';
 import {
   type ColumnDraft,
   describeProgress,
+  draftsFromSource,
   guessColumn,
+  guessSourceCode,
   guessSystem,
+  guessValueMap,
   mappingProblem,
+  optionsOf,
+  sameMapping,
+  sampleCodes,
+  sourceProblem,
+  toColumnMappings,
   progressRatio,
   resumePoint,
   statusLabel,
   withAttribute
 } from './transferDraft';
 
-const name = { id: 'a1', code: 'name', label: 'Name', localizable: true, scopable: false };
+const text = { type: 'text', config: {} };
+const name = { id: 'a1', code: 'name', label: 'Name', localizable: true, scopable: false, ...text };
 const weight = {
   id: 'a2',
   code: 'weight',
   label: 'Net weight',
   localizable: false,
-  scopable: false
+  scopable: false,
+  type: 'number',
+  config: {}
 };
-const title = { id: 'a3', code: 'title', label: 'Title', localizable: true, scopable: true };
+const title = {
+  id: 'a3',
+  code: 'title',
+  label: 'Title',
+  localizable: true,
+  scopable: true,
+  ...text
+};
+const colour = {
+  id: 'a4',
+  code: 'colour',
+  label: 'Colour',
+  localizable: false,
+  scopable: false,
+  type: 'select',
+  config: {
+    options: [
+      { code: 'red', label: 'Red' },
+      { code: 'blue', label: 'Blue' },
+      { code: 'old', label: 'Old', retired: true }
+    ]
+  }
+};
 const attributes = [name, weight, title];
 
 describe('guessColumn', () => {
@@ -52,6 +85,18 @@ describe('withAttribute', () => {
     expect(withAttribute(draft, title)).toMatchObject({ locale: 'en', channel: '' });
     expect(withAttribute(draft, null)).toMatchObject({ attribute_id: null });
   });
+
+  it('keeps a value map only for the same attribute', () => {
+    const draft: ColumnDraft = {
+      column: 'x',
+      attribute_id: 'a4',
+      locale: '*',
+      channel: '*',
+      value_map: { RD: 'red' }
+    };
+    expect(withAttribute(draft, colour).value_map).toEqual({ RD: 'red' });
+    expect(withAttribute(draft, weight).value_map).toBeUndefined();
+  });
 });
 
 describe('guessSystem', () => {
@@ -72,12 +117,83 @@ describe('mappingProblem', () => {
     expect(mappingProblem([{ ...mapped, locale: '' }], match)).toMatch(/locale/);
     expect(mappingProblem([mapped], match)).toBeNull();
   });
+
+  it('asks for an option for every code of a value map and a valid reference system', () => {
+    const coded = { ...mapped, attribute_id: 'a4', locale: '*', value_map: { RD: '' } };
+    expect(mappingProblem([coded], match)).toMatch(/value map of Name/);
+    expect(mappingProblem([{ ...coded, value_map: { RD: 'red' } }], match)).toBeNull();
+    expect(mappingProblem([{ ...mapped, reference_system: 'E R P' }], match)).toMatch(/system/);
+  });
+});
+
+describe('saved sources', () => {
+  const source = {
+    match: { column: 'ERP', system: 'erp' },
+    columns: [
+      { column: 'Name', attribute_id: 'a1', locale: 'en', channel: '*' },
+      { column: 'Colour', attribute_id: 'a4', locale: '*', channel: '*', value_map: { RD: 'red' } },
+      { column: 'Gone', attribute_id: 'a2', locale: '*', channel: '*' }
+    ]
+  };
+
+  it('maps the columns of a file as the source does, and finds those it lacks', () => {
+    const { drafts, match, missing } = draftsFromSource(['ERP', 'Name', 'Colour', 'Extra'], source);
+    expect(match).toEqual(source.match);
+    expect(drafts).toEqual([
+      { column: 'ERP', attribute_id: null, locale: '*', channel: '*' },
+      { column: 'Name', attribute_id: 'a1', locale: 'en', channel: '*' },
+      {
+        column: 'Colour',
+        attribute_id: 'a4',
+        locale: '*',
+        channel: '*',
+        value_map: { RD: 'red' }
+      },
+      { column: 'Extra', attribute_id: null, locale: '*', channel: '*' }
+    ]);
+    expect(missing).toEqual(['Gone']);
+  });
+
+  it('tells a changed mapping from the saved one', () => {
+    const { drafts } = draftsFromSource(['ERP', 'Gone', 'Colour', 'Name'], source);
+    expect(sameMapping(source, source.match, drafts)).toBe(true);
+    expect(sameMapping(source, { column: 'ERP', system: 'plm' }, drafts)).toBe(false);
+    const edited = drafts.map(draft =>
+      draft.column === 'Colour' ? { ...draft, value_map: { RD: 'blue' } } : draft
+    );
+    expect(sameMapping(source, source.match, edited)).toBe(false);
+    expect(toColumnMappings(edited)).toHaveLength(3);
+  });
+
+  it('names a new source', () => {
+    expect(guessSourceCode(' Acme PLM ')).toBe('acme-plm');
+    expect(sourceProblem({ name: '', code: 'erp' })).toMatch(/Name/);
+    expect(sourceProblem({ name: 'ERP', code: 'E R P' })).toMatch(/code/);
+    expect(sourceProblem({ name: 'ERP', code: 'erp' })).toBeNull();
+  });
+});
+
+describe('value maps', () => {
+  it('offers the options in use and the codes of a sample', () => {
+    expect(optionsOf(colour).map(option => option.code)).toEqual(['red', 'blue']);
+    expect(optionsOf(weight)).toEqual([]);
+    expect(sampleCodes(['RD|BL', ' RD ', ''], true)).toEqual(['RD', 'BL']);
+    expect(sampleCodes(['RD|BL'], false)).toEqual(['RD|BL']);
+  });
+
+  it('guesses options by code and label, keeping what is mapped', () => {
+    expect(guessValueMap(['RED', 'Blue', 'XX'], optionsOf(colour), { XX: 'blue' })).toEqual({
+      RED: 'red',
+      Blue: 'blue',
+      XX: 'blue'
+    });
+  });
 });
 
 describe('progress', () => {
   const run = {
     kind: 'import' as const,
-    progress: { total: 4000, done: 1640, changed: 0, failed: 0 }
+    progress: { total: 4000, done: 1640, changed: 0, failed: 0, unchanged: 0 }
   };
 
   it('describes how far a run has come', () => {

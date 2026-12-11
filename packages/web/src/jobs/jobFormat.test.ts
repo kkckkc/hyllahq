@@ -35,5 +35,8 @@ describe('runProgress', () => {
     expect(runProgress({ done: 0, total: null })).toBeNull();
     expect(runProgress({ done: 12, total: null })).toBe('12');
     expect(runProgress({ done: 1640, total: 4000 })).toBe('1,640 / 4,000');
+    expect(runProgress({ done: 1640, total: 4000, unchanged: 1200 })).toBe(
+      '1,640 / 4,000 (1,200 unchanged)'
+    );
   });
 });

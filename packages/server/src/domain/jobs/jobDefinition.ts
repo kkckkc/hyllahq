@@ -8,6 +8,8 @@ export type JobChunk = {
   done: number;
   changed?: number;
   failed?: number;
+  /** Records skipped because nothing changed since they were last applied. */
+  unchanged?: number;
   /** Replaces the total when given. */
   total?: number | null;
   /** Where to continue after this chunk; given to the handler again on a retry or resume. */

@@ -46,7 +46,8 @@ const toRun = (run: JobRunDb): JobRun => ({
     total: run.progress_total,
     done: run.progress_done,
     changed: run.progress_changed,
-    failed: run.progress_failed
+    failed: run.progress_failed,
+    unchanged: run.progress_unchanged
   },
   cancel_requested: run.cancel_requested_at !== null
 });

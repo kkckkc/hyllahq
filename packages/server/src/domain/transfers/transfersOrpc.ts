@@ -2,11 +2,15 @@ import { authorize } from '@hyllahq/api-types/permissions';
 import {
   EXPORT_JOB_TYPE,
   IMPORT_JOB_TYPE,
+  type ImportPayload,
+  importSourceValueSource,
+  type importSpecSchema,
   type TransferKind,
   type TransferRun,
   transfersContract
 } from '@hyllahq/api-types/transfersContract';
 import { implement, ORPCError } from '@orpc/server';
+import type { z } from 'zod';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
@@ -18,7 +22,10 @@ import { enqueueJob } from '../jobs/enqueueJob';
 import { formatCsvRecord, isBlankRecord, parseCsv, UTF8_BOM } from './csv';
 import { createExportJob } from './exportJob';
 import { createImportJob } from './importJob';
-import { readFileBytes, storeFile } from './transferSupport';
+import { checkMapping, MappingProblem, mappingHash } from './importMapping';
+import { createProblem, readFileBytes, storeFile } from './transferSupport';
+
+type ImportSpecInput = z.infer<typeof importSpecSchema>;
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -59,7 +66,8 @@ const toRun = (context: Context, run: JobRunDb, file: JobFileDb | null): Transfe
       total: run.progress_total,
       done: run.progress_done,
       changed: run.progress_changed,
-      failed: run.progress_failed
+      failed: run.progress_failed,
+      unchanged: run.progress_unchanged
     },
     error: run.error,
     file: file && { id: file.id, name: file.name, size: file.size },
@@ -119,6 +127,46 @@ const tokenGrant = (context: Context) => {
             })
           }
         })
+  };
+};
+
+/**
+ * The mapping an import uses: that of the saved source it names, whose values are its own, or
+ * the one it gives.
+ */
+const resolveMapping = async (
+  context: Context,
+  workspace: string,
+  spec: ImportSpecInput
+): Promise<
+  Pick<ImportPayload, 'source_id' | 'match' | 'columns' | 'create' | 'source' | 'clear_empty'>
+> => {
+  if (spec.source_id === undefined) {
+    return {
+      source_id: null,
+      match: spec.match as ImportPayload['match'],
+      columns: spec.columns as ImportPayload['columns'],
+      create: null,
+      source: spec.source ?? 'import',
+      clear_empty: spec.clear_empty ?? false
+    };
+  }
+  if (spec.match !== undefined || spec.columns !== undefined || spec.source !== undefined) {
+    throw badRequest('Give either source_id or a mapping, not both');
+  }
+  const source = await context.db.importSources.getSource(workspace, spec.source_id);
+  if (source === null) throw new ORPCError('NOT_FOUND', { message: 'Import source not found' });
+  return {
+    source_id: source.id,
+    match: { column: source.match_column, system: source.match_system },
+    columns: source.columns.map(column => ({
+      ...column,
+      locale: column.locale ?? '*',
+      channel: column.channel ?? '*'
+    })),
+    create: source.create_spec,
+    source: importSourceValueSource(source.code),
+    clear_empty: spec.clear_empty ?? true
   };
 };
 
@@ -186,43 +234,39 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
           }
           if (file.run_id !== null) throw badRequest('The file has already been imported');
 
+          const mapping = await resolveMapping(context, workspace, spec);
           const bytes = await readFileBytes(context.db, file.id);
           const [header = []] = parseCsv(new TextDecoder().decode(bytes.subarray(0, 65536)));
           const columns = header.map(column => column.trim());
-          for (const column of [spec.match.column, ...spec.columns.map(c => c.column)]) {
+          for (const column of [mapping.match.column, ...mapping.columns.map(c => c.column)]) {
             if (!columns.includes(column.trim())) throw badRequest(`No column '${column}'`);
           }
-          for (const mapping of spec.columns) {
-            const attribute = await context.db.attributes.getAttribute(
-              workspace,
-              mapping.attribute_id
-            );
-            if (attribute === null || attribute.archived) {
-              throw badRequest(`Column '${mapping.column}': attribute not found`);
-            }
-            if (attribute.localizable !== (mapping.locale !== '*')) {
-              throw badRequest(
-                `Column '${mapping.column}': ${attribute.code} ${
-                  attribute.localizable ? 'needs a locale' : 'is not localizable'
-                }`
-              );
-            }
-            if (attribute.scopable !== (mapping.channel !== '*')) {
-              throw badRequest(
-                `Column '${mapping.column}': ${attribute.code} ${
-                  attribute.scopable ? 'needs a channel' : 'is not channel specific'
-                }`
-              );
-            }
+          try {
+            await checkMapping(context.db, workspace, mapping);
+          } catch (error) {
+            if (error instanceof MappingProblem) throw badRequest(error.message);
+            throw error;
           }
+          if (mapping.create !== null) {
+            const problem = createProblem(
+              context.event.context.access!,
+              mapping.create.catalog_codes
+            );
+            if (problem !== null) throw new ORPCError('FORBIDDEN', { message: problem });
+          }
+          const payload: ImportPayload = {
+            ...mapping,
+            file_id: file.id,
+            reapply: spec.reapply ?? false,
+            mapping_hash: mappingHash(mapping),
+            token_grant: tokenGrant(context)
+          };
 
           const run = await context.db.core.transaction(async tx => {
-            const queued = await enqueueJob(
-              tx,
-              importJob,
-              { ...spec, token_grant: tokenGrant(context) },
-              { workspaceId: workspace, createdBy: context.event.context.user.id }
-            );
+            const queued = await enqueueJob(tx, importJob, payload, {
+              workspaceId: workspace,
+              createdBy: context.event.context.user.id
+            });
             if (!(await tx.jobFiles.attachToRun(file.id, queued.id))) {
               throw badRequest('The file has already been imported');
             }

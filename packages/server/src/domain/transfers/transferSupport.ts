@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { type Access, authorize, type Capability } from '@hyllahq/api-types/permissions';
+import { type Access, authorize, type Capability, scopeOf } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import { narrowToOwner } from '../apiTokens/apiTokens';
 import type { JobFileDb, JobFileKind } from '../jobFiles/db/jobFilesDatabase';
@@ -114,3 +114,15 @@ export const recordRights = async (
 
 /** The scope of a value as stored: `''` where the API says `*`. */
 export const toStoredScope = (scope: string) => (scope === '*' ? '' : scope);
+
+/**
+ * Why the user may not add new records to the catalogs, or null if they may: a user whose editing
+ * is limited to catalogs adds records to one of those, and only those.
+ */
+export const createProblem = (access: Access, catalogCodes: readonly string[]) => {
+  const reach = scopeOf(access, 'data.edit');
+  if (reach === 'all') return null;
+  if (catalogCodes.length === 0) return 'You can only add records to some catalogs';
+  const outside = catalogCodes.find(code => !reach.includes(code));
+  return outside === undefined ? null : `You do not have access to catalog ${outside}`;
+};

@@ -54,7 +54,8 @@ const jobRunSchema = z.object({
     total: z.number().int().nullable(),
     done: z.number().int(),
     changed: z.number().int(),
-    failed: z.number().int()
+    failed: z.number().int(),
+    unchanged: z.number().int()
   }),
   cancel_requested: z.boolean()
 });

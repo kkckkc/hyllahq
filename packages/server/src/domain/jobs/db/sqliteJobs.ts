@@ -320,12 +320,14 @@ export class SqliteJobsDatabase extends SqliteDatabaseBase implements JobsDataba
     const result = this.run(
       `UPDATE job_run SET progress_done = progress_done + ?,
          progress_changed = progress_changed + ?, progress_failed = progress_failed + ?,
+         progress_unchanged = progress_unchanged + ?,
          progress_total = CASE WHEN ? THEN ? ELSE progress_total END, checkpoint = ?
        WHERE id = ? AND status = 'running' AND lease_token = ? AND lease_expires_at > ?`,
       [
         update.done,
         update.changed,
         update.failed,
+        update.unchanged,
         update.total === undefined ? 0 : 1,
         update.total ?? null,
         toJson(update.checkpoint),

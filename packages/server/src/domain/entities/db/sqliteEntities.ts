@@ -479,6 +479,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       'completeness',
       'value_candidate',
       'external_identifier',
+      'import_fingerprint',
       'entity_category',
       'catalog_entity'
     ]) {

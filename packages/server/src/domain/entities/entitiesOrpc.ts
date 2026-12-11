@@ -18,6 +18,7 @@ import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditSourceOf } from '../../middleware/auth';
 import { recordAudit, snapshot } from '../audit/auditService';
 import { openChangeSet, type ChangeSetHandle } from '../history/historyService';
+import { insertRootEntity } from './createEntity';
 import { recordEntityEvent } from './entityAudit';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
@@ -763,11 +764,12 @@ const router = base.router({
             if (Object.keys(input.axis_values).length > 0) {
               throw new VariantError('Only a variant has axis values');
             }
-            await tx.entities.createEntity(created);
-            for (const code of catalogCodes) {
-              await tx.catalogs.addToCatalog(input.workspace, created.id, code, now);
-            }
-            await recordEntity(tx, changeSet, 'create', undefined, created);
+            await insertRootEntity(
+              tx,
+              { ...auditContext(context, input.workspace), changeSet },
+              created,
+              catalogCodes
+            );
             await writeInitialValues(tx, changeSet, created.id);
             return;
           }

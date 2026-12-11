@@ -29,9 +29,21 @@ export const runDuration = (startedAt: string | null, completedAt: string | null
   return `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 };
 
-/** Records processed, e.g. "1,640 / 4,000", or null before a run reports any. */
-export const runProgress = ({ done, total }: { done: number; total: number | null }) => {
+/**
+ * Records processed, e.g. "1,640 / 4,000", with those skipped as unchanged, or null before a run
+ * reports any.
+ */
+export const runProgress = ({
+  done,
+  total,
+  unchanged = 0
+}: {
+  done: number;
+  total: number | null;
+  unchanged?: number;
+}) => {
   if (total === null && done === 0) return null;
   const format = (n: number) => n.toLocaleString('en');
-  return total === null ? format(done) : `${format(done)} / ${format(total)}`;
+  const progress = total === null ? format(done) : `${format(done)} / ${format(total)}`;
+  return unchanged > 0 ? `${progress} (${format(unchanged)} unchanged)` : progress;
 };

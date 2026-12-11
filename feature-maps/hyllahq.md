@@ -217,7 +217,31 @@
       Users can upload a CSV file, map its columns to attributes with a locale and channel, match rows to existing records
       by an external identifier and import the values as a background job. Each row becomes one version in the record's
       history with the source `import`; empty cells and unchanged values are skipped, values set by hand are kept, and
-      rows that fail are reported per record without stopping the rest.
+      rows that fail are reported per record without stopping the rest. Progress shows the rows changed, unchanged and
+      failed.
+
+    - @id:hh.integration.import-sources
+      Users can save the mapping of an upstream system as an import source, reuse it for later files, and write its values
+      as that system's own source (`import:<code>`), so an import replaces only what the system set before and values set
+      by hand are kept. An empty cell removes the source's own value. Administrators list, edit and delete sources on an
+      Import sources page, and changes to them are recorded in the audit log.
+
+    - @id:hh.integration.delta-sync
+      An import skips each row that is unchanged since its source last applied it, and applies only the values that
+      changed in the others, without leaving empty versions. Changing the mapping, or asking to apply every row, applies
+      all rows again, and rows that failed are tried again on the next import.
+
+    - @id:hh.integration.import-value-maps
+      An import column can translate upstream codes to the options of a select attribute, and read references as
+      identifiers in an external system. A code missing from the map or a reference to an unknown record is reported on its
+      record while the rest of the row applies.
+
+    - @id:hh.integration.import-create-records
+      An import source can create a record, of a chosen type and family and in chosen catalogs, for a row whose identifier
+      no record has, with the identifier attached. A user limited to catalogs can only create records in their own.
+
+    - @id:hh.integration.json-sources @status:planned
+      Upstream systems can push JSON records through a saved import source with an API token.
 
     - @id:hh.integration.csv-export
       Users can export the values of all records, or a catalog's records, to a CSV file with one column per attribute

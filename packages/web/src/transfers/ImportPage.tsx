@@ -1,30 +1,27 @@
-import type { UploadedFile } from '@hyllahq/api-types/transfersContract';
+import { importSourceValueSource, type UploadedFile } from '@hyllahq/api-types/transfersContract';
 import { Button } from '@hyllahq/components/Button';
+import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from '@hyllahq/components/Table';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useId, useState } from 'react';
-import { attributesQuery, errorMessage, WORKSPACE } from '../attributes/attributeQueries';
-import { channelsQuery } from '../channels/channelQueries';
+import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
-import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
+import { importSourcesKey, importSourcesQuery } from './importSourceQueries';
+import { MappingTable, useMappableAttributes } from './MappingTable';
 import {
   type ColumnDraft,
+  draftsFromSource,
   guessColumn,
+  guessSourceCode,
   guessSystem,
-  type MappableAttribute,
   mappingProblem,
-  withAttribute
+  sameMapping,
+  sourceProblem,
+  toColumnMappings
 } from './transferDraft';
 import { transfersKey } from './transferQueries';
 import styles from './TransfersPage.module.css';
@@ -49,77 +46,123 @@ const Steps = ({ current }: { current: number }) => (
   </ol>
 );
 
-/** Upload a CSV file, map its columns to attributes, and start the import as a job. */
+/**
+ * Upload a CSV file, map its columns to attributes, or take the mapping of a saved source, and
+ * start the import as a job.
+ */
 export const ImportPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const inputId = useId();
-  const attributes = useQuery(attributesQuery);
-  const locales = useQuery(localesQuery);
-  const channels = useQuery(channelsQuery);
+  const sourceFieldId = useId();
+  const { mappable, error: attributesError } = useMappableAttributes();
+  const sources = useQuery(importSourcesQuery);
+  const canSaveSource = useCan('schema.edit');
   const [chosen, setChosen] = useState<File | null>(null);
+  const [sourceId, setSourceId] = useState('');
   const [file, setFile] = useState<UploadedFile | null>(null);
   const [drafts, setDrafts] = useState<ColumnDraft[]>([]);
   const [match, setMatch] = useState({ column: '', system: '' });
+  const [missing, setMissing] = useState<string[]>([]);
+  const [saveSource, setSaveSource] = useState(false);
+  const [newSource, setNewSource] = useState({ name: '', code: '' });
+  const [reapply, setReapply] = useState(false);
   const [step, setStep] = useState(0);
 
-  const mappable: MappableAttribute[] = (attributes.data ?? []).filter(
-    attribute => !attribute.archived
-  );
-  const attributeOf = (id: string | null) =>
-    mappable.find(attribute => attribute.id === id) ?? null;
-  const enabledLocales = (locales.data ?? []).filter(locale => locale.enabled);
+  const source = sources.data?.find(candidate => candidate.id === sourceId) ?? null;
+  const edited = source !== null && !sameMapping(source, match, drafts);
 
   const upload = useMutation({
     mutationFn: (selected: File) =>
       api.transfers.files.upload({ workspace: WORKSPACE, file: selected }),
     onSuccess: uploaded => {
       setFile(uploaded);
-      const first = uploaded.columns[0] ?? '';
-      setMatch({ column: first, system: guessSystem(first) });
-      setDrafts(
-        uploaded.columns.map(column =>
-          column === first
-            ? { column, attribute_id: null, locale: '*', channel: '*' }
-            : guessColumn(column, mappable)
-        )
-      );
+      if (source) {
+        const fromSource = draftsFromSource(uploaded.columns, source);
+        setDrafts(fromSource.drafts);
+        setMatch(fromSource.match);
+        setMissing(fromSource.missing);
+      } else {
+        const first = uploaded.columns[0] ?? '';
+        setMatch({ column: first, system: guessSystem(first) });
+        setDrafts(
+          uploaded.columns.map(column =>
+            column === first
+              ? { column, attribute_id: null, locale: '*', channel: '*' }
+              : guessColumn(column, mappable)
+          )
+        );
+        setMissing([]);
+      }
+      setSaveSource(false);
       setStep(1);
     }
   });
 
   const start = useMutation({
-    mutationFn: (uploaded: UploadedFile) =>
-      api.transfers.imports.start({
+    mutationFn: async (uploaded: UploadedFile) => {
+      const columns = toColumnMappings(drafts);
+      let savedId = source && !edited ? source.id : null;
+      if (saveSource && source) {
+        await api.importSources.update({
+          workspace: WORKSPACE,
+          id: source.id,
+          name: source.name,
+          match,
+          columns,
+          create: source.create
+        });
+        savedId = source.id;
+      } else if (saveSource) {
+        savedId = (
+          await api.importSources.create({
+            workspace: WORKSPACE,
+            code: newSource.code,
+            name: newSource.name.trim(),
+            match,
+            columns,
+            create: null
+          })
+        ).id;
+      }
+      if (savedId !== null) {
+        return api.transfers.imports.start({
+          workspace: WORKSPACE,
+          file_id: uploaded.id,
+          source_id: savedId,
+          reapply
+        });
+      }
+      // A one-off mapping, written as the chosen source if any
+      return api.transfers.imports.start({
         workspace: WORKSPACE,
         file_id: uploaded.id,
         match,
-        columns: drafts.flatMap(draft =>
-          draft.attribute_id === null
-            ? []
-            : [
-                {
-                  column: draft.column,
-                  attribute_id: draft.attribute_id,
-                  locale: draft.locale,
-                  channel: draft.channel
-                }
-              ]
-        )
-      }),
+        columns,
+        reapply,
+        ...(source ? { source: importSourceValueSource(source.code), clear_empty: true } : {})
+      });
+    },
     onSuccess: run => {
       queryClient.invalidateQueries({ queryKey: transfersKey });
+      queryClient.invalidateQueries({ queryKey: importSourcesKey });
       navigate({ to: '/jobs', search: { run: run.id } });
     }
   });
 
   const change = (index: number, next: ColumnDraft) =>
     setDrafts(drafts.map((draft, at) => (at === index ? next : draft)));
-  const problem = file ? mappingProblem(drafts, match) : null;
+  const problem = file
+    ? missing.length > 0
+      ? `The file has no column ${missing.join(', ')}, which the source maps`
+      : (mappingProblem(drafts, match) ?? (saveSource && !source ? sourceProblem(newSource) : null))
+    : null;
   const mappedCount = drafts.filter(draft => draft.attribute_id !== null).length;
-  const sampleOf = (index: number) =>
-    file?.sample_rows.map(row => row[index] ?? '').find(cell => cell.trim() !== '') ?? '';
-  const failure = upload.error ?? start.error ?? attributes.error;
+  const samplesOf = (index: number) =>
+    (file?.sample_rows ?? []).map(row => row[index] ?? '').filter(cell => cell.trim() !== '');
+  const failure = upload.error ?? start.error ?? attributesError ?? sources.error;
+  const creates = source !== null && source.create !== null && (!edited || saveSource);
+  const clears = source !== null;
 
   const submitUpload = (event: FormEvent) => {
     event.preventDefault();
@@ -131,12 +174,34 @@ export const ImportPage = () => {
       <PageHeader
         eyebrow="Data in & out"
         title="Import CSV"
-        subtitle="Sets attribute values on existing records, matched by an identifier. Empty cells leave values as they are, and values set by hand are kept."
+        subtitle="Sets attribute values on records matched by an identifier. Rows unchanged since the last import are skipped, and values set by hand are kept."
       />
       <Steps current={step} />
 
       {step === 0 && (
         <form className={styles.card} onSubmit={submitUpload}>
+          {(sources.data?.length ?? 0) > 0 && (
+            <div className={styles.fileField}>
+              <label htmlFor={sourceFieldId}>Source</label>
+              <select
+                id={sourceFieldId}
+                className={styles.select}
+                value={sourceId}
+                onChange={event => setSourceId(event.target.value)}
+              >
+                <option value="">One-off mapping</option>
+                {sources.data?.map(candidate => (
+                  <option key={candidate.id} value={candidate.id}>
+                    {candidate.name} ({candidate.code})
+                  </option>
+                ))}
+              </select>
+              <p className={styles.muted}>
+                A saved source maps the columns for you and imports only what changed since its last
+                import. <Link to="/import-sources">Manage sources</Link>
+              </p>
+            </div>
+          )}
           <div className={styles.fileField}>
             <label htmlFor={inputId}>
               CSV file, UTF-8, separated by commas, semicolons or tabs
@@ -161,7 +226,7 @@ export const ImportPage = () => {
         <>
           <p className={styles.muted}>
             {file.name} · {file.row_count.toLocaleString('en')} rows · {file.columns.length} columns
-            ·{' '}
+            {source && ` · source ${source.name}`} ·{' '}
             <button type="button" className={styles.textButton} onClick={() => setStep(0)}>
               Replace file
             </button>
@@ -197,94 +262,59 @@ export const ImportPage = () => {
               </Field>
             </div>
             <p className={styles.muted}>
-              Rows whose identifier no record has are reported as errors; no records are created.
+              {creates
+                ? 'Rows whose identifier no record has create a new record.'
+                : 'Rows whose identifier no record has are reported as errors; no records are created.'}
             </p>
           </div>
-          <div className={styles.scroll}>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Column</TableHead>
-                  <TableHead>Sample</TableHead>
-                  <TableHead>Attribute</TableHead>
-                  <TableHead>Locale</TableHead>
-                  <TableHead>Channel</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {drafts.map((draft, index) => {
-                  const attribute = attributeOf(draft.attribute_id);
-                  const isKey = draft.column === match.column;
-                  return (
-                    <TableRow key={draft.column}>
-                      <TableCell className={styles.mono}>{draft.column}</TableCell>
-                      <TableCell className={styles.sample}>{sampleOf(index)}</TableCell>
-                      <TableCell>
-                        {isKey ? (
-                          <span className={styles.muted}>Identifier</span>
-                        ) : (
-                          <select
-                            aria-label={`Attribute for ${draft.column}`}
-                            className={styles.select}
-                            data-unmapped={draft.attribute_id === null || undefined}
-                            value={draft.attribute_id ?? ''}
-                            onChange={event =>
-                              change(index, withAttribute(draft, attributeOf(event.target.value)))
-                            }
-                          >
-                            <option value="">Ignore column</option>
-                            {mappable.map(candidate => (
-                              <option key={candidate.id} value={candidate.id}>
-                                {candidate.label} ({candidate.code})
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {!isKey && attribute?.localizable && (
-                          <select
-                            aria-label={`Locale for ${draft.column}`}
-                            className={styles.select}
-                            value={draft.locale}
-                            onChange={event =>
-                              change(index, { ...draft, locale: event.target.value })
-                            }
-                          >
-                            <option value="">Choose…</option>
-                            {enabledLocales.map(locale => (
-                              <option key={locale.code} value={locale.code}>
-                                {locale.label}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {!isKey && attribute?.scopable && (
-                          <select
-                            aria-label={`Channel for ${draft.column}`}
-                            className={styles.select}
-                            value={draft.channel}
-                            onChange={event =>
-                              change(index, { ...draft, channel: event.target.value })
-                            }
-                          >
-                            <option value="">Choose…</option>
-                            {(channels.data ?? []).map(channel => (
-                              <option key={channel.code} value={channel.code}>
-                                {channel.label}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
+          <MappingTable
+            drafts={drafts}
+            matchColumn={match.column}
+            samplesOf={samplesOf}
+            onChange={change}
+          />
+          {canSaveSource && (!source || edited) && (
+            <div className={styles.card}>
+              <Checkbox checked={saveSource} onCheckedChange={checked => setSaveSource(checked)}>
+                {source
+                  ? `Save these changes to the source ${source.name}`
+                  : 'Save this mapping as a source for later imports'}
+              </Checkbox>
+              {saveSource && !source && (
+                <div className={styles.inline}>
+                  <Field>
+                    <FieldLabel>Name</FieldLabel>
+                    <Input
+                      value={newSource.name}
+                      placeholder="ERP"
+                      onChange={event =>
+                        setNewSource({
+                          name: event.target.value,
+                          code:
+                            newSource.code === guessSourceCode(newSource.name)
+                              ? guessSourceCode(event.target.value)
+                              : newSource.code
+                        })
+                      }
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel>Code</FieldLabel>
+                    <Input
+                      value={newSource.code}
+                      placeholder="erp"
+                      onChange={event => setNewSource({ ...newSource, code: event.target.value })}
+                    />
+                  </Field>
+                </div>
+              )}
+              {source && !saveSource && (
+                <p className={styles.muted}>
+                  The changes are used for this import only, without creating records.
+                </p>
+              )}
+            </div>
+          )}
         </>
       )}
 
@@ -296,6 +326,14 @@ export const ImportPage = () => {
             {mappedCount === 1 ? '' : 's'} mapped, records matched on {match.column} as{' '}
             <span className={styles.mono}>{match.system}</span> identifiers.
           </p>
+          {clears && (
+            <p className={styles.muted}>
+              An empty cell removes the value the source set before; values set by hand stay.
+            </p>
+          )}
+          <Checkbox checked={reapply} onCheckedChange={checked => setReapply(checked)}>
+            Apply every row, also those unchanged since the last import
+          </Checkbox>
           <p className={styles.muted}>
             It runs as a job that you can follow, stop and resume in Jobs. Each row becomes one
             version in the history of its record.
