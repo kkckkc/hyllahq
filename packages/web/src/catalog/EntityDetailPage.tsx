@@ -768,6 +768,7 @@ export const EntityDetailPage = ({
                     return (
                       <AttributeValueField
                         key={attribute.id}
+                        entityId={entityId}
                         attribute={attribute}
                         locale={locale}
                         channel={channelCode}

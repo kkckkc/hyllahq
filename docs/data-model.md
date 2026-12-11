@@ -59,7 +59,8 @@ An attribute has a `code`, a `type`, type-specific `config` and a group.
   declares and that exists, and the flags cannot change once the attribute has values (changing
   them later is a guarded migration, #20).
 - An ownership policy, `sources`, lists the sources that may write the attribute, highest
-  precedence first (#10). See [Ownership](#ownership-10).
+  precedence first (#10), or inherits the policy of its group (#12). See
+  [Ownership](#ownership-10).
 
 | Type               | Config                                                                                                                                     | Value                                                                          |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
@@ -290,7 +291,31 @@ standalone workspace is the same as one where the UI owns everything.
   attribute.
 - A resolved value carries `conflicts`: other sources at the winning address with a different
   value. A hand edit over an import value therefore stays visible as a conflict in the record
-  editor. Accepting or rejecting a conflict is #14, and precedence per attribute group is #12.
+  editor. Accepting or rejecting a conflict is #14.
+
+### Precedence per group (#12)
+
+`attribute_group.sources` (`033_source_precedence.*.sql`) is a policy that the group's attributes
+inherit when they have none of their own. An attribute's own policy is stored as the JSON literal
+`null` when it inherits. The column stays `NOT NULL`, so SQLite needs no table rebuild. The
+migration converts attributes that held the default to `null`, because before #12 the default meant
+that no policy had been chosen.
+
+- The policy that applies is the attribute's own, otherwise that of its group that sets one,
+  otherwise `DEFAULT_SOURCES` (`effectivePolicy`, `server/src/domain/attributes/attributePolicy.ts`).
+- An attribute that inherits may be in only one group that sets a policy. Saving an attribute, its
+  groups or a group's policy that would break this rule is refused, so which policy applies never
+  depends on group order.
+- The API returns the policy that applies as `sources`, the attribute's own policy as
+  `own_sources` and where it is set as `sources_from`. Writes, imports and resolution use the
+  policy that applies.
+- Changing a group's policy, or deleting the group, rebuilds the projection of the members whose
+  policy changed.
+- Each resolved value carries `precedence`: the policy, where it is set, and every candidate
+  resolution looked at, in order. That is each entity of the chain up to the one holding the value,
+  and on it each address up to the one that won. Each candidate has its rank, the policy entry it
+  matched and an outcome: `won`, `lower_precedence`, `same_rank_by_name`, `not_allowed` or
+  `not_active`. Resolution never deletes candidates, so the ones that lost stay listed and stored.
 
 ### Resolution
 

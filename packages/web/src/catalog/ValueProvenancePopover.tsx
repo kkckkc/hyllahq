@@ -4,6 +4,8 @@ import { Link } from '@tanstack/react-router';
 import styles from './EntityDetailPage.module.css';
 import { displayValue } from './levelAttributes';
 import { describeProvenance } from './valueProvenance';
+import { precedenceNotes } from './valueOwnership';
+import { useId } from 'react';
 
 const ProvenanceDetails = ({ provenance }: { provenance: ValueProvenance }) => {
   const details = describeProvenance(provenance);
@@ -36,13 +38,70 @@ const ProvenanceDetails = ({ provenance }: { provenance: ValueProvenance }) => {
 };
 
 /**
+ * Why the value shown won: the precedence that applied, where it is set, and what happened to
+ * each value resolution looked at. Values that lost are kept, so they are all listed.
+ */
+const WhyThisValue = ({
+  precedence,
+  entityId
+}: {
+  precedence: ResolvedValue['precedence'];
+  entityId: string;
+}) => {
+  const captionId = useId();
+  const notes = precedenceNotes(precedence, entityId);
+  return (
+    <section className={styles.provenanceOther}>
+      <p className={styles.provenanceValue}>Why this value</p>
+      <p className={styles.precedencePolicy}>
+        {notes.origin}: {notes.policy.map((source, index) => `${index + 1}. ${source}`).join(' · ')}
+      </p>
+      <section
+        className={styles.precedenceTable}
+        aria-labelledby={captionId}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: lets the keyboard scroll a wide table
+        tabIndex={0}
+      >
+        <table>
+          <caption id={captionId}>Values from each source, in the order they were weighed</caption>
+          <thead>
+            <tr>
+              <th scope="col">Source</th>
+              <th scope="col">Value</th>
+              <th scope="col">Rank</th>
+              <th scope="col">Outcome</th>
+            </tr>
+          </thead>
+          <tbody>
+            {notes.rows.map(row => (
+              <tr key={row.key} aria-current={row.won ? 'true' : undefined}>
+                <th scope="row">
+                  {row.source}
+                  {row.where && <span className={styles.precedenceWhere}> · {row.where}</span>}
+                </th>
+                <td>{row.value}</td>
+                <td>{row.rank ?? '–'}</td>
+                <td>{row.outcome}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </section>
+  );
+};
+
+/**
  * Where the value shown came from: who wrote it, how and when, and the same for every other source
- * that holds a different value. Opened from a chip that gives the age of the value.
+ * that holds a different value, then why it won. Opened from a chip that gives the age of the value.
  */
 export const ValueProvenancePopover = ({
-  resolved
+  resolved,
+  entityId
 }: {
-  resolved: Pick<ResolvedValue, 'provenance' | 'conflicts'>;
+  resolved: Pick<ResolvedValue, 'provenance' | 'conflicts' | 'precedence'>;
+  /** The record shown */
+  entityId: string;
 }) => (
   <Popover>
     <PopoverTrigger className={styles.chipButton} aria-label="Where this value came from">
@@ -57,6 +116,7 @@ export const ValueProvenancePopover = ({
           <ProvenanceDetails provenance={conflict.provenance} />
         </section>
       ))}
+      <WhyThisValue precedence={resolved.precedence} entityId={entityId} />
     </PopoverContent>
   </Popover>
 );

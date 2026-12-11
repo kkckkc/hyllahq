@@ -23,6 +23,7 @@ const mapAttribute = (row: Record<string, unknown>): AttributeDb => ({
 
 const mapGroup = (row: Record<string, unknown>): AttributeGroupDb => ({
   ...(row as AttributeGroupDb),
+  sources: row['sources'] === null ? null : JSON.parse(row['sources'] as string),
   created_at: new Date(row['created_at'] as string),
   updated_at: new Date(row['updated_at'] as string)
 });
@@ -172,8 +173,8 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
   async createGroup(group: AttributeGroupDb) {
     this.run(
       `INSERT INTO attribute_group (id, workspace_id, code, label, sort_order, scope_kind, scope_id,
-         created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         sources, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         group.id,
         group.workspace_id,
@@ -182,6 +183,7 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
         group.sort_order,
         group.scope_kind,
         group.scope_id,
+        group.sources === null ? null : JSON.stringify(group.sources),
         group.created_at.toISOString(),
         group.updated_at.toISOString()
       ]
@@ -189,14 +191,18 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
   }
 
   async updateGroup(
-    update: Pick<AttributeGroupDb, 'id' | 'workspace_id' | 'label' | 'sort_order' | 'updated_at'>
+    update: Pick<
+      AttributeGroupDb,
+      'id' | 'workspace_id' | 'label' | 'sort_order' | 'sources' | 'updated_at'
+    >
   ) {
     const result = this.run(
-      `UPDATE attribute_group SET label = ?, sort_order = ?, updated_at = ?
+      `UPDATE attribute_group SET label = ?, sort_order = ?, sources = ?, updated_at = ?
        WHERE workspace_id = ? AND id = ?`,
       [
         update.label,
         update.sort_order,
+        update.sources === null ? null : JSON.stringify(update.sources),
         update.updated_at.toISOString(),
         update.workspace_id,
         update.id

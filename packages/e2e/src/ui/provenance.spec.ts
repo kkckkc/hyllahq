@@ -21,6 +21,6 @@ test('shows where a value came from', async ({ page }) => {
 
   const details = page.getByRole('dialog', { name: 'Where this value came from' });
   await expect(details).toBeVisible();
-  await expect(details.getByText('Hand edit')).toBeVisible();
+  await expect(details.getByRole('definition').filter({ hasText: 'Hand edit' })).toBeVisible();
   await expect(details.getByText('Just now')).toBeVisible();
 });

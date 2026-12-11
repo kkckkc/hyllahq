@@ -12,6 +12,8 @@ import {
 } from '@hyllahq/components/Dialog';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
+import { Switch } from '@hyllahq/components/Switch';
+import { DEFAULT_SOURCES } from '@hyllahq/api-types/attributeOwnership';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { api } from '../lib/apiClient';
@@ -19,8 +21,12 @@ import { CodeField, useCodeDraft } from '../lib/CodeField';
 import styles from './AttributeDialog.module.css';
 import { errorMessage, WORKSPACE } from './attributeQueries';
 import { canPromote, scopeLabel } from './scopeLabel';
+import { AttributeSources } from './AttributeSources';
 
-/** Creates an attribute group, or renames an existing one. */
+/**
+ * Creates an attribute group, or changes an existing one: its name and the source precedence its
+ * attributes inherit when they have none of their own.
+ */
 export const AttributeGroupDialog = ({
   group,
   onCreated,
@@ -33,6 +39,7 @@ export const AttributeGroupDialog = ({
 }) => {
   const queryClient = useQueryClient();
   const [label, setLabel] = useState(group?.label ?? '');
+  const [sources, setSources] = useState<string[] | null>(group?.sources ?? null);
   const [error, setError] = useState<unknown>(null);
   const { code, setCode, locked } = useCodeDraft(label, group?.code);
 
@@ -45,10 +52,10 @@ export const AttributeGroupDialog = ({
   const save = useMutation({
     mutationFn: async () => {
       if (group) {
-        await api.attributeGroups.update({ workspace: WORKSPACE, id: group.id, label });
+        await api.attributeGroups.update({ workspace: WORKSPACE, id: group.id, label, sources });
         return null;
       }
-      return api.attributeGroups.create({ workspace: WORKSPACE, code, label });
+      return api.attributeGroups.create({ workspace: WORKSPACE, code, label, sources });
     },
     onSuccess: async created => {
       await refresh();
@@ -95,6 +102,22 @@ export const AttributeGroupDialog = ({
               <Input required value={label} onChange={event => setLabel(event.target.value)} />
             </Field>
             <CodeField code={code} locked={locked} onChange={setCode} />
+            <Switch
+              size="sm"
+              checked={sources !== null}
+              onCheckedChange={on => setSources(on ? [...DEFAULT_SOURCES] : null)}
+            >
+              Source precedence for its attributes
+            </Switch>
+            {sources !== null && (
+              <>
+                <p className={styles.hint}>
+                  Attributes in the group without a precedence of their own follow this one. An
+                  attribute can inherit from only one group.
+                </p>
+                <AttributeSources sources={sources} onChange={setSources} />
+              </>
+            )}
             {group && (
               <p>
                 Scope: {scopeLabel(group.scope)}

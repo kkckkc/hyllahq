@@ -15,6 +15,8 @@ const base = {
   key_attribute: false,
   overridable: false,
   sources: ['ui', 'rule:*', '*'],
+  own_sources: null,
+  sources_from: { kind: 'default' as const },
   sort_order: 0,
   archived: false,
   created_at: '',

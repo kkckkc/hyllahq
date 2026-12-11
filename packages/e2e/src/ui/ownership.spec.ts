@@ -7,11 +7,11 @@ test('shows an attribute owned by an import as read-only', async ({ page }) => {
   const attributes = (await (await page.request.get(attributesPath)).json()) as {
     id: string;
     code: string;
-    sources: string[];
+    own_sources: string[] | null;
   }[];
   const brand = attributes.find(attribute => attribute.code === 'brand');
   expect(brand).toBeDefined();
-  const patch = (sources: string[]) =>
+  const patch = (sources: string[] | null) =>
     page.request.patch(`${attributesPath}/${brand!.id}`, { data: { sources } });
 
   expect((await patch(['import:*', 'ui'])).ok()).toBe(true);
@@ -27,6 +27,6 @@ test('shows an attribute owned by an import as read-only', async ({ page }) => {
     await expect(page.getByText('Owned by import:*, so it is read-only here.')).toBeVisible();
     await expect(page.getByLabel('Name', { exact: true })).toBeEnabled();
   } finally {
-    await patch(brand!.sources);
+    await patch(brand!.own_sources);
   }
 });

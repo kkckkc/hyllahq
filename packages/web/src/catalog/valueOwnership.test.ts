@@ -1,7 +1,7 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { ResolvedValue, ValueProvenance } from '@hyllahq/api-types/valuesContract';
 import { describe, expect, it } from 'vitest';
-import { ownershipLock, sourceNotes } from './valueOwnership';
+import { ownershipLock, precedenceNotes, sourceNotes } from './valueOwnership';
 
 const provenance = (source: string): ValueProvenance => ({
   source,
@@ -53,5 +53,59 @@ describe('sourceNotes', () => {
     );
     expect(notes).toMatchObject({ from: 'import:erp', conflict: 'conflict' });
     expect(notes.conflicts).toEqual(['Set by hand: by hand']);
+  });
+});
+
+describe('precedenceNotes', () => {
+  it('says where the precedence is set and what happened to each candidate', () => {
+    const notes = precedenceNotes(
+      {
+        policy: ['import:*', 'ui'],
+        policy_from: { kind: 'group', group_id: 'g', code: 'logistics' },
+        candidates: [
+          {
+            entity_id: 'self',
+            locale: 'sv-SE',
+            channel: '*',
+            source: 'supplier',
+            value: 'S',
+            rank: null,
+            pattern: null,
+            outcome: 'not_allowed',
+            provenance: provenance('supplier')
+          },
+          {
+            entity_id: 'parent',
+            locale: '*',
+            channel: '*',
+            source: 'import:erp',
+            value: 'E-1',
+            rank: 0,
+            pattern: 'import:*',
+            outcome: 'won',
+            provenance: provenance('import:erp')
+          },
+          {
+            entity_id: 'parent',
+            locale: '*',
+            channel: '*',
+            source: 'ui',
+            value: 'by hand',
+            rank: 1,
+            pattern: 'ui',
+            outcome: 'lower_precedence',
+            provenance: provenance('ui')
+          }
+        ]
+      },
+      'self'
+    );
+    expect(notes.origin).toBe('Inherited from the group logistics');
+    expect(notes.policy).toEqual(['import:*', 'Hand edit']);
+    expect(notes.rows).toMatchObject([
+      { source: 'supplier', where: 'sv-SE', rank: null, outcome: 'Not allowed to write it' },
+      { source: 'import:erp', value: 'E-1', where: 'on a parent', rank: 1, won: true },
+      { source: 'Hand edit', rank: 2, outcome: 'Lower precedence', won: false }
+    ]);
   });
 });

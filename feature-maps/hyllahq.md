@@ -119,7 +119,17 @@
       import reports it on the record). Values from every source are kept side by side, and the value shown comes
       from the source with the highest precedence. When another source holds a different value, for example an import
       value overridden by hand, the record shows the conflict. Attributes let every source write by default, with
-      hand edits first, and policy changes are versioned in the audit log.
+      hand edits first, and policy changes are versioned in the audit log. An attribute without a policy of its own
+      follows the one of its attribute group (see hh.model.source-precedence).
+
+    - @id:hh.model.source-precedence
+      Administrators can give an attribute group a source precedence that its attributes inherit when they have none
+      of their own. An attribute that inherits can be in only one group that sets one, so which precedence applies is
+      never ambiguous. The attribute editor shows whether the precedence is its own, its group's or the default.
+      Which value wins is deterministic, ranked by precedence and then by source name. The record editor explains it
+      under "Why this value": the precedence that applied, where it is set, and every value resolution looked at,
+      with its rank and why it won or lost. Values that lose are kept. The API returns the same explanation with each
+      value.
 
     - @id:hh.model.value-provenance
       Every stored value records where it came from: its source, who wrote it (a user, or the API token they used),

@@ -13,6 +13,8 @@ export type AttributeGroupDb = {
   scope_kind: ScopeKind;
   scope_id: string | null;
   sort_order: number;
+  /** The policy members without their own inherit, highest precedence first; null for none. */
+  sources: string[] | null;
   created_at: Date;
   updated_at: Date;
 };
@@ -33,8 +35,11 @@ export type AttributeDb = {
   key_attribute: boolean;
   /** A variant below the owning level may set its own value. */
   overridable: boolean;
-  /** The sources that may write the attribute, highest precedence first; the first owns it. */
-  sources: string[];
+  /**
+   * The sources that may write the attribute, highest precedence first; the first owns it. Null
+   * to inherit the policy of its group, or the default. Stored as the JSON literal `null`.
+   */
+  sources: string[] | null;
   sort_order: number;
   archived: boolean;
   created_at: Date;
@@ -92,7 +97,10 @@ export type AttributesDatabase = {
   /** Throws a DatabaseError with code `unique` when the code is taken. */
   createGroup(group: AttributeGroupDb): Promise<void>;
   updateGroup(
-    update: Pick<AttributeGroupDb, 'id' | 'workspace_id' | 'label' | 'sort_order' | 'updated_at'>
+    update: Pick<
+      AttributeGroupDb,
+      'id' | 'workspace_id' | 'label' | 'sort_order' | 'sources' | 'updated_at'
+    >
   ): Promise<boolean>;
   /**
    * Attributes leave the group. A group used by an entity type or family cannot be deleted and

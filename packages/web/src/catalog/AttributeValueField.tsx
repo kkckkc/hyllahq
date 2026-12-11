@@ -21,6 +21,7 @@ const scopeLabel = (attribute: Attribute) =>
  * rejected value is shown on this attribute only.
  */
 export const AttributeValueField = ({
+  entityId,
   attribute,
   locale,
   channel,
@@ -36,6 +37,8 @@ export const AttributeValueField = ({
   onRemoveOverride,
   onMarkCurrent
 }: {
+  /** The record the field belongs to, so values held by a parent say so */
+  entityId?: string;
   attribute: Attribute;
   locale: string;
   channel: string;
@@ -84,7 +87,12 @@ export const AttributeValueField = ({
         {fallback && <span className={styles.chip}>fallback</span>}
         {outdated && <span className={styles.chip}>outdated</span>}
         {edit && <span className={styles.chip}>unsaved</span>}
-        {resolved && <ValueProvenancePopover resolved={resolved} />}
+        {resolved && (
+          <ValueProvenancePopover
+            resolved={resolved}
+            entityId={entityId ?? resolved.from.entity_id}
+          />
+        )}
       </div>
       <ValueInput
         attribute={attribute}

@@ -5,6 +5,7 @@ import {
   configFrom,
   createPayload,
   draftFrom,
+  draftPolicy,
   emptyDraft,
   moveSource
 } from './attributeDraft';
@@ -22,6 +23,8 @@ const base = {
   key_attribute: false,
   overridable: false,
   sources: ['ui', 'rule:*', '*'],
+  own_sources: null,
+  sources_from: { kind: 'default' as const },
   sort_order: 0,
   archived: false,
   created_at: '',
@@ -176,16 +179,45 @@ describe('attribute draft', () => {
   });
 
   it('carries the ownership policy through the draft and the payload', () => {
-    expect(createPayload(emptyDraft())).toMatchObject({ sources: ['ui', 'rule:*', '*'] });
+    // A new attribute inherits
+    expect(createPayload(emptyDraft())).toMatchObject({ sources: null });
+    expect(draftFrom({ ...base, type: 'text', config: {} }).sources).toBeNull();
     const attribute: Attribute = {
       ...base,
       type: 'text',
       config: {},
-      sources: ['import:erp', 'ui']
+      sources: ['import:erp', 'ui'],
+      own_sources: ['import:erp', 'ui'],
+      sources_from: { kind: 'attribute' }
     };
     const draft = draftFrom(attribute);
     expect(draft.sources).toEqual(['import:erp', 'ui']);
     expect(createPayload(draft)).toMatchObject({ sources: ['import:erp', 'ui'] });
+  });
+
+  it('finds the precedence that applies, and the groups that would overlap', () => {
+    const groups = [
+      { id: 'g1', code: 'logistics', label: 'Logistics', sources: ['import:erp', 'ui'] },
+      { id: 'g2', code: 'marketing', label: 'Marketing', sources: ['ui'] },
+      { id: 'g3', code: 'plain', label: 'Plain', sources: null }
+    ];
+    expect(draftPolicy({ sources: null, groupIds: ['g3', 'g1'] }, groups)).toMatchObject({
+      sources: ['import:erp', 'ui'],
+      origin: 'From the group Logistics',
+      overlap: []
+    });
+    expect(draftPolicy({ sources: ['ui'], groupIds: ['g1', 'g2'] }, groups)).toMatchObject({
+      origin: 'Its own',
+      overlap: []
+    });
+    expect(draftPolicy({ sources: null, groupIds: ['g1', 'g2'] }, groups).overlap).toEqual([
+      'Logistics',
+      'Marketing'
+    ]);
+    expect(draftPolicy({ sources: null, groupIds: ['g3'] }, groups)).toMatchObject({
+      sources: ['ui', 'rule:*', '*'],
+      origin: 'The default'
+    });
   });
 
   it('moves a source up and down, staying within the list', () => {

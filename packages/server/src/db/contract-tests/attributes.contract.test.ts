@@ -15,6 +15,7 @@ const newGroup = (overrides: Partial<AttributeGroupDb> = {}): AttributeGroupDb =
   scope_kind: 'global',
   scope_id: null,
   sort_order: 0,
+  sources: null,
   created_at: now,
   updated_at: now,
   ...overrides
@@ -168,6 +169,37 @@ for (const { driver, create, skip } of databases) {
           updated_at: later
         })
       ).toBe(false);
+    });
+
+    it('stores a policy that inherits as null, apart from SQL NULL', async () => {
+      const attribute = newAttribute({ sources: null });
+      await db.attributes.createAttribute(attribute);
+      expect((await db.attributes.getAttribute('default', attribute.id))?.sources).toBeNull();
+      expect(
+        await db.attributes.updateAttribute({ ...attribute, sources: ['ui'], updated_at: now })
+      ).toBe(true);
+      expect((await db.attributes.getAttribute('default', attribute.id))?.sources).toEqual(['ui']);
+      await db.attributes.updateAttribute({ ...attribute, sources: null, updated_at: now });
+      expect((await db.attributes.getAttribute('default', attribute.id))?.sources).toBeNull();
+    });
+
+    it('stores the precedence a group gives its members', async () => {
+      const plain = newGroup({ code: 'plain' });
+      const erp = newGroup({ code: 'erp', sources: ['import:erp', 'ui'] });
+      await db.attributes.createGroup(plain);
+      await db.attributes.createGroup(erp);
+      expect(await db.attributes.getGroup('default', plain.id)).toEqual(plain);
+      expect(await db.attributes.getGroup('default', erp.id)).toEqual(erp);
+
+      const later = new Date(now.getTime() + 1000);
+      await db.attributes.updateGroup({ ...plain, sources: ['ui'], updated_at: later });
+      await db.attributes.updateGroup({ ...erp, sources: null, updated_at: later });
+      expect(
+        (await db.attributes.listGroups('default')).map(group => [group.code, group.sources])
+      ).toEqual([
+        ['erp', null],
+        ['plain', ['ui']]
+      ]);
     });
 
     it('numbers new items after the last one', async () => {

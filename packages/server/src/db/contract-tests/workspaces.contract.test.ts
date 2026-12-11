@@ -203,6 +203,7 @@ for (const { driver, create, skip } of databases) {
           scope_kind: 'global',
           scope_id: null,
           sort_order: 0,
+          sources: null,
           created_at: at,
           updated_at: at
         });

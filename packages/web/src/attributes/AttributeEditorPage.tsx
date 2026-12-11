@@ -19,6 +19,7 @@ import {
   createPayload,
   type Draft,
   draftFrom,
+  draftPolicy,
   emptyDraft,
   typeLabels,
   withPrimaryGroup
@@ -170,11 +171,12 @@ const Editor = ({
   });
 
   const [sample, unit] = sampleOf(draft);
+  const policy = draftPolicy(draft, groups);
   const badges = [
     ...(draft.localizable ? ['per language'] : []),
     ...(draft.scopable ? ['per channel'] : []),
     ...(draft.keyAttribute ? ['key'] : []),
-    ...(isUiEditable(draft.sources) ? [] : [`owned by ${ownerOf(draft.sources)}`])
+    ...(isUiEditable(policy.sources) ? [] : [`owned by ${ownerOf(policy.sources)}`])
   ];
   const groupLabel = groups.find(group => group.id === draft.groupIds[0])?.label;
   const label = draft.label.trim() === '' ? 'Untitled attribute' : draft.label;
@@ -357,10 +359,31 @@ const Editor = ({
                 · who may write it, highest precedence first; the first owns it
               </span>
             </span>
-            <AttributeSources sources={draft.sources} onChange={sources => change({ sources })} />
-            {!isUiEditable(draft.sources) && (
+            <Switch
+              size="sm"
+              checked={draft.sources !== null}
+              onCheckedChange={own => change({ sources: own ? [...policy.sources] : null })}
+            >
+              Its own precedence{' '}
+              <span className={styles.hint}>· otherwise its group's, or the default</span>
+            </Switch>
+            {draft.sources === null ? (
+              <>
+                <span className={styles.hint}>{policy.origin}:</span>
+                <AttributeSources sources={[...policy.sources]} />
+              </>
+            ) : (
+              <AttributeSources sources={draft.sources} onChange={sources => change({ sources })} />
+            )}
+            {policy.overlap.length > 0 && (
+              <p className={styles.error} role="alert">
+                The groups {policy.overlap.join(', ')} each set a precedence. Give the attribute its
+                own, or keep it in only one of them.
+              </p>
+            )}
+            {!isUiEditable(policy.sources) && (
               <span className={styles.hint}>
-                Owned by {ownerOf(draft.sources)}, so it is read-only in the record editor.
+                Owned by {ownerOf(policy.sources)}, so it is read-only in the record editor.
               </span>
             )}
           </div>
