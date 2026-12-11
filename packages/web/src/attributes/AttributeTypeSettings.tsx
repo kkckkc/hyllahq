@@ -27,6 +27,7 @@ import {
   emptyColumnDraft,
   type OptionDraft
 } from './attributeDraft';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const OptionsEditor = ({
   options,
@@ -221,7 +222,8 @@ const EntityReferenceSettings = ({
   editing: boolean;
   change: (change: Partial<Draft>) => void;
 }) => {
-  const { data: entityTypes = [] } = useQuery(entityTypesQuery);
+  const workspace = useWorkspaceId();
+  const { data: entityTypes = [] } = useQuery(entityTypesQuery(workspace));
   return (
     <>
       <fieldset>

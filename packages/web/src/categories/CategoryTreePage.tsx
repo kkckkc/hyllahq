@@ -2,7 +2,7 @@ import { Button } from '@hyllahq/components/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { channelsQuery } from '../entities/entityTypeQueries';
@@ -13,33 +13,35 @@ import { CategoryDialog, CategoryTreeDialog } from './CategoryDialog';
 import { categoriesQuery, categoryTreesQuery } from './categoryQueries';
 import { pickTree } from './categoryTreeDraft';
 import styles from './CategoryTreesPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 type Dialogs = 'edit' | 'add' | 'delete' | null;
 
 /** A category tree as a whole. Without a tree code, the master taxonomy. */
 export const CategoryTreePage = ({ treeCode }: { treeCode?: string }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const trees = useQuery(categoryTreesQuery);
-  const channels = useQuery(channelsQuery);
-  const catalogs = useQuery(catalogsQuery);
+  const trees = useQuery(categoryTreesQuery(workspace));
+  const channels = useQuery(channelsQuery(workspace));
+  const catalogs = useQuery(catalogsQuery(workspace));
   const [dialog, setDialog] = useState<Dialogs>(null);
   const canEdit = useCan('schema.edit');
 
   const treeList = trees.data ?? [];
   const current = pickTree(treeList, treeCode);
   const categories = useQuery({
-    ...categoriesQuery(current?.code ?? ''),
+    ...categoriesQuery(workspace, current?.code ?? ''),
     enabled: current !== null
   });
 
   const remove = useMutation({
-    mutationFn: (code: string) => api.categoryTrees.delete({ workspace: WORKSPACE, tree: code }),
+    mutationFn: (code: string) => api.categoryTrees.delete({ workspace, tree: code }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['categoryTrees'] });
       await queryClient.invalidateQueries({ queryKey: ['categories'] });
       setDialog(null);
-      await navigate({ to: '/category-trees' });
+      await navigate({ to: '/$workspace/category-trees', params: { workspace } });
     }
   });
 

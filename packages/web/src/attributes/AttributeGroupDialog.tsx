@@ -19,9 +19,10 @@ import { type FormEvent, useState } from 'react';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
 import styles from './AttributeDialog.module.css';
-import { errorMessage, WORKSPACE } from './attributeQueries';
+import { errorMessage } from './attributeQueries';
 import { canPromote, scopeLabel } from './scopeLabel';
 import { AttributeSources } from './AttributeSources';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /**
  * Creates an attribute group, or changes an existing one: its name and the source precedence its
@@ -37,6 +38,7 @@ export const AttributeGroupDialog = ({
   onCreated?: (group: AttributeGroup) => void;
   onClose: () => void;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const [label, setLabel] = useState(group?.label ?? '');
   const [sources, setSources] = useState<string[] | null>(group?.sources ?? null);
@@ -52,10 +54,10 @@ export const AttributeGroupDialog = ({
   const save = useMutation({
     mutationFn: async () => {
       if (group) {
-        await api.attributeGroups.update({ workspace: WORKSPACE, id: group.id, label, sources });
+        await api.attributeGroups.update({ workspace, id: group.id, label, sources });
         return null;
       }
-      return api.attributeGroups.create({ workspace: WORKSPACE, code, label, sources });
+      return api.attributeGroups.create({ workspace, code, label, sources });
     },
     onSuccess: async created => {
       await refresh();
@@ -69,7 +71,7 @@ export const AttributeGroupDialog = ({
     mutationFn: () => {
       if (!group) throw new Error('No group to promote');
       return api.attributeGroups.promote({
-        workspace: WORKSPACE,
+        workspace,
         id: group.id,
         to: { kind: 'global' }
       });

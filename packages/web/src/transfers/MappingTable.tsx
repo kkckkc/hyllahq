@@ -24,10 +24,12 @@ import {
   withAttribute
 } from './transferDraft';
 import styles from './TransfersPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** The attributes a column can be mapped to: those in use. */
 export const useMappableAttributes = () => {
-  const attributes = useQuery(attributesQuery);
+  const workspace = useWorkspaceId();
+  const attributes = useQuery(attributesQuery(workspace));
   const mappable: MappableAttribute[] = (attributes.data ?? []).filter(
     attribute => !attribute.archived
   );
@@ -148,9 +150,10 @@ export const MappingTable = ({
   samplesOf: (index: number) => readonly string[];
   onChange: (index: number, next: ColumnDraft) => void;
 }) => {
+  const workspace = useWorkspaceId();
   const { mappable } = useMappableAttributes();
-  const locales = useQuery(localesQuery);
-  const channels = useQuery(channelsQuery);
+  const locales = useQuery(localesQuery(workspace));
+  const channels = useQuery(channelsQuery(workspace));
   const enabledLocales = (locales.data ?? []).filter(locale => locale.enabled);
   const attributeOf = (id: string | null) =>
     mappable.find(attribute => attribute.id === id) ?? null;

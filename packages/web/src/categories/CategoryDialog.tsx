@@ -15,11 +15,12 @@ import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
 import { flattenTree, subtreeIds } from './categoryTreeDraft';
 import styles from './CategoryTreesPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const useSave = (mutationFn: () => Promise<unknown>, onClose: () => void) => {
   const queryClient = useQueryClient();
@@ -79,6 +80,7 @@ export const CategoryTreeDialog = ({
   onClose: () => void;
   onCreated?: (code: string) => void;
 }) => {
+  const workspace = useWorkspaceId();
   const [label, setLabel] = useState(tree?.label ?? '');
   const [master, setMaster] = useState(false);
   const [catalogCode, setCatalogCode] = useState(tree?.catalog_code ?? '');
@@ -87,7 +89,7 @@ export const CategoryTreeDialog = ({
   const { save, error } = useSave(async () => {
     if (tree) {
       await api.categoryTrees.update({
-        workspace: WORKSPACE,
+        workspace,
         tree: tree.code,
         label,
         catalog_code: tree.kind === 'master' || catalogCode === '' ? null : catalogCode
@@ -95,7 +97,7 @@ export const CategoryTreeDialog = ({
       return;
     }
     await api.categoryTrees.create({
-      workspace: WORKSPACE,
+      workspace,
       code,
       label,
       kind: master ? 'master' : 'channel',
@@ -186,6 +188,7 @@ export const CategoryDialog = ({
   categories: Category[];
   onClose: () => void;
 }) => {
+  const workspace = useWorkspaceId();
   const [label, setLabel] = useState(category?.label ?? '');
   const [parent, setParent] = useState(category?.parent_id ?? parentId ?? '');
   const { code, setCode, locked } = useCodeDraft(label, category?.code);
@@ -197,7 +200,7 @@ export const CategoryDialog = ({
     const newParent = parent === '' ? null : parent;
     if (!category) {
       await api.categories.create({
-        workspace: WORKSPACE,
+        workspace,
         tree: treeCode,
         code,
         label,
@@ -207,10 +210,10 @@ export const CategoryDialog = ({
       return;
     }
     if (label !== category.label) {
-      await api.categories.update({ workspace: WORKSPACE, id: category.id, label });
+      await api.categories.update({ workspace, id: category.id, label });
     }
     if (newParent !== category.parent_id) {
-      await api.categories.move({ workspace: WORKSPACE, id: category.id, parent_id: newParent });
+      await api.categories.move({ workspace, id: category.id, parent_id: newParent });
     }
   }, onClose);
 

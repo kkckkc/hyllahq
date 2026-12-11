@@ -10,7 +10,7 @@ import {
 import type { RelationType } from '@hyllahq/api-types/relationsContract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { api } from '../lib/apiClient';
@@ -19,18 +19,20 @@ import { relationTypesQuery } from './relationQueries';
 import { RelationTypeDialog } from './RelationTypeDialog';
 import styles from './RelationTypesPage.module.css';
 import { describeEntityTypes, describeFields } from './relationTypeDraft';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 type Dialogs = { type: RelationType | null } | null;
 
 export const RelationTypesPage = () => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
-  const types = useQuery(relationTypesQuery);
-  const entityTypes = useQuery(entityTypesQuery);
+  const types = useQuery(relationTypesQuery(workspace));
+  const entityTypes = useQuery(entityTypesQuery(workspace));
   const [dialog, setDialog] = useState<Dialogs>(null);
   const canEdit = useCan('schema.edit');
 
   const remove = useMutation({
-    mutationFn: (code: string) => api.relationTypes.delete({ workspace: WORKSPACE, type: code }),
+    mutationFn: (code: string) => api.relationTypes.delete({ workspace, type: code }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['relationTypes'] })
   });
 

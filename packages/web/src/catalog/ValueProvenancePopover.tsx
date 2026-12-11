@@ -12,8 +12,10 @@ import { displayValue } from './levelAttributes';
 import { describeProvenance } from './valueProvenance';
 import { precedenceNotes } from './valueOwnership';
 import { useId } from 'react';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const ProvenanceDetails = ({ provenance }: { provenance: ValueProvenance }) => {
+  const workspace = useWorkspaceId();
   const details = describeProvenance(provenance);
   return (
     <dl className={styles.provenance}>
@@ -27,7 +29,7 @@ const ProvenanceDetails = ({ provenance }: { provenance: ValueProvenance }) => {
         <>
           <dt>Job</dt>
           <dd>
-            <Link to="/jobs" search={{ run: details.job }}>
+            <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: details.job }}>
               View import
             </Link>
           </dd>

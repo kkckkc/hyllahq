@@ -21,25 +21,27 @@ import {
 } from '@hyllahq/components/Table';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import styles from './MembersPage.module.css';
 import { RoleDialog } from './RoleDialog';
 import { rolesQuery } from './roleQueries';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 type Dialogs = { role: Role | null } | null;
 
 /** The standard roles and the custom roles of the workspace, which workspace admins manage. */
 export const RolesSection = () => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const canManage = useCan('members.manage');
-  const roles = useQuery({ ...rolesQuery, enabled: canManage });
+  const roles = useQuery({ ...rolesQuery(workspace), enabled: canManage });
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [deleting, setDeleting] = useState<Role | null>(null);
 
   const remove = useMutation({
-    mutationFn: (id: string) => api.roles.delete({ workspace: WORKSPACE, role: id }),
+    mutationFn: (id: string) => api.roles.delete({ workspace, role: id }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['roles'] })
   });
 

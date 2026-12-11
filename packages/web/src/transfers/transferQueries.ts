@@ -1,6 +1,5 @@
 import type { TransferKind, TransferRun } from '@hyllahq/api-types/transfersContract';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
-import { WORKSPACE } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 
 export const TRANSFER_PAGE_SIZE = 25;
@@ -14,17 +13,17 @@ export type TransfersSearch = {
 };
 
 /** Every query of the page lives under this key, so one invalidation refreshes it. */
-export const transfersKey = ['transfers', WORKSPACE] as const;
+export const transfersKey = (workspace: string) => ['transfers', workspace] as const;
 
 const isActive = (run: TransferRun) => run.status === 'queued' || run.status === 'running';
 
 /** Polls while a run is queued or running. */
-export const transferRunsQuery = (search: TransfersSearch) =>
+export const transferRunsQuery = (workspace: string, search: TransfersSearch) =>
   queryOptions({
-    queryKey: [...transfersKey, 'runs', search.status, search.kind],
+    queryKey: [...transfersKey(workspace), 'runs', search.status, search.kind],
     queryFn: () =>
       api.transfers.runs.list({
-        workspace: WORKSPACE,
+        workspace,
         status: search.status,
         kind: search.kind,
         limit: TRANSFER_PAGE_SIZE,
@@ -34,20 +33,20 @@ export const transferRunsQuery = (search: TransfersSearch) =>
     refetchInterval: query => (query.state.data?.items.some(isActive) ? POLL_MS : POLL_MS * 5)
   });
 
-export const transferRunQuery = (id: string) =>
+export const transferRunQuery = (workspace: string, id: string) =>
   queryOptions({
-    queryKey: [...transfersKey, 'run', id],
-    queryFn: () => api.transfers.runs.get({ workspace: WORKSPACE, id }),
+    queryKey: [...transfersKey(workspace), 'run', id],
+    queryFn: () => api.transfers.runs.get({ workspace, id }),
     refetchInterval: query => {
       const run = query.state.data;
       return run && isActive(run) ? POLL_MS : false;
     }
   });
 
-export const transferErrorsQuery = (id: string, failed: number) =>
+export const transferErrorsQuery = (workspace: string, id: string, failed: number) =>
   queryOptions({
     // The failed count changes as errors are added
-    queryKey: [...transfersKey, 'errors', id, failed],
-    queryFn: () => api.transfers.runs.errors({ workspace: WORKSPACE, id, limit: 100 }),
+    queryKey: [...transfersKey(workspace), 'errors', id, failed],
+    queryFn: () => api.transfers.runs.errors({ workspace, id, limit: 100 }),
     placeholderData: keepPreviousData
   });

@@ -1,14 +1,18 @@
 import { type Access, authorize, CAPABILITIES } from '@hyllahq/api-types/permissions';
 import { workspacesContract } from '@hyllahq/api-types/workspacesContract';
-import { implement } from '@orpc/server';
+import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { toAccess } from './access';
+import type { WorkspaceDb } from './db/workspaceDatabase';
+import { auditMember } from './membersOrpc';
 import { orderRoleIds } from './roles';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
+type User = AuthenticatedEvent['context']['user'];
 
 const base = implement(workspacesContract).$context<Context>().use(enforceAccess);
 
@@ -16,53 +20,69 @@ const base = implement(workspacesContract).$context<Context>().use(enforceAccess
 const wholeWorkspace = (access: Access) =>
   CAPABILITIES.filter(capability => authorize(access, capability));
 
+/** The workspace as the user sees it, or null when they cannot use it. */
+const toWorkspace = async (db: DatabaseAdapter, user: User, workspace: WorkspaceDb) => {
+  const held = await db.workspaces.listUserGrants(user.id, workspace.id);
+  if (held.length === 0 && !user.is_admin) return null;
+  const access = toAccess(user, held);
+  return {
+    id: workspace.id,
+    name: workspace.name,
+    created_at: workspace.created_at.toISOString(),
+    roles: orderRoleIds(
+      held.map(grant => grant.role_id),
+      await db.workspaces.listRoles(workspace.id)
+    ),
+    capabilities: wholeWorkspace(access),
+    // What the web needs to run the same check as the server. Administrators hold
+    // everything, so they get one grant that says so.
+    grants: user.is_admin
+      ? [{ capabilities: [...CAPABILITIES], catalogs: [], locales: [], attribute_groups: [] }]
+      : access.grants.map((grant, index) => ({
+          capabilities: [...grant.capabilities],
+          catalogs: [...(held[index]?.catalogs ?? [])],
+          locales: [...(held[index]?.locales ?? [])],
+          attribute_groups: [...(held[index]?.attribute_groups ?? [])]
+        }))
+  };
+};
+
 const router = base.router({
   workspaces: {
     list: base.workspaces.list.handler(async ({ context }) => {
       const { db } = context;
       const { user } = context.event.context;
-      const grants = await db.workspaces.listUserGrants(user.id);
-      const roles = await Promise.all(
-        (await db.workspaces.listWorkspaces()).map(async workspace => ({
-          id: workspace.id,
-          roles: await db.workspaces.listRoles(workspace.id)
-        }))
+      const workspaces = await Promise.all(
+        (await db.workspaces.listWorkspaces()).map(workspace => toWorkspace(db, user, workspace))
       );
+      return workspaces.flatMap(workspace => (workspace === null ? [] : [workspace]));
+    }),
 
-      return (await db.workspaces.listWorkspaces()).flatMap(workspace => {
-        const held = grants.filter(grant => grant.workspace_id === workspace.id);
-        if (held.length === 0 && !user.is_admin) return [];
-        const access = toAccess(user, held);
-        return [
-          {
-            id: workspace.id,
-            name: workspace.name,
-            created_at: workspace.created_at.toISOString(),
-            roles: orderRoleIds(
-              held.map(grant => grant.role_id),
-              roles.find(entry => entry.id === workspace.id)?.roles ?? []
-            ),
-            capabilities: wholeWorkspace(access),
-            // What the web needs to run the same check as the server. Administrators hold
-            // everything, so they get one grant that says so.
-            grants: user.is_admin
-              ? [
-                  {
-                    capabilities: [...CAPABILITIES],
-                    catalogs: [],
-                    locales: [],
-                    attribute_groups: []
-                  }
-                ]
-              : access.grants.map((grant, index) => ({
-                  capabilities: [...grant.capabilities],
-                  catalogs: [...(held[index]?.catalogs ?? [])],
-                  locales: [...(held[index]?.locales ?? [])],
-                  attribute_groups: [...(held[index]?.attribute_groups ?? [])]
-                }))
-          }
-        ];
-      });
+    create: base.workspaces.create.handler(async ({ input, context }) => {
+      const { db } = context;
+      const { user } = context.event.context;
+      const workspace = { id: input.id, name: input.name, created_at: new Date() };
+      try {
+        await db.core.transaction(async tx => {
+          await tx.workspaces.createWorkspace(workspace);
+          // The creator manages the new workspace, and stays in it should they lose admin rights
+          await tx.workspaces.setMemberRoles(
+            workspace.id,
+            user.id,
+            ['workspace_admin'],
+            workspace.created_at
+          );
+          await auditMember(tx, user.id, workspace.id, user, []);
+        });
+      } catch (error) {
+        if (error instanceof DatabaseError && error.code === 'unique') {
+          throw new ORPCError('CONFLICT', { message: 'A workspace with this id already exists' });
+        }
+        throw error;
+      }
+      const created = await toWorkspace(db, user, workspace);
+      if (created === null) throw new Error('The creator cannot see the new workspace');
+      return created;
     })
   }
 });

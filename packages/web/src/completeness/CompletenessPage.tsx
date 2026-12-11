@@ -17,15 +17,17 @@ import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import { completenessOverviewQuery } from './completenessQueries';
 import styles from './CompletenessPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** How complete the records are for each channel and locale, linking to the records that fall short. */
 export const CompletenessPage = () => {
-  const entityTypes = useQuery(entityTypesQuery);
-  const channels = useQuery(channelsQuery);
-  const locales = useQuery(localesQuery);
+  const workspace = useWorkspaceId();
+  const entityTypes = useQuery(entityTypesQuery(workspace));
+  const channels = useQuery(channelsQuery(workspace));
+  const locales = useQuery(localesQuery(workspace));
   const [chosen, setChosen] = useState<string | undefined>(undefined);
   const entityTypeId = chosen ?? entityTypes.data?.[0]?.id;
-  const overview = useQuery(completenessOverviewQuery(entityTypeId));
+  const overview = useQuery(completenessOverviewQuery(workspace, entityTypeId));
 
   const cellOf = (channel: string, locale: string) =>
     overview.data?.cells.find(cell => cell.channel === channel && cell.locale === locale);
@@ -95,8 +97,8 @@ export const CompletenessPage = () => {
                     <TableCell key={locale}>
                       {cell ? (
                         <Link
-                          to="/catalog/$entityTypeId"
-                          params={{ entityTypeId }}
+                          to="/$workspace/catalog/$entityTypeId"
+                          params={{ workspace, entityTypeId }}
                           search={{
                             completenessChannel: channel.code,
                             completenessLocale: locale,

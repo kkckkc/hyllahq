@@ -15,9 +15,10 @@ import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** Creates a catalog, or renames an existing one. */
 export const CatalogDialog = ({
@@ -28,6 +29,7 @@ export const CatalogDialog = ({
   catalog: Catalog | null;
   onClose: () => void;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const [label, setLabel] = useState(catalog?.label ?? '');
   const [error, setError] = useState<unknown>(null);
@@ -36,10 +38,10 @@ export const CatalogDialog = ({
   const save = useMutation({
     mutationFn: async () => {
       if (catalog) {
-        await api.catalogs.update({ workspace: WORKSPACE, catalog: catalog.code, label });
+        await api.catalogs.update({ workspace, catalog: catalog.code, label });
         return;
       }
-      await api.catalogs.create({ workspace: WORKSPACE, code, label });
+      await api.catalogs.create({ workspace, code, label });
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['catalogs'] });

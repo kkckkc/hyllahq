@@ -18,6 +18,7 @@ import styles from './AttributesPage.module.css';
 import { typeLabels } from './attributeDraft';
 import { scopeLabel } from './scopeLabel';
 import { attributeGroupsQuery, attributesQuery, errorMessage } from './attributeQueries';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const AttributeTable = ({
   attributes,
@@ -82,8 +83,9 @@ const AttributeTable = ({
 
 /** The attributes of one group, or all of them when no group is given. */
 export const AttributesPage = ({ groupId }: { groupId?: string }) => {
-  const attributes = useQuery(attributesQuery);
-  const groups = useQuery(attributeGroupsQuery);
+  const workspace = useWorkspaceId();
+  const attributes = useQuery(attributesQuery(workspace));
+  const groups = useQuery(attributeGroupsQuery(workspace));
   const navigate = useNavigate();
   const [filter, setFilter] = useState('');
   const canEdit = useCan('schema.edit');
@@ -138,7 +140,11 @@ export const AttributesPage = ({ groupId }: { groupId?: string }) => {
         {canEdit && (
           <Button
             onClick={() =>
-              navigate({ to: '/attributes/new', search: groupId ? { group: groupId } : {} })
+              navigate({
+                to: '/$workspace/attributes/new',
+                params: { workspace },
+                search: groupId ? { group: groupId } : {}
+              })
             }
           >
             New attribute
@@ -162,8 +168,8 @@ export const AttributesPage = ({ groupId }: { groupId?: string }) => {
           canEdit={canEdit}
           onOpen={attribute =>
             navigate({
-              to: '/attributes/$attributeId/edit',
-              params: { attributeId: attribute.id },
+              to: '/$workspace/attributes/$attributeId/edit',
+              params: { workspace, attributeId: attribute.id },
               search: groupId ? { group: groupId } : {}
             })
           }

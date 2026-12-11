@@ -15,7 +15,7 @@ test('rejects a wrong password', async ({ page }) => {
 
 test('signs in and out', async ({ page }) => {
   await signIn(page, adminPassword);
-  await expect(page).not.toHaveURL(/\/login/);
+  await expect(page).toHaveURL(/\/default$/);
   await page.getByText('Admin', { exact: true }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);

@@ -1,24 +1,23 @@
 import { queryOptions } from '@tanstack/react-query';
-import { WORKSPACE } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 
 /** Keyed under the values so saving one refreshes the score. */
-export const completenessQuery = (entityId: string) =>
+export const completenessQuery = (workspace: string, entityId: string) =>
   queryOptions({
-    queryKey: ['values', WORKSPACE, entityId, 'completeness'],
-    queryFn: () => api.completeness.get({ workspace: WORKSPACE, id: entityId })
+    queryKey: ['values', workspace, entityId, 'completeness'],
+    queryFn: () => api.completeness.get({ workspace, id: entityId })
   });
 
-export const completenessOverviewQuery = (entityTypeId: string | undefined) =>
+export const completenessOverviewQuery = (workspace: string, entityTypeId: string | undefined) =>
   queryOptions({
-    queryKey: ['completeness', 'overview', WORKSPACE, entityTypeId ?? null],
-    queryFn: () =>
-      api.completeness.overview({ workspace: WORKSPACE, entity_type_id: entityTypeId }),
+    queryKey: ['completeness', 'overview', workspace, entityTypeId ?? null],
+    queryFn: () => api.completeness.overview({ workspace, entity_type_id: entityTypeId }),
     enabled: entityTypeId !== undefined
   });
 
 /** Every family of every entity type, so the types with nothing scored can be left out. */
-export const completenessByFamilyQuery = queryOptions({
-  queryKey: ['completeness', 'byFamily', WORKSPACE],
-  queryFn: () => api.completeness.byFamily({ workspace: WORKSPACE })
-});
+export const completenessByFamilyQuery = (workspace: string) =>
+  queryOptions({
+    queryKey: ['completeness', 'byFamily', workspace],
+    queryFn: () => api.completeness.byFamily({ workspace })
+  });

@@ -22,7 +22,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
-  WORKSPACE,
   attributeGroupsQuery,
   attributesQuery,
   errorMessage
@@ -64,6 +63,7 @@ import {
   sameDraft,
   valueCell
 } from './valueDraft';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const ALL_CHANNELS = 'all';
 
@@ -112,23 +112,24 @@ export const EntityDetailPage = ({
   entityId: string;
   tab: 'content' | 'variants' | 'classification' | 'history';
 }) => {
-  const entity = useQuery(entityQuery(entityId));
-  const tree = useQuery(entityTreeQuery(entityId));
-  const validation = useQuery(validationQuery(entityId));
-  const completeness = useQuery(completenessQuery(entityId));
-  const entityTypes = useQuery(entityTypesQuery);
-  const families = useQuery(familiesQuery(entityTypeId));
-  const locales = useQuery(localesQuery);
-  const channels = useQuery(channelsQuery);
-  const attributes = useQuery(attributesQuery);
-  const groups = useQuery(attributeGroupsQuery);
+  const workspace = useWorkspaceId();
+  const entity = useQuery(entityQuery(workspace, entityId));
+  const tree = useQuery(entityTreeQuery(workspace, entityId));
+  const validation = useQuery(validationQuery(workspace, entityId));
+  const completeness = useQuery(completenessQuery(workspace, entityId));
+  const entityTypes = useQuery(entityTypesQuery(workspace));
+  const families = useQuery(familiesQuery(workspace, entityTypeId));
+  const locales = useQuery(localesQuery(workspace));
+  const channels = useQuery(channelsQuery(workspace));
+  const attributes = useQuery(attributesQuery(workspace));
+  const groups = useQuery(attributeGroupsQuery(workspace));
   const family = useQuery({
-    ...effectiveFamilyQuery(entity.data?.family_id ?? ''),
+    ...effectiveFamilyQuery(workspace, entity.data?.family_id ?? ''),
     enabled: entity.data !== undefined
   });
 
   const definitions = useQuery({
-    ...variantDefinitionsQuery(entity.data?.family_id ?? ''),
+    ...variantDefinitionsQuery(workspace, entity.data?.family_id ?? ''),
     enabled: entity.data !== undefined && entity.data.variant_definition_id !== null
   });
 
@@ -138,7 +139,7 @@ export const EntityDetailPage = ({
   const channelList = channels.data ?? [];
   const selectedChannel = channelList.find(candidate => candidate.code === channel);
   // Editing and reading can be limited to the catalogs the record's root is in and to locales
-  const catalogs = useQuery(entityCatalogsQuery(entityId));
+  const catalogs = useQuery(entityCatalogsQuery(workspace, entityId));
   const catalogCodes = useMemo(
     () => (catalogs.data ?? []).map(catalog => catalog.code),
     [catalogs.data]
@@ -182,7 +183,7 @@ export const EntityDetailPage = ({
   // Values that are not scoped by channel are stored under '*', which is what 'all' stands for
   const channelCode = channel === ALL_CHANNELS ? '*' : channel;
   const values = useQuery({
-    ...entityValuesQuery(entityId, locale ?? '', channelCode),
+    ...entityValuesQuery(workspace, entityId, locale ?? '', channelCode),
     enabled: locale !== null
   });
 
@@ -193,9 +194,9 @@ export const EntityDetailPage = ({
 
   const markCurrent = useMutation({
     mutationFn: (address: { attribute_id: string; locale: string; channel: string }) =>
-      api.values.markCurrent({ workspace: WORKSPACE, id: entityId, ...address }),
+      api.values.markCurrent({ workspace, id: entityId, ...address }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['values', WORKSPACE, entityId] });
+      await queryClient.invalidateQueries({ queryKey: ['values', workspace, entityId] });
       await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
     },
     onError: failure => setErrors({ page: errorMessage(failure) })
@@ -208,7 +209,7 @@ export const EntityDetailPage = ({
       for (const [key, edit] of Object.entries(pending)) {
         const change = changeFromDraft(edit.attribute, edit.draft);
         const address = {
-          workspace: WORKSPACE,
+          workspace,
           id: entityId,
           attribute_id: edit.attribute.id,
           locale: edit.locale,
@@ -229,7 +230,7 @@ export const EntityDetailPage = ({
         Object.fromEntries(Object.entries(current).filter(([key]) => key in failed))
       );
       setErrors(failed);
-      await queryClient.invalidateQueries({ queryKey: ['values', WORKSPACE, entityId] });
+      await queryClient.invalidateQueries({ queryKey: ['values', workspace, entityId] });
       await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
     },
     onError: failure => setErrors({ page: errorMessage(failure) })
@@ -255,20 +256,19 @@ export const EntityDetailPage = ({
 
   const refreshEntity = async () => {
     await queryClient.invalidateQueries({ queryKey: ['entities'] });
-    await queryClient.invalidateQueries({ queryKey: ['values', WORKSPACE, entityId] });
+    await queryClient.invalidateQueries({ queryKey: ['values', workspace, entityId] });
     await queryClient.invalidateQueries({ queryKey: ['requirements', 'effective'] });
   };
 
   const changeStatus = useMutation({
-    mutationFn: (status: EntityStatus) =>
-      api.entities.update({ workspace: WORKSPACE, id: entityId, status }),
+    mutationFn: (status: EntityStatus) => api.entities.update({ workspace, id: entityId, status }),
     onSuccess: refreshEntity,
     onError: failure => setErrors({ page: errorMessage(failure) })
   });
 
   const changeFamily = useMutation({
     mutationFn: (familyId: string) =>
-      api.entities.update({ workspace: WORKSPACE, id: entityId, family_id: familyId }),
+      api.entities.update({ workspace, id: entityId, family_id: familyId }),
     onSuccess: async () => {
       // The attributes depend on the family, so unsaved edits are dropped
       setPending({});
@@ -279,11 +279,14 @@ export const EntityDetailPage = ({
   });
 
   const remove = useMutation({
-    mutationFn: () => api.entities.delete({ workspace: WORKSPACE, id: entityId }),
+    mutationFn: () => api.entities.delete({ workspace, id: entityId }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
       setDialog(null);
-      await navigate({ to: '/catalog/$entityTypeId', params: { entityTypeId } });
+      await navigate({
+        to: '/$workspace/catalog/$entityTypeId',
+        params: { workspace, entityTypeId }
+      });
     }
   });
 
@@ -341,7 +344,10 @@ export const EntityDetailPage = ({
   if (!entity.data || !family.data || !locale) return null;
 
   const entityLink = (id: string, text: string) => (
-    <Link to="/catalog/$entityTypeId/$entityId" params={{ entityTypeId, entityId: id }}>
+    <Link
+      to="/$workspace/catalog/$entityTypeId/$entityId"
+      params={{ workspace, entityTypeId, entityId: id }}
+    >
       {text}
     </Link>
   );
@@ -404,8 +410,8 @@ export const EntityDetailPage = ({
     <div className={styles.screen}>
       <header className={styles.topbar}>
         <Link
-          to="/catalog/$entityTypeId"
-          params={{ entityTypeId }}
+          to="/$workspace/catalog/$entityTypeId"
+          params={{ workspace, entityTypeId }}
           className={styles.back}
           aria-label="Back to the list"
         >
@@ -423,7 +429,7 @@ export const EntityDetailPage = ({
           </svg>
         </Link>
         <nav aria-label="Breadcrumb" className={styles.breadcrumb}>
-          <Link to="/catalog/$entityTypeId" params={{ entityTypeId }}>
+          <Link to="/$workspace/catalog/$entityTypeId" params={{ workspace, entityTypeId }}>
             {entityType?.label ?? 'Records'}
           </Link>
           <span>/</span>
@@ -439,8 +445,8 @@ export const EntityDetailPage = ({
             .map(parent => (
               <Fragment key={parent.id}>
                 <Link
-                  to="/catalog/$entityTypeId/$entityId"
-                  params={{ entityTypeId, entityId: parent.id }}
+                  to="/$workspace/catalog/$entityTypeId/$entityId"
+                  params={{ workspace, entityTypeId, entityId: parent.id }}
                 >
                   {parent.level === 0
                     ? (parent.title ?? parent.id)
@@ -582,8 +588,8 @@ export const EntityDetailPage = ({
         </div>
         <nav aria-label="Record sections" className={styles.sections}>
           <Link
-            to="/catalog/$entityTypeId/$entityId"
-            params={{ entityTypeId, entityId }}
+            to="/$workspace/catalog/$entityTypeId/$entityId"
+            params={{ workspace, entityTypeId, entityId }}
             search={{}}
             activeOptions={{ exact: true }}
             className={styles.section_tab}
@@ -593,8 +599,8 @@ export const EntityDetailPage = ({
           </Link>
           {inTree && (
             <Link
-              to="/catalog/$entityTypeId/$entityId"
-              params={{ entityTypeId, entityId }}
+              to="/$workspace/catalog/$entityTypeId/$entityId"
+              params={{ workspace, entityTypeId, entityId }}
               search={{ tab: 'variants' }}
               activeOptions={{ exact: true }}
               className={styles.section_tab}
@@ -604,8 +610,8 @@ export const EntityDetailPage = ({
             </Link>
           )}
           <Link
-            to="/catalog/$entityTypeId/$entityId"
-            params={{ entityTypeId, entityId }}
+            to="/$workspace/catalog/$entityTypeId/$entityId"
+            params={{ workspace, entityTypeId, entityId }}
             search={{ tab: 'classification' }}
             activeOptions={{ exact: true }}
             className={styles.section_tab}
@@ -614,8 +620,8 @@ export const EntityDetailPage = ({
             Classification
           </Link>
           <Link
-            to="/catalog/$entityTypeId/$entityId"
-            params={{ entityTypeId, entityId }}
+            to="/$workspace/catalog/$entityTypeId/$entityId"
+            params={{ workspace, entityTypeId, entityId }}
             search={{ tab: 'history' }}
             activeOptions={{ exact: true }}
             className={styles.section_tab}
@@ -639,8 +645,8 @@ export const EntityDetailPage = ({
                       <span className={styles.trailCurrent}>{nameOf(item.id)}</span>
                     ) : (
                       <Link
-                        to="/catalog/$entityTypeId/$entityId"
-                        params={{ entityTypeId, entityId: item.id }}
+                        to="/$workspace/catalog/$entityTypeId/$entityId"
+                        params={{ workspace, entityTypeId, entityId: item.id }}
                         className={styles.trailLink}
                       >
                         {nameOf(item.id)}

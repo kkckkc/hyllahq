@@ -16,9 +16,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/compo
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { moveTargets, variantLabel } from './variantTree';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** Moves a variant, with everything below it, to another parent at the same level. */
 export const MoveVariantDialog = ({
@@ -32,6 +33,7 @@ export const MoveVariantDialog = ({
   attributes: Attribute[];
   onClose: () => void;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const targets = moveTargets(items, entityId).map(target => ({
     value: target.id,
@@ -42,10 +44,10 @@ export const MoveVariantDialog = ({
 
   const move = useMutation({
     mutationFn: (target: string) =>
-      api.entities.move({ workspace: WORKSPACE, id: entityId, parent_id: target }),
+      api.entities.move({ workspace, id: entityId, parent_id: target }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['entities'] });
-      await queryClient.invalidateQueries({ queryKey: ['values', WORKSPACE] });
+      await queryClient.invalidateQueries({ queryKey: ['values', workspace] });
       onClose();
     },
     onError: setError

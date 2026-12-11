@@ -14,7 +14,7 @@ import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { useCan, useCanSomewhere } from '../auth/workspaceAccess';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
@@ -29,6 +29,7 @@ import {
   toColumnMappings
 } from './transferDraft';
 import styles from './TransfersPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 type CreateDraft = ImportSource['create'];
 
@@ -40,12 +41,13 @@ const CreateRecordsFields = ({
   value: CreateDraft;
   onChange: (next: CreateDraft) => void;
 }) => {
-  const types = useQuery(entityTypesQuery);
+  const workspace = useWorkspaceId();
+  const types = useQuery(entityTypesQuery(workspace));
   const families = useQuery({
-    ...familiesQuery(value?.entity_type_id ?? ''),
+    ...familiesQuery(workspace, value?.entity_type_id ?? ''),
     enabled: value !== null && value.entity_type_id !== ''
   });
-  const catalogs = useQuery(catalogsQuery);
+  const catalogs = useQuery(catalogsQuery(workspace));
   const enable = (on: boolean) => {
     const first = types.data?.[0];
     onChange(
@@ -128,6 +130,7 @@ const CreateRecordsFields = ({
 
 /** Changes the name, mapping and record creation of a source. */
 const SourceEditor = ({ source, onDone }: { source: ImportSource; onDone: () => void }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const { error: attributesError } = useMappableAttributes();
   const [name, setName] = useState(source.name);
@@ -144,7 +147,7 @@ const SourceEditor = ({ source, onDone }: { source: ImportSource; onDone: () => 
   const save = useMutation({
     mutationFn: () =>
       api.importSources.update({
-        workspace: WORKSPACE,
+        workspace,
         id: source.id,
         name: name.trim(),
         match,
@@ -152,7 +155,7 @@ const SourceEditor = ({ source, onDone }: { source: ImportSource; onDone: () => 
         create
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: importSourcesKey });
+      queryClient.invalidateQueries({ queryKey: importSourcesKey(workspace) });
       onDone();
     }
   });
@@ -218,7 +221,8 @@ const SourceEditor = ({ source, onDone }: { source: ImportSource; onDone: () => 
 
 /** Where an upstream system pushes JSON records through the source. */
 const PushEndpoint = ({ source }: { source: ImportSource }) => {
-  const url = `${window.location.origin}/api/workspaces/${WORKSPACE}/import-sources/${source.id}/records`;
+  const workspace = useWorkspaceId();
+  const url = `${window.location.origin}/api/workspaces/${workspace}/import-sources/${source.id}/records`;
   return (
     <div className={styles.inline}>
       <Field>
@@ -243,17 +247,18 @@ const PushEndpoint = ({ source }: { source: ImportSource }) => {
 
 /** The upstream systems whose files or pushed records are imported with a saved mapping. */
 export const ImportSourcesPage = () => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const sources = useQuery(importSourcesQuery);
+  const sources = useQuery(importSourcesQuery(workspace));
   const canEdit = useCan('schema.edit');
   const canImport = useCanSomewhere('data.edit');
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ImportSource | null>(null);
 
   const remove = useMutation({
-    mutationFn: (id: string) => api.importSources.delete({ workspace: WORKSPACE, id }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: importSourcesKey })
+    mutationFn: (id: string) => api.importSources.delete({ workspace, id }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: importSourcesKey(workspace) })
   });
   const failure = sources.error ?? remove.error;
 
@@ -264,7 +269,11 @@ export const ImportSourcesPage = () => {
         title="Import sources"
         subtitle="Upstream systems whose files, or the JSON records they push, are imported with a saved mapping. Each writes its values as its own source, and only rows that changed since its last import are applied."
       >
-        {canImport && <Button onClick={() => navigate({ to: '/import' })}>Import a file</Button>}
+        {canImport && (
+          <Button onClick={() => navigate({ to: '/$workspace/import', params: { workspace } })}>
+            Import a file
+          </Button>
+        )}
       </PageHeader>
       {failure && (
         <p className={styles.error} role="alert">

@@ -13,6 +13,7 @@ import { AUDIT_PAGE_SIZE, type AuditSearch, auditQuery } from './auditQueries';
 import { changedFields, formatValue } from './auditDiff';
 import { type ActorKind, actorKind, groupByDay, timeLabel } from './auditDisplay';
 import styles from './AuditLogPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const ALL = 'all';
 const SEARCH_DELAY_MS = 300;
@@ -130,10 +131,11 @@ export const AuditLogPage = ({
   search: AuditSearch;
   onSearchChange: (search: AuditSearch) => void;
 }) => {
+  const workspace = useWorkspaceId();
   const canView = useCan('audit.view');
   const canSeeMembers = useCan('members.manage');
-  const log = useQuery({ ...auditQuery(search), enabled: canView });
-  const members = useQuery({ ...membersQuery, enabled: canSeeMembers });
+  const log = useQuery({ ...auditQuery(workspace, search), enabled: canView });
+  const members = useQuery({ ...membersQuery(workspace), enabled: canSeeMembers });
   const user = useQuery(currentUserQuery);
   const page = search.page ?? 1;
   const q = search.q ?? '';

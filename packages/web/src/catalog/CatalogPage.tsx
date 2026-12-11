@@ -24,6 +24,7 @@ import { PageHeader } from '../routes/PageHeader';
 import styles from './CatalogPage.module.css';
 import { PAGE_SIZE, entitySearchQuery } from './entitySearchQueries';
 import { relativeTime } from './relativeTime';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 export type CatalogSearch = {
   q?: string;
@@ -57,10 +58,11 @@ export const CatalogPage = ({
   search: CatalogSearch;
   onSearchChange: (search: CatalogSearch) => void;
 }) => {
+  const workspace = useWorkspaceId();
   // Creating a record is for those who may edit in some catalog
   const canEdit = useCanSomewhere('data.edit');
   const navigate = useNavigate();
-  const entityTypes = useQuery(entityTypesQuery);
+  const entityTypes = useQuery(entityTypesQuery(workspace));
   const entityType = entityTypes.data?.find(type => type.id === entityTypeId);
   const q = search.q ?? '';
   const page = search.page ?? 1;
@@ -68,13 +70,13 @@ export const CatalogPage = ({
   const readable = access ? localesAnywhere(access, 'data.view') : 'all';
   // Translations can only be asked about at the locales the user can read
   const locales = useQuery({
-    ...localesQuery,
+    ...localesQuery(workspace),
     select: list =>
       readable === 'all' ? list : list.filter(locale => readable.includes(locale.code))
   });
-  const catalogs = useQuery(catalogsQuery);
-  const families = useQuery(familiesQuery(entityTypeId));
-  const channels = useQuery(channelsQuery);
+  const catalogs = useQuery(catalogsQuery(workspace));
+  const families = useQuery(familiesQuery(workspace, entityTypeId));
+  const channels = useQuery(channelsQuery(workspace));
   // Each locale a channel serves is scored on its own; a channel without one is scored as a whole
   const scorings = (channels.data ?? []).flatMap(channel =>
     (channel.locale_codes.length === 0 ? [''] : channel.locale_codes)
@@ -89,7 +91,7 @@ export const CatalogPage = ({
       ? undefined
       : `${search.completenessChannel}|${search.completenessLocale ?? ''}`;
   const records = useQuery(
-    entitySearchQuery({
+    entitySearchQuery(workspace, {
       entityTypeId,
       q,
       status: search.status,
@@ -143,7 +145,10 @@ export const CatalogPage = ({
           {canEdit && (
             <Button
               onClick={() =>
-                void navigate({ to: '/catalog/$entityTypeId/new', params: { entityTypeId } })
+                void navigate({
+                  to: '/$workspace/catalog/$entityTypeId/new',
+                  params: { workspace, entityTypeId }
+                })
               }
             >
               New record
@@ -317,8 +322,8 @@ export const CatalogPage = ({
                   <TableRow key={entity.id}>
                     <TableCell>
                       <Link
-                        to="/catalog/$entityTypeId/$entityId"
-                        params={{ entityTypeId, entityId: entity.id }}
+                        to="/$workspace/catalog/$entityTypeId/$entityId"
+                        params={{ workspace, entityTypeId, entityId: entity.id }}
                         className={styles.recordTitle}
                       >
                         {title}

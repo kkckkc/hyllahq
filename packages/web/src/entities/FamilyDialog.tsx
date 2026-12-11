@@ -15,9 +15,10 @@ import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** Creates a family of an entity type. */
 export const FamilyDialog = ({
@@ -29,6 +30,7 @@ export const FamilyDialog = ({
   onCreated?: (family: Family) => void;
   onClose: () => void;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const [label, setLabel] = useState('');
   const [error, setError] = useState<unknown>(null);
@@ -37,7 +39,7 @@ export const FamilyDialog = ({
   const create = useMutation({
     mutationFn: () =>
       api.families.create({
-        workspace: WORKSPACE,
+        workspace,
         entity_type_id: entityTypeId,
         code,
         label

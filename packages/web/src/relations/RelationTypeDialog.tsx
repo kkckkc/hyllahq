@@ -16,11 +16,12 @@ import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
 import styles from './RelationTypesPage.module.css';
 import { emptyFieldDraft, type FieldDraft, fieldsProblem, toFields } from './relationTypeDraft';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const EntityTypeChecks = ({
   legend,
@@ -67,6 +68,7 @@ export const RelationTypeDialog = ({
   entityTypes: { code: string; label: string }[];
   onClose: () => void;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const [label, setLabel] = useState(type?.label ?? '');
   const [sourceLabel, setSourceLabel] = useState(type?.source_label ?? '');
@@ -84,7 +86,7 @@ export const RelationTypeDialog = ({
     mutationFn: async () => {
       if (type) {
         await api.relationTypes.update({
-          workspace: WORKSPACE,
+          workspace,
           type: type.code,
           label,
           source_label: sourceLabel,
@@ -93,7 +95,7 @@ export const RelationTypeDialog = ({
         return;
       }
       await api.relationTypes.create({
-        workspace: WORKSPACE,
+        workspace,
         code,
         label,
         source_label: sourceLabel.trim() === '' ? undefined : sourceLabel,
