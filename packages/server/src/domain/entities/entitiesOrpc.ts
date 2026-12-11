@@ -17,24 +17,14 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { recordAudit, snapshot } from '../audit/auditService';
-import { openChangeSet, type ChangeSetHandle } from '../history/historyService';
-import { insertRootEntity } from './createEntity';
+import { createRecord, requireEditableCatalogs, requireFamilyOfType } from './createEntity';
 import { recordEntityEvent } from './entityAudit';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { EntityDb, EntityTypeDb, FamilyDb, GroupLinkDb } from './db/entitiesDatabase';
-import { AttributeValueError } from '../attributes/attributeValues';
-import { toStored } from '../values/valuesOrpc';
-import { rebuildProjection, setValue, subtree, ValueError } from '../values/valueService';
-import {
-  moveVariant,
-  orVariantError,
-  parseAxisValues,
-  entityDepth,
-  readTree,
-  VariantError
-} from '../variants/variantTree';
+import { rebuildProjection, subtree } from '../values/valueService';
+import { moveVariant, orVariantError, readTree } from '../variants/variantTree';
 import { checkScopeUse, toScope, type ScopeUser } from '../attributes/scopeRules';
 import { attributeUsers, groupUsers } from '../attributes/scopeUsage';
 import {
@@ -169,22 +159,6 @@ const settleLocalItems = async (tx: DatabaseAdapter, workspace: string, familyId
   return unused;
 };
 
-/** The family must belong to the type; the database enforces this too. */
-const requireFamilyOfType = async (
-  db: DatabaseAdapter,
-  workspace: string,
-  entityTypeId: string,
-  familyId: string
-) => {
-  const family = await db.entities.getFamily(workspace, familyId);
-  if (family === null || family.entity_type_id !== entityTypeId) {
-    throw new ORPCError('BAD_REQUEST', {
-      message: 'The family does not belong to the entity type'
-    });
-  }
-  return family;
-};
-
 const auditContext = (context: Context, workspaceId: string) =>
   auditContextOf(context.event, workspaceId);
 
@@ -193,24 +167,9 @@ const families = base.families;
 const entities = base.entities;
 
 /** The catalogs a user who may only see some of them is held to; nothing for the rest. */
-const catalogReach = (access: Access) => {
+export const catalogReach = (access: Access) => {
   const reach = scopeOf(access, 'data.view');
   return reach === 'all' ? {} : { in_catalogs: reach };
-};
-
-/** A user whose editing is limited to catalogs adds a new record to one of them, and only those. */
-const requireEditableCatalogs = (access: Access, input: { catalog_codes?: string[] }) => {
-  const reach = scopeOf(access, 'data.edit');
-  if (reach === 'all') return;
-  const codes = input.catalog_codes ?? [];
-  if (codes.length === 0) {
-    throw new ORPCError('FORBIDDEN', {
-      message: 'Choose a catalog for the record; you can only add records to some catalogs'
-    });
-  }
-  if (codes.some(code => !reach.includes(code))) {
-    throw new ORPCError('FORBIDDEN', { message: 'You do not have access to that catalog' });
-  }
 };
 
 const router = base.router({
@@ -624,176 +583,9 @@ const router = base.router({
     create: entities.create.handler(async ({ input, context }) => {
       const { db } = context;
       if (input.parent_id === null) requireEditableCatalogs(context.event.context.access!, input);
-      found(
-        await db.entities.getEntityType(input.workspace, input.entity_type_id),
-        'Entity type not found'
-      );
-
-      let parentFamilyId: string | undefined;
-      let parent: EntityDb | null = null;
-      if (input.parent_id !== null) {
-        parent = await db.entities.getEntity(input.workspace, input.parent_id);
-        if (parent === null || parent.entity_type_id !== input.entity_type_id) {
-          throw new ORPCError('BAD_REQUEST', {
-            message: 'The parent must exist and be of the same entity type'
-          });
-        }
-        parentFamilyId = parent.family_id;
-      }
-
-      // A root picks a definition; a variant belongs to the tree of its parent
-      let definitionId: string | null = null;
-      if (parent === null && input.variant_definition_id !== undefined) {
-        definitionId = found(
-          await db.variants.getDefinition(input.workspace, input.variant_definition_id),
-          'Variant definition not found'
-        ).id;
-      } else if (parent !== null) {
-        definitionId = parent.variant_definition_id;
-        if (definitionId === null) {
-          throw new ORPCError('BAD_REQUEST', {
-            message: 'The parent has no variant definition, so it cannot have variants'
-          });
-        }
-      }
-      const definition =
-        definitionId === null
-          ? null
-          : await db.variants.getDefinition(input.workspace, definitionId);
-
-      const familyId =
-        input.family_id ??
-        parentFamilyId ??
-        definition?.family_id ??
-        found(
-          await db.entities.getDefaultFamily(input.workspace, input.entity_type_id),
-          'Default family not found'
-        ).id;
-      await requireFamilyOfType(db, input.workspace, input.entity_type_id, familyId);
-      if (definition && definition.family_id !== familyId) {
-        throw new ORPCError('BAD_REQUEST', {
-          message: 'The variant definition belongs to another family'
-        });
-      }
-
-      const catalogCodes = [...new Set(input.catalog_codes)];
-      if (catalogCodes.length > 0 && parent !== null) {
-        throw new ORPCError('BAD_REQUEST', {
-          message: 'A variant is in the catalogs of its root, so it cannot be added to catalogs'
-        });
-      }
-      for (const code of catalogCodes) {
-        if ((await db.catalogs.getCatalog(input.workspace, code)) === null) {
-          throw new ORPCError('BAD_REQUEST', { message: `Catalog ${code} not found` });
-        }
-      }
-
-      // Every rejected value is reported; throwing rolls the whole create back
-      const writeInitialValues = async (
-        tx: DatabaseAdapter,
-        changeSet: ChangeSetHandle,
-        entityId: string
-      ) => {
-        const fieldErrors: Record<string, string> = {};
-        for (const { attribute_id, locale, channel, value } of input.values) {
-          try {
-            await setValue(
-              tx,
-              { ...auditContext(context, input.workspace), changeSet },
-              {
-                entityId,
-                attributeId: attribute_id,
-                locale: toStored(locale),
-                channel: toStored(channel),
-                source: 'ui'
-              },
-              value
-            );
-          } catch (error) {
-            if (!(error instanceof ValueError || error instanceof AttributeValueError)) throw error;
-            fieldErrors[`${attribute_id}:${locale}:${channel}`] = error.message;
-          }
-        }
-        const messages = Object.values(fieldErrors);
-        if (messages.length > 0) {
-          throw new ORPCError('BAD_REQUEST', {
-            message: messages.join('. '),
-            data: { field_errors: fieldErrors }
-          });
-        }
-      };
-
-      const recordEntity = (
-        tx: DatabaseAdapter,
-        changeSet: ChangeSetHandle,
-        action: 'create' | 'update' | 'delete' | 'move',
-        before: EntityDb | undefined,
-        after: EntityDb | undefined
-      ) =>
-        recordEntityEvent(
-          tx,
-          { ...auditContext(context, input.workspace), changeSet },
-          action,
-          before,
-          after,
-          // Only roots have catalogs, so a variant's audit state leaves them out
-          parent === null ? { after: catalogCodes } : {}
-        );
-
-      const now = new Date();
-      const created: EntityDb = {
-        id: randomUUID(),
-        workspace_id: input.workspace,
-        entity_type_id: input.entity_type_id,
-        family_id: familyId,
-        parent_id: input.parent_id,
-        variant_definition_id: definitionId,
-        axis_key: null,
-        status: input.status,
-        created_at: now,
-        updated_at: now
-      };
-      await orVariantError(
-        db.core.transaction(async tx => {
-          // The record, its catalogs and its first values are one version
-          const changeSet = await openChangeSet(tx, auditContext(context, input.workspace));
-          if (parent === null || definition === null) {
-            if (Object.keys(input.axis_values).length > 0) {
-              throw new VariantError('Only a variant has axis values');
-            }
-            await insertRootEntity(
-              tx,
-              { ...auditContext(context, input.workspace), changeSet },
-              created,
-              catalogCodes
-            );
-            await writeInitialValues(tx, changeSet, created.id);
-            return;
-          }
-
-          const depth = (await entityDepth(tx, input.workspace, parent.id)) + 1;
-          const level = definition.levels[depth - 1];
-          if (!level) {
-            throw new VariantError(`The definition has no level ${depth}`);
-          }
-          const axes = await parseAxisValues(tx, input.workspace, level, input.axis_values);
-          created.axis_key = axes.key;
-          await tx.entities.createEntity(created);
-          await recordEntity(tx, changeSet, 'create', undefined, created);
-          for (const [attributeId, value] of axes.values) {
-            await setValue(
-              tx,
-              { ...auditContext(context, input.workspace), changeSet },
-              { entityId: created.id, attributeId, source: 'ui' },
-              value,
-              // Axis values name the variant, so they are set whoever owns the attribute
-              { allowAxis: true, enforceOwnership: false }
-            );
-          }
-          await writeInitialValues(tx, changeSet, created.id);
-        })
-      );
-      await refreshCompleteness(db, input.workspace, created.id);
+      const { workspace, ...record } = input;
+      const created = await createRecord(db, auditContext(context, workspace), record);
+      await refreshCompleteness(db, workspace, created.id);
       return toEntity(created);
     }),
 

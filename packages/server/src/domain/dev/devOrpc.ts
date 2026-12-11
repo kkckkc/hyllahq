@@ -25,14 +25,17 @@ const devRouter = router.router({
     listUsers: router.dev.listUsers.handler(async ({ context }) => {
       requireUserSwitcher(context);
       const users = await context.db.auth.listUsers();
-      return users.map(user => ({
-        id: user.id,
-        username: user.username,
-        display_name: user.display_name,
-        email: user.email,
-        is_admin: user.is_admin,
-        is_active: user.is_active
-      }));
+      // Service accounts cannot sign in, not even here
+      return users
+        .filter(user => user.kind === 'person')
+        .map(user => ({
+          id: user.id,
+          username: user.username,
+          display_name: user.display_name,
+          email: user.email,
+          is_admin: user.is_admin,
+          is_active: user.is_active
+        }));
     }),
 
     switchUser: router.dev.switchUser.handler(async ({ input, context }) => {
@@ -40,7 +43,7 @@ const devRouter = router.router({
       const { db, config, tokenService, event } = context;
 
       const user = await db.auth.getUser(input.userId);
-      if (!user) throw new ORPCError('NOT_FOUND', { message: 'User not found' });
+      if (user?.kind !== 'person') throw new ORPCError('NOT_FOUND', { message: 'User not found' });
       if (!user.is_active)
         throw new ORPCError('FORBIDDEN', { message: 'User account is inactive' });
 

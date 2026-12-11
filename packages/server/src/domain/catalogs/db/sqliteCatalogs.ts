@@ -74,6 +74,19 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
     );
   }
 
+  async listForEntities(workspaceId: string, entityIds: readonly string[]) {
+    return this.all(
+      `SELECT entity_id, catalog_code FROM catalog_entity
+       WHERE workspace_id = ? AND entity_id IN (SELECT value FROM json_each(?))
+       ORDER BY entity_id, catalog_code`,
+      [workspaceId, JSON.stringify(entityIds)],
+      row => ({
+        entity_id: row['entity_id'] as string,
+        catalog_code: row['catalog_code'] as string
+      })
+    );
+  }
+
   async listEntityIds(workspaceId: string, code: string) {
     return this.all(
       `SELECT entity_id FROM catalog_entity WHERE workspace_id = ? AND catalog_code = ?

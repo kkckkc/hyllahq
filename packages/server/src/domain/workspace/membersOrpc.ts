@@ -20,7 +20,7 @@ const base = implement(membersContract).$context<Context>().use(enforceAccess);
 
 const CANDIDATE_LIMIT = 20;
 
-const toMember = (
+export const toMember = (
   user: UserDbResult,
   assignments: GrantDb[],
   roles: RoleDb[]
@@ -30,6 +30,7 @@ const toMember = (
   display_name: user.display_name,
   email: user.email,
   is_active: user.is_active,
+  kind: user.kind,
   // In the order roles are defined, not assigned
   roles: orderRoleIds(
     assignments.filter(a => !isLimited(a)).map(a => a.role_id),
@@ -105,6 +106,85 @@ export const auditMember = async (
   ]);
 };
 
+/** The member as the API shows them, after a change. */
+export const loadMember = async (db: DatabaseAdapter, workspace: string, user: UserDbResult) => {
+  const assignments = (await db.workspaces.listMemberGrants(workspace)).filter(
+    a => a.user_id === user.id
+  );
+  return toMember(user, assignments, await db.workspaces.listRoles(workspace));
+};
+
+type GrantRequest = {
+  roles: string[];
+  scoped_roles: {
+    role: string;
+    catalogs: string[];
+    locales: string[];
+    attribute_groups: string[];
+  }[];
+};
+
+/**
+ * Gives the user these roles in the workspace in place of what they held, and logs the change.
+ * A role is held either for the whole workspace or limited, not both; at least one is needed, and
+ * only roles about records can be limited. Run in a transaction.
+ */
+export const setMemberGrants = async (
+  tx: DatabaseAdapter,
+  actor: string,
+  workspace: string,
+  user: UserDbResult,
+  { roles, scoped_roles: limited }: GrantRequest
+) => {
+  const ids = [...roles, ...limited.map(grant => grant.role)];
+  if (ids.length === 0) throw new ORPCError('BAD_REQUEST', { message: 'Give at least one role' });
+  if (new Set(ids).size !== ids.length) {
+    throw new ORPCError('BAD_REQUEST', {
+      message:
+        'A role is held either for the whole workspace or limited to catalogs, locales or attribute groups, not both'
+    });
+  }
+  for (const grant of limited) {
+    const role = await tx.workspaces.getRole(workspace, grant.role);
+    if (role === null) throw new ORPCError('BAD_REQUEST', { message: 'Unknown role' });
+    const problem = scopeProblem(capabilitiesOf(role.capabilities));
+    if (problem !== null) throw new ORPCError('BAD_REQUEST', { message: problem });
+  }
+  try {
+    const before = await heldBy(tx, workspace, user.id);
+    await keepAManager(tx, workspace, () =>
+      tx.workspaces.setMemberGrants(
+        workspace,
+        user.id,
+        [
+          ...roles.map(role => ({
+            role_id: role,
+            catalogs: [],
+            locales: [],
+            attribute_groups: []
+          })),
+          ...limited.map(grant => ({
+            role_id: grant.role,
+            catalogs: grant.catalogs,
+            locales: grant.locales,
+            attribute_groups: grant.attribute_groups
+          }))
+        ],
+        new Date()
+      )
+    );
+    await auditMember(tx, actor, workspace, user, before);
+  } catch (error) {
+    // The user and the workspace are known, so what the database rejects is a role
+    if (error instanceof DatabaseError && error.code === 'foreign') {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'Unknown role, catalog, locale or attribute group'
+      });
+    }
+    throw error;
+  }
+};
+
 const router = base.router({
   members: {
     list: base.members.list.handler(({ input, context }) =>
@@ -116,71 +196,32 @@ const router = base.router({
       const memberIds = new Set(
         (await context.db.workspaces.listMemberGrants(input.workspace)).map(a => a.user_id)
       );
-      return (await context.db.auth.listUsers())
-        .filter(user => user.is_active && !memberIds.has(user.id) && matches(user, query))
-        .sort((a, b) => a.display_name.localeCompare(b.display_name))
-        .slice(0, CANDIDATE_LIMIT)
-        .map(({ id, username, display_name, email }) => ({ id, username, display_name, email }));
+      return (
+        (await context.db.auth.listUsers())
+          // A service account belongs to its own workspace and is added there when it is created
+          .filter(
+            user =>
+              user.kind === 'person' &&
+              user.is_active &&
+              !memberIds.has(user.id) &&
+              matches(user, query)
+          )
+          .sort((a, b) => a.display_name.localeCompare(b.display_name))
+          .slice(0, CANDIDATE_LIMIT)
+          .map(({ id, username, display_name, email }) => ({ id, username, display_name, email }))
+      );
     }),
 
     set: base.members.set.handler(async ({ input, context }) => {
       const { db } = context;
       const user = found(await db.auth.getUser(input.user_id), 'User not found');
-      const limited = input.scoped_roles;
-      const ids = [...input.roles, ...limited.map(grant => grant.role)];
-      if (ids.length === 0)
-        throw new ORPCError('BAD_REQUEST', { message: 'Give at least one role' });
-      if (new Set(ids).size !== ids.length) {
-        throw new ORPCError('BAD_REQUEST', {
-          message:
-            'A role is held either for the whole workspace or limited to catalogs, locales or attribute groups, not both'
-        });
+      if (user.kind === 'service' && user.service_workspace_id !== input.workspace) {
+        throw new ORPCError('NOT_FOUND', { message: 'User not found' });
       }
-      for (const grant of limited) {
-        const role = await db.workspaces.getRole(input.workspace, grant.role);
-        if (role === null) throw new ORPCError('BAD_REQUEST', { message: 'Unknown role' });
-        const problem = scopeProblem(capabilitiesOf(role.capabilities));
-        if (problem !== null) throw new ORPCError('BAD_REQUEST', { message: problem });
-      }
-      try {
-        await db.core.transaction(async tx => {
-          const before = await heldBy(tx, input.workspace, user.id);
-          await keepAManager(tx, input.workspace, () =>
-            tx.workspaces.setMemberGrants(
-              input.workspace,
-              user.id,
-              [
-                ...input.roles.map(role => ({
-                  role_id: role,
-                  catalogs: [],
-                  locales: [],
-                  attribute_groups: []
-                })),
-                ...limited.map(grant => ({
-                  role_id: grant.role,
-                  catalogs: grant.catalogs,
-                  locales: grant.locales,
-                  attribute_groups: grant.attribute_groups
-                }))
-              ],
-              new Date()
-            )
-          );
-          await auditMember(tx, context.event.context.user.id, input.workspace, user, before);
-        });
-      } catch (error) {
-        // The user and the workspace are known, so what the database rejects is a role
-        if (error instanceof DatabaseError && error.code === 'foreign') {
-          throw new ORPCError('BAD_REQUEST', {
-            message: 'Unknown role, catalog, locale or attribute group'
-          });
-        }
-        throw error;
-      }
-      const assignments = (await db.workspaces.listMemberGrants(input.workspace)).filter(
-        a => a.user_id === user.id
+      await db.core.transaction(tx =>
+        setMemberGrants(tx, context.event.context.user.id, input.workspace, user, input)
       );
-      return toMember(user, assignments, await db.workspaces.listRoles(input.workspace));
+      return loadMember(db, input.workspace, user);
     }),
 
     remove: base.members.remove.handler(async ({ input, context }) => {

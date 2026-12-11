@@ -57,6 +57,15 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
     `.catch(normalizePostgresError);
   }
 
+  async listForEntities(workspaceId: string, entityIds: readonly string[]) {
+    const rows = await this.sql<{ entity_id: string; catalog_code: string }[]>`
+      SELECT entity_id, catalog_code FROM catalog_entity
+      WHERE workspace_id = ${workspaceId} AND entity_id = ANY(${[...entityIds]}::text[])
+      ORDER BY entity_id, catalog_code
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
   async listEntityIds(workspaceId: string, code: string) {
     const rows = await this.sql<{ entity_id: string }[]>`
       SELECT entity_id FROM catalog_entity

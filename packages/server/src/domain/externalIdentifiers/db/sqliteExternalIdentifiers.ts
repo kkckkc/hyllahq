@@ -22,6 +22,16 @@ export class SqliteExternalIdentifiersDatabase
     );
   }
 
+  async listForEntities(workspaceId: string, entityIds: readonly string[]) {
+    return this.all(
+      `SELECT * FROM external_identifier
+       WHERE workspace_id = ? AND entity_id IN (SELECT value FROM json_each(?))
+       ORDER BY entity_id, system, id`,
+      [workspaceId, JSON.stringify(entityIds)],
+      map
+    );
+  }
+
   async add(identifier: ExternalIdentifierDb) {
     this.run(
       `INSERT INTO external_identifier (workspace_id, system, id, entity_id, created_at)

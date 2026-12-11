@@ -8,6 +8,11 @@ export type ExternalIdentifierDb = {
 
 export type ExternalIdentifiersDatabase = {
   listForEntity(workspaceId: string, entityId: string): Promise<ExternalIdentifierDb[]>;
+  /** The identifiers of these entities, ordered by entity, system and id. */
+  listForEntities(
+    workspaceId: string,
+    entityIds: readonly string[]
+  ): Promise<ExternalIdentifierDb[]>;
   /** Throws a DatabaseError with code `unique` when the id is taken in its system, `foreign` for an unknown entity. */
   add(identifier: ExternalIdentifierDb): Promise<void>;
   /** Whether the identifier existed on the entity. */

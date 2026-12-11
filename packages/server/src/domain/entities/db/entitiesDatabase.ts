@@ -44,6 +44,7 @@ export type EntityFilter = {
   entity_type_id?: string;
   family_id?: string;
   parent_id?: string;
+  status?: EntityStatus;
   /** Only entities in this catalog. */
   catalog?: string;
   /** Only entities, and variants below them, whose root is in one of these catalogs. */
@@ -138,6 +139,8 @@ export type EntitiesDatabase = {
     filter: EntitySearchFilter
   ): Promise<{ items: EntitySearchRow[]; total: number }>;
   getEntity(workspaceId: string, id: string): Promise<EntityDb | null>;
+  /** The entities among these ids, in no particular order; unknown ids are left out. */
+  getEntities(workspaceId: string, ids: readonly string[]): Promise<EntityDb[]>;
   /**
    * Throws a `foreign` DatabaseError when the family is not of the entity's type, or the parent
    * does not exist or is of another type.

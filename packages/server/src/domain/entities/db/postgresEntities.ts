@@ -158,6 +158,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           OR entity_type_id = ${filter.entity_type_id ?? null})
         AND (${filter.family_id ?? null}::text IS NULL OR family_id = ${filter.family_id ?? null})
         AND (${filter.parent_id ?? null}::text IS NULL OR parent_id = ${filter.parent_id ?? null})
+        AND (${filter.status ?? null}::text IS NULL OR status = ${filter.status ?? null})
         AND (${filter.catalog ?? null}::text IS NULL OR EXISTS (
           SELECT 1 FROM catalog_entity ce
           WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = entity.id
@@ -319,6 +320,12 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       SELECT * FROM entity WHERE workspace_id = ${workspaceId} AND id = ${id}
     `.catch(normalizePostgresError);
     return rows[0] ?? null;
+  }
+
+  async getEntities(workspaceId: string, ids: readonly string[]) {
+    return await this.sql<EntityDb[]>`
+      SELECT * FROM entity WHERE workspace_id = ${workspaceId} AND id = ANY(${[...ids]}::text[])
+    `.catch(normalizePostgresError);
   }
 
   async createEntity(entity: EntityDb) {

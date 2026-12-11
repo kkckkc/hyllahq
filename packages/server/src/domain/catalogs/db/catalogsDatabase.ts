@@ -22,6 +22,11 @@ export type CatalogsDatabase = {
   deleteCatalog(workspaceId: string, code: string): Promise<boolean>;
   /** The catalogs the entity is directly in, by code. */
   listForEntity(workspaceId: string, entityId: string): Promise<CatalogDb[]>;
+  /** The catalog codes each of these entities is in, ordered by entity and code. */
+  listForEntities(
+    workspaceId: string,
+    entityIds: readonly string[]
+  ): Promise<{ entity_id: string; catalog_code: string }[]>;
   /** The ids of the entities directly in the catalog. */
   listEntityIds(workspaceId: string, code: string): Promise<string[]>;
   /** Adding an entity again changes nothing. Throws a `foreign` DatabaseError for an unknown entity or catalog. */

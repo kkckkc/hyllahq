@@ -251,6 +251,22 @@ for (const { driver, create, skip } of databases) {
       ]);
     });
 
+    it('reads several entities at once and filters by status', async () => {
+      const { entityType, family } = await typeWithFamily();
+      const draft = newEntity(entityType.id, family.id);
+      const active = newEntity(entityType.id, family.id, { status: 'active' });
+      for (const entity of [draft, active]) await db.entities.createEntity(entity);
+
+      const read = await db.entities.getEntities('default', [active.id, draft.id, randomUUID()]);
+      expect(read.toSorted((a, b) => (a.id < b.id ? -1 : 1))).toEqual(
+        [draft, active].toSorted((a, b) => (a.id < b.id ? -1 : 1))
+      );
+      expect(await db.entities.getEntities('default', [])).toEqual([]);
+      expect(
+        await db.entities.listEntityIdsAfter('default', { status: 'active' }, null, 10)
+      ).toEqual([active.id]);
+    });
+
     it('pages through entity ids', async () => {
       const { entityType, family } = await typeWithFamily();
       const entities = Array.from({ length: 5 }, () => newEntity(entityType.id, family.id));

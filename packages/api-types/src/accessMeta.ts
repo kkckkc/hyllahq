@@ -16,13 +16,20 @@ import type { Capability } from './permissions';
  *   that a grant limited to locales is held to it: a locale out of reach gets 403.
  *   `attribute` names the input field with the id of the attribute of a value, so that a grant
  *   limited to attribute groups is held to it: an attribute out of reach gets 403.
+ *   `session: true` also refuses API tokens, for what only a person may do with the capability.
  */
 export type AccessSpec =
   | 'public'
   | 'authenticated'
   | 'session'
   | 'admin'
-  | { capability: Capability; entity?: readonly string[]; locale?: string; attribute?: string };
+  | {
+      capability: Capability;
+      entity?: readonly string[];
+      locale?: string;
+      attribute?: string;
+      session?: boolean;
+    };
 
 export type AccessMeta = { access?: AccessSpec };
 

@@ -25,6 +25,15 @@ export const SettingsLayout = () => {
           Members &amp; roles
         </Link>
       )}
+      {canManageMembers && (
+        <Link
+          to="/$workspace/settings/service-accounts"
+          params={{ workspace }}
+          className={secondaryLinkClass}
+        >
+          Service accounts
+        </Link>
+      )}
       {user?.can_manage_users && (
         <Link to="/$workspace/settings/users" params={{ workspace }} className={secondaryLinkClass}>
           Users

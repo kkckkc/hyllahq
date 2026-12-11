@@ -59,6 +59,8 @@ describe('access rules on the contract', () => {
     const viewOnly = ['workspace.view', 'data.view', 'audit.view'];
     // Not GET, since each call starts a job, but the job only reads what the caller can see
     const readOnlyJobs = ['transfers.exports.start'];
+    // Not GET, since up to 500 ids or identifiers do not fit in a URL; it only reads
+    const readOnlyLookups = ['records.lookup'];
     // A webhook belongs to its owner and sees no more than they can; it changes no workspace data
     const ownWebhooks = (key: string) => key.startsWith('webhooks.');
     const offenders = procedures.filter(
@@ -67,6 +69,7 @@ describe('access rules on the contract', () => {
         typeof p.access === 'object' &&
         viewOnly.includes(p.access.capability) &&
         !readOnlyJobs.includes(p.key) &&
+        !readOnlyLookups.includes(p.key) &&
         !ownWebhooks(p.key)
     );
     expect(offenders.map(p => p.key)).toEqual([]);

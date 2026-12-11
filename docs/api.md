@@ -1,0 +1,124 @@
+# HyllaHQ API
+
+Everything HyllaHQ does can be done through its API; the web app uses nothing else.
+
+## Style
+
+The API is REST over JSON, under `/api`. It is not GraphQL, and there are no plans for that.
+
+- **Contracts are the source of truth.** Each area has an oRPC contract in `packages/api-types`
+  (`*Contract.ts`) that declares its route, input, output and who may call it. The server
+  implements the contracts and the web app calls them with a typed client, so the three cannot
+  drift apart.
+- **OpenAPI.** `GET /api/openapi.json` serves an OpenAPI 3.1 document generated from the
+  contracts. It needs no sign-in. Each operation's description ends with who may call it. Give
+  new procedures a `description` when the route alone does not say what they do.
+- **Paths** are nouns under the workspace (`/api/workspaces/{workspace}/entities/{id}`). Writes
+  use `POST` (create, or an action such as `…/move`), `PUT` (replace), `PATCH` (change the fields
+  given) and `DELETE`.
+- **Names** are `snake_case` in JSON and query parameters. Times are ISO 8601 strings in UTC.
+- **Values** are addressed by attribute, locale and channel. `*` means "not localised" or "not
+  channel specific", and it is never `null`.
+
+## Authentication
+
+Send `Authorization: Bearer <token>` with every request. The token is one of these:
+
+- **An API token** (`hqt_…`). A token belongs to one workspace and carries a chosen subset of its
+  owner's access, optionally limited to catalogs, locales and attribute groups. It never has more
+  than its owner has now. Tokens cannot do what is meant for a person: account and token
+  management, webhooks and service accounts.
+  - **Personal tokens** are created by a user under Settings > API tokens (`/api/auth/tokens`).
+    They stop working when that user loses access.
+  - **Service account tokens** are for integrations. A service account is a member of one
+    workspace that is not a person. It has roles like any member, has no password and cannot sign
+    in. Workspace administrators (`members.manage`) create service accounts and issue their tokens
+    under Settings > Service accounts (`/api/workspaces/{workspace}/service-accounts`). Prefer them
+    for systems such as an ERP or a webshop, so the integration does not depend on the person who
+    set it up. Deactivating an account stops all of its tokens at once.
+- **The access token of a session** (`/api/auth/login`). The web app keeps it in a cookie.
+
+A token's last use is recorded. Changes made with a token are marked in history, the audit log,
+the change feed and value provenance with the token and its owner.
+
+## Errors
+
+Errors have a status code and a JSON body with `code` (such as `BAD_REQUEST`), `status` and
+`message`, and sometimes `data`. When values are rejected, `data.field_errors` gives the message for each
+value, keyed `attribute_id:locale:channel`.
+
+| Status | Meaning                                                                       |
+| ------ | ----------------------------------------------------------------------------- |
+| 400    | The input is not valid                                                        |
+| 401    | No token, or one that is invalid, expired, revoked or whose owner is inactive |
+| 403    | The caller can see the thing but may not do this                              |
+| 404    | Not there, or out of the caller's reach, so ids cannot be probed              |
+| 409    | A conflict, such as a code or identifier in use                               |
+| 429    | Too many failed sign-ins; see `Retry-After`                                   |
+
+## Paging
+
+- **Records** page by key. `GET …/records` returns `next`; pass it back as `after` until it is
+  `null`.
+- **The change feed** pages by position. `GET …/events` returns `position`; pass it back as
+  `after`. A position never falls in the middle of a change set.
+- Older list endpoints are not paged yet (`entities.list`) or use `limit`/`offset`
+  (`entities.search`). Use `records` to read the whole catalogue.
+
+## Bulk endpoints
+
+At most 500 records per call, and at most 10 000 values per write. Send more in several calls.
+
+**Read.**
+
+- `GET /api/workspaces/{workspace}/records` pages through records, roots and variants, in id order.
+  It filters by `entity_type_id`, `family_id`, `parent_id`, `status` and `catalog`.
+- `POST …/records/lookup` reads records by `{ "id": … }` or `{ "identifier": { "system", "id" } }`.
+  What matches nothing, or nothing the caller can see, is listed under `missing`.
+
+Each item has the record's system fields, its `identifiers`, its `catalogs` and its `values`.
+`include=values,identifiers,catalogs` picks which of the three to return, and `locales=en,sv-SE`
+narrows the values.
+
+The values are the value that wins at each address the record sets itself. A value inherited from a
+parent is read from the parent, and fallback locales are not applied. These are exactly the values
+to send back to set the record. Values the caller may not read are left out.
+
+**Write.** `POST …/records/bulk` takes `records`, each with:
+
+- `match`: by id or by identifier.
+- `create`: optional; how to create the record when nothing matches. Only a match by identifier
+  can create, and the identifier is attached to the new record. A variant names its `parent` by
+  id or identifier, and may name a record created earlier in the same call.
+- `status`: optional.
+- `values`: `{ attribute_id, locale, channel, value }`. `locale` and `channel` default to `*`, and
+  a `value` of `null` removes the value.
+- `ref`: optional; returned with the record's result.
+
+Records are written in order, and each one on its own, as one version in its history. When a
+record fails, nothing of it is kept and the call goes on with the next. The response gives a
+result per record (`created`, `updated`, `unchanged` or `error`, with `code`, `message` and
+`field_errors`) and `counts`.
+
+Values are written as hand edits (source `ui`), the same as `PUT …/values/…`, and the attribute's
+ownership policy applies. A system that owns attributes should push through an import source
+instead (`POST …/import-sources/{id}/records`), which writes as `import:<code>` and runs as a job.
+
+## Idempotency
+
+Bulk writes match records by identifier and skip values that have not changed, so sending the same
+call again changes nothing and leaves no new versions. A client that does not know whether a call
+went through can send it again. Webhook deliveries are at least once; dedupe them by event `id`.
+
+## Keeping another system in sync
+
+1. Read everything with `GET …/records`, page by page. Keep the `position` of the **first** page.
+2. Follow the change feed from that position, by polling `GET …/events?after=<position>` or with a
+   webhook (`/api/workspaces/{workspace}/webhooks`). Changes made during the read show up again in
+   the feed, so nothing is missed.
+3. Write back with `POST …/records/bulk`, or push to an import source.
+
+## Not in bulk yet
+
+Deleting records, relations and categories have no bulk endpoints. Use the endpoints for one
+record (`DELETE …/entities/{id}`, `…/relations`, `…/entities/{id}/categories`).

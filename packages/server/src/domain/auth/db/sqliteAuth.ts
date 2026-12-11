@@ -48,8 +48,8 @@ export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDataba
   async createUser(user: UserDbCreate) {
     this.run(
       `INSERT INTO app_user (id, username, email, display_name, auth_provider, password_hash,
-         is_active, is_admin, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         is_active, is_admin, created_at, updated_at, kind, service_workspace_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         user.id,
         user.username,
@@ -60,7 +60,9 @@ export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDataba
         user.is_active ? 1 : 0,
         user.is_admin ? 1 : 0,
         user.created_at.toISOString(),
-        user.updated_at.toISOString()
+        user.updated_at.toISOString(),
+        user.kind ?? 'person',
+        user.service_workspace_id ?? null
       ]
     );
     return (await this.getUser(user.id))!;
@@ -84,6 +86,15 @@ export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDataba
 
   async listUsers() {
     return this.all('SELECT * FROM app_user ORDER BY created_at, id', [], mapUser);
+  }
+
+  async listServiceAccounts(workspaceId: string) {
+    return this.all(
+      `SELECT * FROM app_user WHERE kind = 'service' AND service_workspace_id = ?
+       ORDER BY created_at, id`,
+      [workspaceId],
+      mapUser
+    );
   }
 
   async updateUser(id: string, changes: UserDbUpdate, at: Date) {

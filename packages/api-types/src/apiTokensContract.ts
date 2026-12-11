@@ -6,7 +6,7 @@ import { CAPABILITIES } from './permissions';
 /** The prefix that tells an API token from a session token. */
 export const API_TOKEN_PREFIX = 'hqt_';
 
-const apiTokenSchema = z.object({
+export const apiTokenSchema = z.object({
   id: z.string(),
   name: z.string(),
   workspace: z.string(),
@@ -24,9 +24,19 @@ const apiTokenSchema = z.object({
   revoked_at: z.string().nullable()
 });
 
-const createdApiTokenSchema = apiTokenSchema.extend({
+export const createdApiTokenSchema = apiTokenSchema.extend({
   token: z.string().describe('The secret. It is shown once and cannot be retrieved later')
 });
+
+/** What a new token asks for: a subset of what its owner may do in the workspace. */
+export const apiTokenRequestShape = {
+  name: z.string().trim().min(1).max(100),
+  capabilities: z.array(z.enum(CAPABILITIES)).min(1),
+  catalogs: z.array(z.string()).default([]),
+  locales: z.array(z.string()).default([]),
+  attribute_groups: z.array(z.string()).default([]),
+  expires_at: z.iso.datetime().nullable().default(null)
+};
 
 /**
  * Tokens let a system sign in without a person. They belong to the user who creates them and
@@ -41,17 +51,7 @@ export const apiTokensContract = {
     create: oc
       .meta(access('session'))
       .route({ method: 'POST', path: '/auth/tokens', successStatus: 201 })
-      .input(
-        z.object({
-          name: z.string().trim().min(1).max(100),
-          workspace: z.string(),
-          capabilities: z.array(z.enum(CAPABILITIES)).min(1),
-          catalogs: z.array(z.string()).default([]),
-          locales: z.array(z.string()).default([]),
-          attribute_groups: z.array(z.string()).default([]),
-          expires_at: z.iso.datetime().nullable().default(null)
-        })
-      )
+      .input(z.object({ workspace: z.string(), ...apiTokenRequestShape }))
       .output(createdApiTokenSchema),
     revoke: oc
       .meta(access('session'))

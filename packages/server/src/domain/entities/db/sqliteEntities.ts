@@ -233,7 +233,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
   private entityConditions(workspaceId: string, filter: EntityFilter) {
     const conditions = ['workspace_id = ?'];
     const params: unknown[] = [workspaceId];
-    for (const column of ['entity_type_id', 'family_id', 'parent_id'] as const) {
+    for (const column of ['entity_type_id', 'family_id', 'parent_id', 'status'] as const) {
       const value = filter[column];
       if (value !== undefined) {
         conditions.push(`${column} = ?`);
@@ -415,6 +415,14 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     return this.get(
       'SELECT * FROM entity WHERE workspace_id = ? AND id = ?',
       [workspaceId, id],
+      mapEntity
+    );
+  }
+
+  async getEntities(workspaceId: string, ids: readonly string[]) {
+    return this.all(
+      'SELECT * FROM entity WHERE workspace_id = ? AND id IN (SELECT value FROM json_each(?))',
+      [workspaceId, JSON.stringify(ids)],
       mapEntity
     );
   }

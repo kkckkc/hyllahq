@@ -21,8 +21,10 @@ import { transfersContract } from './transfersContract';
 import { importSourcesContract } from './importSourcesContract';
 import { membersContract } from './membersContract';
 import { localesContract } from './localesContract';
+import { recordsContract } from './recordsContract';
 import { relationsContract } from './relationsContract';
 import { rolesContract } from './rolesContract';
+import { serviceAccountsContract } from './serviceAccountsContract';
 import { requirementsContract } from './requirementsContract';
 import { usersContract } from './usersContract';
 import { validationContract } from './validationContract';
@@ -48,9 +50,11 @@ export const protectedContract = {
   ...workspacesContract,
   ...membersContract,
   ...rolesContract,
+  ...serviceAccountsContract,
   ...attributesContract,
   ...entityTypesContract,
   ...entitiesContract,
+  ...recordsContract,
   ...valuesContract,
   ...conflictsContract,
   ...externalIdentifiersContract,

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { usersContract, type ManagedUser } from '@hyllahq/api-types/usersContract';
 import { implement, ORPCError, os } from '@orpc/server';
 import type { AppDependencies } from '../../app';
+import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
@@ -50,11 +51,18 @@ const emailTaken = async (context: Context, email: string | null, userId?: strin
   }
 };
 
+/** A person; service accounts are managed in their workspace, so they are missing here. */
+const personOf = async (db: DatabaseAdapter, id: string) => {
+  const user = await db.auth.getUser(id);
+  return user?.kind === 'person' ? user : null;
+};
+
 const router = base.router({
   users: {
-    list: base.users.list
-      .use(requireLocalUsers)
-      .handler(async ({ context }) => (await context.db.auth.listUsers()).map(toManagedUser)),
+    list: base.users.list.use(requireLocalUsers).handler(async ({ context }) =>
+      // Service accounts are managed in their workspace
+      (await context.db.auth.listUsers()).filter(user => user.kind === 'person').map(toManagedUser)
+    ),
 
     create: base.users.create.use(requireLocalUsers).handler(async ({ input, context }) => {
       const { db, passwordHasher } = context;
@@ -87,7 +95,7 @@ const router = base.router({
     update: base.users.update.use(requireLocalUsers).handler(async ({ input, context }) => {
       const { db, event } = context;
       const { id, ...changes } = input;
-      const current = found(await db.auth.getUser(id), 'User not found');
+      const current = found(await personOf(db, id), 'User not found');
 
       if (
         id === event.context.user.id &&
@@ -117,7 +125,7 @@ const router = base.router({
       .use(requireLocalUsers)
       .handler(async ({ input, context }) => {
         const { db, passwordHasher } = context;
-        const user = found(await db.auth.getUser(input.id), 'User not found');
+        const user = found(await personOf(db, input.id), 'User not found');
         requireLocal(user);
 
         const now = new Date();

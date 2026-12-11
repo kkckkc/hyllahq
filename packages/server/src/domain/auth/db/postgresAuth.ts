@@ -19,7 +19,8 @@ export class PostgresAuthDatabase extends PostgresDatabaseBase implements AuthDa
 
   async createUser(user: UserDbCreate) {
     const rows = await this.sql<UserDbResult[]>`
-      INSERT INTO app_user ${this.sql(user)} RETURNING *
+      INSERT INTO app_user ${this.sql({ kind: 'person', service_workspace_id: null, ...user })}
+      RETURNING *
     `.catch(normalizePostgresError);
     return rows[0]!;
   }
@@ -54,6 +55,14 @@ export class PostgresAuthDatabase extends PostgresDatabaseBase implements AuthDa
   async listUsers() {
     const rows = await this.sql<UserDbResult[]>`
       SELECT * FROM app_user ORDER BY created_at, id
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
+  async listServiceAccounts(workspaceId: string) {
+    const rows = await this.sql<UserDbResult[]>`
+      SELECT * FROM app_user WHERE kind = 'service' AND service_workspace_id = ${workspaceId}
+      ORDER BY created_at, id
     `.catch(normalizePostgresError);
     return [...rows];
   }

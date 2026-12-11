@@ -20,8 +20,8 @@ export class SqliteApiTokensDatabase extends SqliteDatabaseBase implements ApiTo
     this.run(
       `INSERT INTO api_token (id, user_id, workspace_id, name, token_hash, prefix, capabilities,
                               catalogs, locales, attribute_groups, created_at, expires_at,
-                              last_used_at, last_used_ip, revoked_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                              last_used_at, last_used_ip, revoked_at, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         token.id,
         token.user_id,
@@ -37,7 +37,8 @@ export class SqliteApiTokensDatabase extends SqliteDatabaseBase implements ApiTo
         token.expires_at?.toISOString() ?? null,
         token.last_used_at?.toISOString() ?? null,
         token.last_used_ip,
-        token.revoked_at?.toISOString() ?? null
+        token.revoked_at?.toISOString() ?? null,
+        token.created_by
       ]
     );
   }
