@@ -1,8 +1,16 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
-import type { ResolvedValue } from '@hyllahq/api-types/valuesContract';
+import type { ResolvedValue, ValueProvenance } from '@hyllahq/api-types/valuesContract';
 import { describe, expect, it } from 'vitest';
 import { ownershipLock, sourceNotes } from './valueOwnership';
 
+const provenance = (source: string): ValueProvenance => ({
+  source,
+  actor: null,
+  token: null,
+  job: null,
+  raw_ref: null,
+  updated_at: '2026-12-09T12:00:00Z'
+});
 const attribute = (sources: string[]) => ({ sources }) as Pick<Attribute, 'sources'>;
 const resolved = (
   source: string,
@@ -32,13 +40,17 @@ describe('sourceNotes', () => {
   });
 
   it('shows a hand edit over an upstream value as an override', () => {
-    const notes = sourceNotes(resolved('ui', [{ source: 'import:erp', value: 'E-1' }]));
+    const notes = sourceNotes(
+      resolved('ui', [{ source: 'import:erp', value: 'E-1', provenance: provenance('import:erp') }])
+    );
     expect(notes.conflict).toBe('overrides import:erp');
     expect(notes.conflicts).toEqual(['import:erp: E-1']);
   });
 
   it('shows a hand edit that lost to the owner as a conflict', () => {
-    const notes = sourceNotes(resolved('import:erp', [{ source: 'ui', value: 'by hand' }]));
+    const notes = sourceNotes(
+      resolved('import:erp', [{ source: 'ui', value: 'by hand', provenance: provenance('ui') }])
+    );
     expect(notes).toMatchObject({ from: 'import:erp', conflict: 'conflict' });
     expect(notes.conflicts).toEqual(['Set by hand: by hand']);
   });

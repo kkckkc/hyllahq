@@ -307,7 +307,7 @@ describe('imports', () => {
   it('records each row as one version under the import source, and skips unchanged values', async () => {
     const text = 'ERP,Name,Weight\nE-1,Chair,4.5\n';
     const first = await json<{ id: string }>(upload(text));
-    await call('POST', `${base}/transfers/imports`, mapping(first.id));
+    const run = await json(call('POST', `${base}/transfers/imports`, mapping(first.id)));
     await runJobs();
     const second = await json<{ id: string }>(upload(text));
     const again = await json(call('POST', `${base}/transfers/imports`, mapping(second.id)));
@@ -317,15 +317,25 @@ describe('imports', () => {
       status: 'succeeded',
       progress: { done: 1, changed: 0, failed: 0 }
     });
-    const candidates = await json<{ attribute_id: string; source: string }[]>(
-      call('GET', `${base}/entities/${chair}/value-candidates`)
-    );
+    const candidates = await json<
+      { attribute_id: string; source: string; provenance: Record<string, unknown> }[]
+    >(call('GET', `${base}/entities/${chair}/value-candidates`));
     expect(candidates.map(candidate => candidate.source)).toEqual(['import', 'import']);
+    // Each value records the run that wrote it and where in the file it was read
+    expect(candidates.find(candidate => candidate.attribute_id === name)?.provenance).toMatchObject(
+      {
+        source: 'import',
+        actor: { name: expect.any(String) },
+        token: null,
+        job: run['id'],
+        raw_ref: "products.csv, row 2, column 'Name'"
+      }
+    );
     const history = await json<{ items: Record<string, unknown>[] }>(
       call('GET', `${base}/entities/${chair}/history`)
     );
     expect(history.items).toMatchObject([
-      { source: 'import', message: 'Import of products.csv', change_count: 2 }
+      { source: 'import', message: 'Import of products.csv', change_count: 2, job: run['id'] }
     ]);
   });
 

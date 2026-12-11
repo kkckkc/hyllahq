@@ -2,7 +2,7 @@ import { historyContract, type HistoryVersion } from '@hyllahq/api-types/history
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
-import type { AuthenticatedEvent } from '../../middleware/auth';
+import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
@@ -21,6 +21,8 @@ const toVersion = (version: HistoryVersionDb): HistoryVersion => ({
   sequence: version.sequence,
   created_at: version.created_at.toISOString(),
   actor: version.actor,
+  token: version.token,
+  job: version.job,
   source: version.source,
   message: version.message,
   change_count: version.change_count
@@ -107,7 +109,7 @@ const router = base.router({
         const sequence = await context.db.core.transaction(tx =>
           restoreEntity(
             tx,
-            { workspaceId: input.workspace, actor: context.event.context.user.id },
+            auditContextOf(context.event, input.workspace),
             input.id,
             input.sequence
           )

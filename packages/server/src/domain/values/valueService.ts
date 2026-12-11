@@ -47,9 +47,15 @@ type Options = { fallbacks?: LocaleFallbacks };
 
 export type WriteContext = {
   workspaceId: string;
+  /** The user who writes; with `token`, `job` and `rawRef` it is the provenance of the value */
   actor?: string | null;
+  /** The API token the value is written through */
+  token?: string | null;
   job?: string | null;
+  /** Where in the upstream input the value was read, for example a file row and column */
   rawRef?: string | null;
+  /** The source of the change set; defaults to the value's source */
+  changeSource?: string;
   message?: string | null;
   /** Records under this change set instead of opening one, so a request is one version */
   changeSet?: ChangeSetHandle;
@@ -271,7 +277,9 @@ const applyChange = async (
       (await openChangeSet(tx, {
         workspaceId: context.workspaceId,
         actor: context.actor ?? null,
-        source: address.source,
+        token: context.token ?? null,
+        job: context.job ?? null,
+        source: context.changeSource ?? address.source,
         message: context.message ?? null
       }));
 
@@ -545,12 +553,14 @@ export const setValue = async (
   await checkReferences(db, context.workspaceId, definition, parsed.value, existing?.value);
   const mark = await sourceMark(db, context.workspaceId, address, sourceLocale);
 
-  await applyChange(db, context, address, options, previous => ({
+  await applyChange(db, context, address, options, () => ({
     ...keyOf(context.workspaceId, address),
     state,
     value: parsed.value,
     number: parsed.number,
-    actor: context.actor ?? previous?.actor ?? null,
+    // Provenance describes the latest write only, never a mix of this writer and the one before
+    actor: context.actor ?? null,
+    token: context.token ?? null,
     job: context.job ?? null,
     raw_ref: context.rawRef ?? null,
     source_locale: mark?.source_locale ?? null,
@@ -623,6 +633,25 @@ export const setValueState = async (
   if (!changed) throw new ValueError('Value not found');
 };
 
+/** Where a stored value came from: who wrote it, how and when. */
+export type Provenance = {
+  source: string;
+  actor: string | null;
+  token: string | null;
+  job: string | null;
+  raw_ref: string | null;
+  updated_at: Date;
+};
+
+export const provenanceOf = (candidate: ValueCandidateDb): Provenance => ({
+  source: candidate.source,
+  actor: candidate.actor,
+  token: candidate.token,
+  job: candidate.job,
+  raw_ref: candidate.raw_ref,
+  updated_at: candidate.updated_at
+});
+
 export type ReadValue = {
   attribute_id: string;
   value: unknown;
@@ -636,7 +665,9 @@ export type ReadValue = {
   /** The locale the value is taken from when a fallback locale supplied it; null otherwise. */
   fallback: { locale: string } | null;
   /** Other sources with a different value at the same address, which lost on precedence. */
-  conflicts: { source: string; value: unknown }[];
+  conflicts: { source: string; value: unknown; provenance: Provenance }[];
+  /** Where the value shown came from. */
+  provenance: Provenance;
   /** The locale the value was translated from, when it is a translation. */
   source_locale: string | null;
   /** True when the source of the translation changed after it was written or confirmed. */
@@ -679,18 +710,20 @@ export const readValues = async (
       ...withSources(policies.get(attributeId))
     });
     if (result) {
-      const winner = candidates.find(
-        candidate =>
-          candidate.attribute_id === attributeId &&
-          candidate.entity_id === result.from.entity_id &&
-          candidate.locale === result.from.locale &&
-          candidate.channel === result.from.channel &&
-          candidate.source === result.from.source
-      );
+      const at = (source: string) =>
+        candidates.find(
+          candidate =>
+            candidate.attribute_id === attributeId &&
+            candidate.entity_id === result.from.entity_id &&
+            candidate.locale === result.from.locale &&
+            candidate.channel === result.from.channel &&
+            candidate.source === source
+        )!;
+      const winner = at(result.from.source);
       values.push({
         attribute_id: attributeId,
-        source_locale: winner?.source_locale ?? null,
-        outdated: winner ? await isOutdated(db, workspaceId, chain, winner) : false,
+        source_locale: winner.source_locale,
+        outdated: await isOutdated(db, workspaceId, chain, winner),
         inherited: result.from.entity_id !== entityId,
         overridden:
           result.from.entity_id === entityId &&
@@ -701,7 +734,12 @@ export const readValues = async (
               candidate.state === 'active'
           ),
         dormant: !allowed.has(attributeId),
-        ...result
+        ...result,
+        conflicts: result.conflicts.map(conflict => ({
+          ...conflict,
+          provenance: provenanceOf(at(conflict.source))
+        })),
+        provenance: provenanceOf(winner)
       });
     }
   }

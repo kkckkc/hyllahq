@@ -19,6 +19,28 @@ const address = z.object({
   channel: scopeSchema
 });
 
+const provenanceSchema = z
+  .object({
+    source: z.string().describe('The source that wrote the value, such as `ui` or `import:erp`'),
+    actor: z
+      .object({ id: z.string(), name: z.string() })
+      .nullable()
+      .describe('The user who wrote the value; null for system writes'),
+    token: z
+      .object({ id: z.string(), name: z.string() })
+      .nullable()
+      .describe('The API token the value was written through; null for sessions and jobs'),
+    job: z.string().nullable().describe('The job run that wrote the value, such as an import'),
+    raw_ref: z
+      .string()
+      .nullable()
+      .describe('Where in the upstream input the value was read, such as a file row and column'),
+    updated_at: z.string().describe('When the value was written, ISO 8601')
+  })
+  .describe('Where a stored value came from');
+
+export type ValueProvenance = z.infer<typeof provenanceSchema>;
+
 const resolvedValueSchema = z.object({
   attribute_id: z.string(),
   value: z.unknown(),
@@ -46,8 +68,11 @@ const resolvedValueSchema = z.object({
     source: z.string()
   }),
   conflicts: z
-    .array(z.object({ source: z.string(), value: z.unknown() }))
-    .describe('Other sources that set a different value at the same address and lost on precedence')
+    .array(z.object({ source: z.string(), value: z.unknown(), provenance: provenanceSchema }))
+    .describe(
+      'Other sources that set a different value at the same address and lost on precedence'
+    ),
+  provenance: provenanceSchema
 });
 
 const candidateSchema = z.object({
@@ -58,7 +83,8 @@ const candidateSchema = z.object({
   state: z.enum(['active', 'proposed', 'rejected']),
   value: z.unknown(),
   source_locale: scopeSchema.nullable(),
-  outdated: z.boolean()
+  outdated: z.boolean(),
+  provenance: provenanceSchema
 });
 
 /** Anyone signed in can read; changes require the data.edit capability. */

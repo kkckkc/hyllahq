@@ -28,6 +28,8 @@ export const historyVersionSchema = z.object({
   sequence: z.number().int().describe('Per workspace, shared by all changes of one request'),
   created_at: z.string(),
   actor: z.string().nullable(),
+  token: z.string().nullable().describe('The API token the changes were made through'),
+  job: z.string().nullable().describe('The job run that made the changes, such as an import'),
   source: z.string(),
   message: z.string().nullable(),
   change_count: z.number().int()

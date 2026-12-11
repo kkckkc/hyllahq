@@ -22,6 +22,8 @@ export const auditEntrySchema = z.object({
   ordinal: z.number().int(),
   created_at: z.string(),
   actor: z.string().nullable(),
+  token: z.string().nullable().describe('The API token the changes were made through'),
+  job: z.string().nullable().describe('The job run that made the changes, such as an import'),
   source: z.string(),
   message: z.string().nullable(),
   target_kind: auditKindSchema,

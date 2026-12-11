@@ -175,6 +175,8 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
         changeSet ??= await openChangeSet(on, {
           workspaceId,
           actor: userId,
+          token: payload.token_id,
+          job: context.runId,
           source: payload.source,
           message: `Import of ${file.name}`
         });
@@ -233,15 +235,17 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       const target = entityId;
       const rights = await recordRights(tx, access, workspaceId, target, 'data.edit');
       const errors: JobRecordErrorInput[] = [];
-      const write: WriteContext = {
-        workspaceId,
-        actor: userId,
-        job: context.runId,
-        rawRef: recordRef,
-        lazyChangeSet
-      };
       for (const column of columns) {
         const cell = record[column.index] ?? '';
+        const write: WriteContext = {
+          workspaceId,
+          actor: userId,
+          token: payload.token_id,
+          job: context.runId,
+          // Where the value was read, so it can be found again in the file
+          rawRef: `${file.name}, ${recordRef}, column '${column.mapping.column.trim()}'`,
+          lazyChangeSet
+        };
         const valueError = (code: string, message: string) =>
           errors.push({ ...rowError(code, message), entity_id: target, field: column.field });
         const address = {

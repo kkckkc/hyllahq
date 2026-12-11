@@ -49,7 +49,7 @@ export class PostgresAuditDatabase extends PostgresDatabaseBase implements Audit
       FROM audit_event e JOIN change_set c ON c.id = e.change_set_id ${where}
     `.catch(normalizePostgresError);
     const items = await this.sql<AuditEntryDb[]>`
-      SELECT e.*, c.sequence, c.actor, c.source, c.message, c.created_at
+      SELECT e.*, c.sequence, c.actor, c.token, c.job, c.source, c.message, c.created_at
       FROM audit_event e JOIN change_set c ON c.id = e.change_set_id ${where}
       ORDER BY c.sequence DESC, e.ordinal LIMIT ${filter.limit} OFFSET ${filter.offset}
     `.catch(normalizePostgresError);

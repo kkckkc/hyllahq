@@ -16,7 +16,7 @@ export class RestoreError extends Error {}
 
 type Net = ReturnType<typeof netChanges>[number];
 
-type Context = { workspaceId: string; actor: string };
+type Context = { workspaceId: string; actor: string; token?: string | null; source?: string };
 
 const NEWEST = Number.MAX_SAFE_INTEGER;
 
@@ -165,6 +165,8 @@ export const restoreEntity = async (
   const changeSet = await openChangeSet(tx, {
     workspaceId,
     actor: context.actor,
+    token: context.token ?? null,
+    source: context.source ?? 'ui',
     message: `Restored version ${sequence}`
   });
   const scoped = { ...context, changeSet };

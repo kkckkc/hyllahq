@@ -25,6 +25,8 @@ export type EntityChangeDb = {
 export type HistoryVersionDb = {
   sequence: number;
   actor: string | null;
+  token: string | null;
+  job: string | null;
   source: string;
   message: string | null;
   created_at: Date;

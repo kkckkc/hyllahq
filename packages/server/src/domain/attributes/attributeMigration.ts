@@ -214,6 +214,7 @@ export const applyAttributeMigration = async (
     }
 
     const now = new Date();
+    // A converted value keeps its provenance: it is the same value, written by the same source
     for (const { candidate, value, number } of convert) {
       await tx.values.upsertCandidate({ ...candidate, value, number, updated_at: now });
     }

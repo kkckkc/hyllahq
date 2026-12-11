@@ -121,6 +121,13 @@
       value overridden by hand, the record shows the conflict. Attributes let every source write by default, with
       hand edits first, and policy changes are versioned in the audit log.
 
+    - @id:hh.model.value-provenance
+      Every stored value records where it came from: its source, who wrote it (a user, or the API token they used),
+      when, and for imports the job and the file, row and column it was read from. A later write replaces all of
+      it. The record editor shows this for the value shown and for every other source that holds a different value,
+      linking to the import. The API returns it with values and candidates, and history and the audit log record the
+      job and token of each change.
+
     - @id:hh.model.relation-types
       Administrators can define relation types between entity types.
 

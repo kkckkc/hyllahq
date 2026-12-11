@@ -22,6 +22,8 @@ for (const { driver, create, skip } of databases) {
         workspace_id: 'default',
         sequence: await db.values.nextSequence('default'),
         actor,
+        token: null,
+        job: null,
         source: 'ui',
         message: null,
         created_at: at

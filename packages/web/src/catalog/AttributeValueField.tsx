@@ -7,6 +7,7 @@ import styles from './EntityDetailPage.module.css';
 import { ValueInput } from './ValueInput';
 import { type ValueDraft, draftFromValue, valueCell } from './valueDraft';
 import { sourceNotes } from './valueOwnership';
+import { ValueProvenancePopover } from './ValueProvenancePopover';
 
 const scopeLabel = (attribute: Attribute) =>
   [attribute.scopable && 'per channel', attribute.localizable && 'per locale']
@@ -83,6 +84,7 @@ export const AttributeValueField = ({
         {fallback && <span className={styles.chip}>fallback</span>}
         {outdated && <span className={styles.chip}>outdated</span>}
         {edit && <span className={styles.chip}>unsaved</span>}
+        {resolved && <ValueProvenancePopover resolved={resolved} />}
       </div>
       <ValueInput
         attribute={attribute}

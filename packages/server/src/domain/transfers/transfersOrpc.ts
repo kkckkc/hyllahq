@@ -12,7 +12,7 @@ import {
 import { implement, ORPCError } from '@orpc/server';
 import type { z } from 'zod';
 import type { DatabaseAdapter } from '../../db/database';
-import type { AuthenticatedEvent } from '../../middleware/auth';
+import { type AuthenticatedEvent, tokenIdOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
@@ -259,7 +259,8 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
             file_id: file.id,
             reapply: spec.reapply ?? false,
             mapping_hash: mappingHash(mapping),
-            token_grant: tokenGrant(context)
+            token_grant: tokenGrant(context),
+            token_id: tokenIdOf(context.event)
           };
 
           const run = await context.db.core.transaction(async tx => {

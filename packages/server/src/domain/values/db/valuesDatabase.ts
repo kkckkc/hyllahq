@@ -16,8 +16,13 @@ export type ValueCandidateDb = CandidateKey & {
   value: unknown;
   /** The number to filter on, see `parseAttributeValue` */
   number: number | null;
+  /** The user who wrote the value; null for system writes. */
   actor: string | null;
+  /** The API token the value was written through; null for session and system writes. */
+  token: string | null;
+  /** The job run that wrote the value, for example an import. */
   job: string | null;
+  /** Where in the upstream input the value was read, for example a file row and column. */
   raw_ref: string | null;
   /** The locale this value was translated from; null when it is not a translation. */
   source_locale: string | null;
@@ -31,6 +36,8 @@ export type ChangeSetDb = {
   workspace_id: string;
   sequence: number;
   actor: string | null;
+  token: string | null;
+  job: string | null;
   source: string;
   message: string | null;
   created_at: Date;

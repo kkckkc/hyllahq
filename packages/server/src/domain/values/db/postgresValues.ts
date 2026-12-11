@@ -67,15 +67,16 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
   async upsertCandidate(candidate: ValueCandidateDb) {
     await this.sql`
       INSERT INTO value_candidate (workspace_id, entity_id, attribute_id, locale, channel, source,
-        state, value, number, actor, job, raw_ref, source_locale, source_sequence, updated_at)
+        state, value, number, actor, token, job, raw_ref, source_locale, source_sequence, updated_at)
       VALUES (${candidate.workspace_id}, ${candidate.entity_id}, ${candidate.attribute_id},
         ${candidate.locale}, ${candidate.channel}, ${candidate.source}, ${candidate.state},
-        ${this.json(candidate.value)}, ${candidate.number}, ${candidate.actor}, ${candidate.job},
+        ${this.json(candidate.value)}, ${candidate.number}, ${candidate.actor}, ${candidate.token},
+        ${candidate.job},
         ${candidate.raw_ref}, ${candidate.source_locale}, ${candidate.source_sequence},
         ${candidate.updated_at})
       ON CONFLICT (workspace_id, entity_id, attribute_id, locale, channel, source) DO UPDATE SET
         state = EXCLUDED.state, value = EXCLUDED.value, number = EXCLUDED.number,
-        actor = EXCLUDED.actor, job = EXCLUDED.job, raw_ref = EXCLUDED.raw_ref,
+        actor = EXCLUDED.actor, token = EXCLUDED.token, job = EXCLUDED.job, raw_ref = EXCLUDED.raw_ref,
         source_locale = EXCLUDED.source_locale, source_sequence = EXCLUDED.source_sequence,
         updated_at = EXCLUDED.updated_at
     `.catch(normalizePostgresError);

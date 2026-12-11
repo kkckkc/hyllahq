@@ -16,6 +16,10 @@ export type ChangeSetHandle = {
 export type ChangeSetOptions = {
   workspaceId: string;
   actor?: string | null;
+  /** The API token the changes are made through. */
+  token?: string | null;
+  /** The job run that makes the changes. */
+  job?: string | null;
   source?: string;
   message?: string | null;
 };
@@ -32,6 +36,8 @@ export const openChangeSet = async (
     workspace_id: options.workspaceId,
     sequence,
     actor: options.actor ?? null,
+    token: options.token ?? null,
+    job: options.job ?? null,
     source: options.source ?? 'ui',
     message: options.message ?? null,
     created_at: new Date()

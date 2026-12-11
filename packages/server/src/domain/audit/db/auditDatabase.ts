@@ -37,6 +37,8 @@ export type AuditEventDb = {
 export type AuditEntryDb = AuditEventDb & {
   sequence: number;
   actor: string | null;
+  token: string | null;
+  job: string | null;
   source: string;
   message: string | null;
   created_at: Date;

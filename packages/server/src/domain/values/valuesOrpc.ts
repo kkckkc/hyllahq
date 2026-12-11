@@ -1,7 +1,7 @@
 import { unscoped, valuesContract } from '@hyllahq/api-types/valuesContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
-import type { AuthenticatedEvent } from '../../middleware/auth';
+import { type AuthenticatedEvent, auditSourceOf, tokenIdOf } from '../../middleware/auth';
 import { AttributeValueError } from '../attributes/attributeValues';
 import { enforceAccess } from '../../utils/access';
 import { isViewable, viewableAttributes, viewableLocales } from '../workspace/recordAccess';
@@ -15,7 +15,11 @@ import {
   removeValue,
   setValue,
   OwnershipError,
-  ValueError
+  provenanceOf,
+  type Provenance,
+  type ReadValue,
+  ValueError,
+  type WriteContext
 } from './valueService';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -26,29 +30,93 @@ const base = implement(valuesContract).$context<Context>().use(enforceAccess);
 export const toStored = (scope: string) => (scope === unscoped ? '' : scope);
 const toApi = (scope: string) => (scope === '' ? unscoped : scope);
 
-const toApiValue = ({
-  attribute_id,
-  value,
-  inherited,
-  overridden,
-  dormant,
-  from,
-  fallback,
-  source_locale,
-  outdated,
-  conflicts
-}: Awaited<ReturnType<typeof readValues>>[number]) => ({
-  attribute_id,
-  value,
-  inherited,
-  overridden,
-  dormant,
-  source_locale: source_locale && toApi(source_locale),
-  outdated,
-  fallback: fallback && { locale: toApi(fallback.locale) },
-  from: { ...from, locale: toApi(from.locale), channel: toApi(from.channel) },
-  conflicts
+/** Who writes through this call: the user, and the API token when it is a token call. */
+const writeContext = (context: Context, workspaceId: string): WriteContext => ({
+  workspaceId,
+  actor: context.event.context.user.id,
+  token: tokenIdOf(context.event),
+  changeSource: auditSourceOf(context.event)
 });
+
+type Names = { users: Map<string, string>; tokens: Map<string, string> };
+
+/** The names of the users and tokens the provenance of a response refers to, read once each. */
+const namesFor = async (db: DatabaseAdapter, provenances: Provenance[]): Promise<Names> => {
+  const ids = (pick: (provenance: Provenance) => string | null) => [
+    ...new Set(provenances.map(pick).filter(id => id !== null))
+  ];
+  const users = await Promise.all(
+    ids(provenance => provenance.actor).map(async id => {
+      const user = await db.auth.getUser(id);
+      return [id, user?.display_name ?? id] as const;
+    })
+  );
+  const tokens = await Promise.all(
+    ids(provenance => provenance.token).map(async id => {
+      const token = await db.apiTokens.getToken(id);
+      return [id, token?.name ?? id] as const;
+    })
+  );
+  return { users: new Map(users), tokens: new Map(tokens) };
+};
+
+const toApiProvenance = (provenance: Provenance, names: Names) => ({
+  source: provenance.source,
+  actor:
+    provenance.actor === null
+      ? null
+      : { id: provenance.actor, name: names.users.get(provenance.actor) ?? provenance.actor },
+  token:
+    provenance.token === null
+      ? null
+      : { id: provenance.token, name: names.tokens.get(provenance.token) ?? provenance.token },
+  job: provenance.job,
+  raw_ref: provenance.raw_ref,
+  updated_at: provenance.updated_at.toISOString()
+});
+
+const provenancesOf = (values: ReadValue[]) =>
+  values.flatMap(value => [
+    value.provenance,
+    ...value.conflicts.map(conflict => conflict.provenance)
+  ]);
+
+const toApiValue =
+  (names: Names) =>
+  ({
+    attribute_id,
+    value,
+    inherited,
+    overridden,
+    dormant,
+    from,
+    fallback,
+    source_locale,
+    outdated,
+    conflicts,
+    provenance
+  }: ReadValue) => ({
+    attribute_id,
+    value,
+    inherited,
+    overridden,
+    dormant,
+    source_locale: source_locale && toApi(source_locale),
+    outdated,
+    fallback: fallback && { locale: toApi(fallback.locale) },
+    from: { ...from, locale: toApi(from.locale), channel: toApi(from.channel) },
+    conflicts: conflicts.map(conflict => ({
+      ...conflict,
+      provenance: toApiProvenance(conflict.provenance, names)
+    })),
+    provenance: toApiProvenance(provenance, names)
+  });
+
+/** Values as the API returns them, with the names their provenance refers to. */
+const toApiValues = async (db: DatabaseAdapter, values: ReadValue[]) => {
+  const names = await namesFor(db, provenancesOf(values));
+  return values.map(toApiValue(names));
+};
 
 /** Service errors are about what the caller asked for. */
 const orBadRequest = async <T>(promise: Promise<T>) => {
@@ -86,7 +154,10 @@ const router = base.router({
         input.workspace,
         input.id
       );
-      return resolved.filter(value => readable(value.attribute_id)).map(toApiValue);
+      return toApiValues(
+        context.db,
+        resolved.filter(value => readable(value.attribute_id))
+      );
     }),
 
     candidates: values.candidates.handler(async ({ input, context }) => {
@@ -106,21 +177,22 @@ const router = base.router({
         input.id
       );
       const chain = await orBadRequest(entityChain(context.db, input.workspace, input.id));
+      const visible = candidates.filter(
+        candidate => isViewable(reach, candidate.locale) && readable(candidate.attribute_id)
+      );
+      const names = await namesFor(context.db, visible.map(provenanceOf));
       return Promise.all(
-        candidates
-          .filter(
-            candidate => isViewable(reach, candidate.locale) && readable(candidate.attribute_id)
-          )
-          .map(async candidate => ({
-            attribute_id: candidate.attribute_id,
-            locale: toApi(candidate.locale),
-            channel: toApi(candidate.channel),
-            source: candidate.source,
-            state: candidate.state,
-            value: candidate.value,
-            source_locale: candidate.source_locale,
-            outdated: await isOutdated(context.db, input.workspace, chain, candidate)
-          }))
+        visible.map(async candidate => ({
+          attribute_id: candidate.attribute_id,
+          locale: toApi(candidate.locale),
+          channel: toApi(candidate.channel),
+          source: candidate.source,
+          state: candidate.state,
+          value: candidate.value,
+          source_locale: candidate.source_locale,
+          outdated: await isOutdated(context.db, input.workspace, chain, candidate),
+          provenance: toApiProvenance(provenanceOf(candidate), names)
+        }))
       );
     }),
 
@@ -133,8 +205,12 @@ const router = base.router({
           channel: toStored(input.channel)
         })
       );
-      const match = resolved.find(value => value.attribute_id === input.attribute_id);
-      return toApiValue(found(match ?? null, 'No value'));
+      const match = found(
+        resolved.find(value => value.attribute_id === input.attribute_id) ?? null,
+        'No value'
+      );
+      const [value] = await toApiValues(context.db, [match]);
+      return value!;
     }),
 
     set: values.set.handler(async ({ input, context }) => {
@@ -144,7 +220,7 @@ const router = base.router({
       await orBadRequest(
         setValue(
           context.db,
-          { workspaceId: input.workspace, actor: context.event.context.user.id },
+          writeContext(context, input.workspace),
           { entityId: input.id, attributeId: input.attribute_id, locale, channel, source: 'ui' },
           input.value,
           input.source_locale === undefined ? {} : { sourceLocale: toStored(input.source_locale) }
@@ -152,23 +228,19 @@ const router = base.router({
       );
       const resolved = await readValues(context.db, input.workspace, input.id, { locale, channel });
       const match = resolved.find(value => value.attribute_id === input.attribute_id);
-      return match ? toApiValue(match) : null;
+      return match ? (await toApiValues(context.db, [match]))[0]! : null;
     }),
 
     markCurrent: values.markCurrent.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       await orBadRequest(
-        markCurrent(
-          context.db,
-          { workspaceId: input.workspace, actor: context.event.context.user.id },
-          {
-            entityId: input.id,
-            attributeId: input.attribute_id,
-            locale: toStored(input.locale),
-            channel: toStored(input.channel),
-            source: 'ui'
-          }
-        )
+        markCurrent(context.db, writeContext(context, input.workspace), {
+          entityId: input.id,
+          attributeId: input.attribute_id,
+          locale: toStored(input.locale),
+          channel: toStored(input.channel),
+          source: 'ui'
+        })
       );
       return { ok: true };
     }),
@@ -176,17 +248,13 @@ const router = base.router({
     remove: values.remove.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const removed = await orBadRequest(
-        removeValue(
-          context.db,
-          { workspaceId: input.workspace, actor: context.event.context.user.id },
-          {
-            entityId: input.id,
-            attributeId: input.attribute_id,
-            locale: toStored(input.locale),
-            channel: toStored(input.channel),
-            source: 'ui'
-          }
-        )
+        removeValue(context.db, writeContext(context, input.workspace), {
+          entityId: input.id,
+          attributeId: input.attribute_id,
+          locale: toStored(input.locale),
+          channel: toStored(input.channel),
+          source: 'ui'
+        })
       );
       if (!removed) throw new ORPCError('NOT_FOUND', { message: 'Value not found' });
       return { ok: true };

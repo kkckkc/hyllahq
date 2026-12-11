@@ -96,11 +96,11 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
   async upsertCandidate(candidate: ValueCandidateDb) {
     this.run(
       `INSERT INTO value_candidate (workspace_id, entity_id, attribute_id, locale, channel, source,
-         state, value, number, actor, job, raw_ref, source_locale, source_sequence, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         state, value, number, actor, token, job, raw_ref, source_locale, source_sequence, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (workspace_id, entity_id, attribute_id, locale, channel, source) DO UPDATE SET
          state = excluded.state, value = excluded.value, number = excluded.number,
-         actor = excluded.actor, job = excluded.job, raw_ref = excluded.raw_ref,
+         actor = excluded.actor, token = excluded.token, job = excluded.job, raw_ref = excluded.raw_ref,
          source_locale = excluded.source_locale, source_sequence = excluded.source_sequence,
          updated_at = excluded.updated_at`,
       [
@@ -109,6 +109,7 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
         JSON.stringify(candidate.value),
         candidate.number,
         candidate.actor,
+        candidate.token,
         candidate.job,
         candidate.raw_ref,
         candidate.source_locale,
@@ -134,13 +135,16 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
 
   async createChangeSet(changeSet: ChangeSetDb) {
     this.run(
-      `INSERT INTO change_set (id, workspace_id, sequence, actor, source, message, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO change_set (id, workspace_id, sequence, actor, token, job, source, message,
+         created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         changeSet.id,
         changeSet.workspace_id,
         changeSet.sequence,
         changeSet.actor,
+        changeSet.token,
+        changeSet.job,
         changeSet.source,
         changeSet.message,
         changeSet.created_at.toISOString()
