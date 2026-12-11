@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { DatabaseAdapter } from '../../db/database';
-import { MappingError, mapCell, mappingHash, rowHash } from './importMapping';
+import {
+  isEmptyJsonValue,
+  MappingError,
+  mapCell,
+  mapJsonValue,
+  mappingHash,
+  rowHash
+} from './importMapping';
 
 const identifiers: Record<string, string> = { 'erp|E-1': 'id-1', 'erp|E-2': 'id-2' };
 const db = {
@@ -44,6 +51,54 @@ describe('mapCell', () => {
   it('reads other cells as they are', async () => {
     expect(await mapCell(db, 'ws', select, {}, ' red ')).toBe('red');
     expect(await mapCell(db, 'ws', { code: 'n', type: 'number', config: {} }, {}, '4,5')).toBe(4.5);
+  });
+});
+
+describe('mapJsonValue', () => {
+  const map = { value_map: { RD: 'red', BL: 'blue' } };
+  const number = { code: 'n', type: 'number', config: {} } as const;
+
+  it('reads a string as a CSV cell', async () => {
+    expect(await mapJsonValue(db, 'ws', number, {}, '4,5')).toBe(4.5);
+    expect(await mapJsonValue(db, 'ws', select, map, 'BL')).toBe('blue');
+    expect(await mapJsonValue(db, 'ws', multi, map, 'RD|BL')).toEqual(['red', 'blue']);
+  });
+
+  it('takes other values as the value API does', async () => {
+    expect(await mapJsonValue(db, 'ws', number, {}, 4.5)).toBe(4.5);
+    const weight = { amount: 2, unit: 'kg' };
+    expect(await mapJsonValue(db, 'ws', number, {}, weight)).toBe(weight);
+  });
+
+  it('translates and looks up lists item by item', async () => {
+    expect(await mapJsonValue(db, 'ws', multi, map, ['RD', ' BL'])).toEqual(['red', 'blue']);
+    expect(await codeOf(mapJsonValue(db, 'ws', multi, map, ['RD', 'GR']))).toBe('unmapped_value');
+    const column = { reference_system: 'erp' };
+    expect(await mapJsonValue(db, 'ws', reference, column, ['E-1', 'E-2'])).toEqual([
+      'id-1',
+      'id-2'
+    ]);
+    expect(await codeOf(mapJsonValue(db, 'ws', reference, column, ['E-9']))).toBe(
+      'unknown_reference'
+    );
+  });
+
+  it('reports a value a mapped column cannot read as codes', async () => {
+    expect(await codeOf(mapJsonValue(db, 'ws', select, map, 4))).toBe('unmapped_value');
+    expect(await codeOf(mapJsonValue(db, 'ws', single, { reference_system: 'erp' }, 4))).toBe(
+      'unknown_reference'
+    );
+  });
+
+  it('treats null, blank strings and empty lists as empty', () => {
+    expect([null, ' ', [], 0, false, 'x'].map(isEmptyJsonValue)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+      false
+    ]);
   });
 });
 

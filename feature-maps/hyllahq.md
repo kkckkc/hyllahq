@@ -277,8 +277,13 @@
       An import source can create a record, of a chosen type and family and in chosen catalogs, for a row whose identifier
       no record has, with the identifier attached. A user limited to catalogs can only create records in their own.
 
-    - @id:hh.integration.json-sources @status:planned
-      Upstream systems can push JSON records through a saved import source with an API token.
+    - @id:hh.integration.json-sources
+      Upstream systems can push JSON records through a saved import source with an API token. Each record names its
+      identifier and mapped columns as top-level properties; strings are read as CSV cells, other values as the value
+      API takes them, a property left out keeps its value and null removes the source's own value. The push runs as an
+      import with the source's mapping, skips records unchanged since the source last applied them, from a file or a
+      push, and reports errors per record; it is followed on the Jobs page. The Import sources page shows each
+      source's push endpoint.
 
     - @id:hh.integration.csv-export
       Users can export the values of all records, or a catalog's records, to a CSV file with one column per attribute

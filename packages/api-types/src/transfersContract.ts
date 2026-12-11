@@ -120,8 +120,12 @@ const grantSchema = z.object({
  * What the job of a run receives. Runs act with the rights of the user who started them, looked
  * up when they run, narrowed to the token's grant when started with an API token.
  */
+export const importFormatSchema = z.enum(['csv', 'json']);
+
 export const importPayloadSchema = z.object({
   file_id: z.string(),
+  /** A CSV file with a header, or JSON records one per line */
+  format: importFormatSchema.default('csv'),
   source_id: z.string().nullable().default(null),
   match: matchSchema,
   columns: z.array(columnMappingSchema),
@@ -186,7 +190,9 @@ const transferRunSchema = z.object({
 
 const recordErrorSchema = z.object({
   seq: z.number().int(),
-  record_ref: z.string().describe('Where the record is in the input, e.g. row 12'),
+  record_ref: z
+    .string()
+    .describe('Where the record is in the input, e.g. row 12 of a file or record 3 of a push'),
   record_key: z.string().nullable().describe('The identifier of the record in the input'),
   entity_id: z.string().nullable(),
   field: z.string().nullable().describe('attribute code, locale and channel of the value'),
@@ -197,6 +203,27 @@ const recordErrorSchema = z.object({
         'unknown_reference, create_failed, forbidden'
     ),
   message: z.string()
+});
+
+/** The most records one push carries; more are sent in several pushes. */
+export const MAX_PUSHED_RECORDS = 1000;
+
+/** Records an upstream system pushes through a saved import source. */
+export const pushSpecSchema = z.object({
+  records: z
+    .array(z.record(z.string(), z.unknown()))
+    .min(1)
+    .max(MAX_PUSHED_RECORDS)
+    .describe(
+      'JSON objects. The identifier and each mapped column are top-level properties, named as ' +
+        'the columns of the source. A string is read as a CSV cell would be; other values take ' +
+        'the form of the value API. A property left out keeps the value; null, an empty string ' +
+        "or an empty list removes the source's own value"
+    ),
+  reapply: z
+    .boolean()
+    .default(false)
+    .describe('Applies every record, also those unchanged since the source last applied them')
 });
 
 const workspaceParam = z.object({ workspace: z.string() });
@@ -221,6 +248,17 @@ export const transfersContract = {
         .meta(access({ capability: 'data.edit' }))
         .route({ method: 'POST', path: '/workspaces/{workspace}/transfers/imports' })
         .input(z.intersection(workspaceParam, importSpecSchema))
+        .output(transferRunSchema),
+      push: oc
+        .meta(access({ capability: 'data.edit' }))
+        .route({
+          method: 'POST',
+          path: '/workspaces/{workspace}/import-sources/{id}/records',
+          description:
+            'Starts an import of JSON records with the mapping of a saved import source, for ' +
+            'upstream systems using an API token. The run is followed like any import'
+        })
+        .input(workspaceParam.extend({ id: z.string(), ...pushSpecSchema.shape }))
         .output(transferRunSchema)
     },
     exports: {
@@ -315,6 +353,8 @@ export type TransferKind = z.infer<typeof transferKindSchema>;
 export type ImportSpec = z.input<typeof importSpecSchema>;
 export type ExportSpec = z.input<typeof exportSpecSchema>;
 export type ImportPayload = z.infer<typeof importPayloadSchema>;
+export type ImportFormat = z.infer<typeof importFormatSchema>;
+export type PushSpec = z.input<typeof pushSpecSchema>;
 export type ColumnMapping = z.input<typeof columnMappingSchema>;
 export type CreateRecords = z.infer<typeof createRecordsSchema>;
 export type ExportPayload = z.infer<typeof exportPayloadSchema>;
