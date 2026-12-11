@@ -20,7 +20,14 @@ import {
 } from './transferDraft';
 
 const text = { type: 'text', config: {} };
-const name = { id: 'a1', code: 'name', label: 'Name', localizable: true, scopable: false, ...text };
+const name = {
+  id: 'a1',
+  code: 'name',
+  label: 'Name',
+  localizable: true,
+  scopable: false,
+  ...text
+};
 const weight = {
   id: 'a2',
   code: 'weight',
@@ -71,18 +78,39 @@ describe('guessColumn', () => {
   });
 
   it('matches codes and labels in any case, and leaves a locale to pick', () => {
-    expect(guessColumn('WEIGHT', attributes)).toMatchObject({ attribute_id: 'a2', locale: '*' });
-    expect(guessColumn('Net weight', attributes)).toMatchObject({ attribute_id: 'a2' });
-    expect(guessColumn('Name', attributes)).toMatchObject({ attribute_id: 'a1', locale: '' });
-    expect(guessColumn('Season', attributes)).toMatchObject({ attribute_id: null });
+    expect(guessColumn('WEIGHT', attributes)).toMatchObject({
+      attribute_id: 'a2',
+      locale: '*'
+    });
+    expect(guessColumn('Net weight', attributes)).toMatchObject({
+      attribute_id: 'a2'
+    });
+    expect(guessColumn('Name', attributes)).toMatchObject({
+      attribute_id: 'a1',
+      locale: ''
+    });
+    expect(guessColumn('Season', attributes)).toMatchObject({
+      attribute_id: null
+    });
   });
 });
 
 describe('withAttribute', () => {
   it('keeps the locale only when the attribute is localizable', () => {
-    const draft: ColumnDraft = { column: 'x', attribute_id: 'a1', locale: 'en', channel: '*' };
-    expect(withAttribute(draft, weight)).toMatchObject({ locale: '*', channel: '*' });
-    expect(withAttribute(draft, title)).toMatchObject({ locale: 'en', channel: '' });
+    const draft: ColumnDraft = {
+      column: 'x',
+      attribute_id: 'a1',
+      locale: 'en',
+      channel: '*'
+    };
+    expect(withAttribute(draft, weight)).toMatchObject({
+      locale: '*',
+      channel: '*'
+    });
+    expect(withAttribute(draft, title)).toMatchObject({
+      locale: 'en',
+      channel: ''
+    });
     expect(withAttribute(draft, null)).toMatchObject({ attribute_id: null });
   });
 
@@ -107,7 +135,12 @@ describe('guessSystem', () => {
 });
 
 describe('mappingProblem', () => {
-  const mapped: ColumnDraft = { column: 'Name', attribute_id: 'a1', locale: 'en', channel: '*' };
+  const mapped: ColumnDraft = {
+    column: 'Name',
+    attribute_id: 'a1',
+    locale: 'en',
+    channel: '*'
+  };
   const match = { column: 'ERP', system: 'erp' };
 
   it('asks for an identifier column, a system and a complete mapping', () => {
@@ -119,7 +152,12 @@ describe('mappingProblem', () => {
   });
 
   it('asks for an option for every code of a value map and a valid reference system', () => {
-    const coded = { ...mapped, attribute_id: 'a4', locale: '*', value_map: { RD: '' } };
+    const coded = {
+      ...mapped,
+      attribute_id: 'a4',
+      locale: '*',
+      value_map: { RD: '' }
+    };
     expect(mappingProblem([coded], match)).toMatch(/value map of Name/);
     expect(mappingProblem([{ ...coded, value_map: { RD: 'red' } }], match)).toBeNull();
     expect(mappingProblem([{ ...mapped, reference_system: 'E R P' }], match)).toMatch(/system/);
@@ -131,7 +169,13 @@ describe('saved sources', () => {
     match: { column: 'ERP', system: 'erp' },
     columns: [
       { column: 'Name', attribute_id: 'a1', locale: 'en', channel: '*' },
-      { column: 'Colour', attribute_id: 'a4', locale: '*', channel: '*', value_map: { RD: 'red' } },
+      {
+        column: 'Colour',
+        attribute_id: 'a4',
+        locale: '*',
+        channel: '*',
+        value_map: { RD: 'red' }
+      },
       { column: 'Gone', attribute_id: 'a2', locale: '*', channel: '*' }
     ]
   };
@@ -201,9 +245,12 @@ describe('progress', () => {
     expect(progressRatio({ ...run.progress, total: null })).toBeNull();
     expect(progressRatio({ ...run.progress, total: 0, done: 0 })).toBe(1);
     expect(describeProgress(run)).toBe('1,640 / 4,000 rows');
-    expect(describeProgress({ kind: 'export', progress: { ...run.progress, total: null } })).toBe(
-      '1,640 records'
-    );
+    expect(
+      describeProgress({
+        kind: 'export',
+        progress: { ...run.progress, total: null }
+      })
+    ).toBe('1,640 records');
     // The header is row 1
     expect(resumePoint(run)).toBe('row 1,642');
   });

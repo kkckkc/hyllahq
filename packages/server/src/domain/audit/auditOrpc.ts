@@ -59,4 +59,7 @@ const router = base.router({
 });
 
 export const createAuditHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

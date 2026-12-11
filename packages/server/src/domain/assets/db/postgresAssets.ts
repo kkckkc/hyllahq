@@ -1,11 +1,26 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
-import type { AssetDb, AssetFilter, AssetRowDb, AssetsDatabase } from './assetsDatabase';
+import type {
+  AssetDb,
+  AssetFilter,
+  AssetLocaleFileDb,
+  AssetRowDb,
+  AssetsDatabase,
+  LocaleFilePurpose
+} from './assetsDatabase';
 
 /** Escapes LIKE wildcards so that the search text is matched literally. */
 const like = (text: string) => `%${text.replace(/[\\%_]/g, match => `\\${match}`)}%`;
 
 // size is a BIGINT, which the driver returns as a string
-const mapAsset = (row: AssetRowDb): AssetRowDb => ({ ...row, size: Number(row.size) });
+const mapFile = (row: AssetLocaleFileDb): AssetLocaleFileDb => ({
+  ...row,
+  size: Number(row.size)
+});
+
+const mapAsset = (row: AssetRowDb): AssetRowDb => ({
+  ...row,
+  size: Number(row.size)
+});
 
 export class PostgresAssetsDatabase extends PostgresDatabaseBase implements AssetsDatabase {
   private select() {
@@ -26,6 +41,14 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
         filter.search === undefined || filter.search === ''
           ? this.sql``
           : this.sql`AND a.name ILIKE ${like(filter.search)}`
+      }
+      ${
+        filter.missingAltLocale === undefined
+          ? this.sql``
+          : this.sql`AND a.kind = 'image' AND EXISTS (SELECT 1 FROM asset_link l
+              WHERE l.asset_id = a.id AND NOT EXISTS (SELECT 1 FROM asset_link_alt t
+                WHERE t.workspace_id = l.workspace_id AND t.link_id = l.id
+                  AND t.locale = ${filter.missingAltLocale}))`
       }
       ${
         tags.length === 0
@@ -90,6 +113,61 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
     `.catch(normalizePostgresError);
     const { created_by_name: _, usage_count: __, ...deleted } = asset;
     return deleted;
+  }
+
+  async listLocaleFiles(workspaceId: string, assetIds: readonly string[]) {
+    if (assetIds.length === 0) return [];
+    const rows = await this.sql<AssetLocaleFileDb[]>`
+      SELECT * FROM asset_locale_file
+      WHERE workspace_id = ${workspaceId} AND asset_id = ANY (${[...assetIds]}::text[])
+      ORDER BY asset_id, purpose, locale
+    `.catch(normalizePostgresError);
+    return rows.map(mapFile);
+  }
+
+  async getLocaleFile(
+    workspaceId: string,
+    assetId: string,
+    purpose: LocaleFilePurpose,
+    locale: string
+  ) {
+    const rows = await this.sql<AssetLocaleFileDb[]>`
+      SELECT * FROM asset_locale_file
+      WHERE workspace_id = ${workspaceId} AND asset_id = ${assetId}
+        AND purpose = ${purpose} AND locale = ${locale}
+    `.catch(normalizePostgresError);
+    return rows[0] === undefined ? null : mapFile(rows[0]);
+  }
+
+  async putLocaleFile(file: AssetLocaleFileDb) {
+    const previous = await this.getLocaleFile(
+      file.workspace_id,
+      file.asset_id,
+      file.purpose,
+      file.locale
+    );
+    if (previous !== null) {
+      await this.sql`
+        DELETE FROM asset_locale_file
+        WHERE workspace_id = ${previous.workspace_id} AND id = ${previous.id}
+      `.catch(normalizePostgresError);
+    }
+    await this.sql`INSERT INTO asset_locale_file ${this.sql(file)}`.catch(normalizePostgresError);
+    return previous;
+  }
+
+  async deleteLocaleFile(
+    workspaceId: string,
+    assetId: string,
+    purpose: LocaleFilePurpose,
+    locale: string
+  ) {
+    const file = await this.getLocaleFile(workspaceId, assetId, purpose, locale);
+    if (file === null) return null;
+    await this.sql`
+      DELETE FROM asset_locale_file WHERE workspace_id = ${workspaceId} AND id = ${file.id}
+    `.catch(normalizePostgresError);
+    return file;
   }
 
   async listTags(workspaceId: string) {

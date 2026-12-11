@@ -44,7 +44,10 @@ export const importSourcesContract = {
       .output(z.array(importSourceSchema)),
     get: oc
       .meta(access({ capability: 'data.view' }))
-      .route({ method: 'GET', path: '/workspaces/{workspace}/import-sources/{id}' })
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/import-sources/{id}'
+      })
       .input(sourceParams)
       .output(importSourceSchema),
     create: oc

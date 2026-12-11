@@ -102,7 +102,14 @@ describe('readMp4Duration', () => {
 
 describe('readImage', () => {
   const picture = (width: number, height: number) =>
-    sharp({ create: { width, height, channels: 3, background: { r: 40, g: 120, b: 60 } } });
+    sharp({
+      create: {
+        width,
+        height,
+        channels: 3,
+        background: { r: 40, g: 120, b: 60 }
+      }
+    });
 
   it.each([
     ['PNG', (image: Sharp) => image.png()],
@@ -116,7 +123,11 @@ describe('readImage', () => {
 
     expect(info).toMatchObject({ width: 1200, height: 600 });
     const thumbnail = await sharp(info.thumbnail).metadata();
-    expect(thumbnail).toMatchObject({ format: 'webp', width: THUMBNAIL_SIZE, height: 200 });
+    expect(thumbnail).toMatchObject({
+      format: 'webp',
+      width: THUMBNAIL_SIZE,
+      height: 200
+    });
   });
 
   it('does not enlarge a small image', async () => {

@@ -73,7 +73,11 @@ export const EntityTypePage = ({ entityTypeId }: { entityTypeId: string }) => {
           onCreated={family =>
             navigate({
               to: '/$workspace/entity-types/$entityTypeId/families/$familyId',
-              params: { workspace, entityTypeId: entityType.id, familyId: family.id }
+              params: {
+                workspace,
+                entityTypeId: entityType.id,
+                familyId: family.id
+              }
             })
           }
           onClose={() => setAddingFamily(false)}

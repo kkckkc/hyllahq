@@ -14,7 +14,10 @@ import {
   scopeOf
 } from './permissions';
 
-const access = (grants: Grant[], isAdmin = false): Access => ({ isAdmin, grants });
+const access = (grants: Grant[], isAdmin = false): Access => ({
+  isAdmin,
+  grants
+});
 const scoped = (...catalogs: string[]): Grant => ({
   capabilities: ['workspace.view', 'data.view', 'data.edit'],
   scope: { catalogs }
@@ -175,13 +178,24 @@ describe('attribute group scope', () => {
 
   it('edits and reads attributes in its groups only', () => {
     const user = access([marketing('copy')]);
-    expect(authorize(user, 'data.edit', { catalogs: ['a'], attributeGroups: ['copy'] })).toBe(true);
-    expect(authorize(user, 'data.edit', { catalogs: ['a'], attributeGroups: ['tech'] })).toBe(
-      false
-    );
-    expect(authorize(user, 'data.view', { catalogs: ['a'], attributeGroups: ['tech'] })).toBe(
-      false
-    );
+    expect(
+      authorize(user, 'data.edit', {
+        catalogs: ['a'],
+        attributeGroups: ['copy']
+      })
+    ).toBe(true);
+    expect(
+      authorize(user, 'data.edit', {
+        catalogs: ['a'],
+        attributeGroups: ['tech']
+      })
+    ).toBe(false);
+    expect(
+      authorize(user, 'data.view', {
+        catalogs: ['a'],
+        attributeGroups: ['tech']
+      })
+    ).toBe(false);
   });
 
   it('reaches an attribute in several groups through any of them', () => {
@@ -193,9 +207,11 @@ describe('attribute group scope', () => {
     const user = access([marketing('copy')]);
     expect(authorize(user, 'data.view', { attributeGroups: [] })).toBe(true);
     expect(authorize(user, 'data.edit', { attributeGroups: [] })).toBe(false);
-    expect(authorize(access([limited(undefined)]), 'data.edit', { attributeGroups: [] })).toBe(
-      true
-    );
+    expect(
+      authorize(access([limited(undefined)]), 'data.edit', {
+        attributeGroups: []
+      })
+    ).toBe(true);
   });
 
   it('can read a record but not edit it as such', () => {
@@ -209,7 +225,11 @@ describe('attribute group scope', () => {
 
   it('combines with catalogs and locales using AND', () => {
     const user = access([
-      limited({ catalogs: ['a'], locales: ['sv_SE'], attributeGroups: ['copy'] })
+      limited({
+        catalogs: ['a'],
+        locales: ['sv_SE'],
+        attributeGroups: ['copy']
+      })
     ]);
     const ok = { catalogs: ['a'], locale: 'sv_SE', attributeGroups: ['copy'] };
     expect(authorize(user, 'data.edit', ok)).toBe(true);
@@ -220,11 +240,24 @@ describe('attribute group scope', () => {
 
   it('does not mix the dimensions of different grants', () => {
     const user = access([limited({ catalogs: ['a'] }), marketing('copy')]);
-    expect(authorize(user, 'data.edit', { catalogs: ['a'], attributeGroups: ['tech'] })).toBe(true);
-    expect(authorize(user, 'data.edit', { catalogs: ['b'], attributeGroups: ['copy'] })).toBe(true);
-    expect(authorize(user, 'data.edit', { catalogs: ['b'], attributeGroups: ['tech'] })).toBe(
-      false
-    );
+    expect(
+      authorize(user, 'data.edit', {
+        catalogs: ['a'],
+        attributeGroups: ['tech']
+      })
+    ).toBe(true);
+    expect(
+      authorize(user, 'data.edit', {
+        catalogs: ['b'],
+        attributeGroups: ['copy']
+      })
+    ).toBe(true);
+    expect(
+      authorize(user, 'data.edit', {
+        catalogs: ['b'],
+        attributeGroups: ['tech']
+      })
+    ).toBe(false);
     expect(attributeGroupsOf(user, 'data.edit', { catalogs: ['a'] })).toBe('all');
     expect(attributeGroupsOf(user, 'data.edit', { catalogs: ['b'] })).toEqual(['copy']);
   });

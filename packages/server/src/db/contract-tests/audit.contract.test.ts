@@ -68,7 +68,10 @@ for (const { driver, create, skip } of databases) {
         new_value: { label: 'Color' },
         created_at: day(2)
       });
-      expect(items[1]!.new_value).toEqual({ code: 'colour', options: [{ code: 'red' }] });
+      expect(items[1]!.new_value).toEqual({
+        code: 'colour',
+        options: [{ code: 'red' }]
+      });
       expect(items[1]!.old_value).toBeNull();
     });
 
@@ -87,8 +90,18 @@ for (const { driver, create, skip } of databases) {
       await changeSet('c3', 'u1', day(3));
       await db.audit.insertEvents([
         event('c1'),
-        event('c1', { ordinal: 1, target_kind: 'family', target_id: 'f1', target_label: '100%' }),
-        event('c2', { action: 'delete', target_label: 'size', target_id: 'a2', entity_id: 'e1' }),
+        event('c1', {
+          ordinal: 1,
+          target_kind: 'family',
+          target_id: 'f1',
+          target_label: '100%'
+        }),
+        event('c2', {
+          action: 'delete',
+          target_label: 'size',
+          target_id: 'a2',
+          entity_id: 'e1'
+        }),
         event('c3', { target_kind: 'value', entity_id: 'e1', target_id: 'a2' })
       ]);
 
@@ -105,7 +118,11 @@ for (const { driver, create, skip } of databases) {
       expect(await total({ q: '_' })).toBe(0);
       expect(await total({ from: day(2), to: day(2) })).toBe(1);
 
-      const page = await db.audit.listEntries({ ...filter, limit: 2, offset: 3 });
+      const page = await db.audit.listEntries({
+        ...filter,
+        limit: 2,
+        offset: 3
+      });
       expect(page.total).toBe(4);
       expect(page.items).toHaveLength(1);
     });

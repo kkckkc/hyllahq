@@ -136,7 +136,11 @@ export const FamilyRow = ({
         levels
       });
       if (preview.entity_count > 0) return preview;
-      await api.variantDefinitions.update({ workspace, id: definition.id, levels });
+      await api.variantDefinitions.update({
+        workspace,
+        id: definition.id,
+        levels
+      });
       return null;
     },
     onSuccess: async preview => {

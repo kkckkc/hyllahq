@@ -122,7 +122,9 @@ const tokenGrant = (context: Context) => {
             ...(principal.grant.scope.catalogs && {
               catalogs: [...principal.grant.scope.catalogs]
             }),
-            ...(principal.grant.scope.locales && { locales: [...principal.grant.scope.locales] }),
+            ...(principal.grant.scope.locales && {
+              locales: [...principal.grant.scope.locales]
+            }),
             ...(principal.grant.scope.attributeGroups && {
               attributeGroups: [...principal.grant.scope.attributeGroups]
             })
@@ -285,7 +287,9 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
         push: transfers.imports.push.handler(async ({ input, context }) => {
           const { workspace, id, records, reapply } = input;
           await requireWorkspace(context.db, workspace);
-          const mapping = await resolveMapping(context, workspace, { source_id: id });
+          const mapping = await resolveMapping(context, workspace, {
+            source_id: id
+          });
           await checkImport(context, workspace, mapping);
           const bytes = new TextEncoder().encode(toJsonLines(records));
           if (bytes.byteLength > maxFileBytes) {
@@ -343,7 +347,10 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
             context.db,
             exportJob,
             { ...spec, token_grant: tokenGrant(context) },
-            { workspaceId: workspace, createdBy: context.event.context.user.id }
+            {
+              workspaceId: workspace,
+              createdBy: context.event.context.user.id
+            }
           );
           return describe(context, run);
         })
@@ -377,7 +384,10 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
           const items = rows
             .slice(0, input.limit)
             .map(({ run_id: _, created_at: __, ...error }) => error);
-          return { items, next: rows.length > input.limit ? (items.at(-1)?.seq ?? null) : null };
+          return {
+            items,
+            next: rows.length > input.limit ? (items.at(-1)?.seq ?? null) : null
+          };
         }),
 
         errorReport: transfers.runs.errorReport.handler(async ({ input, context }) => {
@@ -399,7 +409,9 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
             if (page.length < 1000) break;
             after = (page.at(-1) as { seq: number }).seq;
           }
-          return new File([text], `errors-${run.id}.csv`, { type: 'text/csv' });
+          return new File([text], `errors-${run.id}.csv`, {
+            type: 'text/csv'
+          });
         }),
 
         download: transfers.runs.download.handler(async ({ input, context }) => {
@@ -415,7 +427,10 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
           const cancelled = await context.db.core.transaction(tx =>
             tx.jobs.requestCancel(run.id, new Date())
           );
-          if (!cancelled) throw new ORPCError('CONFLICT', { message: 'The run has finished' });
+          if (!cancelled)
+            throw new ORPCError('CONFLICT', {
+              message: 'The run has finished'
+            });
           return describe(context, found(await context.db.jobs.getRun(run.id), 'Run not found'));
         }),
 

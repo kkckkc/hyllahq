@@ -142,4 +142,7 @@ const router = base.router({
 });
 
 export const createLocalesHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

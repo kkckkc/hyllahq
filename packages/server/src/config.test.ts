@@ -105,7 +105,9 @@ describe('loadStorageConfig', () => {
   });
 
   it('allows memory storage only outside production', () => {
-    expect(loadStorageConfig({ STORAGE_DRIVER: 'memory' })).toEqual({ driver: 'memory' });
+    expect(loadStorageConfig({ STORAGE_DRIVER: 'memory' })).toEqual({
+      driver: 'memory'
+    });
     expect(() => loadStorageConfig({ STORAGE_DRIVER: 'memory', NODE_ENV: 'production' })).toThrow(
       'STORAGE_DRIVER=memory is not allowed in production'
     );
@@ -148,8 +150,10 @@ describe('loadWebhookConfig', () => {
       requireHttps: true
     });
     expect(
-      loadWebhookConfig({ NODE_ENV: 'production', WEBHOOK_ALLOW_PRIVATE_NETWORKS: 'true' })
-        .allowPrivateNetworks
+      loadWebhookConfig({
+        NODE_ENV: 'production',
+        WEBHOOK_ALLOW_PRIVATE_NETWORKS: 'true'
+      }).allowPrivateNetworks
     ).toBe(true);
   });
 

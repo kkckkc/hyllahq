@@ -30,7 +30,11 @@ describe('entity type registry', () => {
   it('creates types with a default family and base groups, once', async () => {
     await seedDemoAttributes(db);
     const registry = createEntityTypeRegistry();
-    registry.register('dpp', { code: 'battery', label: 'Battery', baseGroups: ['general'] });
+    registry.register('dpp', {
+      code: 'battery',
+      label: 'Battery',
+      baseGroups: ['general']
+    });
 
     await registry.sync(db);
     await registry.sync(db);
@@ -53,7 +57,11 @@ describe('entity type registry', () => {
     expect((await db.entities.listEntityTypes('default'))[0]?.label).toBe('Battery pack');
 
     const unknownGroup = createEntityTypeRegistry();
-    unknownGroup.register('dpp', { code: 'cell', label: 'Cell', baseGroups: ['nope'] });
+    unknownGroup.register('dpp', {
+      code: 'cell',
+      label: 'Cell',
+      baseGroups: ['nope']
+    });
     await expect(unknownGroup.sync(db)).rejects.toThrow('unknown attribute group');
   });
 

@@ -24,7 +24,11 @@ const masterCategories: DemoCategory[] = [
 
 const webCategories: DemoCategory[] = [
   { code: 'new_in', label: 'New in' },
-  { code: 'clothing', label: 'Clothing', children: [{ code: 'tshirts', label: 'T-shirts' }] },
+  {
+    code: 'clothing',
+    label: 'Clothing',
+    children: [{ code: 'tshirts', label: 'T-shirts' }]
+  },
   { code: 'for_the_home', label: 'For the home' }
 ];
 
@@ -104,7 +108,11 @@ export const seedDemoCategories = async (db: DatabaseAdapter, workspaceId = 'def
           family.code
         ])
       );
-      const roots = (await tx.entities.listEntities(workspaceId, { entity_type_id: product.id }))
+      const roots = (
+        await tx.entities.listEntities(workspaceId, {
+          entity_type_id: product.id
+        })
+      )
         .filter(entity => entity.parent_id === null)
         .filter(entity => entity.status === 'active');
       for (const root of roots) {

@@ -13,6 +13,7 @@ const asset = (overrides: Partial<Asset>): Asset => ({
   duration_ms: null,
   has_thumbnail: false,
   tags: [],
+  locale_files: [],
   usage_count: 0,
   created_by: null,
   created_at: '2026-12-11T10:00:00.000Z',

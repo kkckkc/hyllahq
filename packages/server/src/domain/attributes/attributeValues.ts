@@ -77,8 +77,10 @@ const optionCodes = (
 const currencyDigits = (currency: string) => {
   try {
     return (
-      new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
-        .maximumFractionDigits ?? 2
+      new Intl.NumberFormat('en', {
+        style: 'currency',
+        currency
+      }).resolvedOptions().maximumFractionDigits ?? 2
     );
   } catch {
     return fail(`'${currency}' is not a currency`);

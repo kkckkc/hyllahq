@@ -12,7 +12,10 @@ const mapChange = (row: Record<string, unknown>) =>
   }) as EntityChangeDb & { sequence: number };
 
 const mapVersion = (row: Record<string, unknown>) =>
-  ({ ...row, created_at: new Date(row['created_at'] as string) }) as HistoryVersionDb;
+  ({
+    ...row,
+    created_at: new Date(row['created_at'] as string)
+  }) as HistoryVersionDb;
 
 const versionColumns = `c.sequence, c.actor, c.token, c.job, c.source, c.message, c.created_at,
   COUNT(*) AS change_count`;

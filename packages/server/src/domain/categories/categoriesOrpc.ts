@@ -67,7 +67,11 @@ const auditCategory = (
 
 /** A placement in a category as a version holds it: by category id, naming the category. */
 const categoryChange = (entityId: string, category: CategoryDb, removed: boolean): HistoryInput => {
-  const state = { tree_code: category.tree_code, code: category.code, label: category.label };
+  const state = {
+    tree_code: category.tree_code,
+    code: category.code,
+    label: category.label
+  };
   return {
     entityId,
     kind: 'category',
@@ -118,12 +122,16 @@ const orForeign = async <T>(promise: Promise<T>, error: ORPCError<string, unknow
 
 const requireCatalog = async (db: DatabaseAdapter, workspace: string, code: string | null) => {
   if (code !== null && (await db.catalogs.getCatalog(workspace, code)) === null) {
-    throw new ORPCError('BAD_REQUEST', { message: 'The catalog of the tree was not found' });
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'The catalog of the tree was not found'
+    });
   }
 };
 
 const masterInCatalog = () =>
-  new ORPCError('BAD_REQUEST', { message: 'The master tree belongs to the whole workspace' });
+  new ORPCError('BAD_REQUEST', {
+    message: 'The master tree belongs to the whole workspace'
+  });
 
 /** The channels that use a tree, with the catalog each belongs to. */
 const channelsUsing = async (db: DatabaseAdapter, workspace: string, tree: string) =>
@@ -192,10 +200,14 @@ const router = base.router({
     delete: base.categoryTrees.delete.handler(async ({ input, context }) => {
       const tree = await requireTree(context.db, input.workspace, input.tree);
       if (tree.kind === 'master') {
-        throw new ORPCError('CONFLICT', { message: 'The master tree cannot be deleted' });
+        throw new ORPCError('CONFLICT', {
+          message: 'The master tree cannot be deleted'
+        });
       }
       if ((await channelsUsing(context.db, input.workspace, input.tree)).length > 0) {
-        throw new ORPCError('CONFLICT', { message: 'A channel still uses the tree' });
+        throw new ORPCError('CONFLICT', {
+          message: 'A channel still uses the tree'
+        });
       }
       await orForeign(
         context.db.core.transaction(async tx => {
@@ -224,7 +236,9 @@ const router = base.router({
           'Parent category not found'
         );
         if (parent.tree_code !== input.tree) {
-          throw new ORPCError('BAD_REQUEST', { message: 'The parent is in another tree' });
+          throw new ORPCError('BAD_REQUEST', {
+            message: 'The parent is in another tree'
+          });
         }
       }
       const category: CategoryDb = {
@@ -268,7 +282,9 @@ const router = base.router({
         if (input.parent_id !== null) {
           const parent = siblings.find(category => category.id === input.parent_id);
           if (!parent) {
-            throw new ORPCError('BAD_REQUEST', { message: 'The parent is not in the same tree' });
+            throw new ORPCError('BAD_REQUEST', {
+              message: 'The parent is not in the same tree'
+            });
           }
         }
         if (wouldCreateCycle(siblings, input.id, input.parent_id)) {
@@ -341,7 +357,9 @@ const router = base.router({
           input.category_id
         );
         if (!removed)
-          throw new ORPCError('NOT_FOUND', { message: 'The entity is not in the category' });
+          throw new ORPCError('NOT_FOUND', {
+            message: 'The entity is not in the category'
+          });
         if (category) {
           await recordChanges(tx, historyContext(context, input.workspace), [
             categoryChange(input.id, category, true)
@@ -354,4 +372,7 @@ const router = base.router({
 });
 
 export const createCategoriesHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

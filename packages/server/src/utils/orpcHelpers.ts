@@ -17,7 +17,9 @@ export const orConflict = async <T>(promise: Promise<T>, what: string): Promise<
     return await promise;
   } catch (error) {
     if (error instanceof DatabaseError && error.code === 'unique') {
-      throw new ORPCError('CONFLICT', { message: `${what} code is already in use` });
+      throw new ORPCError('CONFLICT', {
+        message: `${what} code is already in use`
+      });
     }
     throw error;
   }

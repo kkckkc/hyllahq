@@ -43,7 +43,10 @@ describe('eligibleTrees', () => {
 
 describe('nextTreeLink', () => {
   it('suggests an unused tree and role', () => {
-    expect(nextTreeLink([], ['shop'])).toEqual({ tree_code: 'shop', role: 'navigation' });
+    expect(nextTreeLink([], ['shop'])).toEqual({
+      tree_code: 'shop',
+      role: 'navigation'
+    });
     expect(nextTreeLink([{ tree_code: 'shop', role: 'navigation' }], ['shop'])).toEqual({
       tree_code: 'shop',
       role: 'classification'

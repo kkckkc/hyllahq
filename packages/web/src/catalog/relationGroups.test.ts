@@ -73,7 +73,10 @@ describe('relationData', () => {
   });
 
   it('names the first problem', () => {
-    expect(relationData(fields, {})).toEqual({ ok: false, message: 'Quantity is required' });
+    expect(relationData(fields, {})).toEqual({
+      ok: false,
+      message: 'Quantity is required'
+    });
     expect(relationData(fields, { qty: '1.5' }).ok).toBe(false);
     expect(relationData(fields, { qty: '0' })).toEqual({
       ok: false,

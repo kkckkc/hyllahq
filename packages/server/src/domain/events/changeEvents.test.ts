@@ -51,10 +51,23 @@ describe('buildEvents', () => {
         7,
         [
           { kind: 'field', target_key: 'status', new_value: 'draft' },
-          { kind: 'value', target_key: 'a1|en||ui', new_value: { state: 'set', value: 'Red' } },
-          { kind: 'value', target_key: 'a2|||ui', new_value: { state: 'set', value: 3 } }
+          {
+            kind: 'value',
+            target_key: 'a1|en||ui',
+            new_value: { state: 'set', value: 'Red' }
+          },
+          {
+            kind: 'value',
+            target_key: 'a2|||ui',
+            new_value: { state: 'set', value: 3 }
+          }
         ],
-        [{ action: 'create', new_value: { status: 'draft', catalog_codes: ['web'] } }]
+        [
+          {
+            action: 'create',
+            new_value: { status: 'draft', catalog_codes: ['web'] }
+          }
+        ]
       )
     ]).map(built => built.event);
 
@@ -67,10 +80,22 @@ describe('buildEvents', () => {
       actor: 'u1',
       occurred_at: '2026-01-01T00:00:00.000Z',
       subject: { kind: 'record', id: 'e1', label: 'e1' },
-      changes: [{ kind: 'field', target_key: 'status', old_value: null, new_value: 'draft' }]
+      changes: [
+        {
+          kind: 'field',
+          target_key: 'status',
+          old_value: null,
+          new_value: 'draft'
+        }
+      ]
     });
     expect(events[1]!.changes).toEqual([
-      expect.objectContaining({ attribute: 'a1', locale: 'en', channel: '*', value_source: 'ui' }),
+      expect.objectContaining({
+        attribute: 'a1',
+        locale: 'en',
+        channel: '*',
+        value_source: 'ui'
+      }),
       expect.objectContaining({ attribute: 'a2', locale: '*', channel: '*' })
     ]);
   });
@@ -114,7 +139,14 @@ describe('buildEvents', () => {
     const events = buildEvents([
       set(
         5,
-        [{ entity_id: 'e2', kind: 'catalog', target_key: 'web', new_value: true }],
+        [
+          {
+            entity_id: 'e2',
+            kind: 'catalog',
+            target_key: 'web',
+            new_value: true
+          }
+        ],
         [
           {
             target_kind: 'attribute',
@@ -124,10 +156,22 @@ describe('buildEvents', () => {
             old_value: { label: 'Title' },
             new_value: { label: 'Name' }
           },
-          { target_kind: 'category', target_id: 'c1', target_label: 'Shoes', action: 'move' }
+          {
+            target_kind: 'category',
+            target_id: 'c1',
+            target_label: 'Shoes',
+            action: 'move'
+          }
         ]
       ),
-      set(6, [{ entity_id: 'e3', kind: 'relation', target_key: 'r1', new_value: { to: 'e2' } }])
+      set(6, [
+        {
+          entity_id: 'e3',
+          kind: 'relation',
+          target_key: 'r1',
+          new_value: { to: 'e2' }
+        }
+      ])
     ]).map(built => built.event);
 
     expect(events.map(event => `${event.id} ${event.type}`)).toEqual([

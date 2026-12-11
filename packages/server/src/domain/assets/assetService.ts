@@ -4,8 +4,9 @@ import type { DatabaseAdapter } from '../../db/database';
 import { type FileStorage, streamOf } from '../../storage/fileStorage';
 import { createLogger } from '../../utils/logger';
 import { createIngest } from './assetIngest';
+import { toLocaleFile } from './assetLocaleFiles';
 import { readImage, readMp4Duration } from './assetMetadata';
-import type { AssetDb, AssetRowDb } from './db/assetsDatabase';
+import type { AssetDb, AssetLocaleFileDb, AssetRowDb } from './db/assetsDatabase';
 
 const logger = createLogger('assets');
 
@@ -13,7 +14,7 @@ const logger = createLogger('assets');
 export const ASSET_SCOPE = 'assets';
 export const THUMBNAIL_SCOPE = 'asset-thumbnails';
 
-export const toAsset = (row: AssetRowDb): Asset => ({
+export const toAsset = (row: AssetRowDb, files: readonly AssetLocaleFileDb[] = []): Asset => ({
   id: row.id,
   kind: row.kind,
   name: row.name,
@@ -24,6 +25,7 @@ export const toAsset = (row: AssetRowDb): Asset => ({
   duration_ms: row.duration_ms,
   has_thumbnail: row.has_thumbnail,
   tags: row.tags,
+  locale_files: files.filter(file => file.asset_id === row.id).map(toLocaleFile),
   usage_count: row.usage_count,
   created_by:
     row.created_by === null
@@ -32,6 +34,19 @@ export const toAsset = (row: AssetRowDb): Asset => ({
   created_at: row.created_at.toISOString(),
   updated_at: row.updated_at.toISOString()
 });
+
+/** The assets as the API shows them, with their captions and language versions. */
+export const toAssets = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  rows: readonly AssetRowDb[]
+): Promise<Asset[]> => {
+  const files = await db.assets.listLocaleFiles(
+    workspaceId,
+    rows.map(row => row.id)
+  );
+  return rows.map(row => toAsset(row, files));
+};
 
 /** Removes the files of an asset; a failure is logged, as the asset itself is gone already. */
 export const removeFiles = async (
@@ -91,7 +106,12 @@ const storeFile = async (
     if (kind === 'image') {
       const image = await readImage(await storage.read(workspaceId, ASSET_SCOPE, fileKey));
       await storage.write(workspaceId, THUMBNAIL_SCOPE, fileKey, streamOf(image.thumbnail));
-      return { ...file, width: image.width, height: image.height, has_thumbnail: true };
+      return {
+        ...file,
+        width: image.width,
+        height: image.height,
+        has_thumbnail: true
+      };
     }
     if (kind === 'video') {
       const duration = await readMp4Duration(await storage.read(workspaceId, ASSET_SCOPE, fileKey));
@@ -99,7 +119,10 @@ const storeFile = async (
     }
     return file;
   } catch (error) {
-    await removeFiles(storage, workspaceId, { file_key: fileKey, has_thumbnail: true });
+    await removeFiles(storage, workspaceId, {
+      file_key: fileKey,
+      has_thumbnail: true
+    });
     throw error;
   }
 };
@@ -149,7 +172,7 @@ export const uploadAsset = async (request: UploadRequest): Promise<Asset> => {
       updated_at: now
     })
   );
-  return toAsset((await db.assets.getAsset(workspaceId, id))!);
+  return (await toAssets(db, workspaceId, [(await db.assets.getAsset(workspaceId, id))!]))[0]!;
 };
 
 /**
@@ -183,7 +206,7 @@ export const replaceAssetFile = async (
     return null;
   }
   await removeFiles(storage, workspaceId, previous);
-  return toAsset((await db.assets.getAsset(workspaceId, id))!);
+  return (await toAssets(db, workspaceId, [(await db.assets.getAsset(workspaceId, id))!]))[0]!;
 };
 
 const EXTENSIONS: Record<string, string> = {

@@ -80,14 +80,20 @@ export const resolveConflict = async (
     if (resolution === 'accept') {
       await setValueState(
         tx,
-        { ...context, message: context.message ?? `Accepted the value from ${conflict.source}` },
+        {
+          ...context,
+          message: context.message ?? `Accepted the value from ${conflict.source}`
+        },
         addresses.manual,
         'rejected'
       );
     } else if (resolution === 'reject') {
       await setValueState(
         tx,
-        { ...context, message: context.message ?? 'Kept the value set by hand' },
+        {
+          ...context,
+          message: context.message ?? 'Kept the value set by hand'
+        },
         addresses.upstream,
         'rejected'
       );

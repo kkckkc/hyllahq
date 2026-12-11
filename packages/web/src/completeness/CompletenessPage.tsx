@@ -51,7 +51,10 @@ export const CompletenessPage = () => {
       {entityTypes.data && entityTypes.data.length > 0 && entityTypeId && (
         <div className={styles.filters}>
           <Select
-            items={entityTypes.data.map(type => ({ value: type.id, label: type.label }))}
+            items={entityTypes.data.map(type => ({
+              value: type.id,
+              label: type.label
+            }))}
             value={entityTypeId}
             onValueChange={value => setChosen(String(value))}
           >

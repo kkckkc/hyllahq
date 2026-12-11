@@ -261,7 +261,11 @@ for (const { driver, create, skip } of databases) {
       await tree('master', 'master');
       const id = await category('master', 'a');
       const existing = await db.categories.getCategory('default', id);
-      await db.categories.updateCategory({ ...existing!, label: 'Renamed', sort_order: 5 });
+      await db.categories.updateCategory({
+        ...existing!,
+        label: 'Renamed',
+        sort_order: 5
+      });
       const updated = await db.categories.getCategory('default', id);
       expect(updated?.label).toBe('Renamed');
       expect(updated?.sort_order).toBe(5);

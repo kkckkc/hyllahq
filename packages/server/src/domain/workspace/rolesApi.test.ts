@@ -75,12 +75,18 @@ const listRoles = async () => (await (await call('GET', `${base}/roles`)).json()
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -92,7 +98,10 @@ describe('roles', () => {
   it('lists the standard roles first, then the custom ones, with how many hold each', async () => {
     await createUser('jane', ['editor']);
     await createRole({ label: 'Writer' });
-    await createRole({ label: 'Auditor', capabilities: ['workspace.view', 'audit.view'] });
+    await createRole({
+      label: 'Auditor',
+      capabilities: ['workspace.view', 'audit.view']
+    });
 
     const roles = await listRoles();
     expect(roles.map(role => [role.id.length > 20 ? 'custom' : role.id, role.is_system])).toEqual([
@@ -225,7 +234,10 @@ describe('roles', () => {
 
   it('can give a custom role the power to manage members, and keeps someone who has it', async () => {
     const role = (await (
-      await createRole({ label: 'People', capabilities: ['workspace.view', 'members.manage'] })
+      await createRole({
+        label: 'People',
+        capabilities: ['workspace.view', 'members.manage']
+      })
     ).json()) as Role;
     const jane = await createUser('jane');
     await call('PUT', `${base}/members/${jane.id}`, { roles: [role.id] });
@@ -244,7 +256,9 @@ describe('roles', () => {
 
   it('refuses a role that is not part of the workspace when giving access', async () => {
     const jane = await createUser('jane');
-    const response = await call('PUT', `${base}/members/${jane.id}`, { roles: ['nope'] });
+    const response = await call('PUT', `${base}/members/${jane.id}`, {
+      roles: ['nope']
+    });
     expect(response.status).toBe(400);
   });
 
@@ -271,6 +285,9 @@ describe('roles', () => {
       ['update', ['workspace.view'], ['data.view', 'workspace.view']],
       ['create', undefined, ['workspace.view']]
     ]);
-    expect(items[0]).toMatchObject({ target_kind: 'role', target_label: 'Writer' });
+    expect(items[0]).toMatchObject({
+      target_kind: 'role',
+      target_label: 'Writer'
+    });
   });
 });

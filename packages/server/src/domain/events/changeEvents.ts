@@ -34,7 +34,9 @@ const recordType = (action: AuditEventDb['action'] | undefined) =>
 
 /** An event of a change set before it is numbered, in the order of what it is made from. */
 type Pending = Omit<BuiltEvent, 'event'> &
-  Pick<ChangeEvent, 'topic' | 'type' | 'subject' | 'changes'> & { order: number };
+  Pick<ChangeEvent, 'topic' | 'type' | 'subject' | 'changes'> & {
+    order: number;
+  };
 
 const catalogsOf = (state: unknown): string[] | null => {
   const codes = (state as { catalog_codes?: unknown } | null)?.catalog_codes;
@@ -70,7 +72,10 @@ export const buildEvents = (sets: readonly ChangeSetEventsDb[]): BuiltEvent[] =>
       { order: number; changes: ChangeSetEventsDb['entity_changes'] }
     >();
     for (const change of set.entity_changes) {
-      const entry = byEntity.get(change.entity_id) ?? { order: change.ordinal, changes: [] };
+      const entry = byEntity.get(change.entity_id) ?? {
+        order: change.ordinal,
+        changes: []
+      };
       entry.changes.push(change);
       byEntity.set(change.entity_id, entry);
     }
@@ -82,7 +87,11 @@ export const buildEvents = (sets: readonly ChangeSetEventsDb[]): BuiltEvent[] =>
     for (const [entityId, { order, changes }] of byEntity) {
       const logged = actions.get(entityId);
       const net = netChanges(changes);
-      const subject = { kind: 'record', id: entityId, label: logged?.event.target_label ?? null };
+      const subject = {
+        kind: 'record',
+        id: entityId,
+        label: logged?.event.target_label ?? null
+      };
       const loggedCatalogs =
         catalogsOf(logged?.event.old_value) ?? catalogsOf(logged?.event.new_value);
       const recordChanges = net.filter(change => change.kind !== 'value');
@@ -141,7 +150,11 @@ export const buildEvents = (sets: readonly ChangeSetEventsDb[]): BuiltEvent[] =>
         entityId: null,
         loggedCatalogs: null,
         type: `${event.target_kind}.${PAST[event.action]}`,
-        subject: { kind: event.target_kind, id: event.target_id, label: event.target_label },
+        subject: {
+          kind: event.target_kind,
+          id: event.target_id,
+          label: event.target_label
+        },
         changes: [
           {
             kind: 'definition',

@@ -37,7 +37,9 @@ export const checkScopeUse = (
   name: string
 ): { error?: string; warning?: string } => {
   if (scope.kind === 'entity_type' && scope.id !== user.entity_type_id) {
-    return { error: `${name} is scoped to another entity type and cannot be used here` };
+    return {
+      error: `${name} is scoped to another entity type and cannot be used here`
+    };
   }
   if (scope.kind === 'family' && scope.id !== user.family_id) {
     return {

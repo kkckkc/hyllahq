@@ -17,7 +17,9 @@ const base = implement(usersContract).$context<Context>().use(enforceAccess);
 /** Only administrators may call these, which `enforceAccess` checks; the identity provider may own the users. */
 const requireLocalUsers = os.$context<Context>().middleware(({ context, next }) => {
   if (context.config.authMode !== 'local') {
-    throw new ORPCError('FORBIDDEN', { message: 'Users are managed by the identity provider' });
+    throw new ORPCError('FORBIDDEN', {
+      message: 'Users are managed by the identity provider'
+    });
   }
   return next();
 });
@@ -147,4 +149,7 @@ const router = base.router({
 });
 
 export const createUsersHandler = (deps: AppDependencies) =>
-  createOrpcHandler(router, event => ({ ...deps, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    ...deps,
+    event: event as AuthenticatedEvent
+  }));

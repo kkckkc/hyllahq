@@ -55,7 +55,11 @@ for (const { driver, create, skip } of databases) {
         'sweden'
       ]);
 
-      expect(await db.catalogs.updateCatalog('default', 'sweden', { label: 'Sverige' })).toBe(true);
+      expect(
+        await db.catalogs.updateCatalog('default', 'sweden', {
+          label: 'Sverige'
+        })
+      ).toBe(true);
       expect((await db.catalogs.getCatalog('default', 'sweden'))?.label).toBe('Sverige');
       expect(await db.catalogs.updateCatalog('default', 'finland', { label: 'x' })).toBe(false);
     });
@@ -187,7 +191,9 @@ for (const { driver, create, skip } of databases) {
 
         const all = await db.entities.listEntities('default', {});
         expect(all.map(e => e.id).sort()).toEqual([inCatalog, outside].sort());
-        const listed = await db.entities.listEntities('default', { catalog: 'sweden' });
+        const listed = await db.entities.listEntities('default', {
+          catalog: 'sweden'
+        });
         expect(listed.map(e => e.id)).toEqual([inCatalog]);
 
         const entity = (await db.entities.getEntity('default', inCatalog))!;

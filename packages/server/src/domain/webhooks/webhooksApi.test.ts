@@ -86,19 +86,30 @@ const create = async (body: Record<string, unknown> = {}, cookie = editor) => {
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
   for (const code of ['sweden', 'norway']) {
-    expect((await call('POST', '/workspaces/default/catalogs', { code, label: code })).status).toBe(
-      201
-    );
+    expect(
+      (
+        await call('POST', '/workspaces/default/catalogs', {
+          code,
+          label: code
+        })
+      ).status
+    ).toBe(201);
   }
   editor = await userWith('editor', [{ role: 'editor', catalogs: ['sweden'] }]);
   viewer = await userWith('viewer', [{ role: 'viewer' }]);
@@ -125,7 +136,11 @@ afterEach(async () => {
 describe('webhooks API', () => {
   it('creates a webhook that starts at the latest position and shows its secret once', async () => {
     expect(
-      (await call('PATCH', '/workspaces/default/catalogs/sweden', { label: 'S' })).status
+      (
+        await call('PATCH', '/workspaces/default/catalogs/sweden', {
+          label: 'S'
+        })
+      ).status
     ).toBe(200);
     const head = await db.events.headSequence('default');
     const { response, created } = await create({ catalogs: ['sweden'] });
@@ -187,7 +202,10 @@ describe('webhooks API', () => {
     });
 
     const renamed = await call('PATCH', path, { name: 'Store', status: 'active' }, editor);
-    expect(await renamed.json()).toMatchObject({ name: 'Store', status: 'active' });
+    expect(await renamed.json()).toMatchObject({
+      name: 'Store',
+      status: 'active'
+    });
 
     expect((await call('DELETE', path)).status).toBe(200);
     expect((await call('GET', path, undefined, editor)).status).toBe(404);
@@ -207,7 +225,11 @@ describe('webhooks API', () => {
     expect((await db.webhooks.getWebhook('default', created.id))!.secret).toBe(rotated.secret);
 
     expect(
-      (await call('PATCH', '/workspaces/default/catalogs/sweden', { label: 'S' })).status
+      (
+        await call('PATCH', '/workspaces/default/catalogs/sweden', {
+          label: 'S'
+        })
+      ).status
     ).toBe(200);
     const head = await db.events.headSequence('default');
     const skip = await call('POST', `${path}/position`, { position: 'head' }, editor);
@@ -220,8 +242,15 @@ describe('webhooks API', () => {
 
     const ping = await call('POST', `${path}/test`, undefined, editor);
     expect(ping.status).toBe(200);
-    expect(await ping.json()).toMatchObject({ kind: 'ping', succeeded: true, status_code: 200 });
-    expect(JSON.parse(pings[0]!)).toMatchObject({ type: 'ping', webhook_id: created.id });
+    expect(await ping.json()).toMatchObject({
+      kind: 'ping',
+      succeeded: true,
+      status_code: 200
+    });
+    expect(JSON.parse(pings[0]!)).toMatchObject({
+      type: 'ping',
+      webhook_id: created.id
+    });
 
     const deliveries = (await (
       await call('GET', `${path}/deliveries`, undefined, editor)
@@ -246,12 +275,21 @@ describe('webhooks API', () => {
     const withToken = (method: string, path: string, body?: unknown) =>
       app.request(`/api${path}`, {
         method,
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${token}`
+        },
         body: body === undefined ? undefined : JSON.stringify(body)
       });
     expect((await withToken('GET', hooks)).status).toBe(403);
     expect(
-      (await withToken('POST', hooks, { name: 'x', url: receiverUrl, topics: ['records'] })).status
+      (
+        await withToken('POST', hooks, {
+          name: 'x',
+          url: receiverUrl,
+          topics: ['records']
+        })
+      ).status
     ).toBe(403);
     // The change feed itself is for systems, so a token reads it
     expect((await withToken('GET', '/workspaces/default/events')).status).toBe(200);

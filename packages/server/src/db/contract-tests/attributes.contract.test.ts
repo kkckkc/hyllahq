@@ -176,10 +176,18 @@ for (const { driver, create, skip } of databases) {
       await db.attributes.createAttribute(attribute);
       expect((await db.attributes.getAttribute('default', attribute.id))?.sources).toBeNull();
       expect(
-        await db.attributes.updateAttribute({ ...attribute, sources: ['ui'], updated_at: now })
+        await db.attributes.updateAttribute({
+          ...attribute,
+          sources: ['ui'],
+          updated_at: now
+        })
       ).toBe(true);
       expect((await db.attributes.getAttribute('default', attribute.id))?.sources).toEqual(['ui']);
-      await db.attributes.updateAttribute({ ...attribute, sources: null, updated_at: now });
+      await db.attributes.updateAttribute({
+        ...attribute,
+        sources: null,
+        updated_at: now
+      });
       expect((await db.attributes.getAttribute('default', attribute.id))?.sources).toBeNull();
     });
 
@@ -192,8 +200,16 @@ for (const { driver, create, skip } of databases) {
       expect(await db.attributes.getGroup('default', erp.id)).toEqual(erp);
 
       const later = new Date(now.getTime() + 1000);
-      await db.attributes.updateGroup({ ...plain, sources: ['ui'], updated_at: later });
-      await db.attributes.updateGroup({ ...erp, sources: null, updated_at: later });
+      await db.attributes.updateGroup({
+        ...plain,
+        sources: ['ui'],
+        updated_at: later
+      });
+      await db.attributes.updateGroup({
+        ...erp,
+        sources: null,
+        updated_at: later
+      });
       expect(
         (await db.attributes.listGroups('default')).map(group => [group.code, group.sources])
       ).toEqual([
@@ -211,7 +227,11 @@ for (const { driver, create, skip } of databases) {
 
     it('puts an attribute in several groups and replaces them', async () => {
       const first = newGroup();
-      const second = newGroup({ id: randomUUID(), code: 'logistics', sort_order: 1 });
+      const second = newGroup({
+        id: randomUUID(),
+        code: 'logistics',
+        sort_order: 1
+      });
       await db.attributes.createGroup(first);
       await db.attributes.createGroup(second);
       const attribute = newAttribute();

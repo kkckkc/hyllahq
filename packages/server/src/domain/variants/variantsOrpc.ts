@@ -31,7 +31,9 @@ const loadDefinition = async (db: DatabaseAdapter, workspace: string, id: string
 
 const inUse = async (db: DatabaseAdapter, definition: VariantDefinitionDb) =>
   (
-    await db.entities.listEntities(definition.workspace_id, { family_id: definition.family_id })
+    await db.entities.listEntities(definition.workspace_id, {
+      family_id: definition.family_id
+    })
   ).some(entity => entity.variant_definition_id === definition.id);
 
 const definitions = base.variantDefinitions;
@@ -133,7 +135,9 @@ const router = base.router({
         });
       } catch (error) {
         if (error instanceof DatabaseError && error.code === 'foreign') {
-          throw new ORPCError('CONFLICT', { message: 'Entities still use the definition' });
+          throw new ORPCError('CONFLICT', {
+            message: 'Entities still use the definition'
+          });
         }
         throw error;
       }
@@ -165,4 +169,7 @@ const router = base.router({
 });
 
 export const createVariantsHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

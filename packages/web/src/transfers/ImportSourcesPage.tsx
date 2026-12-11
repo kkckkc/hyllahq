@@ -52,7 +52,11 @@ const CreateRecordsFields = ({
     const first = types.data?.[0];
     onChange(
       on && first
-        ? { entity_type_id: first.id, family_id: first.default_family_id, catalog_codes: [] }
+        ? {
+            entity_type_id: first.id,
+            family_id: first.default_family_id,
+            catalog_codes: []
+          }
         : null
     );
   };
@@ -320,9 +324,10 @@ export const ImportSourcesPage = () => {
                 )}
               </div>
               <p className={styles.muted}>
-                {source.columns.length} column{source.columns.length === 1 ? '' : 's'} mapped,
-                records matched on {source.match.column} as{' '}
-                <span className={styles.mono}>{source.match.system}</span> identifiers.{' '}
+                {source.columns.length} column
+                {source.columns.length === 1 ? '' : 's'} mapped, records matched on{' '}
+                {source.match.column} as <span className={styles.mono}>{source.match.system}</span>{' '}
+                identifiers.{' '}
                 {source.create === null
                   ? 'Unknown identifiers are reported.'
                   : 'Unknown identifiers create new records.'}

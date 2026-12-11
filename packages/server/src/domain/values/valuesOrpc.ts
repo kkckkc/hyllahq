@@ -65,11 +65,17 @@ export const toApiProvenance = (provenance: Provenance, names: Names) => ({
   actor:
     provenance.actor === null
       ? null
-      : { id: provenance.actor, name: names.users.get(provenance.actor) ?? provenance.actor },
+      : {
+          id: provenance.actor,
+          name: names.users.get(provenance.actor) ?? provenance.actor
+        },
   token:
     provenance.token === null
       ? null
-      : { id: provenance.token, name: names.tokens.get(provenance.token) ?? provenance.token },
+      : {
+          id: provenance.token,
+          name: names.tokens.get(provenance.token) ?? provenance.token
+        },
   job: provenance.job,
   raw_ref: provenance.raw_ref,
   updated_at: provenance.updated_at.toISOString()
@@ -140,7 +146,9 @@ const orBadRequest = async <T>(promise: Promise<T>) => {
     }
     if (error instanceof ValueError || error instanceof AttributeValueError) {
       const missing = /^(Entity|Attribute) not found$/.test(error.message);
-      throw new ORPCError(missing ? 'NOT_FOUND' : 'BAD_REQUEST', { message: error.message });
+      throw new ORPCError(missing ? 'NOT_FOUND' : 'BAD_REQUEST', {
+        message: error.message
+      });
     }
     throw error;
   }
@@ -233,12 +241,21 @@ const router = base.router({
         setValue(
           context.db,
           writeContext(context, input.workspace),
-          { entityId: input.id, attributeId: input.attribute_id, locale, channel, source: 'ui' },
+          {
+            entityId: input.id,
+            attributeId: input.attribute_id,
+            locale,
+            channel,
+            source: 'ui'
+          },
           input.value,
           input.source_locale === undefined ? {} : { sourceLocale: toStored(input.source_locale) }
         )
       );
-      const resolved = await readValues(context.db, input.workspace, input.id, { locale, channel });
+      const resolved = await readValues(context.db, input.workspace, input.id, {
+        locale,
+        channel
+      });
       const match = resolved.find(value => value.attribute_id === input.attribute_id);
       return match ? (await toApiValues(context.db, [match]))[0]! : null;
     }),
@@ -275,4 +292,7 @@ const router = base.router({
 });
 
 export const createValuesHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

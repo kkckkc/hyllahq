@@ -51,10 +51,19 @@ const CreateAccountDialog = ({ onClose }: { onClose: () => void }) => {
   const [error, setError] = useState<unknown>(null);
 
   const create = useMutation({
-    mutationFn: () => api.serviceAccounts.create({ workspace, display_name: name, roles: chosen }),
+    mutationFn: () =>
+      api.serviceAccounts.create({
+        workspace,
+        display_name: name,
+        roles: chosen
+      }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: serviceAccountsQuery(workspace).queryKey });
-      void queryClient.invalidateQueries({ queryKey: membersQuery(workspace).queryKey });
+      void queryClient.invalidateQueries({
+        queryKey: serviceAccountsQuery(workspace).queryKey
+      });
+      void queryClient.invalidateQueries({
+        queryKey: membersQuery(workspace).queryKey
+      });
       onClose();
     },
     onError: setError
@@ -132,9 +141,15 @@ const TokensDialog = ({ account, onClose }: { account: ServiceAccount; onClose: 
 
   const revoke = useMutation({
     mutationFn: (tokenId: string) =>
-      api.serviceAccounts.revokeToken({ workspace, id: account.id, token_id: tokenId }),
+      api.serviceAccounts.revokeToken({
+        workspace,
+        id: account.id,
+        token_id: tokenId
+      }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: serviceAccountsQuery(workspace).queryKey });
+      void queryClient.invalidateQueries({
+        queryKey: serviceAccountsQuery(workspace).queryKey
+      });
       void queryClient.invalidateQueries({
         queryKey: serviceAccountTokensQuery(workspace, account.id).queryKey
       });
@@ -210,7 +225,9 @@ export const ServiceAccountsPage = () => {
     mutationFn: ({ id, is_active }: { id: string; is_active: boolean }) =>
       api.serviceAccounts.update({ workspace, id, is_active }),
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: serviceAccountsQuery(workspace).queryKey })
+      queryClient.invalidateQueries({
+        queryKey: serviceAccountsQuery(workspace).queryKey
+      })
   });
 
   const roleName = (id: string) => roles.data?.find(role => role.id === id)?.label ?? id;
@@ -282,7 +299,10 @@ export const ServiceAccountsPage = () => {
                       size="sm"
                       onClick={() => {
                         setActive.reset();
-                        setActive.mutate({ id: account.id, is_active: !account.is_active });
+                        setActive.mutate({
+                          id: account.id,
+                          is_active: !account.is_active
+                        });
                       }}
                     >
                       {account.is_active ? 'Deactivate' : 'Reactivate'}

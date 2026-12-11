@@ -18,9 +18,17 @@ export type ReservationResult =
 
 // Always in this order, so concurrent transactions cannot deadlock
 const countersFor = (accountKey: string, ipKey: string): Counter[] => [
-  { key: `account:${accountKey}`, rule: throttleRules.account, clearOnSuccess: false },
+  {
+    key: `account:${accountKey}`,
+    rule: throttleRules.account,
+    clearOnSuccess: false
+  },
   { key: `ip:${ipKey}`, rule: throttleRules.ip, clearOnSuccess: false },
-  { key: `pair:${accountKey}|${ipKey}`, rule: throttleRules.accountAndIp, clearOnSuccess: true }
+  {
+    key: `pair:${accountKey}|${ipKey}`,
+    rule: throttleRules.accountAndIp,
+    clearOnSuccess: true
+  }
 ];
 
 /**
@@ -41,7 +49,10 @@ export const reserveAttempt = (
 
     const remaining = Math.max(...rows.map(({ row }) => lockRemainingMs(row, now)));
     if (remaining > 0) {
-      return { status: 'blocked', retryAfterSeconds: Math.ceil(remaining / 1000) };
+      return {
+        status: 'blocked',
+        retryAfterSeconds: Math.ceil(remaining / 1000)
+      };
     }
 
     const reservation: Reservation = [];

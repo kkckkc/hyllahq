@@ -8,7 +8,11 @@ import { API_PREFIX } from './orpcHandler';
 /** What the spec documents: every procedure but the development ones. */
 const documented = { ...publicContract, ...protectedContract };
 
-type Operation = { operationId?: string; description?: string; security?: unknown[] };
+type Operation = {
+  operationId?: string;
+  description?: string;
+  security?: unknown[];
+};
 type Spec = { paths?: Record<string, Record<string, Operation>> };
 
 /** The access rule of each procedure, by its operation id (the path of the procedure, dotted). */
@@ -43,7 +47,9 @@ export const describeAccess = (spec: AccessSpec | undefined) => {
  * browser sends the session in a cookie instead.
  */
 export const generateOpenApiSpec = async () => {
-  const generator = new OpenAPIGenerator({ schemaConverters: [new ZodToJsonSchemaConverter()] });
+  const generator = new OpenAPIGenerator({
+    schemaConverters: [new ZodToJsonSchemaConverter()]
+  });
   const spec = (await generator.generate(documented, {
     info: {
       title: 'HyllaHQ API',

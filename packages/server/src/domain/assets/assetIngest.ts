@@ -46,7 +46,11 @@ export const sniffContentType = (head: Uint8Array): AssetContentType | null => {
   return null;
 };
 
-export type IngestResult = { size: number; sha256: string; contentType: AssetContentType };
+export type IngestResult = {
+  size: number;
+  sha256: string;
+  contentType: AssetContentType;
+};
 
 /**
  * Passes an upload through on its way to storage: it fails the stream once the upload is larger

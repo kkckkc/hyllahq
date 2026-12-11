@@ -25,10 +25,15 @@ const router = base.router({
 
     head: base.events.head.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      return { position: await context.db.events.headSequence(input.workspace) };
+      return {
+        position: await context.db.events.headSequence(input.workspace)
+      };
     })
   }
 });
 
 export const createEventsHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

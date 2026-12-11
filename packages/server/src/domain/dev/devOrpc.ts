@@ -12,7 +12,9 @@ const router = implement(devContract).$context<DevContext>();
 
 const requireUserSwitcher = ({ config }: DevContext) => {
   if (!config.dev.userSwitcherEnabled) {
-    throw new ORPCError('FORBIDDEN', { message: 'The dev user switcher is disabled' });
+    throw new ORPCError('FORBIDDEN', {
+      message: 'The dev user switcher is disabled'
+    });
   }
 };
 
@@ -45,14 +47,19 @@ const devRouter = router.router({
       const user = await db.auth.getUser(input.userId);
       if (user?.kind !== 'person') throw new ORPCError('NOT_FOUND', { message: 'User not found' });
       if (!user.is_active)
-        throw new ORPCError('FORBIDDEN', { message: 'User account is inactive' });
+        throw new ORPCError('FORBIDDEN', {
+          message: 'User account is inactive'
+        });
 
       const tokens = await issueTokenPair(db, tokenService, user.id);
       setAuthCookies(
         event,
         config.isProduction,
         { token: tokens.access_token, maxAge: tokens.expires_in },
-        { token: tokens.refresh_token, maxAge: tokenService.expirySeconds('refresh') }
+        {
+          token: tokens.refresh_token,
+          maxAge: tokenService.expirySeconds('refresh')
+        }
       );
       return { ok: true };
     })

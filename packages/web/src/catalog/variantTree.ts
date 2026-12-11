@@ -62,7 +62,13 @@ export const axisOptions = (attribute: Attribute | undefined): AxisOption[] | un
 };
 
 export type MatrixCell =
-  | { kind: 'exists'; row: string; column: string; id: string; status: EntityTreeItem['status'] }
+  | {
+      kind: 'exists';
+      row: string;
+      column: string;
+      id: string;
+      status: EntityTreeItem['status'];
+    }
   | { kind: 'missing'; row: string; column: string; parentId: string | null };
 
 export type Matrix = {
@@ -114,7 +120,12 @@ export const buildMatrix = (
                 id: cell.id,
                 status: cell.status
               }
-            : { kind: 'missing', row: option.code, column: column.code, parentId: row?.id ?? null };
+            : {
+                kind: 'missing',
+                row: option.code,
+                column: column.code,
+                parentId: row?.id ?? null
+              };
         })
       };
     })

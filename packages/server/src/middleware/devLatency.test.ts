@@ -16,7 +16,10 @@ describe('createDevLatencyMiddleware', () => {
   });
 
   it('does not delay when no delay is configured', async () => {
-    const response = await appWith({ apiDelayMs: 0, apiDelayVarianceMs: 100 }).request('/ping');
+    const response = await appWith({
+      apiDelayMs: 0,
+      apiDelayVarianceMs: 100
+    }).request('/ping');
 
     expect(await response.text()).toBe('pong');
   });
@@ -26,7 +29,10 @@ describe('createDevLatencyMiddleware', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     let done = false;
     const pending = (async () => {
-      const response = await appWith({ apiDelayMs: 300, apiDelayVarianceMs: 100 }).request('/ping');
+      const response = await appWith({
+        apiDelayMs: 300,
+        apiDelayVarianceMs: 100
+      }).request('/ping');
       done = true;
       return response;
     })();

@@ -60,7 +60,11 @@ export const channelsContract = {
       .output(z.array(channelSchema)),
     create: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'POST', path: '/workspaces/{workspace}/channels', successStatus: 201 })
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/channels',
+        successStatus: 201
+      })
       .input(
         workspaceParam.extend({
           code: codeSchema,

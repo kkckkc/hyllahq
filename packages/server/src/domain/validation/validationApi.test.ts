@@ -35,7 +35,10 @@ let allGroup: string;
 const attribute = async (body: Record<string, unknown>) =>
   (
     (await (
-      await call('POST', `${base}/attributes`, { group_ids: [allGroup], ...body })
+      await call('POST', `${base}/attributes`, {
+        group_ids: [allGroup],
+        ...body
+      })
     ).json()) as { id: string }
   ).id;
 
@@ -44,12 +47,18 @@ const path = (entity: string, attributeId: string, locale = '*', channel = '*') 
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   const login = await app.request('/api/auth/login', {
@@ -150,7 +159,12 @@ beforeEach(async () => {
     localizable: true,
     scopable: true
   });
-  sku = await attribute({ code: 'sku', label: 'SKU', type: 'text', config: {} });
+  sku = await attribute({
+    code: 'sku',
+    label: 'SKU',
+    type: 'text',
+    config: {}
+  });
 });
 
 afterEach(() => db.core.close());
@@ -188,10 +202,18 @@ describe('validation API', () => {
     expect((await call('PUT', path(model, code), { value: 'AB-1' })).status).toBe(200);
 
     expect(
-      (await call('PUT', path(model, length), { value: { amount: 1, unit: 'm' } })).status
+      (
+        await call('PUT', path(model, length), {
+          value: { amount: 1, unit: 'm' }
+        })
+      ).status
     ).toBe(200);
     expect(
-      (await call('PUT', path(model, length), { value: { amount: 5, unit: 'cm' } })).status
+      (
+        await call('PUT', path(model, length), {
+          value: { amount: 5, unit: 'cm' }
+        })
+      ).status
     ).toBe(400);
   });
 
@@ -253,9 +275,21 @@ describe('validation API', () => {
     expect(first).toHaveLength(3);
     expect(first).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ attribute_id: name, locale: 'en', channel: 'web' }),
-        expect.objectContaining({ attribute_id: name, locale: 'sv-SE', channel: 'web' }),
-        expect.objectContaining({ attribute_id: sku, locale: null, channel: 'web' })
+        expect.objectContaining({
+          attribute_id: name,
+          locale: 'en',
+          channel: 'web'
+        }),
+        expect.objectContaining({
+          attribute_id: name,
+          locale: 'sv-SE',
+          channel: 'web'
+        }),
+        expect.objectContaining({
+          attribute_id: sku,
+          locale: null,
+          channel: 'web'
+        })
       ])
     );
 

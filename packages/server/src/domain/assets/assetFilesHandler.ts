@@ -1,5 +1,10 @@
 import type { AccessMeta } from '@hyllahq/api-types/accessMeta';
-import { assetFilesContract } from '@hyllahq/api-types/assetsContract';
+import {
+  assetFilesContract,
+  LOCALE_FILE_PURPOSES,
+  type LocaleFilePurpose
+} from '@hyllahq/api-types/assetsContract';
+import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { ORPCError } from '@orpc/server';
 import { defineHandler, type H3Event } from 'h3';
 import type { DatabaseAdapter } from '../../db/database';
@@ -9,14 +14,39 @@ import { checkCaller } from '../../utils/access';
 import { createLogger } from '../../utils/logger';
 import { contentDisposition, fileNameFromDisposition } from './assetFileNames';
 import { AssetUploadError, tooLarge } from './assetIngest';
+import {
+  CONTENT_TYPES,
+  LOCALE_FILE_SCOPE,
+  LocaleFileRefused,
+  removeLocaleFiles,
+  setLocaleFile
+} from './assetLocaleFiles';
 import { ASSET_SCOPE, replaceAssetFile, THUMBNAIL_SCOPE, uploadAsset } from './assetService';
 
 const logger = createLogger('assets');
 
-type Procedure = keyof (typeof assetFilesContract)['assetFiles'];
+type Procedure =
+  | keyof (typeof assetFilesContract)['assetFiles']
+  | 'localeFileUpload'
+  | 'localeFileDownload'
+  | 'localeFileDelete';
+
+const LOCALE_FILE_PATH =
+  /^\/api\/workspaces\/([^/]+)\/assets\/([^/]+)\/locale-files\/([^/]+)\/([^/]+)\/?$/;
 
 const ROUTES: { method: string; pattern: RegExp; procedure: Procedure }[] = [
-  { method: 'POST', pattern: /^\/api\/workspaces\/([^/]+)\/assets\/?$/, procedure: 'upload' },
+  { method: 'PUT', pattern: LOCALE_FILE_PATH, procedure: 'localeFileUpload' },
+  { method: 'GET', pattern: LOCALE_FILE_PATH, procedure: 'localeFileDownload' },
+  {
+    method: 'DELETE',
+    pattern: LOCALE_FILE_PATH,
+    procedure: 'localeFileDelete'
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/workspaces\/([^/]+)\/assets\/?$/,
+    procedure: 'upload'
+  },
   {
     method: 'PUT',
     pattern: /^\/api\/workspaces\/([^/]+)\/assets\/([^/]+)\/file\/?$/,
@@ -34,8 +64,18 @@ const ROUTES: { method: string; pattern: RegExp; procedure: Procedure }[] = [
   }
 ];
 
-const ruleOf = (procedure: Procedure) =>
-  ((assetFilesContract.assetFiles[procedure]['~orpc'].meta ?? {}) as AccessMeta).access;
+const ruleOf = (procedure: Procedure) => {
+  const { assetFiles, localeFiles } = assetFilesContract;
+  const contract =
+    procedure === 'localeFileUpload'
+      ? localeFiles.upload
+      : procedure === 'localeFileDownload'
+        ? localeFiles.download
+        : procedure === 'localeFileDelete'
+          ? localeFiles.delete
+          : assetFiles[procedure];
+  return ((contract['~orpc'].meta ?? {}) as AccessMeta).access;
+};
 
 /** An error as oRPC would have answered it, so that clients see one shape. */
 const errorResponse = (error: ORPCError<string, unknown>) =>
@@ -50,7 +90,10 @@ const asOrpcError = (error: unknown) => {
         : error.status === 415
           ? 'UNSUPPORTED_MEDIA_TYPE'
           : 'BAD_REQUEST';
-    return new ORPCError(code, { status: error.status, message: error.message });
+    return new ORPCError(code, {
+      status: error.status,
+      message: error.message
+    });
   }
   return null;
 };
@@ -58,7 +101,9 @@ const asOrpcError = (error: unknown) => {
 const notFound = () => new ORPCError('NOT_FOUND', { message: 'Asset not found' });
 
 // Downloads are files, not pages: never run them as such in the app's origin
-const FILE_HEADERS = { 'content-security-policy': "default-src 'none'; sandbox" };
+const FILE_HEADERS = {
+  'content-security-policy': "default-src 'none'; sandbox"
+};
 
 export type AssetFilesDependencies = {
   db: DatabaseAdapter;
@@ -107,6 +152,102 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
     });
   };
 
+  /** The purpose and locale of a locale file route; a grant limited to locales holds to them. */
+  const localeTarget = (
+    event: AuthenticatedEvent,
+    purpose: string,
+    locale: string,
+    edit: boolean
+  ) => {
+    if (!(LOCALE_FILE_PURPOSES as readonly string[]).includes(purpose)) {
+      throw new ORPCError('NOT_FOUND', {
+        message: 'Unknown kind of locale file'
+      });
+    }
+    if (edit) {
+      const allowed = localesAnywhere(event.context.access!, 'data.edit');
+      if (allowed !== 'all' && !allowed.includes(locale)) {
+        throw new ORPCError('FORBIDDEN', {
+          message: `You may not edit locale '${locale}'`
+        });
+      }
+    }
+    return purpose as LocaleFilePurpose;
+  };
+
+  const setLocale = async (
+    event: AuthenticatedEvent,
+    workspaceId: string,
+    assetId: string,
+    purpose: LocaleFilePurpose,
+    locale: string
+  ) => {
+    const declared = Number(event.req.headers.get('content-length') ?? Number.NaN);
+    if (declared > maxFileBytes) throw tooLarge(maxFileBytes);
+    try {
+      const file = await setLocaleFile({
+        db,
+        storage,
+        maxBytes: maxFileBytes,
+        workspaceId,
+        userId: event.context.user.id,
+        assetId,
+        purpose,
+        locale,
+        body: event.req.body ?? new ReadableStream<Uint8Array>({ start: c => c.close() })
+      });
+      return Response.json(file);
+    } catch (error) {
+      if (error instanceof LocaleFileRefused) {
+        throw new ORPCError(error.reason === 'kind' ? 'BAD_REQUEST' : 'NOT_FOUND', {
+          message: error.message
+        });
+      }
+      throw error;
+    }
+  };
+
+  const downloadLocale = async (
+    workspaceId: string,
+    assetId: string,
+    purpose: LocaleFilePurpose,
+    locale: string
+  ) => {
+    const file = await db.assets.getLocaleFile(workspaceId, assetId, purpose, locale);
+    const asset = file === null ? null : await db.assets.getAsset(workspaceId, assetId);
+    if (file === null || asset === null) {
+      throw new ORPCError('NOT_FOUND', { message: 'Locale file not found' });
+    }
+    const content = await storage.read(workspaceId, LOCALE_FILE_SCOPE, file.file_key);
+    const extension = purpose === 'caption' ? 'vtt' : 'pdf';
+    return new Response(content, {
+      headers: {
+        ...FILE_HEADERS,
+        'content-type': CONTENT_TYPES[purpose],
+        'content-length': String(file.size),
+        'content-disposition': contentDisposition(
+          'attachment',
+          `${asset.name}.${locale}.${extension}`
+        ),
+        'cache-control': 'private, no-cache'
+      }
+    });
+  };
+
+  const deleteLocale = async (
+    workspaceId: string,
+    assetId: string,
+    purpose: LocaleFilePurpose,
+    locale: string
+  ) => {
+    const deleted = await db.core.transaction(tx =>
+      tx.assets.deleteLocaleFile(workspaceId, assetId, purpose, locale)
+    );
+    if (deleted === null) throw new ORPCError('NOT_FOUND', { message: 'Locale file not found' });
+    await removeLocaleFiles(storage, workspaceId, [deleted]);
+    return Response.json({ deleted: true });
+  };
+
   const thumbnail = async (event: H3Event, workspaceId: string, id: string) => {
     const asset = await db.assets.getAsset(workspaceId, id);
     if (asset === null || !asset.has_thumbnail) throw notFound();
@@ -135,7 +276,8 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
     const method = event.req.method;
     const route = ROUTES.find(r => r.method === method && r.pattern.test(pathname));
     if (route === undefined) return;
-    const [, workspace = '', id] = route.pattern.exec(pathname) ?? [];
+    const [, workspace = '', id, purposeText = '', localeText = ''] =
+      route.pattern.exec(pathname) ?? [];
     const workspaceId = decodeURIComponent(workspace);
     const assetId = id === undefined ? undefined : decodeURIComponent(id);
     const authenticated = event as AuthenticatedEvent;
@@ -151,6 +293,23 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
           return await download(workspaceId, assetId as string);
         case 'thumbnail':
           return await thumbnail(event, workspaceId, assetId as string);
+        case 'localeFileUpload':
+        case 'localeFileDownload':
+        case 'localeFileDelete': {
+          const locale = decodeURIComponent(localeText);
+          const purpose = localeTarget(
+            authenticated,
+            decodeURIComponent(purposeText),
+            locale,
+            route.procedure !== 'localeFileDownload'
+          );
+          if (route.procedure === 'localeFileUpload') {
+            return await setLocale(authenticated, workspaceId, assetId as string, purpose, locale);
+          }
+          return route.procedure === 'localeFileDownload'
+            ? await downloadLocale(workspaceId, assetId as string, purpose, locale)
+            : await deleteLocale(workspaceId, assetId as string, purpose, locale);
+        }
       }
     } catch (error) {
       const known = asOrpcError(error);
@@ -158,7 +317,9 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
       if (error instanceof FileNotFoundError) {
         logger.error(`The file of an asset is missing from storage: ${error.path}`);
         return errorResponse(
-          new ORPCError('NOT_FOUND', { message: 'The file of the asset is missing' })
+          new ORPCError('NOT_FOUND', {
+            message: 'The file of the asset is missing'
+          })
         );
       }
       logger.error(`Asset file request failed: ${method} ${pathname}`, error);

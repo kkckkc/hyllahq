@@ -99,7 +99,10 @@ export const relationData = (
         };
       }
       if (field.min !== undefined && value < field.min) {
-        return { ok: false, message: `${field.label} must be at least ${field.min}` };
+        return {
+          ok: false,
+          message: `${field.label} must be at least ${field.min}`
+        };
       }
       data[field.key] = value;
     }

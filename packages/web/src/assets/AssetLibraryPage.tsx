@@ -37,10 +37,14 @@ import {
   useUpdateAsset,
   useUploadAsset
 } from './assetQueries';
+import { localesQuery } from '../locales/localeQueries';
 import { assetRolesQuery, assetUsageQuery } from './entityAssetQueries';
 import styles from './AssetLibraryPage.module.css';
 
 const SEARCH_DELAY_MS = 300;
+
+/** The library filter value for not filtering on missing alt text. */
+const ANY_LOCALE = '';
 
 /** The types the server takes, for the file picker. */
 export const ACCEPT = '.jpg,.jpeg,.png,.webp,.tif,.tiff,.mp4,.pdf';
@@ -143,7 +147,10 @@ const TagEditor = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
       { id: asset.id, tags },
       {
         onError: error =>
-          toasts.add({ title: 'Could not save the tags', description: errorMessage(error) })
+          toasts.add({
+            title: 'Could not save the tags',
+            description: errorMessage(error)
+          })
       }
     );
 
@@ -210,7 +217,10 @@ const NameField = ({ asset }: { asset: Asset }) => {
       {
         onError: error => {
           setName(asset.name);
-          toasts.add({ title: 'Could not rename the asset', description: errorMessage(error) });
+          toasts.add({
+            title: 'Could not rename the asset',
+            description: errorMessage(error)
+          });
         }
       }
     );
@@ -281,7 +291,10 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
       {
         onSuccess: () => toasts.add({ title: `Replaced the file of ${asset.name}` }),
         onError: error =>
-          toasts.add({ title: 'Could not replace the file', description: errorMessage(error) })
+          toasts.add({
+            title: 'Could not replace the file',
+            description: errorMessage(error)
+          })
       }
     );
   });
@@ -397,10 +410,14 @@ export const AssetLibraryPage = ({
   const canEdit = useCanSomewhere('data.edit');
   const assets = useQuery(assetsQuery(workspace, search));
   const tags = useQuery(assetTagsQuery(workspace));
+  const locales = useQuery(localesQuery(workspace));
   const upload = useUploadAsset(workspace);
   const toasts = useToast();
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [progress, setProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
 
   const q = search.q ?? '';
   const [typed, setTyped] = useState(q);
@@ -408,7 +425,12 @@ export const AssetLibraryPage = ({
   useEffect(() => {
     if (typed === q) return;
     const timer = setTimeout(
-      () => onSearchChange({ ...search, q: typed === '' ? undefined : typed, page: undefined }),
+      () =>
+        onSearchChange({
+          ...search,
+          q: typed === '' ? undefined : typed,
+          page: undefined
+        }),
       SEARCH_DELAY_MS
     );
     return () => clearTimeout(timer);
@@ -424,13 +446,18 @@ export const AssetLibraryPage = ({
         uploaded += 1;
         if (files.length === 1) setSelectedId(asset.id);
       } catch (error) {
-        toasts.add({ title: `Could not upload ${file.name}`, description: errorMessage(error) });
+        toasts.add({
+          title: `Could not upload ${file.name}`,
+          description: errorMessage(error)
+        });
       }
       setProgress({ done: index + 1, total: files.length });
     }
     setProgress(null);
     if (uploaded > 0) {
-      toasts.add({ title: uploaded === 1 ? 'Uploaded 1 file' : `Uploaded ${uploaded} files` });
+      toasts.add({
+        title: uploaded === 1 ? 'Uploaded 1 file' : `Uploaded ${uploaded} files`
+      });
     }
   };
   const picker = useFilePicker(true, files => void uploadAll(files));
@@ -441,7 +468,20 @@ export const AssetLibraryPage = ({
   const total = assets.data?.total ?? 0;
   const items = assets.data?.items ?? [];
   const selected = items.find(asset => asset.id === selectedId) ?? items[0];
-  const filtered = search.q !== undefined || search.kind !== undefined || search.tags !== undefined;
+  const filtered =
+    search.q !== undefined ||
+    search.kind !== undefined ||
+    search.tags !== undefined ||
+    search.missingAlt !== undefined;
+  const altChoices = [
+    { value: ANY_LOCALE, label: 'Alt text: any' },
+    ...(locales.data ?? [])
+      .filter(locale => locale.enabled)
+      .map(locale => ({
+        value: locale.code,
+        label: `Missing alt text in ${locale.code}`
+      }))
+  ];
   const first = total === 0 ? 0 : (page - 1) * ASSET_PAGE_SIZE + 1;
   const last = Math.min(page * ASSET_PAGE_SIZE, total);
   const goTo = (next: number) => onSearchChange({ ...search, page: next <= 1 ? undefined : next });
@@ -492,6 +532,26 @@ export const AssetLibraryPage = ({
             </button>
           ))}
         </fieldset>
+        {altChoices.length > 1 && (
+          <Select
+            items={altChoices}
+            value={search.missingAlt ?? ANY_LOCALE}
+            onValueChange={value =>
+              setFilter({
+                missingAlt: value === ANY_LOCALE ? undefined : String(value)
+              })
+            }
+          >
+            <SelectTrigger aria-label="Missing alt text" size="sm" />
+            <SelectContent>
+              {altChoices.map(choice => (
+                <SelectItem key={choice.value} value={choice.value}>
+                  {choice.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         {tagNames.length > 0 && (
           <Combobox
             items={tagNames}
@@ -521,7 +581,9 @@ export const AssetLibraryPage = ({
           items={SORTS}
           value={search.sort ?? 'recent'}
           onValueChange={value =>
-            setFilter({ sort: value === 'recent' ? undefined : (value as AssetSort) })
+            setFilter({
+              sort: value === 'recent' ? undefined : (value as AssetSort)
+            })
           }
         >
           <SelectTrigger aria-label="Sort" size="sm" />

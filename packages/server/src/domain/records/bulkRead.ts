@@ -148,7 +148,9 @@ export const readRecords = async (
         }),
     ...(catalogs === null
       ? {}
-      : { catalogs: (catalogs.get(entity.id) ?? []).map(row => row.catalog_code) }),
+      : {
+          catalogs: (catalogs.get(entity.id) ?? []).map(row => row.catalog_code)
+        }),
     ...(values === null ? {} : { values: values.get(entity.id) ?? [] })
   }));
 };

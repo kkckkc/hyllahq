@@ -7,7 +7,12 @@ import {
   toFields
 } from './relationTypeDraft';
 
-const quantity = { label: 'Quantity', kind: 'integer' as const, required: true, min: '1' };
+const quantity = {
+  label: 'Quantity',
+  kind: 'integer' as const,
+  required: true,
+  min: '1'
+};
 
 describe('fieldsProblem', () => {
   it('accepts no fields and valid fields', () => {
@@ -38,7 +43,13 @@ describe('fieldsProblem', () => {
 describe('toFields', () => {
   it('derives keys and parses the minimum', () => {
     expect(toFields([{ ...quantity, label: ' Pack size ' }])).toEqual([
-      { key: 'pack_size', label: 'Pack size', kind: 'integer', required: true, min: 1 }
+      {
+        key: 'pack_size',
+        label: 'Pack size',
+        kind: 'integer',
+        required: true,
+        min: 1
+      }
     ]);
   });
 

@@ -50,7 +50,10 @@ export const CompletenessHeatmap = () => {
         <span className={styles.grow} />
         {scoredTypes.length > 1 && entityTypeId && (
           <Select
-            items={scoredTypes.map(type => ({ value: type.id, label: type.label }))}
+            items={scoredTypes.map(type => ({
+              value: type.id,
+              label: type.label
+            }))}
             value={entityTypeId}
             onValueChange={value => setChosen(String(value))}
           >

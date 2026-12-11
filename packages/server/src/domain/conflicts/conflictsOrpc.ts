@@ -30,7 +30,10 @@ const readable = async (context: Context, workspace: string, conflicts: Conflict
       workspace,
       conflict.entity_id,
       'data.view',
-      { locale: conflict.locale, attributeGroups: groups.get(conflict.attribute_id) ?? [] }
+      {
+        locale: conflict.locale,
+        attributeGroups: groups.get(conflict.attribute_id) ?? []
+      }
     );
     if (right === 'allowed') visible.push(conflict);
   }
@@ -159,7 +162,10 @@ const router = base.router({
         conflict.entity_id,
         'data.edit',
         true,
-        { locale: conflict.locale, attributeGroups: groups.get(conflict.attribute_id) ?? [] }
+        {
+          locale: conflict.locale,
+          attributeGroups: groups.get(conflict.attribute_id) ?? []
+        }
       );
       try {
         const resolved = await resolveConflict(
@@ -189,4 +195,7 @@ const router = base.router({
 });
 
 export const createConflictsHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

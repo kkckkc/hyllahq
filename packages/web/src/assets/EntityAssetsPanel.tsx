@@ -29,6 +29,7 @@ import {
   stateOf,
   summaryOf
 } from './entityAssetGroups';
+import { LocalisedMetadata } from './LocalisedMetadata';
 import styles from './EntityAssetsPanel.module.css';
 
 const STATE_NOTES: Partial<Record<LinkState, string>> = {
@@ -87,6 +88,7 @@ const Tile = ({
       <span className={styles.facts}>{assetFacts(item.asset)}</span>
       {item.inherited && <span className={styles.from}>↓ from {levelName(item.entity_id)}</span>}
       {STATE_NOTES[state] && <span className={styles.note}>{STATE_NOTES[state]}</span>}
+      <LocalisedMetadata item={item} canEdit={canEdit} entityId={entityId} />
       {canEdit && (
         <div className={styles.actions}>
           {item.inherited ? (

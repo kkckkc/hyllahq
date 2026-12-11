@@ -18,7 +18,10 @@ import { PasswordDialog } from './PasswordDialog';
 import { UserDialog } from './UserDialog';
 import styles from './UsersPage.module.css';
 
-const usersQuery = queryOptions({ queryKey: ['users'], queryFn: () => api.users.list() });
+const usersQuery = queryOptions({
+  queryKey: ['users'],
+  queryFn: () => api.users.list()
+});
 
 type Dialogs = { kind: 'edit'; user: ManagedUser | null } | { kind: 'password'; user: ManagedUser };
 
@@ -107,7 +110,10 @@ export const UsersPage = () => {
                           size="sm"
                           onClick={() => {
                             setActive.reset();
-                            setActive.mutate({ id: user.id, is_active: !user.is_active });
+                            setActive.mutate({
+                              id: user.id,
+                              is_active: !user.is_active
+                            });
                           }}
                         >
                           {user.is_active ? 'Deactivate' : 'Activate'}

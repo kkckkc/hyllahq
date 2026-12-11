@@ -147,7 +147,11 @@ export const ImportPage = () => {
     onSuccess: run => {
       queryClient.invalidateQueries({ queryKey: transfersKey(workspace) });
       queryClient.invalidateQueries({ queryKey: importSourcesKey(workspace) });
-      navigate({ to: '/$workspace/jobs', params: { workspace }, search: { run: run.id } });
+      navigate({
+        to: '/$workspace/jobs',
+        params: { workspace },
+        search: { run: run.id }
+      });
     }
   });
 
@@ -357,7 +361,13 @@ export const ImportPage = () => {
           <Button
             variant="ghost"
             tone="neutral"
-            onClick={() => navigate({ to: '/$workspace/jobs', params: { workspace }, search: {} })}
+            onClick={() =>
+              navigate({
+                to: '/$workspace/jobs',
+                params: { workspace },
+                search: {}
+              })
+            }
           >
             Cancel import
           </Button>

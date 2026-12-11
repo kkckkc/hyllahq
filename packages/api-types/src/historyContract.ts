@@ -10,7 +10,8 @@ export const historyKindSchema = z.enum([
   'category',
   'identifier',
   'asset',
-  'asset_hidden'
+  'asset_hidden',
+  'asset_alt'
 ]);
 
 export type HistoryKind = z.infer<typeof historyKindSchema>;
@@ -56,7 +57,12 @@ export const historyContract = {
           offset: z.coerce.number().int().min(0).default(0)
         })
       )
-      .output(z.object({ items: z.array(historyVersionSchema), total: z.number().int() })),
+      .output(
+        z.object({
+          items: z.array(historyVersionSchema),
+          total: z.number().int()
+        })
+      ),
 
     get: oc
       .meta(access({ capability: 'data.view', entity: ['id'] }))
@@ -66,7 +72,12 @@ export const historyContract = {
         description: 'What one version changed on the record.'
       })
       .input(entityParam.extend({ sequence: z.coerce.number().int().min(1) }))
-      .output(z.object({ version: historyVersionSchema, changes: z.array(historyChangeSchema) })),
+      .output(
+        z.object({
+          version: historyVersionSchema,
+          changes: z.array(historyChangeSchema)
+        })
+      ),
 
     compare: oc
       .meta(access({ capability: 'data.view', entity: ['id'] }))
@@ -94,7 +105,9 @@ export const historyContract = {
       })
       .input(entityParam.extend({ sequence: z.coerce.number().int().min(1) }))
       .output(
-        z.object({ sequence: z.number().int().nullable().describe('Null when nothing differed') })
+        z.object({
+          sequence: z.number().int().nullable().describe('Null when nothing differed')
+        })
       )
   }
 };

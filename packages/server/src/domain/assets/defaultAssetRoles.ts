@@ -5,12 +5,48 @@ type DefaultRole = Pick<AssetRoleDb, 'code' | 'label' | 'kinds' | 'single' | 'de
 
 /** The roles a workspace starts with. Migration 038 gives the same ones to existing workspaces. */
 export const DEFAULT_ASSET_ROLES: readonly DefaultRole[] = [
-  { code: 'main', label: 'Main image', kinds: ['image'], single: true, demote_to: 'gallery' },
-  { code: 'gallery', label: 'Gallery', kinds: ['image'], single: false, demote_to: null },
-  { code: 'detail', label: 'Detail', kinds: ['image'], single: false, demote_to: null },
-  { code: 'lifestyle', label: 'Lifestyle', kinds: ['image'], single: false, demote_to: null },
-  { code: 'swatch', label: 'Swatch', kinds: ['image'], single: false, demote_to: null },
-  { code: 'spin_360', label: '360° spin', kinds: ['video'], single: false, demote_to: null },
+  {
+    code: 'main',
+    label: 'Main image',
+    kinds: ['image'],
+    single: true,
+    demote_to: 'gallery'
+  },
+  {
+    code: 'gallery',
+    label: 'Gallery',
+    kinds: ['image'],
+    single: false,
+    demote_to: null
+  },
+  {
+    code: 'detail',
+    label: 'Detail',
+    kinds: ['image'],
+    single: false,
+    demote_to: null
+  },
+  {
+    code: 'lifestyle',
+    label: 'Lifestyle',
+    kinds: ['image'],
+    single: false,
+    demote_to: null
+  },
+  {
+    code: 'swatch',
+    label: 'Swatch',
+    kinds: ['image'],
+    single: false,
+    demote_to: null
+  },
+  {
+    code: 'spin_360',
+    label: '360° spin',
+    kinds: ['video'],
+    single: false,
+    demote_to: null
+  },
   {
     code: 'product_video',
     label: 'Product video',
@@ -60,6 +96,7 @@ export const seedAssetRoles = async (db: DatabaseAdapter, workspaceId: string, a
   for (const [index, role] of DEFAULT_ASSET_ROLES.entries()) {
     await db.assetLinks.createRole({
       ...role,
+      alt_required: false,
       workspace_id: workspaceId,
       sort_order: index,
       created_at: at

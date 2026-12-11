@@ -109,7 +109,11 @@ for (const { driver, create, skip } of databases) {
         )
       ).toBe('unique');
       await db.entities.createFamily(
-        newFamily(entityType.id, { code: 'other', is_default: false, sort_order: 1 })
+        newFamily(entityType.id, {
+          code: 'other',
+          is_default: false,
+          sort_order: 1
+        })
       );
     });
 
@@ -234,21 +238,26 @@ for (const { driver, create, skip } of databases) {
         parent_id: parent.id,
         created_at: new Date(now.getTime() + 1)
       });
-      const brand = newEntity(other.entityType.id, other.family.id, { status: 'active' });
+      const brand = newEntity(other.entityType.id, other.family.id, {
+        status: 'active'
+      });
       for (const entity of [parent, variant, brand]) await db.entities.createEntity(entity);
 
       expect(await db.entities.getEntity('default', variant.id)).toEqual(variant);
       expect(await db.entities.listEntities('default', {})).toHaveLength(3);
-      expect(await db.entities.listEntities('default', { entity_type_id: entityType.id })).toEqual([
-        parent,
-        variant
-      ]);
+      expect(
+        await db.entities.listEntities('default', {
+          entity_type_id: entityType.id
+        })
+      ).toEqual([parent, variant]);
       expect(await db.entities.listEntities('default', { parent_id: parent.id })).toEqual([
         variant
       ]);
-      expect(await db.entities.listEntities('default', { family_id: other.family.id })).toEqual([
-        brand
-      ]);
+      expect(
+        await db.entities.listEntities('default', {
+          family_id: other.family.id
+        })
+      ).toEqual([brand]);
     });
 
     it('reads several entities at once and filters by status', async () => {
@@ -338,7 +347,9 @@ for (const { driver, create, skip } of databases) {
         parent_id: shirt.id
       });
       const bare = newEntity(entityType.id, family.id, { created_at: at(3) });
-      const brand = newEntity(other.entityType.id, other.family.id, { created_at: at(4) });
+      const brand = newEntity(other.entityType.id, other.family.id, {
+        created_at: at(4)
+      });
       for (const entity of [shirt, trousers, variant, bare, brand]) {
         await db.entities.createEntity(entity);
       }
@@ -458,13 +469,19 @@ for (const { driver, create, skip } of databases) {
 
     it('rejects an unknown status', async () => {
       const { entityType, family } = await typeWithFamily();
-      const entity = newEntity(entityType.id, family.id, { status: 'gone' as never });
+      const entity = newEntity(entityType.id, family.id, {
+        status: 'gone' as never
+      });
       expect(await codeOf(db.entities.createEntity(entity))).toBe('check');
     });
 
     it('updates status and family, and only within the type', async () => {
       const { entityType, family } = await typeWithFamily();
-      const second = newFamily(entityType.id, { code: 'shoes', is_default: false, sort_order: 1 });
+      const second = newFamily(entityType.id, {
+        code: 'shoes',
+        is_default: false,
+        sort_order: 1
+      });
       await db.entities.createFamily(second);
       const other = await typeWithFamily('brand');
       const entity = newEntity(entityType.id, family.id);
@@ -507,7 +524,9 @@ for (const { driver, create, skip } of databases) {
       const { entityType, family } = await typeWithFamily();
       const parent = newEntity(entityType.id, family.id);
       await db.entities.createEntity(parent);
-      const child = newEntity(entityType.id, family.id, { parent_id: parent.id });
+      const child = newEntity(entityType.id, family.id, {
+        parent_id: parent.id
+      });
       await db.entities.createEntity(child);
 
       expect(
@@ -527,7 +546,11 @@ for (const { driver, create, skip } of databases) {
 
     it('deletes a family only while it has no entities', async () => {
       const { entityType } = await typeWithFamily();
-      const second = newFamily(entityType.id, { code: 'shoes', is_default: false, sort_order: 1 });
+      const second = newFamily(entityType.id, {
+        code: 'shoes',
+        is_default: false,
+        sort_order: 1
+      });
       await db.entities.createFamily(second);
       await db.entities.createEntity(newEntity(entityType.id, second.id));
 
@@ -536,7 +559,11 @@ for (const { driver, create, skip } of databases) {
       ).toBe('foreign');
       expect(await db.entities.getFamily('default', second.id)).not.toBeNull();
 
-      const empty = newFamily(entityType.id, { code: 'bags', is_default: false, sort_order: 2 });
+      const empty = newFamily(entityType.id, {
+        code: 'bags',
+        is_default: false,
+        sort_order: 2
+      });
       await db.entities.createFamily(empty);
       expect(await db.core.transaction(tx => tx.entities.deleteFamily('default', empty.id))).toBe(
         true

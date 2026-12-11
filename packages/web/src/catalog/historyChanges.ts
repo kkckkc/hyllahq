@@ -87,6 +87,18 @@ export const describeChange = (change: HistoryChange, names: Names): ChangeLine 
         before: shownAsset(old),
         after: shownAsset(next)
       };
+    case 'asset_alt': {
+      const [, locale = ''] = key.split('|');
+      const name = String(
+        (isRecord(next) ? next['asset_name'] : isRecord(old) ? old['asset_name'] : '') ?? ''
+      );
+      return {
+        kind,
+        label: `Alt text (${locale})${name === '' ? '' : `, ${name}`}`,
+        before: isRecord(old) ? String(old['text']) : undefined,
+        after: isRecord(next) ? String(next['text']) : undefined
+      };
+    }
     case 'asset_hidden':
       return {
         kind,

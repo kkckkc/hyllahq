@@ -8,7 +8,10 @@ import type {
   WebhooksDatabase
 } from './webhooksDatabase';
 
-type WebhookRow = WebhookDb & { lease_token: unknown; lease_expires_at: unknown };
+type WebhookRow = WebhookDb & {
+  lease_token: unknown;
+  lease_expires_at: unknown;
+};
 
 const mapWebhook = ({ lease_token: _token, lease_expires_at: _expires, ...rest }: WebhookRow) =>
   rest as WebhookDb;

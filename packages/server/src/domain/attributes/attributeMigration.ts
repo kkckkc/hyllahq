@@ -23,7 +23,11 @@ export type AttributeMigrationChange = {
 
 type Problem = AttributeMigrationReport['problems'][number];
 
-type Converted = { candidate: ValueCandidateDb; value: unknown; number: number | null };
+type Converted = {
+  candidate: ValueCandidateDb;
+  value: unknown;
+  number: number | null;
+};
 
 type Plan = {
   report: AttributeMigrationReport;
@@ -216,9 +220,20 @@ export const applyAttributeMigration = async (
     const now = new Date();
     // A converted value keeps its provenance: it is the same value, written by the same source
     for (const { candidate, value, number } of convert) {
-      await tx.values.upsertCandidate({ ...candidate, value, number, updated_at: now });
+      await tx.values.upsertCandidate({
+        ...candidate,
+        value,
+        number,
+        updated_at: now
+      });
     }
-    const updated: AttributeDb = { ...attribute, type, config, localizable, scopable };
+    const updated: AttributeDb = {
+      ...attribute,
+      type,
+      config,
+      localizable,
+      scopable
+    };
     if (type !== attribute.type) {
       await tx.attributes.setAttributeType(workspaceId, attribute.id, type, config, now);
     }

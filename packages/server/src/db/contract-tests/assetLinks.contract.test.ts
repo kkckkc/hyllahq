@@ -24,6 +24,7 @@ const role = (code: string, overrides: Partial<AssetRoleDb> = {}): AssetRoleDb =
   kinds: ['image'],
   single: false,
   demote_to: null,
+  alt_required: false,
   sort_order: 0,
   created_at: now,
   ...overrides
@@ -124,7 +125,11 @@ for (const { driver, create, skip } of databases) {
       // The default workspace has the roles every workspace starts with
       const defaults = await db.assetLinks.listRoles('default');
       expect(defaults.map(r => r.code).slice(0, 2)).toEqual(['main', 'gallery']);
-      expect(defaults[0]).toMatchObject({ single: true, demote_to: 'gallery', kinds: ['image'] });
+      expect(defaults[0]).toMatchObject({
+        single: true,
+        demote_to: 'gallery',
+        kinds: ['image']
+      });
 
       await db.assetLinks.createRole(
         role('manual', { kinds: ['document', 'image'], sort_order: 99 })
@@ -136,7 +141,11 @@ for (const { driver, create, skip } of databases) {
       });
       expect(await codeOf(db.assetLinks.createRole(role('manual')))).toBe('unique');
 
-      await db.assetLinks.updateRole({ ...role('manual'), label: 'Manual', single: true });
+      await db.assetLinks.updateRole({
+        ...role('manual'),
+        label: 'Manual',
+        single: true
+      });
       expect(await db.assetLinks.getRole('default', 'manual')).toMatchObject({
         label: 'Manual',
         single: true
@@ -189,7 +198,11 @@ for (const { driver, create, skip } of databases) {
       expect(await db.assetLinks.listLinks('default', [])).toEqual([]);
       expect(await db.assetLinks.listLinks('default', [a, b])).toHaveLength(3);
 
-      await db.assetLinks.updateLink({ ...first, role_code: 'detail', sort_order: 5 });
+      await db.assetLinks.updateLink({
+        ...first,
+        role_code: 'detail',
+        sort_order: 5
+      });
       expect(await db.assetLinks.getLink('default', first.id)).toMatchObject({
         role_code: 'detail',
         sort_order: 5

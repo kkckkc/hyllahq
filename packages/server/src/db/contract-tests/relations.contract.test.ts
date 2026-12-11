@@ -105,7 +105,15 @@ for (const { driver, create, skip } of databases) {
     it('round-trips a relation type with its structure', async () => {
       const type = relationType('kit', {
         source_entity_types: ['product'],
-        fields: [{ key: 'quantity', label: 'Quantity', kind: 'integer', required: true, min: 1 }],
+        fields: [
+          {
+            key: 'quantity',
+            label: 'Quantity',
+            kind: 'integer',
+            required: true,
+            min: 1
+          }
+        ],
         unique_endpoint_pair: true,
         acyclic: true
       });
@@ -144,7 +152,9 @@ for (const { driver, create, skip } of databases) {
     it('stores relation data and finds relations at both ends', async () => {
       await db.relations.createType(relationType('kit'));
       const [kit, part, other] = [await entity(), await entity(), await entity()];
-      const link = relation('kit', kit, part, { data: { quantity: 2, note: 'x', on: true } });
+      const link = relation('kit', kit, part, {
+        data: { quantity: 2, note: 'x', on: true }
+      });
       await db.relations.createRelation(link);
       await db.relations.createRelation(relation('kit', other, kit));
 

@@ -120,7 +120,10 @@ const Editor = ({
   const leave = () =>
     navigate(
       defaultGroupId
-        ? { to: '/$workspace/attributes/$groupId', params: { workspace, groupId: defaultGroupId } }
+        ? {
+            to: '/$workspace/attributes/$groupId',
+            params: { workspace, groupId: defaultGroupId }
+          }
         : { to: '/$workspace/attributes', params: { workspace } }
     );
 
@@ -143,7 +146,10 @@ const Editor = ({
             return 'review' as const;
           }
         } else {
-          await api.attributes.applyMigration({ ...target, discard_incompatible: true });
+          await api.attributes.applyMigration({
+            ...target,
+            discard_incompatible: true
+          });
         }
       }
       await (attribute
@@ -245,7 +251,10 @@ const Editor = ({
                 value={draft.groupIds[0] ?? NO_GROUP}
                 items={[
                   { value: NO_GROUP, label: 'No group' },
-                  ...groups.map(group => ({ value: group.id, label: group.label }))
+                  ...groups.map(group => ({
+                    value: group.id,
+                    label: group.label
+                  }))
                 ]}
                 onValueChange={value =>
                   change({

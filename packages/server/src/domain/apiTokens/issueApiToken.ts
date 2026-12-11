@@ -49,7 +49,12 @@ export const issueApiToken = async (
     workspace,
     request,
     createdBy
-  }: { owner: UserDbResult; workspace: string; request: ApiTokenRequest; createdBy: string }
+  }: {
+    owner: UserDbResult;
+    workspace: string;
+    request: ApiTokenRequest;
+    createdBy: string;
+  }
 ) => {
   const capabilities = capabilitiesOf([...new Set(request.capabilities)]);
   const catalogs = [...new Set(request.catalogs)];

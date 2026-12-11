@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { heatTier, heatmapLayout, type FamilyCell } from './heatmapLayout';
 
 const cell = (family_id: string, channel: string, locale: string, score: number, entities = 4) =>
-  ({ family_id, channel, locale, score, entities, complete: 0 }) satisfies FamilyCell;
+  ({
+    family_id,
+    channel,
+    locale,
+    score,
+    entities,
+    complete: 0
+  }) satisfies FamilyCell;
 
 describe('heatTier', () => {
   it('bands the score', () => {

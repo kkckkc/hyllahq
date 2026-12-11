@@ -1,0 +1,243 @@
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { AssetLinkDb } from '../../domain/assets/db/assetLinksDatabase';
+import type { AssetDb, AssetLocaleFileDb } from '../../domain/assets/db/assetsDatabase';
+import type { DatabaseAdapter } from '../database';
+import { DatabaseError } from '../databaseError';
+import { databases } from './databases';
+
+const now = new Date('2026-01-01T12:00:00.000Z');
+
+const codeOf = async (promise: Promise<unknown>) => {
+  try {
+    await promise;
+  } catch (error) {
+    return error instanceof DatabaseError ? error.code : error;
+  }
+  return null;
+};
+
+const locale = (code: string) => ({
+  workspace_id: 'default',
+  code,
+  label: code,
+  fallback_code: null,
+  enabled: true,
+  created_at: now
+});
+
+for (const { driver, create, skip } of databases) {
+  describe.skipIf(skip)(`localised asset metadata (${driver})`, () => {
+    let db: DatabaseAdapter;
+    let dispose: () => Promise<void>;
+    let entityId: string;
+
+    beforeEach(async () => {
+      ({ db, dispose } = await create());
+      const entityTypeId = randomUUID();
+      const familyId = randomUUID();
+      await db.entities.createEntityType({
+        id: entityTypeId,
+        workspace_id: 'default',
+        code: 'product',
+        label: 'Product',
+        plugin: null,
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+      await db.entities.createFamily({
+        id: familyId,
+        workspace_id: 'default',
+        entity_type_id: entityTypeId,
+        code: 'default',
+        label: 'Default',
+        is_default: true,
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+      entityId = randomUUID();
+      await db.entities.createEntity({
+        id: entityId,
+        workspace_id: 'default',
+        entity_type_id: entityTypeId,
+        family_id: familyId,
+        parent_id: null,
+        variant_definition_id: null,
+        axis_key: null,
+        status: 'draft',
+        created_at: now,
+        updated_at: now
+      });
+      await db.locales.createLocale(locale('en'));
+      await db.locales.createLocale(locale('sv-SE'));
+    });
+
+    afterEach(() => dispose());
+
+    const asset = async (kind: AssetDb['kind'] = 'image') => {
+      const row: AssetDb = {
+        id: randomUUID(),
+        workspace_id: 'default',
+        kind,
+        name: `file.${kind}`,
+        content_type: kind === 'image' ? 'image/jpeg' : 'application/pdf',
+        size: 1000,
+        sha256: 'a'.repeat(64),
+        file_key: randomUUID(),
+        width: null,
+        height: null,
+        duration_ms: null,
+        has_thumbnail: false,
+        tags: [],
+        created_by: null,
+        updated_by: null,
+        created_at: now,
+        updated_at: now
+      };
+      await db.assets.createAsset(row);
+      return row;
+    };
+
+    const link = async (assetId: string) => {
+      const row: AssetLinkDb = {
+        workspace_id: 'default',
+        id: randomUUID(),
+        entity_id: entityId,
+        asset_id: assetId,
+        role_code: 'gallery',
+        sort_order: 0,
+        created_by: null,
+        created_at: now
+      };
+      await db.assetLinks.createLink(row);
+      return row;
+    };
+
+    const alt = (linkId: string, code: string, text: string) => ({
+      workspace_id: 'default',
+      link_id: linkId,
+      locale: code,
+      text,
+      updated_by: null,
+      updated_at: now
+    });
+
+    const file = (assetId: string, purpose: 'caption' | 'version', code: string) => {
+      const row: AssetLocaleFileDb = {
+        workspace_id: 'default',
+        id: randomUUID(),
+        asset_id: assetId,
+        purpose,
+        locale: code,
+        file_key: randomUUID(),
+        content_type: purpose === 'caption' ? 'text/vtt' : 'application/pdf',
+        size: 12,
+        sha256: 'b'.repeat(64),
+        created_by: null,
+        created_at: now
+      };
+      return row;
+    };
+
+    it('keeps alt text per link and locale, replaces it, and removes it with the link', async () => {
+      const image = await asset();
+      const first = await link(image.id);
+      await db.assetLinks.setAlt(alt(first.id, 'sv-SE', 'En grön jacka'));
+      await db.assetLinks.setAlt(alt(first.id, 'en', 'A green jacket'));
+      await db.assetLinks.setAlt(alt(first.id, 'en', 'A moss green jacket'));
+
+      expect(
+        (await db.assetLinks.listAlt('default', [first.id])).map(a => [a.locale, a.text])
+      ).toEqual([
+        ['en', 'A moss green jacket'],
+        ['sv-SE', 'En grön jacka']
+      ]);
+      expect(await db.assetLinks.listAlt('default', [])).toEqual([]);
+
+      expect(await db.assetLinks.deleteAlt('default', first.id, 'sv-SE')).toBe(true);
+      expect(await db.assetLinks.deleteAlt('default', first.id, 'sv-SE')).toBe(false);
+
+      expect(await codeOf(db.assetLinks.setAlt(alt(first.id, 'de', 'x')))).toBe('foreign');
+      expect(await codeOf(db.assetLinks.setAlt(alt(randomUUID(), 'en', 'x')))).toBe('foreign');
+
+      await db.assetLinks.deleteLink('default', first.id);
+      expect(await db.assetLinks.listAlt('default', [first.id])).toEqual([]);
+    });
+
+    it('finds the images with a link that lacks alt text in a locale', async () => {
+      const complete = await asset();
+      const partial = await asset();
+      await asset(); // not linked: nothing to describe
+      const document = await asset('document');
+      const completeLink = await link(complete.id);
+      const partialLink = await link(partial.id);
+      await link(document.id);
+      await db.assetLinks.setAlt(alt(completeLink.id, 'en', 'a'));
+      await db.assetLinks.setAlt(alt(completeLink.id, 'sv-SE', 'b'));
+      await db.assetLinks.setAlt(alt(partialLink.id, 'en', 'c'));
+
+      const missing = async (code: string) =>
+        (
+          await db.assets.listAssets({
+            workspaceId: 'default',
+            missingAltLocale: code,
+            sort: 'recent',
+            limit: 50,
+            offset: 0
+          })
+        ).items
+          .map(item => item.id)
+          .sort();
+
+      expect(await missing('sv-SE')).toEqual([partial.id]);
+      expect(await missing('en')).toEqual([]);
+      // Neither a document nor an image that is not linked has anything to describe
+      expect(await missing('de')).toEqual([complete.id, partial.id].sort());
+    });
+
+    it('keeps one file per asset, purpose and locale, and returns the one it replaces', async () => {
+      const video = await asset();
+      const first = file(video.id, 'caption', 'en');
+      expect(await db.assets.putLocaleFile(first)).toBeNull();
+      await db.assets.putLocaleFile(file(video.id, 'caption', 'sv-SE'));
+
+      const second = file(video.id, 'caption', 'en');
+      expect(await db.assets.putLocaleFile(second)).toMatchObject({
+        id: first.id
+      });
+      expect(await db.assets.getLocaleFile('default', video.id, 'caption', 'en')).toMatchObject({
+        id: second.id,
+        content_type: 'text/vtt',
+        size: 12
+      });
+      expect((await db.assets.listLocaleFiles('default', [video.id])).map(f => f.locale)).toEqual([
+        'en',
+        'sv-SE'
+      ]);
+      expect(await db.assets.getLocaleFile('default', video.id, 'version', 'en')).toBeNull();
+
+      expect(await db.assets.deleteLocaleFile('default', video.id, 'caption', 'en')).toMatchObject({
+        id: second.id
+      });
+      expect(await db.assets.deleteLocaleFile('default', video.id, 'caption', 'en')).toBeNull();
+      expect(await codeOf(db.assets.putLocaleFile(file(video.id, 'caption', 'de')))).toBe(
+        'foreign'
+      );
+
+      // They go with the asset
+      await db.assets.deleteAsset('default', video.id);
+      expect(await db.assets.listLocaleFiles('default', [video.id])).toEqual([]);
+    });
+
+    it('keeps whether a role requires alt text', async () => {
+      await db.assetLinks.updateRole({
+        ...(await db.assetLinks.getRole('default', 'main'))!,
+        alt_required: true
+      });
+      expect((await db.assetLinks.getRole('default', 'main'))!.alt_required).toBe(true);
+      expect((await db.assetLinks.getRole('default', 'gallery'))!.alt_required).toBe(false);
+    });
+  });
+}

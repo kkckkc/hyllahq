@@ -30,7 +30,9 @@ const notFound = () => new ORPCError('NOT_FOUND', { message: 'Webhook not found'
 /** Webhooks are managed by a person; a system with a token cannot add or change them. */
 const refuseTokens = (context: Context) => {
   if (isTokenCall(context.event)) {
-    throw new ORPCError('FORBIDDEN', { message: 'Webhooks cannot be managed with an API token' });
+    throw new ORPCError('FORBIDDEN', {
+      message: 'Webhooks cannot be managed with an API token'
+    });
   }
 };
 
@@ -54,7 +56,9 @@ const requireWebhook = async (
   if (webhook.user_id === context.event.context.user.id) return webhook;
   if (!isWorkspaceAdmin(context)) throw notFound();
   if (need === 'own') {
-    throw new ORPCError('FORBIDDEN', { message: 'Only the owner can change this webhook' });
+    throw new ORPCError('FORBIDDEN', {
+      message: 'Only the owner can change this webhook'
+    });
   }
   return webhook;
 };

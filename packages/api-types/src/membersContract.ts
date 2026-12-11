@@ -24,7 +24,9 @@ export const scopedRoleSchema = z
   .refine(
     scope =>
       scope.catalogs.length > 0 || scope.locales.length > 0 || scope.attribute_groups.length > 0,
-    { message: 'A limited role needs at least one catalog, locale or attribute group' }
+    {
+      message: 'A limited role needs at least one catalog, locale or attribute group'
+    }
   );
 
 const memberSchema = z.object({
@@ -62,7 +64,10 @@ export const membersContract = {
       .output(z.array(memberSchema)),
     candidates: oc
       .meta(access({ capability: 'members.manage' }))
-      .route({ method: 'GET', path: '/workspaces/{workspace}/member-candidates' })
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/member-candidates'
+      })
       .input(workspaceParam.extend({ query: z.string().max(100).default('') }))
       .output(z.array(candidateSchema)),
     /**
@@ -72,7 +77,10 @@ export const membersContract = {
      */
     set: oc
       .meta(access({ capability: 'members.manage' }))
-      .route({ method: 'PUT', path: '/workspaces/{workspace}/members/{user_id}' })
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/members/{user_id}'
+      })
       .input(
         userParam.extend({
           roles: z.array(z.string()).default([]),
@@ -82,7 +90,10 @@ export const membersContract = {
       .output(memberSchema),
     remove: oc
       .meta(access({ capability: 'members.manage' }))
-      .route({ method: 'DELETE', path: '/workspaces/{workspace}/members/{user_id}' })
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/members/{user_id}'
+      })
       .input(userParam)
       .output(z.object({ ok: z.boolean() }))
   }

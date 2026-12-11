@@ -61,7 +61,10 @@ export const cellToValue = (attribute: AttributeShape, raw: string): unknown => 
         const match = /^(\S+)\s+([A-Za-z]{3})$/.exec(item);
         if (!match)
           throw new CellError(`'${item}' is not an amount and a currency, e.g. 19.90 EUR`);
-        return { amount: (match[1] as string).replace(',', '.'), currency: match[2] };
+        return {
+          amount: (match[1] as string).replace(',', '.'),
+          currency: match[2]
+        };
       });
     case 'table':
       try {

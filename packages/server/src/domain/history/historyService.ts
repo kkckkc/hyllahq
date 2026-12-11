@@ -43,7 +43,12 @@ export const openChangeSet = async (
     created_at: new Date()
   });
   let ordinal = 0;
-  return { id, workspaceId: options.workspaceId, sequence, nextOrdinal: () => ordinal++ };
+  return {
+    id,
+    workspaceId: options.workspaceId,
+    sequence,
+    nextOrdinal: () => ordinal++
+  };
 };
 
 export type HistoryInput = {

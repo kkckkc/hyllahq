@@ -64,7 +64,10 @@ const csvReader = async (
         position: line,
         ref: `row ${line}`,
         key: record[keyIndex]?.trim() ?? '',
-        cells: indexes.map(index => ({ kind: 'csv', text: record[index] ?? '' })),
+        cells: indexes.map(index => ({
+          kind: 'csv',
+          text: record[index] ?? ''
+        })),
         blank: isBlankRecord(record)
       };
     }

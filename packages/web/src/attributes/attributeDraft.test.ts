@@ -36,7 +36,11 @@ describe('attribute draft', () => {
     const text = draftFrom({
       ...base,
       type: 'text',
-      config: { min_length: 2, pattern: '^[A-Z]+$', pattern_message: 'Capitals only' }
+      config: {
+        min_length: 2,
+        pattern: '^[A-Z]+$',
+        pattern_message: 'Capitals only'
+      }
     });
     expect(text.pattern).toBe('^[A-Z]+$');
     expect(configFrom(text)).toEqual({
@@ -64,7 +68,15 @@ describe('attribute draft', () => {
       ['text', { format: 'gtin', unique: true, severity: 'warning' }],
       ['rich_text', { min_length: 10, max_length: 200 }],
       ['number', { decimals: 0, min: 1, unique: true }],
-      ['measurement', { family: 'length', default_unit: 'cm', decimals: 2, severity: 'warning' }],
+      [
+        'measurement',
+        {
+          family: 'length',
+          default_unit: 'cm',
+          decimals: 2,
+          severity: 'warning'
+        }
+      ],
       [
         'multi_select',
         {
@@ -87,7 +99,14 @@ describe('attribute draft', () => {
               max_length: 3,
               pattern: '^[SML]$'
             },
-            { code: 'qty', label: 'Qty', kind: 'integer', required: true, min: 1, max: 9 }
+            {
+              code: 'qty',
+              label: 'Qty',
+              kind: 'integer',
+              required: true,
+              min: 1,
+              max: 9
+            }
           ],
           severity: 'warning'
         }
@@ -114,7 +133,9 @@ describe('attribute draft', () => {
     };
     const draft = draftFrom(attribute);
     expect(draft.options).toEqual([{ code: 'red', label: 'Red', retired: true, saved: true }]);
-    expect(configFrom(draft)).toEqual({ options: [{ code: 'red', label: 'Red', retired: true }] });
+    expect(configFrom(draft)).toEqual({
+      options: [{ code: 'red', label: 'Red', retired: true }]
+    });
   });
 
   it('round-trips table columns and keeps saved ones fixed', () => {
@@ -162,19 +183,35 @@ describe('attribute draft', () => {
     };
     const draft = draftFrom(attribute);
     expect(draft).toMatchObject({ localizable: true, scopable: true });
-    expect(createPayload(draft)).toMatchObject({ localizable: true, scopable: true });
-    expect(createPayload(emptyDraft())).toMatchObject({ localizable: false, scopable: false });
+    expect(createPayload(draft)).toMatchObject({
+      localizable: true,
+      scopable: true
+    });
+    expect(createPayload(emptyDraft())).toMatchObject({
+      localizable: false,
+      scopable: false
+    });
   });
 
   it('builds config per type', () => {
-    const draft = { ...emptyDraft(), type: 'number' as const, decimals: 2, min: 0 };
+    const draft = {
+      ...emptyDraft(),
+      type: 'number' as const,
+      decimals: 2,
+      min: 0
+    };
     expect(configFrom(draft)).toEqual({ decimals: 2, min: 0 });
     expect(configFrom({ ...emptyDraft(), type: 'price', currencies: 'eur, sek ' })).toEqual({
       currencies: ['EUR', 'SEK']
     });
     expect(configFrom({ ...emptyDraft(), type: 'price' })).toEqual({});
     expect(
-      configFrom({ ...emptyDraft(), type: 'measurement', family: 'weight', unit: 'kg' })
+      configFrom({
+        ...emptyDraft(),
+        type: 'measurement',
+        family: 'weight',
+        unit: 'kg'
+      })
     ).toEqual({ family: 'weight', default_unit: 'kg' });
   });
 
@@ -192,12 +229,19 @@ describe('attribute draft', () => {
     };
     const draft = draftFrom(attribute);
     expect(draft.sources).toEqual(['import:erp', 'ui']);
-    expect(createPayload(draft)).toMatchObject({ sources: ['import:erp', 'ui'] });
+    expect(createPayload(draft)).toMatchObject({
+      sources: ['import:erp', 'ui']
+    });
   });
 
   it('finds the precedence that applies, and the groups that would overlap', () => {
     const groups = [
-      { id: 'g1', code: 'logistics', label: 'Logistics', sources: ['import:erp', 'ui'] },
+      {
+        id: 'g1',
+        code: 'logistics',
+        label: 'Logistics',
+        sources: ['import:erp', 'ui']
+      },
       { id: 'g2', code: 'marketing', label: 'Marketing', sources: ['ui'] },
       { id: 'g3', code: 'plain', label: 'Plain', sources: null }
     ];

@@ -28,8 +28,18 @@ export const rolesContract = {
       .output(z.array(roleSchema)),
     create: oc
       .meta(access({ capability: 'members.manage' }))
-      .route({ method: 'POST', path: '/workspaces/{workspace}/roles', successStatus: 201 })
-      .input(workspaceParam.extend({ label, description: description.default(''), capabilities }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/roles',
+        successStatus: 201
+      })
+      .input(
+        workspaceParam.extend({
+          label,
+          description: description.default(''),
+          capabilities
+        })
+      )
       .output(roleSchema),
     update: oc
       .meta(access({ capability: 'members.manage' }))

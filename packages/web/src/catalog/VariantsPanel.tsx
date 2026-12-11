@@ -9,7 +9,11 @@ import styles from './VariantsPanel.module.css';
 import { buildMatrix, childrenOf, variantLabel } from './variantTree';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
-type Adding = { parentId: string; parentLevel: number; preset: Record<string, string> };
+type Adding = {
+  parentId: string;
+  parentLevel: number;
+  preset: Record<string, string>;
+};
 
 const statusLabel = (status: string) => status.charAt(0).toUpperCase() + status.slice(1);
 
@@ -145,7 +149,9 @@ export const VariantsPanel = ({
                                   : {
                                       parentId: cell.parentId,
                                       parentLevel: 1,
-                                      preset: { [matrix.columnAxis]: cell.column }
+                                      preset: {
+                                        [matrix.columnAxis]: cell.column
+                                      }
                                     }
                               )
                             }

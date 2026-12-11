@@ -91,11 +91,36 @@ export const demoGroups: DemoGroup[] = [
     code: 'dimensions',
     label: 'Dimensions',
     attributes: [
-      { code: 'width', label: 'Width', type: 'measurement', config: length('cm') },
-      { code: 'height', label: 'Height', type: 'measurement', config: length('cm') },
-      { code: 'depth', label: 'Depth', type: 'measurement', config: length('cm') },
-      { code: 'net_weight', label: 'Net weight', type: 'measurement', config: weight('kg') },
-      { code: 'gross_weight', label: 'Gross weight', type: 'measurement', config: weight('kg') },
+      {
+        code: 'width',
+        label: 'Width',
+        type: 'measurement',
+        config: length('cm')
+      },
+      {
+        code: 'height',
+        label: 'Height',
+        type: 'measurement',
+        config: length('cm')
+      },
+      {
+        code: 'depth',
+        label: 'Depth',
+        type: 'measurement',
+        config: length('cm')
+      },
+      {
+        code: 'net_weight',
+        label: 'Net weight',
+        type: 'measurement',
+        config: weight('kg')
+      },
+      {
+        code: 'gross_weight',
+        label: 'Gross weight',
+        type: 'measurement',
+        config: weight('kg')
+      },
       {
         code: 'volume',
         label: 'Volume',
@@ -151,8 +176,19 @@ export const demoGroups: DemoGroup[] = [
         type: 'table',
         config: {
           columns: [
-            { code: 'nutrient', label: 'Nutrient', kind: 'text', required: true },
-            { code: 'amount', label: 'Amount', kind: 'decimal', required: true, unit: 'g' },
+            {
+              code: 'nutrient',
+              label: 'Nutrient',
+              kind: 'text',
+              required: true
+            },
+            {
+              code: 'amount',
+              label: 'Amount',
+              kind: 'decimal',
+              required: true,
+              unit: 'g'
+            },
             {
               code: 'daily_value',
               label: 'Daily value (%)',
@@ -215,7 +251,11 @@ export const demoGroups: DemoGroup[] = [
   }
 ];
 
-export type SeedResult = { groups: number; attributes: number; skipped: number };
+export type SeedResult = {
+  groups: number;
+  attributes: number;
+  skipped: number;
+};
 
 /**
  * Adds the demo groups and attributes that are missing. Anything already there, matched by code,

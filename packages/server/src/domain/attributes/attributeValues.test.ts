@@ -19,7 +19,10 @@ const options = [
 
 describe('parseAttributeValue', () => {
   it('checks text length', () => {
-    const attribute: AttributeDefinition = { type: 'text', config: { max_length: 3 } };
+    const attribute: AttributeDefinition = {
+      type: 'text',
+      config: { max_length: 3 }
+    };
     expect(parse(attribute, 'abc').value).toBe('abc');
     invalid(attribute, 'abcd');
     invalid(attribute, 5);
@@ -63,7 +66,10 @@ describe('parseAttributeValue', () => {
     expect(parse(select, 'green', 'green').value).toBe('green');
     invalid(select, ['red']);
 
-    const multi: AttributeDefinition = { type: 'multi_select', config: { options } };
+    const multi: AttributeDefinition = {
+      type: 'multi_select',
+      config: { options }
+    };
     expect(parse(multi, ['red', 'blue']).value).toEqual(['red', 'blue']);
     expect(parse(multi, ['red', 'green'], ['green']).value).toEqual(['red', 'green']);
     invalid(multi, ['red', 'green']);
@@ -105,7 +111,10 @@ describe('parseAttributeValue', () => {
   });
 
   it('requires an asset id', () => {
-    const attribute: AttributeDefinition = { type: 'asset_reference', config: {} };
+    const attribute: AttributeDefinition = {
+      type: 'asset_reference',
+      config: {}
+    };
     expect(parse(attribute, 'asset-1').value).toBe('asset-1');
     invalid(attribute, '');
     invalid(attribute, 1);
@@ -118,8 +127,19 @@ describe('parseAttributeValue', () => {
         columns: [
           { code: 'nutrient', label: 'Nutrient', kind: 'text', required: true },
           { code: 'amount', label: 'Amount', kind: 'decimal', required: false },
-          { code: 'servings', label: 'Servings', kind: 'integer', required: false },
-          { code: 'size', label: 'Size', kind: 'select', required: false, options }
+          {
+            code: 'servings',
+            label: 'Servings',
+            kind: 'integer',
+            required: false
+          },
+          {
+            code: 'size',
+            label: 'Size',
+            kind: 'select',
+            required: false,
+            options
+          }
         ]
       }
     };
@@ -206,7 +226,11 @@ describe('validation rules', () => {
   });
 
   it('checks text formats', () => {
-    const attribute = { ...(base as object), type: 'text', config: { format: 'gtin' } } as never;
+    const attribute = {
+      ...(base as object),
+      type: 'text',
+      config: { format: 'gtin' }
+    } as never;
     expect(parseAttributeValue(attribute, '4006381333931').value).toBe('4006381333931');
     expect(() => parseAttributeValue(attribute, '4006381333932')).toThrow(/GTIN/);
   });
@@ -226,7 +250,11 @@ describe('validation rules', () => {
       ...(base as object),
       type: 'multi_select',
       config: {
-        options: ['a', 'b', 'c'].map(code => ({ code, label: code, retired: false })),
+        options: ['a', 'b', 'c'].map(code => ({
+          code,
+          label: code,
+          retired: false
+        })),
         min_items: 1,
         max_items: 2
       }
@@ -247,7 +275,11 @@ describe('validation rules', () => {
       '2026-06-02'
     );
 
-    const price = { ...(base as object), type: 'price', config: { min: 1, max: 100 } } as never;
+    const price = {
+      ...(base as object),
+      type: 'price',
+      config: { min: 1, max: 100 }
+    } as never;
     expect(() => parseAttributeValue(price, [{ amount: '0.50', currency: 'EUR' }])).toThrow(
       /between 1 and 100/
     );
@@ -262,8 +294,21 @@ describe('validation rules', () => {
       type: 'table',
       config: {
         columns: [
-          { code: 'size', label: 'Size', kind: 'text', required: false, pattern: '^[SML]$' },
-          { code: 'qty', label: 'Qty', kind: 'integer', required: false, min: 1, max: 9 }
+          {
+            code: 'size',
+            label: 'Size',
+            kind: 'text',
+            required: false,
+            pattern: '^[SML]$'
+          },
+          {
+            code: 'qty',
+            label: 'Qty',
+            kind: 'integer',
+            required: false,
+            min: 1,
+            max: 9
+          }
         ]
       }
     } as never;

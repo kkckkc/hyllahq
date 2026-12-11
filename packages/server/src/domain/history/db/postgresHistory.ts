@@ -44,7 +44,10 @@ export class PostgresHistoryDatabase extends PostgresDatabaseBase implements His
     const version = versions[0];
     if (!version) return null;
     const changes = await this.listChangesBetween(workspaceId, entityId, sequence - 1, sequence);
-    return { version, changes: changes.map(({ sequence: _sequence, ...change }) => change) };
+    return {
+      version,
+      changes: changes.map(({ sequence: _sequence, ...change }) => change)
+    };
   }
 
   async listChangesBetween(workspaceId: string, entityId: string, after: number, upTo: number) {

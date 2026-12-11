@@ -9,7 +9,10 @@ import {
   rowHash
 } from './importMapping';
 
-const identifiers: Record<string, string> = { 'erp|E-1': 'id-1', 'erp|E-2': 'id-2' };
+const identifiers: Record<string, string> = {
+  'erp|E-1': 'id-1',
+  'erp|E-2': 'id-2'
+};
 const db = {
   externalIdentifiers: {
     findEntityId: async (_: string, system: string, id: string) =>
@@ -19,7 +22,11 @@ const db = {
 
 const select = { code: 'colour', type: 'select', config: {} } as const;
 const multi = { code: 'tags', type: 'multi_select', config: {} } as const;
-const reference = { code: 'parts', type: 'entity_reference', config: { multiple: true } } as const;
+const reference = {
+  code: 'parts',
+  type: 'entity_reference',
+  config: { multiple: true }
+} as const;
 const single = { code: 'brand', type: 'entity_reference', config: {} } as const;
 
 const codeOf = async (promise: Promise<unknown>) => {
@@ -105,7 +112,13 @@ describe('mapJsonValue', () => {
 describe('hashes', () => {
   const mapping = {
     match: { column: 'ERP', system: 'erp' },
-    columns: [{ column: 'Colour', attribute_id: 'a', value_map: { RD: 'red', BL: 'blue' } }]
+    columns: [
+      {
+        column: 'Colour',
+        attribute_id: 'a',
+        value_map: { RD: 'red', BL: 'blue' }
+      }
+    ]
   };
 
   it('identify a mapping by what it does', () => {
@@ -123,7 +136,10 @@ describe('hashes', () => {
     };
     expect(mappingHash(same)).toBe(mappingHash(mapping));
     expect(
-      mappingHash({ ...mapping, columns: [{ ...mapping.columns[0]!, value_map: { RD: 'blue' } }] })
+      mappingHash({
+        ...mapping,
+        columns: [{ ...mapping.columns[0]!, value_map: { RD: 'blue' } }]
+      })
     ).not.toBe(mappingHash(mapping));
     expect(mappingHash({ ...mapping, create: null })).toBe(mappingHash(mapping));
   });

@@ -42,7 +42,10 @@ export const serviceAccountsContract = {
   serviceAccounts: {
     list: oc
       .meta(manage)
-      .route({ method: 'GET', path: '/workspaces/{workspace}/service-accounts' })
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/service-accounts'
+      })
       .input(workspaceParam)
       .output(z.array(serviceAccountSchema)),
     create: oc
@@ -54,7 +57,10 @@ export const serviceAccountsContract = {
         description: 'Creates the account as a member of the workspace with the given roles'
       })
       .input(
-        workspaceParam.extend({ display_name: z.string().trim().min(1).max(100), ...grantsShape })
+        workspaceParam.extend({
+          display_name: z.string().trim().min(1).max(100),
+          ...grantsShape
+        })
       )
       .output(serviceAccountSchema),
     update: oc
@@ -73,7 +79,10 @@ export const serviceAccountsContract = {
       .output(serviceAccountSchema),
     listTokens: oc
       .meta(manage)
-      .route({ method: 'GET', path: '/workspaces/{workspace}/service-accounts/{id}/tokens' })
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/service-accounts/{id}/tokens'
+      })
       .input(accountParams)
       .output(z.array(apiTokenSchema)),
     createToken: oc

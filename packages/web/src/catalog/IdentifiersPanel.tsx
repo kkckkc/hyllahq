@@ -30,7 +30,10 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
   const [editing, setEditing] = useState<Identifier | null>(null);
   const [draft, setDraft] = useState({ system: '', identifier: '' });
   const [error, setError] = useState<string | null>(null);
-  const [failure, setFailure] = useState<{ message: string; retry: () => void } | null>(null);
+  const [failure, setFailure] = useState<{
+    message: string;
+    retry: () => void;
+  } | null>(null);
 
   const list = identifiers.data ?? [];
   const closeForm = () => {
@@ -40,7 +43,9 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
     setError(null);
   };
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: ['entities', 'identifiers', workspace, entityId] });
+    queryClient.invalidateQueries({
+      queryKey: ['entities', 'identifiers', workspace, entityId]
+    });
   const address = (item: Identifier) => ({
     workspace,
     id: entityId,
@@ -85,7 +90,12 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
         children: 'Undo',
         onClick: () =>
           api.externalIdentifiers
-            .add({ workspace, id: entityId, system: item.system, identifier: item.id })
+            .add({
+              workspace,
+              id: entityId,
+              system: item.system,
+              identifier: item.id
+            })
             .then(refresh, failure =>
               setFailure({
                 message: `Couldn't restore ${item.system} ${item.id}: ${errorMessage(failure)}`,
@@ -204,7 +214,10 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
                 value={draft.system}
                 onChange={event => {
                   setError(null);
-                  setDraft(current => ({ ...current, system: event.target.value }));
+                  setDraft(current => ({
+                    ...current,
+                    system: event.target.value
+                  }));
                 }}
               />
             </label>
@@ -217,7 +230,10 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
                 value={draft.identifier}
                 onChange={event => {
                   setError(null);
-                  setDraft(current => ({ ...current, identifier: event.target.value }));
+                  setDraft(current => ({
+                    ...current,
+                    identifier: event.target.value
+                  }));
                 }}
               />
             </label>

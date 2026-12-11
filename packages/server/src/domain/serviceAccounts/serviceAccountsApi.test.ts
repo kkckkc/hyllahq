@@ -45,7 +45,12 @@ const call = (method: string, path: string, body?: unknown, cookie = admin) =>
 const withToken = (method: string, path: string, token: string, body?: unknown) =>
   request(method, path, { authorization: `Bearer ${token}` }, body);
 
-type Account = { id: string; username: string; is_active: boolean; active_tokens: number };
+type Account = {
+  id: string;
+  username: string;
+  is_active: boolean;
+  active_tokens: number;
+};
 
 const createAccount = async (roles = ['editor'], workspace = 'default') => {
   const response = await call('POST', `/workspaces/${workspace}/service-accounts`, {
@@ -71,7 +76,10 @@ const tokenOf = async (id: string) => {
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   viewerId = randomUUID();
   await db.auth.createUser({
     id: viewerId,
@@ -90,7 +98,10 @@ beforeEach(async () => {
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -132,11 +143,17 @@ describe('service accounts', () => {
   it('keeps accounts out of the platform users, member candidates and sign-in', async () => {
     const account = await createAccount();
 
-    const users = (await (await call('GET', '/users')).json()) as { id: string }[];
+    const users = (await (await call('GET', '/users')).json()) as {
+      id: string;
+    }[];
     expect(users.map(user => user.id)).not.toContain(account.id);
     expect((await call('PATCH', `/users/${account.id}`, { is_admin: true })).status).toBe(404);
 
-    await db.workspaces.createWorkspace({ id: 'hemma', name: 'Hemma', created_at: new Date() });
+    await db.workspaces.createWorkspace({
+      id: 'hemma',
+      name: 'Hemma',
+      created_at: new Date()
+    });
     const candidates = (await (
       await call('GET', '/workspaces/hemma/member-candidates?query=svc')
     ).json()) as unknown[];
@@ -234,7 +251,11 @@ describe('service accounts', () => {
 
   it('does not find the account through another workspace', async () => {
     const account = await createAccount();
-    await db.workspaces.createWorkspace({ id: 'hemma', name: 'Hemma', created_at: new Date() });
+    await db.workspaces.createWorkspace({
+      id: 'hemma',
+      name: 'Hemma',
+      created_at: new Date()
+    });
 
     const tokens = await call('GET', `/workspaces/hemma/service-accounts/${account.id}/tokens`);
 

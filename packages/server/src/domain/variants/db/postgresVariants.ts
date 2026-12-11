@@ -12,13 +12,21 @@ export class PostgresVariantsDatabase extends PostgresDatabaseBase implements Va
         SELECT * FROM variant_level WHERE definition_id IN ${this.sql(ids)}
       `,
       this.sql<
-        { definition_id: string; depth: number; attribute_id: string; role: 'axis' | 'attribute' }[]
+        {
+          definition_id: string;
+          depth: number;
+          attribute_id: string;
+          role: 'axis' | 'attribute';
+        }[]
       >`
         SELECT * FROM variant_level_attribute WHERE definition_id IN ${this.sql(ids)}
         ORDER BY position
       `
     ]).catch(normalizePostgresError);
-    return rows.map(row => ({ ...row, levels: buildLevels(row.id, levelRows, attributeRows) }));
+    return rows.map(row => ({
+      ...row,
+      levels: buildLevels(row.id, levelRows, attributeRows)
+    }));
   }
 
   async listDefinitions(workspaceId: string, familyId?: string) {

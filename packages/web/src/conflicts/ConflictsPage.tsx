@@ -174,7 +174,10 @@ export const ConflictsPage = ({
 
       <div className={styles.filters}>
         <Select
-          items={conflictStatuses.map(value => ({ value, label: statusLabels[value] }))}
+          items={conflictStatuses.map(value => ({
+            value,
+            label: statusLabels[value]
+          }))}
           value={status}
           onValueChange={value =>
             onSearchChange({

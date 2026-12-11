@@ -116,7 +116,10 @@ const settled = (webhook: WebhookDb): WebhookOutcome => ({
   last_error: webhook.last_error
 });
 
-export type DeliveryOptions = WebhookConfig & { now?: () => Date; random?: () => number };
+export type DeliveryOptions = WebhookConfig & {
+  now?: () => Date;
+  random?: () => number;
+};
 
 /**
  * Takes one step for a webhook the caller holds the lease of: delivers the next events, or moves
@@ -209,7 +212,10 @@ export const pingWebhook = async (
   options: WebhookConfig
 ) => {
   const deliveryId = randomUUID();
-  const body = deliveryBody(webhook, deliveryId, { type: 'ping', position: webhook.position });
+  const body = deliveryBody(webhook, deliveryId, {
+    type: 'ping',
+    position: webhook.position
+  });
   const result = await sendWebhook(
     { url: webhook.url, secret: webhook.secret, deliveryId, body },
     options

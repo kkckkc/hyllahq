@@ -53,7 +53,9 @@ export const insertRootEntity = async (
   for (const code of catalogCodes) {
     await tx.catalogs.addToCatalog(entity.workspace_id, entity.id, code, entity.created_at);
   }
-  await recordEntityEvent(tx, context, 'create', undefined, entity, { after: catalogCodes });
+  await recordEntityEvent(tx, context, 'create', undefined, entity, {
+    after: catalogCodes
+  });
 };
 
 /** The family must belong to the type; the database enforces this too. */
@@ -83,7 +85,9 @@ export const requireEditableCatalogs = (access: Access, input: { catalog_codes?:
     });
   }
   if (codes.some(code => !reach.includes(code))) {
-    throw new ORPCError('FORBIDDEN', { message: 'You do not have access to that catalog' });
+    throw new ORPCError('FORBIDDEN', {
+      message: 'You do not have access to that catalog'
+    });
   }
 };
 
@@ -104,7 +108,12 @@ export type NewRecord = {
   axis_values: Record<string, unknown>;
   status: EntityStatus;
   catalog_codes: string[];
-  values: { attribute_id: string; locale: string; channel: string; value: unknown }[];
+  values: {
+    attribute_id: string;
+    locale: string;
+    channel: string;
+    value: unknown;
+  }[];
 };
 
 /**
@@ -139,7 +148,9 @@ export const createRecord = async (
   if (parent === null && input.variant_definition_id !== undefined) {
     const named = await db.variants.getDefinition(workspace, input.variant_definition_id);
     if (named === null)
-      throw new ORPCError('NOT_FOUND', { message: 'Variant definition not found' });
+      throw new ORPCError('NOT_FOUND', {
+        message: 'Variant definition not found'
+      });
     definitionId = named.id;
   } else if (parent !== null) {
     definitionId = parent.variant_definition_id;
@@ -174,7 +185,9 @@ export const createRecord = async (
   }
   for (const code of catalogCodes) {
     if ((await db.catalogs.getCatalog(workspace, code)) === null) {
-      throw new ORPCError('BAD_REQUEST', { message: `Catalog ${code} not found` });
+      throw new ORPCError('BAD_REQUEST', {
+        message: `Catalog ${code} not found`
+      });
     }
   }
 

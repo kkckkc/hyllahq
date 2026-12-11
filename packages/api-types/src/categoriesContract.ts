@@ -39,8 +39,12 @@ const categorySchema = z.object({
 
 const workspaceParam = z.object({ workspace: z.string() });
 const treeParams = workspaceParam.extend({ tree: codeSchema });
-const categoryParams = workspaceParam.extend({ id: z.string().describe('The category') });
-const entityParams = workspaceParam.extend({ id: z.string().describe('The entity') });
+const categoryParams = workspaceParam.extend({
+  id: z.string().describe('The category')
+});
+const entityParams = workspaceParam.extend({
+  id: z.string().describe('The entity')
+});
 const ok = z.object({ ok: z.boolean() });
 
 /** Anyone signed in can read; trees and categories need schema.edit, assigning to records needs data.edit. */
@@ -69,7 +73,10 @@ export const categoriesContract = {
       .output(categoryTreeSchema),
     update: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'PATCH', path: '/workspaces/{workspace}/category-trees/{tree}' })
+      .route({
+        method: 'PATCH',
+        path: '/workspaces/{workspace}/category-trees/{tree}'
+      })
       .input(
         treeParams.extend({
           label: label.optional(),
@@ -116,9 +123,15 @@ export const categoriesContract = {
       .output(categorySchema),
     update: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'PATCH', path: '/workspaces/{workspace}/categories/{id}' })
+      .route({
+        method: 'PATCH',
+        path: '/workspaces/{workspace}/categories/{id}'
+      })
       .input(
-        categoryParams.extend({ label: label.optional(), sort_order: z.number().int().optional() })
+        categoryParams.extend({
+          label: label.optional(),
+          sort_order: z.number().int().optional()
+        })
       )
       .output(categorySchema),
     move: oc
@@ -141,14 +154,20 @@ export const categoriesContract = {
       .output(ok),
     entities: oc
       .meta(access({ capability: 'data.view' }))
-      .route({ method: 'GET', path: '/workspaces/{workspace}/categories/{id}/entities' })
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/categories/{id}/entities'
+      })
       .input(categoryParams)
       .output(z.array(entitySchema))
   },
   classification: {
     list: oc
       .meta(access({ capability: 'data.view', entity: ['id'] }))
-      .route({ method: 'GET', path: '/workspaces/{workspace}/entities/{id}/categories' })
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/categories'
+      })
       .input(entityParams)
       .output(z.array(categorySchema)),
     add: oc

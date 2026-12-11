@@ -112,14 +112,25 @@ for (const { driver, create, skip } of databases) {
       };
       expect(await db.webhooks.settle(due.id, 'a', outcome)).toBe(false);
       expect(await db.webhooks.settle(due.id, 'b', outcome)).toBe(true);
-      expect(await db.webhooks.getWebhook('default', due.id)).toMatchObject({ position: 5 });
+      expect(await db.webhooks.getWebhook('default', due.id)).toMatchObject({
+        position: 5
+      });
     });
 
     it('drops the lease when the webhook is changed, so a delivery in flight cannot settle', async () => {
       const webhook = newWebhook();
       await db.webhooks.createWebhook(webhook);
-      await db.webhooks.claimDue({ leaseToken: 'a', now, leaseExpiresAt: later, limit: 1 });
-      await db.webhooks.updateWebhook({ ...webhook, position: 0, status: 'paused' });
+      await db.webhooks.claimDue({
+        leaseToken: 'a',
+        now,
+        leaseExpiresAt: later,
+        limit: 1
+      });
+      await db.webhooks.updateWebhook({
+        ...webhook,
+        position: 0,
+        status: 'paused'
+      });
       expect(await db.webhooks.settle(webhook.id, 'a', { ...webhook, position: 9 })).toBe(false);
       expect(await db.webhooks.getWebhook('default', webhook.id)).toMatchObject({
         position: 0,

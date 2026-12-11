@@ -28,5 +28,10 @@ export const readEvents = async (db: DatabaseAdapter, request: FeedRequest): Pro
   );
   const events = await filterForAccess(db, access, workspace, wanted);
   const position = sets.at(-1)?.sequence ?? Math.max(after, 0);
-  return { events, position, head: Math.max(head, position), has_more: position < head };
+  return {
+    events,
+    position,
+    head: Math.max(head, position),
+    has_more: position < head
+  };
 };

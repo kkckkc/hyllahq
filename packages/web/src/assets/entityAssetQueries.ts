@@ -1,5 +1,7 @@
+import type { LocaleFilePurpose } from '@hyllahq/api-types/assetsContract';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
+import { deleteLocaleFile, setLocaleFile } from './assetFiles';
 
 export const assetRolesQuery = (workspace: string) =>
   queryOptions({
@@ -20,14 +22,19 @@ export const assetUsageQuery = (workspace: string, assetId: string) =>
     queryFn: () => api.assetUsage.list({ workspace, id: assetId })
   });
 
-/** Links change what every record below has, what the library says about use, and history. */
+/**
+ * Links and their alt text change what every record below has, what the library says about use,
+ * history, and the completeness of the records.
+ */
 const useRefreshAfterLinks = (workspace: string) => {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ['entityAssets', workspace] }),
       queryClient.invalidateQueries({ queryKey: ['assets', workspace] }),
-      queryClient.invalidateQueries({ queryKey: ['history', workspace] })
+      queryClient.invalidateQueries({ queryKey: ['history', workspace] }),
+      queryClient.invalidateQueries({ queryKey: ['values', workspace] }),
+      queryClient.invalidateQueries({ queryKey: ['completeness'] })
     ]);
 };
 
@@ -78,6 +85,31 @@ export const useHideLink = (workspace: string, entityId: string) => {
       change.hidden
         ? api.entityAssets.hide({ workspace, id: entityId, link: change.link })
         : api.entityAssets.show({ workspace, id: entityId, link: change.link }),
+    onSettled: refresh
+  });
+};
+
+export const useSetAlt = (workspace: string, entityId: string) => {
+  const refresh = useRefreshAfterLinks(workspace);
+  return useMutation({
+    mutationFn: (change: { link: string; locale: string; text: string | null }) =>
+      api.entityAssets.setAlt({ workspace, id: entityId, ...change }),
+    onSettled: refresh
+  });
+};
+
+export const useSetLocaleFile = (workspace: string) => {
+  const refresh = useRefreshAfterLinks(workspace);
+  return useMutation({
+    mutationFn: (change: {
+      assetId: string;
+      purpose: LocaleFilePurpose;
+      locale: string;
+      file: File | null;
+    }) =>
+      change.file === null
+        ? deleteLocaleFile(workspace, change.assetId, change.purpose, change.locale)
+        : setLocaleFile(workspace, change.assetId, change.purpose, change.locale, change.file),
     onSettled: refresh
   });
 };

@@ -3,13 +3,17 @@ import type { EntityAsset } from '@hyllahq/api-types/assetLinksContract';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ChangeSetHandle } from '../history/historyService';
 import { entityChain } from '../values/valueService';
-import { recordHiddenChange, recordLinkChange } from './assetLinkHistory';
-import { toAsset } from './assetService';
+import { recordAltChange, recordHiddenChange, recordLinkChange } from './assetLinkHistory';
+import { toAssets } from './assetService';
 import type { AssetLinkDb, AssetRoleDb } from './db/assetLinksDatabase';
 import { resolveAssets } from './resolveAssets';
 
 /** What the changes of one request are written under; run it in the transaction that makes them. */
-export type LinkContext = { workspaceId: string; actor: string; changeSet: ChangeSetHandle };
+export type LinkContext = {
+  workspaceId: string;
+  actor: string;
+  changeSet: ChangeSetHandle;
+};
 
 /** The sort order after the last link of a role. */
 const nextOrder = (links: readonly AssetLinkDb[], role: string) =>
@@ -20,8 +24,42 @@ export const removeLink = async (tx: DatabaseAdapter, context: LinkContext, link
   for (const { entity_id } of await tx.assetLinks.listHiddenOfLink(link.workspace_id, link.id)) {
     await recordHiddenChange(tx, context, entity_id, link, false);
   }
+  // The alt text goes with the link, which the history of the record shows
+  for (const alt of await tx.assetLinks.listAlt(link.workspace_id, [link.id])) {
+    await recordAltChange(tx, context, link, alt.locale, alt.text, undefined);
+  }
   await tx.assetLinks.deleteLink(link.workspace_id, link.id);
   await recordLinkChange(tx, context, link, undefined);
+};
+
+/** Sets the alt text of a link in a locale; an empty text clears it. Nothing changes if it is the same. */
+export const setAlt = async (
+  tx: DatabaseAdapter,
+  context: LinkContext,
+  link: AssetLinkDb,
+  locale: string,
+  text: string | null
+) => {
+  const current = (await tx.assetLinks.listAlt(link.workspace_id, [link.id])).find(
+    alt => alt.locale === locale
+  );
+  const next = text?.trim() ?? '';
+  if (next === '') {
+    if (current === undefined) return;
+    await tx.assetLinks.deleteAlt(link.workspace_id, link.id, locale);
+    await recordAltChange(tx, context, link, locale, current.text, undefined);
+    return;
+  }
+  if (current?.text === next) return;
+  await tx.assetLinks.setAlt({
+    workspace_id: link.workspace_id,
+    link_id: link.id,
+    locale,
+    text: next,
+    updated_by: context.actor,
+    updated_at: new Date()
+  });
+  await recordAltChange(tx, context, link, locale, current?.text, next);
 };
 
 /**
@@ -48,7 +86,11 @@ const makeRoom = async (
       target.kinds.includes(asset.kind) &&
       !own.some(link => link.asset_id === old.asset_id && link.role_code === target.code);
     if (demote) {
-      const moved = { ...old, role_code: target.code, sort_order: nextOrder(own, target.code) };
+      const moved = {
+        ...old,
+        role_code: target.code,
+        sort_order: nextOrder(own, target.code)
+      };
       await tx.assetLinks.updateLink(moved);
       await recordLinkChange(tx, context, old, moved);
       own = own.map(link => (link.id === old.id ? moved : link));
@@ -104,7 +146,11 @@ export const moveLink = async (
     throw new LinkConflict('The asset is already linked in this role');
   }
   const remaining = await makeRoom(tx, context, own, role, roles, link.id);
-  const moved = { ...link, role_code: role.code, sort_order: nextOrder(remaining, role.code) };
+  const moved = {
+    ...link,
+    role_code: role.code,
+    sort_order: nextOrder(remaining, role.code)
+  };
   await tx.assetLinks.updateLink(moved);
   await recordLinkChange(tx, context, link, moved);
   return moved;
@@ -128,15 +174,31 @@ export const listEntityAssets = async (
   const singleRoles = new Set(roles.filter(role => role.single).map(role => role.code));
   // Nearest level first, then by role as configured; the order within a role is kept
   const roleOrder = new Map(roles.map((role, index) => [role.code, index]));
-  const resolved = resolveAssets({ chain, links, hidden, singleRoles }).toSorted(
+  const resolved = resolveAssets({
+    chain,
+    links,
+    hidden,
+    singleRoles
+  }).toSorted(
     (a, b) =>
       a.depth - b.depth ||
       (roleOrder.get(a.link.role_code) ?? 0) - (roleOrder.get(b.link.role_code) ?? 0)
   );
-  const assets = new Map<string, ReturnType<typeof toAsset>>();
+  const rows = [];
   for (const assetId of new Set(resolved.map(entry => entry.link.asset_id))) {
     const asset = await db.assets.getAsset(workspaceId, assetId);
-    if (asset !== null) assets.set(assetId, toAsset(asset));
+    if (asset !== null) rows.push(asset);
+  }
+  const assets = new Map((await toAssets(db, workspaceId, rows)).map(asset => [asset.id, asset]));
+  const altByLink = new Map<string, Record<string, string>>();
+  for (const alt of await db.assetLinks.listAlt(
+    workspaceId,
+    resolved.map(entry => entry.link.id)
+  )) {
+    altByLink.set(alt.link_id, {
+      ...altByLink.get(alt.link_id),
+      [alt.locale]: alt.text
+    });
   }
   return resolved.flatMap(({ link, depth, hidden_here, hidden_above, effective }) => {
     const asset = assets.get(link.asset_id);
@@ -149,6 +211,7 @@ export const listEntityAssets = async (
             asset,
             role: link.role_code,
             sort_order: link.sort_order,
+            alt: altByLink.get(link.id) ?? {},
             depth,
             inherited: depth > 0,
             hidden_here,

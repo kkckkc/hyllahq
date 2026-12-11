@@ -20,7 +20,9 @@ export const createJwtTokenService = (config: ServerConfig['jwt']): TokenService
 
     verify: token => {
       try {
-        return jwt.verify(token, config.secret, { algorithms: ['HS256'] }) as TokenClaims;
+        return jwt.verify(token, config.secret, {
+          algorithms: ['HS256']
+        }) as TokenClaims;
       } catch {
         return null;
       }

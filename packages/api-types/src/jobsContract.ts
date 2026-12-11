@@ -5,7 +5,10 @@ import { z } from 'zod';
 const jobRunStatusSchema = z.enum(['queued', 'running', 'succeeded', 'failed', 'cancelled']);
 
 const recurrenceSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('interval'), minutes: z.number().int().positive() }),
+  z.object({
+    type: z.literal('interval'),
+    minutes: z.number().int().positive()
+  }),
   z.object({ type: z.literal('daily'), timeUtc: z.string() }),
   z.object({
     type: z.literal('weekly'),

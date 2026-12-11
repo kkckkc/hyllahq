@@ -53,7 +53,11 @@ for (const { driver, create, skip } of databases) {
       await changeSet('c2', day(2));
       await db.history.insertChanges([
         change('c1', 0),
-        change('c1', 1, { kind: 'field', target_key: 'status', new_value: 'draft' }),
+        change('c1', 1, {
+          kind: 'field',
+          target_key: 'status',
+          new_value: 'draft'
+        }),
         change('c2', 0, {
           old_value: { state: 'active', value: 'Shoe' },
           new_value: { state: 'active', value: 'Boot' }
@@ -74,7 +78,11 @@ for (const { driver, create, skip } of databases) {
       await changeSet('c1', day(1));
       await db.history.insertChanges([
         change('c1', 0),
-        change('c1', 1, { kind: 'catalog', target_key: 'web', new_value: true })
+        change('c1', 1, {
+          kind: 'catalog',
+          target_key: 'web',
+          new_value: true
+        })
       ]);
 
       const found = await db.history.listChangesAt('default', 'e1', 1);

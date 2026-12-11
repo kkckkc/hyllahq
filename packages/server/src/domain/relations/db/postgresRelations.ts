@@ -16,7 +16,10 @@ const mapType = (row: TypeRow): RelationTypeDb => ({
   fields: JSON.parse(row.fields)
 });
 
-const mapRelation = (row: RelationRow): RelationDb => ({ ...row, data: JSON.parse(row.data) });
+const mapRelation = (row: RelationRow): RelationDb => ({
+  ...row,
+  data: JSON.parse(row.data)
+});
 
 export class PostgresRelationsDatabase extends PostgresDatabaseBase implements RelationsDatabase {
   async listTypes(workspaceId: string) {

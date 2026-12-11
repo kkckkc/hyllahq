@@ -10,6 +10,8 @@ export type AssetRoleDb = {
   single: boolean;
   /** Where a link of a single role goes when another asset takes its place; null unlinks it. */
   demote_to: string | null;
+  /** Linked images need alt text in every locale of the channels to count as complete. */
+  alt_required: boolean;
   sort_order: number;
   created_at: Date;
 };
@@ -23,6 +25,16 @@ export type AssetLinkDb = {
   sort_order: number;
   created_by: string | null;
   created_at: Date;
+};
+
+/** The alt text of a link in one locale. */
+export type AssetLinkAltDb = {
+  workspace_id: string;
+  link_id: string;
+  locale: string;
+  text: string;
+  updated_by: string | null;
+  updated_at: Date;
 };
 
 export type AssetHiddenDb = { entity_id: string; link_id: string };
@@ -39,7 +51,14 @@ export type AssetLinksDatabase = {
   updateRole(
     role: Pick<
       AssetRoleDb,
-      'workspace_id' | 'code' | 'label' | 'kinds' | 'single' | 'demote_to' | 'sort_order'
+      | 'workspace_id'
+      | 'code'
+      | 'label'
+      | 'kinds'
+      | 'single'
+      | 'demote_to'
+      | 'sort_order'
+      | 'alt_required'
     >
   ): Promise<void>;
   /** Whether the role existed. Roles that demote to it stop doing so. */
@@ -56,6 +75,13 @@ export type AssetLinksDatabase = {
   listLinks(workspaceId: string, entityIds: readonly string[]): Promise<AssetLinkDb[]>;
   /** The links of an asset, for where it is used. */
   listLinksOfAsset(workspaceId: string, assetId: string): Promise<AssetLinkDb[]>;
+
+  /** The alt text of any of the links, by link, then locale. */
+  listAlt(workspaceId: string, linkIds: readonly string[]): Promise<AssetLinkAltDb[]>;
+  /** Sets the alt text, replacing what the locale had. `foreign` for an unknown link or locale. */
+  setAlt(alt: AssetLinkAltDb): Promise<void>;
+  /** Whether the locale had alt text. */
+  deleteAlt(workspaceId: string, linkId: string, locale: string): Promise<boolean>;
 
   listHidden(workspaceId: string, entityIds: readonly string[]): Promise<AssetHiddenDb[]>;
   /** The records that hide the link. */

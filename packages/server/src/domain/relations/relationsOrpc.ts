@@ -132,7 +132,9 @@ const router = base.router({
       await requireType(context.db, input.workspace, input.type);
       await orForeign(
         context.db.relations.deleteType(input.workspace, input.type),
-        new ORPCError('CONFLICT', { message: 'The relation type still has relations' })
+        new ORPCError('CONFLICT', {
+          message: 'The relation type still has relations'
+        })
       );
       return { ok: true };
     })
@@ -211,7 +213,9 @@ const router = base.router({
                 relation.target_entity_id === input.target_id
             )
           ) {
-            throw new ORPCError('CONFLICT', { message: 'The entities are already related' });
+            throw new ORPCError('CONFLICT', {
+              message: 'The entities are already related'
+            });
           }
           if (
             type.acyclic &&
@@ -251,7 +255,11 @@ const router = base.router({
       const data = input.data ?? existing.data;
       const invalid = validateRelationData(type.fields, data);
       if (invalid) throw badRequest(invalid);
-      const updated = { ...existing, data, sort_order: input.sort_order ?? existing.sort_order };
+      const updated = {
+        ...existing,
+        data,
+        sort_order: input.sort_order ?? existing.sort_order
+      };
       await context.db.core.transaction(async tx => {
         await tx.relations.updateRelation(updated);
         await recordRelationChange(tx, historyContext(context, input.workspace), existing, updated);
@@ -276,4 +284,7 @@ const router = base.router({
 });
 
 export const createRelationsHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

@@ -32,7 +32,10 @@ const login = async (username: string) => {
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   const now = new Date();
   const memberUser = await db.auth.createUser({
     id: randomUUID(),
@@ -51,7 +54,10 @@ beforeEach(async () => {
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -75,8 +81,17 @@ const post = async (path: string, body: unknown) => {
   return (await response.json()) as { id: string };
 };
 
-type Version = { sequence: number; change_count: number; message: string | null };
-type Change = { kind: string; target_key: string; old_value: unknown; new_value: unknown };
+type Version = {
+  sequence: number;
+  change_count: number;
+  message: string | null;
+};
+type Change = {
+  kind: string;
+  target_key: string;
+  old_value: unknown;
+  new_value: unknown;
+};
 
 const versions = async (id: string, cookie = admin) => {
   const response = await call('GET', `${base}/entities/${id}/history`, undefined, cookie);
@@ -85,7 +100,10 @@ const versions = async (id: string, cookie = admin) => {
 };
 
 const setup = async () => {
-  const group = await post('/attribute-groups', { code: 'general', label: 'General' });
+  const group = await post('/attribute-groups', {
+    code: 'general',
+    label: 'General'
+  });
   const title = await post('/attributes', {
     code: 'title',
     label: 'Title',
@@ -102,7 +120,9 @@ const setup = async () => {
 };
 
 const put = (entityId: string, attributeId: string, value: unknown) =>
-  call('PUT', `${base}/entities/${entityId}/values/${attributeId}/*/*`, { value });
+  call('PUT', `${base}/entities/${entityId}/values/${attributeId}/*/*`, {
+    value
+  });
 
 describe('version history API', () => {
   it('needs data.view in the workspace and a known record', async () => {
@@ -132,7 +152,11 @@ describe('version history API', () => {
     expect((await put(entity.id, title.id, 'Boot')).status).toBe(200);
     expect((await put(entity.id, title.id, 'Sandal')).status).toBe(200);
     expect(
-      (await call('PATCH', `${base}/entities/${entity.id}`, { status: 'archived' })).status
+      (
+        await call('PATCH', `${base}/entities/${entity.id}`, {
+          status: 'archived'
+        })
+      ).status
     ).toBe(200);
 
     const list = await versions(entity.id);
@@ -161,7 +185,12 @@ describe('version history API', () => {
     const one = await call('GET', `${base}/entities/${entity.id}/history/${archived.sequence}`);
     const detail = (await one.json()) as { changes: Change[] };
     expect(detail.changes).toEqual([
-      { kind: 'field', target_key: 'status', old_value: 'draft', new_value: 'archived' }
+      {
+        kind: 'field',
+        target_key: 'status',
+        old_value: 'draft',
+        new_value: 'archived'
+      }
     ]);
     expect(boot.sequence).toBeGreaterThan(created.sequence);
     expect((await call('GET', `${base}/entities/${entity.id}/history/9999`)).status).toBe(404);
@@ -174,7 +203,11 @@ describe('version history API', () => {
     const [shoe] = await versions(entity.id);
     expect((await put(entity.id, title.id, 'Boot')).status).toBe(200);
     expect(
-      (await call('PATCH', `${base}/entities/${entity.id}`, { status: 'archived' })).status
+      (
+        await call('PATCH', `${base}/entities/${entity.id}`, {
+          status: 'archived'
+        })
+      ).status
     ).toBe(200);
 
     const restored = await call(
@@ -186,7 +219,10 @@ describe('version history API', () => {
 
     const list = await versions(entity.id);
     expect(list).toHaveLength(5);
-    expect(list[0]).toMatchObject({ sequence, message: `Restored version ${shoe!.sequence}` });
+    expect(list[0]).toMatchObject({
+      sequence,
+      message: `Restored version ${shoe!.sequence}`
+    });
 
     const values = await call('GET', `${base}/entities/${entity.id}/values?locale=*&channel=*`);
     expect(await values.json()).toEqual([expect.objectContaining({ value: 'Shoe' })]);
@@ -202,7 +238,11 @@ describe('version history API', () => {
     const { type } = await setup();
     const entity = await post('/entities', { entity_type_id: type.id });
     expect(
-      (await call('PATCH', `${base}/entities/${entity.id}`, { status: 'archived' })).status
+      (
+        await call('PATCH', `${base}/entities/${entity.id}`, {
+          status: 'archived'
+        })
+      ).status
     ).toBe(200);
     const response = await call('POST', `${base}/entities/${entity.id}/history/1/restore`);
     expect(response.status).toBe(400);

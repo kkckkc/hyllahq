@@ -17,7 +17,9 @@ export type UserDbCreate = {
 
 export type UserKind = 'person' | 'service';
 
-export type UserDbResult = Required<UserDbCreate> & { last_login_at: Date | null };
+export type UserDbResult = Required<UserDbCreate> & {
+  last_login_at: Date | null;
+};
 
 export type UserDbUpdate = Partial<
   Pick<UserDbCreate, 'email' | 'display_name' | 'is_active' | 'is_admin' | 'password_hash'>

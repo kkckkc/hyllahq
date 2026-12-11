@@ -2,7 +2,11 @@ import type { DatabaseAdapter } from '../../db/database';
 import { recordChanges, type ChangeSetHandle } from '../history/historyService';
 import type { AssetLinkDb } from './db/assetLinksDatabase';
 
-type Context = { workspaceId: string; actor: string; changeSet?: ChangeSetHandle };
+type Context = {
+  workspaceId: string;
+  actor: string;
+  changeSet?: ChangeSetHandle;
+};
 
 /** The name an asset has when a version is written, so that history reads after it is renamed. */
 const nameOf = async (tx: DatabaseAdapter, link: AssetLinkDb) =>
@@ -62,6 +66,31 @@ export const recordHiddenChange = async (
       targetKey: link.id,
       old: hidden ? null : state,
       new: hidden ? state : null
+    }
+  ]);
+};
+
+/** Alt text as a version of its record holds it; the target of the change is `link|locale`. */
+const altState = (locale: string, text: string | undefined, name: string | null) =>
+  text === undefined ? null : { asset_name: name, locale, text };
+
+/** Setting, changing and clearing the alt text of a link are changes to the record it is on. */
+export const recordAltChange = async (
+  tx: DatabaseAdapter,
+  context: Context,
+  link: AssetLinkDb,
+  locale: string,
+  before: string | undefined,
+  after: string | undefined
+) => {
+  const name = await nameOf(tx, link);
+  await recordChanges(tx, context, [
+    {
+      entityId: link.entity_id,
+      kind: 'asset_alt',
+      targetKey: `${link.id}|${locale}`,
+      old: altState(locale, before, name),
+      new: altState(locale, after, name)
     }
   ]);
 };

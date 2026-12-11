@@ -138,6 +138,18 @@ and shows it again with `DELETE` on the same path. Links within a role are order
 `PUT …/entities/{id}/asset-order`. `GET …/assets/{id}/usage` lists where an asset is linked, and an
 asset that is still linked cannot be deleted (409).
 
+## Localised asset metadata
+
+Alt text belongs to an image link and is set per locale with
+`PUT …/entities/{id}/assets/{link}/alt/{locale}` and `{ "text": "A green jacket" }`; `null` or an
+empty text clears it. `GET …/entities/{id}/assets` returns it as `alt`, by locale. A video has a
+WebVTT caption and a document a PDF language version per locale: send the file itself with
+`PUT …/assets/{id}/locale-files/{caption|version}/{locale}`, and read or remove it with `GET` and
+`DELETE` on the same path. Each asset lists its files as `locale_files`. `GET …/assets` takes
+`missing_alt_locale` to find the images with a link that has no alt text in a locale. A role with
+`alt_required` makes alt text count towards completeness, where `missing` names `asset_alt:` and the
+link.
+
 ## Idempotency
 
 Bulk writes match records by identifier and skip values that have not changed, so sending the same

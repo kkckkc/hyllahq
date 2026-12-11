@@ -29,7 +29,11 @@ export const exportColumns = (attributes: AttributeDb[], locales: readonly strin
     attribute.localizable
       ? locales
           .filter(locale => locale !== '*')
-          .map(locale => ({ header: `${attribute.code}@${locale}`, attribute, locale }))
+          .map(locale => ({
+            header: `${attribute.code}@${locale}`,
+            attribute,
+            locale
+          }))
       : [{ header: attribute.code, attribute, locale: '' }]
   );
 
@@ -86,7 +90,11 @@ export const createExportJob = (db: DatabaseAdapter): JobDefinition<ExportPayloa
           encoder.encode(text),
           userId
         );
-        return { done: 0, total, checkpoint: { fileId: file.id, afterId: null, seq: 1 } };
+        return {
+          done: 0,
+          total,
+          checkpoint: { fileId: file.id, afterId: null, seq: 1 }
+        };
       });
       checkpoint = context.checkpoint as Checkpoint;
     }
@@ -110,7 +118,10 @@ export const createExportJob = (db: DatabaseAdapter): JobDefinition<ExportPayloa
           if (!rights.record || entity === null) continue;
           const values = new Map<string, unknown>();
           for (const locale of locales) {
-            for (const value of await readValues(tx, workspaceId, id, { locale, channel })) {
+            for (const value of await readValues(tx, workspaceId, id, {
+              locale,
+              channel
+            })) {
               values.set(`${value.attribute_id}@${locale}`, value.value);
             }
           }

@@ -123,7 +123,9 @@ const ReviewActions = ({ conflictId, upstream }: { conflictId: string; upstream:
                 { id: conflictId, resolution: action.resolution },
                 {
                   onSuccess: () =>
-                    toasts.add({ title: resolvedMessage(action.resolution, upstream) }),
+                    toasts.add({
+                      title: resolvedMessage(action.resolution, upstream)
+                    }),
                   onError: error =>
                     toasts.add({
                       title: 'Could not resolve the conflict',

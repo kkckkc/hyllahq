@@ -40,7 +40,10 @@ const call = (method: string, path: string, body?: unknown, cookie = admin) =>
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   const memberUser = await db.auth.createUser({
     id: randomUUID(),
     username: 'member',
@@ -58,7 +61,10 @@ beforeEach(async () => {
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -82,7 +88,10 @@ const createChannel = (body: Record<string, unknown>, cookie = admin) =>
 
 describe('channels', () => {
   it('creates, lists, updates and deletes a channel', async () => {
-    const created = await createChannel({ code: 'web', locale_codes: ['sv-SE', 'en'] });
+    const created = await createChannel({
+      code: 'web',
+      locale_codes: ['sv-SE', 'en']
+    });
     expect(created.status).toBe(201);
     expect(await created.json()).toMatchObject({
       code: 'web',
@@ -106,8 +115,13 @@ describe('channels', () => {
 
     // Fields left out are kept
     const kept = await call('PATCH', `${base}/web`, { label: 'Shop' });
-    expect(await kept.json()).toMatchObject({ locale_codes: ['en'], syndication_level: 2 });
-    const cleared = await call('PATCH', `${base}/web`, { syndication_level: null });
+    expect(await kept.json()).toMatchObject({
+      locale_codes: ['en'],
+      syndication_level: 2
+    });
+    const cleared = await call('PATCH', `${base}/web`, {
+      syndication_level: null
+    });
     expect(await cleared.json()).toMatchObject({ syndication_level: null });
 
     expect((await call('DELETE', `${base}/web`)).status).toBe(200);
@@ -132,7 +146,10 @@ describe('channels', () => {
   });
 
   it('releases its category trees when a channel is deleted', async () => {
-    await call('POST', '/workspaces/default/category-trees', { code: 'shop', label: 'Shop' });
+    await call('POST', '/workspaces/default/category-trees', {
+      code: 'shop',
+      label: 'Shop'
+    });
     await createChannel({
       code: 'web',
       category_trees: [{ tree_code: 'shop', role: 'navigation' }]

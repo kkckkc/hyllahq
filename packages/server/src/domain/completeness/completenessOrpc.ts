@@ -11,6 +11,7 @@ import type {
   CompletenessOverviewFilter,
   CompletenessOverviewRow
 } from './db/completenessDatabase';
+import { ALT_MISSING_PREFIX } from './completenessService';
 import { isViewable, viewableAttributes, viewableLocales } from '../workspace/recordAccess';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -38,7 +39,10 @@ const scoredTotals = async <Row extends CompletenessOverviewRow>(
   return {
     cells: rows
       .filter(row => isViewable(readable, row.locale))
-      .map(row => ({ ...row, score: completenessScore(row.required, row.filled) }))
+      .map(row => ({
+        ...row,
+        score: completenessScore(row.required, row.filled)
+      }))
   };
 };
 
@@ -58,7 +62,7 @@ const router = base.router({
           .map(row => ({
             ...row,
             score: completenessScore(row.required, row.filled),
-            missing: row.missing.filter(attributes)
+            missing: row.missing.filter(id => id.startsWith(ALT_MISSING_PREFIX) || attributes(id))
           }))
       };
     }),
@@ -78,4 +82,7 @@ const router = base.router({
 });
 
 export const createCompletenessHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

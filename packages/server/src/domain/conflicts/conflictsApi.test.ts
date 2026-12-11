@@ -78,16 +78,26 @@ const resolve = (id: string, resolution: string, cookie = admin) =>
   call('POST', `${base}/conflicts/${id}/resolve`, { resolution }, cookie);
 
 const shown = async (attributeId: string, locale = '*') =>
-  ((await (await call('GET', path(attributeId, locale))).json()) as { value: unknown }).value;
+  (
+    (await (await call('GET', path(attributeId, locale))).json()) as {
+      value: unknown;
+    }
+  ).value;
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -153,7 +163,10 @@ beforeEach(async () => {
   const attribute = async (body: Record<string, unknown>) =>
     (
       (await (
-        await call('POST', `${base}/attributes`, { group_ids: [group], ...body })
+        await call('POST', `${base}/attributes`, {
+          group_ids: [group],
+          ...body
+        })
       ).json()) as { id: string }
     ).id;
   name = await attribute({
@@ -163,7 +176,12 @@ beforeEach(async () => {
     config: {},
     localizable: true
   });
-  sku = await attribute({ code: 'sku', label: 'SKU', type: 'text', config: {} });
+  sku = await attribute({
+    code: 'sku',
+    label: 'SKU',
+    type: 'text',
+    config: {}
+  });
 });
 
 afterEach(() => db.core.close());
@@ -244,12 +262,18 @@ describe('conflict detection', () => {
   });
 
   it('flags an owning upstream source that takes over from a value set by hand', async () => {
-    await call('PATCH', `${base}/attributes/${sku}`, { sources: ['import:erp', 'ui'] });
+    await call('PATCH', `${base}/attributes/${sku}`, {
+      sources: ['import:erp', 'ui']
+    });
     await fromErp(sku, 'E-1');
     // A hand edit loses to the owner straight away, but stays to review on the next change
-    await call('PATCH', `${base}/attributes/${sku}`, { sources: ['ui', 'import:erp'] });
+    await call('PATCH', `${base}/attributes/${sku}`, {
+      sources: ['ui', 'import:erp']
+    });
     await byHand(sku, 'by hand');
-    await call('PATCH', `${base}/attributes/${sku}`, { sources: ['import:erp', 'ui'] });
+    await call('PATCH', `${base}/attributes/${sku}`, {
+      sources: ['import:erp', 'ui']
+    });
     await fromErp(sku, 'E-2');
 
     expect(await shown(sku)).toBe('E-2');
@@ -281,7 +305,11 @@ describe('conflict review', () => {
       await call('GET', `${base}/entities/${model}/value-candidates`)
     ).json()) as { source: string; state: string; value: unknown }[];
     expect(candidates).toContainEqual(
-      expect.objectContaining({ source: 'ui', state: 'rejected', value: 'by hand' })
+      expect.objectContaining({
+        source: 'ui',
+        state: 'rejected',
+        value: 'by hand'
+      })
     );
     expect(await list('?status=accepted')).toMatchObject({ total: 1 });
   });
@@ -299,10 +327,16 @@ describe('conflict review', () => {
   });
 
   it('keeps the value set by hand over an owning source when rejected', async () => {
-    await call('PATCH', `${base}/attributes/${sku}`, { sources: ['import:erp', 'ui'] });
-    await call('PATCH', `${base}/attributes/${sku}`, { sources: ['ui', 'import:erp'] });
+    await call('PATCH', `${base}/attributes/${sku}`, {
+      sources: ['import:erp', 'ui']
+    });
+    await call('PATCH', `${base}/attributes/${sku}`, {
+      sources: ['ui', 'import:erp']
+    });
     await byHand(sku, 'by hand');
-    await call('PATCH', `${base}/attributes/${sku}`, { sources: ['import:erp', 'ui'] });
+    await call('PATCH', `${base}/attributes/${sku}`, {
+      sources: ['import:erp', 'ui']
+    });
     await fromErp(sku, 'E-1');
     expect(await shown(sku)).toBe('E-1');
 

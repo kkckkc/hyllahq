@@ -70,7 +70,11 @@ const updateRecord = async (
     };
 
     if (record.status !== undefined && record.status !== current.status) {
-      const updated: EntityDb = { ...current, status: record.status, updated_at: new Date() };
+      const updated: EntityDb = {
+        ...current,
+        status: record.status,
+        updated_at: new Date()
+      };
       await tx.entities.updateEntity(updated);
       await recordEntityEvent(
         tx,
@@ -99,7 +103,10 @@ const updateRecord = async (
       };
       try {
         if (value.value === null) await removeValue(tx, context, address);
-        else await setValue(tx, context, address, value.value, { skipUnchanged: true });
+        else
+          await setValue(tx, context, address, value.value, {
+            skipUnchanged: true
+          });
       } catch (error) {
         if (!(error instanceof ValueError || error instanceof AttributeValueError)) throw error;
         fieldErrors[keyOf(value)] = error.message;
@@ -228,7 +235,11 @@ export const writeRecords = async (
   for (const [index, record] of records.entries()) {
     const ref = record.ref === undefined ? {} : { ref: record.ref };
     try {
-      results.push({ index, ...ref, ...(await writeRecord(db, writer, access, record, groups)) });
+      results.push({
+        index,
+        ...ref,
+        ...(await writeRecord(db, writer, access, record, groups))
+      });
     } catch (error) {
       if (!(error instanceof ORPCError)) throw error;
       const data = error.data as { field_errors?: Record<string, string> } | undefined;

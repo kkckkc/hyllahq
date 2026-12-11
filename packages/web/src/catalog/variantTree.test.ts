@@ -8,7 +8,14 @@ const item = (
   parent_id: string | null,
   level: number,
   axis_values: Record<string, unknown> = {}
-): EntityTreeItem => ({ id, parent_id, level, status: 'draft', title: null, axis_values });
+): EntityTreeItem => ({
+  id,
+  parent_id,
+  level,
+  status: 'draft',
+  title: null,
+  axis_values
+});
 
 const select = (id: string, codes: string[], retired: string[] = []) =>
   ({
@@ -76,7 +83,10 @@ describe('buildMatrix', () => {
   it('leaves the parent open for a row that has no record yet', () => {
     const matrix = buildMatrix({ levels }, attributes, [item('root', null, 0)])!;
     expect(matrix.rows[0]).toMatchObject({ id: null });
-    expect(matrix.rows[0]!.cells[0]).toMatchObject({ kind: 'missing', parentId: null });
+    expect(matrix.rows[0]!.cells[0]).toMatchObject({
+      kind: 'missing',
+      parentId: null
+    });
   });
 
   it('is only for two levels of one select axis each', () => {

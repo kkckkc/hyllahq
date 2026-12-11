@@ -23,5 +23,9 @@ export const requireCan =
       (isScopable(capability)
         ? authorizeSomewhere(access, capability)
         : authorize(access, capability));
-    if (!allowed) throw redirect({ to: '/$workspace', params: { workspace: params.workspace } });
+    if (!allowed)
+      throw redirect({
+        to: '/$workspace',
+        params: { workspace: params.workspace }
+      });
   };

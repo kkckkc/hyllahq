@@ -213,7 +213,11 @@ export const CategoryDialog = ({
       await api.categories.update({ workspace, id: category.id, label });
     }
     if (newParent !== category.parent_id) {
-      await api.categories.move({ workspace, id: category.id, parent_id: newParent });
+      await api.categories.move({
+        workspace,
+        id: category.id,
+        parent_id: newParent
+      });
     }
   }, onClose);
 

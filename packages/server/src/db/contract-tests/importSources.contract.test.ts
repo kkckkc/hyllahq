@@ -21,7 +21,13 @@ const newSource = (overrides: Partial<ImportSourceDb> = {}): ImportSourceDb => (
   match_system: 'erp',
   columns: [
     { column: 'Name', attribute_id: 'a1', locale: 'en', channel: '*' },
-    { column: 'Colour', attribute_id: 'a2', locale: '*', channel: '*', value_map: { RD: 'red' } }
+    {
+      column: 'Colour',
+      attribute_id: 'a2',
+      locale: '*',
+      channel: '*',
+      value_map: { RD: 'red' }
+    }
   ],
   create_spec: null,
   created_at: now,
@@ -94,7 +100,11 @@ for (const { driver, create, skip } of databases) {
       const plm = newSource({
         code: 'plm',
         name: 'A PLM',
-        create_spec: { entity_type_id: 't', family_id: 'f', catalog_codes: ['web'] }
+        create_spec: {
+          entity_type_id: 't',
+          family_id: 'f',
+          catalog_codes: ['web']
+        }
       });
       await db.importSources.createSource(erp);
       await db.importSources.createSource(plm);
@@ -144,12 +154,20 @@ for (const { driver, create, skip } of databases) {
       };
       expect(await db.importSources.getFingerprint('default', 'import:erp', 'E-1')).toBeNull();
       await db.importSources.putFingerprint(fingerprint);
-      await db.importSources.putFingerprint({ ...fingerprint, source: 'import' });
+      await db.importSources.putFingerprint({
+        ...fingerprint,
+        source: 'import'
+      });
       expect(await db.importSources.getFingerprint('default', 'import:erp', 'E-1')).toEqual(
         fingerprint
       );
 
-      const replaced = { ...fingerprint, entity_id: second, hash: 'def', run_id: null };
+      const replaced = {
+        ...fingerprint,
+        entity_id: second,
+        hash: 'def',
+        run_id: null
+      };
       await db.importSources.putFingerprint({ ...replaced, updated_at: later });
       expect(await db.importSources.getFingerprint('default', 'import:erp', 'E-1')).toEqual({
         ...replaced,

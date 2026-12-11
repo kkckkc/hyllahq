@@ -36,7 +36,10 @@ let allGroup: string;
 const attribute = async (body: Record<string, unknown>) =>
   (
     (await (
-      await call('POST', `${base}/attributes`, { group_ids: [allGroup], ...body })
+      await call('POST', `${base}/attributes`, {
+        group_ids: [allGroup],
+        ...body
+      })
     ).json()) as { id: string }
   ).id;
 
@@ -45,12 +48,18 @@ const path = (entity: string, attributeId: string, locale = '*', channel = '*') 
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   const login = await app.request('/api/auth/login', {
@@ -151,7 +160,12 @@ beforeEach(async () => {
     localizable: true,
     scopable: true
   });
-  sku = await attribute({ code: 'sku', label: 'SKU', type: 'text', config: {} });
+  sku = await attribute({
+    code: 'sku',
+    label: 'SKU',
+    type: 'text',
+    config: {}
+  });
 });
 
 afterEach(() => db.core.close());
@@ -168,7 +182,9 @@ describe('values API', () => {
   it('writes and reads values by attribute, locale and channel', async () => {
     expect((await call('PUT', path(model, name, 'en'), { value: 'Chair' })).status).toBe(200);
     await call('PUT', path(model, name, 'sv-SE'), { value: 'Stol' });
-    await call('PUT', path(model, name, 'sv-SE', 'web'), { value: 'Stol på nätet' });
+    await call('PUT', path(model, name, 'sv-SE', 'web'), {
+      value: 'Stol på nätet'
+    });
 
     const get = async (locale: string, channel: string) =>
       (await call('GET', path(size, name, locale, channel))).json();
@@ -191,7 +207,11 @@ describe('values API', () => {
     ).json();
     expect(candidates).toHaveLength(3);
     expect(candidates).toContainEqual(
-      expect.objectContaining({ locale: 'sv-SE', channel: 'web', value: 'Stol på nätet' })
+      expect.objectContaining({
+        locale: 'sv-SE',
+        channel: 'web',
+        value: 'Stol på nätet'
+      })
     );
   });
 
@@ -205,9 +225,13 @@ describe('values API', () => {
   });
 
   it('refuses scopes the attribute does not declare, and unknown ones', async () => {
-    const wrongLocale = await call('PUT', path(model, sku, 'en'), { value: 'x' });
+    const wrongLocale = await call('PUT', path(model, sku, 'en'), {
+      value: 'x'
+    });
     expect(wrongLocale.status).toBe(400);
-    expect(await wrongLocale.json()).toMatchObject({ message: expect.stringMatching(/locale/) });
+    expect(await wrongLocale.json()).toMatchObject({
+      message: expect.stringMatching(/locale/)
+    });
     expect((await call('PUT', path(model, sku, '*', 'web'), { value: 'x' })).status).toBe(400);
     expect((await call('PUT', path(model, name, 'de'), { value: 'x' })).status).toBe(400);
     expect((await call('PUT', path(model, sku), { value: 'ok' })).status).toBe(200);
@@ -225,10 +249,14 @@ describe('values API', () => {
 
   it('locks the flags once the attribute has values', async () => {
     await call('PUT', path(model, name, 'en'), { value: 'Chair' });
-    const change = await call('PATCH', `${base}/attributes/${name}`, { localizable: false });
+    const change = await call('PATCH', `${base}/attributes/${name}`, {
+      localizable: false
+    });
     expect(change.status).toBe(400);
     // Attributes without values can still change
-    const free = await call('PATCH', `${base}/attributes/${sku}`, { scopable: true });
+    const free = await call('PATCH', `${base}/attributes/${sku}`, {
+      scopable: true
+    });
     expect(free.status).toBe(200);
     expect(await free.json()).toMatchObject({ scopable: true });
   });
@@ -312,7 +340,12 @@ describe('values API', () => {
         type: 'table',
         config: {
           columns: [
-            { code: 'nutrient', label: 'Nutrient', kind: 'text', required: true },
+            {
+              code: 'nutrient',
+              label: 'Nutrient',
+              kind: 'text',
+              required: true
+            },
             { code: 'amount', label: 'Amount', kind: 'decimal' }
           ]
         }
@@ -329,7 +362,9 @@ describe('values API', () => {
       expect((await call('PUT', path(model, brand), { value: randomUUID() })).status).toBe(400);
       const wrong = await call('PUT', path(model, brand), { value: wool });
       expect(wrong.status).toBe(400);
-      expect(await wrong.json()).toMatchObject({ message: expect.stringMatching(/material/) });
+      expect(await wrong.json()).toMatchObject({
+        message: expect.stringMatching(/material/)
+      });
       expect((await call('PUT', path(model, brand), { value: model })).status).toBe(400);
     });
 
@@ -391,7 +426,9 @@ describe('values API', () => {
         { code: 'amount', label: 'Amount', kind: 'decimal', required: false }
       ];
       const patch = (next: unknown[]) =>
-        call('PATCH', `${base}/attributes/${nutrition}`, { config: { columns: next } });
+        call('PATCH', `${base}/attributes/${nutrition}`, {
+          config: { columns: next }
+        });
       expect(
         (await patch([...columns, { code: 'note', label: 'Note', kind: 'text' }])).status
       ).toBe(200);
@@ -405,9 +442,13 @@ describe('values API', () => {
       expect(await (await call('GET', path(size, nutrition))).json()).toMatchObject({
         value: rows
       });
-      expect((await call('PUT', path(model, nutrition), { value: [{ amount: '1' }] })).status).toBe(
-        400
-      );
+      expect(
+        (
+          await call('PUT', path(model, nutrition), {
+            value: [{ amount: '1' }]
+          })
+        ).status
+      ).toBe(400);
     });
   });
   describe('outdated translations', () => {
@@ -423,10 +464,16 @@ describe('values API', () => {
     it('flags a translation when its source changes, and clears it on confirmation', async () => {
       await call('PUT', outdatedPath(model, 'en'), { value: 'Shirt' });
       await call('PUT', outdatedPath(model, 'sv-SE'), { value: 'Skjorta' });
-      expect(await read(model, 'sv-SE')).toMatchObject({ outdated: false, source_locale: 'en' });
+      expect(await read(model, 'sv-SE')).toMatchObject({
+        outdated: false,
+        source_locale: 'en'
+      });
 
       await call('PUT', outdatedPath(model, 'en'), { value: 'Blouse' });
-      expect(await read(model, 'sv-SE')).toMatchObject({ outdated: true, source_locale: 'en' });
+      expect(await read(model, 'sv-SE')).toMatchObject({
+        outdated: true,
+        source_locale: 'en'
+      });
       expect((await read(model, 'en')).outdated).toBe(false);
 
       const search = async (locale: string) =>
@@ -448,7 +495,10 @@ describe('values API', () => {
 
     it('does not flag a value without a source, and refuses a source of its own locale', async () => {
       await call('PUT', outdatedPath(model, 'sv-SE'), { value: 'Skjorta' });
-      expect(await read(model, 'sv-SE')).toMatchObject({ outdated: false, source_locale: null });
+      expect(await read(model, 'sv-SE')).toMatchObject({
+        outdated: false,
+        source_locale: null
+      });
       expect(
         (
           await call('PUT', outdatedPath(model, 'sv-SE'), {
@@ -481,10 +531,14 @@ describe('attribute ownership', () => {
   });
 
   it('refuses a hand edit to an attribute the policy does not let the UI write', async () => {
-    await call('PATCH', `${base}/attributes/${sku}`, { sources: ['import:erp'] });
+    await call('PATCH', `${base}/attributes/${sku}`, {
+      sources: ['import:erp']
+    });
     const refused = await call('PUT', path(model, sku), { value: 'by hand' });
     expect(refused.status).toBe(403);
-    expect(await refused.json()).toMatchObject({ message: expect.stringMatching(/import:erp/) });
+    expect(await refused.json()).toMatchObject({
+      message: expect.stringMatching(/import:erp/)
+    });
 
     await fromErp(model, sku, 'E-1');
     expect(await (await call('GET', path(model, sku))).json()).toMatchObject({
@@ -509,15 +563,21 @@ describe('attribute ownership', () => {
       sources: ['import:erp', 'ui']
     });
     expect(change.status).toBe(200);
-    expect(await change.json()).toMatchObject({ sources: ['import:erp', 'ui'] });
+    expect(await change.json()).toMatchObject({
+      sources: ['import:erp', 'ui']
+    });
 
     // The variant inherits what its parent resolves to
     expect(await (await call('GET', path(size, sku))).json()).toMatchObject({
       value: 'E-1',
       conflicts: [{ source: 'ui', value: 'by hand' }]
     });
-    expect((await db.values.getResolved('default', model))?.[sku]).toEqual({ '|': 'E-1' });
-    expect((await db.values.getResolved('default', size))?.[sku]).toEqual({ '|': 'E-1' });
+    expect((await db.values.getResolved('default', model))?.[sku]).toEqual({
+      '|': 'E-1'
+    });
+    expect((await db.values.getResolved('default', size))?.[sku]).toEqual({
+      '|': 'E-1'
+    });
   });
 
   it('keeps the values of a source the policy drops, without resolving them', async () => {
@@ -532,7 +592,9 @@ describe('attribute ownership', () => {
 
   it('refuses a malformed policy', async () => {
     for (const sources of [[], ['ui', 'ui'], ['Import:ERP']]) {
-      const change = await call('PATCH', `${base}/attributes/${sku}`, { sources });
+      const change = await call('PATCH', `${base}/attributes/${sku}`, {
+        sources
+      });
       expect(change.status).toBe(400);
     }
   });
@@ -547,7 +609,11 @@ describe('source precedence', () => {
       value
     );
   const group = async (code: string, sources: string[] | null) => {
-    const created = await call('POST', `${base}/attribute-groups`, { code, label: code, sources });
+    const created = await call('POST', `${base}/attribute-groups`, {
+      code,
+      label: code,
+      sources
+    });
     expect(created.status).toBe(201);
     return ((await created.json()) as { id: string }).id;
   };
@@ -560,7 +626,9 @@ describe('source precedence', () => {
 
   it('inherits the precedence of a group, unless the attribute sets its own', async () => {
     const logistics = await group('logistics', ['import:erp', 'ui']);
-    await call('PATCH', `${base}/attributes/${sku}`, { group_ids: [allGroup, logistics] });
+    await call('PATCH', `${base}/attributes/${sku}`, {
+      group_ids: [allGroup, logistics]
+    });
     expect(await attributeOf(sku)).toMatchObject({
       sources: ['import:erp', 'ui'],
       own_sources: null,
@@ -569,9 +637,13 @@ describe('source precedence', () => {
 
     await fromErp(model, sku, 'E-1');
     await call('PUT', path(model, sku), { value: 'by hand' });
-    expect(await (await call('GET', path(model, sku))).json()).toMatchObject({ value: 'E-1' });
+    expect(await (await call('GET', path(model, sku))).json()).toMatchObject({
+      value: 'E-1'
+    });
 
-    await call('PATCH', `${base}/attributes/${sku}`, { sources: ['ui', 'import:*'] });
+    await call('PATCH', `${base}/attributes/${sku}`, {
+      sources: ['ui', 'import:*']
+    });
     expect(await attributeOf(sku)).toMatchObject({
       sources: ['ui', 'import:*'],
       own_sources: ['ui', 'import:*'],
@@ -592,26 +664,38 @@ describe('source precedence', () => {
 
   it('enforces the precedence a group gives on writes', async () => {
     const logistics = await group('logistics', ['import:erp']);
-    await call('PATCH', `${base}/attributes/${sku}`, { group_ids: [allGroup, logistics] });
+    await call('PATCH', `${base}/attributes/${sku}`, {
+      group_ids: [allGroup, logistics]
+    });
     expect((await call('PUT', path(model, sku), { value: 'by hand' })).status).toBe(403);
   });
 
   it('projects again when the precedence of a group changes, or the group goes', async () => {
     const logistics = await group('logistics', null);
-    await call('PATCH', `${base}/attributes/${sku}`, { group_ids: [allGroup, logistics] });
+    await call('PATCH', `${base}/attributes/${sku}`, {
+      group_ids: [allGroup, logistics]
+    });
     await fromErp(model, sku, 'E-1');
     await call('PUT', path(model, sku), { value: 'by hand' });
-    expect((await db.values.getResolved('default', size))?.[sku]).toEqual({ '|': 'by hand' });
+    expect((await db.values.getResolved('default', size))?.[sku]).toEqual({
+      '|': 'by hand'
+    });
 
     const change = await call('PATCH', `${base}/attribute-groups/${logistics}`, {
       sources: ['import:erp', 'ui']
     });
     expect(change.status).toBe(200);
-    expect(await change.json()).toMatchObject({ sources: ['import:erp', 'ui'] });
-    expect((await db.values.getResolved('default', size))?.[sku]).toEqual({ '|': 'E-1' });
+    expect(await change.json()).toMatchObject({
+      sources: ['import:erp', 'ui']
+    });
+    expect((await db.values.getResolved('default', size))?.[sku]).toEqual({
+      '|': 'E-1'
+    });
 
     expect((await call('DELETE', `${base}/attribute-groups/${logistics}`)).status).toBe(200);
-    expect((await db.values.getResolved('default', size))?.[sku]).toEqual({ '|': 'by hand' });
+    expect((await db.values.getResolved('default', size))?.[sku]).toEqual({
+      '|': 'by hand'
+    });
     expect((await attributeOf(sku)).sources_from).toEqual({ kind: 'default' });
   });
 
@@ -637,10 +721,16 @@ describe('source precedence', () => {
     expect((await call('PATCH', `${base}/attributes/${sku}`, { sources: null })).status).toBe(400);
 
     // A group that starts to set one is refused the same way
-    await call('PATCH', `${base}/attributes/${name}`, { group_ids: [allGroup, logistics, plain] });
-    const set = await call('PATCH', `${base}/attribute-groups/${plain}`, { sources: ['ui'] });
+    await call('PATCH', `${base}/attributes/${name}`, {
+      group_ids: [allGroup, logistics, plain]
+    });
+    const set = await call('PATCH', `${base}/attribute-groups/${plain}`, {
+      sources: ['ui']
+    });
     expect(set.status).toBe(400);
-    expect(await set.json()).toMatchObject({ message: expect.stringMatching(/'name'/) });
+    expect(await set.json()).toMatchObject({
+      message: expect.stringMatching(/'name'/)
+    });
 
     const created = await call('POST', `${base}/attributes`, {
       code: 'colour',
@@ -654,7 +744,9 @@ describe('source precedence', () => {
 
   it('explains which candidate won and keeps the ones that lost', async () => {
     const logistics = await group('logistics', ['import:*', 'ui']);
-    await call('PATCH', `${base}/attributes/${sku}`, { group_ids: [allGroup, logistics] });
+    await call('PATCH', `${base}/attributes/${sku}`, {
+      group_ids: [allGroup, logistics]
+    });
     await setValue(
       db,
       { workspaceId: 'default', job: 'run-1' },
@@ -671,7 +763,13 @@ describe('source precedence', () => {
         policy: ['import:*', 'ui'],
         policy_from: { kind: 'group', group_id: logistics, code: 'logistics' },
         candidates: [
-          { entity_id: model, source: 'import:erp', rank: 0, pattern: 'import:*', outcome: 'won' },
+          {
+            entity_id: model,
+            source: 'import:erp',
+            rank: 0,
+            pattern: 'import:*',
+            outcome: 'won'
+          },
           {
             entity_id: model,
             source: 'import:pim',
@@ -680,7 +778,12 @@ describe('source precedence', () => {
             outcome: 'same_rank_by_name',
             provenance: { source: 'import:pim', job: 'run-1' }
           },
-          { entity_id: model, source: 'ui', rank: 1, outcome: 'lower_precedence' }
+          {
+            entity_id: model,
+            source: 'ui',
+            rank: 1,
+            outcome: 'lower_precedence'
+          }
         ]
       }
     });
@@ -690,7 +793,11 @@ describe('source precedence', () => {
     expect(list).toContainEqual(
       expect.objectContaining({
         precedence: expect.objectContaining({
-          policy_from: { kind: 'group', group_id: logistics, code: 'logistics' }
+          policy_from: {
+            kind: 'group',
+            group_id: logistics,
+            code: 'logistics'
+          }
         })
       })
     );
@@ -747,7 +854,10 @@ describe('value provenance', () => {
     ).json()) as { id: string; token: string };
     const written = await app.request(`/api${path(model, sku)}`, {
       method: 'PUT',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${created.token}` },
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${created.token}`
+      },
       body: JSON.stringify({ value: 'S-2' })
     });
     expect(written.status).toBe(200);
@@ -761,18 +871,30 @@ describe('value provenance', () => {
   it('describes only the latest write, never a mix with the one before', async () => {
     await setValue(
       db,
-      { workspaceId: 'default', actor: 'importer', job: 'run-1', rawRef: 'a.csv, row 2' },
+      {
+        workspaceId: 'default',
+        actor: 'importer',
+        job: 'run-1',
+        rawRef: 'a.csv, row 2'
+      },
       { entityId: model, attributeId: sku, source: 'ui' },
       'S-1'
     );
     await call('PUT', path(model, sku), { value: 'S-2' });
-    expect((await read(model, sku)).provenance).toMatchObject({ job: null, raw_ref: null });
+    expect((await read(model, sku)).provenance).toMatchObject({
+      job: null,
+      raw_ref: null
+    });
   });
 
   it('gives each conflicting source its own provenance', async () => {
     await setValue(
       db,
-      { workspaceId: 'default', job: 'run-1', rawRef: "erp.csv, row 2, column 'SKU'" },
+      {
+        workspaceId: 'default',
+        job: 'run-1',
+        rawRef: "erp.csv, row 2, column 'SKU'"
+      },
       { entityId: model, attributeId: sku, source: 'import:erp' },
       'E-1'
     );

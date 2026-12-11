@@ -43,7 +43,9 @@ export const filterForAccess = async (
       catalogs !== null && authorize(access, 'data.view', { catalogs })
         ? {
             locales: localesOf(access, 'data.view', { catalogs }),
-            attributeGroups: attributeGroupsOf(access, 'data.view', { catalogs })
+            attributeGroups: attributeGroupsOf(access, 'data.view', {
+              catalogs
+            })
           }
         : null;
     reaches.set(id, reach);

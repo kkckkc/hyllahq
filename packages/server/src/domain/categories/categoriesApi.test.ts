@@ -59,7 +59,10 @@ const createCategory = async (tree: string, code: string, parentId: string | nul
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   const memberUser = await db.auth.createUser({
     id: randomUUID(),
     username: 'member',
@@ -77,7 +80,10 @@ beforeEach(async () => {
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -131,7 +137,9 @@ describe('category trees API', () => {
     const list = await (await call('GET', `${base}/category-trees`, undefined, member)).json();
     expect(list.map((tree: { code: string }) => tree.code)).toEqual(['google', 'master']);
 
-    const updated = await call('PATCH', `${base}/category-trees/google`, { label: 'Google' });
+    const updated = await call('PATCH', `${base}/category-trees/google`, {
+      label: 'Google'
+    });
     expect((await updated.json()).label).toBe('Google');
 
     expect((await call('DELETE', `${base}/category-trees/google`)).status).toBe(200);
@@ -164,7 +172,9 @@ describe('category trees API', () => {
     });
     expect((await createTree('master', 'master', admin, 'sweden')).status).toBe(400);
     expect((await createTree('master', 'master')).status).toBe(201);
-    const moved = await call('PATCH', `${base}/category-trees/master`, { catalog_code: 'sweden' });
+    const moved = await call('PATCH', `${base}/category-trees/master`, {
+      catalog_code: 'sweden'
+    });
     expect(moved.status).toBe(400);
   });
 
@@ -180,8 +190,14 @@ describe('category trees API', () => {
     await createTree('shared');
     await createTree('swedish', 'channel', admin, 'sweden');
     const channel = (body: Record<string, unknown>) =>
-      call('POST', '/workspaces/default/channels', { label: body['code'], ...body });
-    const link = (tree_code: string, role = 'navigation') => ({ tree_code, role });
+      call('POST', '/workspaces/default/channels', {
+        label: body['code'],
+        ...body
+      });
+    const link = (tree_code: string, role = 'navigation') => ({
+      tree_code,
+      role
+    });
 
     // One tree can serve several channels, a channel can use several trees
     const web = await channel({
@@ -195,8 +211,13 @@ describe('category trees API', () => {
       link('shared', 'classification')
     ]);
     expect(
-      (await channel({ code: 'stores', catalog_code: 'sweden', category_trees: [link('swedish')] }))
-        .status
+      (
+        await channel({
+          code: 'stores',
+          catalog_code: 'sweden',
+          category_trees: [link('swedish')]
+        })
+      ).status
     ).toBe(201);
 
     // A channel of another catalog or of the workspace cannot use a catalog's tree
@@ -220,7 +241,9 @@ describe('category trees API', () => {
     });
     expect(moveTree.status).toBe(409);
     // A tree can move to the workspace, where every channel can use it
-    const widen = await call('PATCH', `${base}/category-trees/swedish`, { catalog_code: null });
+    const widen = await call('PATCH', `${base}/category-trees/swedish`, {
+      catalog_code: null
+    });
     expect((await widen.json()).catalog_code).toBeNull();
 
     // A tree a channel uses, and a catalog a tree belongs to, cannot be deleted
@@ -284,12 +307,22 @@ describe('categories API', () => {
     const c = await createCategory('master', 'c', b.id);
 
     expect(
-      (await call('POST', `${base}/categories/${a.id}/move`, { parent_id: c.id })).status
+      (
+        await call('POST', `${base}/categories/${a.id}/move`, {
+          parent_id: c.id
+        })
+      ).status
     ).toBe(409);
     expect(
-      (await call('POST', `${base}/categories/${a.id}/move`, { parent_id: a.id })).status
+      (
+        await call('POST', `${base}/categories/${a.id}/move`, {
+          parent_id: a.id
+        })
+      ).status
     ).toBe(409);
-    const moved = await call('POST', `${base}/categories/${c.id}/move`, { parent_id: null });
+    const moved = await call('POST', `${base}/categories/${c.id}/move`, {
+      parent_id: null
+    });
     expect(moved.status).toBe(200);
     expect((await moved.json()).parent_id).toBeNull();
   });
@@ -299,7 +332,9 @@ describe('categories API', () => {
     await createTree('google');
     const a = await createCategory('master', 'a');
     const other = await createCategory('google', 'b');
-    const response = await call('POST', `${base}/categories/${a.id}/move`, { parent_id: other.id });
+    const response = await call('POST', `${base}/categories/${a.id}/move`, {
+      parent_id: other.id
+    });
     expect(response.status).toBe(400);
   });
 
@@ -312,7 +347,10 @@ describe('categories API', () => {
       label: 'Child',
       sort_order: 3
     });
-    expect(await updated.json()).toMatchObject({ label: 'Child', sort_order: 3 });
+    expect(await updated.json()).toMatchObject({
+      label: 'Child',
+      sort_order: 3
+    });
 
     expect((await call('DELETE', `${base}/categories/${parent.id}`)).status).toBe(409);
     expect((await call('DELETE', `${base}/categories/${child.id}`)).status).toBe(200);
@@ -363,12 +401,18 @@ describe('classification API', () => {
     await createTree('master', 'master');
     const shoes = await createCategory('master', 'shoes');
     expect(
-      (await call('POST', `${base}/entities/${randomUUID()}/categories`, { category_id: shoes.id }))
-        .status
+      (
+        await call('POST', `${base}/entities/${randomUUID()}/categories`, {
+          category_id: shoes.id
+        })
+      ).status
     ).toBe(404);
     expect(
-      (await call('POST', `${base}/entities/${product}/categories`, { category_id: randomUUID() }))
-        .status
+      (
+        await call('POST', `${base}/entities/${product}/categories`, {
+          category_id: randomUUID()
+        })
+      ).status
     ).toBe(404);
   });
 });

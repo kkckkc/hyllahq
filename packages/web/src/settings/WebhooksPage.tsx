@@ -237,7 +237,12 @@ export const WebhooksPage = () => {
                           {webhook.status === 'active' ? (
                             <MenuItem
                               onClick={() =>
-                                act(() => update.mutate({ id: webhook.id, status: 'paused' }))
+                                act(() =>
+                                  update.mutate({
+                                    id: webhook.id,
+                                    status: 'paused'
+                                  })
+                                )
                               }
                             >
                               Pause
@@ -245,7 +250,12 @@ export const WebhooksPage = () => {
                           ) : (
                             <MenuItem
                               onClick={() =>
-                                act(() => update.mutate({ id: webhook.id, status: 'active' }))
+                                act(() =>
+                                  update.mutate({
+                                    id: webhook.id,
+                                    status: 'active'
+                                  })
+                                )
                               }
                             >
                               Resume

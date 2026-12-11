@@ -126,17 +126,26 @@ const has = async (entityId: string) =>
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
 
-  const group = await create(`${base}/attribute-groups`, { code: 'general', label: 'General' });
+  const group = await create(`${base}/attribute-groups`, {
+    code: 'general',
+    label: 'General'
+  });
   const attribute = async (code: string) =>
     (
       await create(`${base}/attributes`, {
@@ -169,8 +178,14 @@ beforeEach(async () => {
   const entity = (body: Record<string, unknown>) =>
     create(`${base}/entities`, { entity_type_id: typeId, ...body });
   model = await entity({ variant_definition_id: definition.id });
-  moss = await entity({ parent_id: model.id, axis_values: { [colour]: 'Moss' } });
-  black = await entity({ parent_id: model.id, axis_values: { [colour]: 'Black' } });
+  moss = await entity({
+    parent_id: model.id,
+    axis_values: { [colour]: 'Moss' }
+  });
+  black = await entity({
+    parent_id: model.id,
+    axis_values: { [colour]: 'Black' }
+  });
   mossM = await entity({ parent_id: moss.id, axis_values: { [size]: 'M' } });
 });
 
@@ -213,10 +228,18 @@ describe('asset roles', () => {
       kinds: ['document']
     });
     expect(created.status).toBe(201);
-    expect(await created.json()).toMatchObject({ single: false, demote_to: null });
+    expect(await created.json()).toMatchObject({
+      single: false,
+      demote_to: null
+    });
     expect(
-      (await call('POST', `${base}/asset-roles`, { code: 'manual', label: 'x', kinds: ['image'] }))
-        .status
+      (
+        await call('POST', `${base}/asset-roles`, {
+          code: 'manual',
+          label: 'x',
+          kinds: ['image']
+        })
+      ).status
     ).toBe(409);
     // Only a role with one link per level demotes, and to one that takes its kinds
     expect(
@@ -231,7 +254,11 @@ describe('asset roles', () => {
       ).status
     ).toBe(400);
     expect(
-      (await call('PATCH', `${base}/asset-roles/manual`, { label: 'User manual' })).status
+      (
+        await call('PATCH', `${base}/asset-roles/manual`, {
+          label: 'User manual'
+        })
+      ).status
     ).toBe(200);
 
     const pdf = await assetNamed('manual.pdf', 'document');
@@ -263,8 +290,18 @@ describe('linking assets', () => {
     await linked(moss.id, front.id, 'gallery');
     await linked(moss.id, back.id, 'gallery');
     expect(await list(moss.id)).toMatchObject([
-      { asset: { name: 'front.jpg', usage_count: 1 }, role: 'gallery', sort_order: 0, depth: 0 },
-      { asset: { name: 'back.jpg' }, role: 'gallery', sort_order: 1, inherited: false }
+      {
+        asset: { name: 'front.jpg', usage_count: 1 },
+        role: 'gallery',
+        sort_order: 0,
+        depth: 0
+      },
+      {
+        asset: { name: 'back.jpg' },
+        role: 'gallery',
+        sort_order: 1,
+        inherited: false
+      }
     ]);
   });
 
@@ -289,8 +326,18 @@ describe('linking assets', () => {
     await linked(moss.id, front.id, 'gallery');
 
     expect(await list(mossM.id)).toMatchObject([
-      { asset: { name: 'front.jpg' }, depth: 1, inherited: true, entity_id: moss.id },
-      { asset: { name: 'sizes.pdf' }, depth: 2, inherited: true, entity_id: model.id }
+      {
+        asset: { name: 'front.jpg' },
+        depth: 1,
+        inherited: true,
+        entity_id: moss.id
+      },
+      {
+        asset: { name: 'sizes.pdf' },
+        depth: 2,
+        inherited: true,
+        entity_id: model.id
+      }
     ]);
     expect(await has(black.id)).toEqual(['size_chart:sizes.pdf']);
     expect(await has(model.id)).toEqual(['size_chart:sizes.pdf']);
@@ -308,14 +355,20 @@ describe('linking assets', () => {
     expect(await moved.json()).toMatchObject({ role: 'detail', sort_order: 1 });
     // Another record's link is not found through this record
     expect(
-      (await call('PATCH', `${entityAssets}/${black.id}/assets/${first.id}`, { role: 'gallery' }))
-        .status
+      (
+        await call('PATCH', `${entityAssets}/${black.id}/assets/${first.id}`, {
+          role: 'gallery'
+        })
+      ).status
     ).toBe(404);
     const teaser = await assetNamed('teaser.mp4', 'video');
     const video = await linked(moss.id, teaser.id, 'product_video');
     expect(
-      (await call('PATCH', `${entityAssets}/${moss.id}/assets/${video.id}`, { role: 'main' }))
-        .status
+      (
+        await call('PATCH', `${entityAssets}/${moss.id}/assets/${video.id}`, {
+          role: 'main'
+        })
+      ).status
     ).toBe(400);
   });
 
@@ -344,7 +397,10 @@ describe('linking assets', () => {
       await linked(moss.id, c.id, 'gallery')
     ];
     const order = (ids: string[]) =>
-      call('PUT', `${entityAssets}/${moss.id}/asset-order`, { role: 'gallery', links: ids });
+      call('PUT', `${entityAssets}/${moss.id}/asset-order`, {
+        role: 'gallery',
+        links: ids
+      });
     expect((await order([links[2]!.id, links[0]!.id, links[1]!.id])).status).toBe(200);
     expect(await has(moss.id)).toEqual(['gallery:c.jpg', 'gallery:a.jpg', 'gallery:b.jpg']);
     // Every link of the role, once each
@@ -386,7 +442,11 @@ describe('main image', () => {
     // The model’s main image is still listed for the colour, as one that is not used
     expect(await list(moss.id)).toMatchObject([
       { asset: { name: 'moss_front.jpg' }, effective: true },
-      { asset: { name: 'all_colours.jpg' }, effective: false, hidden_here: false }
+      {
+        asset: { name: 'all_colours.jpg' },
+        effective: false,
+        hidden_here: false
+      }
     ]);
   });
 });
@@ -451,7 +511,12 @@ describe('where an asset is used', () => {
     await linked(moss.id, chart.id, 'certificate');
 
     const usage = (await (await call('GET', `${base}/assets/${chart.id}/usage`)).json()) as {
-      items: { entity_id: string; entity_type_id: string; level: number; role: string }[];
+      items: {
+        entity_id: string;
+        entity_type_id: string;
+        level: number;
+        role: string;
+      }[];
       restricted: number;
     };
     expect(usage.restricted).toBe(0);
@@ -465,8 +530,11 @@ describe('where an asset is used', () => {
     );
 
     expect(
-      ((await (await call('GET', `${base}/assets/${chart.id}`)).json()) as { usage_count: number })
-        .usage_count
+      (
+        (await (await call('GET', `${base}/assets/${chart.id}`)).json()) as {
+          usage_count: number;
+        }
+      ).usage_count
     ).toBe(3);
     expect((await call('DELETE', `${base}/assets/${chart.id}`)).status).toBe(409);
     for (const item of await db.assetLinks.listLinksOfAsset('default', chart.id)) {
@@ -488,7 +556,12 @@ describe('where an asset is used', () => {
 
   it('counts the links on records out of reach rather than listing them', async () => {
     expect(
-      (await call('POST', `${base}/catalogs`, { code: 'sweden', label: 'Sweden' })).status
+      (
+        await call('POST', `${base}/catalogs`, {
+          code: 'sweden',
+          label: 'Sweden'
+        })
+      ).status
     ).toBe(201);
     const limited = await userWith('limited', 'editor', ['sweden']);
     const front = await assetNamed('front.jpg');
@@ -503,7 +576,12 @@ describe('where an asset is used', () => {
 describe('access', () => {
   it('lets viewers read but not change, and hides records out of reach', async () => {
     expect(
-      (await call('POST', `${base}/catalogs`, { code: 'sweden', label: 'Sweden' })).status
+      (
+        await call('POST', `${base}/catalogs`, {
+          code: 'sweden',
+          label: 'Sweden'
+        })
+      ).status
     ).toBe(201);
     const viewer = await userWith('viewer', 'viewer');
     const limited = await userWith('limited', 'editor', ['sweden']);
@@ -604,7 +682,11 @@ describe('history and events', () => {
     const response = await call('GET', `${base}/events?topics=records`);
     expect(response.status).toBe(200);
     const { events } = (await response.json()) as {
-      events: { type: string; subject: { id: string }; changes: { kind: string }[] }[];
+      events: {
+        type: string;
+        subject: { id: string };
+        changes: { kind: string }[];
+      }[];
     };
     const mine = events.filter(event => [model.id, moss.id].includes(event.subject.id));
     expect(mine.map(event => [event.type, event.subject.id, event.changes[0]?.kind])).toEqual(

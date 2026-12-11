@@ -56,7 +56,11 @@ export const EntityTypesLayout = () => {
                 <Link
                   key={family.id}
                   to="/$workspace/entity-types/$entityTypeId/families/$familyId"
-                  params={{ workspace, entityTypeId: entityType.id, familyId: family.id }}
+                  params={{
+                    workspace,
+                    entityTypeId: entityType.id,
+                    familyId: family.id
+                  }}
                   className={secondaryLinkClass}
                 >
                   {family.label}

@@ -6,7 +6,8 @@ export const HISTORY_KINDS = [
   'category',
   'identifier',
   'asset',
-  'asset_hidden'
+  'asset_hidden',
+  'asset_alt'
 ] as const;
 
 export type HistoryKind = (typeof HISTORY_KINDS)[number];

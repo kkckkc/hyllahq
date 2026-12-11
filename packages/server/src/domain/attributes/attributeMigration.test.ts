@@ -33,7 +33,10 @@ const login = async (username: string) => {
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   const now = new Date();
   const memberUser = await db.auth.createUser({
     id: randomUUID(),
@@ -52,7 +55,10 @@ beforeEach(async () => {
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -81,7 +87,12 @@ type Report = {
   blocking: boolean;
   value_count: number;
   convert_count: number;
-  problems: { kind: string; entity_id?: string; locale?: string; message: string }[];
+  problems: {
+    kind: string;
+    entity_id?: string;
+    locale?: string;
+    message: string;
+  }[];
 };
 
 const migrate = async (id: string, action: 'preview' | 'apply', body: Record<string, unknown>) => {
@@ -91,7 +102,10 @@ const migrate = async (id: string, action: 'preview' | 'apply', body: Record<str
 };
 
 const setup = async (attribute: Record<string, unknown>) => {
-  const group = await post('/attribute-groups', { code: 'general', label: 'General' });
+  const group = await post('/attribute-groups', {
+    code: 'general',
+    label: 'General'
+  });
   const created = await post('/attributes', {
     code: 'size',
     label: 'Size',
@@ -156,7 +170,11 @@ describe('attribute migration API', () => {
 
     const request = { type: 'number', config: { decimals: 0 } };
     const preview = await migrate(id, 'preview', request);
-    expect(preview).toMatchObject({ blocking: false, value_count: 2, convert_count: 1 });
+    expect(preview).toMatchObject({
+      blocking: false,
+      value_count: 2,
+      convert_count: 1
+    });
     expect(preview.problems).toMatchObject([{ kind: 'incompatible_value', entity_id: second }]);
     expect((await read()).type).toBe('text');
 
@@ -164,7 +182,10 @@ describe('attribute migration API', () => {
     expect(refused.applied).toBe(false);
     expect((await read()).type).toBe('text');
 
-    const applied = await migrate(id, 'apply', { ...request, discard_incompatible: true });
+    const applied = await migrate(id, 'apply', {
+      ...request,
+      discard_incompatible: true
+    });
     expect(applied.applied).toBe(true);
     expect((await read()).type).toBe('number');
 
@@ -184,7 +205,11 @@ describe('attribute migration API', () => {
         message: string;
         schema_version: number;
         old_value: { type: string };
-        new_value: { type: string; converted_values: number; discarded_values: number };
+        new_value: {
+          type: string;
+          converted_values: number;
+          discarded_values: number;
+        };
       }[];
     };
     expect(log.items).toHaveLength(1);
@@ -198,9 +223,15 @@ describe('attribute migration API', () => {
 
   it('blocks a type change without the settings of the new type, and a change that is none', async () => {
     const { id } = await setup({ type: 'text', config: {} });
-    expect(await migrate(id, 'preview', { type: 'number' })).toMatchObject({ blocking: true });
-    expect(await migrate(id, 'preview', { localizable: false })).toMatchObject({ blocking: true });
-    expect(await migrate(id, 'apply', { type: 'number' })).toMatchObject({ applied: false });
+    expect(await migrate(id, 'preview', { type: 'number' })).toMatchObject({
+      blocking: true
+    });
+    expect(await migrate(id, 'preview', { localizable: false })).toMatchObject({
+      blocking: true
+    });
+    expect(await migrate(id, 'apply', { type: 'number' })).toMatchObject({
+      applied: false
+    });
   });
 
   it('guards turning off locale settings, and lets localisation on without losing values', async () => {
@@ -227,7 +258,12 @@ describe('attribute migration API', () => {
     expect((await read()).localizable).toBe(true);
 
     expect(
-      (await migrate(id, 'apply', { localizable: false, discard_incompatible: true })).applied
+      (
+        await migrate(id, 'apply', {
+          localizable: false,
+          discard_incompatible: true
+        })
+      ).applied
     ).toBe(true);
     expect((await read()).localizable).toBe(false);
     const remaining = (await (

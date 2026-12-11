@@ -225,11 +225,16 @@ export const JobsPage = ({
           <Select
             items={[
               { value: ALL, label: 'Any status' },
-              ...jobRunStatuses.map(status => ({ value: status, label: status }))
+              ...jobRunStatuses.map(status => ({
+                value: status,
+                label: status
+              }))
             ]}
             value={search.status ?? ALL}
             onValueChange={value =>
-              setFilter({ status: value === ALL ? undefined : (value as JobRun['status']) })
+              setFilter({
+                status: value === ALL ? undefined : (value as JobRun['status'])
+              })
             }
           >
             <SelectTrigger aria-label="Status" size="sm" />

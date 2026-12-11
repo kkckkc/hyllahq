@@ -23,6 +23,11 @@ export const assetRoleSchema = z.object({
   demote_to: codeSchema
     .nullable()
     .describe('The role a link of a single role moves to when another asset takes its place'),
+  alt_required: z
+    .boolean()
+    .describe(
+      'Linked images need alt text in every locale of the channels to count towards completeness'
+    ),
   sort_order: z.number().int(),
   created_at: z.string()
 });
@@ -48,6 +53,9 @@ export const entityAssetSchema = z.object({
   asset: assetSchema,
   role: codeSchema,
   sort_order: z.number().int(),
+  alt: z
+    .record(z.string(), z.string())
+    .describe('The alt text of an image link by locale; empty for other kinds and when unset'),
   depth: z.number().int().describe('How many levels up the link is; 0 for the record’s own'),
   inherited: z.boolean().describe('The link is on a record above'),
   hidden_here: z.boolean().describe('The record hides the link; it can be shown again'),
@@ -77,8 +85,12 @@ export type AssetUsage = z.infer<typeof assetUsageSchema>;
 
 const workspaceParam = z.object({ workspace: z.string() });
 const roleParams = workspaceParam.extend({ role: codeSchema });
-const entityParams = workspaceParam.extend({ id: z.string().describe('The record') });
-const linkParams = entityParams.extend({ link: z.string().describe('The link') });
+const entityParams = workspaceParam.extend({
+  id: z.string().describe('The record')
+});
+const linkParams = entityParams.extend({
+  link: z.string().describe('The link')
+});
 const ok = z.object({ ok: z.boolean() });
 
 /**
@@ -94,26 +106,35 @@ export const assetLinksContract = {
       .output(z.array(assetRoleSchema)),
     create: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'POST', path: '/workspaces/{workspace}/asset-roles', successStatus: 201 })
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/asset-roles',
+        successStatus: 201
+      })
       .input(
         workspaceParam.extend({
           code: codeSchema,
           label,
           kinds: z.array(assetKindSchema).min(1),
           single: z.boolean().default(false),
-          demote_to: codeSchema.nullable().default(null)
+          demote_to: codeSchema.nullable().default(null),
+          alt_required: z.boolean().default(false)
         })
       )
       .output(assetRoleSchema),
     update: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'PATCH', path: '/workspaces/{workspace}/asset-roles/{role}' })
+      .route({
+        method: 'PATCH',
+        path: '/workspaces/{workspace}/asset-roles/{role}'
+      })
       .input(
         roleParams.extend({
           label: label.optional(),
           kinds: z.array(assetKindSchema).min(1).optional(),
           single: z.boolean().optional(),
           demote_to: codeSchema.nullable().optional(),
+          alt_required: z.boolean().optional(),
           sort_order: z.number().int().optional()
         })
       )
@@ -163,9 +184,28 @@ export const assetLinksContract = {
       })
       .input(linkParams.extend({ role: codeSchema }))
       .output(assetLinkSchema),
+    setAlt: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'], locale: 'locale' }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/entities/{id}/assets/{link}/alt/{locale}',
+        description:
+          'Sets the alt text of an image link, which is the record’s own, in a locale. ' +
+          'Null or an empty text clears it, and the locale then falls back along its fallback chain'
+      })
+      .input(
+        linkParams.extend({
+          locale: z.string(),
+          text: z.string().max(1000).nullable()
+        })
+      )
+      .output(ok),
     unlink: oc
       .meta(access({ capability: 'data.edit', entity: ['id'] }))
-      .route({ method: 'DELETE', path: '/workspaces/{workspace}/entities/{id}/assets/{link}' })
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/entities/{id}/assets/{link}'
+      })
       .input(linkParams)
       .output(ok),
     reorder: oc

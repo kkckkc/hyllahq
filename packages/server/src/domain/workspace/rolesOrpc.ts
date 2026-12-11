@@ -49,7 +49,9 @@ const orLabelTaken = async <T>(work: Promise<T>) => {
     return await work;
   } catch (error) {
     if (error instanceof DatabaseError && error.code === 'unique') {
-      throw new ORPCError('CONFLICT', { message: 'A role with that name already exists' });
+      throw new ORPCError('CONFLICT', {
+        message: 'A role with that name already exists'
+      });
     }
     throw error;
   }
@@ -159,7 +161,9 @@ const router = base.router({
         });
       } catch (error) {
         if (error instanceof DatabaseError && error.code === 'foreign') {
-          throw new ORPCError('CONFLICT', { message: 'Users still hold the role' });
+          throw new ORPCError('CONFLICT', {
+            message: 'Users still hold the role'
+          });
         }
         throw error;
       }
@@ -169,4 +173,7 @@ const router = base.router({
 });
 
 export const createRolesHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

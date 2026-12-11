@@ -13,7 +13,12 @@ const quantity: RelationField = {
   required: true,
   min: 1
 };
-const note: RelationField = { key: 'note', label: 'Note', kind: 'text', required: false };
+const note: RelationField = {
+  key: 'note',
+  label: 'Note',
+  kind: 'text',
+  required: false
+};
 
 describe('validateRelationData', () => {
   it('accepts valid data', () => {

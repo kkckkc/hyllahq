@@ -154,7 +154,11 @@ export const entitiesContract = {
       .output(entityTreeSchema),
     create: oc
       .meta(access({ capability: 'data.edit', entity: ['parent_id'] }))
-      .route({ method: 'POST', path: '/workspaces/{workspace}/entities', successStatus: 201 })
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/entities',
+        successStatus: 201
+      })
       .input(
         workspaceParam.extend({
           entity_type_id: z.string(),

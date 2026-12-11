@@ -82,4 +82,8 @@ export const protectedContract = {
 
 // Dev routes are public, so the user switcher works from the login screen, but each handler
 // refuses unless the server enables it
-export const contract = { ...publicContract, ...devContract, ...protectedContract };
+export const contract = {
+  ...publicContract,
+  ...devContract,
+  ...protectedContract
+};

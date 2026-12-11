@@ -60,7 +60,9 @@ const sizeOf = (parent: Json, value: string) =>
   created({ parent_id: parent.id, axis_values: { [size]: value } });
 
 const put = (entityId: string, attributeId: string, value: unknown) =>
-  call('PUT', `${base}/entities/${entityId}/values/${attributeId}/*/*`, { value });
+  call('PUT', `${base}/entities/${entityId}/values/${attributeId}/*/*`, {
+    value
+  });
 
 const read = async (entityId: string) =>
   (await (await call('GET', `${base}/entities/${entityId}/values?locale=*&channel=*`)).json()) as {
@@ -72,12 +74,18 @@ const read = async (entityId: string) =>
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   const login = await app.request('/api/auth/login', {
@@ -90,7 +98,10 @@ beforeEach(async () => {
     .map(c => c.split(';')[0])
     .join('; ');
 
-  const group = await create(`${base}/attribute-groups`, { code: 'general', label: 'General' });
+  const group = await create(`${base}/attribute-groups`, {
+    code: 'general',
+    label: 'General'
+  });
   const attribute = async (code: string) =>
     (
       await create(`${base}/attributes`, {
@@ -156,14 +167,20 @@ describe('variant definitions', () => {
   it('only changes the levels of a definition that nothing uses', async () => {
     const swapped = [{ axes: [size], attributes: [] }];
     expect(
-      (await call('PATCH', `${base}/variant-definitions/${definitionId}`, { levels: swapped }))
-        .status
+      (
+        await call('PATCH', `${base}/variant-definitions/${definitionId}`, {
+          levels: swapped
+        })
+      ).status
     ).toBe(200);
     const root = await created({ variant_definition_id: definitionId });
     expect(root['variant_definition_id']).toBe(definitionId);
     expect(
-      (await call('PATCH', `${base}/variant-definitions/${definitionId}`, { levels: levels() }))
-        .status
+      (
+        await call('PATCH', `${base}/variant-definitions/${definitionId}`, {
+          levels: levels()
+        })
+      ).status
     ).toBe(409);
     expect((await call('DELETE', `${base}/variant-definitions/${definitionId}`)).status).toBe(409);
   });
@@ -198,8 +215,14 @@ describe('variant trees', () => {
     expect((await put(medium.id, ean, '123')).status).toBe(200);
 
     const values = new Map((await read(medium.id)).map(value => [value.attribute_id, value]));
-    expect(values.get(description)).toMatchObject({ value: 'A jacket', inherited: true });
-    expect(values.get(colourNote)).toMatchObject({ value: 'Bright', inherited: true });
+    expect(values.get(description)).toMatchObject({
+      value: 'A jacket',
+      inherited: true
+    });
+    expect(values.get(colourNote)).toMatchObject({
+      value: 'Bright',
+      inherited: true
+    });
     expect(values.get(ean)).toMatchObject({ value: '123', inherited: false });
     // Axis values are stored on the variant itself
     expect(values.get(size)).toMatchObject({ value: 'M', inherited: false });
@@ -252,7 +275,12 @@ describe('variant trees', () => {
     const tree = (await response.json()) as {
       root_id: string;
       variant_definition_id: string;
-      items: { id: string; parent_id: string | null; level: number; axis_values: object }[];
+      items: {
+        id: string;
+        parent_id: string | null;
+        level: number;
+        axis_values: object;
+      }[];
     };
     expect(tree.root_id).toBe(root.id);
     expect(tree.variant_definition_id).toBe(definitionId);
@@ -300,7 +328,10 @@ describe('variant trees', () => {
     expect((await move(medium.id, blue.id)).status).toBe(200);
 
     const values = new Map((await read(medium.id)).map(value => [value.attribute_id, value]));
-    expect(values.get(colourNote)).toMatchObject({ value: 'Cool', inherited: true });
+    expect(values.get(colourNote)).toMatchObject({
+      value: 'Cool',
+      inherited: true
+    });
     // Its own values move with it
     expect(values.get(ean)).toMatchObject({ value: '123', inherited: false });
     expect(await (await call('GET', `${base}/entities?parent_id=${blue.id}`)).json()).toHaveLength(
@@ -360,7 +391,10 @@ describe('definition migrations', () => {
     });
     const next = [levels()[0], { axes: [size, extra.id], attributes: [ean] }];
     const preview = await (await migrate('preview', { levels: next })).json();
-    expect(preview).toMatchObject({ blocking: true, problems: [{ kind: 'axis_missing' }] });
+    expect(preview).toMatchObject({
+      blocking: true,
+      problems: [{ kind: 'axis_missing' }]
+    });
     expect(await (await migrate('apply', { levels: next })).json()).toMatchObject({
       applied: false
     });
@@ -378,13 +412,22 @@ describe('definition migrations', () => {
     const preview = await (await migrate('preview', { levels: next })).json();
     expect(preview).toMatchObject({
       blocking: false,
-      problems: [{ kind: 'misplaced_value', entity_id: red.id, attribute_id: colourNote }]
+      problems: [
+        {
+          kind: 'misplaced_value',
+          entity_id: red.id,
+          attribute_id: colourNote
+        }
+      ]
     });
     expect(await (await migrate('apply', { levels: next })).json()).toMatchObject({
       applied: false
     });
 
-    const applied = await migrate('apply', { levels: next, discard_misplaced_values: true });
+    const applied = await migrate('apply', {
+      levels: next,
+      discard_misplaced_values: true
+    });
     expect(await applied.json()).toMatchObject({ applied: true });
     const values = new Map((await read(medium.id)).map(value => [value.attribute_id, value]));
     expect(values.has(colourNote)).toBe(false);
@@ -412,7 +455,9 @@ describe('value overrides', () => {
     expect((await put(red.id, description, 'Red jacket')).status).toBe(400);
     expect((await overridable(description, true)).status).toBe(200);
     expect((await put(red.id, description, 'Red jacket')).status).toBe(200);
-    expect(await valueFor(root.id, description)).toMatchObject({ value: 'A jacket' });
+    expect(await valueFor(root.id, description)).toMatchObject({
+      value: 'A jacket'
+    });
     expect(await valueFor(red.id, description)).toMatchObject({
       value: 'Red jacket',
       inherited: false,
@@ -426,13 +471,21 @@ describe('value overrides', () => {
 
     // A deeper override wins for its own variant only
     await put(medium.id, description, 'Medium jacket');
-    expect(await valueFor(medium.id, description)).toMatchObject({ value: 'Medium jacket' });
-    expect(await valueFor(large.id, description)).toMatchObject({ value: 'Red jacket' });
+    expect(await valueFor(medium.id, description)).toMatchObject({
+      value: 'Medium jacket'
+    });
+    expect(await valueFor(large.id, description)).toMatchObject({
+      value: 'Red jacket'
+    });
 
     // Changing the override above keeps the one below
     await put(red.id, description, 'Crimson jacket');
-    expect(await valueFor(medium.id, description)).toMatchObject({ value: 'Medium jacket' });
-    expect(await valueFor(large.id, description)).toMatchObject({ value: 'Crimson jacket' });
+    expect(await valueFor(medium.id, description)).toMatchObject({
+      value: 'Medium jacket'
+    });
+    expect(await valueFor(large.id, description)).toMatchObject({
+      value: 'Crimson jacket'
+    });
 
     // Removing an override inherits again
     const remove = (id: string) =>
@@ -576,8 +629,13 @@ describe('channel export', () => {
       [root.id, plain.id].toSorted()
     );
 
-    const update = await call('PATCH', `${base}/channels/web`, { syndication_level: 2 });
-    expect(await update.json()).toMatchObject({ code: 'web', syndication_level: 2 });
+    const update = await call('PATCH', `${base}/channels/web`, {
+      syndication_level: 2
+    });
+    expect(await update.json()).toMatchObject({
+      code: 'web',
+      syndication_level: 2
+    });
     const items = await exported();
     // The sizes, with what they inherit; the plain root ends above the level and is kept
     expect(items.map(item => item.entity_id).toSorted()).toEqual(
@@ -589,9 +647,13 @@ describe('channel export', () => {
       [colour]: 'Red',
       [size]: 'M'
     });
-    expect((await call('PATCH', `${base}/channels/missing`, { syndication_level: 1 })).status).toBe(
-      404
-    );
+    expect(
+      (
+        await call('PATCH', `${base}/channels/missing`, {
+          syndication_level: 1
+        })
+      ).status
+    ).toBe(404);
     expect((await call('GET', `${base}/channels/web/export?locale=en`, undefined, '')).status).toBe(
       401
     );

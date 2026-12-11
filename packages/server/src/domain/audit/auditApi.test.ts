@@ -32,7 +32,10 @@ const login = async (username: string) => {
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   const now = new Date();
   const memberUser = await db.auth.createUser({
     id: randomUUID(),
@@ -51,7 +54,10 @@ beforeEach(async () => {
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -102,7 +108,10 @@ describe('audit log API', () => {
   });
 
   it('records who changed a definition, with the old and new value and a schema version', async () => {
-    const group = await post('/attribute-groups', { code: 'general', label: 'General' });
+    const group = await post('/attribute-groups', {
+      code: 'general',
+      label: 'General'
+    });
     const attribute = await post('/attributes', {
       code: 'title',
       label: 'Title',
@@ -111,7 +120,11 @@ describe('audit log API', () => {
       group_ids: [group.id]
     });
     expect(
-      (await call('PATCH', `${base}/attributes/${attribute.id}`, { label: 'Product title' })).status
+      (
+        await call('PATCH', `${base}/attributes/${attribute.id}`, {
+          label: 'Product title'
+        })
+      ).status
     ).toBe(200);
 
     const { items, total } = await list(`?target_id=${attribute.id}`);
@@ -137,8 +150,14 @@ describe('audit log API', () => {
   });
 
   it('records groups, entity types and families, also after they are deleted', async () => {
-    const group = await post('/attribute-groups', { code: 'seo', label: 'SEO' });
-    const type = await post('/entity-types', { code: 'product', label: 'Product' });
+    const group = await post('/attribute-groups', {
+      code: 'seo',
+      label: 'SEO'
+    });
+    const type = await post('/entity-types', {
+      code: 'product',
+      label: 'Product'
+    });
     const family = await post(`/entity-types/${type.id}/families`, {
       code: 'shoes',
       label: 'Shoes'
@@ -160,7 +179,11 @@ describe('audit log API', () => {
   it('records locales, catalogs, channels, category trees and categories', async () => {
     const send = async (method: string, path: string, body?: unknown) =>
       expect((await call(method, `${base}${path}`, body)).status).toBeLessThan(300);
-    await send('POST', '/locales', { code: 'fi-FI', label: 'Finnish', fallback_code: null });
+    await send('POST', '/locales', {
+      code: 'fi-FI',
+      label: 'Finnish',
+      fallback_code: null
+    });
     await send('PATCH', '/locales/fi-FI', { label: 'Suomi' });
     await send('POST', '/catalogs', { code: 'nordic', label: 'Nordic' });
     await send('POST', '/category-trees', {
@@ -173,8 +196,13 @@ describe('audit log API', () => {
       code: 'shoes',
       label: 'Shoes'
     });
-    const boots = await post('/category-trees/web/categories', { code: 'boots', label: 'Boots' });
-    await send('POST', `/categories/${boots.id}/move`, { parent_id: category.id });
+    const boots = await post('/category-trees/web/categories', {
+      code: 'boots',
+      label: 'Boots'
+    });
+    await send('POST', `/categories/${boots.id}/move`, {
+      parent_id: category.id
+    });
     await send('POST', '/channels', {
       code: 'shop',
       label: 'Shop',
@@ -209,11 +237,17 @@ describe('audit log API', () => {
       new_value: { label: 'Suomi' }
     });
     const [deleted] = (await list('?kind=channel&action=delete')).items;
-    expect(deleted?.old_value).toMatchObject({ code: 'shop', locale_codes: ['fi-FI'] });
+    expect(deleted?.old_value).toMatchObject({
+      code: 'shop',
+      locale_codes: ['fi-FI']
+    });
   });
 
   it('records the lifecycle and values of a record', async () => {
-    const group = await post('/attribute-groups', { code: 'general', label: 'General' });
+    const group = await post('/attribute-groups', {
+      code: 'general',
+      label: 'General'
+    });
     const attribute = await post('/attributes', {
       code: 'title',
       label: 'Title',

@@ -117,3 +117,39 @@ export const defaultRole = (roles: readonly AssetRole[], kind: AssetKind | null)
   const fitting = rolesFor(roles, kind);
   return (fitting.find(role => !role.single) ?? fitting[0])?.code ?? null;
 };
+
+/** What a locale is missing on a link: alt text of an image, a caption of a video, a version of a document. */
+export const LOCALISED_NOUN: Record<AssetKind, string> = {
+  image: 'alt text',
+  video: 'captions',
+  document: 'language versions'
+};
+
+/** Whether the link has alt text, a caption or a language version in the locale. */
+export const hasLocalised = (item: EntityAsset, locale: string) => {
+  if (item.asset.kind === 'image') return (item.alt[locale] ?? '').trim() !== '';
+  const purpose = item.asset.kind === 'video' ? 'caption' : 'version';
+  return item.asset.locale_files.some(file => file.purpose === purpose && file.locale === locale);
+};
+
+/** The locales without alt text, caption or language version for a link, in the order given. */
+export const missingLocalesOf = (item: EntityAsset, locales: readonly string[]) =>
+  locales.filter(locale => !hasLocalised(item, locale));
+
+/**
+ * The alt text a locale shows: its own, else that of the first locale of its fallback chain that
+ * has one. `from` is that locale, or null when the text is the locale's own or there is none.
+ */
+export const altFor = (
+  alt: Readonly<Record<string, string>>,
+  locale: string,
+  chain: readonly string[]
+) => {
+  for (const code of [locale, ...chain]) {
+    const text = alt[code];
+    if (text !== undefined && text.trim() !== '') {
+      return { text, from: code === locale ? null : code };
+    }
+  }
+  return { text: '', from: null };
+};

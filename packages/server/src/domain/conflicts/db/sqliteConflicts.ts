@@ -69,7 +69,12 @@ export class SqliteConflictsDatabase extends SqliteDatabaseBase implements Confl
         conflict.updated_at.toISOString()
       ]
     );
-    return { ...conflict, status: 'open' as const, resolved_by: null, resolved_at: null };
+    return {
+      ...conflict,
+      status: 'open' as const,
+      resolved_by: null,
+      resolved_at: null
+    };
   }
 
   async listOpenAt(address: ConflictAddress) {

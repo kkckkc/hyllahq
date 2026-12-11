@@ -30,7 +30,10 @@ export class PostgresCompletenessDatabase
       WHERE workspace_id = ${workspaceId} AND entity_id = ${entityId}
       ORDER BY channel, locale
     `.catch(normalizePostgresError);
-    return rows.map(row => ({ ...row, missing: JSON.parse(row.missing) as string[] }));
+    return rows.map(row => ({
+      ...row,
+      missing: JSON.parse(row.missing) as string[]
+    }));
   }
 
   async overview(workspaceId: string, filter: CompletenessOverviewFilter) {

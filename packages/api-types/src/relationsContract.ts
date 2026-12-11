@@ -69,8 +69,12 @@ const entityRelationSchema = z.object({
 
 const workspaceParam = z.object({ workspace: z.string() });
 const typeParams = workspaceParam.extend({ type: codeSchema });
-const relationParams = workspaceParam.extend({ id: z.string().describe('The relation') });
-const entityParams = workspaceParam.extend({ id: z.string().describe('The entity') });
+const relationParams = workspaceParam.extend({
+  id: z.string().describe('The relation')
+});
+const entityParams = workspaceParam.extend({
+  id: z.string().describe('The entity')
+});
 const dataSchema = relationSchema.shape.data;
 const ok = z.object({ ok: z.boolean() });
 
@@ -142,7 +146,11 @@ export const relationsContract = {
       .output(z.array(entityRelationSchema)),
     create: oc
       .meta(access({ capability: 'data.edit', entity: ['source_id', 'target_id'] }))
-      .route({ method: 'POST', path: '/workspaces/{workspace}/relations', successStatus: 201 })
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/relations',
+        successStatus: 201
+      })
       .input(
         workspaceParam.extend({
           type_code: codeSchema,
@@ -155,7 +163,10 @@ export const relationsContract = {
       .output(relationSchema),
     update: oc
       .meta(access({ capability: 'data.edit' }))
-      .route({ method: 'PATCH', path: '/workspaces/{workspace}/relations/{id}' })
+      .route({
+        method: 'PATCH',
+        path: '/workspaces/{workspace}/relations/{id}'
+      })
       .input(
         relationParams.extend({
           data: dataSchema.optional(),
@@ -165,7 +176,10 @@ export const relationsContract = {
       .output(relationSchema),
     delete: oc
       .meta(access({ capability: 'data.edit' }))
-      .route({ method: 'DELETE', path: '/workspaces/{workspace}/relations/{id}' })
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/relations/{id}'
+      })
       .input(relationParams)
       .output(ok)
   }

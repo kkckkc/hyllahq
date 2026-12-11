@@ -79,9 +79,13 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
       toasts.add({
         title: result.sequence === null ? 'Already as it was' : 'Version restored'
       });
-      await queryClient.invalidateQueries({ queryKey: ['history', workspace, entityId] });
+      await queryClient.invalidateQueries({
+        queryKey: ['history', workspace, entityId]
+      });
       await queryClient.invalidateQueries({ queryKey: ['entities'] });
-      await queryClient.invalidateQueries({ queryKey: ['values', workspace, entityId] });
+      await queryClient.invalidateQueries({
+        queryKey: ['values', workspace, entityId]
+      });
     }
   });
 

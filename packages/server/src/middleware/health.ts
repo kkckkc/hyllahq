@@ -10,7 +10,10 @@ export type ReadinessState = { shuttingDown: boolean };
 const json = (body: unknown, status: number) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store'
+    }
   });
 
 const withTimeout = async (promise: Promise<unknown>, ms: number) => {

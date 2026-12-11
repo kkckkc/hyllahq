@@ -40,7 +40,10 @@ export const PasswordDialog = ({
   const save = useMutation({
     mutationFn: async () => {
       if (own) {
-        await api.session.changePassword({ current_password: current, new_password: password });
+        await api.session.changePassword({
+          current_password: current,
+          new_password: password
+        });
       } else {
         await api.users.setPassword({ id: userId, password });
       }

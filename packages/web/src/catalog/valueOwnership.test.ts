@@ -22,7 +22,9 @@ const resolved = (
 
 describe('ownershipLock', () => {
   it('locks an attribute another source owns', () => {
-    expect(ownershipLock(attribute(['import:erp', 'ui']))).toMatchObject({ label: 'import:erp' });
+    expect(ownershipLock(attribute(['import:erp', 'ui']))).toMatchObject({
+      label: 'import:erp'
+    });
   });
 
   it('leaves an attribute the UI owns editable', () => {
@@ -62,7 +64,12 @@ describe('sourceNotes', () => {
   it('shows a hand edit that lost to the owner as a conflict', () => {
     const notes = sourceNotes(
       resolved('import:erp', [
-        { source: 'ui', value: 'by hand', provenance: provenance('ui'), conflict_id: null }
+        {
+          source: 'ui',
+          value: 'by hand',
+          provenance: provenance('ui'),
+          conflict_id: null
+        }
       ])
     );
     expect(notes).toMatchObject({ from: 'import:erp', conflict: 'conflict' });
@@ -133,8 +140,19 @@ describe('precedenceNotes', () => {
     expect(notes.origin).toBe('Inherited from the group logistics');
     expect(notes.policy).toEqual(['import:*', 'Hand edit']);
     expect(notes.rows).toMatchObject([
-      { source: 'supplier', where: 'sv-SE', rank: null, outcome: 'Not allowed to write it' },
-      { source: 'import:erp', value: 'E-1', where: 'on a parent', rank: 1, won: true },
+      {
+        source: 'supplier',
+        where: 'sv-SE',
+        rank: null,
+        outcome: 'Not allowed to write it'
+      },
+      {
+        source: 'import:erp',
+        value: 'E-1',
+        where: 'on a parent',
+        rank: 1,
+        won: true
+      },
       { source: 'Hand edit', rank: 2, outcome: 'Lower precedence', won: false }
     ]);
   });

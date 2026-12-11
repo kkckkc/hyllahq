@@ -132,7 +132,9 @@ const toGroup = ({
  */
 const requireScope = async (db: DatabaseAdapter, workspace: string, scope: Scope) => {
   if (scope.kind === 'plugin') {
-    throw new ORPCError('BAD_REQUEST', { message: 'Plugin scope is set by the plugin' });
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'Plugin scope is set by the plugin'
+    });
   }
   if (scope.kind === 'entity_type' && !(await db.entities.getEntityType(workspace, scope.id))) {
     throw new ORPCError('BAD_REQUEST', { message: 'Entity type not found' });
@@ -156,7 +158,9 @@ const matchesQuery = (q: string | undefined, ...texts: string[]) => {
 const requireGroups = async (db: DatabaseAdapter, workspace: string, ids: string[]) => {
   const known = new Set((await db.attributes.listGroups(workspace)).map(group => group.id));
   if (ids.some(id => !known.has(id))) {
-    throw new ORPCError('BAD_REQUEST', { message: 'Attribute group not found' });
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'Attribute group not found'
+    });
   }
 };
 
@@ -202,7 +206,9 @@ const checkConfigChange = (current: AttributeDb, next: Record<string, unknown>) 
     }
   }
   if (current.type === 'measurement' && next['family'] !== current.config['family']) {
-    throw new ORPCError('BAD_REQUEST', { message: 'The unit family cannot be changed' });
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'The unit family cannot be changed'
+    });
   }
   if (current.type === 'table') {
     const kept = new Map(columnsOf(next).map(column => [column.code, column.kind]));
@@ -236,7 +242,9 @@ const requireEntityTypes = async (
   if (type !== 'entity_reference') return;
   for (const code of config['entity_types'] as string[]) {
     if (!(await db.entities.getEntityTypeByCode(workspace, code))) {
-      throw new ORPCError('BAD_REQUEST', { message: `Entity type '${code}' not found` });
+      throw new ORPCError('BAD_REQUEST', {
+        message: `Entity type '${code}' not found`
+      });
     }
   }
 };
@@ -371,7 +379,9 @@ const router = base.router({
               targetId: created.id,
               label: created.code,
               action: 'create',
-              new: snapshot(created, { group_ids: [...new Set(input.group_ids)] })
+              new: snapshot(created, {
+                group_ids: [...new Set(input.group_ids)]
+              })
             }
           ]);
           return created;
@@ -729,4 +739,7 @@ const router = base.router({
 });
 
 export const createAttributesHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

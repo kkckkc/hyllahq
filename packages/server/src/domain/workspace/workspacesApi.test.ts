@@ -56,12 +56,18 @@ const createEditor = async () => {
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -71,7 +77,10 @@ afterEach(() => db.core.close());
 
 describe('creating workspaces', () => {
   it('lets an administrator create a workspace they manage', async () => {
-    const response = await call('POST', '/workspaces', { id: 'hemma', name: ' Hemma ' });
+    const response = await call('POST', '/workspaces', {
+      id: 'hemma',
+      name: ' Hemma '
+    });
 
     expect(response.status).toBe(201);
     expect(await response.json()).toMatchObject({
@@ -79,7 +88,9 @@ describe('creating workspaces', () => {
       name: 'Hemma',
       roles: ['workspace_admin']
     });
-    const listed = (await (await call('GET', '/workspaces')).json()) as { id: string }[];
+    const listed = (await (await call('GET', '/workspaces')).json()) as {
+      id: string;
+    }[];
     expect(listed.map(workspace => workspace.id)).toEqual(['default', 'hemma']);
     expect((await call('GET', '/workspaces/hemma/locales')).status).toBe(200);
 

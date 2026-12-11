@@ -497,7 +497,7 @@ master taxonomy always belongs to the workspace.
 - **Classification** links an entity to nodes in several trees. Retailer taxonomies (Google, GS1
   GPC, Amazon) are further trees with mapping tables, which are not built yet.
 - **Assets** are files in a workspace library (#170) that records link to in a role (#163, see
-  [Assets](#assets-170-163)). Alt text per locale and renditions per channel are not built yet.
+  [Assets](#assets-170-163)). Alt text per locale, captions and language versions are in (#164); renditions per channel are not built yet.
 - Channel specific content is a scope on a value, never a new attribute. A `title_amazon` means the
   model has leaked.
 
@@ -693,7 +693,7 @@ direction. Reference entity links (#8) and associations (#7) both use this.
   `/entities/{id}/relations` lists both directions with the entity at the other end. Anyone signed in
   can read; changes require an administrator.
 
-## Assets (#170, #163)
+## Assets (#170, #163, #164)
 
 The library is the `asset` table (the file in `FileStorage`, its metadata and tags). A record gets
 assets by linking them, in a role, at the level of its variant tree where they belong:
@@ -702,6 +702,8 @@ assets by linking them, in a role, at the level of its variant tree where they b
 asset_role         workspace_id, code, label, kinds, single, demote_to, sort_order
 asset_link         workspace_id, id, entity_id, asset_id, role_code, sort_order
 asset_link_hidden  workspace_id, entity_id, link_id
+asset_link_alt     workspace_id, link_id, locale, text, updated_by, updated_at
+asset_locale_file  workspace_id, id, asset_id, purpose, locale, file_key, content_type, size, sha256
 ```
 
 - **Roles** are configured per workspace (`/asset-roles`) and seeded with main image, gallery,
@@ -726,9 +728,21 @@ asset_link_hidden  workspace_id, entity_id, link_id
   the asset is linked on, and hiding and showing are `asset_hidden` changes on the record that hides
   it; both carry the asset's name at the time. They are part of the versions of a record, can be
   restored, and reach the change feed as `record.updated` events.
+- **Localised metadata (#164).** Alt text belongs to the link (`asset_link_alt`, one row per link
+  and locale), so one image can describe itself differently on two records, and it goes with the
+  link. A locale without alt text reads along its fallback chain, but only alt text in the exact
+  locale counts towards completeness. A caption (WebVTT, for a video) or language version (PDF, for
+  a document) belongs to the asset (`asset_locale_file`, unique per asset, purpose and locale; the
+  bytes are in the `asset-locale-files` scope of `FileStorage`). Setting or clearing alt text is an
+  `asset_alt` change on the record, with the target `link|locale`, so it is versioned and restored
+  with the record; unlinking records the removal of each alt text. A role with `alt_required`
+  makes every effective image of a record in it a required cell for each enabled locale of each
+  channel, listed in `missing` as `asset_alt:<link id>`; rescoring follows alt, link, hide and role
+  changes, for the record and the records below it.
 - **API.** `/entities/{id}/assets` lists a record's links with whether each is inherited, hidden
   and effective, and links, moves and unlinks; `/entities/{id}/asset-order` orders a role;
-  `…/assets/{link}/hidden` hides and shows; `/assets/{id}/usage` lists where an asset is used.
+  `…/assets/{link}/hidden` hides and shows; `…/assets/{link}/alt/{locale}` sets alt text;
+  `/assets/{id}/locale-files/{purpose}/{locale}` sets, downloads and deletes captions and versions; `/assets/{id}/usage` lists where an asset is used.
 
 ## Decide now, build later
 

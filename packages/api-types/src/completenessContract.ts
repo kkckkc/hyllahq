@@ -8,7 +8,12 @@ const cellSchema = z.object({
   required: z.number().int(),
   filled: z.number().int(),
   score: z.number().int().describe('Whole percentage, 100 when nothing is required'),
-  missing: z.array(z.string()).describe('Ids of the required attributes without a value')
+  missing: z
+    .array(z.string())
+    .describe(
+      'Ids of the required attributes without a value, and `asset_alt:` followed by the id of an ' +
+        'image link that lacks alt text in the locale'
+    )
 });
 
 const overviewCellSchema = z.object({
@@ -57,11 +62,19 @@ export const completenessContract = {
         description:
           'Completeness by family, channel and locale, optionally for one entity type. Families without scored records are left out'
       })
-      .input(z.object({ workspace: z.string(), entity_type_id: z.string().optional() }))
+      .input(
+        z.object({
+          workspace: z.string(),
+          entity_type_id: z.string().optional()
+        })
+      )
       .output(
         z.object({
           cells: z.array(
-            overviewCellSchema.extend({ entity_type_id: z.string(), family_id: z.string() })
+            overviewCellSchema.extend({
+              entity_type_id: z.string(),
+              family_id: z.string()
+            })
           )
         })
       )
