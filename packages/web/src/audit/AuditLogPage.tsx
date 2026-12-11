@@ -27,7 +27,12 @@ const KINDS: { value: AuditEntry['target_kind']; label: string; noun: string }[]
   { value: 'value', label: 'Values', noun: 'value' },
   { value: 'member', label: 'Members', noun: 'member' },
   { value: 'role', label: 'Roles', noun: 'role' },
-  { value: 'import_source', label: 'Import sources', noun: 'import source' }
+  { value: 'import_source', label: 'Import sources', noun: 'import source' },
+  { value: 'channel', label: 'Channels', noun: 'channel' },
+  { value: 'locale', label: 'Locales', noun: 'locale' },
+  { value: 'catalog', label: 'Catalogs', noun: 'catalog' },
+  { value: 'category_tree', label: 'Category trees', noun: 'category tree' },
+  { value: 'category', label: 'Categories', noun: 'category' }
 ];
 
 const ACTIONS: { value: AuditEntry['action']; label: string }[] = [

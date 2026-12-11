@@ -83,6 +83,15 @@ const jobServerEnvSchema = z
     message: 'JOB_SERVER_LEASE_DURATION_MS must be greater than JOB_SERVER_HEARTBEAT_INTERVAL_MS'
   });
 
+const webhookEnvSchema = z.object({
+  NODE_ENV: z.string().default('development'),
+  WEBHOOK_ALLOW_PRIVATE_NETWORKS: z.enum(['true', 'false']).optional(),
+  WEBHOOK_TIMEOUT_MS: positiveInt(10_000),
+  WEBHOOK_POLL_INTERVAL_MS: positiveInt(2_000),
+  WEBHOOK_DISABLE_AFTER_HOURS: positiveInt(72),
+  WEBHOOK_DELIVERY_RETENTION_DAYS: positiveInt(30)
+});
+
 type Env = Record<string, string | undefined>;
 
 // Relative SQLite paths start here, so that every process opens the same file
@@ -106,6 +115,35 @@ export type ServerConfig = {
   jwt: { secret: string; accessExpirySeconds: number; refreshExpirySeconds: number };
   /** Imports and exports: the largest file that can be uploaded to import. */
   transfers: { maxFileBytes: number };
+  webhooks: WebhookConfig;
+};
+
+/** How webhooks are delivered; read by the API server (tests, checks) and the job server. */
+export type WebhookConfig = {
+  /** Whether URLs may point at loopback, private and link-local addresses. */
+  allowPrivateNetworks: boolean;
+  /** Whether URLs must use https: in production. */
+  requireHttps: boolean;
+  timeoutMs: number;
+  pollIntervalMs: number;
+  /** How long a webhook may keep failing before delivery stops until it is resumed. */
+  disableAfterMs: number;
+  deliveryRetentionDays: number;
+};
+
+export const loadWebhookConfig = (env: Env): WebhookConfig => {
+  const values = parse(webhookEnvSchema, withoutEmpty(env));
+  const isProduction = values.NODE_ENV === 'production';
+  return {
+    allowPrivateNetworks: values.WEBHOOK_ALLOW_PRIVATE_NETWORKS
+      ? values.WEBHOOK_ALLOW_PRIVATE_NETWORKS === 'true'
+      : !isProduction,
+    requireHttps: isProduction,
+    timeoutMs: values.WEBHOOK_TIMEOUT_MS,
+    pollIntervalMs: values.WEBHOOK_POLL_INTERVAL_MS,
+    disableAfterMs: values.WEBHOOK_DISABLE_AFTER_HOURS * 3_600_000,
+    deliveryRetentionDays: values.WEBHOOK_DELIVERY_RETENTION_DAYS
+  };
 };
 
 // Empty values, as in a freshly copied .env.example, count as unset
@@ -168,7 +206,8 @@ export const loadServerConfig = (env: Env): ServerConfig => {
       accessExpirySeconds: values.JWT_ACCESS_TOKEN_EXPIRY,
       refreshExpirySeconds: values.JWT_REFRESH_TOKEN_EXPIRY
     },
-    transfers: { maxFileBytes: values.IMPORT_MAX_FILE_BYTES }
+    transfers: { maxFileBytes: values.IMPORT_MAX_FILE_BYTES },
+    webhooks: loadWebhookConfig(env)
   };
 };
 
@@ -187,6 +226,7 @@ export const loadJobServerConfig = (env: Env) => {
     jobTimeoutMs: values.JOB_SERVER_JOB_TIMEOUT_MS,
     shutdownTimeoutMs: values.JOB_SERVER_SHUTDOWN_TIMEOUT_MS,
     securityEventRetentionDays: values.SECURITY_EVENT_RETENTION_DAYS,
-    jobRunRetentionDays: values.JOB_RUN_RETENTION_DAYS
+    jobRunRetentionDays: values.JOB_RUN_RETENTION_DAYS,
+    webhooks: loadWebhookConfig(env)
   };
 };

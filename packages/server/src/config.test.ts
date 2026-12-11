@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolve } from 'node:path';
-import { loadDbConfig, loadJobServerConfig, loadServerConfig } from './config';
+import { loadDbConfig, loadJobServerConfig, loadServerConfig, loadWebhookConfig } from './config';
 
 const secret = 'x'.repeat(32);
 
@@ -87,5 +87,39 @@ describe('loadJobServerConfig', () => {
     [{ JOB_SERVER_LEASE_DURATION_MS: '1000' }, 'must be greater than']
   ])('rejects %o', (env, message) => {
     expect(() => loadJobServerConfig(env)).toThrow(message);
+  });
+});
+
+describe('loadWebhookConfig', () => {
+  it('allows private networks and plain http outside production only', () => {
+    expect(loadWebhookConfig({})).toEqual({
+      allowPrivateNetworks: true,
+      requireHttps: false,
+      timeoutMs: 10_000,
+      pollIntervalMs: 2_000,
+      disableAfterMs: 72 * 3_600_000,
+      deliveryRetentionDays: 30
+    });
+    expect(loadWebhookConfig({ NODE_ENV: 'production' })).toMatchObject({
+      allowPrivateNetworks: false,
+      requireHttps: true
+    });
+    expect(
+      loadWebhookConfig({ NODE_ENV: 'production', WEBHOOK_ALLOW_PRIVATE_NETWORKS: 'true' })
+        .allowPrivateNetworks
+    ).toBe(true);
+  });
+
+  it('is part of the server and job server configuration', () => {
+    const env = { JWT_SECRET: secret, WEBHOOK_TIMEOUT_MS: '5000' };
+    expect(loadServerConfig(env).webhooks.timeoutMs).toBe(5000);
+    expect(loadJobServerConfig(env).webhooks.timeoutMs).toBe(5000);
+  });
+
+  it.each([
+    [{ WEBHOOK_TIMEOUT_MS: '0' }, 'WEBHOOK_TIMEOUT_MS'],
+    [{ WEBHOOK_ALLOW_PRIVATE_NETWORKS: 'yes' }, 'WEBHOOK_ALLOW_PRIVATE_NETWORKS']
+  ])('rejects %o', (env, message) => {
+    expect(() => loadWebhookConfig(env)).toThrow(message);
   });
 });

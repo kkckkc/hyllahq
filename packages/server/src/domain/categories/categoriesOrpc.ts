@@ -1,10 +1,11 @@
+import { recordAudit, snapshot } from '../audit/auditService';
 import { recordChanges, type HistoryInput } from '../history/historyService';
 import { randomUUID } from 'node:crypto';
 import { categoriesContract } from '@hyllahq/api-types/categoriesContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
-import type { AuthenticatedEvent } from '../../middleware/auth';
+import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { visibleTo } from '../workspace/recordAccess';
 import { createOrpcHandler } from '../../utils/orpcHandler';
@@ -15,10 +16,54 @@ import type { CategoryDb, CategoryTreeDb } from './db/categoriesDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
-const historyContext = (context: Context, workspaceId: string) => ({
-  workspaceId,
-  actor: context.event.context.user.id
-});
+const historyContext = (context: Context, workspaceId: string) =>
+  auditContextOf(context.event, workspaceId);
+
+type AuditAction = 'create' | 'update' | 'delete' | 'move';
+
+/** Logs a change to a category tree in the transaction that makes it. */
+const auditTree = (
+  tx: DatabaseAdapter,
+  context: Context,
+  workspace: string,
+  action: AuditAction,
+  before: CategoryTreeDb | undefined,
+  after: CategoryTreeDb | undefined
+) => {
+  const tree = (after ?? before)!;
+  return recordAudit(tx, historyContext(context, workspace), [
+    {
+      kind: 'category_tree',
+      targetId: tree.code,
+      label: tree.label,
+      action,
+      old: before && snapshot(before),
+      new: after && snapshot(after)
+    }
+  ]);
+};
+
+/** Logs a change to a category in the transaction that makes it. */
+const auditCategory = (
+  tx: DatabaseAdapter,
+  context: Context,
+  workspace: string,
+  action: AuditAction,
+  before: CategoryDb | undefined,
+  after: CategoryDb | undefined
+) => {
+  const category = (after ?? before)!;
+  return recordAudit(tx, historyContext(context, workspace), [
+    {
+      kind: 'category',
+      targetId: category.id,
+      label: category.label,
+      action,
+      old: before && snapshot(before),
+      new: after && snapshot(after)
+    }
+  ]);
+};
 
 /** A placement in a category as a version holds it: by category id, naming the category. */
 const categoryChange = (entityId: string, category: CategoryDb, removed: boolean): HistoryInput => {
@@ -105,7 +150,13 @@ const router = base.router({
         catalog_code: input.catalog_code,
         created_at: new Date()
       };
-      await orConflict(context.db.categories.createTree(tree), 'Category tree (or master tree)');
+      await orConflict(
+        context.db.core.transaction(async tx => {
+          await tx.categories.createTree(tree);
+          await auditTree(tx, context, input.workspace, 'create', undefined, tree);
+        }),
+        'Category tree (or master tree)'
+      );
       return toTree(tree);
     }),
 
@@ -131,7 +182,10 @@ const router = base.router({
         label: input.label ?? existing.label,
         catalog_code: catalogCode
       };
-      await context.db.categories.updateTree(updated);
+      await context.db.core.transaction(async tx => {
+        await tx.categories.updateTree(updated);
+        await auditTree(tx, context, input.workspace, 'update', existing, updated);
+      });
       return toTree(updated);
     }),
 
@@ -144,7 +198,10 @@ const router = base.router({
         throw new ORPCError('CONFLICT', { message: 'A channel still uses the tree' });
       }
       await orForeign(
-        context.db.categories.deleteTree(input.workspace, input.tree),
+        context.db.core.transaction(async tx => {
+          await tx.categories.deleteTree(input.workspace, input.tree);
+          await auditTree(tx, context, input.workspace, 'delete', tree, undefined);
+        }),
         new ORPCError('CONFLICT', { message: 'The tree still has categories' })
       );
       return { ok: true };
@@ -180,7 +237,13 @@ const router = base.router({
         sort_order: input.sort_order,
         created_at: new Date()
       };
-      await orConflict(context.db.categories.createCategory(category), 'Category');
+      await orConflict(
+        context.db.core.transaction(async tx => {
+          await tx.categories.createCategory(category);
+          await auditCategory(tx, context, input.workspace, 'create', undefined, category);
+        }),
+        'Category'
+      );
       return toCategory(category);
     }),
 
@@ -191,7 +254,10 @@ const router = base.router({
         label: input.label ?? existing.label,
         sort_order: input.sort_order ?? existing.sort_order
       };
-      await context.db.categories.updateCategory(updated);
+      await context.db.core.transaction(async tx => {
+        await tx.categories.updateCategory(updated);
+        await auditCategory(tx, context, input.workspace, 'update', existing, updated);
+      });
       return toCategory(updated);
     }),
 
@@ -211,14 +277,19 @@ const router = base.router({
           });
         }
         await db.categories.moveCategory(input.workspace, input.id, input.parent_id);
-        return toCategory({ ...existing, parent_id: input.parent_id });
+        const moved = { ...existing, parent_id: input.parent_id };
+        await auditCategory(db, context, input.workspace, 'move', existing, moved);
+        return toCategory(moved);
       });
     }),
 
     delete: base.categories.delete.handler(async ({ input, context }) => {
-      await requireCategory(context.db, input.workspace, input.id);
+      const existing = await requireCategory(context.db, input.workspace, input.id);
       await orForeign(
-        context.db.categories.deleteCategory(input.workspace, input.id),
+        context.db.core.transaction(async tx => {
+          await tx.categories.deleteCategory(input.workspace, input.id);
+          await auditCategory(tx, context, input.workspace, 'delete', existing, undefined);
+        }),
         new ORPCError('CONFLICT', {
           message: 'The category still has children or placed entities'
         })

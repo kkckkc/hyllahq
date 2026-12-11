@@ -3,10 +3,11 @@ import { type Locale, localesContract } from '@hyllahq/api-types/localesContract
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
-import type { AuthenticatedEvent } from '../../middleware/auth';
+import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
+import { recordAudit, snapshot } from '../audit/auditService';
 import { rebuildAllProjections } from '../values/valueService';
 import { fallbackChain, type LocaleDb } from './db/localesDatabase';
 
@@ -19,6 +20,28 @@ const toLocale = ({ workspace_id, created_at, ...locale }: LocaleDb): Locale => 
   workspace: workspace_id,
   created_at: created_at.toISOString()
 });
+
+/** Logs a change to a locale in the transaction that makes it. */
+const auditLocale = (
+  tx: DatabaseAdapter,
+  context: Context,
+  workspace: string,
+  action: 'create' | 'update' | 'delete',
+  before: LocaleDb | undefined,
+  after: LocaleDb | undefined
+) => {
+  const locale = (after ?? before)!;
+  return recordAudit(tx, auditContextOf(context.event, workspace), [
+    {
+      kind: 'locale',
+      targetId: locale.code,
+      label: locale.label,
+      action,
+      old: before && snapshot(before),
+      new: after && snapshot(after)
+    }
+  ]);
+};
 
 const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
 
@@ -67,7 +90,13 @@ const router = base.router({
         enabled: true,
         created_at: new Date()
       };
-      await orConflict(context.db.locales.createLocale(locale), 'Locale');
+      await orConflict(
+        context.db.core.transaction(async tx => {
+          await tx.locales.createLocale(locale);
+          await auditLocale(tx, context, input.workspace, 'create', undefined, locale);
+        }),
+        'Locale'
+      );
       return toLocale(locale);
     }),
 
@@ -82,7 +111,10 @@ const router = base.router({
         fallback_code: fallback,
         enabled: input.enabled ?? existing.enabled
       };
-      await context.db.locales.updateLocale(input.workspace, existing.code, updated);
+      await context.db.core.transaction(async tx => {
+        await tx.locales.updateLocale(input.workspace, existing.code, updated);
+        await auditLocale(tx, context, input.workspace, 'update', existing, updated);
+      });
       // The stored projection bakes in fallbacks, so a changed chain makes it stale
       if (fallback !== existing.fallback_code) {
         await rebuildAllProjections(context.db, input.workspace);
@@ -93,10 +125,13 @@ const router = base.router({
     }),
 
     delete: base.locales.delete.handler(async ({ input, context }) => {
-      await requireLocale(context.db, input.workspace, input.locale);
+      const existing = await requireLocale(context.db, input.workspace, input.locale);
       if (await context.db.locales.isLocaleInUse(input.workspace, input.locale)) throw inUse();
       try {
-        await context.db.locales.deleteLocale(input.workspace, input.locale);
+        await context.db.core.transaction(async tx => {
+          await tx.locales.deleteLocale(input.workspace, input.locale);
+          await auditLocale(tx, context, input.workspace, 'delete', existing, undefined);
+        });
       } catch (error) {
         if (error instanceof DatabaseError && error.code === 'foreign') throw inUse();
         throw error;

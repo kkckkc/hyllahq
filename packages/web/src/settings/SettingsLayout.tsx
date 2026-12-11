@@ -27,6 +27,9 @@ export const SettingsLayout = () => {
       <Link to="/settings/api-tokens" className={secondaryLinkClass}>
         API tokens
       </Link>
+      <Link to="/settings/webhooks" className={secondaryLinkClass}>
+        Webhooks
+      </Link>
       {canViewAudit && (
         <Link to="/settings/audit-log" className={secondaryLinkClass}>
           Audit log

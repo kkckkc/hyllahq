@@ -17,6 +17,8 @@ import type { ImportSourcesDatabase } from '../domain/importSources/db/importSou
 import type { ConflictsDatabase } from '../domain/conflicts/db/conflictsDatabase';
 import type { VariantsDatabase } from '../domain/variants/db/variantsDatabase';
 import type { ValuesDatabase } from '../domain/values/db/valuesDatabase';
+import type { EventsDatabase } from '../domain/events/db/eventsDatabase';
+import type { WebhooksDatabase } from '../domain/webhooks/db/webhooksDatabase';
 import type { WorkspaceDatabase } from '../domain/workspace/db/workspaceDatabase';
 
 export type CoreDatabase = {
@@ -52,4 +54,6 @@ export type DatabaseAdapter = {
   completeness: CompletenessDatabase;
   audit: AuditDatabase;
   history: HistoryDatabase;
+  events: EventsDatabase;
+  webhooks: WebhooksDatabase;
 };

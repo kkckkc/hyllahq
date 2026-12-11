@@ -157,6 +157,61 @@ describe('audit log API', () => {
     expect(deleted.old_value).toMatchObject({ code: 'shoes' });
   });
 
+  it('records locales, catalogs, channels, category trees and categories', async () => {
+    const send = async (method: string, path: string, body?: unknown) =>
+      expect((await call(method, `${base}${path}`, body)).status).toBeLessThan(300);
+    await send('POST', '/locales', { code: 'fi-FI', label: 'Finnish', fallback_code: null });
+    await send('PATCH', '/locales/fi-FI', { label: 'Suomi' });
+    await send('POST', '/catalogs', { code: 'nordic', label: 'Nordic' });
+    await send('POST', '/category-trees', {
+      code: 'web',
+      label: 'Web',
+      kind: 'channel',
+      catalog_code: 'nordic'
+    });
+    const category = await post('/category-trees/web/categories', {
+      code: 'shoes',
+      label: 'Shoes'
+    });
+    const boots = await post('/category-trees/web/categories', { code: 'boots', label: 'Boots' });
+    await send('POST', `/categories/${boots.id}/move`, { parent_id: category.id });
+    await send('POST', '/channels', {
+      code: 'shop',
+      label: 'Shop',
+      catalog_code: 'nordic',
+      locale_codes: ['fi-FI']
+    });
+    await send('DELETE', '/channels/shop');
+    await send('DELETE', `/categories/${boots.id}`);
+
+    const kinds = (await list('?limit=100')).items.map(
+      item => `${item.target_kind}:${item.action}`
+    );
+    expect(kinds).toEqual(
+      expect.arrayContaining([
+        'locale:create',
+        'locale:update',
+        'catalog:create',
+        'category_tree:create',
+        'category:create',
+        'category:move',
+        'category:delete',
+        'channel:create',
+        'channel:delete'
+      ])
+    );
+
+    const [renamed] = (await list('?kind=locale&action=update')).items;
+    expect(renamed).toMatchObject({
+      target_id: 'fi-FI',
+      schema_version: 2,
+      old_value: { label: 'Finnish' },
+      new_value: { label: 'Suomi' }
+    });
+    const [deleted] = (await list('?kind=channel&action=delete')).items;
+    expect(deleted?.old_value).toMatchObject({ code: 'shop', locale_codes: ['fi-FI'] });
+  });
+
   it('records the lifecycle and values of a record', async () => {
     const group = await post('/attribute-groups', { code: 'general', label: 'General' });
     const attribute = await post('/attributes', {
