@@ -42,6 +42,34 @@ const list = (cell: string) =>
     .map(item => item.trim())
     .filter(item => item !== '');
 
+/** The option codes of upstream codes, through a value map. */
+const translateCodes = (map: Record<string, string>, codes: readonly string[]) =>
+  codes.map(code => {
+    const mapped = map[code];
+    if (mapped === undefined) {
+      throw new MappingError('unmapped_value', `'${code}' has no option in the value map`);
+    }
+    return mapped;
+  });
+
+/** The ids of the records upstream identifiers in a system name. */
+const lookupReferences = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  system: string,
+  keys: readonly string[]
+) => {
+  const ids: string[] = [];
+  for (const key of keys) {
+    const id = await db.externalIdentifiers.findEntityId(workspaceId, system, key);
+    if (id === null) {
+      throw new MappingError('unknown_reference', `No record has ${system} identifier '${key}'`);
+    }
+    ids.push(id);
+  }
+  return ids;
+};
+
 /**
  * The value a cell gives an attribute through the mapping of its column: upstream codes are
  * translated to option codes, and references named by an external identifier are looked up.
@@ -55,32 +83,60 @@ export const mapCell = async (
   raw: string
 ): Promise<unknown> => {
   if (column.value_map !== undefined) {
-    const map = column.value_map;
-    const translate = (code: string) => {
-      const mapped = map[code];
-      if (mapped === undefined) {
-        throw new MappingError('unmapped_value', `'${code}' has no option in the value map`);
-      }
-      return mapped;
-    };
     const cell = unprotectField(raw);
-    return attribute.type === 'multi_select' ? list(cell).map(translate) : translate(cell.trim());
+    return attribute.type === 'multi_select'
+      ? translateCodes(column.value_map, list(cell))
+      : translateCodes(column.value_map, [cell.trim()])[0];
   }
   if (column.reference_system !== undefined) {
-    const system = column.reference_system;
     const cell = unprotectField(raw);
-    const ids: string[] = [];
-    for (const key of isMultiple(attribute) ? list(cell) : [cell.trim()]) {
-      const id = await db.externalIdentifiers.findEntityId(workspaceId, system, key);
-      if (id === null) {
-        throw new MappingError('unknown_reference', `No record has ${system} identifier '${key}'`);
-      }
-      ids.push(id);
-    }
-    return isMultiple(attribute) ? ids : ids[0];
+    const multiple = isMultiple(attribute);
+    const ids = await lookupReferences(
+      db,
+      workspaceId,
+      column.reference_system,
+      multiple ? list(cell) : [cell.trim()]
+    );
+    return multiple ? ids : ids[0];
   }
   return cellToValue(attribute, raw);
 };
+
+const isStringList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every(item => typeof item === 'string');
+
+/**
+ * The value a property of a pushed JSON record gives an attribute. A string is read as a CSV cell
+ * would be; a list of strings is translated or looked up item by item where the column maps codes
+ * or references; any other value is taken as the value API takes it. Call only for a non-empty
+ * value.
+ */
+export const mapJsonValue = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  attribute: AttributeShape,
+  column: MappedColumn,
+  value: unknown
+): Promise<unknown> => {
+  if (typeof value === 'string') return mapCell(db, workspaceId, attribute, column, value);
+  if (column.value_map === undefined && column.reference_system === undefined) return value;
+  if (!isStringList(value)) {
+    throw new MappingError(
+      column.value_map === undefined ? 'unknown_reference' : 'unmapped_value',
+      'Expected a code or a list of codes'
+    );
+  }
+  const codes = value.map(item => item.trim());
+  return column.value_map !== undefined
+    ? translateCodes(column.value_map, codes)
+    : lookupReferences(db, workspaceId, column.reference_system as string, codes);
+};
+
+/** Whether a pushed value is empty, so it removes the source's own value. */
+export const isEmptyJsonValue = (value: unknown) =>
+  value === null ||
+  (typeof value === 'string' && value.trim() === '') ||
+  (Array.isArray(value) && value.length === 0);
 
 type Mapping = {
   match: { column: string; system: string };
@@ -178,6 +234,6 @@ export const mappingHash = (mapping: Mapping) =>
     })
   );
 
-/** Identifies what a row asks of its record under a mapping: its key and its mapped cells. */
-export const rowHash = (mapping: string, key: string, cells: readonly string[]) =>
+/** Identifies what a record asks under a mapping: its key and the fingerprints of its cells. */
+export const rowHash = (mapping: string, key: string, cells: readonly unknown[]) =>
   sha256(JSON.stringify([mapping, key, cells]));

@@ -23,6 +23,7 @@ import { formatCsvRecord, isBlankRecord, parseCsv, UTF8_BOM } from './csv';
 import { createExportJob } from './exportJob';
 import { createImportJob } from './importJob';
 import { checkMapping, MappingProblem, mappingHash } from './importMapping';
+import { toJsonLines } from './importRecords';
 import { createProblem, readFileBytes, storeFile } from './transferSupport';
 
 type ImportSpecInput = z.infer<typeof importSpecSchema>;
@@ -137,7 +138,7 @@ const tokenGrant = (context: Context) => {
 const resolveMapping = async (
   context: Context,
   workspace: string,
-  spec: ImportSpecInput
+  spec: Omit<ImportSpecInput, 'file_id' | 'reapply'>
 ): Promise<
   Pick<ImportPayload, 'source_id' | 'match' | 'columns' | 'create' | 'source' | 'clear_empty'>
 > => {
@@ -168,6 +169,22 @@ const resolveMapping = async (
     source: importSourceValueSource(source.code),
     clear_empty: spec.clear_empty ?? true
   };
+};
+
+type ResolvedMapping = Awaited<ReturnType<typeof resolveMapping>>;
+
+/** Refuses a mapping the schema does not allow, or records the caller may not create. */
+const checkImport = async (context: Context, workspace: string, mapping: ResolvedMapping) => {
+  try {
+    await checkMapping(context.db, workspace, mapping);
+  } catch (error) {
+    if (error instanceof MappingProblem) throw badRequest(error.message);
+    throw error;
+  }
+  if (mapping.create !== null) {
+    const problem = createProblem(context.event.context.access!, mapping.create.catalog_codes);
+    if (problem !== null) throw new ORPCError('FORBIDDEN', { message: problem });
+  }
 };
 
 export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number) => {
@@ -241,22 +258,11 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
           for (const column of [mapping.match.column, ...mapping.columns.map(c => c.column)]) {
             if (!columns.includes(column.trim())) throw badRequest(`No column '${column}'`);
           }
-          try {
-            await checkMapping(context.db, workspace, mapping);
-          } catch (error) {
-            if (error instanceof MappingProblem) throw badRequest(error.message);
-            throw error;
-          }
-          if (mapping.create !== null) {
-            const problem = createProblem(
-              context.event.context.access!,
-              mapping.create.catalog_codes
-            );
-            if (problem !== null) throw new ORPCError('FORBIDDEN', { message: problem });
-          }
+          await checkImport(context, workspace, mapping);
           const payload: ImportPayload = {
             ...mapping,
             file_id: file.id,
+            format: 'csv',
             reapply: spec.reapply ?? false,
             mapping_hash: mappingHash(mapping),
             token_grant: tokenGrant(context),
@@ -271,6 +277,53 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
             if (!(await tx.jobFiles.attachToRun(file.id, queued.id))) {
               throw badRequest('The file has already been imported');
             }
+            return queued;
+          });
+          return describe(context, run);
+        }),
+
+        push: transfers.imports.push.handler(async ({ input, context }) => {
+          const { workspace, id, records, reapply } = input;
+          await requireWorkspace(context.db, workspace);
+          const mapping = await resolveMapping(context, workspace, { source_id: id });
+          await checkImport(context, workspace, mapping);
+          const bytes = new TextEncoder().encode(toJsonLines(records));
+          if (bytes.byteLength > maxFileBytes) {
+            throw badRequest(
+              `The records are larger than ${Math.floor(maxFileBytes / 1048576)} MB; push fewer at a time`
+            );
+          }
+          const payload: Omit<ImportPayload, 'file_id'> = {
+            ...mapping,
+            format: 'json',
+            reapply,
+            mapping_hash: mappingHash(mapping),
+            token_grant: tokenGrant(context),
+            token_id: tokenIdOf(context.event)
+          };
+          const code = mapping.source.slice(mapping.source.indexOf(':') + 1);
+          const user = context.event.context.user.id;
+
+          const run = await context.db.core.transaction(async tx => {
+            const file = await storeFile(
+              tx,
+              {
+                workspaceId: workspace,
+                runId: null,
+                kind: 'import',
+                name: `${code}-${new Date().toISOString().replaceAll(':', '-')}.json`
+              },
+              'application/x-ndjson',
+              bytes,
+              user
+            );
+            const queued = await enqueueJob(
+              tx,
+              importJob,
+              { ...payload, file_id: file.id },
+              { workspaceId: workspace, createdBy: user }
+            );
+            await tx.jobFiles.attachToRun(file.id, queued.id);
             return queued;
           });
           return describe(context, run);

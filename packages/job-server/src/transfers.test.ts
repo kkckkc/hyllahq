@@ -682,6 +682,137 @@ describe('import sources', () => {
       400
     );
   });
+  describe('pushed JSON records', () => {
+    const tokenWith = async (capabilities: string[]) =>
+      (
+        await json<{ token: string }>(
+          call('POST', '/auth/tokens', { name: 'ERP', workspace: 'default', capabilities })
+        )
+      ).token;
+
+    const pushAs = (token: string, sourceId: string, body: Record<string, unknown>) =>
+      app.request(`/api${base}/import-sources/${sourceId}/records`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify(body)
+      });
+
+    /** Pushes records with a token that may edit data, then returns the finished run. */
+    const push = async (sourceId: string, records: unknown[], extra = {}) => {
+      const token = await tokenWith(['workspace.view', 'data.view', 'data.edit']);
+      const started = await pushAs(token, sourceId, { records, ...extra });
+      expect(started.status).toBe(200);
+      const run = await json<Run & { kind: string }>(started);
+      expect(run.kind).toBe('import');
+      await runJobs();
+      return json<Run>(call('GET', `${base}/transfers/runs/${run.id}`));
+    };
+
+    it('writes values as the source, with the token and record as provenance', async () => {
+      const source = await createSource();
+      const run = await push(source.id, [
+        { ERP: 'E-1', Name: 'Chair', Weight: 4.5, Colour: 'RD', Related: ['E-2'] },
+        { ERP: 'E-2', Name: 'Table', Weight: '12', Colour: 'BL' }
+      ]);
+      expect(run).toMatchObject({
+        status: 'succeeded',
+        progress: { total: 2, done: 2, changed: 2, failed: 0, unchanged: 0 }
+      });
+      expect(await value(chair, name, 'en')).toBe('Chair');
+      expect(await value(chair, weight)).toBe(4.5);
+      expect(await value(table, weight)).toBe(12);
+      expect(await value(chair, colour)).toBe('red');
+      expect(await value(chair, related)).toEqual([table]);
+      const candidates = await json<
+        { attribute_id: string; source: string; provenance: Record<string, unknown> }[]
+      >(call('GET', `${base}/entities/${chair}/value-candidates`));
+      expect(new Set(candidates.map(candidate => candidate.source))).toEqual(
+        new Set(['import:erp'])
+      );
+      expect(
+        candidates.find(candidate => candidate.attribute_id === weight)?.provenance
+      ).toMatchObject({
+        job: run.id,
+        token: { name: 'ERP' },
+        raw_ref: expect.stringMatching(/^erp-.*\.json, record 1, field 'Weight'$/)
+      });
+    });
+
+    it('skips records unchanged since the source applied them, from a file or a push', async () => {
+      const source = await createSource();
+      await importWith(source.id, `${header}E-1,Chair,4.5,RD,\n`);
+      const same = await push(source.id, [
+        { ERP: 'E-1', Name: 'Chair', Weight: '4.5', Colour: 'RD', Related: '' }
+      ]);
+      expect(same.progress).toMatchObject({ changed: 0, unchanged: 1 });
+
+      const records = [
+        { ERP: 'E-1', Name: 'Chair' },
+        { ERP: 'E-2', Name: 'Table' }
+      ];
+      await push(source.id, records);
+      const again = await push(source.id, [records[0], { ERP: 'E-2', Name: 'Desk' }]);
+      expect(again.progress).toMatchObject({ done: 2, changed: 1, unchanged: 1 });
+      expect(await value(table, name, 'en')).toBe('Desk');
+      const all = await push(source.id, records, { reapply: true });
+      expect(all.progress).toMatchObject({ unchanged: 0 });
+    });
+
+    it('keeps the value of a property left out and removes it for null', async () => {
+      const source = await createSource();
+      await push(source.id, [{ ERP: 'E-1', Name: 'Chair', Weight: 4.5 }]);
+      await push(source.id, [{ ERP: 'E-1', Name: 'Armchair' }]);
+      expect(await value(chair, weight)).toBe(4.5);
+      await push(source.id, [{ ERP: 'E-1', Weight: null }]);
+      expect(await value(chair, weight)).toBeUndefined();
+      expect(await value(chair, name, 'en')).toBe('Armchair');
+    });
+
+    it('reports the records that failed and applies the rest', async () => {
+      const source = await createSource();
+      const run = await push(source.id, [
+        { Name: 'Nameless' },
+        { ERP: 'E-1', Weight: 'heavy', Colour: 'XX' },
+        { ERP: 'E-2', Name: 'Table', Colour: 4 },
+        { ERP: 'E-9', Name: 'Ghost' }
+      ]);
+      expect(run.progress).toMatchObject({ done: 4, failed: 4 });
+      expect(await errorsOf(run.id)).toMatchObject([
+        { record_ref: 'record 1', code: 'missing_identifier' },
+        { record_ref: 'record 2', field: 'weight:*:*', code: 'invalid_value' },
+        { record_ref: 'record 2', field: 'colour:*:*', code: 'unmapped_value' },
+        { record_ref: 'record 3', field: 'colour:*:*', code: 'unmapped_value' },
+        { record_ref: 'record 4', record_key: 'E-9', code: 'unknown_record' }
+      ]);
+      expect(await value(table, name, 'en')).toBe('Table');
+    });
+
+    it('creates records when the source says so, matching numeric identifiers', async () => {
+      const source = await createSource({
+        create: { entity_type_id: typeId, family_id: familyId, catalog_codes: [] }
+      });
+      const run = await push(source.id, [{ ERP: 3, Name: 'Stool' }]);
+      expect(run.progress).toMatchObject({ changed: 1, failed: 0 });
+      const stool = (await json<{ id: string }>(call('GET', `${base}/identifiers/erp/3`))).id;
+      expect(await value(stool, name, 'en')).toBe('Stool');
+    });
+
+    it('refuses pushes that are not records, too many, too large or not allowed', async () => {
+      const source = await createSource();
+      const token = await tokenWith(['workspace.view', 'data.view', 'data.edit']);
+      const status = async (body: Record<string, unknown>, id = source.id, as = token) =>
+        (await pushAs(as, id, body)).status;
+      expect(await status({ records: [] })).toBe(400);
+      expect(await status({ records: ['E-1'] })).toBe(400);
+      expect(await status({ records: Array.from({ length: 1001 }, () => ({ ERP: 'E-1' })) })).toBe(
+        400
+      );
+      expect(await status({ records: [{ ERP: 'E-1', Name: 'x'.repeat(3000) }] })).toBe(400);
+      expect(await status({ records: [{ ERP: 'E-1' }] }, 'missing')).toBe(404);
+      const reader = await tokenWith(['workspace.view', 'data.view']);
+      expect(await status({ records: [{ ERP: 'E-1' }] }, source.id, reader)).toBe(403);
+    });
+  });
 });
 
 describe('runs', () => {

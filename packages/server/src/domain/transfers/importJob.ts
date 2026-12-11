@@ -23,24 +23,18 @@ import {
   type WriteContext
 } from '../values/valueService';
 import { groupsByAttribute } from '../workspace/recordAccess';
-import { isBlankRecord, readCsvRecords } from './csv';
 import { CellError } from './csvValues';
-import { MappingError, mapCell, rowHash } from './importMapping';
-import {
-  createProblem,
-  readFileParts,
-  recordRights,
-  runAccess,
-  toStoredScope
-} from './transferSupport';
+import { isEmptyJsonValue, MappingError, mapCell, mapJsonValue, rowHash } from './importMapping';
+import { cellFingerprint, type InputRecord, openRecords } from './importRecords';
+import { createProblem, recordRights, runAccess, toStoredScope } from './transferSupport';
 
 /** Rows per transaction. Small enough that a SQLite transaction stays short. */
 export const IMPORT_CHUNK_ROWS = 50;
 
+/** The position of the last record applied. */
 type Checkpoint = { row: number };
 
 type Column = {
-  index: number;
   attribute: AttributeDb;
   mapping: ColumnMapping;
   locale: string;
@@ -50,31 +44,16 @@ type Column = {
 
 type RowResult = { errors: JobRecordErrorInput[]; changed: boolean; unchanged: boolean };
 
-/** The rows of a file after its header, numbered as a spreadsheet shows them: the header is 1. */
-async function* dataRows(db: DatabaseAdapter, fileId: string) {
-  let line = 0;
-  for await (const record of readCsvRecords(readFileParts(db, fileId))) {
-    line++;
-    if (line > 1) yield { line, record };
-  }
-}
-
-const readHeader = async (db: DatabaseAdapter, fileId: string) => {
-  for await (const record of readCsvRecords(readFileParts(db, fileId))) {
-    return record.map(column => column.trim());
-  }
-  return [];
-};
-
 const isValueError = (error: unknown) =>
   error instanceof ValueError || error instanceof AttributeValueError || error instanceof CellError;
 
 /**
- * Sets the values of a CSV file on the records its identifier column names, as the source of the
- * import. Each row is one version of its record. A row the source applied before, unchanged and
- * under the same mapping, is skipped. A value that fails is reported with its row and the rest
- * still apply. An empty cell leaves the value as it is, or with `clear_empty` removes the
- * source's own value. The run acts with the rights of the user who started it.
+ * Sets the values of a CSV file, or of JSON records pushed by an upstream system, on the records
+ * their identifier names, as the source of the import. Each row is one version of its record. A
+ * row the source applied before, unchanged and under the same mapping, is skipped. A value that
+ * fails is reported with its row and the rest still apply. An empty cell leaves the value as it
+ * is, or with `clear_empty` removes the source's own value; a property a JSON record leaves out
+ * always leaves it. The run acts with the rights of the user who started it.
  */
 export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayload> => ({
   type: IMPORT_JOB_TYPE,
@@ -90,13 +69,14 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
     const file = await db.jobFiles.getFile(workspaceId, payload.file_id);
     if (file === null) throw new PermanentJobError('The file to import is gone');
 
-    const header = await readHeader(db, file.id);
-    const indexOf = (column: string) => {
-      const index = header.indexOf(column.trim());
-      if (index < 0) throw new PermanentJobError(`The file has no column '${column}'`);
-      return index;
-    };
-    const keyIndex = indexOf(payload.match.column);
+    const readRecords = await openRecords(
+      db,
+      file.id,
+      payload.format,
+      payload.match.column,
+      payload.columns.map(mapping => mapping.column)
+    );
+    const columnKind = payload.format === 'csv' ? 'column' : 'field';
     const columns: Column[] = [];
     for (const mapping of payload.columns) {
       const attribute = await db.attributes.getAttribute(workspaceId, mapping.attribute_id);
@@ -106,7 +86,6 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       const locale = mapping.locale ?? '*';
       const channel = mapping.channel ?? '*';
       columns.push({
-        index: indexOf(mapping.column),
         attribute,
         mapping,
         locale: toStoredScope(locale),
@@ -123,20 +102,15 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
     let checkpoint = (context.checkpoint as Checkpoint | null) ?? null;
     if (checkpoint === null) {
       let total = 0;
-      for await (const _ of dataRows(db, file.id)) total++;
-      checkpoint = { row: 1 };
+      for await (const _ of readRecords()) total++;
+      checkpoint = { row: 0 };
       const start = checkpoint;
       await context.commitChunk(async () => ({ done: 0, total, checkpoint: start }));
     }
 
     /** Applies one row: its errors, and whether it changed anything or was skipped unchanged. */
-    const importRow = async (
-      tx: DatabaseAdapter,
-      line: number,
-      record: string[]
-    ): Promise<RowResult> => {
-      const recordRef = `row ${line}`;
-      const key = record[keyIndex]?.trim() ?? '';
+    const importRow = async (tx: DatabaseAdapter, input: InputRecord): Promise<RowResult> => {
+      const { ref: recordRef, key } = input;
       const rowError = (code: string, message: string): JobRecordErrorInput => ({
         record_ref: recordRef,
         record_key: key === '' ? null : key,
@@ -152,11 +126,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       });
       if (key === '') return failed('missing_identifier', 'The row has no identifier');
 
-      const hash = rowHash(
-        runHash,
-        key,
-        columns.map(column => record[column.index] ?? '')
-      );
+      const hash = rowHash(runHash, key, input.cells.map(cellFingerprint));
       let entityId = await tx.externalIdentifiers.findEntityId(
         workspaceId,
         payload.match.system,
@@ -235,15 +205,16 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       const target = entityId;
       const rights = await recordRights(tx, access, workspaceId, target, 'data.edit');
       const errors: JobRecordErrorInput[] = [];
-      for (const column of columns) {
-        const cell = record[column.index] ?? '';
+      for (const [index, column] of columns.entries()) {
+        const cell = input.cells[index] ?? { kind: 'absent' };
+        if (cell.kind === 'absent') continue;
         const write: WriteContext = {
           workspaceId,
           actor: userId,
           token: payload.token_id,
           job: context.runId,
           // Where the value was read, so it can be found again in the file
-          rawRef: `${file.name}, ${recordRef}, column '${column.mapping.column.trim()}'`,
+          rawRef: `${file.name}, ${recordRef}, ${columnKind} '${column.mapping.column.trim()}'`,
           lazyChangeSet
         };
         const valueError = (code: string, message: string) =>
@@ -255,7 +226,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
           channel: column.channel,
           source: payload.source
         };
-        const empty = cell.trim() === '';
+        const empty = cell.kind === 'csv' ? cell.text.trim() === '' : isEmptyJsonValue(cell.value);
         if (empty && !payload.clear_empty) continue;
         if (
           empty &&
@@ -283,7 +254,21 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
                   savepoint,
                   write,
                   address,
-                  await mapCell(savepoint, workspaceId, column.attribute, column.mapping, cell),
+                  cell.kind === 'csv'
+                    ? await mapCell(
+                        savepoint,
+                        workspaceId,
+                        column.attribute,
+                        column.mapping,
+                        cell.text
+                      )
+                    : await mapJsonValue(
+                        savepoint,
+                        workspaceId,
+                        column.attribute,
+                        column.mapping,
+                        cell.value
+                      ),
                   { skipUnchanged: true }
                 );
             if (wrote) changed = true;
@@ -311,7 +296,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       return { errors, changed, unchanged: false };
     };
 
-    let rows: { line: number; record: string[] }[] = [];
+    let rows: InputRecord[] = [];
     const commit = async () => {
       if (rows.length === 0) return;
       const chunk = rows;
@@ -321,9 +306,9 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
         let changed = 0;
         let failed = 0;
         let unchanged = 0;
-        for (const { line, record } of chunk) {
-          if (isBlankRecord(record)) continue;
-          const result = await importRow(tx, line, record);
+        for (const input of chunk) {
+          if (input.blank) continue;
+          const result = await importRow(tx, input);
           errors.push(...result.errors);
           if (result.changed) changed++;
           if (result.unchanged) unchanged++;
@@ -335,13 +320,13 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
           failed,
           unchanged,
           errors,
-          checkpoint: { row: (chunk.at(-1) as { line: number }).line } satisfies Checkpoint
+          checkpoint: { row: (chunk.at(-1) as InputRecord).position } satisfies Checkpoint
         };
       });
     };
 
-    for await (const row of dataRows(db, file.id)) {
-      if (row.line <= checkpoint.row) continue;
+    for await (const row of readRecords()) {
+      if (row.position <= checkpoint.row) continue;
       rows.push(row);
       if (rows.length >= IMPORT_CHUNK_ROWS) await commit();
     }

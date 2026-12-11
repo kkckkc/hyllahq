@@ -216,7 +216,32 @@ const SourceEditor = ({ source, onDone }: { source: ImportSource; onDone: () => 
   );
 };
 
-/** The upstream systems whose files are imported with a saved mapping. */
+/** Where an upstream system pushes JSON records through the source. */
+const PushEndpoint = ({ source }: { source: ImportSource }) => {
+  const url = `${window.location.origin}/api/workspaces/${WORKSPACE}/import-sources/${source.id}/records`;
+  return (
+    <div className={styles.inline}>
+      <Field>
+        <FieldLabel>Push endpoint</FieldLabel>
+        <Input readOnly value={`POST ${url}`} onFocus={event => event.target.select()} />
+      </Field>
+      <Button
+        variant="ghost"
+        tone="neutral"
+        size="sm"
+        onClick={() => void navigator.clipboard.writeText(url)}
+      >
+        Copy
+      </Button>
+      <p className={styles.muted}>
+        Systems with an API token that can edit data send {'{ "records": [ … ] }'}, each record an
+        object with the identifier and the mapped columns as properties.
+      </p>
+    </div>
+  );
+};
+
+/** The upstream systems whose files or pushed records are imported with a saved mapping. */
 export const ImportSourcesPage = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -237,7 +262,7 @@ export const ImportSourcesPage = () => {
       <PageHeader
         eyebrow="Data in & out"
         title="Import sources"
-        subtitle="Upstream systems whose files are imported with a saved mapping. Each writes its values as its own source, and only rows that changed since its last import are applied."
+        subtitle="Upstream systems whose files, or the JSON records they push, are imported with a saved mapping. Each writes its values as its own source, and only rows that changed since its last import are applied."
       >
         {canImport && <Button onClick={() => navigate({ to: '/import' })}>Import a file</Button>}
       </PageHeader>
@@ -293,6 +318,7 @@ export const ImportSourcesPage = () => {
                   ? 'Unknown identifiers are reported.'
                   : 'Unknown identifiers create new records.'}
               </p>
+              <PushEndpoint source={source} />
             </section>
           )
         )}
