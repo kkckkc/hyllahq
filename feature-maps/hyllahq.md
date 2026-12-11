@@ -253,8 +253,9 @@
     Product data can be exchanged with other systems.
     - @id:hh.integration.rest-api
       Everything can be done through a REST API, which the web app also uses. An OpenAPI document generated from the
-      API's contracts describes every operation and who may call it, and the conventions (authentication, errors,
-      paging, bulk use and keeping another system in sync) are documented.
+      API's contracts describes every operation and who may call it. It is served by the server and published in the
+      repository, where CI keeps the copy current. The conventions (authentication, errors, paging, bulk use and
+      keeping another system in sync) are documented.
 
     - @id:hh.integration.bulk-read
       Other systems can read the whole catalogue page by page, or many records at once by id or external identifier:

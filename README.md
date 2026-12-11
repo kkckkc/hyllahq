@@ -69,7 +69,8 @@ Design tokens and both themes are in `src/tokens.css`. Browse the components wit
 ## API
 
 Everything is available through the REST API under `/api`; the OpenAPI document is at
-`/api/openapi.json`. See [docs/api.md](docs/api.md) for authentication, errors, paging, the bulk
+`/api/openapi.json`, and a copy is checked in at [docs/openapi.json](docs/openapi.json) (regenerate
+it with `pnpm openapi`). See [docs/api.md](docs/api.md) for authentication, errors, paging, the bulk
 endpoints (`/api/workspaces/{workspace}/records`) and how to keep another system in sync. Contracts in
 `packages/api-types` are the source of truth: give a new procedure a `description` when its route
 does not say what it does.

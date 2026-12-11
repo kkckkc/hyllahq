@@ -12,7 +12,9 @@ The API is REST over JSON, under `/api`. It is not GraphQL, and there are no pla
   drift apart.
 - **OpenAPI.** `GET /api/openapi.json` serves an OpenAPI 3.1 document generated from the
   contracts. It needs no sign-in. Each operation's description ends with who may call it. Give
-  new procedures a `description` when the route alone does not say what they do.
+  new procedures a `description` when the route alone does not say what they do. A copy is
+  checked in at [`docs/openapi.json`](openapi.json); run `pnpm openapi` after changing a contract
+  to regenerate it. CI fails when the copy is out of date (`pnpm openapi:check`).
 - **Paths** are nouns under the workspace (`/api/workspaces/{workspace}/entities/{id}`). Writes
   use `POST` (create, or an action such as `…/move`), `PUT` (replace), `PATCH` (change the fields
   given) and `DELETE`.

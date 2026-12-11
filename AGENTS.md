@@ -28,14 +28,15 @@ See `README.md` for commands and architecture. Use `pnpm` for everything.
 
 ## Conventions
 
-- API changes start with the contract in `packages/api-types`
+- API changes start with the contract in `packages/api-types`; afterwards run `pnpm openapi` to regenerate the
+  checked-in `docs/openapi.json` (CI fails when it is out of date)
 - Database access goes through a repository interface with SQLite and PostgreSQL
   implementations under `server/src/domain/<area>/db/`, covered by the contract tests
 - Configuration is read from the environment only in `server/src/config.ts`
 
 ## Before committing
 
-`pnpm format && pnpm lint && pnpm test`
+`pnpm openapi && pnpm format && pnpm lint && pnpm test`
 
 ## Git
 
