@@ -6,6 +6,7 @@ import { createLogger } from '../../utils/logger';
 import { createIngest } from './assetIngest';
 import { toLocaleFile } from './assetLocaleFiles';
 import { readImage, readMp4Duration } from './assetMetadata';
+import { enqueueRenditions } from './assetRenditionStore';
 import type { AssetDb, AssetLocaleFileDb, AssetRowDb } from './db/assetsDatabase';
 
 const logger = createLogger('assets');
@@ -160,16 +161,20 @@ export const uploadAsset = async (request: UploadRequest): Promise<Asset> => {
   const now = new Date();
   const id = randomUUID();
   await recording(storage, workspaceId, file, () =>
-    db.assets.createAsset({
-      ...file,
-      id,
-      workspace_id: workspaceId,
-      name: request.name ?? defaultName(file),
-      tags: [],
-      created_by: userId,
-      updated_by: userId,
-      created_at: now,
-      updated_at: now
+    db.core.transaction(async tx => {
+      await tx.assets.createAsset({
+        ...file,
+        id,
+        workspace_id: workspaceId,
+        name: request.name ?? defaultName(file),
+        tags: [],
+        created_by: userId,
+        updated_by: userId,
+        created_at: now,
+        updated_at: now
+      });
+      // The renditions channels take are made in the background
+      if (file.kind === 'image') await enqueueRenditions(tx, workspaceId, id);
     })
   );
   return (await toAssets(db, workspaceId, [(await db.assets.getAsset(workspaceId, id))!]))[0]!;
@@ -198,6 +203,11 @@ export const replaceAssetFile = async (
         updated_by: userId,
         updated_at: new Date()
       });
+      if (file.kind === 'image') {
+        // Whatever was found of the old file does not hold for the new one
+        await tx.assetDelivery.setWhiteBackground(workspaceId, id, null);
+        await enqueueRenditions(tx, workspaceId, id);
+      }
       return current;
     })
   );

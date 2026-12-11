@@ -22,7 +22,7 @@ export type EnqueueOptions = {
  */
 export const enqueueJob = <TPayload extends Record<string, unknown>>(
   db: DatabaseAdapter,
-  definition: JobDefinition<TPayload>,
+  definition: Pick<JobDefinition<TPayload>, 'type' | 'payloadSchema' | 'maxAttempts'>,
   payload: TPayload,
   options: EnqueueOptions = {}
 ): Promise<JobRunDb> =>

@@ -11,8 +11,9 @@ const cellSchema = z.object({
   missing: z
     .array(z.string())
     .describe(
-      'Ids of the required attributes without a value, and `asset_alt:` followed by the id of an ' +
-        'image link that lacks alt text in the locale'
+      'Ids of the required attributes without a value, `asset_alt:` followed by the id of an ' +
+        'image link that lacks alt text in the locale, and `asset_rule:` followed by the id of a ' +
+        'rule of the channel on assets that is not met'
     )
 });
 

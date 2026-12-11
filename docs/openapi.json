@@ -36004,7 +36004,7 @@
                             "items": {
                               "type": "string"
                             },
-                            "description": "Ids of the required attributes without a value, and `asset_alt:` followed by the id of an image link that lacks alt text in the locale"
+                            "description": "Ids of the required attributes without a value, `asset_alt:` followed by the id of an image link that lacks alt text in the locale, and `asset_rule:` followed by the id of a rule of the channel on assets that is not met"
                           }
                         },
                         "required": [
@@ -43393,6 +43393,13 @@
                         },
                         "description": "The alt text of an image link by locale; empty for other kinds and when unset"
                       },
+                      "channels": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "The channels the link is limited to; empty when it goes to every channel"
+                      },
                       "depth": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -43423,6 +43430,7 @@
                       "role",
                       "sort_order",
                       "alt",
+                      "channels",
                       "depth",
                       "inherited",
                       "hidden_here",
@@ -44030,6 +44038,1040 @@
                   "required": [
                     "items",
                     "restricted"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/assets": {
+      "get": {
+        "operationId": "channelAssets.get",
+        "description": "What the channel takes of assets: renditions of images, how videos and documents are sent, and the rules\n\nAccess: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "channel": {
+                      "type": "string"
+                    },
+                    "renditions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "pattern": "^[a-z][a-z0-9_]*$",
+                            "description": "Names the rendition within the channel"
+                          },
+                          "format": {
+                            "enum": [
+                              "webp",
+                              "jpg",
+                              "png"
+                            ],
+                            "type": "string"
+                          },
+                          "max_width": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 8000
+                          },
+                          "max_height": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 8000
+                          },
+                          "fit": {
+                            "enum": [
+                              "inside",
+                              "cover"
+                            ],
+                            "type": "string"
+                          },
+                          "quality": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "format",
+                          "max_width",
+                          "max_height",
+                          "fit",
+                          "quality"
+                        ]
+                      },
+                      "description": "The renditions of images, in order"
+                    },
+                    "video": {
+                      "enum": [
+                        "file",
+                        "link"
+                      ],
+                      "type": "string",
+                      "description": "Whether videos are sent as files or as links"
+                    },
+                    "document": {
+                      "enum": [
+                        "file",
+                        "link"
+                      ],
+                      "type": "string",
+                      "description": "Whether documents are sent as files or as links"
+                    },
+                    "rules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "type": {
+                            "enum": [
+                              "no_images",
+                              "min_count",
+                              "max_count",
+                              "white_background"
+                            ],
+                            "type": "string"
+                          },
+                          "role": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 64,
+                                "pattern": "^[a-z][a-z0-9_]*$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The role it applies to; null for every role"
+                          },
+                          "count": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "For min_count and max_count"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "role",
+                          "count"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "channel",
+                    "renditions",
+                    "video",
+                    "document",
+                    "rules"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "channelAssets.put",
+        "description": "Replaces the configuration. Changed renditions are generated again in the background, and records are rescored on the rules\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "renditions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "pattern": "^[a-z][a-z0-9_]*$",
+                          "description": "Names the rendition within the channel"
+                        },
+                        "format": {
+                          "enum": [
+                            "webp",
+                            "jpg",
+                            "png"
+                          ],
+                          "type": "string"
+                        },
+                        "max_width": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 8000
+                        },
+                        "max_height": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 8000
+                        },
+                        "fit": {
+                          "enum": [
+                            "inside",
+                            "cover"
+                          ],
+                          "type": "string"
+                        },
+                        "quality": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "format",
+                        "max_width",
+                        "max_height",
+                        "fit",
+                        "quality"
+                      ]
+                    },
+                    "description": "The renditions of images, in order"
+                  },
+                  "video": {
+                    "enum": [
+                      "file",
+                      "link"
+                    ],
+                    "type": "string",
+                    "description": "Whether videos are sent as files or as links"
+                  },
+                  "document": {
+                    "enum": [
+                      "file",
+                      "link"
+                    ],
+                    "type": "string",
+                    "description": "Whether documents are sent as files or as links"
+                  },
+                  "rules": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "type": {
+                          "enum": [
+                            "no_images",
+                            "min_count",
+                            "max_count",
+                            "white_background"
+                          ],
+                          "type": "string"
+                        },
+                        "role": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 64,
+                              "pattern": "^[a-z][a-z0-9_]*$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The role it applies to; null for every role"
+                        },
+                        "count": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "For min_count and max_count"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type",
+                        "role",
+                        "count"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "renditions",
+                  "video",
+                  "document",
+                  "rules"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "channel": {
+                      "type": "string"
+                    },
+                    "renditions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "pattern": "^[a-z][a-z0-9_]*$",
+                            "description": "Names the rendition within the channel"
+                          },
+                          "format": {
+                            "enum": [
+                              "webp",
+                              "jpg",
+                              "png"
+                            ],
+                            "type": "string"
+                          },
+                          "max_width": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 8000
+                          },
+                          "max_height": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 8000
+                          },
+                          "fit": {
+                            "enum": [
+                              "inside",
+                              "cover"
+                            ],
+                            "type": "string"
+                          },
+                          "quality": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "format",
+                          "max_width",
+                          "max_height",
+                          "fit",
+                          "quality"
+                        ]
+                      },
+                      "description": "The renditions of images, in order"
+                    },
+                    "video": {
+                      "enum": [
+                        "file",
+                        "link"
+                      ],
+                      "type": "string",
+                      "description": "Whether videos are sent as files or as links"
+                    },
+                    "document": {
+                      "enum": [
+                        "file",
+                        "link"
+                      ],
+                      "type": "string",
+                      "description": "Whether documents are sent as files or as links"
+                    },
+                    "rules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "type": {
+                            "enum": [
+                              "no_images",
+                              "min_count",
+                              "max_count",
+                              "white_background"
+                            ],
+                            "type": "string"
+                          },
+                          "role": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 64,
+                                "pattern": "^[a-z][a-z0-9_]*$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The role it applies to; null for every role"
+                          },
+                          "count": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "For min_count and max_count"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "role",
+                          "count"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "channel",
+                    "renditions",
+                    "video",
+                    "document",
+                    "rules"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/assets/preview": {
+      "get": {
+        "operationId": "assetPreview.get",
+        "description": "What a channel receives of the record’s assets in a locale: those delivered, with their renditions and the locale fallbacks used, those held back and why, and the result of the channel’s rules\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The record"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "link_id": {
+                            "type": "string"
+                          },
+                          "entity_id": {
+                            "type": "string"
+                          },
+                          "asset": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "image",
+                                  "video",
+                                  "document"
+                                ],
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "The file name"
+                              },
+                              "content_type": {
+                                "type": "string"
+                              },
+                              "size": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "In bytes"
+                              },
+                              "width": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Of an image, in pixels"
+                              },
+                              "height": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Of an image, in pixels"
+                              },
+                              "duration_ms": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Of a video"
+                              },
+                              "has_thumbnail": {
+                                "type": "boolean",
+                                "description": "Whether the thumbnail endpoint has an image"
+                              },
+                              "tags": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "locale_files": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "purpose": {
+                                      "enum": [
+                                        "caption",
+                                        "version"
+                                      ],
+                                      "type": "string",
+                                      "description": "`caption`: a WebVTT file of a video; `version`: a language version of a document"
+                                    },
+                                    "locale": {
+                                      "type": "string"
+                                    },
+                                    "size": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991,
+                                      "description": "In bytes"
+                                    },
+                                    "created_at": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "purpose",
+                                    "locale",
+                                    "size",
+                                    "created_at"
+                                  ]
+                                },
+                                "description": "The captions of a video and the language versions of a document"
+                              },
+                              "usage_count": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "How many links to records the asset has"
+                              },
+                              "created_by": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "display_name": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "display_name"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Who uploaded it"
+                              },
+                              "created_at": {
+                                "type": "string"
+                              },
+                              "updated_at": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "kind",
+                              "name",
+                              "content_type",
+                              "size",
+                              "width",
+                              "height",
+                              "duration_ms",
+                              "has_thumbnail",
+                              "tags",
+                              "locale_files",
+                              "usage_count",
+                              "created_by",
+                              "created_at",
+                              "updated_at"
+                            ]
+                          },
+                          "role": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "pattern": "^[a-z][a-z0-9_]*$"
+                          },
+                          "depth": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "delivered": {
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "not_in_channel",
+                                  "hidden",
+                                  "outranked",
+                                  "rendition_pending"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why a link is held back from the channel; null when it is delivered"
+                          },
+                          "as": {
+                            "enum": [
+                              "renditions",
+                              "file",
+                              "link"
+                            ],
+                            "type": "string",
+                            "description": "Images go as renditions; videos and documents as a file or a link"
+                          },
+                          "renditions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "format": {
+                                  "enum": [
+                                    "webp",
+                                    "jpg",
+                                    "png"
+                                  ],
+                                  "type": "string"
+                                },
+                                "width": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "height": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "size": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "ready": {
+                                  "type": "boolean",
+                                  "description": "The file is generated; otherwise a job is still to make it"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "format",
+                                "width",
+                                "height",
+                                "size",
+                                "ready"
+                              ]
+                            }
+                          },
+                          "alt": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The alt text in the locale, or the first fallback that has it"
+                          },
+                          "alt_locale": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The locale the alt text is from"
+                          },
+                          "version_locale": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "For a document: the locale of the language version delivered, if there is one"
+                          },
+                          "caption_locale": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "For a video: the locale of the caption delivered, if there is one"
+                          }
+                        },
+                        "required": [
+                          "link_id",
+                          "entity_id",
+                          "asset",
+                          "role",
+                          "depth",
+                          "delivered",
+                          "reason",
+                          "as",
+                          "renditions",
+                          "alt",
+                          "alt_locale",
+                          "version_locale",
+                          "caption_locale"
+                        ]
+                      }
+                    },
+                    "rules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rule": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "type": {
+                                "enum": [
+                                  "no_images",
+                                  "min_count",
+                                  "max_count",
+                                  "white_background"
+                                ],
+                                "type": "string"
+                              },
+                              "role": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 64,
+                                    "pattern": "^[a-z][a-z0-9_]*$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The role it applies to; null for every role"
+                              },
+                              "count": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "For min_count and max_count"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "type",
+                              "role",
+                              "count"
+                            ]
+                          },
+                          "passed": {
+                            "type": "boolean"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "rule",
+                          "passed",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "rules"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/assets/{link}/channels": {
+      "put": {
+        "operationId": "assetLinkChannels.set",
+        "description": "Limits a link, which is the record’s own, to some channels. An empty list sends it to every channel\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The record"
+            }
+          },
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "channels": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "channels"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
                   ]
                 }
               }

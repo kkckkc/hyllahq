@@ -35,6 +35,7 @@ import { createServiceAccountsHandler } from './domain/serviceAccounts/serviceAc
 import { createWorkspaceHandler } from './domain/workspace/workspaceOrpc';
 import { createApiTokensHandler } from './domain/apiTokens/apiTokensOrpc';
 import { createAssetFilesHandler } from './domain/assets/assetFilesHandler';
+import { createAssetDeliveryHandler } from './domain/assets/assetDeliveryOrpc';
 import { createAssetLinksHandler } from './domain/assets/assetLinksOrpc';
 import { createAssetsHandler } from './domain/assets/assetsOrpc';
 import { createAuthMiddleware } from './middleware/auth';
@@ -124,7 +125,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createAuditHandler(deps.db));
   app.use(createHistoryHandler(deps.db));
   app.use(createVariantsHandler(deps.db));
-  app.use(createChannelsHandler(deps.db));
+  app.use(createChannelsHandler(deps.db, storage));
   app.use(createLocalesHandler(deps.db));
   app.use(createCatalogsHandler(deps.db));
   app.use(createTransfersHandler(deps.db, deps.config.transfers.maxFileBytes));
@@ -140,6 +141,7 @@ export const createApp = (deps: AppDependencies) => {
   );
   app.use(createAssetsHandler(deps.db, storage));
   app.use(createAssetLinksHandler(deps.db));
+  app.use(createAssetDeliveryHandler(deps.db));
 
   return app;
 };

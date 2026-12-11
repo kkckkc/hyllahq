@@ -1,5 +1,6 @@
 import { loadDbConfig, loadJobServerConfig, loadStorageConfig } from '@hyllahq/server/config';
 import { createDatabase } from '@hyllahq/server/db/factory';
+import { createAssetJobs } from '@hyllahq/server/domain/assets/assetRenderJob';
 import {
   createMaintenanceJobs,
   maintenanceSchedules
@@ -16,14 +17,17 @@ const logger = createLogger('job-server');
 const main = async () => {
   const config = loadJobServerConfig(process.env);
   const db = await createDatabase(loadDbConfig(process.env));
-  // Not used by any job yet; created at startup so that a bad configuration fails fast
-  await createStorage(loadStorageConfig(process.env));
+  const storage = await createStorage(loadStorageConfig(process.env));
   await ensureSystemSchedules(db, maintenanceSchedules);
 
   const server = createJobServer({
     ...config,
     db,
-    definitions: [...createMaintenanceJobs(db, config), ...createTransferJobs(db)]
+    definitions: [
+      ...createMaintenanceJobs(db, config),
+      ...createTransferJobs(db),
+      ...createAssetJobs(db, storage)
+    ]
   });
 
   const webhooks = createWebhookDispatcher({ db, config: config.webhooks });

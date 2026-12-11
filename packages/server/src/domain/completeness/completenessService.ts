@@ -1,4 +1,5 @@
 import type { DatabaseAdapter } from '../../db/database';
+import { loadChannelDelivery } from '../assets/channelAssetService';
 import { resolveAssets } from '../assets/resolveAssets';
 import { effectiveAttributeIds, effectiveRequirements } from '../entities/familyRules';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
@@ -25,17 +26,27 @@ const isEmpty = (value: unknown) =>
 export type CompletenessContext = Awaited<ReturnType<typeof loadCompletenessContext>>;
 
 export const loadCompletenessContext = async (db: DatabaseAdapter, workspaceId: string) => {
-  const [typeLinks, familyLinks, memberships, requirements, attributes, channels, locales, roles] =
-    await Promise.all([
-      db.entities.listEntityTypeGroups(workspaceId),
-      db.entities.listFamilyGroups(workspaceId),
-      db.attributes.listMemberships(workspaceId),
-      db.requirements.listRequirements(workspaceId),
-      db.attributes.listAttributes(workspaceId, false),
-      db.locales.listChannels(workspaceId),
-      db.locales.listLocales(workspaceId),
-      db.assetLinks.listRoles(workspaceId)
-    ]);
+  const [
+    typeLinks,
+    familyLinks,
+    memberships,
+    requirements,
+    attributes,
+    channels,
+    locales,
+    roles,
+    assetConfigs
+  ] = await Promise.all([
+    db.entities.listEntityTypeGroups(workspaceId),
+    db.entities.listFamilyGroups(workspaceId),
+    db.attributes.listMemberships(workspaceId),
+    db.requirements.listRequirements(workspaceId),
+    db.attributes.listAttributes(workspaceId, false),
+    db.locales.listChannels(workspaceId),
+    db.locales.listLocales(workspaceId),
+    db.assetLinks.listRoles(workspaceId),
+    db.assetDelivery.listChannelConfigs(workspaceId)
+  ]);
   return {
     typeLinks,
     familyLinks,
@@ -45,7 +56,11 @@ export const loadCompletenessContext = async (db: DatabaseAdapter, workspaceId: 
     channels,
     enabled: new Set(locales.filter(locale => locale.enabled).map(locale => locale.code)),
     singleRoles: new Set(roles.filter(role => role.single).map(role => role.code)),
-    altRoles: new Set(roles.filter(role => role.alt_required).map(role => role.code))
+    altRoles: new Set(roles.filter(role => role.alt_required).map(role => role.code)),
+    // The channels with rules on their assets
+    ruleChannels: new Set(
+      assetConfigs.filter(config => config.rules.length > 0).map(config => config.channel_code)
+    )
   };
 };
 
@@ -163,6 +178,47 @@ const requiredAltCells = async (
   return cells;
 };
 
+/** What `missing` holds for a rule on assets that is not met, with the id of the rule after it. */
+export const RULE_MISSING_PREFIX = 'asset_rule:';
+
+type RuleCell = {
+  channel: string;
+  rowLocale: string;
+  ruleId: string;
+  filled: boolean;
+};
+
+/**
+ * The rules on assets an entity must meet: one cell per rule of a channel and enabled locale of the
+ * channel, filled when the assets the entity delivers to the channel satisfy it.
+ */
+const requiredRuleCells = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  entity: EntityDb,
+  context: CompletenessContext
+): Promise<RuleCell[]> => {
+  const cells: RuleCell[] = [];
+  for (const channel of context.channels) {
+    if (!context.ruleChannels.has(channel.code)) continue;
+    const locales = channel.locale_codes.filter(code => context.enabled.has(code)).toSorted();
+    if (locales.length === 0) continue;
+    const { rules } = await loadChannelDelivery(
+      db,
+      workspaceId,
+      entity.id,
+      channel.code,
+      locales[0]!
+    );
+    for (const rowLocale of locales) {
+      for (const { rule, passed } of rules) {
+        cells.push({ channel: channel.code, rowLocale, ruleId: rule.id, filled: passed });
+      }
+    }
+  }
+  return cells;
+};
+
 /**
  * Scores one entity. A value counts when the entity or a variant parent holds an active value at
  * the exact address, or one that is not channel specific. A locale fallback does not count, so a
@@ -176,7 +232,8 @@ export const scoreEntity = async (
 ): Promise<CompletenessRow[]> => {
   const cells = requiredCells(context, entity);
   const altCells = await requiredAltCells(db, workspaceId, entity, context);
-  if (cells.length === 0 && altCells.length === 0) return [];
+  const ruleCells = await requiredRuleCells(db, workspaceId, entity, context);
+  if (cells.length === 0 && altCells.length === 0 && ruleCells.length === 0) return [];
 
   const chain = await chainOf(db, workspaceId, entity);
   const filled = new Set(
@@ -214,6 +271,12 @@ export const scoreEntity = async (
     row.required += 1;
     if (cell.filled) row.filled += 1;
     else row.missing.push(`${ALT_MISSING_PREFIX}${cell.linkId}`);
+  }
+  for (const cell of ruleCells) {
+    const row = rowOf(cell.channel, cell.rowLocale);
+    row.required += 1;
+    if (cell.filled) row.filled += 1;
+    else row.missing.push(`${RULE_MISSING_PREFIX}${cell.ruleId}`);
   }
   return [...rows.values()].toSorted(
     (a, b) => a.channel.localeCompare(b.channel) || a.locale.localeCompare(b.locale)

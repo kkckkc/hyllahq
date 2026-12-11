@@ -200,6 +200,13 @@ export const listEntityAssets = async (
       [alt.locale]: alt.text
     });
   }
+  const channelsByLink = new Map<string, string[]>();
+  for (const { link_id, channel_code } of await db.assetDelivery.listLinkChannels(
+    workspaceId,
+    resolved.map(entry => entry.link.id)
+  )) {
+    channelsByLink.set(link_id, [...(channelsByLink.get(link_id) ?? []), channel_code]);
+  }
   return resolved.flatMap(({ link, depth, hidden_here, hidden_above, effective }) => {
     const asset = assets.get(link.asset_id);
     return asset === undefined
@@ -212,6 +219,7 @@ export const listEntityAssets = async (
             role: link.role_code,
             sort_order: link.sort_order,
             alt: altByLink.get(link.id) ?? {},
+            channels: channelsByLink.get(link.id) ?? [],
             depth,
             inherited: depth > 0,
             hidden_here,

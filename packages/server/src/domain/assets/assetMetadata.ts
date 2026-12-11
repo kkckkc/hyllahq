@@ -7,7 +7,7 @@ import { AssetUploadError } from './assetIngest';
 export const THUMBNAIL_SIZE = 400;
 
 // About 270 megapixels, sharp's default, refused rather than decoded
-const MAX_PIXELS = 268_402_689;
+export const MAX_PIXELS = 268_402_689;
 
 export type ImageInfo = {
   width: number;
