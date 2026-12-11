@@ -274,6 +274,8 @@ Configuration is read from environment variables:
 | `DB_DRIVER`                                           | `sqlite`                 | `sqlite` or `postgres`                                           |
 | `SQLITE_PATH`                                         | `/data/hyllahq.db`       | In the image; mount a volume at `/data`                          |
 | `DATABASE_URL`                                        | none                     | Required for `postgres`                                          |
+| `STORAGE_DRIVER`                                      | `fs`                     | File storage: `fs`, or `memory` outside production               |
+| `STORAGE_FS_PATH`                                     | `/data/files`            | In the image; directory for stored files, on the `/data` volume  |
 | `JWT_ACCESS_TOKEN_EXPIRY`, `JWT_REFRESH_TOKEN_EXPIRY` | `1h`, `7d`               |                                                                  |
 | `TRUSTED_PROXIES`                                     | none                     | Reverse proxies whose `X-Forwarded-For` is believed              |
 | `LOG_LEVEL`                                           | `info`                   | `debug`, `info`, `warn` or `error`                               |
@@ -292,6 +294,8 @@ Notes:
 - Migrations are applied automatically when the app or job server starts.
 - With SQLite, keep the data on a volume and run the job server on the same host and volume. For
   several hosts use PostgreSQL (`--profile postgres` in the compose example).
+- Stored files are kept in `STORAGE_FS_PATH`, which the app and job server must share, so with
+  several hosts it has to be a shared volume.
 - Observability:
   - Every response carries an `x-request-id` (a well-formed incoming one is kept). Logs are JSON
     lines in production, with the request id on every line written while handling a request,
