@@ -56,6 +56,8 @@ value, keyed `attribute_id:locale:channel`.
 | 403    | The caller can see the thing but may not do this                              |
 | 404    | Not there, or out of the caller's reach, so ids cannot be probed              |
 | 409    | A conflict, such as a code or identifier in use                               |
+| 413    | An upload is larger than allowed                                              |
+| 415    | An upload is not of a type that is accepted                                   |
 | 429    | Too many failed sign-ins; see `Retry-After`                                   |
 
 ## Paging
@@ -105,6 +107,24 @@ result per record (`created`, `updated`, `unchanged` or `error`, with `code`, `m
 Values are written as hand edits (source `ui`), the same as `PUT …/values/…`, and the attribute's
 ownership policy applies. A system that owns attributes should push through an import source
 instead (`POST …/import-sources/{id}/records`), which writes as `import:<code>` and runs as a job.
+
+## Asset files
+
+The files of assets are sent and received as they are, not as forms or JSON, so that large files
+are streamed rather than held in memory. Upload a new asset with `POST …/assets` and replace the
+file of one with `PUT …/assets/{id}/file`. The body is the file, and `Content-Disposition` names it.
+The type is read from the content, not from `Content-Type`: JPG, PNG, WebP, TIFF, MP4 and PDF are
+accepted, up to `ASSET_MAX_FILE_BYTES`.
+
+```sh
+curl -X POST https://hyllahq.example.com/api/workspaces/default/assets \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Disposition: attachment; filename="moss_front.jpg"' \
+  --data-binary @moss_front.jpg
+```
+
+`GET …/assets/{id}/file` downloads the file and `GET …/assets/{id}/thumbnail` gives a small WebP
+preview of an image. Name and tags are changed with `PATCH …/assets/{id}`.
 
 ## Idempotency
 

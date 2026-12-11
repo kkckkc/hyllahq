@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { access, mkdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
+import { access, mkdir, open, rename, rm, unlink } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { assertSegment, FileNotFoundError, type FileStorage } from './fileStorage';
 
 const isNotFound = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
@@ -21,12 +25,15 @@ export const createFsStorage = (baseDir: string): FileStorage => {
   return {
     read: async (workspaceId, scope, name) => {
       const path = pathOf(workspaceId, scope, name);
+      // Opened up front, so a missing file is reported before the stream is handed out
+      let handle: Awaited<ReturnType<typeof open>>;
       try {
-        return new Uint8Array(await readFile(path));
+        handle = await open(path, 'r');
       } catch (error) {
         if (isNotFound(error)) throw new FileNotFoundError(path);
         throw error;
       }
+      return Readable.toWeb(handle.createReadStream()) as ReadableStream<Uint8Array>;
     },
     exists: async (workspaceId, scope, name) => {
       try {
@@ -42,13 +49,25 @@ export const createFsStorage = (baseDir: string): FileStorage => {
       // Written aside and renamed into place, so readers never see a partly written file
       const temporary = `${path}.tmp-${randomUUID()}`;
       await mkdir(dirname(path), { recursive: true });
+      let size = 0;
+      const counter = new Transform({
+        transform: (chunk: Buffer, _, callback) => {
+          size += chunk.byteLength;
+          callback(null, chunk);
+        }
+      });
       try {
-        await writeFile(temporary, content);
+        await pipeline(
+          Readable.fromWeb(content as NodeReadableStream<Uint8Array>),
+          counter,
+          createWriteStream(temporary)
+        );
         await rename(temporary, path);
       } catch (error) {
         await rm(temporary, { force: true });
         throw error;
       }
+      return { size };
     },
     delete: async (workspaceId, scope, name) => {
       try {

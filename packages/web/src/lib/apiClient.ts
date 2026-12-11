@@ -11,7 +11,8 @@ export const onSessionExpired = (handler: () => void) => {
   sessionExpiredHandler = handler;
 };
 
-const fetchWithRefresh = createRefreshingFetch({
+/** fetch for API calls made outside the client, such as file uploads, that refreshes the session. */
+export const fetchWithRefresh = createRefreshingFetch({
   fetch: (input, init) => fetch(input, init),
   onSessionExpired: () => sessionExpiredHandler(),
   // Refresh tokens work only once, so tabs must not refresh at the same time

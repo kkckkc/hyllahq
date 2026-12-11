@@ -24,6 +24,16 @@ describe('loadServerConfig', () => {
       apiDelayVarianceMs: 0,
       userSwitcherEnabled: false
     });
+    expect(config.assets.maxFileBytes).toBe(200 * 1024 * 1024);
+  });
+
+  it('reads the largest asset upload, and refuses one that is not a positive number', () => {
+    expect(
+      loadServerConfig({ JWT_SECRET: secret, ASSET_MAX_FILE_BYTES: '1048576' }).assets.maxFileBytes
+    ).toBe(1048576);
+    expect(() => loadServerConfig({ JWT_SECRET: secret, ASSET_MAX_FILE_BYTES: '0' })).toThrow(
+      'ASSET_MAX_FILE_BYTES'
+    );
   });
 
   it('reads the development options', () => {

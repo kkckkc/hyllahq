@@ -34,6 +34,8 @@ import { createRolesHandler } from './domain/workspace/rolesOrpc';
 import { createServiceAccountsHandler } from './domain/serviceAccounts/serviceAccountsOrpc';
 import { createWorkspaceHandler } from './domain/workspace/workspaceOrpc';
 import { createApiTokensHandler } from './domain/apiTokens/apiTokensOrpc';
+import { createAssetFilesHandler } from './domain/assets/assetFilesHandler';
+import { createAssetsHandler } from './domain/assets/assetsOrpc';
 import { createAuthMiddleware } from './middleware/auth';
 import { createClientIpResolver } from './utils/clientIp';
 import {
@@ -50,6 +52,8 @@ import { securityHeaders } from './middleware/securityHeaders';
 import { createStaticFilesMiddleware } from './middleware/staticFiles';
 import { createLogger } from './utils/logger';
 import { createOpenApiHandler } from './utils/openApiSpec';
+import type { FileStorage } from './storage/fileStorage';
+import { createMemoryStorage } from './storage/memoryStorage';
 
 const logger = createLogger('http');
 
@@ -62,6 +66,8 @@ export type AppDependencies = {
   /** Flipped by the entry point when shutting down, so that readiness fails first */
   readiness?: ReadinessState;
   metrics?: Metrics;
+  /** Where uploaded files are kept; in memory when left out, as in tests */
+  storage?: FileStorage;
 };
 
 export const createApp = (deps: AppDependencies) => {
@@ -75,6 +81,7 @@ export const createApp = (deps: AppDependencies) => {
 
   // The web app is served same-origin (Vite proxies /api in development), so no CORS headers
   const metrics = deps.metrics ?? createMetrics();
+  const storage = deps.storage ?? createMemoryStorage();
   app.use(createRequestLoggingMiddleware(metrics));
   app.use(securityHeaders);
   // Operational endpoints sit before the static files, which would answer them with the app shell
@@ -123,6 +130,14 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createImportSourcesHandler(deps.db));
   app.use(createEventsHandler(deps.db));
   app.use(createWebhooksHandler(deps));
+  app.use(
+    createAssetFilesHandler({
+      db: deps.db,
+      storage,
+      maxFileBytes: deps.config.assets.maxFileBytes
+    })
+  );
+  app.use(createAssetsHandler(deps.db, storage));
 
   return app;
 };

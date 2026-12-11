@@ -1,4 +1,10 @@
-import { assertSegment, FileNotFoundError, type FileStorage } from './fileStorage';
+import {
+  assertSegment,
+  bytesOf,
+  FileNotFoundError,
+  type FileStorage,
+  streamOf
+} from './fileStorage';
 
 const keyOf = (...segments: string[]) => {
   segments.forEach(assertSegment);
@@ -14,11 +20,15 @@ export const createMemoryStorage = (): FileStorage => {
       const key = keyOf(workspaceId, scope, name);
       const content = files.get(key);
       if (content === undefined) throw new FileNotFoundError(key);
-      return new Uint8Array(content);
+      return streamOf(content);
     },
     exists: async (workspaceId, scope, name) => files.has(keyOf(workspaceId, scope, name)),
     write: async (workspaceId, scope, name, content) => {
-      files.set(keyOf(workspaceId, scope, name), new Uint8Array(content));
+      const key = keyOf(workspaceId, scope, name);
+      // Collected first, so a stream that fails leaves the old content
+      const bytes = await bytesOf(content);
+      files.set(key, bytes);
+      return { size: bytes.byteLength };
     },
     delete: async (workspaceId, scope, name) => {
       files.delete(keyOf(workspaceId, scope, name));

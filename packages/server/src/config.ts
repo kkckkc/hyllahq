@@ -63,7 +63,12 @@ const serverEnvSchema = z.object({
     .number()
     .int()
     .positive()
-    .default(50 * 1024 * 1024)
+    .default(50 * 1024 * 1024),
+  ASSET_MAX_FILE_BYTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(200 * 1024 * 1024)
 });
 
 // Local development conveniences; they must never be switched on in production
@@ -123,6 +128,7 @@ export type ServerConfig = {
   jwt: { secret: string; accessExpirySeconds: number; refreshExpirySeconds: number };
   /** Imports and exports: the largest file that can be uploaded to import. */
   transfers: { maxFileBytes: number };
+  assets: { maxFileBytes: number };
   webhooks: WebhookConfig;
 };
 
@@ -227,6 +233,7 @@ export const loadServerConfig = (env: Env): ServerConfig => {
       refreshExpirySeconds: values.JWT_REFRESH_TOKEN_EXPIRY
     },
     transfers: { maxFileBytes: values.IMPORT_MAX_FILE_BYTES },
+    assets: { maxFileBytes: values.ASSET_MAX_FILE_BYTES },
     webhooks: loadWebhookConfig(env)
   };
 };

@@ -284,6 +284,7 @@ Configuration is read from environment variables:
 | `WEB_DIST_DIR`                                        | `/app/packages/web/dist` | Built web app served by the server; unset to serve only the API  |
 | `JOB_SERVER_*`, `*_RETENTION_DAYS`                    |                          | See [Background jobs](#background-jobs)                          |
 | `IMPORT_MAX_FILE_BYTES`                               | 52428800                 | Largest CSV file that can be uploaded for import                 |
+| `ASSET_MAX_FILE_BYTES`                                | 209715200                | Largest file that can be uploaded to the asset library           |
 | `WEBHOOK_ALLOW_PRIVATE_NETWORKS`                      | `false` in production    | Lets webhooks post to private addresses, such as an internal ERP |
 | `WEBHOOK_*`                                           |                          | See [Change events and webhooks](#change-events-and-webhooks)    |
 
@@ -294,8 +295,8 @@ Notes:
 - Migrations are applied automatically when the app or job server starts.
 - With SQLite, keep the data on a volume and run the job server on the same host and volume. For
   several hosts use PostgreSQL (`--profile postgres` in the compose example).
-- Stored files are kept in `STORAGE_FS_PATH`, which the app and job server must share, so with
-  several hosts it has to be a shared volume.
+- Stored files, such as the files of assets and their thumbnails, are kept in `STORAGE_FS_PATH`,
+  which the app and job server must share, so with several hosts it has to be a shared volume.
 - Observability:
   - Every response carries an `x-request-id` (a well-formed incoming one is kept). Logs are JSON
     lines in production, with the request id on every line written while handling a request,

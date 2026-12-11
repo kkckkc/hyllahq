@@ -17,13 +17,13 @@ const main = async () => {
   configureLogger(config.logging);
   const readiness = { shuttingDown: false };
   const db = await createDatabase(loadDbConfig(process.env));
-  // Not used by any endpoint yet; created at startup so that a bad configuration fails fast
-  await createStorage(loadStorageConfig(process.env));
+  const storage = await createStorage(loadStorageConfig(process.env));
   await backfillCompleteness(db);
   const app = createApp({
     db,
     config,
     readiness,
+    storage,
     authProvider: createAuthProvider(config.authMode, {
       db,
       passwordHasher: argon2PasswordHasher

@@ -20,6 +20,7 @@ import { SqliteValuesDatabase } from '../domain/values/db/sqliteValues';
 import { SqliteVariantsDatabase } from '../domain/variants/db/sqliteVariants';
 import { SqliteEventsDatabase } from '../domain/events/db/sqliteEvents';
 import { SqliteWebhooksDatabase } from '../domain/webhooks/db/sqliteWebhooks';
+import { SqliteAssetsDatabase } from '../domain/assets/db/sqliteAssets';
 import { SqliteWorkspaceDatabase } from '../domain/workspace/db/sqliteWorkspace';
 import type { DatabaseAdapter } from './database';
 import { runSqliteMigrations } from './migrate';
@@ -53,6 +54,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   const history = new SqliteHistoryDatabase(db);
   const events = new SqliteEventsDatabase(db);
   const webhooks = new SqliteWebhooksDatabase(db);
+  const assets = new SqliteAssetsDatabase(db);
 
   // There is a single connection, so transactions are queued rather than interleaved. Statements
   // issued outside a transaction while one is open still become part of it.
@@ -82,6 +84,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     history,
     events,
     webhooks,
+    assets,
     core: {
       driver: 'sqlite',
       close: async () => {
@@ -129,6 +132,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     history,
     events,
     webhooks,
+    assets,
     core: {
       driver: 'sqlite',
       close: async () => {

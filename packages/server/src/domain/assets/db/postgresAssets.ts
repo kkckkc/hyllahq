@@ -1,0 +1,108 @@
+import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
+import type { AssetDb, AssetFilter, AssetRowDb, AssetsDatabase } from './assetsDatabase';
+
+/** Escapes LIKE wildcards so that the search text is matched literally. */
+const like = (text: string) => `%${text.replace(/[\\%_]/g, match => `\\${match}`)}%`;
+
+// size is a BIGINT, which the driver returns as a string
+const mapAsset = (row: AssetRowDb): AssetRowDb => ({ ...row, size: Number(row.size) });
+
+export class PostgresAssetsDatabase extends PostgresDatabaseBase implements AssetsDatabase {
+  private select() {
+    return this.sql`
+      SELECT a.*, u.display_name AS created_by_name,
+        COALESCE((SELECT array_agg(tag ORDER BY tag) FROM asset_tag WHERE asset_id = a.id), '{}')
+          AS tags
+      FROM asset a LEFT JOIN app_user u ON u.id = a.created_by`;
+  }
+
+  private where(filter: AssetFilter) {
+    const tags = [...new Set(filter.tags ?? [])];
+    return this.sql`
+      WHERE a.workspace_id = ${filter.workspaceId}
+      ${filter.kind === undefined ? this.sql`` : this.sql`AND a.kind = ${filter.kind}`}
+      ${
+        filter.search === undefined || filter.search === ''
+          ? this.sql``
+          : this.sql`AND a.name ILIKE ${like(filter.search)}`
+      }
+      ${
+        tags.length === 0
+          ? this.sql``
+          : this.sql`AND (SELECT COUNT(*) FROM asset_tag t
+              WHERE t.asset_id = a.id AND t.tag = ANY (${tags}::text[])) = ${tags.length}`
+      }`;
+  }
+
+  async listAssets(filter: AssetFilter) {
+    const where = this.where(filter);
+    const order =
+      filter.sort === 'largest'
+        ? this.sql`a.size DESC, a.created_at DESC, a.id`
+        : this.sql`a.created_at DESC, a.id`;
+    const counts = await this.sql<{ total: number }[]>`
+      SELECT COUNT(*)::int AS total FROM asset a ${where}
+    `.catch(normalizePostgresError);
+    const items = await this.sql<AssetRowDb[]>`
+      ${this.select()} ${where} ORDER BY ${order} LIMIT ${filter.limit} OFFSET ${filter.offset}
+    `.catch(normalizePostgresError);
+    return { items: items.map(mapAsset), total: counts[0]!.total };
+  }
+
+  async getAsset(workspaceId: string, id: string) {
+    const rows = await this.sql<AssetRowDb[]>`
+      ${this.select()} WHERE a.workspace_id = ${workspaceId} AND a.id = ${id}
+    `.catch(normalizePostgresError);
+    return rows[0] === undefined ? null : mapAsset(rows[0]);
+  }
+
+  async createAsset(asset: AssetDb) {
+    const { tags, ...row } = asset;
+    await this.sql`INSERT INTO asset ${this.sql(row)}`.catch(normalizePostgresError);
+    await this.insertTags(asset.id, tags);
+  }
+
+  async updateAsset(asset: AssetDb) {
+    const result = await this.sql`
+      UPDATE asset SET kind = ${asset.kind}, name = ${asset.name},
+        content_type = ${asset.content_type}, size = ${asset.size}, sha256 = ${asset.sha256},
+        file_key = ${asset.file_key}, width = ${asset.width}, height = ${asset.height},
+        duration_ms = ${asset.duration_ms}, has_thumbnail = ${asset.has_thumbnail},
+        updated_by = ${asset.updated_by}, updated_at = ${asset.updated_at}
+      WHERE workspace_id = ${asset.workspace_id} AND id = ${asset.id}
+    `.catch(normalizePostgresError);
+    if (result.count !== 1) return false;
+    await this.sql`DELETE FROM asset_tag WHERE asset_id = ${asset.id}`.catch(
+      normalizePostgresError
+    );
+    await this.insertTags(asset.id, asset.tags);
+    return true;
+  }
+
+  async deleteAsset(workspaceId: string, id: string) {
+    const asset = await this.getAsset(workspaceId, id);
+    if (asset === null) return null;
+    await this.sql`
+      DELETE FROM asset WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
+    const { created_by_name: _, ...deleted } = asset;
+    return deleted;
+  }
+
+  async listTags(workspaceId: string) {
+    return [
+      ...(await this.sql<{ tag: string; count: number }[]>`
+        SELECT t.tag, COUNT(*)::int AS count FROM asset_tag t JOIN asset a ON a.id = t.asset_id
+        WHERE a.workspace_id = ${workspaceId} GROUP BY t.tag ORDER BY t.tag
+      `.catch(normalizePostgresError))
+    ];
+  }
+
+  private async insertTags(assetId: string, tags: string[]) {
+    const unique = [...new Set(tags)];
+    if (unique.length === 0) return;
+    await this.sql`
+      INSERT INTO asset_tag ${this.sql(unique.map(tag => ({ asset_id: assetId, tag })))}
+    `.catch(normalizePostgresError);
+  }
+}
