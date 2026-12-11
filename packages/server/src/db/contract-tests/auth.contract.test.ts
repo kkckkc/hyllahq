@@ -49,12 +49,43 @@ for (const { driver, create, skip } of databases) {
       const input = user();
       const created = await db.auth.createUser(input);
 
-      expect(created).toEqual({ ...input, last_login_at: null });
+      expect(created).toEqual({
+        ...input,
+        kind: 'person',
+        service_workspace_id: null,
+        last_login_at: null
+      });
       expect(await db.auth.countUsers()).toBe(1);
       expect(await db.auth.getUser(input.id)).toEqual(created);
       expect(await db.auth.getUserByUsername('JANE')).toEqual(created);
       expect(await db.auth.getUserByEmail('jane@EXAMPLE.com')).toEqual(created);
       expect(await db.auth.getUserByUsername('john')).toBeNull();
+    });
+
+    it('keeps service accounts per workspace', async () => {
+      await db.workspaces.createWorkspace({ id: 'hemma', name: 'Hemma', created_at: now });
+      const service = (username: string, workspace: string, created_at = now) =>
+        user({
+          username,
+          email: null,
+          auth_provider: 'service',
+          password_hash: null,
+          kind: 'service',
+          service_workspace_id: workspace,
+          created_at
+        });
+      const later = new Date(now.getTime() + 1000);
+      const second = await db.auth.createUser(service('svc-b', 'default', later));
+      const first = await db.auth.createUser(service('svc-a', 'default'));
+      await db.auth.createUser(service('svc-c', 'hemma'));
+      await db.auth.createUser(user({ username: 'person', email: null }));
+
+      expect(first).toMatchObject({ kind: 'service', service_workspace_id: 'default' });
+      expect((await db.auth.listServiceAccounts('default')).map(u => u.id)).toEqual([
+        first.id,
+        second.id
+      ]);
+      expect(await db.auth.listServiceAccounts('nowhere')).toEqual([]);
     });
 
     it('rejects duplicate usernames', async () => {

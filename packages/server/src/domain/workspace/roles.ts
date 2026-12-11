@@ -19,13 +19,23 @@ export const sortRoles = <T extends Pick<RoleDb, 'id' | 'label'>>(roles: T[]): T
 export const orderRoleIds = (ids: string[], roles: Pick<RoleDb, 'id' | 'label'>[]): string[] =>
   sortRoles(roles.filter(role => ids.includes(role.id))).map(role => role.id);
 
-/** The users who hold `members.manage` for the whole workspace. */
-const managers = async (db: DatabaseAdapter, workspace: string) =>
-  new Set(
+/**
+ * The people who hold `members.manage` for the whole workspace. Service accounts do not count,
+ * since managing members needs a person signed in.
+ */
+const managers = async (db: DatabaseAdapter, workspace: string) => {
+  const services = new Set((await db.auth.listServiceAccounts(workspace)).map(user => user.id));
+  return new Set(
     (await db.workspaces.listMemberGrants(workspace))
-      .filter(grant => grant.capabilities.includes('members.manage') && !isLimited(grant))
+      .filter(
+        grant =>
+          grant.capabilities.includes('members.manage') &&
+          !isLimited(grant) &&
+          !services.has(grant.user_id)
+      )
       .map(grant => grant.user_id)
   ).size;
+};
 
 /**
  * Runs the change, and refuses it, rolling back with the transaction it is in, if it takes

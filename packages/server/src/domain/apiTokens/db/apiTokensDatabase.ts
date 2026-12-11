@@ -19,6 +19,8 @@ export type ApiTokenDb = {
   last_used_at: Date | null;
   last_used_ip: string | null;
   revoked_at: Date | null;
+  /** Who issued it: the owner, or an administrator for a service account; null when unknown */
+  created_by: string | null;
 };
 
 export type ApiTokensDatabase = {

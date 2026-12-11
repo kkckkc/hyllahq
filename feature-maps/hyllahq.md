@@ -73,7 +73,15 @@
       if the owner loses access. Tokens can expire and be revoked, only a hash of the secret is stored and the secret
       is shown once, and their last use is shown. Tokens cannot use account operations (password, user and token
       management); creating and revoking tokens is recorded as security events and changes made with a token are
-      marked in the audit log.
+      marked in the audit log. Tokens can also belong to a service account (see hh.access.service-accounts).
+
+    - @id:hh.access.service-accounts
+      Workspace administrators can create service accounts for systems such as an ERP or a webshop: members of the
+      workspace that are not people, hold roles like any member, have no password and cannot sign in. Administrators
+      issue and revoke their API tokens on a Service accounts page under Settings, so an integration does not depend
+      on the person who set it up. Deactivating an account stops its tokens at once; accounts are never deleted, so
+      history keeps them. They are marked in the members list, are not offered to other workspaces, and cannot be
+      managed with a token.
 
   - @id:hh.model
     Administrators define what can be recorded about products and how records are structured.
@@ -243,6 +251,22 @@
 
   - @id:hh.integration
     Product data can be exchanged with other systems.
+    - @id:hh.integration.rest-api
+      Everything can be done through a REST API, which the web app also uses. An OpenAPI document generated from the
+      API's contracts describes every operation and who may call it, and the conventions (authentication, errors,
+      paging, bulk use and keeping another system in sync) are documented.
+
+    - @id:hh.integration.bulk-read
+      Other systems can read the whole catalogue page by page, or many records at once by id or external identifier:
+      each record with its identifiers, catalogs and the values it sets itself, optionally narrowed to some locales.
+      A reader sees only what it may, and gets the change feed position to follow changes from after the read.
+
+    - @id:hh.integration.bulk-write
+      Other systems can create and update up to 500 records and their values in one call, matching records by id or
+      external identifier and creating those that do not exist yet, variants included. Each record is saved on its own
+      as one version, so one that fails is reported with its errors per value while the others are saved; values that
+      did not change are skipped, so the same call can be sent again safely.
+
     - @id:hh.integration.channel-export
       A channel's records can be exported flattened to its syndication level.
 

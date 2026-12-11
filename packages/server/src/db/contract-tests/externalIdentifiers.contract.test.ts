@@ -92,6 +92,26 @@ for (const { driver, create, skip } of databases) {
       expect(list[0]?.created_at).toEqual(now);
     });
 
+    it('lists the identifiers of several entities at once', async () => {
+      const first = await entity();
+      const second = await entity();
+      await add(first, 'gtin', '7350000000001');
+      await add(first, 'erp', '1001');
+      await add(second, 'erp', '1002');
+      await entity();
+
+      const byEntity = Map.groupBy(
+        await db.externalIdentifiers.listForEntities('default', [first, second]),
+        item => item.entity_id
+      );
+      expect(byEntity.get(first)?.map(item => `${item.system}:${item.id}`)).toEqual([
+        'erp:1001',
+        'gtin:7350000000001'
+      ]);
+      expect(byEntity.get(second)?.map(item => `${item.system}:${item.id}`)).toEqual(['erp:1002']);
+      expect(await db.externalIdentifiers.listForEntities('default', [])).toEqual([]);
+    });
+
     it('is unique within a system, not across systems', async () => {
       const first = await entity();
       const second = await entity();

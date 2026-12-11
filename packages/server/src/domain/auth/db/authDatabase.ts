@@ -9,9 +9,15 @@ export type UserDbCreate = {
   is_admin: boolean;
   created_at: Date;
   updated_at: Date;
+  /** A person signs in; a service account only uses API tokens. Defaults to `person`. */
+  kind?: UserKind;
+  /** The workspace a service account belongs to; null for people. */
+  service_workspace_id?: string | null;
 };
 
-export type UserDbResult = UserDbCreate & { last_login_at: Date | null };
+export type UserKind = 'person' | 'service';
+
+export type UserDbResult = Required<UserDbCreate> & { last_login_at: Date | null };
 
 export type UserDbUpdate = Partial<
   Pick<UserDbCreate, 'email' | 'display_name' | 'is_active' | 'is_admin' | 'password_hash'>
@@ -74,6 +80,8 @@ export type AuthDatabase = {
   updateUserLastLogin(id: string, at: Date): Promise<void>;
   /** Oldest first. */
   listUsers(): Promise<UserDbResult[]>;
+  /** The service accounts of a workspace, oldest first. */
+  listServiceAccounts(workspaceId: string): Promise<UserDbResult[]>;
   /** Applies the given fields. Returns null if the user does not exist. */
   updateUser(id: string, changes: UserDbUpdate, at: Date): Promise<UserDbResult | null>;
 

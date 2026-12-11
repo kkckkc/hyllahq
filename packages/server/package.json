@@ -17,6 +17,7 @@
     "@hyllahq/api-types": "workspace:*",
     "@orpc/openapi": "^1.15.0",
     "@orpc/server": "^1.15.0",
+    "@orpc/zod": "^1.17.3",
     "argon2": "^0.45.1",
     "better-sqlite3": "^13.0.2",
     "h3": "2.0.8",

@@ -6,6 +6,7 @@ import type { ServerConfig } from './config';
 import type { DatabaseAdapter } from './db/database';
 import { createAttributesHandler } from './domain/attributes/attributesOrpc';
 import { createEntitiesHandler } from './domain/entities/entitiesOrpc';
+import { createRecordsHandler } from './domain/records/recordsOrpc';
 import { createProtectedAuthHandler, createPublicHandler } from './domain/auth/authOrpc';
 import { createDevHandler } from './domain/dev/devOrpc';
 import { createUsersHandler } from './domain/auth/usersOrpc';
@@ -30,6 +31,7 @@ import { createValuesHandler } from './domain/values/valuesOrpc';
 import { createConflictsHandler } from './domain/conflicts/conflictsOrpc';
 import { createMembersHandler } from './domain/workspace/membersOrpc';
 import { createRolesHandler } from './domain/workspace/rolesOrpc';
+import { createServiceAccountsHandler } from './domain/serviceAccounts/serviceAccountsOrpc';
 import { createWorkspaceHandler } from './domain/workspace/workspaceOrpc';
 import { createApiTokensHandler } from './domain/apiTokens/apiTokensOrpc';
 import { createAuthMiddleware } from './middleware/auth';
@@ -47,6 +49,7 @@ import { createDevLatencyMiddleware } from './middleware/devLatency';
 import { securityHeaders } from './middleware/securityHeaders';
 import { createStaticFilesMiddleware } from './middleware/staticFiles';
 import { createLogger } from './utils/logger';
+import { createOpenApiHandler } from './utils/openApiSpec';
 
 const logger = createLogger('http');
 
@@ -80,6 +83,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createMetricsHandler(metrics, deps.config.metrics));
   if (deps.config.webDistDir) app.use(createStaticFilesMiddleware(deps.config.webDistDir));
   app.use(createDevLatencyMiddleware(deps.config.dev));
+  app.use(createOpenApiHandler());
   app.use(createPublicHandler(deps));
   app.use(createDevHandler(deps));
   app.use(
@@ -97,8 +101,10 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createWorkspaceHandler(deps.db));
   app.use(createMembersHandler(deps.db));
   app.use(createRolesHandler(deps.db));
+  app.use(createServiceAccountsHandler(deps));
   app.use(createAttributesHandler(deps.db));
   app.use(createEntitiesHandler(deps.db));
+  app.use(createRecordsHandler(deps.db));
   app.use(createValuesHandler(deps.db));
   app.use(createConflictsHandler(deps.db));
   app.use(createValidationHandler(deps.db));

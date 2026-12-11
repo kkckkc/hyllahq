@@ -131,7 +131,9 @@ export const MembersPage = () => {
                     <span className={styles.name}>
                       <span className={styles.nameText}>{member.display_name}</span>
                       <span className={styles.sub}>
-                        {member.email ?? member.username}
+                        {member.kind === 'service'
+                          ? 'Service account'
+                          : (member.email ?? member.username)}
                         {!member.is_active && ' · Deactivated'}
                       </span>
                     </span>

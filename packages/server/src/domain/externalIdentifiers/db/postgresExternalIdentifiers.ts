@@ -16,6 +16,14 @@ export class PostgresExternalIdentifiersDatabase
     `.catch(normalizePostgresError);
   }
 
+  async listForEntities(workspaceId: string, entityIds: readonly string[]) {
+    return await this.sql<ExternalIdentifierDb[]>`
+      SELECT * FROM external_identifier
+      WHERE workspace_id = ${workspaceId} AND entity_id = ANY(${[...entityIds]}::text[])
+      ORDER BY entity_id, system, id
+    `.catch(normalizePostgresError);
+  }
+
   async add(identifier: ExternalIdentifierDb) {
     await this.sql`INSERT INTO external_identifier ${this.sql(identifier)}`.catch(
       normalizePostgresError

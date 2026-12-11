@@ -36,6 +36,7 @@ import { CatalogPage, type CatalogSearch } from './catalog/CatalogPage';
 import { EntityDetailPage } from './catalog/EntityDetailPage';
 import { NewEntityPage } from './catalog/NewEntityPage';
 import { ApiTokensPage } from './settings/ApiTokensPage';
+import { ServiceAccountsPage } from './settings/ServiceAccountsPage';
 import { WebhooksPage } from './settings/WebhooksPage';
 import { SettingsLayout } from './settings/SettingsLayout';
 import { ImportPage } from './transfers/ImportPage';
@@ -330,6 +331,13 @@ const membersRoute = createRoute({
   component: MembersPage
 });
 
+const serviceAccountsRoute = createRoute({
+  beforeLoad: requireCan('members.manage'),
+  getParentRoute: () => settingsRoute,
+  path: '/service-accounts',
+  component: ServiceAccountsPage
+});
+
 const usersRoute = createRoute({
   beforeLoad: async ({ params }) => {
     const user = await queryClient.ensureQueryData(currentUserQuery);
@@ -536,6 +544,7 @@ export const router = createRouter({
           settingsIndexRoute,
           localesRoute,
           membersRoute,
+          serviceAccountsRoute,
           usersRoute,
           apiTokensRoute,
           webhooksRoute,

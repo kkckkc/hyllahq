@@ -54,6 +54,8 @@ export type RunningServer = {
   api: Api;
   /** A client that is not signed in. */
   anonymous: Api;
+  /** A client that signs in with this bearer token, such as an API token. */
+  client: (token: string) => Api;
   stop: () => Promise<void>;
 };
 
@@ -116,6 +118,7 @@ export const startServer = async (driver: Driver): Promise<RunningServer> => {
     url,
     api: createClient(url, tokens.access_token),
     anonymous,
+    client: token => createClient(url, token),
     stop: () =>
       new Promise<void>(resolveStop => {
         child.once('exit', () => resolveStop());

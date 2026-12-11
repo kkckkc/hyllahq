@@ -1,6 +1,4 @@
-import { randomUUID } from 'node:crypto';
-import { type ApiToken, apiTokensContract } from '@hyllahq/api-types/apiTokensContract';
-import { capabilityProblem, type Grant, scopeProblem } from '@hyllahq/api-types/permissions';
+import { apiTokensContract } from '@hyllahq/api-types/apiTokensContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { AppDependencies } from '../../app';
 import type { AuthenticatedEvent } from '../../middleware/auth';
@@ -9,10 +7,7 @@ import { createClientIpResolver } from '../../utils/clientIp';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { recordSecurityEvent } from '../auth/securityEvents';
-import { capabilitiesOf, scopeOf, toAccess } from '../workspace/access';
-import { unknownLimit } from '../workspace/grantLimits';
-import { beyondOwner, generateApiToken, narrowToOwner } from './apiTokens';
-import type { ApiTokenDb } from './db/apiTokensDatabase';
+import { issueApiToken, toApiToken } from './issueApiToken';
 
 type Context = AppDependencies & {
   event: AuthenticatedEvent;
@@ -20,24 +15,6 @@ type Context = AppDependencies & {
 };
 
 const base = implement(apiTokensContract).$context<Context>().use(enforceAccess);
-
-const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
-
-const toApiToken = (token: ApiTokenDb): ApiToken => ({
-  id: token.id,
-  name: token.name,
-  workspace: token.workspace_id,
-  capabilities: capabilitiesOf(token.capabilities),
-  catalogs: token.catalogs,
-  locales: token.locales,
-  attribute_groups: token.attribute_groups,
-  prefix: token.prefix,
-  created_at: token.created_at.toISOString(),
-  expires_at: token.expires_at?.toISOString() ?? null,
-  last_used_at: token.last_used_at?.toISOString() ?? null,
-  last_used_ip: token.last_used_ip,
-  revoked_at: token.revoked_at?.toISOString() ?? null
-});
 
 const router = base.router({
   apiTokens: {
@@ -49,61 +26,14 @@ const router = base.router({
     create: base.apiTokens.create.handler(async ({ input, context }) => {
       const { db } = context;
       const { user } = context.event.context;
-      await requireWorkspace(db, input.workspace);
-
-      const capabilities = [...new Set(input.capabilities)];
-      const catalogs = [...new Set(input.catalogs)];
-      const locales = [...new Set(input.locales)];
-      const attributeGroups = [...new Set(input.attribute_groups)];
-      const problem =
-        capabilityProblem(capabilities) ??
-        (catalogs.length > 0 || locales.length > 0 || attributeGroups.length > 0
-          ? scopeProblem(capabilities)
-          : null);
-      if (problem !== null) throw badRequest(problem);
-      const unknown = await unknownLimit(db, input.workspace, {
-        catalogs,
-        locales,
-        attribute_groups: attributeGroups
+      const { workspace, ...request } = input;
+      await requireWorkspace(db, workspace);
+      const { token, secret } = await issueApiToken(db, {
+        owner: user,
+        workspace,
+        request,
+        createdBy: user.id
       });
-      if (unknown !== null) throw badRequest(unknown);
-
-      const expiresAt = input.expires_at === null ? null : new Date(input.expires_at);
-      const now = new Date();
-      if (expiresAt !== null && expiresAt <= now) throw badRequest('Expiry must be in the future');
-
-      // A token never gets more than its owner has, so the owner must hold all of it now
-      const requested: Grant = {
-        capabilities,
-        ...scopeOf({ catalogs, locales, attribute_groups: attributeGroups })
-      };
-      const owned = toAccess(user, await db.workspaces.listUserGrants(user.id, input.workspace));
-      const excess = beyondOwner(requested, narrowToOwner(requested, owned));
-      if (excess.length > 0) {
-        throw new ORPCError('FORBIDDEN', {
-          message: `You do not have access to give a token: ${excess.join(', ')}`
-        });
-      }
-
-      const secret = generateApiToken();
-      const token: ApiTokenDb = {
-        id: randomUUID(),
-        user_id: user.id,
-        workspace_id: input.workspace,
-        name: input.name,
-        token_hash: secret.hash,
-        prefix: secret.prefix,
-        capabilities,
-        catalogs,
-        locales,
-        attribute_groups: attributeGroups,
-        created_at: now,
-        expires_at: expiresAt,
-        last_used_at: null,
-        last_used_ip: null,
-        revoked_at: null
-      };
-      await db.apiTokens.createToken(token);
       await recordSecurityEvent(db, {
         type: 'api_token_created',
         username: user.username,
@@ -113,7 +43,7 @@ const router = base.router({
           context.event.req.headers.get('x-forwarded-for')
         )
       });
-      return { ...toApiToken(token), token: secret.secret };
+      return { ...toApiToken(token), token: secret };
     }),
 
     revoke: base.apiTokens.revoke.handler(async ({ input, context }) => {

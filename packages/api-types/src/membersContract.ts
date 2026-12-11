@@ -5,7 +5,7 @@ import { z } from 'zod';
 const workspaceParam = z.object({ workspace: z.string() });
 const userParam = workspaceParam.extend({ user_id: z.string() });
 
-const scopedRoleSchema = z
+export const scopedRoleSchema = z
   .object({
     role: z.string().describe('Id of the role'),
     catalogs: z
@@ -33,6 +33,9 @@ const memberSchema = z.object({
   display_name: z.string(),
   email: z.string().nullable(),
   is_active: z.boolean(),
+  kind: z
+    .enum(['person', 'service'])
+    .describe('A person, or a service account that signs in only with API tokens'),
   roles: z
     .array(z.string())
     .describe('Ids of the roles the user holds for the whole workspace, see `roles.list`'),

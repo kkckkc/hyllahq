@@ -146,6 +146,14 @@ for (const { driver, create, skip } of databases) {
           [first, second].sort()
         );
 
+        const byEntity = Map.groupBy(
+          await db.catalogs.listForEntities('default', [first, second, randomUUID()]),
+          row => row.entity_id
+        );
+        expect(byEntity.get(first)?.map(row => row.catalog_code)).toEqual(['norway', 'sweden']);
+        expect(byEntity.get(second)?.map(row => row.catalog_code)).toEqual(['sweden']);
+        expect(byEntity.size).toBe(2);
+
         expect(await db.catalogs.removeFromCatalog('default', first, 'norway')).toBe(true);
         expect(await db.catalogs.removeFromCatalog('default', first, 'norway')).toBe(false);
         expect(await db.catalogs.listEntityIds('default', 'norway')).toEqual([]);

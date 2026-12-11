@@ -45,6 +45,7 @@ export const enforceAccess = os
     }
 
     const { capability, entity, locale: localeField, attribute: attributeField } = spec;
+    if (spec.session === true && byToken) throw forbidden('Not available to API tokens');
     const held =
       access !== undefined &&
       (isScopable(capability)

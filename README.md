@@ -66,6 +66,14 @@ Parts are styled by class; variants by data attributes (`data-variant`, `data-to
 Design tokens and both themes are in `src/tokens.css`. Browse the components with `pnpm storybook`
 (http://localhost:6006).
 
+## API
+
+Everything is available through the REST API under `/api`; the OpenAPI document is at
+`/api/openapi.json`. See [docs/api.md](docs/api.md) for authentication, errors, paging, the bulk
+endpoints (`/api/workspaces/{workspace}/records`) and how to keep another system in sync. Contracts in
+`packages/api-types` are the source of truth: give a new procedure a `description` when its route
+does not say what it does.
+
 ## Authentication
 
 `AUTH_MODE` selects the provider; only `local` (username and password) exists so far. Providers
@@ -76,6 +84,12 @@ With `AUTH_MODE=local`, administrators create, edit and deactivate users under S
 and set their passwords. Everyone can change their own password from the user menu. Deactivating a
 user or changing a password ends all of that user's sessions. Users cannot deactivate or demote
 themselves. With any other provider these pages and endpoints are unavailable.
+
+Systems sign in with API tokens (`hqt_…`, sent as `Authorization: Bearer`). Users create their own
+under Settings > API tokens. Workspace administrators create service accounts under Settings >
+Service accounts and issue tokens for them. A service account is an `app_user` with
+`kind = 'service'` that belongs to one workspace, holds roles there like any member, has no
+password and is not listed with the platform users.
 
 ### Workspace access
 
