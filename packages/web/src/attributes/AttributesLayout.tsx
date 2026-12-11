@@ -22,17 +22,19 @@ import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { SecondaryCount, SecondaryLayout, secondaryLinkClass } from '../routes/SecondaryLayout';
 import { AttributeGroupDialog } from './AttributeGroupDialog';
-import { attributeGroupsQuery, attributesQuery, errorMessage, WORKSPACE } from './attributeQueries';
+import { attributeGroupsQuery, attributesQuery, errorMessage } from './attributeQueries';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 type Dialogs = { group: AttributeGroup | null } | null;
 
 /** The secondary sidebar of the attributes: all of them, or those of one group. */
 export const AttributesLayout = () => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { groupId } = useParams({ strict: false });
-  const groups = useQuery(attributeGroupsQuery);
-  const attributes = useQuery(attributesQuery);
+  const groups = useQuery(attributeGroupsQuery(workspace));
+  const attributes = useQuery(attributesQuery(workspace));
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [removing, setRemoving] = useState<AttributeGroup | null>(null);
   const canEdit = useCan('schema.edit');
@@ -44,15 +46,15 @@ export const AttributesLayout = () => {
   }
 
   const remove = useMutation({
-    mutationFn: (group: AttributeGroup) =>
-      api.attributeGroups.delete({ workspace: WORKSPACE, id: group.id }),
+    mutationFn: (group: AttributeGroup) => api.attributeGroups.delete({ workspace, id: group.id }),
     onSuccess: async (_, group) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['attributeGroups'] }),
         queryClient.invalidateQueries({ queryKey: ['attributes'] })
       ]);
       setRemoving(null);
-      if (group.id === groupId) await navigate({ to: '/attributes' });
+      if (group.id === groupId)
+        await navigate({ to: '/$workspace/attributes', params: { workspace } });
     }
   });
 
@@ -73,15 +75,20 @@ export const AttributesLayout = () => {
         )
       }
     >
-      <Link to="/attributes" className={secondaryLinkClass} activeOptions={{ exact: true }}>
+      <Link
+        to="/$workspace/attributes"
+        params={{ workspace }}
+        className={secondaryLinkClass}
+        activeOptions={{ exact: true }}
+      >
         All
         {attributes.data && <SecondaryCount>{attributes.data.length}</SecondaryCount>}
       </Link>
       {(groups.data ?? []).map(group => {
         const link = (
           <Link
-            to="/attributes/$groupId"
-            params={{ groupId: group.id }}
+            to="/$workspace/attributes/$groupId"
+            params={{ workspace, groupId: group.id }}
             className={secondaryLinkClass}
           >
             {group.label}
@@ -113,7 +120,10 @@ export const AttributesLayout = () => {
           key={dialog.group?.id ?? 'new'}
           group={dialog.group}
           onCreated={group =>
-            navigate({ to: '/attributes/$groupId', params: { groupId: group.id } })
+            navigate({
+              to: '/$workspace/attributes/$groupId',
+              params: { workspace, groupId: group.id }
+            })
           }
           onClose={() => setDialog(null)}
         />

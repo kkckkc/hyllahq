@@ -4,9 +4,10 @@ import { useCanSomewhere } from '../auth/workspaceAccess';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { openConflictCountQuery } from '../conflicts/conflictQueries';
 import type { ReactNode } from 'react';
-import { Brand } from './Brand';
 import styles from './Sidebar.module.css';
 import { UserSection } from './UserSection';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const Icon = ({ children }: { children: ReactNode }) => (
   <svg
@@ -138,17 +139,21 @@ const Section = ({ label, children }: { label: string; children: ReactNode }) =>
 );
 
 export const Sidebar = () => {
-  const entityTypes = useQuery(entityTypesQuery);
+  const workspace = useWorkspaceId();
+  const entityTypes = useQuery(entityTypesQuery(workspace));
   const canImport = useCanSomewhere('data.edit');
-  const openConflicts = useQuery(openConflictCountQuery()).data?.open ?? 0;
+  const openConflicts = useQuery(openConflictCountQuery(workspace)).data?.open ?? 0;
   return (
     <div className={styles.sidebar}>
-      <div className={styles.brand}>
-        <Brand />
-      </div>
+      <WorkspaceSwitcher />
       <nav aria-label="Main" className={styles.menu}>
         <div className={styles.section}>
-          <Link to="/" activeOptions={{ exact: true }} className={styles.link}>
+          <Link
+            to="/$workspace"
+            params={{ workspace }}
+            activeOptions={{ exact: true }}
+            className={styles.link}
+          >
             <HomeIcon />
             Home
           </Link>
@@ -157,59 +162,64 @@ export const Sidebar = () => {
           {(entityTypes.data ?? []).map(entityType => (
             <Link
               key={entityType.id}
-              to="/catalog/$entityTypeId"
-              params={{ entityTypeId: entityType.id }}
+              to="/$workspace/catalog/$entityTypeId"
+              params={{ workspace, entityTypeId: entityType.id }}
               className={styles.link}
             >
               <ProductsIcon />
               {entityType.label}
             </Link>
           ))}
-          <Link to="/category-trees" className={styles.link}>
+          <Link to="/$workspace/category-trees" params={{ workspace }} className={styles.link}>
             <CategoryTreesIcon />
             Categories
           </Link>
         </Section>
         <Section label="Model">
-          <Link to="/attributes" className={styles.link}>
+          <Link to="/$workspace/attributes" params={{ workspace }} className={styles.link}>
             <AttributesIcon />
             Attributes
           </Link>
-          <Link to="/entity-types" className={styles.link}>
+          <Link to="/$workspace/entity-types" params={{ workspace }} className={styles.link}>
             <EntityTypesIcon />
             Entity types
           </Link>
-          <Link to="/relation-types" className={styles.link}>
+          <Link to="/$workspace/relation-types" params={{ workspace }} className={styles.link}>
             <RelationTypesIcon />
             Relation types
           </Link>
         </Section>
         <Section label="Distribution">
-          <Link to="/catalogs" className={styles.link}>
+          <Link to="/$workspace/catalogs" params={{ workspace }} className={styles.link}>
             <CatalogsIcon />
             Catalogs
           </Link>
-          <Link to="/channels" className={styles.link}>
+          <Link to="/$workspace/channels" params={{ workspace }} className={styles.link}>
             <ChannelsIcon />
             Channels
           </Link>
-          <Link to="/completeness" className={styles.link}>
+          <Link to="/$workspace/completeness" params={{ workspace }} className={styles.link}>
             <CompletenessIcon />
             Completeness
           </Link>
         </Section>
         <Section label="Data in & out">
           {canImport && (
-            <Link to="/import" className={styles.link}>
+            <Link to="/$workspace/import" params={{ workspace }} className={styles.link}>
               <ImportIcon />
               Import
             </Link>
           )}
-          <Link to="/import-sources" className={styles.link}>
+          <Link to="/$workspace/import-sources" params={{ workspace }} className={styles.link}>
             <ImportSourcesIcon />
             Import sources
           </Link>
-          <Link to="/conflicts" search={{}} className={styles.link}>
+          <Link
+            to="/$workspace/conflicts"
+            params={{ workspace }}
+            search={{}}
+            className={styles.link}
+          >
             <ConflictsIcon />
             Conflicts
             {openConflicts > 0 && (
@@ -219,13 +229,13 @@ export const Sidebar = () => {
               </span>
             )}
           </Link>
-          <Link to="/jobs" search={{}} className={styles.link}>
+          <Link to="/$workspace/jobs" params={{ workspace }} search={{}} className={styles.link}>
             <JobsIcon />
             Jobs
           </Link>
         </Section>
         <Section label="System">
-          <Link to="/settings" className={styles.link}>
+          <Link to="/$workspace/settings" params={{ workspace }} className={styles.link}>
             <SettingsIcon />
             Settings
           </Link>

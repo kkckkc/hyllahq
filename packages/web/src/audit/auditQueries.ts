@@ -1,6 +1,5 @@
 import type { AuditEntry } from '@hyllahq/api-types/auditContract';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
-import { WORKSPACE } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 
 export const AUDIT_PAGE_SIZE = 15;
@@ -39,12 +38,12 @@ export type AuditSearch = {
 const startOfDay = (date: string) => `${date}T00:00:00.000Z`;
 const endOfDay = (date: string) => `${date}T23:59:59.999Z`;
 
-export const auditQuery = (search: AuditSearch) =>
+export const auditQuery = (workspace: string, search: AuditSearch) =>
   queryOptions({
-    queryKey: ['audit', WORKSPACE, search],
+    queryKey: ['audit', workspace, search],
     queryFn: () =>
       api.audit.list({
-        workspace: WORKSPACE,
+        workspace,
         q: search.q,
         kind: search.kind,
         action: search.action,

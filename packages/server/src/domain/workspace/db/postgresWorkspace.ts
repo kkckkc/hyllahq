@@ -51,6 +51,13 @@ export class PostgresWorkspaceDatabase extends PostgresDatabaseBase implements W
     return rows[0] ?? null;
   }
 
+  async createWorkspace(workspace: WorkspaceDb) {
+    await this.sql`
+      INSERT INTO workspace (id, name, created_at)
+      VALUES (${workspace.id}, ${workspace.name}, ${workspace.created_at})
+    `.catch(normalizePostgresError);
+  }
+
   async listRoles(workspaceId: string) {
     const rows = await this.sql<RoleRow[]>`
       SELECT r.id, r.workspace_id, r.label, r.description, r.is_system, r.created_at,

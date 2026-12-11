@@ -19,6 +19,15 @@
       In development only, a menu in the user menu lets a developer sign in as any user without a password; it cannot
       be enabled in production.
 
+    - @id:hh.access.workspace-switcher
+      Every page of the app belongs to a workspace whose identifier is the first segment of its URL. A switcher at the
+      top of the sidebar lists the user's workspaces and moves between them. Signing in opens the workspace used last,
+      or else the first one; all workspaces are also listed on a page of their own.
+
+    - @id:hh.access.workspace-create
+      Platform administrators create workspaces with a name and a permanent URL identifier (suggested from the name);
+      a new workspace starts empty and its creator becomes its workspace admin.
+
     - @id:hh.access.workspace-members
       Workspace administrators add existing users to a workspace and give them roles (workspace admin, editor,
       viewer) that determine what they can see and change; changes to who has access are recorded in the audit log.

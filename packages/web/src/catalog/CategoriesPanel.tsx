@@ -4,7 +4,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Me
 import { useToast } from '@hyllahq/components/Toast';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { categoriesQuery, categoryTreesQuery } from '../categories/categoryQueries';
 import { api } from '../lib/apiClient';
 import { assignableCategories, groupCategories } from './categoryGroups';
@@ -16,23 +16,25 @@ import {
   ErrorBanner
 } from './ClassificationSection';
 import { entityCategoriesQuery } from './entityClassificationQueries';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** The categories a record is assigned to, as chips per tree, with a picker for more. */
 export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEdit: boolean }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const toasts = useToast();
   const [failure, setFailure] = useState<{ message: string; retry: () => void } | null>(null);
-  const assigned = useQuery(entityCategoriesQuery(entityId));
-  const trees = useQuery(categoryTreesQuery);
+  const assigned = useQuery(entityCategoriesQuery(workspace, entityId));
+  const trees = useQuery(categoryTreesQuery(workspace));
   const perTree = useQueries({
-    queries: (trees.data ?? []).map(tree => categoriesQuery(tree.code))
+    queries: (trees.data ?? []).map(tree => categoriesQuery(workspace, tree.code))
   });
   const all = perTree.flatMap(result => result.data ?? []);
 
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: ['entities', 'categories', WORKSPACE, entityId] });
+    queryClient.invalidateQueries({ queryKey: ['entities', 'categories', workspace, entityId] });
   const address = (categoryId: string) => ({
-    workspace: WORKSPACE,
+    workspace,
     id: entityId,
     category_id: categoryId
   });

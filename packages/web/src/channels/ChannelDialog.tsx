@@ -23,7 +23,7 @@ import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
 import {
@@ -33,6 +33,7 @@ import {
   TREE_ROLE_LABELS
 } from './channelDraft';
 import styles from './ChannelsPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** Creates a channel, or changes the name, locales and syndicated level of an existing one. */
 export const ChannelDialog = ({
@@ -49,6 +50,7 @@ export const ChannelDialog = ({
   trees: CategoryTree[];
   onClose: () => void;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const [label, setLabel] = useState(channel?.label ?? '');
   const [selected, setSelected] = useState<string[]>(channel?.locale_codes ?? []);
@@ -74,7 +76,7 @@ export const ChannelDialog = ({
     mutationFn: async () => {
       if (channel) {
         await api.channels.update({
-          workspace: WORKSPACE,
+          workspace,
           channel: channel.code,
           label,
           catalog_code: catalogCode === '' ? null : catalogCode,
@@ -85,7 +87,7 @@ export const ChannelDialog = ({
         return;
       }
       await api.channels.create({
-        workspace: WORKSPACE,
+        workspace,
         code,
         label,
         catalog_code: catalogCode === '' ? null : catalogCode,

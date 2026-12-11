@@ -8,19 +8,24 @@ import { entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
 import { completenessByFamilyQuery } from './completenessQueries';
 import { heatTier, heatTiers, heatmapLayout } from './heatmapLayout';
 import styles from './CompletenessHeatmap.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** Completeness of each family by channel and locale, each cell opening the incomplete records. */
 export const CompletenessHeatmap = () => {
-  const entityTypes = useQuery(entityTypesQuery);
-  const channels = useQuery(channelsQuery);
-  const totals = useQuery(completenessByFamilyQuery);
+  const workspace = useWorkspaceId();
+  const entityTypes = useQuery(entityTypesQuery(workspace));
+  const channels = useQuery(channelsQuery(workspace));
+  const totals = useQuery(completenessByFamilyQuery(workspace));
   // Only the types with something scored are worth choosing
   const scoredTypes = (entityTypes.data ?? []).filter(type =>
     totals.data?.cells.some(cell => cell.entity_type_id === type.id)
   );
   const [chosen, setChosen] = useState<string | undefined>(undefined);
   const entityTypeId = scoredTypes.find(type => type.id === chosen)?.id ?? scoredTypes[0]?.id;
-  const families = useQuery({ ...familiesQuery(entityTypeId ?? ''), enabled: !!entityTypeId });
+  const families = useQuery({
+    ...familiesQuery(workspace, entityTypeId ?? ''),
+    enabled: !!entityTypeId
+  });
 
   const layout =
     entityTypeId && totals.data && channels.data && families.data
@@ -68,7 +73,10 @@ export const CompletenessHeatmap = () => {
         {loaded && scoredTypes.length === 0 && (
           <p className={styles.muted}>
             Nothing is scored yet. Mark attributes as required for a channel on the{' '}
-            <Link to="/entity-types">entity type or family</Link>.
+            <Link to="/$workspace/entity-types" params={{ workspace }}>
+              entity type or family
+            </Link>
+            .
           </p>
         )}
         {layout && layout.rows.length > 0 && entityTypeId && (
@@ -135,8 +143,8 @@ export const CompletenessHeatmap = () => {
                         return (
                           <td key={key}>
                             <Link
-                              to="/catalog/$entityTypeId"
-                              params={{ entityTypeId }}
+                              to="/$workspace/catalog/$entityTypeId"
+                              params={{ workspace, entityTypeId }}
                               search={{
                                 family: row.id,
                                 completenessChannel: cell.channel,

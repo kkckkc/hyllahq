@@ -17,7 +17,8 @@ import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { useCan } from '../auth/workspaceAccess';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { api } from '../lib/apiClient';
@@ -46,11 +47,11 @@ const toggled = <T,>(list: readonly T[], item: T, on: boolean) =>
  * empty list of catalogs or locales means all of those you can see.
  */
 export const WebhookDialog = ({ webhook, onClose }: { webhook?: Webhook; onClose: () => void }) => {
-  const workspace = WORKSPACE;
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const canSeeRecords = useCan('data.view');
-  const catalogs = useQuery({ ...catalogsQuery, enabled: canSeeRecords });
-  const locales = useQuery({ ...localesQuery, enabled: canSeeRecords });
+  const catalogs = useQuery({ ...catalogsQuery(workspace), enabled: canSeeRecords });
+  const locales = useQuery({ ...localesQuery(workspace), enabled: canSeeRecords });
   const [name, setName] = useState(webhook?.name ?? '');
   const [url, setUrl] = useState(webhook?.url ?? '');
   const [topics, setTopics] = useState<EventTopic[]>(

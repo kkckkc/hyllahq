@@ -32,7 +32,8 @@ import {
 } from '@hyllahq/components/Table';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { currentUserQuery } from '../auth/session';
 import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
@@ -77,13 +78,13 @@ type Pending =
   | { kind: 'secret'; secret: string };
 
 export const WebhooksPage = () => {
-  const workspace = WORKSPACE;
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const { data: user } = useQuery(currentUserQuery);
   const isAdmin = useCan('members.manage');
   const webhooks = useQuery(webhooksQuery(workspace));
   const head = useQuery(eventsHeadQuery(workspace));
-  const members = useQuery({ ...membersQuery, enabled: isAdmin });
+  const members = useQuery({ ...membersQuery(workspace), enabled: isAdmin });
   const [creating, setCreating] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -350,7 +351,7 @@ export const WebhooksPage = () => {
 };
 
 const DeliveriesDialog = ({ webhook, onClose }: { webhook: Webhook; onClose: () => void }) => {
-  const workspace = WORKSPACE;
+  const workspace = useWorkspaceId();
   const deliveries = useQuery(webhookDeliveriesQuery(workspace, webhook.id));
   const describe = (delivery: WebhookDelivery) =>
     delivery.kind === 'ping'
@@ -419,7 +420,7 @@ const PositionDialog = ({
   head: number | undefined;
   onClose: () => void;
 }) => {
-  const workspace = WORKSPACE;
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const [position, setPosition] = useState(String(webhook.position));
   const move = useMutation({

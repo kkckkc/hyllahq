@@ -4,7 +4,7 @@ import { Input } from '@hyllahq/components/Input';
 import { useToast } from '@hyllahq/components/Toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import styles from './ClassificationPanel.module.css';
 import {
@@ -16,14 +16,16 @@ import {
 } from './ClassificationSection';
 import { entityIdentifiersQuery } from './entityClassificationQueries';
 import { checkIdentifier } from './identifierDraft';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 type Identifier = { system: string; id: string };
 
 /** The identifiers a record has in other systems. An identifier is edited by replacing it. */
 export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canEdit: boolean }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const toasts = useToast();
-  const identifiers = useQuery(entityIdentifiersQuery(entityId));
+  const identifiers = useQuery(entityIdentifiersQuery(workspace, entityId));
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Identifier | null>(null);
   const [draft, setDraft] = useState({ system: '', identifier: '' });
@@ -38,9 +40,9 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
     setError(null);
   };
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: ['entities', 'identifiers', WORKSPACE, entityId] });
+    queryClient.invalidateQueries({ queryKey: ['entities', 'identifiers', workspace, entityId] });
   const address = (item: Identifier) => ({
-    workspace: WORKSPACE,
+    workspace,
     id: entityId,
     system: item.system,
     identifier: item.id
@@ -50,7 +52,7 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
     mutationFn: async (next: { system: string; identifier: string }) => {
       if (editing?.system === next.system && editing.id === next.identifier) return;
       // Add first, so that a refused new value leaves the old one in place
-      await api.externalIdentifiers.add({ workspace: WORKSPACE, id: entityId, ...next });
+      await api.externalIdentifiers.add({ workspace, id: entityId, ...next });
       if (editing) await api.externalIdentifiers.remove(address(editing));
     },
     onSuccess: async () => {
@@ -83,7 +85,7 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
         children: 'Undo',
         onClick: () =>
           api.externalIdentifiers
-            .add({ workspace: WORKSPACE, id: entityId, system: item.system, identifier: item.id })
+            .add({ workspace, id: entityId, system: item.system, identifier: item.id })
             .then(refresh, failure =>
               setFailure({
                 message: `Couldn't restore ${item.system} ${item.id}: ${errorMessage(failure)}`,

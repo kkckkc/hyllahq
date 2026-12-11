@@ -17,13 +17,15 @@ import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { apiTokensQuery } from './apiTokenQueries';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** Makes a token. The secret is shown once, here, and cannot be retrieved afterwards. */
 export const ApiTokenDialog = ({ onClose }: { onClose: () => void }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [capabilities, setCapabilities] = useState<Capability[]>(['workspace.view']);
@@ -45,7 +47,7 @@ export const ApiTokenDialog = ({ onClose }: { onClose: () => void }) => {
     mutationFn: () =>
       api.apiTokens.create({
         name,
-        workspace: WORKSPACE,
+        workspace,
         capabilities,
         // The date picker gives a day; the token works through the end of it
         expires_at: expires === '' ? null : new Date(`${expires}T23:59:59`).toISOString()

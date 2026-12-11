@@ -18,7 +18,7 @@ import {
 } from '@hyllahq/components/Table';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { channelsQuery } from '../channels/channelQueries';
 import { api } from '../lib/apiClient';
@@ -26,19 +26,21 @@ import { PageHeader } from '../routes/PageHeader';
 import { CatalogDialog } from './CatalogDialog';
 import { catalogsQuery } from './catalogQueries';
 import styles from './CatalogsPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 type Dialogs = { catalog: Catalog | null } | null;
 
 export const CatalogsPage = () => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
-  const catalogs = useQuery(catalogsQuery);
-  const channels = useQuery(channelsQuery);
+  const catalogs = useQuery(catalogsQuery(workspace));
+  const channels = useQuery(channelsQuery(workspace));
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [deleting, setDeleting] = useState<Catalog | null>(null);
   const canEdit = useCan('schema.edit');
 
   const remove = useMutation({
-    mutationFn: (code: string) => api.catalogs.delete({ workspace: WORKSPACE, catalog: code }),
+    mutationFn: (code: string) => api.catalogs.delete({ workspace, catalog: code }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['catalogs'] })
   });
 

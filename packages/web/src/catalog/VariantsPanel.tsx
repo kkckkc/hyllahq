@@ -7,6 +7,7 @@ import { type ReactNode, useState } from 'react';
 import { AddVariantDialog } from './AddVariantDialog';
 import styles from './VariantsPanel.module.css';
 import { buildMatrix, childrenOf, variantLabel } from './variantTree';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 type Adding = { parentId: string; parentLevel: number; preset: Record<string, string> };
 
@@ -28,6 +29,7 @@ export const VariantsPanel = ({
   attributes: Attribute[];
   canEdit: boolean;
 }) => {
+  const workspace = useWorkspaceId();
   const [adding, setAdding] = useState<Adding | null>(null);
   const items = tree.items;
   const current = items.find(item => item.id === entityId);
@@ -44,8 +46,8 @@ export const VariantsPanel = ({
 
   const link = (id: string, children: ReactNode, className?: string) => (
     <Link
-      to="/catalog/$entityTypeId/$entityId"
-      params={{ entityTypeId, entityId: id }}
+      to="/$workspace/catalog/$entityTypeId/$entityId"
+      params={{ workspace, entityTypeId, entityId: id }}
       className={className}
       aria-current={id === entityId ? 'page' : undefined}
     >

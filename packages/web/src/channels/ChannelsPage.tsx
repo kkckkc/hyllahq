@@ -18,7 +18,7 @@ import {
 } from '@hyllahq/components/Table';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { categoryTreesQuery } from '../categories/categoryQueries';
 import { useCan } from '../auth/workspaceAccess';
@@ -29,21 +29,23 @@ import { ChannelDialog } from './ChannelDialog';
 import { describeLevel, TREE_ROLE_LABELS } from './channelDraft';
 import { channelsQuery } from './channelQueries';
 import styles from './ChannelsPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 type Dialogs = { channel: Channel | null } | null;
 
 export const ChannelsPage = () => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
-  const channels = useQuery(channelsQuery);
-  const locales = useQuery(localesQuery);
-  const catalogs = useQuery(catalogsQuery);
-  const trees = useQuery(categoryTreesQuery);
+  const channels = useQuery(channelsQuery(workspace));
+  const locales = useQuery(localesQuery(workspace));
+  const catalogs = useQuery(catalogsQuery(workspace));
+  const trees = useQuery(categoryTreesQuery(workspace));
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [deleting, setDeleting] = useState<Channel | null>(null);
   const canEdit = useCan('schema.edit');
 
   const remove = useMutation({
-    mutationFn: (code: string) => api.channels.delete({ workspace: WORKSPACE, channel: code }),
+    mutationFn: (code: string) => api.channels.delete({ workspace, channel: code }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['channels'] })
   });
 

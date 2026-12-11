@@ -21,7 +21,7 @@ import {
 } from '@hyllahq/components/Table';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { fallbackChainOf } from './localeDraft';
 import { api } from '../lib/apiClient';
@@ -29,24 +29,26 @@ import { PageHeader } from '../routes/PageHeader';
 import { LocaleDialog } from './LocaleDialog';
 import { localesQuery } from './localeQueries';
 import styles from './LocalesPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 type Dialogs = { locale: Locale | null } | null;
 
 export const LocalesPage = () => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
-  const locales = useQuery(localesQuery);
+  const locales = useQuery(localesQuery(workspace));
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [deleting, setDeleting] = useState<Locale | null>(null);
   const canEdit = useCan('schema.edit');
 
   const remove = useMutation({
-    mutationFn: (code: string) => api.locales.delete({ workspace: WORKSPACE, locale: code }),
+    mutationFn: (code: string) => api.locales.delete({ workspace, locale: code }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['locales'] })
   });
 
   const toggle = useMutation({
     mutationFn: (change: { code: string; enabled: boolean }) =>
-      api.locales.update({ workspace: WORKSPACE, locale: change.code, enabled: change.enabled }),
+      api.locales.update({ workspace, locale: change.code, enabled: change.enabled }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['locales'] })
   });
 

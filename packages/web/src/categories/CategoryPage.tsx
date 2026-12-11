@@ -2,7 +2,7 @@ import { Button } from '@hyllahq/components/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
@@ -11,6 +11,7 @@ import { CategoryDialog } from './CategoryDialog';
 import { categoriesQuery, categoryTreesQuery } from './categoryQueries';
 import { ancestorIds } from './categoryTreeDraft';
 import styles from './CategoryTreesPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 type Dialogs = { kind: 'edit' } | { kind: 'addChild' } | { kind: 'delete' } | null;
 
@@ -22,10 +23,11 @@ export const CategoryPage = ({
   treeCode: string;
   categoryId: string;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const trees = useQuery(categoryTreesQuery);
-  const categories = useQuery(categoriesQuery(treeCode));
+  const trees = useQuery(categoryTreesQuery(workspace));
+  const categories = useQuery(categoriesQuery(workspace, treeCode));
   const [dialog, setDialog] = useState<Dialogs>(null);
   const canEdit = useCan('schema.edit');
 
@@ -34,11 +36,14 @@ export const CategoryPage = ({
   const category = categoryList.find(candidate => candidate.id === categoryId);
 
   const remove = useMutation({
-    mutationFn: () => api.categories.delete({ workspace: WORKSPACE, id: categoryId }),
+    mutationFn: () => api.categories.delete({ workspace, id: categoryId }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['categories'] });
       setDialog(null);
-      await navigate({ to: '/category-trees/$treeCode', params: { treeCode } });
+      await navigate({
+        to: '/$workspace/category-trees/$treeCode',
+        params: { workspace, treeCode }
+      });
     }
   });
 
@@ -102,8 +107,8 @@ export const CategoryPage = ({
             {children.map(child => (
               <li key={child.id}>
                 <Link
-                  to="/category-trees/$treeCode/$categoryId"
-                  params={{ treeCode, categoryId: child.id }}
+                  to="/$workspace/category-trees/$treeCode/$categoryId"
+                  params={{ workspace, treeCode, categoryId: child.id }}
                 >
                   {child.label}
                 </Link>

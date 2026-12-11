@@ -1,6 +1,5 @@
 import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
-import { WORKSPACE } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 
 export const PAGE_SIZE = 25;
@@ -21,23 +20,26 @@ export type EntitySearch = {
   page: number;
 };
 
-export const entitySearchQuery = ({
-  entityTypeId,
-  q,
-  status,
-  familyId,
-  catalog,
-  outdatedLocale,
-  completenessChannel,
-  completenessLocale,
-  incomplete,
-  page
-}: EntitySearch) =>
+export const entitySearchQuery = (
+  workspace: string,
+  {
+    entityTypeId,
+    q,
+    status,
+    familyId,
+    catalog,
+    outdatedLocale,
+    completenessChannel,
+    completenessLocale,
+    incomplete,
+    page
+  }: EntitySearch
+) =>
   queryOptions({
     queryKey: [
       'entities',
       'search',
-      WORKSPACE,
+      workspace,
       entityTypeId,
       q,
       status ?? null,
@@ -51,7 +53,7 @@ export const entitySearchQuery = ({
     ],
     queryFn: () =>
       api.entities.search({
-        workspace: WORKSPACE,
+        workspace,
         entity_type_id: entityTypeId,
         q: q === '' ? undefined : q,
         status,

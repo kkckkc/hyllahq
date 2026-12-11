@@ -3,6 +3,32 @@ import { access } from './accessMeta';
 import { z } from 'zod';
 import { capabilitySchema } from './permissions';
 
+/**
+ * Ids that cannot name a workspace, because the web app uses them as the first segment of its own
+ * URLs (workspace URLs start with the workspace id).
+ */
+export const RESERVED_WORKSPACE_IDS = [
+  'admin',
+  'api',
+  'assets',
+  'login',
+  'new',
+  'settings',
+  'workspaces'
+] as const;
+
+/** A workspace id: lower case letters, digits and inner hyphens; it appears in every URL. */
+export const workspaceIdSchema = z
+  .string()
+  .regex(
+    /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/,
+    'Use 1-40 lower case letters, digits and hyphens, not at the start or end'
+  )
+  .refine(
+    id => !(RESERVED_WORKSPACE_IDS as readonly string[]).includes(id),
+    'This identifier is reserved'
+  );
+
 const workspaceSchema = z.object({
   id: z.string().describe('Stable identifier, used in API paths'),
   name: z.string(),
@@ -25,13 +51,26 @@ const workspaceSchema = z.object({
     .describe('What the current user holds, to run the same permission check as the server')
 });
 
-/** The workspaces the current user can use: all for administrators, otherwise those they hold a role in. */
+/**
+ * The workspaces the current user can use: all for administrators, otherwise those they hold a
+ * role in. Administrators create workspaces and become their workspace admin.
+ */
 export const workspacesContract = {
   workspaces: {
     list: oc
       .meta(access('session'))
       .route({ method: 'GET', path: '/workspaces' })
-      .output(z.array(workspaceSchema))
+      .output(z.array(workspaceSchema)),
+    create: oc
+      .meta(access('admin'))
+      .route({ method: 'POST', path: '/workspaces', successStatus: 201 })
+      .input(
+        z.object({
+          id: workspaceIdSchema.describe('Becomes the first segment of the workspace URLs'),
+          name: z.string().trim().min(1).max(100)
+        })
+      )
+      .output(workspaceSchema)
   }
 };
 

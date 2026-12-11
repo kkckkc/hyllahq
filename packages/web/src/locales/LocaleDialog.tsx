@@ -15,10 +15,11 @@ import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { fallbackCandidates, localeCodeProblem } from './localeDraft';
 import styles from './LocalesPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** Creates a locale, or changes the label and fallback of an existing one. */
 export const LocaleDialog = ({
@@ -31,6 +32,7 @@ export const LocaleDialog = ({
   locales: Locale[];
   onClose: () => void;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const [code, setCode] = useState(locale?.code ?? '');
   const [label, setLabel] = useState(locale?.label ?? '');
@@ -44,14 +46,14 @@ export const LocaleDialog = ({
       const fallback_code = fallback === '' ? null : fallback;
       if (locale) {
         await api.locales.update({
-          workspace: WORKSPACE,
+          workspace,
           locale: locale.code,
           label,
           fallback_code
         });
         return;
       }
-      await api.locales.create({ workspace: WORKSPACE, code, label, fallback_code });
+      await api.locales.create({ workspace, code, label, fallback_code });
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['locales'] });

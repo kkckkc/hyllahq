@@ -8,7 +8,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/compo
 import type { MigrationReport } from '@hyllahq/api-types/variantDefinitionsContract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { WORKSPACE } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { EditableTitle } from './EditableTitle';
 import { PageHeader } from '../routes/PageHeader';
@@ -25,6 +24,7 @@ import levelStyles from './VariantLevels.module.css';
 import { VariantMigrationDialog } from './VariantMigrationDialog';
 import { RequirementsEditor } from './RequirementsEditor';
 import styles from './EntityTypesPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** One family: its name, groups, variant levels and per-channel requirements, saved together. */
 export const FamilyRow = ({
@@ -49,6 +49,7 @@ export const FamilyRow = ({
   /** Called after the family has been deleted */
   onDeleted?: () => void;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const editable = canEdit && entityType.plugin === null;
 
@@ -60,9 +61,9 @@ export const FamilyRow = ({
   const [adding, setAdding] = useState(false);
   const [report, setReport] = useState<MigrationReport | null>(null);
 
-  const effective = useQuery(effectiveFamilyQuery(family.id));
-  const own = useQuery(familyRequirementsQuery(family.id));
-  const definitions = useQuery(variantDefinitionsQuery(family.id));
+  const effective = useQuery(effectiveFamilyQuery(workspace, family.id));
+  const own = useQuery(familyRequirementsQuery(workspace, family.id));
+  const definitions = useQuery(variantDefinitionsQuery(workspace, family.id));
   const definition = definitions.data?.[0];
 
   const label = labelDraft ?? family.label;
@@ -104,7 +105,7 @@ export const FamilyRow = ({
     mutationFn: async () => {
       if (labelChanged || groupsChanged) {
         await api.families.update({
-          workspace: WORKSPACE,
+          workspace,
           id: family.id,
           ...(labelChanged && { label }),
           ...(groupsChanged && { group_ids: ownGroupIds })
@@ -112,7 +113,7 @@ export const FamilyRow = ({
       }
       if (requirementsChanged) {
         await api.requirements.setForFamily({
-          workspace: WORKSPACE,
+          workspace,
           id: family.id,
           requirements
         });
@@ -120,7 +121,7 @@ export const FamilyRow = ({
       if (!levelsChanged) return null;
       if (!definition) {
         await api.variantDefinitions.create({
-          workspace: WORKSPACE,
+          workspace,
           family_id: family.id,
           code: 'variants',
           label: 'Variants',
@@ -130,12 +131,12 @@ export const FamilyRow = ({
       }
       // Levels that records use change through a migration, which is previewed first
       const preview = await api.variantDefinitions.previewMigration({
-        workspace: WORKSPACE,
+        workspace,
         id: definition.id,
         levels
       });
       if (preview.entity_count > 0) return preview;
-      await api.variantDefinitions.update({ workspace: WORKSPACE, id: definition.id, levels });
+      await api.variantDefinitions.update({ workspace, id: definition.id, levels });
       return null;
     },
     onSuccess: async preview => {
@@ -155,7 +156,7 @@ export const FamilyRow = ({
   const applyMigration = useMutation({
     mutationFn: (discardMisplaced: boolean) =>
       api.variantDefinitions.applyMigration({
-        workspace: WORKSPACE,
+        workspace,
         id: definition?.id ?? '',
         levels,
         discard_misplaced_values: discardMisplaced
@@ -176,7 +177,7 @@ export const FamilyRow = ({
       .join(', ');
   };
   const remove = useMutation({
-    mutationFn: () => api.families.delete({ workspace: WORKSPACE, id: family.id }),
+    mutationFn: () => api.families.delete({ workspace, id: family.id }),
     onSuccess: async () => {
       await refresh();
       onDeleted?.();

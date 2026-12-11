@@ -20,7 +20,7 @@ import {
 } from '@hyllahq/components/Table';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { attributeGroupsQuery, errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { attributeGroupsQuery, errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
@@ -30,6 +30,7 @@ import { rolesQuery } from './roleQueries';
 import { RolesSection } from './RolesSection';
 import { membersQuery } from './memberQueries';
 import styles from './MembersPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const initialsOf = (name: string) =>
   name
@@ -46,15 +47,19 @@ const hueOf = (id: string) =>
 type Dialogs = { member: WorkspaceMember | null } | null;
 
 export const MembersPage = () => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const canManage = useCan('members.manage');
-  const members = useQuery({ ...membersQuery, enabled: canManage });
+  const members = useQuery({ ...membersQuery(workspace), enabled: canManage });
   const roleLabels = new Map(
-    (useQuery({ ...rolesQuery, enabled: canManage }).data ?? []).map(role => [role.id, role.label])
+    (useQuery({ ...rolesQuery(workspace), enabled: canManage }).data ?? []).map(role => [
+      role.id,
+      role.label
+    ])
   );
   const roleName = (id: string) => roleLabels.get(id) ?? id;
   const groupCodes = new Map(
-    (useQuery({ ...attributeGroupsQuery, enabled: canManage }).data ?? []).map(group => [
+    (useQuery({ ...attributeGroupsQuery(workspace), enabled: canManage }).data ?? []).map(group => [
       group.id,
       group.code
     ])
@@ -63,7 +68,7 @@ export const MembersPage = () => {
   const [removing, setRemoving] = useState<WorkspaceMember | null>(null);
 
   const remove = useMutation({
-    mutationFn: (userId: string) => api.members.remove({ workspace: WORKSPACE, user_id: userId }),
+    mutationFn: (userId: string) => api.members.remove({ workspace, user_id: userId }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['members'] });
       await queryClient.invalidateQueries({ queryKey: ['roles'] });

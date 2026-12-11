@@ -1,20 +1,24 @@
 import { queryOptions } from '@tanstack/react-query';
-import { WORKSPACE } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 
-export const entityQuery = (entityId: string) =>
+export const entityQuery = (workspace: string, entityId: string) =>
   queryOptions({
-    queryKey: ['entities', 'detail', WORKSPACE, entityId],
-    queryFn: () => api.entities.get({ workspace: WORKSPACE, id: entityId })
+    queryKey: ['entities', 'detail', workspace, entityId],
+    queryFn: () => api.entities.get({ workspace, id: entityId })
   });
 
 /** Every value of the entity resolved for one locale and channel. */
-export const entityValuesQuery = (entityId: string, locale: string, channel: string) =>
+export const entityValuesQuery = (
+  workspace: string,
+  entityId: string,
+  locale: string,
+  channel: string
+) =>
   queryOptions({
-    queryKey: ['values', WORKSPACE, entityId, locale, channel],
+    queryKey: ['values', workspace, entityId, locale, channel],
     queryFn: () =>
       api.values.list({
-        workspace: WORKSPACE,
+        workspace,
         id: entityId,
         locale,
         channel,
@@ -23,15 +27,15 @@ export const entityValuesQuery = (entityId: string, locale: string, channel: str
   });
 
 /** The variant tree the record belongs to, with the axis values of each variant. */
-export const entityTreeQuery = (entityId: string) =>
+export const entityTreeQuery = (workspace: string, entityId: string) =>
   queryOptions({
-    queryKey: ['entities', 'tree', WORKSPACE, entityId],
-    queryFn: () => api.entities.tree({ workspace: WORKSPACE, id: entityId })
+    queryKey: ['entities', 'tree', workspace, entityId],
+    queryFn: () => api.entities.tree({ workspace, id: entityId })
   });
 
 /** Missing required values and stored values that break a rule. Keyed under the values so saving refreshes it. */
-export const validationQuery = (entityId: string) =>
+export const validationQuery = (workspace: string, entityId: string) =>
   queryOptions({
-    queryKey: ['values', WORKSPACE, entityId, 'validation'],
-    queryFn: () => api.validation.check({ workspace: WORKSPACE, id: entityId })
+    queryKey: ['values', workspace, entityId, 'validation'],
+    queryFn: () => api.validation.check({ workspace, id: entityId })
   });

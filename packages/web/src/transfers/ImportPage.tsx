@@ -6,7 +6,7 @@ import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useId, useState } from 'react';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
@@ -25,6 +25,7 @@ import {
 } from './transferDraft';
 import { transfersKey } from './transferQueries';
 import styles from './TransfersPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const STEPS = ['Upload', 'Map columns', 'Start'] as const;
 
@@ -51,12 +52,13 @@ const Steps = ({ current }: { current: number }) => (
  * start the import as a job.
  */
 export const ImportPage = () => {
+  const workspace = useWorkspaceId();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const inputId = useId();
   const sourceFieldId = useId();
   const { mappable, error: attributesError } = useMappableAttributes();
-  const sources = useQuery(importSourcesQuery);
+  const sources = useQuery(importSourcesQuery(workspace));
   const canSaveSource = useCan('schema.edit');
   const [chosen, setChosen] = useState<File | null>(null);
   const [sourceId, setSourceId] = useState('');
@@ -73,8 +75,7 @@ export const ImportPage = () => {
   const edited = source !== null && !sameMapping(source, match, drafts);
 
   const upload = useMutation({
-    mutationFn: (selected: File) =>
-      api.transfers.files.upload({ workspace: WORKSPACE, file: selected }),
+    mutationFn: (selected: File) => api.transfers.files.upload({ workspace, file: selected }),
     onSuccess: uploaded => {
       setFile(uploaded);
       if (source) {
@@ -105,7 +106,7 @@ export const ImportPage = () => {
       let savedId = source && !edited ? source.id : null;
       if (saveSource && source) {
         await api.importSources.update({
-          workspace: WORKSPACE,
+          workspace,
           id: source.id,
           name: source.name,
           match,
@@ -116,7 +117,7 @@ export const ImportPage = () => {
       } else if (saveSource) {
         savedId = (
           await api.importSources.create({
-            workspace: WORKSPACE,
+            workspace,
             code: newSource.code,
             name: newSource.name.trim(),
             match,
@@ -127,7 +128,7 @@ export const ImportPage = () => {
       }
       if (savedId !== null) {
         return api.transfers.imports.start({
-          workspace: WORKSPACE,
+          workspace,
           file_id: uploaded.id,
           source_id: savedId,
           reapply
@@ -135,7 +136,7 @@ export const ImportPage = () => {
       }
       // A one-off mapping, written as the chosen source if any
       return api.transfers.imports.start({
-        workspace: WORKSPACE,
+        workspace,
         file_id: uploaded.id,
         match,
         columns,
@@ -144,9 +145,9 @@ export const ImportPage = () => {
       });
     },
     onSuccess: run => {
-      queryClient.invalidateQueries({ queryKey: transfersKey });
-      queryClient.invalidateQueries({ queryKey: importSourcesKey });
-      navigate({ to: '/jobs', search: { run: run.id } });
+      queryClient.invalidateQueries({ queryKey: transfersKey(workspace) });
+      queryClient.invalidateQueries({ queryKey: importSourcesKey(workspace) });
+      navigate({ to: '/$workspace/jobs', params: { workspace }, search: { run: run.id } });
     }
   });
 
@@ -198,7 +199,10 @@ export const ImportPage = () => {
               </select>
               <p className={styles.muted}>
                 A saved source maps the columns for you and imports only what changed since its last
-                import. <Link to="/import-sources">Manage sources</Link>
+                import.{' '}
+                <Link to="/$workspace/import-sources" params={{ workspace }}>
+                  Manage sources
+                </Link>
               </p>
             </div>
           )}
@@ -353,7 +357,7 @@ export const ImportPage = () => {
           <Button
             variant="ghost"
             tone="neutral"
-            onClick={() => navigate({ to: '/jobs', search: {} })}
+            onClick={() => navigate({ to: '/$workspace/jobs', params: { workspace }, search: {} })}
           >
             Cancel import
           </Button>

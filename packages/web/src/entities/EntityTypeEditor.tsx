@@ -5,7 +5,7 @@ import { Button } from '@hyllahq/components/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { attributesQuery, errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
 import { AddAttributesDialog } from './AddAttributesDialog';
@@ -14,6 +14,7 @@ import { hasRequirement } from './entityTypeDraft';
 import { channelsQuery, typeRequirementsQuery } from './entityTypeQueries';
 import styles from './EntityTypesPage.module.css';
 import { RequirementsEditor } from './RequirementsEditor';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /**
  * One entity type: its name, base groups and the attributes every family must have per channel.
@@ -30,10 +31,11 @@ export const EntityTypeEditor = ({
   canEdit: boolean;
   onNewFamily: () => void;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
-  const attributes = useQuery(attributesQuery);
-  const channels = useQuery(channelsQuery);
-  const saved = useQuery(typeRequirementsQuery(entityType.id));
+  const attributes = useQuery(attributesQuery(workspace));
+  const channels = useQuery(channelsQuery(workspace));
+  const saved = useQuery(typeRequirementsQuery(workspace, entityType.id));
   const editable = canEdit && entityType.plugin === null;
 
   const [labelDraft, setLabelDraft] = useState<string | null>(null);
@@ -68,7 +70,7 @@ export const EntityTypeEditor = ({
     mutationFn: async () => {
       if (labelChanged || groupsChanged) {
         await api.entityTypes.update({
-          workspace: WORKSPACE,
+          workspace,
           id: entityType.id,
           ...(labelChanged && { label }),
           ...(groupsChanged && { base_group_ids: groupIds })
@@ -76,7 +78,7 @@ export const EntityTypeEditor = ({
       }
       if (requirementsChanged) {
         await api.requirements.setForEntityType({
-          workspace: WORKSPACE,
+          workspace,
           id: entityType.id,
           requirements
         });

@@ -5,7 +5,7 @@ import { useToast } from '@hyllahq/components/Toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { api } from '../lib/apiClient';
 import { relationTypesQuery } from '../relations/relationQueries';
@@ -19,6 +19,7 @@ import {
 } from './ClassificationSection';
 import { entityRelationsQuery } from './entityClassificationQueries';
 import { groupRelations } from './relationGroups';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** The relations of a record, grouped by type and direction, as cards. */
 export const RelationsPanel = ({
@@ -32,22 +33,23 @@ export const RelationsPanel = ({
   entityTypeCode: string;
   canEdit: boolean;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const toasts = useToast();
-  const relations = useQuery(entityRelationsQuery(entityId));
-  const types = useQuery(relationTypesQuery);
-  const entityTypes = useQuery(entityTypesQuery);
+  const relations = useQuery(entityRelationsQuery(workspace, entityId));
+  const types = useQuery(relationTypesQuery(workspace));
+  const entityTypes = useQuery(entityTypesQuery(workspace));
   const [adding, setAdding] = useState<
     { typeCode: string; direction: RelationOption['direction'] } | 'any' | null
   >(null);
   const [failure, setFailure] = useState<{ message: string; retry: () => void } | null>(null);
 
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: ['entities', 'relations', WORKSPACE] });
+    queryClient.invalidateQueries({ queryKey: ['entities', 'relations', workspace] });
 
   type Item = NonNullable<typeof relations.data>[number];
   const remove = useMutation({
-    mutationFn: (item: Item) => api.relations.delete({ workspace: WORKSPACE, id: item.relation.id })
+    mutationFn: (item: Item) => api.relations.delete({ workspace, id: item.relation.id })
   });
 
   const removeWithUndo = async (item: Item) => {
@@ -71,7 +73,7 @@ export const RelationsPanel = ({
         onClick: () =>
           api.relations
             .create({
-              workspace: WORKSPACE,
+              workspace,
               type_code: relation.type_code,
               source_id: relation.source_id,
               target_id: relation.target_id,
@@ -148,8 +150,12 @@ export const RelationsPanel = ({
                     <span className={styles.relationTitle}>Restricted record</span>
                   ) : (
                     <Link
-                      to="/catalog/$entityTypeId/$entityId"
-                      params={{ entityTypeId: item.other.entity_type_id, entityId: item.other.id }}
+                      to="/$workspace/catalog/$entityTypeId/$entityId"
+                      params={{
+                        workspace,
+                        entityTypeId: item.other.entity_type_id,
+                        entityId: item.other.id
+                      }}
                       search={{}}
                       className={styles.relationTitle}
                     >

@@ -16,11 +16,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/compo
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { axisOptions } from './variantTree';
 import { ValueInput } from './ValueInput';
 import { type ValueDraft, changeFromDraft, draftFromValue } from './valueDraft';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /**
  * Creates a variant under a record by choosing the values of the axes of the next level. Axes that
@@ -46,6 +47,7 @@ export const AddVariantDialog = ({
   onClose: () => void;
   onCreated: (id: string) => void;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const axes = (definition.levels[parentLevel]?.axes ?? [])
     .map(id => attributes.find(attribute => attribute.id === id))
@@ -63,7 +65,7 @@ export const AddVariantDialog = ({
         if (change.action === 'set') axis_values[axis.id] = change.value;
       }
       return api.entities.create({
-        workspace: WORKSPACE,
+        workspace,
         entity_type_id: entityTypeId,
         parent_id: parentId,
         axis_values

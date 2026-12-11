@@ -84,7 +84,7 @@ const heldBy = async (db: DatabaseAdapter, workspace: string, userId: string) =>
 type Held = Awaited<ReturnType<typeof heldBy>>;
 
 /** Logs the change of a member's access, given what they held before; nothing if it is the same. */
-const auditMember = async (
+export const auditMember = async (
   tx: DatabaseAdapter,
   actor: string,
   workspace: string,
