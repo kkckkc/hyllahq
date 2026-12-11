@@ -599,6 +599,35 @@ describe('import sources', () => {
     expect(await value(chair, name, 'en')).toBe('Chair');
   });
 
+  it('raises a conflict to review when an import changes a value set by hand', async () => {
+    const source = await createSource();
+    await call('PUT', `${base}/entities/${chair}/values/${name}/en/*`, { value: 'Armchair' });
+    const first = await importWith(source.id, `${header}E-1,Chair,4.5,RD,\n`);
+    expect(await value(chair, name, 'en')).toBe('Armchair');
+
+    type Conflicts = { items: { id: string; job: string; upstream_value: unknown }[] };
+    const conflicts = await json<Conflicts>(call('GET', `${base}/conflicts`));
+    expect(conflicts.items).toMatchObject([{ job: first.id, upstream_value: 'Chair' }]);
+    expect(await json(call('GET', `${base}/conflicts/count?job=${first.id}`))).toEqual({
+      open: 1
+    });
+
+    // Applied again, the same value raises nothing new
+    await importWith(source.id, `${header}E-1,Chair,4.5,RD,\n`, { reapply: true });
+    expect((await json<Conflicts>(call('GET', `${base}/conflicts`))).items).toHaveLength(1);
+
+    // Kept by hand, the import value stays rejected when the same file comes again
+    const [conflict] = conflicts.items;
+    const kept = await call('POST', `${base}/conflicts/${conflict!.id}/resolve`, {
+      resolution: 'reject'
+    });
+    expect(kept.status).toBe(200);
+    const again = await importWith(source.id, `${header}E-1,Chair,4.5,RD,\n`, { reapply: true });
+    expect(again.progress).toMatchObject({ changed: 0, failed: 0 });
+    expect((await json<Conflicts>(call('GET', `${base}/conflicts`))).items).toEqual([]);
+    expect(await value(chair, name, 'en')).toBe('Armchair');
+  });
+
   it('retries a row with errors on the next import', async () => {
     const source = await createSource();
     const first = await importWith(source.id, `${header}E-1,Chair,heavy,RD,\n`);

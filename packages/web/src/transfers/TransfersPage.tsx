@@ -9,11 +9,12 @@ import {
   TableRow
 } from '@hyllahq/components/Table';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
 import { useCan, useCanSomewhere } from '../auth/workspaceAccess';
 import { relativeTime } from '../catalog/relativeTime';
+import { openConflictCountQuery } from '../conflicts/conflictQueries';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
 import { ExportDialog } from './ExportDialog';
@@ -63,6 +64,10 @@ const RunPanel = ({ id }: { id: string }) => {
   const errors = useQuery({
     ...transferErrorsQuery(id, failed),
     enabled: run.data?.can_manage === true
+  });
+  const conflicts = useQuery({
+    ...openConflictCountQuery(id),
+    enabled: run.data?.kind === 'import'
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: transfersKey });
   const cancel = useMutation({
@@ -120,6 +125,14 @@ const RunPanel = ({ id }: { id: string }) => {
         </div>
       </dl>
       <Progress run={data} />
+      {(conflicts.data?.open ?? 0) > 0 && (
+        <p>
+          <Link to="/conflicts" search={{ job: id }}>
+            {conflicts.data?.open.toLocaleString('en')} changed{' '}
+            {conflicts.data?.open === 1 ? 'value was' : 'values were'} set by hand: review
+          </Link>
+        </p>
+      )}
       {data.error && data.status !== 'cancelled' && (
         <p className={styles.error}>Stopped: {data.error}</p>
       )}

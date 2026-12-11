@@ -20,7 +20,7 @@ const address = z.object({
   channel: scopeSchema
 });
 
-const provenanceSchema = z
+export const provenanceSchema = z
   .object({
     source: z.string().describe('The source that wrote the value, such as `ui` or `import:erp`'),
     actor: z
@@ -117,7 +117,20 @@ const resolvedValueSchema = z.object({
     source: z.string()
   }),
   conflicts: z
-    .array(z.object({ source: z.string(), value: z.unknown(), provenance: provenanceSchema }))
+    .array(
+      z.object({
+        source: z.string(),
+        value: z.unknown(),
+        provenance: provenanceSchema,
+        conflict_id: z
+          .string()
+          .nullable()
+          .describe(
+            'The open conflict between this value and the one set by hand, to review; null when ' +
+              'there is none'
+          )
+      })
+    )
     .describe(
       'Other sources that set a different value at the same address and lost on precedence'
     ),

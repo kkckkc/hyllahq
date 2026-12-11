@@ -170,6 +170,11 @@ job server (`import.csv-values`, `export.csv-values`). The Jobs page in the web 
   (`import_fingerprint`), so a row unchanged since the last import is skipped and counted as
   `unchanged`; a changed mapping or `reapply: true` applies every row again. Rows with errors are
   not remembered, so they are tried again.
+- Conflicts: an import that changes a value to something other than the value set by hand at the
+  same place raises a conflict (`value_conflict`). `/api/workspaces/{workspace}/conflicts` lists
+  them (filter by `job` for one import), and `POST …/conflicts/{id}/resolve` accepts the upstream
+  value, rejects it (it stays rejected until upstream sends a different one) or dismisses it.
+  Resolving needs `data.edit` on the value.
 - A failed or cancelled run can be resumed and continues from its last checkpoint. Its record
   errors, error report and file are for the user who started it and workspace administrators.
 

@@ -34,6 +34,9 @@ import { ApiTokensPage } from './settings/ApiTokensPage';
 import { SettingsLayout } from './settings/SettingsLayout';
 import { ImportPage } from './transfers/ImportPage';
 import { ImportSourcesPage } from './transfers/ImportSourcesPage';
+import { ConflictsPage } from './conflicts/ConflictsPage';
+import type { ConflictsSearch } from './conflicts/conflictQueries';
+import { conflictStatuses } from '@hyllahq/api-types/conflictsContract';
 import { TransfersPage } from './transfers/TransfersPage';
 import type { TransfersSearch } from './transfers/transferQueries';
 
@@ -408,6 +411,29 @@ const importSourcesRoute = createRoute({
   component: ImportSourcesPage
 });
 
+const conflictsRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: '/conflicts',
+  validateSearch: (search: Record<string, unknown>): ConflictsSearch => {
+    const page = Number(search['page']);
+    const status = conflictStatuses.find(candidate => candidate === search['status']);
+    return {
+      ...(status && status !== 'open' ? { status } : {}),
+      ...(typeof search['job'] === 'string' && search['job'] !== '' ? { job: search['job'] } : {}),
+      ...(Number.isInteger(page) && page > 1 ? { page } : {})
+    };
+  },
+  component: () => {
+    const navigate = conflictsRoute.useNavigate();
+    return (
+      <ConflictsPage
+        search={conflictsRoute.useSearch()}
+        onSearchChange={search => navigate({ search, replace: true })}
+      />
+    );
+  }
+});
+
 const familyRoute = createRoute({
   getParentRoute: () => entityTypesRoute,
   path: '$entityTypeId/families/$familyId',
@@ -440,6 +466,7 @@ export const router = createRouter({
       transfersRoute,
       importRoute,
       importSourcesRoute,
+      conflictsRoute,
       settingsRoute.addChildren([
         settingsIndexRoute,
         localesRoute,

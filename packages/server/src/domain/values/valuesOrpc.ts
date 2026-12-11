@@ -28,7 +28,7 @@ const base = implement(valuesContract).$context<Context>().use(enforceAccess);
 
 /** The API says `*` for not scoped; storage says `''`. */
 export const toStored = (scope: string) => (scope === unscoped ? '' : scope);
-const toApi = (scope: string) => (scope === '' ? unscoped : scope);
+export const toApi = (scope: string) => (scope === '' ? unscoped : scope);
 
 /** Who writes through this call: the user, and the API token when it is a token call. */
 const writeContext = (context: Context, workspaceId: string): WriteContext => ({
@@ -38,10 +38,10 @@ const writeContext = (context: Context, workspaceId: string): WriteContext => ({
   changeSource: auditSourceOf(context.event)
 });
 
-type Names = { users: Map<string, string>; tokens: Map<string, string> };
+export type Names = { users: Map<string, string>; tokens: Map<string, string> };
 
 /** The names of the users and tokens the provenance of a response refers to, read once each. */
-const namesFor = async (db: DatabaseAdapter, provenances: Provenance[]): Promise<Names> => {
+export const namesFor = async (db: DatabaseAdapter, provenances: Provenance[]): Promise<Names> => {
   const ids = (pick: (provenance: Provenance) => string | null) => [
     ...new Set(provenances.map(pick).filter(id => id !== null))
   ];
@@ -60,7 +60,7 @@ const namesFor = async (db: DatabaseAdapter, provenances: Provenance[]): Promise
   return { users: new Map(users), tokens: new Map(tokens) };
 };
 
-const toApiProvenance = (provenance: Provenance, names: Names) => ({
+export const toApiProvenance = (provenance: Provenance, names: Names) => ({
   source: provenance.source,
   actor:
     provenance.actor === null

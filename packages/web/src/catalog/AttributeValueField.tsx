@@ -91,6 +91,7 @@ export const AttributeValueField = ({
           <ValueProvenancePopover
             resolved={resolved}
             entityId={entityId ?? resolved.from.entity_id}
+            canResolve={!disabled}
           />
         )}
       </div>

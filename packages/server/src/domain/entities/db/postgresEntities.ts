@@ -365,6 +365,9 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       DELETE FROM import_fingerprint WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
     `.catch(normalizePostgresError);
     await this.sql`
+      DELETE FROM value_conflict WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
+    `.catch(normalizePostgresError);
+    await this.sql`
       DELETE FROM entity_category WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
     `.catch(normalizePostgresError);
     await this.sql`

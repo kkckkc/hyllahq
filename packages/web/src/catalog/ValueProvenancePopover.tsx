@@ -1,6 +1,12 @@
 import type { ResolvedValue, ValueProvenance } from '@hyllahq/api-types/valuesContract';
+import { UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
+import { Button } from '@hyllahq/components/Button';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@hyllahq/components/Popover';
+import { useToast } from '@hyllahq/components/Toast';
 import { Link } from '@tanstack/react-router';
+import { errorMessage } from '../attributes/attributeQueries';
+import { resolutionActions, resolvedMessage } from '../conflicts/conflictFormat';
+import { useResolveConflict } from '../conflicts/conflictQueries';
 import styles from './EntityDetailPage.module.css';
 import { displayValue } from './levelAttributes';
 import { describeProvenance } from './valueProvenance';
@@ -92,16 +98,62 @@ const WhyThisValue = ({
 };
 
 /**
+ * The ways to settle an open conflict between the value set by hand and an upstream value, from
+ * the record. `upstream` is the upstream source, whichever of the two is shown.
+ */
+const ReviewActions = ({ conflictId, upstream }: { conflictId: string; upstream: string }) => {
+  const toasts = useToast();
+  const resolve = useResolveConflict();
+  return (
+    <div className={styles.reviewActions}>
+      <p className={styles.provenanceValue}>Changed upstream after it was set by hand</p>
+      <div className={styles.reviewButtons}>
+        {resolutionActions.map(action => (
+          <Button
+            key={action.resolution}
+            variant={action.resolution === 'dismiss' ? 'ghost' : 'outline'}
+            tone="neutral"
+            size="sm"
+            title={action.hint}
+            disabled={resolve.isPending}
+            onClick={() =>
+              resolve.mutate(
+                { id: conflictId, resolution: action.resolution },
+                {
+                  onSuccess: () =>
+                    toasts.add({ title: resolvedMessage(action.resolution, upstream) }),
+                  onError: error =>
+                    toasts.add({
+                      title: 'Could not resolve the conflict',
+                      description: errorMessage(error),
+                      type: 'danger'
+                    })
+                }
+              )
+            }
+          >
+            {action.label}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/**
  * Where the value shown came from: who wrote it, how and when, and the same for every other source
  * that holds a different value, then why it won. Opened from a chip that gives the age of the value.
  */
 export const ValueProvenancePopover = ({
   resolved,
-  entityId
+  entityId,
+  canResolve = false
 }: {
   resolved: Pick<ResolvedValue, 'provenance' | 'conflicts' | 'precedence'>;
   /** The record shown */
   entityId: string;
+  /** Offers to settle open conflicts between the value set by hand and an upstream one */
+  canResolve?: boolean;
 }) => (
   <Popover>
     <PopoverTrigger className={styles.chipButton} aria-label="Where this value came from">
@@ -114,6 +166,14 @@ export const ValueProvenancePopover = ({
         <section key={conflict.source} className={styles.provenanceOther}>
           <p className={styles.provenanceValue}>Also set to {displayValue(conflict.value)}</p>
           <ProvenanceDetails provenance={conflict.provenance} />
+          {canResolve && conflict.conflict_id !== null && (
+            <ReviewActions
+              conflictId={conflict.conflict_id}
+              upstream={
+                conflict.source === UI_SOURCE ? resolved.provenance.source : conflict.source
+              }
+            />
+          )}
         </section>
       ))}
       <WhyThisValue precedence={resolved.precedence} entityId={entityId} />
