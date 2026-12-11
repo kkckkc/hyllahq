@@ -7,14 +7,20 @@ import { EntityTypeEditor } from './EntityTypeEditor';
 import { FamilyDialog } from './FamilyDialog';
 import { entityTypesQuery } from './entityTypeQueries';
 import styles from './EntityTypesPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** The first entity type, or a hint when there is none. */
 export const EntityTypesIndexPage = () => {
-  const entityTypes = useQuery(entityTypesQuery);
+  const workspace = useWorkspaceId();
+  const entityTypes = useQuery(entityTypesQuery(workspace));
   const first = entityTypes.data?.[0];
   if (first) {
     return (
-      <Navigate to="/entity-types/$entityTypeId" params={{ entityTypeId: first.id }} replace />
+      <Navigate
+        to="/$workspace/entity-types/$entityTypeId"
+        params={{ workspace, entityTypeId: first.id }}
+        replace
+      />
     );
   }
   return (
@@ -30,10 +36,11 @@ export const EntityTypesIndexPage = () => {
 
 /** One entity type: its details and the requirements of all its families. */
 export const EntityTypePage = ({ entityTypeId }: { entityTypeId: string }) => {
+  const workspace = useWorkspaceId();
   const navigate = useNavigate();
   const [addingFamily, setAddingFamily] = useState(false);
-  const entityTypes = useQuery(entityTypesQuery);
-  const groups = useQuery(attributeGroupsQuery);
+  const entityTypes = useQuery(entityTypesQuery(workspace));
+  const groups = useQuery(attributeGroupsQuery(workspace));
   const entityType = entityTypes.data?.find(type => type.id === entityTypeId);
   const canEdit = useCan('schema.edit');
   const failure = entityTypes.error ?? groups.error;
@@ -65,8 +72,8 @@ export const EntityTypePage = ({ entityTypeId }: { entityTypeId: string }) => {
           entityTypeId={entityType.id}
           onCreated={family =>
             navigate({
-              to: '/entity-types/$entityTypeId/families/$familyId',
-              params: { entityTypeId: entityType.id, familyId: family.id }
+              to: '/$workspace/entity-types/$entityTypeId/families/$familyId',
+              params: { workspace, entityTypeId: entityType.id, familyId: family.id }
             })
           }
           onClose={() => setAddingFamily(false)}

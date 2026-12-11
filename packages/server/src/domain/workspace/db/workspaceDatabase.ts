@@ -51,6 +51,8 @@ export type GrantInput = {
 export type WorkspaceDatabase = {
   listWorkspaces(): Promise<WorkspaceDb[]>;
   getWorkspace(id: string): Promise<WorkspaceDb | null>;
+  /** Throws a DatabaseError with code `unique` when the id is taken. */
+  createWorkspace(workspace: WorkspaceDb): Promise<void>;
 
   /** The standard roles and the workspace's own, with how many hold each there. */
   listRoles(workspaceId: string): Promise<RoleDb[]>;

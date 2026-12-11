@@ -22,15 +22,17 @@ import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import styles from './MembersPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** What a role needs to work; not something to untick. */
 const REQUIRED: Capability = 'workspace.view';
 
 /** Creates a custom role, or changes one. */
 export const RoleDialog = ({ role, onClose }: { role: Role | null; onClose: () => void }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const [label, setLabel] = useState(role?.label ?? '');
   const [description, setDescription] = useState(role?.description ?? '');
@@ -43,7 +45,7 @@ export const RoleDialog = ({ role, onClose }: { role: Role | null; onClose: () =
     mutationFn: async () => {
       if (role) {
         await api.roles.update({
-          workspace: WORKSPACE,
+          workspace,
           role: role.id,
           label,
           description,
@@ -51,7 +53,7 @@ export const RoleDialog = ({ role, onClose }: { role: Role | null; onClose: () =
         });
         return;
       }
-      await api.roles.create({ workspace: WORKSPACE, label, description, capabilities });
+      await api.roles.create({ workspace, label, description, capabilities });
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['roles'] });

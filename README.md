@@ -79,7 +79,11 @@ themselves. With any other provider these pages and endpoints are unavailable.
 
 ### Workspace access
 
-Users are global; what they can do is decided per workspace. Under Settings > Members, workspace
+Users are global; what they can do is decided per workspace. Platform administrators create
+workspaces (`POST /api/workspaces`, or Create workspace in the workspace switcher); the creator
+becomes its workspace admin. A workspace's id is permanent and is the first segment of every web URL
+(`/default/catalog/…`), so ids such as `login` and `workspaces` are reserved (`RESERVED_WORKSPACE_IDS`
+in `packages/api-types/src/workspacesContract.ts`). Under Settings > Members, workspace
 administrators search for existing users, add them to the workspace and give each one or more
 roles: the standard ones (`workspace_admin`, `editor`, `viewer`, fixed and seeded by migration 023)
 or custom roles that admins define under Settings > Roles (`role` table, per workspace). A role is a set of capabilities (`workspace.view`, `data.view`, `data.edit`, `schema.edit`,

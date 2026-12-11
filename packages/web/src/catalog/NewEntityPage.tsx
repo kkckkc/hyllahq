@@ -12,7 +12,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import {
-  WORKSPACE,
   attributeGroupsQuery,
   attributesQuery,
   errorMessage
@@ -34,6 +33,7 @@ import styles from './EntityDetailPage.module.css';
 import { groupAttributes } from './entityValueGroups';
 import { GroupNav, groupElementId, useActiveGroup } from './GroupNav';
 import { type CellEdit, editKey, initialValues, sameDraft, valueCell } from './valueDraft';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const ALL_CHANNELS = 'all';
 
@@ -48,11 +48,12 @@ export const NewEntityPage = ({
   entityTypeId: string;
   familyId: string | undefined;
 }) => {
-  const entityTypes = useQuery(entityTypesQuery);
-  const families = useQuery(familiesQuery(entityTypeId));
-  const locales = useQuery(localesQuery);
-  const channels = useQuery(channelsQuery);
-  const catalogs = useQuery(catalogsQuery);
+  const workspace = useWorkspaceId();
+  const entityTypes = useQuery(entityTypesQuery(workspace));
+  const families = useQuery(familiesQuery(workspace, entityTypeId));
+  const locales = useQuery(localesQuery(workspace));
+  const channels = useQuery(channelsQuery(workspace));
+  const catalogs = useQuery(catalogsQuery(workspace));
   const access = useAccess();
   // Users limited to some catalogs add records to those, and have to pick one
   const reach = access === undefined ? 'all' : scopeOf(access, 'data.edit');
@@ -60,8 +61,8 @@ export const NewEntityPage = ({
     catalog => reach === 'all' || reach.includes(catalog.code)
   );
   const [catalogCodes, setCatalogCodes] = useState<string[]>([]);
-  const attributes = useQuery(attributesQuery);
-  const groups = useQuery(attributeGroupsQuery);
+  const attributes = useQuery(attributesQuery(workspace));
+  const groups = useQuery(attributeGroupsQuery(workspace));
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -72,12 +73,12 @@ export const NewEntityPage = ({
     familyList.find(family => family.is_default) ??
     familyList[0];
   const family = useQuery({
-    ...effectiveFamilyQuery(selectedFamily?.id ?? ''),
+    ...effectiveFamilyQuery(workspace, selectedFamily?.id ?? ''),
     enabled: selectedFamily !== undefined
   });
 
   const definitions = useQuery({
-    ...variantDefinitionsQuery(selectedFamily?.id ?? ''),
+    ...variantDefinitionsQuery(workspace, selectedFamily?.id ?? ''),
     enabled: selectedFamily !== undefined
   });
   const [definitionId, setDefinitionId] = useState<string | null>(null);
@@ -114,7 +115,7 @@ export const NewEntityPage = ({
   const create = useMutation({
     mutationFn: () =>
       api.entities.create({
-        workspace: WORKSPACE,
+        workspace,
         entity_type_id: entityTypeId,
         family_id: selectedFamily?.id ?? '',
         status,
@@ -125,8 +126,8 @@ export const NewEntityPage = ({
     onSuccess: async entity => {
       await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
       await navigate({
-        to: '/catalog/$entityTypeId/$entityId',
-        params: { entityTypeId, entityId: entity.id }
+        to: '/$workspace/catalog/$entityTypeId/$entityId',
+        params: { workspace, entityTypeId, entityId: entity.id }
       });
     },
     // Nothing was saved: the form stays as it is, with the rejected values marked
@@ -146,7 +147,7 @@ export const NewEntityPage = ({
     <div className={styles.screen}>
       <header className={styles.topbar}>
         <nav aria-label="Breadcrumb" className={styles.breadcrumb}>
-          <Link to="/catalog/$entityTypeId" params={{ entityTypeId }}>
+          <Link to="/$workspace/catalog/$entityTypeId" params={{ workspace, entityTypeId }}>
             {entityType.label}
           </Link>
           <span>/</span>
@@ -166,8 +167,8 @@ export const NewEntityPage = ({
                 setEdits({});
                 setErrors({});
                 void navigate({
-                  to: '/catalog/$entityTypeId/new',
-                  params: { entityTypeId },
+                  to: '/$workspace/catalog/$entityTypeId/new',
+                  params: { workspace, entityTypeId },
                   search: { family: String(value) },
                   replace: true
                 });
@@ -341,7 +342,12 @@ export const NewEntityPage = ({
           variant="ghost"
           tone="neutral"
           disabled={create.isPending}
-          onClick={() => void navigate({ to: '/catalog/$entityTypeId', params: { entityTypeId } })}
+          onClick={() =>
+            void navigate({
+              to: '/$workspace/catalog/$entityTypeId',
+              params: { workspace, entityTypeId }
+            })
+          }
         >
           Cancel
         </Button>

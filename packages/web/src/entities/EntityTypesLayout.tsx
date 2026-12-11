@@ -7,14 +7,16 @@ import { useCan } from '../auth/workspaceAccess';
 import { SecondaryChildren, SecondaryLayout, secondaryLinkClass } from '../routes/SecondaryLayout';
 import { EntityTypeDialog } from './EntityTypeDialog';
 import { entityTypesQuery, familiesQuery } from './entityTypeQueries';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** The secondary sidebar of the entity types. The selected type shows its families below it. */
 export const EntityTypesLayout = () => {
+  const workspace = useWorkspaceId();
   const navigate = useNavigate();
   const { entityTypeId } = useParams({ strict: false });
-  const entityTypes = useQuery(entityTypesQuery);
+  const entityTypes = useQuery(entityTypesQuery(workspace));
   const families = useQuery({
-    ...familiesQuery(entityTypeId ?? ''),
+    ...familiesQuery(workspace, entityTypeId ?? ''),
     enabled: entityTypeId !== undefined
   });
   const canEdit = useCan('schema.edit');
@@ -41,8 +43,8 @@ export const EntityTypesLayout = () => {
         <Fragment key={entityType.id}>
           {/* Exact, so that the entry of a family is the one marked when a family is selected */}
           <Link
-            to="/entity-types/$entityTypeId"
-            params={{ entityTypeId: entityType.id }}
+            to="/$workspace/entity-types/$entityTypeId"
+            params={{ workspace, entityTypeId: entityType.id }}
             activeOptions={{ exact: true }}
             className={secondaryLinkClass}
           >
@@ -53,8 +55,8 @@ export const EntityTypesLayout = () => {
               {families.data?.map(family => (
                 <Link
                   key={family.id}
-                  to="/entity-types/$entityTypeId/families/$familyId"
-                  params={{ entityTypeId: entityType.id, familyId: family.id }}
+                  to="/$workspace/entity-types/$entityTypeId/families/$familyId"
+                  params={{ workspace, entityTypeId: entityType.id, familyId: family.id }}
                   className={secondaryLinkClass}
                 >
                   {family.label}
@@ -67,7 +69,10 @@ export const EntityTypesLayout = () => {
       {adding && (
         <EntityTypeDialog
           onCreated={entityType =>
-            navigate({ to: '/entity-types/$entityTypeId', params: { entityTypeId: entityType.id } })
+            navigate({
+              to: '/$workspace/entity-types/$entityTypeId',
+              params: { workspace, entityTypeId: entityType.id }
+            })
           }
           onClose={() => setAdding(false)}
         />

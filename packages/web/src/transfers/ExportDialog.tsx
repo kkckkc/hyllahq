@@ -15,13 +15,14 @@ import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
-import { attributesQuery, errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { channelsQuery } from '../channels/channelQueries';
 import { api } from '../lib/apiClient';
 import { localesQuery } from '../locales/localeQueries';
 import { transfersKey } from './transferQueries';
 import styles from './TransfersPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** Starts an export of the values of the records, one row per record. */
 export const ExportDialog = ({
@@ -33,11 +34,12 @@ export const ExportDialog = ({
   onClose: () => void;
   onStarted: (run: TransferRun) => void;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
-  const attributes = useQuery({ ...attributesQuery, enabled: open });
-  const locales = useQuery({ ...localesQuery, enabled: open });
-  const catalogs = useQuery({ ...catalogsQuery, enabled: open });
-  const channels = useQuery({ ...channelsQuery, enabled: open });
+  const attributes = useQuery({ ...attributesQuery(workspace), enabled: open });
+  const locales = useQuery({ ...localesQuery(workspace), enabled: open });
+  const catalogs = useQuery({ ...catalogsQuery(workspace), enabled: open });
+  const channels = useQuery({ ...channelsQuery(workspace), enabled: open });
   // Null until the user changes it: every attribute and enabled locale
   const [attributeIds, setAttributeIds] = useState<string[] | null>(null);
   const [localeCodes, setLocaleCodes] = useState<string[] | null>(null);
@@ -53,7 +55,7 @@ export const ExportDialog = ({
   const start = useMutation({
     mutationFn: () =>
       api.transfers.exports.start({
-        workspace: WORKSPACE,
+        workspace,
         attribute_ids: chosenAttributes,
         locales: chosenLocales.length > 0 ? chosenLocales : ['*'],
         channel,
@@ -61,7 +63,7 @@ export const ExportDialog = ({
         ...(system.trim() === '' ? {} : { identifier_system: system.trim() })
       }),
     onSuccess: run => {
-      queryClient.invalidateQueries({ queryKey: transfersKey });
+      queryClient.invalidateQueries({ queryKey: transfersKey(workspace) });
       onStarted(run);
     }
   });

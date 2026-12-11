@@ -4,7 +4,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Me
 import { useToast } from '@hyllahq/components/Toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { api } from '../lib/apiClient';
 import styles from './ClassificationPanel.module.css';
@@ -15,6 +15,7 @@ import {
   ErrorBanner
 } from './ClassificationSection';
 import { entityCatalogsQuery } from './entityClassificationQueries';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /**
  * The catalogs a record is in, as chips, with a picker for more. A variant shows the catalogs of
@@ -30,23 +31,24 @@ export const CatalogsPanel = ({
   /** The record is a variant, so its catalogs come from the root. */
   inherited: boolean;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const toasts = useToast();
   const [failure, setFailure] = useState<{ message: string; retry: () => void } | null>(null);
-  const assigned = useQuery(entityCatalogsQuery(entityId));
-  const catalogs = useQuery(catalogsQuery);
+  const assigned = useQuery(entityCatalogsQuery(workspace, entityId));
+  const catalogs = useQuery(catalogsQuery(workspace));
   const editable = canEdit && !inherited;
 
   const refresh = () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['entities', 'catalogs', WORKSPACE, entityId] }),
-      queryClient.invalidateQueries({ queryKey: ['entities', 'search', WORKSPACE] }),
-      queryClient.invalidateQueries({ queryKey: ['catalogs', WORKSPACE] })
+      queryClient.invalidateQueries({ queryKey: ['entities', 'catalogs', workspace, entityId] }),
+      queryClient.invalidateQueries({ queryKey: ['entities', 'search', workspace] }),
+      queryClient.invalidateQueries({ queryKey: ['catalogs', workspace] })
     ]);
 
   const add = useMutation({
     mutationFn: (code: string) =>
-      api.assortment.add({ workspace: WORKSPACE, id: entityId, catalog_code: code }),
+      api.assortment.add({ workspace, id: entityId, catalog_code: code }),
     onSuccess: () => {
       setFailure(null);
       return refresh();
@@ -58,8 +60,7 @@ export const CatalogsPanel = ({
       })
   });
   const remove = useMutation({
-    mutationFn: (code: string) =>
-      api.assortment.remove({ workspace: WORKSPACE, id: entityId, catalog: code })
+    mutationFn: (code: string) => api.assortment.remove({ workspace, id: entityId, catalog: code })
   });
 
   const removeWithUndo = async (code: string, label: string) => {

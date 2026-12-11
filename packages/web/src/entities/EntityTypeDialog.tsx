@@ -15,9 +15,10 @@ import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** Creates an entity type, with a default family. Groups and requirements are set on its page. */
 export const EntityTypeDialog = ({
@@ -27,14 +28,14 @@ export const EntityTypeDialog = ({
   onCreated?: (entityType: EntityType) => void;
   onClose: () => void;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const [label, setLabel] = useState('');
   const [error, setError] = useState<unknown>(null);
   const { code, setCode, locked } = useCodeDraft(label);
 
   const create = useMutation({
-    mutationFn: () =>
-      api.entityTypes.create({ workspace: WORKSPACE, code, label, base_group_ids: [] }),
+    mutationFn: () => api.entityTypes.create({ workspace, code, label, base_group_ids: [] }),
     onSuccess: async entityType => {
       await Promise.all(
         ['entityTypes', 'families'].map(key => queryClient.invalidateQueries({ queryKey: [key] }))

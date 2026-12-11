@@ -2,7 +2,7 @@ import { Button } from '@hyllahq/components/Button';
 import { useToast } from '@hyllahq/components/Toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { attributesQuery, errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { describeChange } from './historyChanges';
@@ -14,6 +14,7 @@ import {
   historyVersionQuery
 } from './historyQueries';
 import { relativeTime } from './relativeTime';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const Changes = ({
   changes,
@@ -45,14 +46,15 @@ const Changes = ({
  * version can be restored, which writes a new version and keeps the others.
  */
 export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit: boolean }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const toasts = useToast();
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<number[]>([]);
   const [restoring, setRestoring] = useState<number | null>(null);
 
-  const versions = useQuery(historyListQuery(entityId, page));
-  const attributes = useQuery(attributesQuery);
+  const versions = useQuery(historyListQuery(workspace, entityId, page));
+  const attributes = useQuery(attributesQuery(workspace));
   const attributeName = (id: string) =>
     (attributes.data ?? []).find(attribute => attribute.id === id)?.label ?? id;
 
@@ -60,17 +62,16 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
   const comparing = from !== undefined && to !== undefined;
   const single = selected.length === 1 ? selected[0] : undefined;
   const detail = useQuery({
-    ...historyVersionQuery(entityId, single ?? 0),
+    ...historyVersionQuery(workspace, entityId, single ?? 0),
     enabled: single !== undefined
   });
   const comparison = useQuery({
-    ...historyCompareQuery(entityId, from ?? 0, to ?? 0),
+    ...historyCompareQuery(workspace, entityId, from ?? 0, to ?? 0),
     enabled: comparing
   });
 
   const restore = useMutation({
-    mutationFn: (sequence: number) =>
-      api.history.restore({ workspace: WORKSPACE, id: entityId, sequence }),
+    mutationFn: (sequence: number) => api.history.restore({ workspace, id: entityId, sequence }),
     onSuccess: async result => {
       setRestoring(null);
       setSelected([]);
@@ -78,9 +79,9 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
       toasts.add({
         title: result.sequence === null ? 'Already as it was' : 'Version restored'
       });
-      await queryClient.invalidateQueries({ queryKey: ['history', WORKSPACE, entityId] });
+      await queryClient.invalidateQueries({ queryKey: ['history', workspace, entityId] });
       await queryClient.invalidateQueries({ queryKey: ['entities'] });
-      await queryClient.invalidateQueries({ queryKey: ['values', WORKSPACE, entityId] });
+      await queryClient.invalidateQueries({ queryKey: ['values', workspace, entityId] });
     }
   });
 

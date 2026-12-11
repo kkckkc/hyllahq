@@ -1,15 +1,15 @@
 import { queryOptions } from '@tanstack/react-query';
-import { WORKSPACE } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 
-export const membersQuery = queryOptions({
-  queryKey: ['members', WORKSPACE],
-  queryFn: () => api.members.list({ workspace: WORKSPACE })
-});
+export const membersQuery = (workspace: string) =>
+  queryOptions({
+    queryKey: ['members', workspace],
+    queryFn: () => api.members.list({ workspace })
+  });
 
 /** Users that hold no role in the workspace yet and match the text. */
-export const candidatesQuery = (query: string) =>
+export const candidatesQuery = (workspace: string, query: string) =>
   queryOptions({
-    queryKey: ['members', WORKSPACE, 'candidates', query],
-    queryFn: () => api.members.candidates({ workspace: WORKSPACE, query })
+    queryKey: ['members', workspace, 'candidates', query],
+    queryFn: () => api.members.candidates({ workspace, query })
   });

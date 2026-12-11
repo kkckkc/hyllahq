@@ -25,6 +25,7 @@ import {
   useResolveConflict
 } from './conflictQueries';
 import styles from './ConflictsPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const Written = ({ provenance }: { provenance: ValueConflict['manual_provenance'] }) => {
   if (!provenance) return null;
@@ -48,13 +49,18 @@ const ConflictRow = ({
   pending: boolean;
   onResolve: (resolution: (typeof resolutionActions)[number]['resolution']) => void;
 }) => {
+  const workspace = useWorkspaceId();
   const scope = conflictScope(conflict);
   return (
     <TableRow>
       <TableCell>
         <Link
-          to="/catalog/$entityTypeId/$entityId"
-          params={{ entityTypeId: conflict.entity.entity_type_id, entityId: conflict.entity.id }}
+          to="/$workspace/catalog/$entityTypeId/$entityId"
+          params={{
+            workspace,
+            entityTypeId: conflict.entity.entity_type_id,
+            entityId: conflict.entity.id
+          }}
         >
           {conflict.entity.title}
         </Link>
@@ -77,7 +83,7 @@ const ConflictRow = ({
             {conflict.job && (
               <>
                 {' · '}
-                <Link to="/jobs" search={{ run: conflict.job }}>
+                <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: conflict.job }}>
                   View import
                 </Link>
               </>
@@ -127,9 +133,10 @@ export const ConflictsPage = ({
   search: ConflictsSearch;
   onSearchChange: (search: ConflictsSearch) => void;
 }) => {
+  const workspace = useWorkspaceId();
   const toasts = useToast();
   const canResolve = useCanSomewhere('data.edit');
-  const conflicts = useQuery(conflictsQuery(search));
+  const conflicts = useQuery(conflictsQuery(workspace, search));
   const resolve = useResolveConflict();
 
   const status = search.status ?? 'open';

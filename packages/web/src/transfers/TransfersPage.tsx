@@ -11,7 +11,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { useCan, useCanSomewhere } from '../auth/workspaceAccess';
 import { relativeTime } from '../catalog/relativeTime';
 import { openConflictCountQuery } from '../conflicts/conflictQueries';
@@ -33,6 +33,7 @@ import {
   transfersKey
 } from './transferQueries';
 import styles from './TransfersPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const TABS: { label: string; search: Pick<TransfersSearch, 'status' | 'kind'> }[] = [
   { label: 'All', search: {} },
@@ -58,32 +59,33 @@ const Progress = ({ run }: { run: TransferRun }) => {
 };
 
 const RunPanel = ({ id }: { id: string }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
-  const run = useQuery(transferRunQuery(id));
+  const run = useQuery(transferRunQuery(workspace, id));
   const failed = run.data?.progress.failed ?? 0;
   const errors = useQuery({
-    ...transferErrorsQuery(id, failed),
+    ...transferErrorsQuery(workspace, id, failed),
     enabled: run.data?.can_manage === true
   });
   const conflicts = useQuery({
-    ...openConflictCountQuery(id),
+    ...openConflictCountQuery(workspace, id),
     enabled: run.data?.kind === 'import'
   });
-  const refresh = () => queryClient.invalidateQueries({ queryKey: transfersKey });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: transfersKey(workspace) });
   const cancel = useMutation({
-    mutationFn: () => api.transfers.runs.cancel({ workspace: WORKSPACE, id }),
+    mutationFn: () => api.transfers.runs.cancel({ workspace, id }),
     onSuccess: refresh
   });
   const resume = useMutation({
-    mutationFn: () => api.transfers.runs.resume({ workspace: WORKSPACE, id }),
+    mutationFn: () => api.transfers.runs.resume({ workspace, id }),
     onSuccess: refresh
   });
   const download = useMutation({
     mutationFn: async (what: 'file' | 'errors') => {
       const file =
         what === 'file'
-          ? await api.transfers.runs.download({ workspace: WORKSPACE, id })
-          : await api.transfers.runs.errorReport({ workspace: WORKSPACE, id });
+          ? await api.transfers.runs.download({ workspace, id })
+          : await api.transfers.runs.errorReport({ workspace, id });
       saveFile(file, file.name || (what === 'file' ? 'export.csv' : 'errors.csv'));
     }
   });
@@ -127,7 +129,7 @@ const RunPanel = ({ id }: { id: string }) => {
       <Progress run={data} />
       {(conflicts.data?.open ?? 0) > 0 && (
         <p>
-          <Link to="/conflicts" search={{ job: id }}>
+          <Link to="/$workspace/conflicts" params={{ workspace }} search={{ job: id }}>
             {conflicts.data?.open.toLocaleString('en')} changed{' '}
             {conflicts.data?.open === 1 ? 'value was' : 'values were'} set by hand: review
           </Link>
@@ -215,8 +217,9 @@ export const TransfersPage = ({
   search: TransfersSearch;
   onSearchChange: (search: TransfersSearch) => void;
 }) => {
+  const workspace = useWorkspaceId();
   const navigate = useNavigate();
-  const runs = useQuery(transferRunsQuery(search));
+  const runs = useQuery(transferRunsQuery(workspace, search));
   const canImport = useCanSomewhere('data.edit');
   const canView = useCan('workspace.view');
   const [exporting, setExporting] = useState(false);
@@ -234,7 +237,11 @@ export const TransfersPage = ({
           title="Jobs"
           subtitle="Imports and exports run in the background. A job that stops can be resumed where it stopped, and errors are reported per record."
         >
-          {canImport && <Button onClick={() => navigate({ to: '/import' })}>Import CSV</Button>}
+          {canImport && (
+            <Button onClick={() => navigate({ to: '/$workspace/import', params: { workspace } })}>
+              Import CSV
+            </Button>
+          )}
           {canView && (
             <Button variant="ghost" tone="neutral" onClick={() => setExporting(true)}>
               Export CSV

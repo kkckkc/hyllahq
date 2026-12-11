@@ -12,6 +12,7 @@ import { CategoryTreeDialog } from './CategoryDialog';
 import { categoriesQuery, categoryTreesQuery } from './categoryQueries';
 import { ancestorIds, flattenTree, pickTree } from './categoryTreeDraft';
 import styles from './CategoriesLayout.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** The categories of a tree, as a tree. A collapsed category hides everything below it. */
 const CategoryTree = ({
@@ -23,6 +24,7 @@ const CategoryTree = ({
   categories: Category[];
   selectedId: string | undefined;
 }) => {
+  const workspace = useWorkspaceId();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const parents = new Map(categories.map(category => [category.id, category.parent_id]));
   const withChildren = new Set(categories.flatMap(category => category.parent_id ?? []));
@@ -73,8 +75,8 @@ const CategoryTree = ({
                 <span className={styles.chevron} />
               )}
               <Link
-                to="/category-trees/$treeCode/$categoryId"
-                params={{ treeCode, categoryId: category.id }}
+                to="/$workspace/category-trees/$treeCode/$categoryId"
+                params={{ workspace, treeCode, categoryId: category.id }}
                 className={`${secondaryLinkClass} ${styles.link}`}
               >
                 {category.label}
@@ -88,17 +90,18 @@ const CategoryTree = ({
 
 /** The secondary sidebar of the categories: a dropdown to pick the tree, and the tree itself. */
 export const CategoriesLayout = () => {
+  const workspace = useWorkspaceId();
   const navigate = useNavigate();
   const { treeCode, categoryId } = useParams({ strict: false });
-  const trees = useQuery(categoryTreesQuery);
-  const catalogs = useQuery(catalogsQuery);
+  const trees = useQuery(categoryTreesQuery(workspace));
+  const catalogs = useQuery(catalogsQuery(workspace));
   const [creating, setCreating] = useState(false);
   const canEdit = useCan('schema.edit');
 
   const treeList = trees.data ?? [];
   const current = pickTree(treeList, treeCode);
   const categories = useQuery({
-    ...categoriesQuery(current?.code ?? ''),
+    ...categoriesQuery(workspace, current?.code ?? ''),
     enabled: current !== null
   });
   const items = treeList.map(tree => ({
@@ -117,7 +120,11 @@ export const CategoriesLayout = () => {
               value={current.code}
               items={items}
               onValueChange={code =>
-                code && navigate({ to: '/category-trees/$treeCode', params: { treeCode: code } })
+                code &&
+                navigate({
+                  to: '/$workspace/category-trees/$treeCode',
+                  params: { workspace, treeCode: code }
+                })
               }
             >
               <SelectTrigger aria-label="Category tree" size="sm" />
@@ -160,7 +167,10 @@ export const CategoriesLayout = () => {
           catalogs={catalogs.data ?? []}
           onClose={() => setCreating(false)}
           onCreated={code =>
-            navigate({ to: '/category-trees/$treeCode', params: { treeCode: code } })
+            navigate({
+              to: '/$workspace/category-trees/$treeCode',
+              params: { workspace, treeCode: code }
+            })
           }
         />
       )}

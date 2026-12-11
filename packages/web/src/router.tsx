@@ -25,6 +25,11 @@ import { requireCan } from './auth/routeGuards';
 import { currentUserQuery } from './auth/session';
 import { queryClient } from './lib/queryClient';
 import { AppShell } from './routes/AppShell';
+import type { Workspace } from '@hyllahq/api-types/workspacesContract';
+import { workspacesQuery } from './auth/workspaceAccess';
+import { lastWorkspace, pickWorkspace } from './workspaces/pickWorkspace';
+import { NewWorkspacePage } from './workspaces/NewWorkspacePage';
+import { WorkspacesPage } from './workspaces/WorkspacesPage';
 import { HomePage } from './routes/HomePage';
 import { entityStatuses } from '@hyllahq/api-types/entitiesContract';
 import { CatalogPage, type CatalogSearch } from './catalog/CatalogPage';
@@ -63,19 +68,68 @@ const protectedRoute = createRoute({
     if (!(await queryClient.ensureQueryData(currentUserQuery))) {
       throw redirect({ to: '/login', search: { redirect: location.href } });
     }
+  }
+});
+
+/** Opens the workspace used last, else the first one; without any, the list explains why. */
+const rootIndexRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: '/',
+  beforeLoad: async () => {
+    const workspace = pickWorkspace(
+      await queryClient.ensureQueryData(workspacesQuery),
+      lastWorkspace.get()
+    );
+    throw workspace === undefined
+      ? redirect({ to: '/workspaces' })
+      : redirect({ to: '/$workspace', params: { workspace } });
+  }
+});
+
+const workspacesRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: '/workspaces',
+  component: WorkspacesPage
+});
+
+const newWorkspaceRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: '/workspaces/new',
+  beforeLoad: async () => {
+    const user = await queryClient.ensureQueryData(currentUserQuery);
+    if (!user?.is_admin) throw redirect({ to: '/workspaces' });
+  },
+  component: NewWorkspacePage
+});
+
+// Every page of the app is in a workspace, whose id is the first segment of the URL
+const workspaceRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: '/$workspace',
+  beforeLoad: async ({ params }) => {
+    const known = (workspaces: Workspace[]) =>
+      workspaces.some(workspace => workspace.id === params.workspace);
+    // A workspace the user was added to, or created, since the list was loaded is not in it yet
+    if (
+      !known(await queryClient.ensureQueryData(workspacesQuery)) &&
+      !known(await queryClient.fetchQuery({ ...workspacesQuery, staleTime: 0 }))
+    ) {
+      throw redirect({ to: '/workspaces' });
+    }
+    lastWorkspace.set(params.workspace);
   },
   component: AppShell
 });
 
 const homeRoute = createRoute({
-  getParentRoute: () => protectedRoute,
+  getParentRoute: () => workspaceRoute,
   path: '/',
   component: HomePage
 });
 
 const catalogRoute = createRoute({
-  getParentRoute: () => protectedRoute,
-  path: '/catalog/$entityTypeId',
+  getParentRoute: () => workspaceRoute,
+  path: 'catalog/$entityTypeId',
   validateSearch: (search: Record<string, unknown>): CatalogSearch => {
     const page = Number(search['page']);
     const status = entityStatuses.find(candidate => candidate === search['status']);
@@ -119,8 +173,8 @@ const catalogRoute = createRoute({
 
 const newEntityRoute = createRoute({
   beforeLoad: requireCan('data.edit'),
-  getParentRoute: () => protectedRoute,
-  path: '/catalog/$entityTypeId/new',
+  getParentRoute: () => workspaceRoute,
+  path: 'catalog/$entityTypeId/new',
   validateSearch: (search: Record<string, unknown>): { family?: string } =>
     typeof search['family'] === 'string' ? { family: search['family'] } : {},
   component: () => (
@@ -132,8 +186,8 @@ const newEntityRoute = createRoute({
 });
 
 const entityRoute = createRoute({
-  getParentRoute: () => protectedRoute,
-  path: '/catalog/$entityTypeId/$entityId',
+  getParentRoute: () => workspaceRoute,
+  path: 'catalog/$entityTypeId/$entityId',
   validateSearch: (
     search: Record<string, unknown>
   ): { tab?: 'variants' | 'classification' | 'history' } =>
@@ -157,8 +211,8 @@ const entityRoute = createRoute({
 });
 
 const attributesRoute = createRoute({
-  getParentRoute: () => protectedRoute,
-  path: '/attributes',
+  getParentRoute: () => workspaceRoute,
+  path: 'attributes',
   component: AttributesLayout
 });
 
@@ -198,8 +252,8 @@ const editAttributeRoute = createRoute({
 });
 
 const entityTypesRoute = createRoute({
-  getParentRoute: () => protectedRoute,
-  path: '/entity-types',
+  getParentRoute: () => workspaceRoute,
+  path: 'entity-types',
   component: EntityTypesLayout
 });
 
@@ -216,8 +270,8 @@ const entityTypeRoute = createRoute({
 });
 
 const categoryTreesRoute = createRoute({
-  getParentRoute: () => protectedRoute,
-  path: '/category-trees',
+  getParentRoute: () => workspaceRoute,
+  path: 'category-trees',
   component: CategoriesLayout
 });
 
@@ -243,22 +297,22 @@ const categoryRoute = createRoute({
 });
 
 const relationTypesRoute = createRoute({
-  getParentRoute: () => protectedRoute,
-  path: '/relation-types',
+  getParentRoute: () => workspaceRoute,
+  path: 'relation-types',
   component: RelationTypesPage
 });
 
 const settingsRoute = createRoute({
-  getParentRoute: () => protectedRoute,
-  path: '/settings',
+  getParentRoute: () => workspaceRoute,
+  path: 'settings',
   component: SettingsLayout
 });
 
 const settingsIndexRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: '/',
-  beforeLoad: () => {
-    throw redirect({ to: '/settings/locales' });
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: '/$workspace/settings/locales', params });
   }
 });
 
@@ -276,9 +330,9 @@ const membersRoute = createRoute({
 });
 
 const usersRoute = createRoute({
-  beforeLoad: async () => {
+  beforeLoad: async ({ params }) => {
     const user = await queryClient.ensureQueryData(currentUserQuery);
-    if (!user?.can_manage_users) throw redirect({ to: '/' });
+    if (!user?.can_manage_users) throw redirect({ to: '/$workspace', params });
   },
   getParentRoute: () => settingsRoute,
   path: '/users',
@@ -327,9 +381,9 @@ const auditLogRoute = createRoute({
 });
 
 const jobsRoute = createRoute({
-  beforeLoad: async () => {
+  beforeLoad: async ({ params }) => {
     const user = await queryClient.ensureQueryData(currentUserQuery);
-    if (!user?.is_admin) throw redirect({ to: '/' });
+    if (!user?.is_admin) throw redirect({ to: '/$workspace', params });
   },
   getParentRoute: () => settingsRoute,
   path: '/jobs',
@@ -356,28 +410,28 @@ const jobsRoute = createRoute({
 });
 
 const catalogsRoute = createRoute({
-  getParentRoute: () => protectedRoute,
-  path: '/catalogs',
+  getParentRoute: () => workspaceRoute,
+  path: 'catalogs',
   component: CatalogsPage
 });
 
 const channelsRoute = createRoute({
-  getParentRoute: () => protectedRoute,
-  path: '/channels',
+  getParentRoute: () => workspaceRoute,
+  path: 'channels',
   component: ChannelsPage
 });
 
 const completenessRoute = createRoute({
-  getParentRoute: () => protectedRoute,
-  path: '/completeness',
+  getParentRoute: () => workspaceRoute,
+  path: 'completeness',
   component: CompletenessPage
 });
 
 const transferStatuses = ['queued', 'running', 'succeeded', 'failed', 'cancelled'] as const;
 
 const transfersRoute = createRoute({
-  getParentRoute: () => protectedRoute,
-  path: '/jobs',
+  getParentRoute: () => workspaceRoute,
+  path: 'jobs',
   validateSearch: (search: Record<string, unknown>): TransfersSearch => {
     const status = transferStatuses.find(candidate => candidate === search['status']);
     const kind = (['import', 'export'] as const).find(candidate => candidate === search['kind']);
@@ -400,20 +454,20 @@ const transfersRoute = createRoute({
 
 const importRoute = createRoute({
   beforeLoad: requireCan('data.edit'),
-  getParentRoute: () => protectedRoute,
-  path: '/import',
+  getParentRoute: () => workspaceRoute,
+  path: 'import',
   component: ImportPage
 });
 
 const importSourcesRoute = createRoute({
-  getParentRoute: () => protectedRoute,
-  path: '/import-sources',
+  getParentRoute: () => workspaceRoute,
+  path: 'import-sources',
   component: ImportSourcesPage
 });
 
 const conflictsRoute = createRoute({
-  getParentRoute: () => protectedRoute,
-  path: '/conflicts',
+  getParentRoute: () => workspaceRoute,
+  path: 'conflicts',
   validateSearch: (search: Record<string, unknown>): ConflictsSearch => {
     const page = Number(search['page']);
     const status = conflictStatuses.find(candidate => candidate === search['status']);
@@ -447,34 +501,39 @@ export const router = createRouter({
   routeTree: rootRoute.addChildren([
     loginRoute,
     protectedRoute.addChildren([
-      homeRoute,
-      catalogRoute,
-      newEntityRoute,
-      entityRoute,
-      attributesRoute.addChildren([
-        allAttributesRoute,
-        newAttributeRoute,
-        editAttributeRoute,
-        groupAttributesRoute
-      ]),
-      entityTypesRoute.addChildren([entityTypesIndexRoute, entityTypeRoute, familyRoute]),
-      categoryTreesRoute.addChildren([categoryTreesIndexRoute, categoryTreeRoute, categoryRoute]),
-      relationTypesRoute,
-      catalogsRoute,
-      channelsRoute,
-      completenessRoute,
-      transfersRoute,
-      importRoute,
-      importSourcesRoute,
-      conflictsRoute,
-      settingsRoute.addChildren([
-        settingsIndexRoute,
-        localesRoute,
-        membersRoute,
-        usersRoute,
-        apiTokensRoute,
-        auditLogRoute,
-        jobsRoute
+      rootIndexRoute,
+      workspacesRoute,
+      newWorkspaceRoute,
+      workspaceRoute.addChildren([
+        homeRoute,
+        catalogRoute,
+        newEntityRoute,
+        entityRoute,
+        attributesRoute.addChildren([
+          allAttributesRoute,
+          newAttributeRoute,
+          editAttributeRoute,
+          groupAttributesRoute
+        ]),
+        entityTypesRoute.addChildren([entityTypesIndexRoute, entityTypeRoute, familyRoute]),
+        categoryTreesRoute.addChildren([categoryTreesIndexRoute, categoryTreeRoute, categoryRoute]),
+        relationTypesRoute,
+        catalogsRoute,
+        channelsRoute,
+        completenessRoute,
+        transfersRoute,
+        importRoute,
+        importSourcesRoute,
+        conflictsRoute,
+        settingsRoute.addChildren([
+          settingsIndexRoute,
+          localesRoute,
+          membersRoute,
+          usersRoute,
+          apiTokensRoute,
+          auditLogRoute,
+          jobsRoute
+        ])
       ])
     ])
   ])

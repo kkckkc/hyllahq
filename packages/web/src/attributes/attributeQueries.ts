@@ -2,22 +2,24 @@ import { queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
 
 /** Workspaces cannot be managed yet, so everything happens in the seeded one. */
-export const WORKSPACE = 'default';
+export const workspace = 'default';
 
-export const attributesQuery = queryOptions({
-  queryKey: ['attributes', WORKSPACE],
-  queryFn: () =>
-    api.attributes.list({
-      workspace: WORKSPACE,
-      include_archived: 'true',
-      include_local: 'true'
-    })
-});
+export const attributesQuery = (workspace: string) =>
+  queryOptions({
+    queryKey: ['attributes', workspace],
+    queryFn: () =>
+      api.attributes.list({
+        workspace,
+        include_archived: 'true',
+        include_local: 'true'
+      })
+  });
 
-export const attributeGroupsQuery = queryOptions({
-  queryKey: ['attributeGroups', WORKSPACE],
-  queryFn: () => api.attributeGroups.list({ workspace: WORKSPACE, include_local: 'true' })
-});
+export const attributeGroupsQuery = (workspace: string) =>
+  queryOptions({
+    queryKey: ['attributeGroups', workspace],
+    queryFn: () => api.attributeGroups.list({ workspace, include_local: 'true' })
+  });
 
 /** The message of a failed request, including what was wrong with the input. */
 export const errorMessage = (error: unknown): string => {

@@ -34,6 +34,23 @@ for (const { driver, create, skip } of databases) {
 
     afterEach(() => dispose());
 
+    it('creates a workspace and refuses a taken id', async () => {
+      await db.workspaces.createWorkspace({ id: 'hemma', name: 'Hemma', created_at: at });
+
+      expect(await db.workspaces.getWorkspace('hemma')).toEqual({
+        id: 'hemma',
+        name: 'Hemma',
+        created_at: at
+      });
+      expect((await db.workspaces.listWorkspaces()).map(workspace => workspace.id)).toEqual([
+        'default',
+        'hemma'
+      ]);
+      await expect(
+        db.workspaces.createWorkspace({ id: 'hemma', name: 'Other', created_at: at })
+      ).rejects.toMatchObject({ code: 'unique' });
+    });
+
     it('replaces the roles of a user, keeping the date of the ones that stay', async () => {
       await db.workspaces.setMemberRoles('default', userId, ['viewer'], at);
       await db.workspaces.setMemberRoles('default', userId, ['viewer', 'editor'], later);

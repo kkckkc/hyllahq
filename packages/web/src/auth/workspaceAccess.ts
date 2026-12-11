@@ -7,8 +7,8 @@ import {
 } from '@hyllahq/api-types/permissions';
 import type { Workspace } from '@hyllahq/api-types/workspacesContract';
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import { WORKSPACE } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** The workspaces the signed in user can use, with what they may do in each. */
 export const workspacesQuery = queryOptions({
@@ -39,11 +39,15 @@ export const accessOf = (workspace: Workspace | undefined): Access | undefined =
     }))
   };
 
-/** The access of the signed in user in the current workspace; undefined while it loads. */
-export const useAccess = (): Access | undefined => {
+/** The workspace in the URL, as the signed in user sees it; undefined while it loads. */
+export const useCurrentWorkspace = (): Workspace | undefined => {
+  const id = useWorkspaceId();
   const { data } = useQuery(workspacesQuery);
-  return accessOf(data?.find(workspace => workspace.id === WORKSPACE));
+  return data?.find(workspace => workspace.id === id);
 };
+
+/** The access of the signed in user in the current workspace; undefined while it loads. */
+export const useAccess = (): Access | undefined => accessOf(useCurrentWorkspace());
 
 /**
  * Whether the signed in user holds the capability in the current workspace, for the whole

@@ -8,10 +8,6 @@
   border-right: var(--border-width) solid var(--color-border-subtle);
 }
 
-.brand {
-  padding: 2px 0.375rem;
-}
-
 .menu {
   display: flex;
   flex: 1;

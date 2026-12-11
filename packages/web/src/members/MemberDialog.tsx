@@ -19,13 +19,14 @@ import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useDeferredValue, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { attributeGroupsQuery, errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { attributeGroupsQuery, errorMessage } from '../attributes/attributeQueries';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { localesQuery } from '../locales/localeQueries';
 import { api } from '../lib/apiClient';
 import { candidatesQuery } from './memberQueries';
 import { rolesQuery } from './roleQueries';
 import styles from './MembersPage.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 type Limit = { catalogs: string[]; locales: string[]; attribute_groups: string[] };
 const noLimit: Limit = { catalogs: [], locales: [], attribute_groups: [] };
@@ -83,15 +84,16 @@ export const MemberDialog = ({
   member: WorkspaceMember | null;
   onClose: () => void;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const query = useDeferredValue(search.trim());
-  const candidates = useQuery({ ...candidatesQuery(query), enabled: member === null });
+  const candidates = useQuery({ ...candidatesQuery(workspace, query), enabled: member === null });
   const [picked, setPicked] = useState<MemberCandidate | null>(null);
-  const roleList = useQuery(rolesQuery).data ?? [];
-  const catalogList = useQuery(catalogsQuery).data ?? [];
-  const localeList = useQuery(localesQuery).data ?? [];
-  const groupList = useQuery(attributeGroupsQuery).data ?? [];
+  const roleList = useQuery(rolesQuery(workspace)).data ?? [];
+  const catalogList = useQuery(catalogsQuery(workspace)).data ?? [];
+  const localeList = useQuery(localesQuery(workspace)).data ?? [];
+  const groupList = useQuery(attributeGroupsQuery(workspace)).data ?? [];
   // The roles the user holds, each with the catalogs, locales and attribute groups it is limited
   // to; empty lists for no limit
   const [held, setHeld] = useState<Record<string, Limit>>(
@@ -120,7 +122,7 @@ export const MemberDialog = ({
     mutationFn: () => {
       if (!userId) throw new Error('Choose a user');
       return api.members.set({
-        workspace: WORKSPACE,
+        workspace,
         user_id: userId,
         roles: heldRoles.filter(role => !isLimited(held[role]!)),
         scoped_roles: heldRoles

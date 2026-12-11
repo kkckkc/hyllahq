@@ -71,6 +71,14 @@ export class SqliteWorkspaceDatabase extends SqliteDatabaseBase implements Works
     return this.get('SELECT * FROM workspace WHERE id = ?', [id], mapWorkspace);
   }
 
+  async createWorkspace(workspace: WorkspaceDb) {
+    this.run('INSERT INTO workspace (id, name, created_at) VALUES (?, ?, ?)', [
+      workspace.id,
+      workspace.name,
+      workspace.created_at.toISOString()
+    ]);
+  }
+
   async listRoles(workspaceId: string) {
     return this.all(
       `${ROLES} ORDER BY r.is_system DESC, lower(r.label)`,

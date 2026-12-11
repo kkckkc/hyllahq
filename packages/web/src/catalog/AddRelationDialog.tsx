@@ -14,12 +14,13 @@ import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
-import { errorMessage, WORKSPACE } from '../attributes/attributeQueries';
+import { errorMessage } from '../attributes/attributeQueries';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { api } from '../lib/apiClient';
 import styles from './ClassificationPanel.module.css';
 import { AlertIcon, SearchIcon } from './ClassificationSection';
 import { type RelationOption, relationData, relationOptions } from './relationGroups';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 type Picked = { id: string; title: string; typeLabel: string };
 
@@ -43,8 +44,9 @@ export const AddRelationDialog = ({
   initial?: { typeCode: string; direction: RelationOption['direction'] } | undefined;
   onClose: () => void;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
-  const entityTypes = useQuery(entityTypesQuery);
+  const entityTypes = useQuery(entityTypesQuery(workspace));
   const options = relationOptions(types, entityTypeCode);
   const [optionKey, setOptionKey] = useState<string | null>(
     initial ? `${initial.typeCode}:${initial.direction}` : null
@@ -66,10 +68,10 @@ export const AddRelationDialog = ({
     (otherTypes.length === 1 ? otherTypes[0] : undefined);
 
   const search = useQuery({
-    queryKey: ['entities', 'relationTargets', WORKSPACE, otherType?.id, q],
+    queryKey: ['entities', 'relationTargets', workspace, otherType?.id, q],
     queryFn: () =>
       api.entities.search({
-        workspace: WORKSPACE,
+        workspace,
         entity_type_id: otherType!.id,
         ...(q.trim() === '' ? {} : { q: q.trim() }),
         limit: 20,
@@ -82,7 +84,7 @@ export const AddRelationDialog = ({
   const create = useMutation({
     mutationFn: (data: Record<string, number | string | boolean>) =>
       api.relations.create({
-        workspace: WORKSPACE,
+        workspace,
         type_code: option!.type.code,
         source_id: option!.direction === 'outgoing' ? entityId : picked!.id,
         target_id: option!.direction === 'outgoing' ? picked!.id : entityId,
@@ -90,7 +92,7 @@ export const AddRelationDialog = ({
         sort_order: 0
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['entities', 'relations', WORKSPACE] });
+      await queryClient.invalidateQueries({ queryKey: ['entities', 'relations', workspace] });
       onClose();
     },
     onError: setError

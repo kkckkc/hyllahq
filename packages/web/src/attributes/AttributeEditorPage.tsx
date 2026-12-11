@@ -24,10 +24,11 @@ import {
   typeLabels,
   withPrimaryGroup
 } from './attributeDraft';
-import { attributeGroupsQuery, attributesQuery, errorMessage, WORKSPACE } from './attributeQueries';
+import { attributeGroupsQuery, attributesQuery, errorMessage } from './attributeQueries';
 import { TypeSettings } from './AttributeTypeSettings';
 import { AttributeSources } from './AttributeSources';
 import { isUiEditable, ownerOf } from '@hyllahq/api-types/attributeOwnership';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const NO_GROUP = '__none__';
 
@@ -97,6 +98,7 @@ const Editor = ({
   groups: AttributeGroup[];
   defaultGroupId: string | undefined;
 }) => {
+  const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const editing = attribute !== null;
@@ -118,8 +120,8 @@ const Editor = ({
   const leave = () =>
     navigate(
       defaultGroupId
-        ? { to: '/attributes/$groupId', params: { groupId: defaultGroupId } }
-        : { to: '/attributes' }
+        ? { to: '/$workspace/attributes/$groupId', params: { workspace, groupId: defaultGroupId } }
+        : { to: '/$workspace/attributes', params: { workspace } }
     );
 
   const save = useMutation({
@@ -129,7 +131,7 @@ const Editor = ({
         (draft.localizable !== attribute.localizable || draft.scopable !== attribute.scopable);
       if (attribute && flagsChanged) {
         const target = {
-          workspace: WORKSPACE,
+          workspace,
           id: attribute.id,
           localizable: draft.localizable,
           scopable: draft.scopable
@@ -146,7 +148,7 @@ const Editor = ({
       }
       await (attribute
         ? api.attributes.update({
-            workspace: WORKSPACE,
+            workspace,
             id: attribute.id,
             label: draft.label,
             description: draft.description,
@@ -159,7 +161,7 @@ const Editor = ({
             archived: draft.archived,
             config: configFrom(draft)
           })
-        : api.attributes.create({ workspace: WORKSPACE, ...createPayload(draft) }));
+        : api.attributes.create({ workspace, ...createPayload(draft) }));
       return 'saved' as const;
     },
     onSuccess: async result => {
@@ -191,7 +193,10 @@ const Editor = ({
     >
       <header className={styles.head}>
         <div className={styles.eyebrow}>
-          <Link to="/attributes">Attributes</Link> / {editing ? attribute.label : 'New'}
+          <Link to="/$workspace/attributes" params={{ workspace }}>
+            Attributes
+          </Link>{' '}
+          / {editing ? attribute.label : 'New'}
         </div>
         <h1 className={styles.title}>{editing ? `Edit ${attribute.label}` : 'New attribute'}</h1>
         <p className={styles.subtitle}>
@@ -457,8 +462,9 @@ export const AttributeEditorPage = ({
   attributeId?: string | undefined;
   defaultGroupId?: string | undefined;
 }) => {
-  const attributes = useQuery(attributesQuery);
-  const groups = useQuery(attributeGroupsQuery);
+  const workspace = useWorkspaceId();
+  const attributes = useQuery(attributesQuery(workspace));
+  const groups = useQuery(attributeGroupsQuery(workspace));
   const failure = attributes.error ?? groups.error;
   const attribute =
     attributeId === undefined
@@ -476,7 +482,10 @@ export const AttributeEditorPage = ({
   if (attributeId !== undefined && !attribute) {
     return (
       <p className={styles.message}>
-        This attribute does not exist. <Link to="/attributes">Back to attributes</Link>
+        This attribute does not exist.{' '}
+        <Link to="/$workspace/attributes" params={{ workspace }}>
+          Back to attributes
+        </Link>
       </p>
     );
   }

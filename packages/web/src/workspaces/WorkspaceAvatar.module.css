@@ -1,0 +1,18 @@
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: var(--radius-lg);
+  background: oklch(0.66 0.14 var(--workspace-hue));
+  color: oklch(0.18 0.02 var(--workspace-hue));
+  font-size: 0.8125rem;
+  font-weight: 600;
+
+  &[data-size="lg"] {
+    width: 2.125rem;
+    height: 2.125rem;
+    font-size: 0.9375rem;
+  }
+}

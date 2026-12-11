@@ -10,6 +10,7 @@ import { useCan } from '../auth/workspaceAccess';
 import { channelsQuery, entityTypesQuery, familiesQuery } from './entityTypeQueries';
 import styles from './EntityTypesPage.module.css';
 import { FamilyRow } from './FamilyRow';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** One family of an entity type, edited inline. */
 export const FamilyPage = ({
@@ -19,13 +20,14 @@ export const FamilyPage = ({
   entityTypeId: string;
   familyId: string;
 }) => {
+  const workspace = useWorkspaceId();
   const navigate = useNavigate();
   const canEdit = useCan('schema.edit');
-  const entityTypes = useQuery(entityTypesQuery);
-  const families = useQuery(familiesQuery(entityTypeId));
-  const groups = useQuery(attributeGroupsQuery);
-  const attributes = useQuery(attributesQuery);
-  const channels = useQuery(channelsQuery);
+  const entityTypes = useQuery(entityTypesQuery(workspace));
+  const families = useQuery(familiesQuery(workspace, entityTypeId));
+  const groups = useQuery(attributeGroupsQuery(workspace));
+  const attributes = useQuery(attributesQuery(workspace));
+  const channels = useQuery(channelsQuery(workspace));
   const [error, setError] = useState<unknown>(null);
 
   const entityType = entityTypes.data?.find(type => type.id === entityTypeId);
@@ -57,7 +59,12 @@ export const FamilyPage = ({
         channels={channels.data ?? []}
         canEdit={canEdit}
         onError={setError}
-        onDeleted={() => navigate({ to: '/entity-types/$entityTypeId', params: { entityTypeId } })}
+        onDeleted={() =>
+          navigate({
+            to: '/$workspace/entity-types/$entityTypeId',
+            params: { workspace, entityTypeId }
+          })
+        }
       />
     </div>
   );

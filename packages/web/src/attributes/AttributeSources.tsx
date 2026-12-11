@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { importSourcesQuery } from '../transfers/importSourceQueries';
 import { moveSource } from './attributeDraft';
 import styles from './AttributeSources.module.css';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** How a source or pattern reads in the list. */
 export const sourceLabel = (source: string) => {
@@ -30,7 +31,8 @@ export const AttributeSources = ({
   sources: string[];
   onChange?: (sources: string[]) => void;
 }) => {
-  const { data: importSources = [] } = useQuery(importSourcesQuery);
+  const workspace = useWorkspaceId();
+  const { data: importSources = [] } = useQuery(importSourcesQuery(workspace));
   // One message per change, in a status region that is always present
   const [status, setStatus] = useState('');
 
