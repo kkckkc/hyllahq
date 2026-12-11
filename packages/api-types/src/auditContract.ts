@@ -12,7 +12,12 @@ export const auditKindSchema = z.enum([
   'value',
   'member',
   'role',
-  'import_source'
+  'import_source',
+  'channel',
+  'locale',
+  'catalog',
+  'category_tree',
+  'category'
 ]);
 
 export const auditActionSchema = z.enum(['create', 'update', 'delete', 'move', 'migrate']);

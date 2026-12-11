@@ -11,7 +11,12 @@ export const AUDIT_KINDS = [
   'value',
   'member',
   'role',
-  'import_source'
+  'import_source',
+  'channel',
+  'locale',
+  'catalog',
+  'category_tree',
+  'category'
 ] as const;
 
 export type AuditKind = (typeof AUDIT_KINDS)[number];

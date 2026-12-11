@@ -49,7 +49,10 @@ export type SecurityEventType =
   | 'password_changed'
   | 'api_token_created'
   | 'api_token_revoked'
-  | 'api_token_rejected';
+  | 'api_token_rejected'
+  | 'webhook_created'
+  | 'webhook_deleted'
+  | 'webhook_secret_rotated';
 
 export type SecurityEventDb = {
   id: string;

@@ -4,7 +4,11 @@ import { purgeExpiredLoginData } from '../auth/loginProtection';
 import type { AnyJobDefinition } from './jobDefinition';
 import type { SystemSchedule } from './scheduling';
 
-type Retention = { securityEventRetentionDays: number; jobRunRetentionDays: number };
+type Retention = {
+  securityEventRetentionDays: number;
+  jobRunRetentionDays: number;
+  webhooks: { deliveryRetentionDays: number };
+};
 
 const noPayload = z.object({});
 
@@ -36,6 +40,14 @@ export const createMaintenanceJobs = (
       );
       return { deleted, deletedFiles };
     }
+  },
+  {
+    type: 'webhooks.purge-deliveries',
+    payloadSchema: noPayload,
+    handler: async () => {
+      const before = new Date(Date.now() - retention.webhooks.deliveryRetentionDays * 86_400_000);
+      return { deleted: await db.webhooks.deleteDeliveriesBefore(before) };
+    }
   }
 ];
 
@@ -50,5 +62,10 @@ export const maintenanceSchedules: SystemSchedule[] = [
     name: 'purge-job-history',
     jobType: 'jobs.purge-history',
     recurrence: { type: 'daily', timeUtc: '03:00' }
+  },
+  {
+    name: 'purge-webhook-deliveries',
+    jobType: 'webhooks.purge-deliveries',
+    recurrence: { type: 'daily', timeUtc: '03:30' }
   }
 ];

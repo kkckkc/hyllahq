@@ -1,11 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type ApiToken, apiTokensContract } from '@hyllahq/api-types/apiTokensContract';
-import {
-  capabilityProblem,
-  type Capability,
-  type Grant,
-  scopeProblem
-} from '@hyllahq/api-types/permissions';
+import { capabilityProblem, type Grant, scopeProblem } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { AppDependencies } from '../../app';
 import type { AuthenticatedEvent } from '../../middleware/auth';
@@ -15,7 +10,8 @@ import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { recordSecurityEvent } from '../auth/securityEvents';
 import { capabilitiesOf, scopeOf, toAccess } from '../workspace/access';
-import { generateApiToken, narrowToOwner } from './apiTokens';
+import { unknownLimit } from '../workspace/grantLimits';
+import { beyondOwner, generateApiToken, narrowToOwner } from './apiTokens';
 import type { ApiTokenDb } from './db/apiTokensDatabase';
 
 type Context = AppDependencies & {
@@ -43,32 +39,6 @@ const toApiToken = (token: ApiTokenDb): ApiToken => ({
   revoked_at: token.revoked_at?.toISOString() ?? null
 });
 
-/** The capabilities the token asks for that its owner would not give it. */
-const beyondOwner = (requested: Grant, owned: ReturnType<typeof narrowToOwner>) =>
-  requested.capabilities.filter((capability: Capability) => {
-    const holding = owned.grants.filter(grant => grant.capabilities.includes(capability));
-    // Every combination of catalog, locale and attribute group asked for must be reached by some
-    // grant. A dimension left out asks for all of it, which only a grant without that limit gives.
-    const ALL = undefined;
-    const catalogs = requested.scope?.catalogs ?? [ALL];
-    const locales = requested.scope?.locales ?? [ALL];
-    const groups = requested.scope?.attributeGroups ?? [ALL];
-    const reaches = (limit: readonly string[] | undefined, code: string | undefined) =>
-      limit === undefined || (code !== undefined && limit.includes(code));
-    return !catalogs.every(catalog =>
-      locales.every(locale =>
-        groups.every(group =>
-          holding.some(
-            grant =>
-              reaches(grant.scope?.catalogs, catalog) &&
-              reaches(grant.scope?.locales, locale) &&
-              reaches(grant.scope?.attributeGroups, group)
-          )
-        )
-      )
-    );
-  });
-
 const router = base.router({
   apiTokens: {
     list: base.apiTokens.list.handler(async ({ context }) => {
@@ -91,23 +61,12 @@ const router = base.router({
           ? scopeProblem(capabilities)
           : null);
       if (problem !== null) throw badRequest(problem);
-      for (const code of catalogs) {
-        if (!(await db.catalogs.getCatalog(input.workspace, code))) {
-          throw badRequest(`Catalog '${code}' not found`);
-        }
-      }
-      const knownLocales = new Set(
-        (await db.locales.listLocales(input.workspace)).map(l => l.code)
-      );
-      for (const code of locales) {
-        if (!knownLocales.has(code)) throw badRequest(`Locale '${code}' not found`);
-      }
-      const knownGroups = new Set(
-        (await db.attributes.listGroups(input.workspace)).map(group => group.id)
-      );
-      for (const id of attributeGroups) {
-        if (!knownGroups.has(id)) throw badRequest(`Attribute group '${id}' not found`);
-      }
+      const unknown = await unknownLimit(db, input.workspace, {
+        catalogs,
+        locales,
+        attribute_groups: attributeGroups
+      });
+      if (unknown !== null) throw badRequest(unknown);
 
       const expiresAt = input.expires_at === null ? null : new Date(input.expires_at);
       const now = new Date();

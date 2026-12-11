@@ -192,6 +192,46 @@ job server (`import.csv-values`, `export.csv-values`). The Jobs page in the web 
 | `JOB_SERVER_PING_INTERVAL_MS`      | 30000     |
 | `JOB_SERVER_JOB_TIMEOUT_MS`        | 600000    |
 | `JOB_SERVER_SHUTDOWN_TIMEOUT_MS`   | 30000     |
+| `WEBHOOK_POLL_INTERVAL_MS`         | 2000      |
+| `WEBHOOK_TIMEOUT_MS`               | 10000     |
+| `WEBHOOK_DISABLE_AFTER_HOURS`      | 72        |
+| `WEBHOOK_DELIVERY_RETENTION_DAYS`  | 30        |
+
+### Change events and webhooks
+
+Every write already opens a change set with a per-workspace `sequence`, under a lock held until
+commit, and records what it changed (`entity_change` for records and values, `audit_event` for
+configuration). The change feed is read from those tables, so it is never out of step with the data,
+and the sequence is the position a consumer resumes from.
+
+- `GET /api/workspaces/{workspace}/events?after=<position>&limit=<change sets>` returns events oldest
+  first, with `position` (pass it as `after` next time), `head` and `has_more`. A page holds whole
+  change sets. `GET …/events/head` gives the latest position, to start from now. Readers need
+  `workspace.view`; record and value events also need `data.view` and are filtered like everything
+  else (catalogs, locales, attribute groups). Member and role changes are not in the feed.
+- Event types: `record.created`, `record.updated`, `record.deleted` (fields, catalogs, relations,
+  categories, identifiers), `record.values_changed` (one per record and change set, each change with
+  `attribute`, `locale`, `channel` and `value_source`) and `<kind>.<action>` for configuration, such
+  as `attribute.updated` or `category.moved`, with the old and new definition. An event `id` is
+  `<sequence>.<n>`.
+- `/api/workspaces/{workspace}/webhooks` manages webhooks. A webhook belongs to the user who creates
+  it, sees what they see (narrowed by its own catalogs, locales and attribute groups), and is paused
+  when they lose access. Users manage their own; workspace administrators (`members.manage`) see all
+  and can pause and delete them. API tokens cannot manage webhooks.
+- The job server delivers: it leases due webhooks, posts the next change sets after each one's
+  position as `{ type: 'events', webhook_id, workspace, delivery_id, position, events }`, and moves
+  the position on a 2xx answer. Deliveries are at least once and in order; receivers dedupe by event
+  `id`. A failure is retried after about 10 s, 1 min, 5 min, 30 min, then every 2 hours. After
+  `WEBHOOK_DISABLE_AFTER_HOURS` of failures the webhook is `failing` and waits to be resumed; its
+  position stays, so nothing is lost. `POST …/webhooks/{id}/position` delivers again from an earlier
+  position or skips to `head`.
+- Each delivery carries `X-HyllaHQ-Delivery` and `X-HyllaHQ-Signature: t=<unix seconds>,v1=<hex>`,
+  the HMAC-SHA256 of `<t>.<body>` with the webhook's secret. Receivers should compare it in constant
+  time and refuse old timestamps.
+- URLs must use https in production and may not point at loopback, private or link-local addresses
+  (checked again when connecting, and redirects are not followed) unless
+  `WEBHOOK_ALLOW_PRIVATE_NETWORKS=true`, which is the default outside production. Attempts are kept
+  for `WEBHOOK_DELIVERY_RETENTION_DAYS`.
 
 ## Deployment
 
@@ -212,21 +252,23 @@ to run in production (unlike `pnpm bootstrap`, which wipes the database and need
 
 Configuration is read from environment variables:
 
-| Variable                                              | Default                  | Notes                                                           |
-| ----------------------------------------------------- | ------------------------ | --------------------------------------------------------------- |
-| `JWT_SECRET`                                          | none                     | Required, at least 32 characters                                |
-| `PORT`                                                | 3100                     | Port inside the container                                       |
-| `DB_DRIVER`                                           | `sqlite`                 | `sqlite` or `postgres`                                          |
-| `SQLITE_PATH`                                         | `/data/hyllahq.db`       | In the image; mount a volume at `/data`                         |
-| `DATABASE_URL`                                        | none                     | Required for `postgres`                                         |
-| `JWT_ACCESS_TOKEN_EXPIRY`, `JWT_REFRESH_TOKEN_EXPIRY` | `1h`, `7d`               |                                                                 |
-| `TRUSTED_PROXIES`                                     | none                     | Reverse proxies whose `X-Forwarded-For` is believed             |
-| `LOG_LEVEL`                                           | `info`                   | `debug`, `info`, `warn` or `error`                              |
-| `LOG_FORMAT`                                          | `json` in production     | `json` or `text`                                                |
-| `METRICS_TOKEN`                                       | none                     | Bearer token (16+ characters) that enables `/metrics`           |
-| `WEB_DIST_DIR`                                        | `/app/packages/web/dist` | Built web app served by the server; unset to serve only the API |
-| `JOB_SERVER_*`, `*_RETENTION_DAYS`                    |                          | See [Background jobs](#background-jobs)                         |
-| `IMPORT_MAX_FILE_BYTES`                               | 52428800                 | Largest CSV file that can be uploaded for import                |
+| Variable                                              | Default                  | Notes                                                            |
+| ----------------------------------------------------- | ------------------------ | ---------------------------------------------------------------- |
+| `JWT_SECRET`                                          | none                     | Required, at least 32 characters                                 |
+| `PORT`                                                | 3100                     | Port inside the container                                        |
+| `DB_DRIVER`                                           | `sqlite`                 | `sqlite` or `postgres`                                           |
+| `SQLITE_PATH`                                         | `/data/hyllahq.db`       | In the image; mount a volume at `/data`                          |
+| `DATABASE_URL`                                        | none                     | Required for `postgres`                                          |
+| `JWT_ACCESS_TOKEN_EXPIRY`, `JWT_REFRESH_TOKEN_EXPIRY` | `1h`, `7d`               |                                                                  |
+| `TRUSTED_PROXIES`                                     | none                     | Reverse proxies whose `X-Forwarded-For` is believed              |
+| `LOG_LEVEL`                                           | `info`                   | `debug`, `info`, `warn` or `error`                               |
+| `LOG_FORMAT`                                          | `json` in production     | `json` or `text`                                                 |
+| `METRICS_TOKEN`                                       | none                     | Bearer token (16+ characters) that enables `/metrics`            |
+| `WEB_DIST_DIR`                                        | `/app/packages/web/dist` | Built web app served by the server; unset to serve only the API  |
+| `JOB_SERVER_*`, `*_RETENTION_DAYS`                    |                          | See [Background jobs](#background-jobs)                          |
+| `IMPORT_MAX_FILE_BYTES`                               | 52428800                 | Largest CSV file that can be uploaded for import                 |
+| `WEBHOOK_ALLOW_PRIVATE_NETWORKS`                      | `false` in production    | Lets webhooks post to private addresses, such as an internal ERP |
+| `WEBHOOK_*`                                           |                          | See [Change events and webhooks](#change-events-and-webhooks)    |
 
 Notes:
 

@@ -1,10 +1,11 @@
 import { type Catalog, catalogsContract } from '@hyllahq/api-types/catalogsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
-import type { AuthenticatedEvent } from '../../middleware/auth';
+import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
+import { recordAudit, snapshot } from '../audit/auditService';
 import { recordEntityEvent } from '../entities/entityAudit';
 import { toEntity } from '../entities/entitiesOrpc';
 import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
@@ -19,6 +20,28 @@ const toCatalog = ({ workspace_id, created_at: _created, ...catalog }: CatalogDb
   ...catalog,
   workspace: workspace_id
 });
+
+/** Logs a change to a catalog in the transaction that makes it. */
+const auditCatalog = (
+  tx: DatabaseAdapter,
+  context: Context,
+  workspace: string,
+  action: 'create' | 'update' | 'delete',
+  before: CatalogDb | undefined,
+  after: CatalogDb | undefined
+) => {
+  const catalog = (after ?? before)!;
+  return recordAudit(tx, auditContextOf(context.event, workspace), [
+    {
+      kind: 'catalog',
+      targetId: catalog.code,
+      label: catalog.label,
+      action,
+      old: before && snapshot(before),
+      new: after && snapshot(after)
+    }
+  ]);
+};
 
 const catalogs = base.catalogs;
 const assortment = base.assortment;
@@ -55,7 +78,13 @@ const router = base.router({
         label: input.label,
         created_at: new Date()
       };
-      await orConflict(context.db.catalogs.createCatalog(catalog), 'Catalog');
+      await orConflict(
+        context.db.core.transaction(async tx => {
+          await tx.catalogs.createCatalog(catalog);
+          await auditCatalog(tx, context, input.workspace, 'create', undefined, catalog);
+        }),
+        'Catalog'
+      );
       return toCatalog(catalog);
     }),
 
@@ -65,12 +94,15 @@ const router = base.router({
         'Catalog not found'
       );
       const updated: CatalogDb = { ...existing, label: input.label ?? existing.label };
-      await context.db.catalogs.updateCatalog(input.workspace, input.catalog, updated);
+      await context.db.core.transaction(async tx => {
+        await tx.catalogs.updateCatalog(input.workspace, input.catalog, updated);
+        await auditCatalog(tx, context, input.workspace, 'update', existing, updated);
+      });
       return toCatalog(updated);
     }),
 
     delete: catalogs.delete.handler(async ({ input, context }) => {
-      found(
+      const existing = found(
         await context.db.catalogs.getCatalog(input.workspace, input.catalog),
         'Catalog not found'
       );
@@ -79,7 +111,10 @@ const router = base.router({
           message: 'A channel, category tree, record or member still belongs to the catalog'
         });
       }
-      await context.db.catalogs.deleteCatalog(input.workspace, input.catalog);
+      await context.db.core.transaction(async tx => {
+        await tx.catalogs.deleteCatalog(input.workspace, input.catalog);
+        await auditCatalog(tx, context, input.workspace, 'delete', existing, undefined);
+      });
       return { ok: true };
     }),
 
@@ -117,7 +152,7 @@ const router = base.router({
         await tx.catalogs.addToCatalog(input.workspace, entity.id, catalog.code, new Date());
         await recordEntityEvent(
           tx,
-          { workspaceId: input.workspace, actor: context.event.context.user.id },
+          auditContextOf(context.event, input.workspace),
           'update',
           entity,
           entity,
@@ -141,7 +176,7 @@ const router = base.router({
           throw new ORPCError('NOT_FOUND', { message: 'The record is not in the catalog' });
         await recordEntityEvent(
           tx,
-          { workspaceId: input.workspace, actor: context.event.context.user.id },
+          auditContextOf(context.event, input.workspace),
           'update',
           entity,
           entity,

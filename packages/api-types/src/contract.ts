@@ -10,6 +10,7 @@ import { attributesContract } from './attributesContract';
 import { authProtectedContract, authPublicContract } from './authContract';
 import { devContract } from './devContract';
 import { entitiesContract } from './entitiesContract';
+import { eventsContract } from './eventsContract';
 import { externalIdentifiersContract } from './externalIdentifiersContract';
 import { entityTypesContract } from './entityTypesContract';
 import { completenessContract } from './completenessContract';
@@ -27,6 +28,7 @@ import { usersContract } from './usersContract';
 import { validationContract } from './validationContract';
 import { valuesContract } from './valuesContract';
 import { variantDefinitionsContract } from './variantDefinitionsContract';
+import { webhooksContract } from './webhooksContract';
 import { workspacesContract } from './workspacesContract';
 
 export const healthContract = {
@@ -64,7 +66,9 @@ export const protectedContract = {
   ...auditContract,
   ...historyContract,
   ...transfersContract,
-  ...importSourcesContract
+  ...importSourcesContract,
+  ...eventsContract,
+  ...webhooksContract
 };
 
 // Dev routes are public, so the user switcher works from the login screen, but each handler

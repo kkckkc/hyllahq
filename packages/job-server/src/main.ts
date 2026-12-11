@@ -6,6 +6,7 @@ import {
 } from '@hyllahq/server/domain/jobs/maintenanceJobs';
 import { ensureSystemSchedules } from '@hyllahq/server/domain/jobs/scheduling';
 import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
+import { createWebhookDispatcher } from '@hyllahq/server/domain/webhooks/webhookDispatcher';
 import { createLogger } from '@hyllahq/server/utils/logger';
 import { createJobServer } from './worker';
 
@@ -22,9 +23,11 @@ const main = async () => {
     definitions: [...createMaintenanceJobs(db, config), ...createTransferJobs(db)]
   });
 
+  const webhooks = createWebhookDispatcher({ db, config: config.webhooks });
+
   const shutdown = async () => {
     logger.info('Shutting down...');
-    await server.stop();
+    await Promise.all([server.stop(), webhooks.stop()]);
     await db.core.close();
     process.exit(0);
   };
@@ -32,6 +35,7 @@ const main = async () => {
   process.once('SIGINT', shutdown);
 
   logger.info(`Job server ${config.id} started using ${db.core.driver}`);
+  void webhooks.start();
   await server.start();
 };
 

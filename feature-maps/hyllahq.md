@@ -221,9 +221,9 @@
 
     - @id:hh.catalog.audit-log
       Workspace administrators can search and filter a log of who changed what and when, with the old and new value,
-      covering attribute, group, entity type, family and variant definition changes (each as a numbered version of its
-      definition), record create, update, move and delete (including which catalogs a record is in), value
-      changes, and changes to workspace members and roles.
+      covering attribute, group, entity type, family, variant definition, locale, channel, catalog, category tree and
+      category changes (each as a numbered version of its definition), record create, update, move and delete
+      (including which catalogs a record is in), value changes, and changes to workspace members and roles.
 
   - @id:hh.catalogs
     Catalogs group channels and category trees within a workspace.
@@ -293,6 +293,25 @@
       import with the source's mapping, skips records unchanged since the source last applied them, from a file or a
       push, and reports errors per record; it is followed on the Jobs page. The Import sources page shows each
       source's push endpoint.
+
+    - @id:hh.integration.change-feed
+      Other systems can follow what changes in a workspace, in the order it was committed, from a position they
+      remember: created, changed and deleted records, every value change, and every change to the configuration
+      (attributes, groups, entity types, families, variant definitions, locales, channels, catalogs, category trees,
+      categories and import sources), each with who made it and the old and new value. A reader sees only what it may:
+      records out of its catalogs are left out and value changes are narrowed to its locales and attribute groups, and
+      changes to members and roles are not in the feed. A page holds whole change sets, and the position moves on even
+      past changes the reader may not see.
+
+    - @id:hh.integration.webhooks
+      Users can have the change feed posted to a URL as it happens, choosing records, values and configuration, and
+      optionally limiting it to catalogs, locales and attribute groups; a webhook sees no more than its owner and is
+      paused if the owner loses access. Deliveries are signed with a secret that is shown once and can be replaced, are
+      made in order, and are retried with growing delays until the receiver accepts them; after failing for a long time
+      a webhook stops until it is resumed, without losing events. A Webhooks page under Settings shows each webhook's
+      status, how far behind it is, failures and recent deliveries, and lets the owner edit it, send a test, pause and
+      resume it, or deliver again from an earlier position. Workspace administrators see every webhook and can pause or
+      delete them. Webhooks are managed by people only, not with API tokens.
 
     - @id:hh.integration.csv-export
       Users can export the values of all records, or a catalog's records, to a CSV file with one column per attribute

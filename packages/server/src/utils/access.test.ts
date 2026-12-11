@@ -59,12 +59,15 @@ describe('access rules on the contract', () => {
     const viewOnly = ['workspace.view', 'data.view', 'audit.view'];
     // Not GET, since each call starts a job, but the job only reads what the caller can see
     const readOnlyJobs = ['transfers.exports.start'];
+    // A webhook belongs to its owner and sees no more than they can; it changes no workspace data
+    const ownWebhooks = (key: string) => key.startsWith('webhooks.');
     const offenders = procedures.filter(
       p =>
         p.method !== 'GET' &&
         typeof p.access === 'object' &&
         viewOnly.includes(p.access.capability) &&
-        !readOnlyJobs.includes(p.key)
+        !readOnlyJobs.includes(p.key) &&
+        !ownWebhooks(p.key)
     );
     expect(offenders.map(p => p.key)).toEqual([]);
   });

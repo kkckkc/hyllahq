@@ -5,10 +5,11 @@ import { implement, ORPCError } from '@orpc/server';
 import { isViewable } from '../workspace/recordAccess';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
-import type { AuthenticatedEvent } from '../../middleware/auth';
+import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
+import { recordAudit, snapshot } from '../audit/auditService';
 import type { ChannelDb, ChannelTreeLink } from '../locales/db/localesDatabase';
 import { flattenToLevel } from '../variants/flattenExport';
 import { orVariantError } from '../variants/variantTree';
@@ -64,6 +65,9 @@ const requireTrees = async (
   }
 };
 
+/** A channel as it is logged. */
+const channelState = (channel: ChannelDb) => snapshot(channel);
+
 const uniqueLinks = (links: ChannelTreeLink[]) => [
   ...new Map(links.map(link => [`${link.tree_code}|${link.role}`, link])).values()
 ];
@@ -93,7 +97,20 @@ const router = base.router({
         created_at: new Date()
       };
       await orConflict(
-        orUnknownLocale(context.db.core.transaction(tx => tx.locales.createChannel(channel))),
+        orUnknownLocale(
+          context.db.core.transaction(async tx => {
+            await tx.locales.createChannel(channel);
+            await recordAudit(tx, auditContextOf(context.event, input.workspace), [
+              {
+                kind: 'channel',
+                targetId: channel.code,
+                label: channel.label,
+                action: 'create',
+                new: channelState(channel)
+              }
+            ]);
+          })
+        ),
         'Channel'
       );
       return toChannel(channel);
@@ -132,6 +149,16 @@ const router = base.router({
       await orUnknownLocale(
         context.db.core.transaction(async tx => {
           await tx.locales.updateChannel(input.workspace, input.channel, updated);
+          await recordAudit(tx, auditContextOf(context.event, input.workspace), [
+            {
+              kind: 'channel',
+              targetId: updated.code,
+              label: updated.label,
+              action: 'update',
+              old: channelState(existing),
+              new: channelState(updated)
+            }
+          ]);
           // The locales a channel serves decide what its records are scored on
           if (updated.locale_codes.join() !== existing.locale_codes.join()) {
             await refreshAllCompleteness(tx, input.workspace);
@@ -142,7 +169,7 @@ const router = base.router({
     }),
 
     delete: channels.delete.handler(async ({ input, context }) => {
-      found(
+      const existing = found(
         await context.db.locales.getChannel(input.workspace, input.channel),
         'Channel not found'
       );
@@ -151,9 +178,18 @@ const router = base.router({
           message: 'The channel is still used by a requirement or a value'
         });
       }
-      await context.db.core.transaction(tx =>
-        tx.locales.deleteChannel(input.workspace, input.channel)
-      );
+      await context.db.core.transaction(async tx => {
+        await tx.locales.deleteChannel(input.workspace, input.channel);
+        await recordAudit(tx, auditContextOf(context.event, input.workspace), [
+          {
+            kind: 'channel',
+            targetId: existing.code,
+            label: existing.label,
+            action: 'delete',
+            old: channelState(existing)
+          }
+        ]);
+      });
       return { ok: true };
     }),
 

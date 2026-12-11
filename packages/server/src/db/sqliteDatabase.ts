@@ -18,6 +18,8 @@ import { SqliteHistoryDatabase } from '../domain/history/db/sqliteHistory';
 import { SqliteAuditDatabase } from '../domain/audit/db/sqliteAudit';
 import { SqliteValuesDatabase } from '../domain/values/db/sqliteValues';
 import { SqliteVariantsDatabase } from '../domain/variants/db/sqliteVariants';
+import { SqliteEventsDatabase } from '../domain/events/db/sqliteEvents';
+import { SqliteWebhooksDatabase } from '../domain/webhooks/db/sqliteWebhooks';
 import { SqliteWorkspaceDatabase } from '../domain/workspace/db/sqliteWorkspace';
 import type { DatabaseAdapter } from './database';
 import { runSqliteMigrations } from './migrate';
@@ -49,6 +51,8 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   const completeness = new SqliteCompletenessDatabase(db);
   const audit = new SqliteAuditDatabase(db);
   const history = new SqliteHistoryDatabase(db);
+  const events = new SqliteEventsDatabase(db);
+  const webhooks = new SqliteWebhooksDatabase(db);
 
   // There is a single connection, so transactions are queued rather than interleaved. Statements
   // issued outside a transaction while one is open still become part of it.
@@ -76,6 +80,8 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     completeness,
     audit,
     history,
+    events,
+    webhooks,
     core: {
       driver: 'sqlite',
       close: async () => {
@@ -121,6 +127,8 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     completeness,
     audit,
     history,
+    events,
+    webhooks,
     core: {
       driver: 'sqlite',
       close: async () => {

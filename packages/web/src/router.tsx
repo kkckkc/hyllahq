@@ -36,6 +36,7 @@ import { CatalogPage, type CatalogSearch } from './catalog/CatalogPage';
 import { EntityDetailPage } from './catalog/EntityDetailPage';
 import { NewEntityPage } from './catalog/NewEntityPage';
 import { ApiTokensPage } from './settings/ApiTokensPage';
+import { WebhooksPage } from './settings/WebhooksPage';
 import { SettingsLayout } from './settings/SettingsLayout';
 import { ImportPage } from './transfers/ImportPage';
 import { ImportSourcesPage } from './transfers/ImportSourcesPage';
@@ -345,6 +346,12 @@ const apiTokensRoute = createRoute({
   component: ApiTokensPage
 });
 
+const webhooksRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: '/webhooks',
+  component: WebhooksPage
+});
+
 const auditLogRoute = createRoute({
   beforeLoad: requireCan('audit.view'),
   getParentRoute: () => settingsRoute,
@@ -531,6 +538,7 @@ export const router = createRouter({
           membersRoute,
           usersRoute,
           apiTokensRoute,
+          webhooksRoute,
           auditLogRoute,
           jobsRoute
         ])

@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { API_TOKEN_PREFIX } from '@hyllahq/api-types/apiTokensContract';
-import type { Access, Grant } from '@hyllahq/api-types/permissions';
+import type { Access, Capability, Grant } from '@hyllahq/api-types/permissions';
 
 /** How much of the secret is kept in the clear, to tell tokens apart. */
 const DISPLAY_LENGTH = API_TOKEN_PREFIX.length + 6;
@@ -54,3 +54,32 @@ export const narrowToOwner = (token: Grant, owner: Access): Access => {
   }
   return { isAdmin: false, grants };
 };
+
+/**
+ * The capabilities a grant asks for that its owner would not give it, given what the owner may
+ * give: their access narrowed to the request. Used for tokens and webhooks.
+ */
+export const beyondOwner = (requested: Grant, owned: Access) =>
+  requested.capabilities.filter((capability: Capability) => {
+    const holding = owned.grants.filter(grant => grant.capabilities.includes(capability));
+    // Every combination of catalog, locale and attribute group asked for must be reached by some
+    // grant. A dimension left out asks for all of it, which only a grant without that limit gives.
+    const ALL = undefined;
+    const catalogs = requested.scope?.catalogs ?? [ALL];
+    const locales = requested.scope?.locales ?? [ALL];
+    const groups = requested.scope?.attributeGroups ?? [ALL];
+    const reaches = (limit: readonly string[] | undefined, code: string | undefined) =>
+      limit === undefined || (code !== undefined && limit.includes(code));
+    return !catalogs.every(catalog =>
+      locales.every(locale =>
+        groups.every(group =>
+          holding.some(
+            grant =>
+              reaches(grant.scope?.catalogs, catalog) &&
+              reaches(grant.scope?.locales, locale) &&
+              reaches(grant.scope?.attributeGroups, group)
+          )
+        )
+      )
+    );
+  });

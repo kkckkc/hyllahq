@@ -37,6 +37,13 @@ export const SettingsLayout = () => {
       >
         API tokens
       </Link>
+      <Link
+        to="/$workspace/settings/webhooks"
+        params={{ workspace }}
+        className={secondaryLinkClass}
+      >
+        Webhooks
+      </Link>
       {canViewAudit && (
         <Link
           to="/$workspace/settings/audit-log"

@@ -18,6 +18,8 @@ import { PostgresHistoryDatabase } from '../domain/history/db/postgresHistory';
 import { PostgresAuditDatabase } from '../domain/audit/db/postgresAudit';
 import { PostgresValuesDatabase } from '../domain/values/db/postgresValues';
 import { PostgresVariantsDatabase } from '../domain/variants/db/postgresVariants';
+import { PostgresEventsDatabase } from '../domain/events/db/postgresEvents';
+import { PostgresWebhooksDatabase } from '../domain/webhooks/db/postgresWebhooks';
 import { PostgresWorkspaceDatabase } from '../domain/workspace/db/postgresWorkspace';
 import type { DatabaseAdapter } from './database';
 import { runPostgresMigrations } from './migrate';
@@ -43,6 +45,8 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   completeness: new PostgresCompletenessDatabase(sql),
   audit: new PostgresAuditDatabase(sql),
   history: new PostgresHistoryDatabase(sql),
+  events: new PostgresEventsDatabase(sql),
+  webhooks: new PostgresWebhooksDatabase(sql),
   core: {
     driver: 'postgres',
     close: async () => {
@@ -97,6 +101,8 @@ export const createPostgresDatabase = async (
     completeness: new PostgresCompletenessDatabase(sql),
     audit: new PostgresAuditDatabase(sql),
     history: new PostgresHistoryDatabase(sql),
+    events: new PostgresEventsDatabase(sql),
+    webhooks: new PostgresWebhooksDatabase(sql),
     core: {
       driver: 'postgres',
       close: () => sql.end(),
