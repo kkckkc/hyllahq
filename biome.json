@@ -25,6 +25,7 @@
       "!**/data",
       "!**/playwright-report",
       "!**/test-results",
+      "!docs/openapi.json",
       "!.*"
     ]
   },

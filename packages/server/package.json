@@ -11,7 +11,8 @@
     "dev": "node --watch --env-file-if-exists=.env --import tsx src/main.ts",
     "start": "node --env-file-if-exists=.env --import tsx src/main.ts",
     "bootstrap": "node --env-file-if-exists=.env --import tsx src/scripts/bootstrap.ts",
-    "create-admin": "node --env-file-if-exists=.env --import tsx src/scripts/createAdmin.ts"
+    "create-admin": "node --env-file-if-exists=.env --import tsx src/scripts/createAdmin.ts",
+    "openapi": "node --import tsx src/scripts/generateOpenApi.ts"
   },
   "dependencies": {
     "@hyllahq/api-types": "workspace:*",

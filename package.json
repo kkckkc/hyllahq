@@ -14,6 +14,8 @@
     "storybook": "pnpm --filter @hyllahq/components storybook",
     "build-storybook": "pnpm --filter @hyllahq/components build-storybook",
     "bootstrap": "pnpm --filter @hyllahq/server bootstrap",
+    "openapi": "pnpm --filter @hyllahq/server openapi",
+    "openapi:check": "pnpm --filter @hyllahq/server openapi --check",
     "test": "vitest run",
     "test:watch": "vitest watch",
     "test:coverage": "vitest run --coverage",

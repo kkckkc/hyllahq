@@ -7,7 +7,7 @@ import { createJwtTokenService } from '../auth/jwtTokenService';
 import { loadServerConfig } from '../config';
 import type { DatabaseAdapter } from '../db/database';
 import { createDatabase } from '../db/factory';
-import { describeAccess } from './openApiSpec';
+import { describeAccess, generateOpenApiSpec } from './openApiSpec';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 
@@ -72,6 +72,13 @@ describe('OpenAPI document', () => {
     expect(operation('records.bulk').security).toBeUndefined();
     expect(operation('records.bulk').description).toContain('Access: `data.edit`');
     expect(operation('serviceAccounts.list').description).toContain('API tokens are refused');
+  });
+});
+
+describe('generateOpenApiSpec', () => {
+  it('generates the same document every time, so the checked-in copy can be compared', async () => {
+    const first = JSON.stringify(await generateOpenApiSpec(), null, 2);
+    expect(JSON.stringify(await generateOpenApiSpec(), null, 2)).toBe(first);
   });
 });
 
