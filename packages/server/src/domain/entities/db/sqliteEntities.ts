@@ -230,7 +230,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     }
   }
 
-  async listEntities(workspaceId: string, filter: EntityFilter) {
+  private entityConditions(workspaceId: string, filter: EntityFilter) {
     const conditions = ['workspace_id = ?'];
     const params: unknown[] = [workspaceId];
     for (const column of ['entity_type_id', 'family_id', 'parent_id'] as const) {
@@ -258,10 +258,33 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
             SELECT id FROM a WHERE parent_id IS NULL))`);
       params.push(JSON.stringify(filter.in_catalogs));
     }
+    return { conditions, params };
+  }
+
+  async listEntities(workspaceId: string, filter: EntityFilter) {
+    const { conditions, params } = this.entityConditions(workspaceId, filter);
     return this.all(
       `SELECT * FROM entity WHERE ${conditions.join(' AND ')} ORDER BY created_at, id`,
       params,
       mapEntity
+    );
+  }
+
+  async listEntityIdsAfter(
+    workspaceId: string,
+    filter: EntityFilter,
+    afterId: string | null,
+    limit: number
+  ) {
+    const { conditions, params } = this.entityConditions(workspaceId, filter);
+    if (afterId !== null) {
+      conditions.push('id > ?');
+      params.push(afterId);
+    }
+    return this.all(
+      `SELECT id FROM entity WHERE ${conditions.join(' AND ')} ORDER BY id LIMIT ?`,
+      [...params, limit],
+      row => row['id'] as string
     );
   }
 

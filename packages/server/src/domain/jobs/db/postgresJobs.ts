@@ -1,6 +1,9 @@
 import type postgres from 'postgres';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
+  JobProgressUpdate,
+  JobRecordErrorDb,
+  JobRecordErrorInput,
   JobRunClaimInput,
   JobRunDb,
   JobRunDbCreate,
@@ -94,10 +97,10 @@ export class PostgresJobsDatabase extends PostgresDatabaseBase implements JobsDa
   async createRun(run: JobRunDbCreate) {
     const result = await this.sql`
       INSERT INTO job_run (id, schedule_id, job_type, payload, priority, status, planned_at,
-        created_at, attempt_count, max_attempts, dedupe_key)
+        created_at, attempt_count, max_attempts, dedupe_key, workspace_id, created_by)
       VALUES (${run.id}, ${run.schedule_id}, ${run.job_type}, ${this.json(run.payload)},
         ${run.priority}, 'queued', ${run.planned_at}, ${run.created_at}, 0, ${run.max_attempts},
-        ${run.dedupe_key})
+        ${run.dedupe_key}, ${run.workspace_id ?? null}, ${run.created_by ?? null})
       ON CONFLICT DO NOTHING
     `.catch(normalizePostgresError);
     return result.count === 1;
@@ -125,12 +128,23 @@ export class PostgresJobsDatabase extends PostgresDatabaseBase implements JobsDa
     return rows[0] ?? null;
   }
 
-  async listRuns({ status, jobType, scheduleId, limit, offset }: JobRunFilter) {
+  async listRuns({
+    status,
+    jobType,
+    jobTypePrefixes,
+    scheduleId,
+    workspaceId,
+    limit,
+    offset
+  }: JobRunFilter) {
+    const patterns = jobTypePrefixes?.map(prefix => `${prefix.replace(/[\\%_]/g, '\\$&')}%`);
     const where = this.sql`
       WHERE TRUE
       ${status === undefined ? this.sql`` : this.sql`AND status = ${status}`}
       ${jobType === undefined ? this.sql`` : this.sql`AND job_type = ${jobType}`}
       ${scheduleId === undefined ? this.sql`` : this.sql`AND schedule_id = ${scheduleId}`}
+      ${workspaceId === undefined ? this.sql`` : this.sql`AND workspace_id = ${workspaceId}`}
+      ${patterns === undefined ? this.sql`` : this.sql`AND job_type LIKE ANY (${patterns}::text[])`}
     `;
     const counts = await this.sql<{ total: number }[]>`
       SELECT COUNT(*)::int AS total FROM job_run ${where}
@@ -208,6 +222,80 @@ export class PostgresJobsDatabase extends PostgresDatabaseBase implements JobsDa
         error = ${error}, lease_token = NULL, lease_expires_at = NULL
       WHERE id = ${id} AND status = 'running' AND lease_expires_at <= ${now}
     `.catch(normalizePostgresError);
+  }
+
+  async saveProgress(
+    id: string,
+    leaseToken: string,
+    now: Date,
+    update: JobProgressUpdate,
+    errors: JobRecordErrorInput[]
+  ) {
+    const result = await this.sql`
+      UPDATE job_run SET progress_done = progress_done + ${update.done},
+        progress_changed = progress_changed + ${update.changed},
+        progress_failed = progress_failed + ${update.failed},
+        progress_total = CASE WHEN ${update.total !== undefined} THEN ${update.total ?? null}::int
+          ELSE progress_total END,
+        checkpoint = ${update.checkpoint == null ? null : this.json(update.checkpoint)}
+      WHERE id = ${id} AND status = 'running' AND lease_token = ${leaseToken}
+        AND lease_expires_at > ${now}
+    `.catch(normalizePostgresError);
+    if (result.count !== 1) return false;
+    if (errors.length === 0) return true;
+
+    const counts = await this.sql<{ last: number }[]>`
+      SELECT COALESCE(MAX(seq), 0)::int AS last FROM job_record_error WHERE run_id = ${id}
+    `.catch(normalizePostgresError);
+    const last = counts[0]!.last;
+    const rows = errors.map((error, index) => ({
+      run_id: id,
+      seq: last + index + 1,
+      record_ref: error.record_ref,
+      record_key: error.record_key,
+      entity_id: error.entity_id,
+      field: error.field,
+      code: error.code,
+      message: error.message,
+      created_at: now
+    }));
+    await this.sql`INSERT INTO job_record_error ${this.sql(rows)}`.catch(normalizePostgresError);
+    return true;
+  }
+
+  async listRecordErrors(runId: string, afterSeq: number, limit: number) {
+    return [
+      ...(await this.sql<JobRecordErrorDb[]>`
+        SELECT * FROM job_record_error WHERE run_id = ${runId} AND seq > ${afterSeq}
+        ORDER BY seq LIMIT ${limit}
+      `.catch(normalizePostgresError))
+    ];
+  }
+
+  async requestCancel(id: string, at: Date) {
+    if (await this.cancelQueuedRun(id, at)) return true;
+    const result = await this.sql`
+      UPDATE job_run SET cancel_requested_at = COALESCE(cancel_requested_at, ${at})
+      WHERE id = ${id} AND status = 'running'
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
+  async isCancelRequested(id: string) {
+    const rows = await this.sql<{ requested: boolean }[]>`
+      SELECT cancel_requested_at IS NOT NULL AS requested FROM job_run WHERE id = ${id}
+    `.catch(normalizePostgresError);
+    return rows[0]?.requested === true;
+  }
+
+  async resumeRun(id: string, now: Date) {
+    const result = await this.sql`
+      UPDATE job_run SET status = 'queued', planned_at = ${now}, completed_at = NULL,
+        started_at = NULL, worker_id = NULL, error = NULL, cancel_requested_at = NULL,
+        max_attempts = attempt_count + 1
+      WHERE id = ${id} AND status IN ('failed', 'cancelled')
+    `.catch(normalizePostgresError);
+    return result.count === 1;
   }
 
   async deleteFinishedRunsBefore(before: Date) {

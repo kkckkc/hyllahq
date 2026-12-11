@@ -48,7 +48,15 @@ const jobRunSchema = z.object({
   max_attempts: z.number().int(),
   worker_id: z.string().nullable(),
   result: z.record(z.string(), z.unknown()).nullable(),
-  error: z.string().nullable()
+  error: z.string().nullable(),
+  workspace_id: z.string().nullable().describe('Set for runs a user started in a workspace'),
+  progress: z.object({
+    total: z.number().int().nullable(),
+    done: z.number().int(),
+    changed: z.number().int(),
+    failed: z.number().int()
+  }),
+  cancel_requested: z.boolean()
 });
 
 const byId = z.object({ id: z.string() });
@@ -99,7 +107,11 @@ export const jobsContract = {
         .output(jobRunSchema),
       cancel: oc
         .meta(access('admin'))
-        .route({ method: 'POST', path: '/jobs/runs/{id}/cancel' })
+        .route({
+          method: 'POST',
+          path: '/jobs/runs/{id}/cancel',
+          description: 'A queued run is cancelled at once; a running one is asked to stop'
+        })
         .input(byId)
         .output(jobRunSchema)
     }

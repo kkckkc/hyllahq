@@ -57,9 +57,14 @@ describe('access rules on the contract', () => {
 
   it('never lets a view capability authorise a change', () => {
     const viewOnly = ['workspace.view', 'data.view', 'audit.view'];
+    // Not GET, since each call starts a job, but the job only reads what the caller can see
+    const readOnlyJobs = ['transfers.exports.start'];
     const offenders = procedures.filter(
       p =>
-        p.method !== 'GET' && typeof p.access === 'object' && viewOnly.includes(p.access.capability)
+        p.method !== 'GET' &&
+        typeof p.access === 'object' &&
+        viewOnly.includes(p.access.capability) &&
+        !readOnlyJobs.includes(p.key)
     );
     expect(offenders.map(p => p.key)).toEqual([]);
   });

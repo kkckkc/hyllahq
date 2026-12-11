@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { useCanSomewhere } from '../auth/workspaceAccess';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import type { ReactNode } from 'react';
 import { Brand } from './Brand';
@@ -90,6 +91,20 @@ const CompletenessIcon = () => (
   </Icon>
 );
 
+const ImportIcon = () => (
+  <Icon>
+    <path d="M12 3v12" />
+    <path d="m7 10 5 5 5-5" />
+    <path d="M5 21h14" />
+  </Icon>
+);
+
+const JobsIcon = () => (
+  <Icon>
+    <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+  </Icon>
+);
+
 const SettingsIcon = () => (
   <Icon>
     <circle cx="12" cy="12" r="3" />
@@ -106,6 +121,7 @@ const Section = ({ label, children }: { label: string; children: ReactNode }) =>
 
 export const Sidebar = () => {
   const entityTypes = useQuery(entityTypesQuery);
+  const canImport = useCanSomewhere('data.edit');
   return (
     <div className={styles.sidebar}>
       <div className={styles.brand}>
@@ -161,6 +177,18 @@ export const Sidebar = () => {
           <Link to="/completeness" className={styles.link}>
             <CompletenessIcon />
             Completeness
+          </Link>
+        </Section>
+        <Section label="Data in & out">
+          {canImport && (
+            <Link to="/import" className={styles.link}>
+              <ImportIcon />
+              Import
+            </Link>
+          )}
+          <Link to="/jobs" search={{}} className={styles.link}>
+            <JobsIcon />
+            Jobs
           </Link>
         </Section>
         <Section label="System">

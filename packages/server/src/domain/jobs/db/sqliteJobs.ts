@@ -1,5 +1,8 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
+  JobProgressUpdate,
+  JobRecordErrorDb,
+  JobRecordErrorInput,
   JobRunClaimInput,
   JobRunDb,
   JobRunDbCreate,
@@ -36,7 +39,14 @@ const mapRun = (row: Record<string, unknown>): JobRunDb => ({
   created_at: new Date(row['created_at'] as string),
   started_at: toDate(row['started_at']),
   completed_at: toDate(row['completed_at']),
-  lease_expires_at: toDate(row['lease_expires_at'])
+  lease_expires_at: toDate(row['lease_expires_at']),
+  checkpoint: row['checkpoint'] == null ? null : JSON.parse(row['checkpoint'] as string),
+  cancel_requested_at: toDate(row['cancel_requested_at'])
+});
+
+const mapRecordError = (row: Record<string, unknown>): JobRecordErrorDb => ({
+  ...(row as JobRecordErrorDb),
+  created_at: new Date(row['created_at'] as string)
 });
 
 export class SqliteJobsDatabase extends SqliteDatabaseBase implements JobsDatabase {
@@ -130,8 +140,8 @@ export class SqliteJobsDatabase extends SqliteDatabaseBase implements JobsDataba
   async createRun(run: JobRunDbCreate) {
     const result = this.run(
       `INSERT INTO job_run (id, schedule_id, job_type, payload, priority, status, planned_at,
-         created_at, attempt_count, max_attempts, dedupe_key)
-       VALUES (?, ?, ?, ?, ?, 'queued', ?, ?, 0, ?, ?)
+         created_at, attempt_count, max_attempts, dedupe_key, workspace_id, created_by)
+       VALUES (?, ?, ?, ?, ?, 'queued', ?, ?, 0, ?, ?, ?, ?)
        ON CONFLICT DO NOTHING`,
       [
         run.id,
@@ -142,7 +152,9 @@ export class SqliteJobsDatabase extends SqliteDatabaseBase implements JobsDataba
         run.planned_at.toISOString(),
         run.created_at.toISOString(),
         run.max_attempts,
-        run.dedupe_key
+        run.dedupe_key,
+        run.workspace_id ?? null,
+        run.created_by ?? null
       ]
     );
     return result.changes === 1;
@@ -168,14 +180,30 @@ export class SqliteJobsDatabase extends SqliteDatabaseBase implements JobsDataba
     );
   }
 
-  async listRuns({ status, jobType, scheduleId, limit, offset }: JobRunFilter) {
-    const filters = Object.entries({ status, job_type: jobType, schedule_id: scheduleId }).filter(
-      ([, value]) => value !== undefined
-    );
-    const where = filters.length
-      ? `WHERE ${filters.map(([column]) => `${column} = ?`).join(' AND ')}`
-      : '';
-    const params = filters.map(([, value]) => value);
+  async listRuns({
+    status,
+    jobType,
+    jobTypePrefixes,
+    scheduleId,
+    workspaceId,
+    limit,
+    offset
+  }: JobRunFilter) {
+    const filters = Object.entries({
+      status,
+      job_type: jobType,
+      schedule_id: scheduleId,
+      workspace_id: workspaceId
+    }).filter(([, value]) => value !== undefined);
+    const conditions = filters.map(([column]) => `${column} = ?`);
+    const params: unknown[] = filters.map(([, value]) => value);
+    if (jobTypePrefixes !== undefined) {
+      conditions.push(
+        `(${jobTypePrefixes.map(() => "job_type LIKE ? ESCAPE '\\'").join(' OR ') || 'FALSE'})`
+      );
+      params.push(...jobTypePrefixes.map(prefix => `${prefix.replace(/[\\%_]/g, '\\$&')}%`));
+    }
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
 
     const { total } = this.get<{ total: number }>(
       `SELECT COUNT(*) AS total FROM job_run ${where}`,
@@ -280,6 +308,95 @@ export class SqliteJobsDatabase extends SqliteDatabaseBase implements JobsDataba
         now.toISOString()
       ]
     );
+  }
+
+  async saveProgress(
+    id: string,
+    leaseToken: string,
+    now: Date,
+    update: JobProgressUpdate,
+    errors: JobRecordErrorInput[]
+  ) {
+    const result = this.run(
+      `UPDATE job_run SET progress_done = progress_done + ?,
+         progress_changed = progress_changed + ?, progress_failed = progress_failed + ?,
+         progress_total = CASE WHEN ? THEN ? ELSE progress_total END, checkpoint = ?
+       WHERE id = ? AND status = 'running' AND lease_token = ? AND lease_expires_at > ?`,
+      [
+        update.done,
+        update.changed,
+        update.failed,
+        update.total === undefined ? 0 : 1,
+        update.total ?? null,
+        toJson(update.checkpoint),
+        id,
+        leaseToken,
+        now.toISOString()
+      ]
+    );
+    if (result.changes !== 1) return false;
+    if (errors.length === 0) return true;
+
+    const { last } = this.get<{ last: number }>(
+      'SELECT COALESCE(MAX(seq), 0) AS last FROM job_record_error WHERE run_id = ?',
+      [id]
+    )!;
+    errors.forEach((error, index) => {
+      this.run(
+        `INSERT INTO job_record_error (run_id, seq, record_ref, record_key, entity_id, field, code,
+           message, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          id,
+          last + index + 1,
+          error.record_ref,
+          error.record_key,
+          error.entity_id,
+          error.field,
+          error.code,
+          error.message,
+          now.toISOString()
+        ]
+      );
+    });
+    return true;
+  }
+
+  async listRecordErrors(runId: string, afterSeq: number, limit: number) {
+    return this.all(
+      'SELECT * FROM job_record_error WHERE run_id = ? AND seq > ? ORDER BY seq LIMIT ?',
+      [runId, afterSeq, limit],
+      mapRecordError
+    );
+  }
+
+  async requestCancel(id: string, at: Date) {
+    if (await this.cancelQueuedRun(id, at)) return true;
+    const result = this.run(
+      `UPDATE job_run SET cancel_requested_at = COALESCE(cancel_requested_at, ?)
+       WHERE id = ? AND status = 'running'`,
+      [at.toISOString(), id]
+    );
+    return result.changes === 1;
+  }
+
+  async isCancelRequested(id: string) {
+    const row = this.get<{ requested: number }>(
+      'SELECT cancel_requested_at IS NOT NULL AS requested FROM job_run WHERE id = ?',
+      [id]
+    );
+    return row?.requested === 1;
+  }
+
+  async resumeRun(id: string, now: Date) {
+    const result = this.run(
+      `UPDATE job_run SET status = 'queued', planned_at = ?, completed_at = NULL,
+         started_at = NULL, worker_id = NULL, error = NULL, cancel_requested_at = NULL,
+         max_attempts = attempt_count + 1
+       WHERE id = ? AND status IN ('failed', 'cancelled')`,
+      [now.toISOString(), id]
+    );
+    return result.changes === 1;
   }
 
   async deleteFinishedRunsBefore(before: Date) {

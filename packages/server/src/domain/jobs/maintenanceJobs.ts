@@ -8,6 +8,8 @@ type Retention = { securityEventRetentionDays: number; jobRunRetentionDays: numb
 
 const noPayload = z.object({});
 
+const UNCLAIMED_FILE_RETENTION_MS = 86_400_000;
+
 export const createMaintenanceJobs = (
   db: DatabaseAdapter,
   retention: Retention
@@ -25,8 +27,14 @@ export const createMaintenanceJobs = (
     payloadSchema: noPayload,
     handler: async () => {
       const before = new Date(Date.now() - retention.jobRunRetentionDays * 86_400_000);
+      // Their record errors and files go with them
       const deleted = await db.core.transaction(tx => tx.jobs.deleteFinishedRunsBefore(before));
-      return { deleted };
+      // Uploads no import was started from
+      const unclaimedBefore = new Date(Date.now() - UNCLAIMED_FILE_RETENTION_MS);
+      const deletedFiles = await db.core.transaction(tx =>
+        tx.jobFiles.deleteUnclaimedBefore(unclaimedBefore)
+      );
+      return { deleted, deletedFiles };
     }
   }
 ];

@@ -18,7 +18,7 @@ import { relativeTime } from '../catalog/relativeTime';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { PageHeader } from '../routes/PageHeader';
-import { describeRecurrence, runDuration } from './jobFormat';
+import { describeRecurrence, runDuration, runProgress } from './jobFormat';
 import {
   JOB_RUN_PAGE_SIZE,
   type JobsSearch,
@@ -275,6 +275,7 @@ export const JobsPage = ({
                   <TableHead>Status</TableHead>
                   <TableHead>Planned</TableHead>
                   <TableHead>Attempts</TableHead>
+                  <TableHead>Progress</TableHead>
                   <TableHead>Duration</TableHead>
                   <TableHead />
                 </TableRow>
@@ -293,6 +294,7 @@ export const JobsPage = ({
                       <TableCell>
                         {run.attempt_count}/{run.max_attempts}
                       </TableCell>
+                      <TableCell>{runProgress(run.progress) ?? '–'}</TableCell>
                       <TableCell>{runDuration(run.started_at, run.completed_at) ?? '–'}</TableCell>
                       <TableCell>
                         <div className={styles.actions}>
@@ -305,7 +307,8 @@ export const JobsPage = ({
                           >
                             {expanded === run.id ? 'Hide' : 'Details'}
                           </Button>
-                          {run.status === 'queued' && (
+                          {(run.status === 'queued' ||
+                            (run.status === 'running' && !run.cancel_requested)) && (
                             <Button
                               variant="ghost"
                               tone="danger"
@@ -323,7 +326,7 @@ export const JobsPage = ({
                     </TableRow>
                     {expanded === run.id && (
                       <TableRow>
-                        <TableCell colSpan={6}>
+                        <TableCell colSpan={7}>
                           <RunDetails run={run} />
                         </TableCell>
                       </TableRow>
@@ -365,7 +368,11 @@ export const JobsPage = ({
       <ConfirmDialog
         open={cancelling !== null}
         title="Cancel run"
-        description={`Cancel the queued ${cancelling?.job_type ?? ''} run?`}
+        description={
+          cancelling?.status === 'running'
+            ? `Stop the running ${cancelling.job_type} run? Work it has saved is kept, and it can be resumed.`
+            : `Cancel the queued ${cancelling?.job_type ?? ''} run?`
+        }
         error={cancel.error ? errorMessage(cancel.error) : undefined}
         pending={cancel.isPending}
         confirmLabel="Cancel run"

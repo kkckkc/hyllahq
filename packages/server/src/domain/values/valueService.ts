@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { type AttributeDefinition, parseAttributeValue } from '../attributes/attributeValues';
 import type { DatabaseAdapter } from '../../db/database';
 import { effectiveAttributeIds } from '../entities/familyRules';
@@ -434,9 +435,16 @@ export const setValue = async (
     state = 'active',
     allowAxis = false,
     sourceLocale,
+    skipUnchanged = false,
     ...options
-  }: Options & { state?: CandidateState; allowAxis?: boolean; sourceLocale?: string } = {}
-) => {
+  }: Options & {
+    state?: CandidateState;
+    allowAxis?: boolean;
+    sourceLocale?: string;
+    /** Leaves a candidate that already holds the value, in the state, untouched. */
+    skipUnchanged?: boolean;
+  } = {}
+): Promise<boolean> => {
   const attribute = await db.attributes.getAttribute(context.workspaceId, address.attributeId);
   if (!attribute) throw new ValueError('Attribute not found');
 
@@ -458,6 +466,14 @@ export const setValue = async (
     previous: existing?.value,
     ...(warnOnly ? { warnings: [] } : {})
   });
+  if (
+    skipUnchanged &&
+    existing?.state === state &&
+    sourceLocale === undefined &&
+    isDeepStrictEqual(existing.value, parsed.value)
+  ) {
+    return false;
+  }
   if (state === 'active' && !warnOnly) {
     const conflict = await uniqueConflict(
       db,
@@ -483,6 +499,7 @@ export const setValue = async (
     source_sequence: mark?.source_sequence ?? null,
     updated_at: new Date()
   }));
+  return true;
 };
 
 /**

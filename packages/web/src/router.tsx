@@ -32,6 +32,9 @@ import { EntityDetailPage } from './catalog/EntityDetailPage';
 import { NewEntityPage } from './catalog/NewEntityPage';
 import { ApiTokensPage } from './settings/ApiTokensPage';
 import { SettingsLayout } from './settings/SettingsLayout';
+import { ImportPage } from './transfers/ImportPage';
+import { TransfersPage } from './transfers/TransfersPage';
+import type { TransfersSearch } from './transfers/transferQueries';
 
 const rootRoute = createRootRoute();
 
@@ -366,6 +369,38 @@ const completenessRoute = createRoute({
   component: CompletenessPage
 });
 
+const transferStatuses = ['queued', 'running', 'succeeded', 'failed', 'cancelled'] as const;
+
+const transfersRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: '/jobs',
+  validateSearch: (search: Record<string, unknown>): TransfersSearch => {
+    const status = transferStatuses.find(candidate => candidate === search['status']);
+    const kind = (['import', 'export'] as const).find(candidate => candidate === search['kind']);
+    return {
+      ...(status ? { status } : {}),
+      ...(kind ? { kind } : {}),
+      ...(typeof search['run'] === 'string' && search['run'] !== '' ? { run: search['run'] } : {})
+    };
+  },
+  component: () => {
+    const navigate = transfersRoute.useNavigate();
+    return (
+      <TransfersPage
+        search={transfersRoute.useSearch()}
+        onSearchChange={search => navigate({ search, replace: true })}
+      />
+    );
+  }
+});
+
+const importRoute = createRoute({
+  beforeLoad: requireCan('data.edit'),
+  getParentRoute: () => protectedRoute,
+  path: '/import',
+  component: ImportPage
+});
+
 const familyRoute = createRoute({
   getParentRoute: () => entityTypesRoute,
   path: '$entityTypeId/families/$familyId',
@@ -395,6 +430,8 @@ export const router = createRouter({
       catalogsRoute,
       channelsRoute,
       completenessRoute,
+      transfersRoute,
+      importRoute,
       settingsRoute.addChildren([
         settingsIndexRoute,
         localesRoute,

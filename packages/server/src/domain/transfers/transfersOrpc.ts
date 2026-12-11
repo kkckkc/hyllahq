@@ -1,0 +1,345 @@
+import { authorize } from '@hyllahq/api-types/permissions';
+import {
+  EXPORT_JOB_TYPE,
+  IMPORT_JOB_TYPE,
+  type TransferKind,
+  type TransferRun,
+  transfersContract
+} from '@hyllahq/api-types/transfersContract';
+import { implement, ORPCError } from '@orpc/server';
+import type { DatabaseAdapter } from '../../db/database';
+import type { AuthenticatedEvent } from '../../middleware/auth';
+import { enforceAccess } from '../../utils/access';
+import { createOrpcHandler } from '../../utils/orpcHandler';
+import { found, requireWorkspace } from '../../utils/orpcHelpers';
+import type { JobFileDb } from '../jobFiles/db/jobFilesDatabase';
+import type { JobRunDb } from '../jobs/db/jobsDatabase';
+import { enqueueJob } from '../jobs/enqueueJob';
+import { formatCsvRecord, isBlankRecord, parseCsv, UTF8_BOM } from './csv';
+import { createExportJob } from './exportJob';
+import { createImportJob } from './importJob';
+import { readFileBytes, storeFile } from './transferSupport';
+
+type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
+
+const base = implement(transfersContract).$context<Context>().use(enforceAccess);
+
+const SAMPLE_ROWS = 5;
+const KIND_PREFIXES: TransferKind[] = ['import', 'export'];
+
+const kindOf = (run: JobRunDb): TransferKind | null =>
+  run.job_type === IMPORT_JOB_TYPE ? 'import' : run.job_type === EXPORT_JOB_TYPE ? 'export' : null;
+
+/**
+ * Who may stop, resume and look into a run: the user who started it, and those who manage the
+ * workspace. The files and errors of a run can hold values out of other members' reach.
+ */
+const mayManage = (context: Context, run: JobRunDb) => {
+  const { user, access } = context.event.context;
+  return (
+    run.created_by === user.id ||
+    user.is_admin ||
+    (access !== undefined && authorize(access, 'members.manage'))
+  );
+};
+
+const toRun = (context: Context, run: JobRunDb, file: JobFileDb | null): TransferRun => {
+  const managed = mayManage(context, run);
+  return {
+    id: run.id,
+    kind: kindOf(run) as TransferKind,
+    status: run.status,
+    name: file?.name ?? (kindOf(run) === 'export' ? 'Export' : 'Import'),
+    created_by: run.created_by,
+    created_at: run.created_at.toISOString(),
+    started_at: run.started_at?.toISOString() ?? null,
+    completed_at: run.completed_at?.toISOString() ?? null,
+    attempt_count: run.attempt_count,
+    progress: {
+      total: run.progress_total,
+      done: run.progress_done,
+      changed: run.progress_changed,
+      failed: run.progress_failed
+    },
+    error: run.error,
+    file: file && { id: file.id, name: file.name, size: file.size },
+    cancel_requested: run.cancel_requested_at !== null,
+    can_manage: managed,
+    can_cancel:
+      managed &&
+      (run.status === 'queued' || (run.status === 'running' && run.cancel_requested_at === null)),
+    can_resume: managed && (run.status === 'failed' || run.status === 'cancelled')
+  };
+};
+
+const fileOf = (db: DatabaseAdapter, run: JobRunDb) =>
+  db.jobFiles.getRunFile(run.id, kindOf(run) as TransferKind);
+
+const describe = async (context: Context, run: JobRunDb) =>
+  toRun(context, run, await fileOf(context.db, run));
+
+/** A run of the workspace that is an import or export; others are not found. */
+const requireRun = async (context: Context, workspace: string, id: string) => {
+  await requireWorkspace(context.db, workspace);
+  const run = await context.db.jobs.getRun(id);
+  if (run === null || run.workspace_id !== workspace || kindOf(run) === null) {
+    throw new ORPCError('NOT_FOUND', { message: 'Run not found' });
+  }
+  return run;
+};
+
+const requireManaged = async (context: Context, workspace: string, id: string) => {
+  const run = await requireRun(context, workspace, id);
+  if (!mayManage(context, run)) {
+    throw new ORPCError('FORBIDDEN', {
+      message: 'Only the user who started it or a workspace administrator can do this'
+    });
+  }
+  return run;
+};
+
+const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
+
+/** The grant of the API token that makes the call, which the run is then held to. */
+const tokenGrant = (context: Context) => {
+  const { principal } = context.event.context;
+  if (principal?.kind !== 'token') return null;
+  return {
+    capabilities: [...principal.grant.capabilities],
+    ...(principal.grant.scope === undefined
+      ? {}
+      : {
+          scope: {
+            ...(principal.grant.scope.catalogs && {
+              catalogs: [...principal.grant.scope.catalogs]
+            }),
+            ...(principal.grant.scope.locales && { locales: [...principal.grant.scope.locales] }),
+            ...(principal.grant.scope.attributeGroups && {
+              attributeGroups: [...principal.grant.scope.attributeGroups]
+            })
+          }
+        })
+  };
+};
+
+export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number) => {
+  const importJob = createImportJob(db);
+  const exportJob = createExportJob(db);
+  const transfers = base.transfers;
+
+  return base.router({
+    transfers: {
+      files: {
+        upload: transfers.files.upload.handler(async ({ input, context }) => {
+          await requireWorkspace(context.db, input.workspace);
+          if (input.file.size > maxFileBytes) {
+            throw badRequest(`The file is larger than ${Math.floor(maxFileBytes / 1048576)} MB`);
+          }
+          const bytes = new Uint8Array(await input.file.arrayBuffer());
+          let text: string;
+          try {
+            text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+          } catch {
+            throw badRequest('The file must be CSV in UTF-8');
+          }
+          const [header = [], ...rows] = parseCsv(text);
+          const columns = header.map(column => column.trim());
+          if (columns.length === 0 || columns.some(column => column === '')) {
+            throw badRequest('Every column needs a name in the first row');
+          }
+          const duplicate = columns.find((column, index) => columns.indexOf(column) !== index);
+          if (duplicate !== undefined) throw badRequest(`Column '${duplicate}' appears twice`);
+          const data = rows.filter(row => !isBlankRecord(row));
+
+          const file = await context.db.core.transaction(tx =>
+            storeFile(
+              tx,
+              {
+                workspaceId: input.workspace,
+                runId: null,
+                kind: 'import',
+                name: input.file.name || 'import.csv'
+              },
+              'text/csv',
+              bytes,
+              context.event.context.user.id
+            )
+          );
+          return {
+            id: file.id,
+            name: file.name,
+            size: file.size,
+            columns,
+            sample_rows: data.slice(0, SAMPLE_ROWS),
+            row_count: data.length
+          };
+        })
+      },
+
+      imports: {
+        start: transfers.imports.start.handler(async ({ input, context }) => {
+          const { workspace, ...spec } = input;
+          await requireWorkspace(context.db, workspace);
+          const file = await context.db.jobFiles.getFile(workspace, spec.file_id);
+          if (file === null || file.kind !== 'import') {
+            throw new ORPCError('NOT_FOUND', { message: 'File not found' });
+          }
+          if (file.run_id !== null) throw badRequest('The file has already been imported');
+
+          const bytes = await readFileBytes(context.db, file.id);
+          const [header = []] = parseCsv(new TextDecoder().decode(bytes.subarray(0, 65536)));
+          const columns = header.map(column => column.trim());
+          for (const column of [spec.match.column, ...spec.columns.map(c => c.column)]) {
+            if (!columns.includes(column.trim())) throw badRequest(`No column '${column}'`);
+          }
+          for (const mapping of spec.columns) {
+            const attribute = await context.db.attributes.getAttribute(
+              workspace,
+              mapping.attribute_id
+            );
+            if (attribute === null || attribute.archived) {
+              throw badRequest(`Column '${mapping.column}': attribute not found`);
+            }
+            if (attribute.localizable !== (mapping.locale !== '*')) {
+              throw badRequest(
+                `Column '${mapping.column}': ${attribute.code} ${
+                  attribute.localizable ? 'needs a locale' : 'is not localizable'
+                }`
+              );
+            }
+            if (attribute.scopable !== (mapping.channel !== '*')) {
+              throw badRequest(
+                `Column '${mapping.column}': ${attribute.code} ${
+                  attribute.scopable ? 'needs a channel' : 'is not channel specific'
+                }`
+              );
+            }
+          }
+
+          const run = await context.db.core.transaction(async tx => {
+            const queued = await enqueueJob(
+              tx,
+              importJob,
+              { ...spec, token_grant: tokenGrant(context) },
+              { workspaceId: workspace, createdBy: context.event.context.user.id }
+            );
+            if (!(await tx.jobFiles.attachToRun(file.id, queued.id))) {
+              throw badRequest('The file has already been imported');
+            }
+            return queued;
+          });
+          return describe(context, run);
+        })
+      },
+
+      exports: {
+        start: transfers.exports.start.handler(async ({ input, context }) => {
+          const { workspace, ...spec } = input;
+          await requireWorkspace(context.db, workspace);
+          for (const id of spec.attribute_ids) {
+            if ((await context.db.attributes.getAttribute(workspace, id)) === null) {
+              throw badRequest(`Attribute ${id} not found`);
+            }
+          }
+          const run = await enqueueJob(
+            context.db,
+            exportJob,
+            { ...spec, token_grant: tokenGrant(context) },
+            { workspaceId: workspace, createdBy: context.event.context.user.id }
+          );
+          return describe(context, run);
+        })
+      },
+
+      runs: {
+        list: transfers.runs.list.handler(async ({ input, context }) => {
+          await requireWorkspace(context.db, input.workspace);
+          const { items, total } = await context.db.jobs.listRuns({
+            workspaceId: input.workspace,
+            jobTypePrefixes: (input.kind === undefined ? KIND_PREFIXES : [input.kind]).map(
+              kind => `${kind}.`
+            ),
+            status: input.status,
+            limit: input.limit,
+            offset: input.offset
+          });
+          return {
+            items: await Promise.all(items.map(run => describe(context, run))),
+            total
+          };
+        }),
+
+        get: transfers.runs.get.handler(async ({ input, context }) =>
+          describe(context, await requireRun(context, input.workspace, input.id))
+        ),
+
+        errors: transfers.runs.errors.handler(async ({ input, context }) => {
+          const run = await requireManaged(context, input.workspace, input.id);
+          const rows = await context.db.jobs.listRecordErrors(run.id, input.after, input.limit + 1);
+          const items = rows
+            .slice(0, input.limit)
+            .map(({ run_id: _, created_at: __, ...error }) => error);
+          return { items, next: rows.length > input.limit ? (items.at(-1)?.seq ?? null) : null };
+        }),
+
+        errorReport: transfers.runs.errorReport.handler(async ({ input, context }) => {
+          const run = await requireManaged(context, input.workspace, input.id);
+          let text =
+            UTF8_BOM + formatCsvRecord(['row', 'identifier', 'entity', 'field', 'code', 'message']);
+          for (let after = 0; ; ) {
+            const page = await context.db.jobs.listRecordErrors(run.id, after, 1000);
+            for (const error of page) {
+              text += formatCsvRecord([
+                error.record_ref,
+                error.record_key ?? '',
+                error.entity_id ?? '',
+                error.field ?? '',
+                error.code,
+                error.message
+              ]);
+            }
+            if (page.length < 1000) break;
+            after = (page.at(-1) as { seq: number }).seq;
+          }
+          return new File([text], `errors-${run.id}.csv`, { type: 'text/csv' });
+        }),
+
+        download: transfers.runs.download.handler(async ({ input, context }) => {
+          const run = await requireManaged(context, input.workspace, input.id);
+          const file = found(await fileOf(context.db, run), 'The run has no file');
+          return new File([await readFileBytes(context.db, file.id)], file.name, {
+            type: file.content_type
+          });
+        }),
+
+        cancel: transfers.runs.cancel.handler(async ({ input, context }) => {
+          const run = await requireManaged(context, input.workspace, input.id);
+          const cancelled = await context.db.core.transaction(tx =>
+            tx.jobs.requestCancel(run.id, new Date())
+          );
+          if (!cancelled) throw new ORPCError('CONFLICT', { message: 'The run has finished' });
+          return describe(context, found(await context.db.jobs.getRun(run.id), 'Run not found'));
+        }),
+
+        resume: transfers.runs.resume.handler(async ({ input, context }) => {
+          const run = await requireManaged(context, input.workspace, input.id);
+          const resumed = await context.db.core.transaction(tx =>
+            tx.jobs.resumeRun(run.id, new Date())
+          );
+          if (!resumed) {
+            throw new ORPCError('CONFLICT', {
+              message: 'Only failed or cancelled runs can be resumed'
+            });
+          }
+          return describe(context, found(await context.db.jobs.getRun(run.id), 'Run not found'));
+        })
+      }
+    }
+  });
+};
+
+export const createTransfersHandler = (db: DatabaseAdapter, maxFileBytes: number) =>
+  createOrpcHandler(createTransfersRouter(db, maxFileBytes), event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

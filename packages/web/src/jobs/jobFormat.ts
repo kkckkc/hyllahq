@@ -28,3 +28,10 @@ export const runDuration = (startedAt: string | null, completedAt: string | null
   if (seconds < 60) return `${seconds} s`;
   return `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 };
+
+/** Records processed, e.g. "1,640 / 4,000", or null before a run reports any. */
+export const runProgress = ({ done, total }: { done: number; total: number | null }) => {
+  if (total === null && done === 0) return null;
+  const format = (n: number) => n.toLocaleString('en');
+  return total === null ? format(done) : `${format(done)} / ${format(total)}`;
+};

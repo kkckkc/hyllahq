@@ -142,9 +142,27 @@ once (after a crash or timeout), so handlers must be safe to repeat and should s
 `signal` aborts. A failed run is retried after 1, 5 and 30 minutes, then every 2 hours, up to the
 `maxAttempts` of the job or schedule (default 3).
 
+Long jobs work in chunks with `ctx.commitChunk`: the chunk's writes, its progress, its checkpoint
+and its record errors are saved in one transaction, only while the run still holds its lease. A
+retried or resumed run starts from `ctx.checkpoint`, so no chunk is applied twice.
+
 Administrators can inspect `/api/jobs/servers`, `/api/jobs/schedules` and `/api/jobs/runs`, enable
-or trigger schedules and cancel queued runs. Finished runs are deleted after
-`JOB_RUN_RETENTION_DAYS` (default 30).
+or trigger schedules and cancel runs; a running run is asked to stop at its next heartbeat. Finished
+runs are deleted after `JOB_RUN_RETENTION_DAYS` (default 30).
+
+### Import and export
+
+`/api/workspaces/{workspace}/transfers` imports and exports attribute values as CSV, as jobs of the
+job server (`import.csv-values`, `export.csv-values`). The Jobs page in the web app follows them.
+
+- Uploaded and exported files are stored in the database in 1 MiB parts. Uploads are limited to
+  `IMPORT_MAX_FILE_BYTES` (default 50 MiB); files no job took are deleted after a day.
+- An import matches rows to existing records by an external identifier and writes values with the
+  source `import`, so values set by hand win. Empty cells and unchanged values are skipped. Rows for
+  unknown records, values that are not valid and values the user may not change become record
+  errors; the rest of the row still applies.
+- A failed or cancelled run can be resumed and continues from its last checkpoint. Its record
+  errors, error report and file are for the user who started it and workspace administrators.
 
 | Variable                           | Default   |
 | ---------------------------------- | --------- |
@@ -190,6 +208,7 @@ Configuration is read from environment variables:
 | `METRICS_TOKEN`                                       | none                     | Bearer token (16+ characters) that enables `/metrics`           |
 | `WEB_DIST_DIR`                                        | `/app/packages/web/dist` | Built web app served by the server; unset to serve only the API |
 | `JOB_SERVER_*`, `*_RETENTION_DAYS`                    |                          | See [Background jobs](#background-jobs)                         |
+| `IMPORT_MAX_FILE_BYTES`                               | 52428800                 | Largest CSV file that can be uploaded for import                |
 
 Notes:
 
