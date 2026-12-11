@@ -69,7 +69,10 @@ export const entityTypesContract = {
       .output(z.array(entityTypeSchema)),
     get: oc
       .meta(access({ capability: 'workspace.view' }))
-      .route({ method: 'GET', path: '/workspaces/{workspace}/entity-types/{id}' })
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entity-types/{id}'
+      })
       .input(idParams)
       .output(entityTypeSchema),
     create: oc
@@ -90,7 +93,10 @@ export const entityTypesContract = {
       .output(entityTypeSchema),
     update: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'PATCH', path: '/workspaces/{workspace}/entity-types/{id}' })
+      .route({
+        method: 'PATCH',
+        path: '/workspaces/{workspace}/entity-types/{id}'
+      })
       .input(
         idParams.extend({
           label: label.optional(),
@@ -139,7 +145,10 @@ export const entityTypesContract = {
       .output(familySchema),
     delete: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'DELETE', path: '/workspaces/{workspace}/families/{id}' })
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/families/{id}'
+      })
       .input(idParams)
       .output(z.object({ ok: z.boolean() }))
   }

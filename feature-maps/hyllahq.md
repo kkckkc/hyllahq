@@ -160,7 +160,7 @@
       Administrators can define relation types between entity types.
 
     - @id:hh.model.asset-roles
-      Administrators can configure the roles an asset can have when it is linked to a record (main image, gallery,
+      Administrators can mark a role as requiring alt text for completeness. Administrators can configure the roles an asset can have when it is linked to a record (main image, gallery,
       detail, lifestyle, swatch, 360° spin, product video, size chart, care instructions, certificate, test report,
       safety information, or their own), which kinds of asset each takes, and which role allows only one link per
       level, such as the main image. A role that still has links cannot be deleted.
@@ -192,7 +192,11 @@
       filled. Only the record's own values and those inherited from its variant parents count, so a missing
       translation is not hidden by a fallback locale.
       - @id:hh.localization.completeness.missing
-        A record lists which required attributes are missing for each channel and locale.
+        A record lists which required attributes are missing for each channel and locale, and which images lack
+        alt text where an asset role requires it.
+      - @id:hh.localization.completeness.alt-text
+        An asset role can require alt text. Every image a record has in such a role then counts as a required value
+        for each locale of each channel, and only alt text in that exact locale fills it.
       - @id:hh.localization.completeness.filter
         Users can show the completeness of a channel and locale in the record list, and limit it to incomplete records.
       - @id:hh.localization.completeness.overview
@@ -269,6 +273,22 @@
     - @id:hh.assets.usage
       The asset library shows where each asset is used (record, level and role), and an asset that is still linked
       cannot be deleted.
+
+    - @id:hh.assets.localized
+      Assets carry locale-specific text and files.
+      - @id:hh.assets.localized.alt-text
+        Users with edit rights can write alt text for an image link in each locale, on the level that links the
+        image. A locale without alt text shows the text of the first locale in its fallback chain, as a hint.
+      - @id:hh.assets.localized.captions
+        A video can have a WebVTT caption file per locale, which can be uploaded, replaced, downloaded and removed.
+      - @id:hh.assets.localized.versions
+        A document can have a PDF language version per locale, such as care instructions in English, Swedish and
+        German.
+      - @id:hh.assets.localized.missing
+        The Assets tab shows, for each image, video and document, which locales lack alt text, captions or language
+        versions. Users limited to some locales can only change those.
+      - @id:hh.assets.localized.filter
+        The asset library can be limited to images with a link that has no alt text in a chosen locale.
 
   - @id:hh.catalogs
     Catalogs group channels and category trees within a workspace.

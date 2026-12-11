@@ -8,7 +8,12 @@ const demoLocales = [
 
 // The web shop sells sizes; the print catalogue shows models
 const demoChannels = [
-  { code: 'web', label: 'Web shop', locale_codes: ['en', 'sv-SE', 'sv-FI'], syndication_level: 2 },
+  {
+    code: 'web',
+    label: 'Web shop',
+    locale_codes: ['en', 'sv-SE', 'sv-FI'],
+    syndication_level: 2
+  },
   {
     code: 'print',
     label: 'Print catalogue',

@@ -84,7 +84,11 @@ for (const { driver, create, skip } of databases) {
       expect(first.status).toBe('open');
 
       const second = await db.conflicts.upsertOpen(
-        newConflict(id, { upstream_value: 'Newer', job: 'run-2', updated_at: later })
+        newConflict(id, {
+          upstream_value: 'Newer',
+          job: 'run-2',
+          updated_at: later
+        })
       );
       expect(second.id).toBe(first.id);
       expect(second.created_at).toEqual(now);
@@ -147,7 +151,11 @@ for (const { driver, create, skip } of databases) {
       const other = await entity();
       const older = await db.conflicts.upsertOpen(newConflict(id));
       const newer = await db.conflicts.upsertOpen(
-        newConflict(other, { source: 'import:plm', job: 'run-2', updated_at: later })
+        newConflict(other, {
+          source: 'import:plm',
+          job: 'run-2',
+          updated_at: later
+        })
       );
       const closed = await db.conflicts.upsertOpen(newConflict(id, { attribute_id: 'a2' }));
       await db.conflicts.closeConflict('default', closed.id, 'dismissed', null, later);
@@ -158,16 +166,36 @@ for (const { driver, create, skip } of databases) {
         older.id
       ]);
       expect(
-        ids(await db.conflicts.listConflicts('default', { status: 'open', entity_id: id }))
+        ids(
+          await db.conflicts.listConflicts('default', {
+            status: 'open',
+            entity_id: id
+          })
+        )
       ).toEqual([older.id]);
       expect(
-        ids(await db.conflicts.listConflicts('default', { status: 'open', source: 'import:plm' }))
+        ids(
+          await db.conflicts.listConflicts('default', {
+            status: 'open',
+            source: 'import:plm'
+          })
+        )
       ).toEqual([newer.id]);
       expect(
-        ids(await db.conflicts.listConflicts('default', { status: 'open', job: 'run-1' }))
+        ids(
+          await db.conflicts.listConflicts('default', {
+            status: 'open',
+            job: 'run-1'
+          })
+        )
       ).toEqual([older.id]);
       expect(
-        ids(await db.conflicts.listConflicts('default', { status: 'open', attribute_id: 'a2' }))
+        ids(
+          await db.conflicts.listConflicts('default', {
+            status: 'open',
+            attribute_id: 'a2'
+          })
+        )
       ).toEqual([]);
       expect(ids(await db.conflicts.listConflicts('default', { status: 'dismissed' }))).toEqual([
         closed.id

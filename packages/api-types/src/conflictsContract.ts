@@ -25,7 +25,11 @@ export const conflictSchema = z
       entity_type_id: z.string(),
       title: z.string().describe('The first text value of the record; its id when it has none')
     }),
-    attribute: z.object({ id: z.string(), code: z.string(), label: z.string() }),
+    attribute: z.object({
+      id: z.string(),
+      code: z.string(),
+      label: z.string()
+    }),
     locale: scopeSchema,
     channel: scopeSchema,
     source: z.string().describe('The upstream source whose change hit the value set by hand'),
@@ -100,7 +104,12 @@ export const conflictsContract = {
           'the value set by hand and rejects the upstream value, which stays rejected until the ' +
           'source sends another; dismiss keeps both and leaves it to precedence'
       })
-      .input(workspaceParam.extend({ id: z.string(), resolution: z.enum(conflictResolutions) }))
+      .input(
+        workspaceParam.extend({
+          id: z.string(),
+          resolution: z.enum(conflictResolutions)
+        })
+      )
       .output(conflictSchema)
   }
 };

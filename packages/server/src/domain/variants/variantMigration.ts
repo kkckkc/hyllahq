@@ -20,7 +20,9 @@ type Plan = {
 /** The entities of the trees that use the definition, with the depth of each. */
 const loadTrees = async (db: DatabaseAdapter, definition: VariantDefinitionDb) => {
   const entities = (
-    await db.entities.listEntities(definition.workspace_id, { family_id: definition.family_id })
+    await db.entities.listEntities(definition.workspace_id, {
+      family_id: definition.family_id
+    })
   ).filter(entity => entity.variant_definition_id === definition.id);
 
   const byId = new Map(entities.map(entity => [entity.id, entity]));
@@ -187,7 +189,11 @@ export const applyMigration = async (
     const now = new Date();
     const variants = entities.filter(entity => keys.has(entity.id));
     for (const entity of variants) {
-      await tx.entities.updateEntity({ ...entity, axis_key: null, updated_at: now });
+      await tx.entities.updateEntity({
+        ...entity,
+        axis_key: null,
+        updated_at: now
+      });
     }
     await tx.variants.updateDefinition({
       id: definition.id,

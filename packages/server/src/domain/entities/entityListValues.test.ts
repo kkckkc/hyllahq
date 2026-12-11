@@ -36,7 +36,9 @@ describe('listDisplayValue', () => {
     const config = { options: [{ code: 'red', label: 'Red' }] };
     expect(listDisplayValue(attribute({ type: 'select', config }), { '|': 'red' })).toBe('Red');
     expect(
-      listDisplayValue(attribute({ type: 'multi_select', config }), { '|': ['red', 'blue'] })
+      listDisplayValue(attribute({ type: 'multi_select', config }), {
+        '|': ['red', 'blue']
+      })
     ).toBe('Red, blue');
   });
 

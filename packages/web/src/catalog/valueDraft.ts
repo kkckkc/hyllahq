@@ -112,7 +112,10 @@ export const changeFromDraft = (attribute: Attribute, draft: ValueDraft): ValueC
     case 'boolean':
       return { action: 'set', value: draft.checked };
     case 'measurement':
-      return { action: 'set', value: { amount: numeric(draft.amount), unit: draft.unit } };
+      return {
+        action: 'set',
+        value: { amount: numeric(draft.amount), unit: draft.unit }
+      };
     case 'list':
       return {
         action: 'set',
@@ -147,7 +150,12 @@ export const changeFromDraft = (attribute: Attribute, draft: ValueDraft): ValueC
 export const sameDraft = (a: ValueDraft, b: ValueDraft) => JSON.stringify(a) === JSON.stringify(b);
 
 /** An edit with the cell it belongs to, so it survives a change of locale or channel. */
-export type CellEdit = { attribute: Attribute; locale: string; channel: string; draft: ValueDraft };
+export type CellEdit = {
+  attribute: Attribute;
+  locale: string;
+  channel: string;
+  draft: ValueDraft;
+};
 
 export const editKey = (attributeId: string, locale: string, channel: string) =>
   `${attributeId}:${locale}:${channel}`;

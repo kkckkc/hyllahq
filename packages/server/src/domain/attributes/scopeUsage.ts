@@ -19,7 +19,10 @@ export const groupUsers = async (
       .map(l => ({ entity_type_id: l.owner_id, family_id: null })),
     ...familyLinks
       .filter(l => l.group_id === groupId)
-      .map(l => ({ entity_type_id: typeOfFamily.get(l.owner_id) ?? '', family_id: l.owner_id }))
+      .map(l => ({
+        entity_type_id: typeOfFamily.get(l.owner_id) ?? '',
+        family_id: l.owner_id
+      }))
   ];
 };
 
@@ -43,7 +46,10 @@ export const attributeUsers = async (
     users.push(
       r.owner_kind === 'entity_type'
         ? { entity_type_id: r.owner_id, family_id: null }
-        : { entity_type_id: typeOfFamily.get(r.owner_id) ?? '', family_id: r.owner_id }
+        : {
+            entity_type_id: typeOfFamily.get(r.owner_id) ?? '',
+            family_id: r.owner_id
+          }
     );
   }
   return users;

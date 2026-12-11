@@ -59,12 +59,18 @@ const login = async (username: string) => {
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -87,7 +93,10 @@ describe('workspace access', () => {
     await createUser('manager', ['workspace_admin']);
     await createUser('both', ['viewer', 'editor']);
     const type = (await (
-      await call('POST', `${base}/entity-types`, { code: 'item', label: 'Item' })
+      await call('POST', `${base}/entity-types`, {
+        code: 'item',
+        label: 'Item'
+      })
     ).json()) as {
       id: string;
     };
@@ -126,7 +135,10 @@ describe('workspace access', () => {
         roles: ['editor', 'viewer'],
         capabilities: ['workspace.view', 'data.view', 'data.edit'],
         grants: [
-          { capabilities: ['workspace.view', 'data.view', 'data.edit'], catalogs: [] },
+          {
+            capabilities: ['workspace.view', 'data.view', 'data.edit'],
+            catalogs: []
+          },
           { capabilities: ['workspace.view', 'data.view'], catalogs: [] }
         ]
       }
@@ -144,7 +156,9 @@ describe('members', () => {
   it('adds a user with several roles, changes them and removes the user', async () => {
     const jane = await createUser('jane');
 
-    const added = await call('PUT', `${base}/members/${jane.id}`, { roles: ['viewer', 'editor'] });
+    const added = await call('PUT', `${base}/members/${jane.id}`, {
+      roles: ['viewer', 'editor']
+    });
     expect(added.status).toBe(200);
     expect(await added.json()).toMatchObject({
       user_id: jane.id,
@@ -152,17 +166,23 @@ describe('members', () => {
       roles: ['editor', 'viewer']
     });
 
-    const changed = await call('PUT', `${base}/members/${jane.id}`, { roles: ['workspace_admin'] });
+    const changed = await call('PUT', `${base}/members/${jane.id}`, {
+      roles: ['workspace_admin']
+    });
     expect(await changed.json()).toMatchObject({ roles: ['workspace_admin'] });
 
-    const listed = (await (await call('GET', `${base}/members`)).json()) as { user_id: string }[];
+    const listed = (await (await call('GET', `${base}/members`)).json()) as {
+      user_id: string;
+    }[];
     expect(listed.map(member => member.user_id)).toEqual([jane.id]);
 
     // She is the only one who can manage members, so someone else has to be able to first
     const joe = await createUser('joe', ['workspace_admin']);
     expect(joe.id).toBeTruthy();
     expect((await call('DELETE', `${base}/members/${jane.id}`)).status).toBe(200);
-    const left = (await (await call('GET', `${base}/members`)).json()) as { user_id: string }[];
+    const left = (await (await call('GET', `${base}/members`)).json()) as {
+      user_id: string;
+    }[];
     expect(left.map(member => member.user_id)).toEqual([joe.id]);
     expect((await call('GET', `${base}/locales`, undefined, await login('jane'))).status).toBe(403);
   });
@@ -171,7 +191,9 @@ describe('members', () => {
     const jane = await createUser('jane');
     await call('PUT', `${base}/members/${jane.id}`, { roles: ['viewer'] });
     await call('PUT', `${base}/members/${jane.id}`, { roles: ['viewer'] });
-    await call('PUT', `${base}/members/${jane.id}`, { roles: ['editor', 'viewer'] });
+    await call('PUT', `${base}/members/${jane.id}`, {
+      roles: ['editor', 'viewer']
+    });
     await call('DELETE', `${base}/members/${jane.id}`);
 
     const response = await call('GET', `${base}/audit?target_id=${jane.id}`);
@@ -192,7 +214,10 @@ describe('members', () => {
       ['update', ['viewer'], ['editor', 'viewer']],
       ['create', undefined, ['viewer']]
     ]);
-    expect(items[0]).toMatchObject({ target_kind: 'member', target_label: 'Jane' });
+    expect(items[0]).toMatchObject({
+      target_kind: 'member',
+      target_label: 'Jane'
+    });
   });
 
   it('keeps at least one member who can manage members', async () => {
@@ -200,13 +225,17 @@ describe('members', () => {
     const joe = await createUser('joe', ['editor']);
 
     // Jane is the only manager: neither demoting nor removing her is allowed
-    const demoted = await call('PUT', `${base}/members/${jane.id}`, { roles: ['editor'] });
+    const demoted = await call('PUT', `${base}/members/${jane.id}`, {
+      roles: ['editor']
+    });
     expect(demoted.status).toBe(409);
     expect((await call('DELETE', `${base}/members/${jane.id}`)).status).toBe(409);
     expect(await (await call('GET', `${base}/members`)).json()).toHaveLength(2);
 
     // With a second manager she can go
-    await call('PUT', `${base}/members/${joe.id}`, { roles: ['workspace_admin'] });
+    await call('PUT', `${base}/members/${joe.id}`, {
+      roles: ['workspace_admin']
+    });
     expect((await call('DELETE', `${base}/members/${jane.id}`)).status).toBe(200);
   });
 
@@ -224,7 +253,11 @@ describe('members', () => {
     expect((await call('PUT', `${base}/members/${jane.id}`, { roles: [] })).status).toBe(400);
     expect((await call('PUT', `${base}/members/${jane.id}`, { roles: ['god'] })).status).toBe(400);
     expect(
-      (await call('PUT', `${base}/members/${randomUUID()}`, { roles: ['viewer'] })).status
+      (
+        await call('PUT', `${base}/members/${randomUUID()}`, {
+          roles: ['viewer']
+        })
+      ).status
     ).toBe(404);
   });
 

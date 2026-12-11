@@ -77,6 +77,10 @@ export const snapshot = <T extends object>(row: T, extra: Record<string, unknown
     created_at: _created,
     updated_at: _updated,
     ...rest
-  } = row as T & { workspace_id?: unknown; created_at?: unknown; updated_at?: unknown };
+  } = row as T & {
+    workspace_id?: unknown;
+    created_at?: unknown;
+    updated_at?: unknown;
+  };
   return { ...rest, ...extra };
 };

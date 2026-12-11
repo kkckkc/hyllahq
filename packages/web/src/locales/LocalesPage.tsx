@@ -48,7 +48,11 @@ export const LocalesPage = () => {
 
   const toggle = useMutation({
     mutationFn: (change: { code: string; enabled: boolean }) =>
-      api.locales.update({ workspace, locale: change.code, enabled: change.enabled }),
+      api.locales.update({
+        workspace,
+        locale: change.code,
+        enabled: change.enabled
+      }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['locales'] })
   });
 

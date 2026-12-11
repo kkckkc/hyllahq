@@ -74,7 +74,13 @@ export const seedDemoEntities = async (db: DatabaseAdapter, workspaceId = 'defau
   db.core.transaction(async tx => {
     const product = await tx.entities.getEntityTypeByCode(workspaceId, 'product');
     if (product === null) return 0;
-    if ((await tx.entities.listEntities(workspaceId, { entity_type_id: product.id })).length > 0) {
+    if (
+      (
+        await tx.entities.listEntities(workspaceId, {
+          entity_type_id: product.id
+        })
+      ).length > 0
+    ) {
       return 0;
     }
 
@@ -135,7 +141,10 @@ export const seedDemoEntities = async (db: DatabaseAdapter, workspaceId = 'defau
       familyId: string,
       status: EntityStatus,
       parentId: string | null,
-      tree?: { definitionId: string; axis?: { attributeId: string; value: string } }
+      tree?: {
+        definitionId: string;
+        axis?: { attributeId: string; value: string };
+      }
     ) => {
       const entity: EntityDb = {
         id: randomUUID(),
@@ -162,7 +171,11 @@ export const seedDemoEntities = async (db: DatabaseAdapter, workspaceId = 'defau
         await setValue(
           tx,
           { workspaceId },
-          { entityId: entity.id, attributeId: tree.axis.attributeId, source: 'ui' },
+          {
+            entityId: entity.id,
+            attributeId: tree.axis.attributeId,
+            source: 'ui'
+          },
           tree.axis.value,
           { allowAxis: true }
         );
@@ -187,7 +200,12 @@ export const seedDemoEntities = async (db: DatabaseAdapter, workspaceId = 'defau
         await setValue(
           tx,
           { workspaceId },
-          { entityId: root.id, attributeId: nameId, locale: 'en', source: 'ui' },
+          {
+            entityId: root.id,
+            attributeId: nameId,
+            locale: 'en',
+            source: 'ui'
+          },
           demo.name
         );
       }
@@ -210,7 +228,12 @@ export const seedDemoEntities = async (db: DatabaseAdapter, workspaceId = 'defau
         await setValue(
           tx,
           { workspaceId },
-          { entityId: root.id, attributeId: shortId, locale: 'en', source: 'ui' },
+          {
+            entityId: root.id,
+            attributeId: shortId,
+            locale: 'en',
+            source: 'ui'
+          },
           `${demo.name}, a model in several colours and sizes`
         );
       }
@@ -224,7 +247,12 @@ export const seedDemoEntities = async (db: DatabaseAdapter, workspaceId = 'defau
           await setValue(
             tx,
             { workspaceId },
-            { entityId: colourEntity.id, attributeId: shortId, locale: 'en', source: 'ui' },
+            {
+              entityId: colourEntity.id,
+              attributeId: shortId,
+              locale: 'en',
+              source: 'ui'
+            },
             `${demo.name} in ${colourCode}`
           );
         }

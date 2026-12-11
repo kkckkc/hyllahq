@@ -7,6 +7,10 @@ import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
+import {
+  refreshAllCompleteness,
+  refreshCompletenessBelow
+} from '../completeness/completenessService';
 import { openChangeSet } from '../history/historyService';
 import { entityChain } from '../values/valueService';
 import { entityDepth, readTitles } from '../variants/variantTree';
@@ -18,6 +22,7 @@ import {
   listEntityAssets,
   moveLink,
   removeLink,
+  setAlt,
   type LinkContext
 } from './assetLinkService';
 import type { AssetLinkDb, AssetRoleDb } from './db/assetLinksDatabase';
@@ -97,6 +102,7 @@ const router = base.router({
         kinds,
         single: input.single,
         demote_to: input.demote_to,
+        alt_required: input.alt_required,
         sort_order: (await context.db.assetLinks.listRoles(input.workspace)).length,
         created_at: new Date()
       };
@@ -111,12 +117,18 @@ const router = base.router({
         label: input.label ?? existing.label,
         kinds: input.kinds === undefined ? existing.kinds : [...new Set(input.kinds)],
         single: input.single ?? existing.single,
+        alt_required: input.alt_required ?? existing.alt_required,
         demote_to: input.demote_to === undefined ? existing.demote_to : input.demote_to,
         sort_order: input.sort_order ?? existing.sort_order
       };
       if (!updated.single) updated.demote_to = null;
       await validateRole(context.db, input.workspace, updated);
-      await context.db.assetLinks.updateRole(updated);
+      await context.db.core.transaction(async tx => {
+        await tx.assetLinks.updateRole(updated);
+        if (updated.alt_required !== existing.alt_required) {
+          await refreshAllCompleteness(tx, input.workspace);
+        }
+      });
       return toRole(updated);
     }),
 
@@ -126,7 +138,9 @@ const router = base.router({
         await context.db.assetLinks.deleteRole(input.workspace, input.role);
       } catch (error) {
         if (error instanceof DatabaseError && error.code === 'foreign') {
-          throw new ORPCError('CONFLICT', { message: 'The role still has links' });
+          throw new ORPCError('CONFLICT', {
+            message: 'The role still has links'
+          });
         }
         throw error;
       }
@@ -153,10 +167,15 @@ const router = base.router({
       if (!role.kinds.includes(asset.kind)) {
         throw badRequest(`The role '${role.code}' does not take a ${asset.kind}`);
       }
-      return writing(context, input.workspace, async (tx, link) => {
-        const created = await linkAsset(tx, link, input.id, asset.id, role);
-        return toLink(created);
-      });
+      return writing(
+        context,
+        input.workspace,
+        async (tx, link) => {
+          const created = await linkAsset(tx, link, input.id, asset.id, role);
+          return toLink(created);
+        },
+        input.id
+      );
     }),
 
     update: base.entityAssets.update.handler(async ({ input, context }) => {
@@ -174,15 +193,41 @@ const router = base.router({
       if (!role.kinds.includes(asset.kind)) {
         throw badRequest(`The role '${role.code}' does not take a ${asset.kind}`);
       }
-      return writing(context, input.workspace, async (tx, link) =>
-        toLink(await moveLink(tx, link, existing, role))
+      return writing(
+        context,
+        input.workspace,
+        async (tx, link) => toLink(await moveLink(tx, link, existing, role)),
+        input.id
       );
+    }),
+
+    setAlt: base.entityAssets.setAlt.handler(async ({ input, context }) => {
+      await requireEntity(context.db, input.workspace, input.id);
+      const existing = await requireOwnLink(context.db, input.workspace, input.id, input.link);
+      const asset = found(
+        await context.db.assets.getAsset(input.workspace, existing.asset_id),
+        'Asset not found'
+      );
+      if (asset.kind !== 'image') throw badRequest('Only an image has alt text');
+      found(await context.db.locales.getLocale(input.workspace, input.locale), 'Locale not found');
+      await writing(
+        context,
+        input.workspace,
+        (tx, link) => setAlt(tx, link, existing, input.locale, input.text),
+        input.id
+      );
+      return { ok: true };
     }),
 
     unlink: base.entityAssets.unlink.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
       const existing = await requireOwnLink(context.db, input.workspace, input.id, input.link);
-      await writing(context, input.workspace, (tx, link) => removeLink(tx, link, existing));
+      await writing(
+        context,
+        input.workspace,
+        (tx, link) => removeLink(tx, link, existing),
+        input.id
+      );
       return { ok: true };
     }),
 
@@ -225,10 +270,15 @@ const router = base.router({
       }
       const hidden = await context.db.assetLinks.listHidden(input.workspace, [input.id]);
       if (hidden.some(entry => entry.link_id === link.id)) return { ok: true };
-      await writing(context, input.workspace, async (tx, changes) => {
-        await tx.assetLinks.hide(input.workspace, input.id, link.id, new Date());
-        await recordHiddenChange(tx, changes, input.id, link, true);
-      });
+      await writing(
+        context,
+        input.workspace,
+        async (tx, changes) => {
+          await tx.assetLinks.hide(input.workspace, input.id, link.id, new Date());
+          await recordHiddenChange(tx, changes, input.id, link, true);
+        },
+        input.id
+      );
       return { ok: true };
     }),
 
@@ -238,11 +288,16 @@ const router = base.router({
         await context.db.assetLinks.getLink(input.workspace, input.link),
         'Asset link not found'
       );
-      await writing(context, input.workspace, async (tx, changes) => {
-        if (await tx.assetLinks.show(input.workspace, input.id, link.id)) {
-          await recordHiddenChange(tx, changes, input.id, link, false);
-        }
-      });
+      await writing(
+        context,
+        input.workspace,
+        async (tx, changes) => {
+          if (await tx.assetLinks.show(input.workspace, input.id, link.id)) {
+            await recordHiddenChange(tx, changes, input.id, link, false);
+          }
+        },
+        input.id
+      );
       return { ok: true };
     })
   },
@@ -293,7 +348,9 @@ const router = base.router({
 const writing = <T>(
   context: Context,
   workspaceId: string,
-  change: (tx: DatabaseAdapter, link: LinkContext) => Promise<T>
+  change: (tx: DatabaseAdapter, link: LinkContext) => Promise<T>,
+  /** The record whose assets change, which it and the records below it are rescored for. */
+  entityId?: string
 ) =>
   context.db.core
     .transaction(async tx => {
@@ -301,7 +358,13 @@ const writing = <T>(
         workspaceId,
         actor: context.event.context.user.id
       });
-      return change(tx, { workspaceId, actor: context.event.context.user.id, changeSet });
+      const result = await change(tx, {
+        workspaceId,
+        actor: context.event.context.user.id,
+        changeSet
+      });
+      if (entityId !== undefined) await refreshCompletenessBelow(tx, workspaceId, entityId);
+      return result;
     })
     .catch(error => {
       if (error instanceof LinkConflict) {
@@ -311,4 +374,7 @@ const writing = <T>(
     });
 
 export const createAssetLinksHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

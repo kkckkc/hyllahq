@@ -41,7 +41,12 @@ describe('017_channel_category_trees migration (SQLite)', () => {
     runSqliteMigrations(db);
 
     expect(db.prepare('SELECT * FROM channel_category_tree').all()).toEqual([
-      { workspace_id: 'default', channel_code: 'web', tree_code: 'shop', role: 'navigation' }
+      {
+        workspace_id: 'default',
+        channel_code: 'web',
+        tree_code: 'shop',
+        role: 'navigation'
+      }
     ]);
     expect(
       db.prepare('SELECT code, kind, catalog_code FROM category_tree ORDER BY code').all()

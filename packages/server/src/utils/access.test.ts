@@ -4,7 +4,12 @@ import { grantsOf } from '@hyllahq/api-types/permissions';
 import { describe, expect, it } from 'vitest';
 import { enforceAccess } from './access';
 
-type Leaf = { key: string; method: string; path: string; access: AccessSpec | undefined };
+type Leaf = {
+  key: string;
+  method: string;
+  path: string;
+  access: AccessSpec | undefined;
+};
 
 const walk = (node: unknown, path: string[] = []): Leaf[] => {
   const procedure = (node as Record<string, unknown>)['~orpc'] as
@@ -114,10 +119,16 @@ describe('enforceAccess', () => {
     return { reached, code: null };
   };
   const member = { user: { is_admin: false } };
-  const viewer = { ...member, access: { isAdmin: false, grants: grantsOf(['viewer']) } };
+  const viewer = {
+    ...member,
+    access: { isAdmin: false, grants: grantsOf(['viewer']) }
+  };
 
   it('refuses a procedure that declares nothing', async () => {
-    expect(await run(undefined, viewer)).toEqual({ reached: false, code: 'FORBIDDEN' });
+    expect(await run(undefined, viewer)).toEqual({
+      reached: false,
+      code: 'FORBIDDEN'
+    });
     expect(await run({}, { user: { is_admin: true } })).toEqual({
       reached: false,
       code: 'FORBIDDEN'
@@ -125,7 +136,10 @@ describe('enforceAccess', () => {
   });
 
   it('lets public procedures through without a user', async () => {
-    expect(await run({ access: 'public' }, {})).toEqual({ reached: true, code: null });
+    expect(await run({ access: 'public' }, {})).toEqual({
+      reached: true,
+      code: null
+    });
   });
 
   it('asks for a user on anything else', async () => {
@@ -133,11 +147,17 @@ describe('enforceAccess', () => {
       reached: false,
       code: 'UNAUTHORIZED'
     });
-    expect(await run({ access: 'authenticated' }, member)).toEqual({ reached: true, code: null });
+    expect(await run({ access: 'authenticated' }, member)).toEqual({
+      reached: true,
+      code: null
+    });
   });
 
   it('lets only administrators through an admin procedure', async () => {
-    expect(await run({ access: 'admin' }, member)).toEqual({ reached: false, code: 'FORBIDDEN' });
+    expect(await run({ access: 'admin' }, member)).toEqual({
+      reached: false,
+      code: 'FORBIDDEN'
+    });
     expect(await run({ access: 'admin' }, { user: { is_admin: true } })).toEqual({
       reached: true,
       code: null
@@ -148,8 +168,14 @@ describe('enforceAccess', () => {
     const view = { access: { capability: 'data.view' } } as const;
     const edit = { access: { capability: 'data.edit' } } as const;
     expect(await run(view, viewer)).toEqual({ reached: true, code: null });
-    expect(await run(edit, viewer)).toEqual({ reached: false, code: 'FORBIDDEN' });
+    expect(await run(edit, viewer)).toEqual({
+      reached: false,
+      code: 'FORBIDDEN'
+    });
     // A capability procedure outside a workspace path has nothing to check against
-    expect(await run(view, member)).toEqual({ reached: false, code: 'FORBIDDEN' });
+    expect(await run(view, member)).toEqual({
+      reached: false,
+      code: 'FORBIDDEN'
+    });
   });
 });

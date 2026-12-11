@@ -92,7 +92,9 @@ export const AddRelationDialog = ({
         sort_order: 0
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['entities', 'relations', workspace] });
+      await queryClient.invalidateQueries({
+        queryKey: ['entities', 'relations', workspace]
+      });
       onClose();
     },
     onError: setError
@@ -162,7 +164,10 @@ export const AddRelationDialog = ({
               <Field>
                 <FieldLabel>Type of the other record</FieldLabel>
                 <Select
-                  items={otherTypes.map(type => ({ value: type.id, label: type.label }))}
+                  items={otherTypes.map(type => ({
+                    value: type.id,
+                    label: type.label
+                  }))}
                   value={otherType?.id ?? null}
                   onValueChange={value => {
                     setOtherTypeId(String(value));
@@ -273,7 +278,10 @@ export const AddRelationDialog = ({
                           ]}
                           value={fieldDrafts[field.key] ?? 'false'}
                           onValueChange={value =>
-                            setFieldDrafts(current => ({ ...current, [field.key]: String(value) }))
+                            setFieldDrafts(current => ({
+                              ...current,
+                              [field.key]: String(value)
+                            }))
                           }
                         >
                           <SelectTrigger aria-label={field.label} />

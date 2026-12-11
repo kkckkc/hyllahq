@@ -32,7 +32,10 @@ const login = async (username: string) => {
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   const now = new Date();
   const memberUser = await db.auth.createUser({
     id: randomUUID(),
@@ -51,7 +54,10 @@ beforeEach(async () => {
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -99,10 +105,22 @@ describe('attributes API', () => {
     const bodies = [
       { code: 'name', type: 'text', config: { max_length: 100 } },
       { code: 'story', type: 'rich_text', config: {} },
-      { code: 'rating', type: 'number', config: { decimals: 1, min: 0, max: 5 } },
-      { code: 'width', type: 'measurement', config: { family: 'length', default_unit: 'cm' } },
+      {
+        code: 'rating',
+        type: 'number',
+        config: { decimals: 1, min: 0, max: 5 }
+      },
+      {
+        code: 'width',
+        type: 'measurement',
+        config: { family: 'length', default_unit: 'cm' }
+      },
       colour,
-      { code: 'tags', type: 'multi_select', config: { options: [{ code: 'a', label: 'A' }] } },
+      {
+        code: 'tags',
+        type: 'multi_select',
+        config: { options: [{ code: 'a', label: 'A' }] }
+      },
       { code: 'organic', type: 'boolean', config: {} },
       { code: 'launch', type: 'date', config: {} },
       { code: 'price', type: 'price', config: { currencies: ['EUR', 'SEK'] } },
@@ -147,7 +165,13 @@ describe('attributes API', () => {
         }
       },
       { code: 'a', label: 'x', type: 'price', config: { currencies: ['eur'] } },
-      { code: 'a', label: 'x', type: 'text', config: {}, group_ids: ['missing'] }
+      {
+        code: 'a',
+        label: 'x',
+        type: 'text',
+        config: {},
+        group_ids: ['missing']
+      }
     ];
     for (const body of invalid) {
       expect((await create(body)).status, JSON.stringify(body)).toBe(400);
@@ -173,7 +197,10 @@ describe('attributes API', () => {
 
   it('updates label, group, order and archive state, never code or type', async () => {
     const group = await (
-      await call('POST', `${base}/attribute-groups`, { code: 'basics', label: 'Basics' })
+      await call('POST', `${base}/attribute-groups`, {
+        code: 'basics',
+        label: 'Basics'
+      })
     ).json();
     const { id } = await (await create(colour)).json();
 
@@ -222,7 +249,11 @@ describe('attributes API', () => {
         .status
     ).toBe(400);
     expect(
-      (await call('PATCH', `${base}/attributes/${id}`, { config: { nonsense: true } })).status
+      (
+        await call('PATCH', `${base}/attributes/${id}`, {
+          config: { nonsense: true }
+        })
+      ).status
     ).toBe(400);
   });
 
@@ -249,14 +280,23 @@ describe('attributes API', () => {
     ).json();
     expect([first.sort_order, second.sort_order]).toEqual([0, 1]);
     expect(
-      (await call('POST', `${base}/attribute-groups`, { code: 'a', label: 'Again' })).status
+      (
+        await call('POST', `${base}/attribute-groups`, {
+          code: 'a',
+          label: 'Again'
+        })
+      ).status
     ).toBe(409);
 
     const renamed = await call('PATCH', `${base}/attribute-groups/${first.id}`, {
       label: 'First',
       sort_order: 5
     });
-    expect(await renamed.json()).toMatchObject({ code: 'a', label: 'First', sort_order: 5 });
+    expect(await renamed.json()).toMatchObject({
+      code: 'a',
+      label: 'First',
+      sort_order: 5
+    });
 
     const { id } = await (await create({ ...colour, group_ids: [first.id] })).json();
     expect((await call('DELETE', `${base}/attribute-groups/${first.id}`)).status).toBe(200);

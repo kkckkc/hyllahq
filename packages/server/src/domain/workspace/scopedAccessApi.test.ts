@@ -87,16 +87,25 @@ const ids = (items: { id: string }[]) => items.map(item => item.id).sort();
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
-  const type = await call('POST', `${base}/entity-types`, { code: 'product', label: 'Product' });
+  const type = await call('POST', `${base}/entity-types`, {
+    code: 'product',
+    label: 'Product'
+  });
   typeId = ((await type.json()) as { id: string }).id;
   for (const code of ['sweden', 'norway']) {
     await call('POST', `${base}/catalogs`, { code, label: code });
@@ -148,7 +157,12 @@ describe('a user limited to a catalog', () => {
   it('follows the root for variants', async () => {
     const root = (await db.entities.getEntity('default', swe))!;
     const variant = randomUUID();
-    await db.entities.createEntity({ ...root, id: variant, parent_id: swe, axis_key: 'red' });
+    await db.entities.createEntity({
+      ...root,
+      id: variant,
+      parent_id: swe,
+      axis_key: 'red'
+    });
     const { cookie } = await userWith('sv', [{ role: 'editor', catalogs: ['sweden'] }]);
     expect((await call('GET', `${base}/entities/${variant}`, undefined, cookie)).status).toBe(200);
     const other = await userWith('no', [{ role: 'editor', catalogs: ['norway'] }]);
@@ -211,7 +225,10 @@ describe('a user limited to a catalog', () => {
   });
 
   it('gets a restricted stub for a related record out of reach', async () => {
-    await call('POST', `${base}/relation-types`, { code: 'goes_with', label: 'Goes with' });
+    await call('POST', `${base}/relation-types`, {
+      code: 'goes_with',
+      label: 'Goes with'
+    });
     const created = await call('POST', `${base}/relations`, {
       type_code: 'goes_with',
       source_id: swe,
@@ -221,9 +238,19 @@ describe('a user limited to a catalog', () => {
     const { cookie } = await userWith('sv', [{ role: 'editor', catalogs: ['sweden'] }]);
     const listed = (await (
       await call('GET', `${base}/entities/${swe}/relations`, undefined, cookie)
-    ).json()) as { other_id: string; restricted: boolean; other: unknown; other_title: string }[];
+    ).json()) as {
+      other_id: string;
+      restricted: boolean;
+      other: unknown;
+      other_title: string;
+    }[];
     expect(listed).toEqual([
-      expect.objectContaining({ other_id: nor, restricted: true, other: null, other_title: '' })
+      expect.objectContaining({
+        other_id: nor,
+        restricted: true,
+        other: null,
+        other_title: ''
+      })
     ]);
     // Seen by someone who can see both ends, it is plain
     const full = (await (await call('GET', `${base}/entities/${swe}/relations`)).json()) as {
@@ -242,7 +269,10 @@ describe('a user limited to a catalog', () => {
   });
 
   it('cannot look up what is out of reach by identifier, category or catalog', async () => {
-    await call('POST', `${base}/entities/${nor}/identifiers`, { system: 'erp', identifier: '1' });
+    await call('POST', `${base}/entities/${nor}/identifiers`, {
+      system: 'erp',
+      identifier: '1'
+    });
     const { cookie } = await userWith('sv', [{ role: 'editor', catalogs: ['sweden'] }]);
     const lookup = await call('GET', `${base}/identifiers/erp/1`, undefined, cookie);
     expect(lookup.status).toBe(404);
@@ -257,7 +287,11 @@ describe('a user limited to a catalog', () => {
   });
 
   it('is held to its catalogs in a channel export', async () => {
-    await call('POST', `${base}/channels`, { code: 'web', label: 'Web', catalog_code: 'sweden' });
+    await call('POST', `${base}/channels`, {
+      code: 'web',
+      label: 'Web',
+      catalog_code: 'sweden'
+    });
     const { cookie } = await userWith('sv', [{ role: 'editor', catalogs: ['sweden'] }]);
     const exported = (await (
       await call('GET', `${base}/channels/web/export`, undefined, cookie)
@@ -309,7 +343,11 @@ describe('giving members catalog limited roles', () => {
     ).toBe(400);
     expect((await set(id, { roles: [], scoped_roles: [] })).status).toBe(400);
     expect(
-      (await set(id, { scoped_roles: [{ role: 'editor', catalogs: ['atlantis'] }] })).status
+      (
+        await set(id, {
+          scoped_roles: [{ role: 'editor', catalogs: ['atlantis'] }]
+        })
+      ).status
     ).toBe(400);
   });
 

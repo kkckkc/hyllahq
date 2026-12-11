@@ -13,7 +13,12 @@ export const FILE_PART_BYTES = 1024 * 1024;
 /** Stores bytes as a new file, in parts. Call within a transaction. */
 export const storeFile = async (
   db: DatabaseAdapter,
-  file: { workspaceId: string; runId: string | null; kind: JobFileKind; name: string },
+  file: {
+    workspaceId: string;
+    runId: string | null;
+    kind: JobFileKind;
+    name: string;
+  },
   contentType: string,
   bytes: Uint8Array,
   createdBy: string | null
@@ -57,7 +62,11 @@ export const readFileBytes = async (db: DatabaseAdapter, fileId: string) => {
 
 type TokenGrant = {
   capabilities: string[];
-  scope?: { catalogs?: string[]; locales?: string[]; attributeGroups?: string[] };
+  scope?: {
+    catalogs?: string[];
+    locales?: string[];
+    attributeGroups?: string[];
+  };
 } | null;
 
 /**
@@ -82,7 +91,10 @@ export const runAccess = async (
     tokenGrant === null
       ? owned
       : narrowToOwner(
-          { capabilities: capabilitiesOf(tokenGrant.capabilities), scope: tokenGrant.scope },
+          {
+            capabilities: capabilitiesOf(tokenGrant.capabilities),
+            scope: tokenGrant.scope
+          },
           owned
         );
   return { workspaceId, userId, access };

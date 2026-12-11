@@ -5,6 +5,8 @@ import {
   kindOfFile,
   movedWithinRole,
   rolesFor,
+  altFor,
+  missingLocalesOf,
   sectionsOf,
   stateOf,
   summaryOf
@@ -24,6 +26,7 @@ const item = (id: string, overrides: Partial<EntityAsset> = {}): EntityAsset => 
     duration_ms: null,
     has_thumbnail: false,
     tags: [],
+    locale_files: [],
     usage_count: 1,
     created_by: null,
     created_at: '2026-12-11T10:00:00.000Z',
@@ -31,6 +34,7 @@ const item = (id: string, overrides: Partial<EntityAsset> = {}): EntityAsset => 
   },
   role: 'gallery',
   sort_order: 0,
+  alt: {},
   depth: 0,
   inherited: false,
   hidden_here: false,
@@ -51,6 +55,7 @@ const role = (code: string, overrides: Partial<AssetRole> = {}): AssetRole => ({
   kinds: ['image'],
   single: false,
   demote_to: null,
+  alt_required: false,
   sort_order: 0,
   created_at: '2026-12-11T10:00:00.000Z',
   ...overrides
@@ -78,7 +83,15 @@ describe('stateOf', () => {
     [{ inherited: true }, 'inherited'],
     [{ inherited: true, hidden_here: true, effective: false }, 'hidden-here'],
     [{ inherited: true, hidden_above: true, effective: false }, 'hidden-above'],
-    [{ inherited: true, hidden_here: true, hidden_above: true, effective: false }, 'hidden-above'],
+    [
+      {
+        inherited: true,
+        hidden_here: true,
+        hidden_above: true,
+        effective: false
+      },
+      'hidden-above'
+    ],
     [{ inherited: true, effective: false }, 'outranked']
   ] as const)('reads %j as %s', (overrides, state) => {
     expect(stateOf(item('a', overrides))).toBe(state);
@@ -149,5 +162,44 @@ describe('files and roles', () => {
     expect(defaultRole(roles, 'video')).toBe('product_video');
     expect(defaultRole(roles, 'document')).toBeNull();
     expect(defaultRole([role('main', { single: true })], 'image')).toBe('main');
+  });
+});
+
+describe('localised metadata', () => {
+  it('finds the locales without alt text of an image', () => {
+    const image = item('a', { alt: { en: 'A jacket', 'sv-SE': '  ' } });
+    expect(missingLocalesOf(image, ['en', 'sv-SE', 'de'])).toEqual(['sv-SE', 'de']);
+  });
+
+  it('finds the locales without a caption or a language version', () => {
+    const file = (purpose: 'caption' | 'version', locale: string) => ({
+      purpose,
+      locale,
+      size: 1,
+      created_at: '2026-12-11T10:00:00.000Z'
+    });
+    const video = withKind('v', 'video');
+    video.asset.locale_files = [file('caption', 'en'), file('version', 'sv-SE')];
+    expect(missingLocalesOf(video, ['en', 'sv-SE'])).toEqual(['sv-SE']);
+
+    const document = withKind('d', 'document');
+    document.asset.locale_files = [file('caption', 'en'), file('version', 'sv-SE')];
+    expect(missingLocalesOf(document, ['en', 'sv-SE'])).toEqual(['en']);
+  });
+
+  it('shows alt text along the fallback chain', () => {
+    const alt = { en: 'A jacket', de: 'Eine Jacke' };
+    expect(altFor(alt, 'de', ['en'])).toEqual({
+      text: 'Eine Jacke',
+      from: null
+    });
+    expect(altFor(alt, 'sv-FI', ['sv-SE', 'en'])).toEqual({
+      text: 'A jacket',
+      from: 'en'
+    });
+    expect(altFor({}, 'sv-FI', ['sv-SE', 'en'])).toEqual({
+      text: '',
+      from: null
+    });
   });
 });

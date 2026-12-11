@@ -170,10 +170,17 @@ const router = base.router({
         all.filter(r => r.owner_kind === 'entity_type' && r.owner_id === family.entity_type_id),
         all.filter(r => r.owner_kind === 'family' && r.owner_id === family.id)
       ).filter(r => inSet.has(r.attribute_id)); // groups can shrink after requirements were set
-      return { family_id: family.id, attribute_ids: attributeIds, requirements };
+      return {
+        family_id: family.id,
+        attribute_ids: attributeIds,
+        requirements
+      };
     })
   }
 });
 
 export const createRequirementsHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

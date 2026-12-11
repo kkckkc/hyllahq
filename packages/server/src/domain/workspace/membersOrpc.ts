@@ -208,7 +208,12 @@ const router = base.router({
           )
           .sort((a, b) => a.display_name.localeCompare(b.display_name))
           .slice(0, CANDIDATE_LIMIT)
-          .map(({ id, username, display_name, email }) => ({ id, username, display_name, email }))
+          .map(({ id, username, display_name, email }) => ({
+            id,
+            username,
+            display_name,
+            email
+          }))
       );
     }),
 
@@ -241,4 +246,7 @@ const router = base.router({
 });
 
 export const createMembersHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

@@ -55,6 +55,7 @@ const AssetRoleDialog = ({
   const [kinds, setKinds] = useState<AssetKind[]>(role?.kinds ?? ['image']);
   const [single, setSingle] = useState(role?.single ?? false);
   const [demoteTo, setDemoteTo] = useState(role?.demote_to ?? NO_DEMOTION);
+  const [altRequired, setAltRequired] = useState(role?.alt_required ?? false);
   const [error, setError] = useState<unknown>(null);
   const { code, setCode, locked } = useCodeDraft(label, role?.code);
 
@@ -79,14 +80,25 @@ const AssetRoleDialog = ({
           label,
           kinds,
           single,
-          demote_to
+          demote_to,
+          alt_required: altRequired
         });
         return;
       }
-      await api.assetRoles.create({ workspace, code, label, kinds, single, demote_to });
+      await api.assetRoles.create({
+        workspace,
+        code,
+        label,
+        kinds,
+        single,
+        demote_to,
+        alt_required: altRequired
+      });
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['assetRoles', workspace] });
+      await queryClient.invalidateQueries({
+        queryKey: ['assetRoles', workspace]
+      });
       onClose();
     },
     onError: setError
@@ -142,6 +154,16 @@ const AssetRoleDialog = ({
               />
               One link per level, which a level without its own inherits (for a main image)
             </label>
+            {kinds.includes('image') && (
+              <label className={styles.inline}>
+                <input
+                  type="checkbox"
+                  checked={altRequired}
+                  onChange={event => setAltRequired(event.target.checked)}
+                />
+                Require alt text in every locale of the channels, for completeness
+              </label>
+            )}
             {single && (
               <Field>
                 <FieldLabel>When another asset takes its place</FieldLabel>
@@ -229,6 +251,12 @@ export const AssetRolesPage = () => {
                 <TableCell>{role.kinds.map(kind => KIND_TITLES[kind]).join(', ')}</TableCell>
                 <TableCell>
                   {role.single ? 'One, inherited when missing' : 'Any number'}
+                  {role.alt_required && (
+                    <>
+                      <br />
+                      <span className={styles.muted}>Alt text required</span>
+                    </>
+                  )}
                   {role.demote_to && (
                     <>
                       <br />

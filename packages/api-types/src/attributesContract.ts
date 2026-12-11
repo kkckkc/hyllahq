@@ -135,7 +135,10 @@ const multiSelectConfigSchema = z
       config.min_items === undefined ||
       config.max_items === undefined ||
       config.min_items <= config.max_items,
-    { path: ['min_items'], message: 'min_items must not be greater than max_items' }
+    {
+      path: ['min_items'],
+      message: 'min_items must not be greater than max_items'
+    }
   );
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
@@ -218,7 +221,11 @@ const tableColumnSchema = z
       });
     }
     if (column.min !== undefined && column.max !== undefined && column.min > column.max) {
-      ctx.addIssue({ code: 'custom', path: ['min'], message: 'min must not be greater than max' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['min'],
+        message: 'min must not be greater than max'
+      });
     }
     if (
       column.kind !== 'text' &&
@@ -307,15 +314,43 @@ export const attributeConfigSchemas = {
 const variants = <T extends z.ZodRawShape>(base: T) =>
   z.discriminatedUnion('type', [
     z.object({ ...base, type: z.literal('text'), config: textConfigSchema }),
-    z.object({ ...base, type: z.literal('rich_text'), config: richTextConfigSchema }),
-    z.object({ ...base, type: z.literal('number'), config: numberConfigSchema }),
-    z.object({ ...base, type: z.literal('measurement'), config: measurementConfigSchema }),
-    z.object({ ...base, type: z.literal('select'), config: selectConfigSchema }),
-    z.object({ ...base, type: z.literal('multi_select'), config: multiSelectConfigSchema }),
-    z.object({ ...base, type: z.literal('boolean'), config: emptyConfigSchema }),
+    z.object({
+      ...base,
+      type: z.literal('rich_text'),
+      config: richTextConfigSchema
+    }),
+    z.object({
+      ...base,
+      type: z.literal('number'),
+      config: numberConfigSchema
+    }),
+    z.object({
+      ...base,
+      type: z.literal('measurement'),
+      config: measurementConfigSchema
+    }),
+    z.object({
+      ...base,
+      type: z.literal('select'),
+      config: selectConfigSchema
+    }),
+    z.object({
+      ...base,
+      type: z.literal('multi_select'),
+      config: multiSelectConfigSchema
+    }),
+    z.object({
+      ...base,
+      type: z.literal('boolean'),
+      config: emptyConfigSchema
+    }),
     z.object({ ...base, type: z.literal('date'), config: dateConfigSchema }),
     z.object({ ...base, type: z.literal('price'), config: priceConfigSchema }),
-    z.object({ ...base, type: z.literal('asset_reference'), config: emptyConfigSchema }),
+    z.object({
+      ...base,
+      type: z.literal('asset_reference'),
+      config: emptyConfigSchema
+    }),
     z.object({ ...base, type: z.literal('table'), config: tableConfigSchema }),
     z.object({
       ...base,
@@ -471,12 +506,19 @@ export const attributesContract = {
       .output(attributeSchema),
     create: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'POST', path: '/workspaces/{workspace}/attributes', successStatus: 201 })
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/attributes',
+        successStatus: 201
+      })
       .input(z.intersection(workspaceParam, createAttributeSchema))
       .output(attributeSchema),
     update: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'PATCH', path: '/workspaces/{workspace}/attributes/{id}' })
+      .route({
+        method: 'PATCH',
+        path: '/workspaces/{workspace}/attributes/{id}'
+      })
       .input(
         attributeParams.extend({
           label: z.string().min(1).max(200).optional(),
@@ -525,19 +567,28 @@ export const attributesContract = {
       .output(attributeMigrationReportSchema.extend({ applied: z.boolean() })),
     promote: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'POST', path: '/workspaces/{workspace}/attributes/{id}/promote' })
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/attributes/{id}/promote'
+      })
       .input(attributeParams.extend({ to: scopeSchema }))
       .output(attributeSchema),
     demote: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'POST', path: '/workspaces/{workspace}/attributes/{id}/demote' })
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/attributes/{id}/demote'
+      })
       .input(attributeParams.extend({ to: scopeSchema }))
       .output(attributeSchema)
   },
   attributeGroups: {
     list: oc
       .meta(access({ capability: 'workspace.view' }))
-      .route({ method: 'GET', path: '/workspaces/{workspace}/attribute-groups' })
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/attribute-groups'
+      })
       .input(
         workspaceParam.extend({
           include_local: z.enum(['true', 'false']).default('false'),
@@ -564,7 +615,10 @@ export const attributesContract = {
       .output(attributeGroupSchema),
     update: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'PATCH', path: '/workspaces/{workspace}/attribute-groups/{id}' })
+      .route({
+        method: 'PATCH',
+        path: '/workspaces/{workspace}/attribute-groups/{id}'
+      })
       .input(
         attributeParams.extend({
           label: z.string().min(1).max(200).optional(),
@@ -575,17 +629,26 @@ export const attributesContract = {
       .output(attributeGroupSchema),
     promote: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'POST', path: '/workspaces/{workspace}/attribute-groups/{id}/promote' })
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/attribute-groups/{id}/promote'
+      })
       .input(attributeParams.extend({ to: scopeSchema }))
       .output(attributeGroupSchema),
     demote: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'POST', path: '/workspaces/{workspace}/attribute-groups/{id}/demote' })
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/attribute-groups/{id}/demote'
+      })
       .input(attributeParams.extend({ to: scopeSchema }))
       .output(attributeGroupSchema),
     delete: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'DELETE', path: '/workspaces/{workspace}/attribute-groups/{id}' })
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/attribute-groups/{id}'
+      })
       .input(attributeParams)
       .output(z.object({ ok: z.boolean() }))
   }

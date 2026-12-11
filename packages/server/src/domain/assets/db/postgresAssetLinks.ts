@@ -1,6 +1,7 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
   AssetHiddenDb,
+  AssetLinkAltDb,
   AssetLinkDb,
   AssetLinksDatabase,
   AssetRoleDb
@@ -9,7 +10,10 @@ import type {
 // JSON is kept in TEXT columns, as in SQLite, so both drivers store the same thing.
 type RoleRow = Omit<AssetRoleDb, 'kinds'> & { kinds: string };
 
-const mapRole = (row: RoleRow): AssetRoleDb => ({ ...row, kinds: JSON.parse(row.kinds) });
+const mapRole = (row: RoleRow): AssetRoleDb => ({
+  ...row,
+  kinds: JSON.parse(row.kinds)
+});
 
 export class PostgresAssetLinksDatabase extends PostgresDatabaseBase implements AssetLinksDatabase {
   async listRoles(workspaceId: string) {
@@ -35,13 +39,20 @@ export class PostgresAssetLinksDatabase extends PostgresDatabaseBase implements 
   async updateRole(
     role: Pick<
       AssetRoleDb,
-      'workspace_id' | 'code' | 'label' | 'kinds' | 'single' | 'demote_to' | 'sort_order'
+      | 'workspace_id'
+      | 'code'
+      | 'label'
+      | 'kinds'
+      | 'single'
+      | 'demote_to'
+      | 'sort_order'
+      | 'alt_required'
     >
   ) {
     await this.sql`
       UPDATE asset_role
       SET label = ${role.label}, kinds = ${JSON.stringify(role.kinds)}, single = ${role.single},
-          demote_to = ${role.demote_to}, sort_order = ${role.sort_order}
+          alt_required = ${role.alt_required}, demote_to = ${role.demote_to}, sort_order = ${role.sort_order}
       WHERE workspace_id = ${role.workspace_id} AND code = ${role.code}
     `.catch(normalizePostgresError);
   }
@@ -97,6 +108,33 @@ export class PostgresAssetLinksDatabase extends PostgresDatabaseBase implements 
       SELECT * FROM asset_link WHERE workspace_id = ${workspaceId} AND asset_id = ${assetId}
       ORDER BY entity_id, sort_order, created_at, id
     `.catch(normalizePostgresError);
+  }
+
+  async listAlt(workspaceId: string, linkIds: readonly string[]) {
+    if (linkIds.length === 0) return [];
+    return this.sql<AssetLinkAltDb[]>`
+      SELECT * FROM asset_link_alt
+      WHERE workspace_id = ${workspaceId} AND link_id = ANY (${[...linkIds]}::text[])
+      ORDER BY link_id, locale
+    `.catch(normalizePostgresError);
+  }
+
+  async setAlt(alt: AssetLinkAltDb) {
+    await this.sql`
+      INSERT INTO asset_link_alt ${this.sql(alt)}
+      ON CONFLICT (workspace_id, link_id, locale)
+      DO UPDATE SET text = EXCLUDED.text, updated_by = EXCLUDED.updated_by,
+                    updated_at = EXCLUDED.updated_at
+    `.catch(normalizePostgresError);
+  }
+
+  async deleteAlt(workspaceId: string, linkId: string, locale: string) {
+    const rows = await this.sql`
+      DELETE FROM asset_link_alt
+      WHERE workspace_id = ${workspaceId} AND link_id = ${linkId} AND locale = ${locale}
+      RETURNING link_id
+    `.catch(normalizePostgresError);
+    return rows.length > 0;
   }
 
   async listHidden(workspaceId: string, entityIds: readonly string[]) {

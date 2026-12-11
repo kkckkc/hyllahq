@@ -54,7 +54,12 @@ export const AttributeGroupDialog = ({
   const save = useMutation({
     mutationFn: async () => {
       if (group) {
-        await api.attributeGroups.update({ workspace, id: group.id, label, sources });
+        await api.attributeGroups.update({
+          workspace,
+          id: group.id,
+          label,
+          sources
+        });
         return null;
       }
       return api.attributeGroups.create({ workspace, code, label, sources });

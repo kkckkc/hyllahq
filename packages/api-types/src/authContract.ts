@@ -71,7 +71,10 @@ export const authProtectedContract = {
       .meta(access('session'))
       .route({ method: 'POST', path: '/auth/password' })
       .input(
-        z.object({ current_password: z.string().min(1).max(1024), new_password: newPasswordSchema })
+        z.object({
+          current_password: z.string().min(1).max(1024),
+          new_password: newPasswordSchema
+        })
       )
       .output(tokenPairSchema)
   }

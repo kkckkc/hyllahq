@@ -44,7 +44,12 @@ export type ResolveRequest<C extends ResolvableCandidate = ResolvableCandidate> 
 
 export type ResolvedValue<C extends ResolvableCandidate = ResolvableCandidate> = {
   value: unknown;
-  from: { entity_id: string; locale: string; channel: string; source: string };
+  from: {
+    entity_id: string;
+    locale: string;
+    channel: string;
+    source: string;
+  };
   /** The locale the value is taken from when it is not the one asked for; null otherwise. */
   fallback: { locale: string } | null;
   /** Other sources with a different value at the same address, which lost on precedence. */
@@ -156,7 +161,10 @@ export const resolveValue = <C extends ResolvableCandidate>({
           value: winner.value,
           conflicts: losers
             .filter(({ candidate }) => !isDeepStrictEqual(candidate.value, winner.value))
-            .map(({ candidate }) => ({ source: candidate.source, value: candidate.value })),
+            .map(({ candidate }) => ({
+              source: candidate.source,
+              value: candidate.value
+            })),
           fallback:
             winner.locale !== '' && winner.locale !== locale ? { locale: winner.locale } : null,
           from: {

@@ -62,7 +62,13 @@ export const resolveAssets = <L extends ResolvableLink>({
       const hiding = (hides.get(link.id) ?? []).filter(at => at < depth);
       const hidden_here = hiding.includes(0);
       const hidden_above = hiding.some(at => at > 0);
-      return { link, depth, hidden_here, hidden_above, effective: !hidden_here && !hidden_above };
+      return {
+        link,
+        depth,
+        hidden_here,
+        hidden_above,
+        effective: !hidden_here && !hidden_above
+      };
     });
 
   const taken = new Set<string>();

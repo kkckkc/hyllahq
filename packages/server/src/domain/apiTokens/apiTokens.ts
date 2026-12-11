@@ -12,7 +12,11 @@ export const isApiToken = (secret: string) => secret.startsWith(API_TOKEN_PREFIX
 
 export const generateApiToken = () => {
   const secret = `${API_TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`;
-  return { secret, hash: hashApiToken(secret), prefix: secret.slice(0, DISPLAY_LENGTH) };
+  return {
+    secret,
+    hash: hashApiToken(secret),
+    prefix: secret.slice(0, DISPLAY_LENGTH)
+  };
 };
 
 /** The codes two limits allow together; `undefined` is no limit. */
@@ -50,7 +54,10 @@ export const narrowToOwner = (token: Grant, owner: Access): Access => {
       ...(locales === undefined ? {} : { locales }),
       ...(attributeGroups === undefined ? {} : { attributeGroups })
     };
-    grants.push({ capabilities, ...(Object.keys(scope).length > 0 ? { scope } : {}) });
+    grants.push({
+      capabilities,
+      ...(Object.keys(scope).length > 0 ? { scope } : {})
+    });
   }
   return { isAdmin: false, grants };
 };

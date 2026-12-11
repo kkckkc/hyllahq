@@ -119,8 +119,11 @@ export const createPostgresDatabase = async (
         throw new Error('Savepoints require a transaction-bound database adapter');
       },
       transaction: async <T>(callback: (db: DatabaseAdapter) => Promise<T>) =>
-        (await sql.begin(async tx => ({ value: await callback(transactionAdapter(tx)) })))
-          .value as T
+        (
+          await sql.begin(async tx => ({
+            value: await callback(transactionAdapter(tx))
+          }))
+        ).value as T
     }
   };
 };

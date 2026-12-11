@@ -84,7 +84,12 @@ export const WorkspaceSwitcher = () => {
         <MenuSeparator />
         {canManageMembers && (
           <MenuItem
-            onClick={() => navigate({ to: '/$workspace/settings/members', params: { workspace } })}
+            onClick={() =>
+              navigate({
+                to: '/$workspace/settings/members',
+                params: { workspace }
+              })
+            }
           >
             Workspace members
           </MenuItem>

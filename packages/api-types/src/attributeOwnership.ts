@@ -67,7 +67,11 @@ export const matchedPattern = (sources: readonly string[], source: string): stri
 export const policyOriginSchema = z
   .discriminatedUnion('kind', [
     z.object({ kind: z.literal('attribute') }),
-    z.object({ kind: z.literal('group'), group_id: z.string(), code: z.string() }),
+    z.object({
+      kind: z.literal('group'),
+      group_id: z.string(),
+      code: z.string()
+    }),
     z.object({ kind: z.literal('default') })
   ])
   .describe(
@@ -77,9 +81,16 @@ export const policyOriginSchema = z
 export type PolicyOrigin = z.infer<typeof policyOriginSchema>;
 
 /** A group an attribute belongs to, with the policy it sets for its members, if any. */
-export type PolicyGroup = { id: string; code: string; sources: readonly string[] | null };
+export type PolicyGroup = {
+  id: string;
+  code: string;
+  sources: readonly string[] | null;
+};
 
-export type EffectivePolicy = { sources: readonly string[]; from: PolicyOrigin };
+export type EffectivePolicy = {
+  sources: readonly string[];
+  from: PolicyOrigin;
+};
 
 /**
  * The groups that would each give an attribute its policy. An attribute with its own policy

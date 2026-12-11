@@ -150,7 +150,10 @@ for (const { driver, create, skip } of databases) {
         await codeOf(
           db.core.transaction(tx =>
             tx.variants.createDefinition(
-              definition({ code: 'y', levels: [{ axes: [randomUUID()], attributes: [] }] })
+              definition({
+                code: 'y',
+                levels: [{ axes: [randomUUID()], attributes: [] }]
+              })
             )
           )
         )
@@ -202,7 +205,10 @@ for (const { driver, create, skip } of databases) {
       ).toBe('foreign');
       expect(await db.variants.getDefinition('default', created.id)).toEqual(created);
 
-      const unused = definition({ code: 'unused', levels: [{ axes: [size], attributes: [] }] });
+      const unused = definition({
+        code: 'unused',
+        levels: [{ axes: [size], attributes: [] }]
+      });
       await db.variants.createDefinition(unused);
       expect(
         await db.core.transaction(tx => tx.variants.deleteDefinition('default', unused.id))
@@ -222,7 +228,11 @@ for (const { driver, create, skip } of databases) {
       await db.entities.createEntity(other);
 
       const variant = (parent: EntityDb, key: string | null) =>
-        entity({ parent_id: parent.id, variant_definition_id: created.id, axis_key: key });
+        entity({
+          parent_id: parent.id,
+          variant_definition_id: created.id,
+          axis_key: key
+        });
       await db.entities.createEntity(variant(root, '[["c","red"]]'));
       await db.entities.createEntity(variant(root, '[["c","blue"]]'));
       expect(await codeOf(db.entities.createEntity(variant(root, '[["c","red"]]')))).toBe('unique');

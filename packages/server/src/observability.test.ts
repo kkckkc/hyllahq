@@ -20,7 +20,10 @@ const build = (env: Record<string, string> = {}, readiness = { shuttingDown: fal
     config,
     readiness,
     passwordHasher: argon2PasswordHasher,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
 };
@@ -43,9 +46,13 @@ describe('request ids', () => {
 
   it('reuses a well-formed incoming id and replaces a malformed one', async () => {
     const app = build();
-    const kept = await app.request('/api/health', { headers: { 'x-request-id': 'abc-12345' } });
+    const kept = await app.request('/api/health', {
+      headers: { 'x-request-id': 'abc-12345' }
+    });
     expect(kept.headers.get('x-request-id')).toBe('abc-12345');
-    const replaced = await app.request('/api/health', { headers: { 'x-request-id': 'bad id!' } });
+    const replaced = await app.request('/api/health', {
+      headers: { 'x-request-id': 'bad id!' }
+    });
     expect(replaced.headers.get('x-request-id')).not.toBe('bad id!');
   });
 
@@ -61,7 +68,11 @@ describe('request ids', () => {
       level: 'info',
       ns: 'http',
       requestId: 'req-123456',
-      context: { method: 'GET', path: '/api/auth/config', status: response.status }
+      context: {
+        method: 'GET',
+        path: '/api/auth/config',
+        status: response.status
+      }
     });
   });
 
@@ -83,14 +94,19 @@ describe('health endpoints', () => {
   it('reports readiness when the database answers', async () => {
     const response = await build().request('/readyz');
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ status: 'ok', checks: { database: 'ok' } });
+    expect(await response.json()).toEqual({
+      status: 'ok',
+      checks: { database: 'ok' }
+    });
   });
 
   it('reports unavailable when the database ping fails', async () => {
     vi.spyOn(db.core, 'ping').mockRejectedValue(new Error('down'));
     const response = await build().request('/readyz');
     expect(response.status).toBe(503);
-    expect(await response.json()).toMatchObject({ checks: { database: 'unavailable' } });
+    expect(await response.json()).toMatchObject({
+      checks: { database: 'unavailable' }
+    });
   });
 
   it('reports unavailable while shutting down', async () => {
@@ -119,9 +135,13 @@ describe('metrics', () => {
     const token = 'm'.repeat(20);
     const app = build({ METRICS_TOKEN: token });
     expect((await app.request('/metrics')).status).toBe(401);
-    const wrong = await app.request('/metrics', { headers: { authorization: 'Bearer nope' } });
+    const wrong = await app.request('/metrics', {
+      headers: { authorization: 'Bearer nope' }
+    });
     expect(wrong.status).toBe(401);
-    const ok = await app.request('/metrics', { headers: { authorization: `Bearer ${token}` } });
+    const ok = await app.request('/metrics', {
+      headers: { authorization: `Bearer ${token}` }
+    });
     expect(ok.status).toBe(200);
   });
 

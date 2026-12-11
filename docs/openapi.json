@@ -36004,7 +36004,7 @@
                             "items": {
                               "type": "string"
                             },
-                            "description": "Ids of the required attributes without a value"
+                            "description": "Ids of the required attributes without a value, and `asset_alt:` followed by the id of an image link that lacks alt text in the locale"
                           }
                         },
                         "required": [
@@ -36816,7 +36816,8 @@
                               "category",
                               "identifier",
                               "asset",
-                              "asset_hidden"
+                              "asset_hidden",
+                              "asset_alt"
                             ],
                             "type": "string"
                           },
@@ -36917,7 +36918,8 @@
                               "category",
                               "identifier",
                               "asset",
-                              "asset_hidden"
+                              "asset_hidden",
+                              "asset_alt"
                             ],
                             "type": "string"
                           },
@@ -40208,7 +40210,8 @@
                                         "category",
                                         "identifier",
                                         "asset",
-                                        "asset_hidden"
+                                        "asset_hidden",
+                                        "asset_alt"
                                       ],
                                       "type": "string"
                                     },
@@ -41754,6 +41757,16 @@
             "allowReserved": true
           },
           {
+            "name": "missing_alt_locale",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Images with a link that has no alt text in this locale"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
             "name": "sort",
             "in": "query",
             "schema": {
@@ -41879,6 +41892,41 @@
                               "type": "string"
                             }
                           },
+                          "locale_files": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "purpose": {
+                                  "enum": [
+                                    "caption",
+                                    "version"
+                                  ],
+                                  "type": "string",
+                                  "description": "`caption`: a WebVTT file of a video; `version`: a language version of a document"
+                                },
+                                "locale": {
+                                  "type": "string"
+                                },
+                                "size": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "In bytes"
+                                },
+                                "created_at": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "purpose",
+                                "locale",
+                                "size",
+                                "created_at"
+                              ]
+                            },
+                            "description": "The captions of a video and the language versions of a document"
+                          },
                           "usage_count": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -41926,6 +41974,7 @@
                           "duration_ms",
                           "has_thumbnail",
                           "tags",
+                          "locale_files",
                           "usage_count",
                           "created_by",
                           "created_at",
@@ -42070,6 +42119,41 @@
                         "type": "string"
                       }
                     },
+                    "locale_files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "purpose": {
+                            "enum": [
+                              "caption",
+                              "version"
+                            ],
+                            "type": "string",
+                            "description": "`caption`: a WebVTT file of a video; `version`: a language version of a document"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "In bytes"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "purpose",
+                          "locale",
+                          "size",
+                          "created_at"
+                        ]
+                      },
+                      "description": "The captions of a video and the language versions of a document"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -42117,6 +42201,7 @@
                     "duration_ms",
                     "has_thumbnail",
                     "tags",
+                    "locale_files",
                     "usage_count",
                     "created_by",
                     "created_at",
@@ -42232,6 +42317,41 @@
                         "type": "string"
                       }
                     },
+                    "locale_files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "purpose": {
+                            "enum": [
+                              "caption",
+                              "version"
+                            ],
+                            "type": "string",
+                            "description": "`caption`: a WebVTT file of a video; `version`: a language version of a document"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "In bytes"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "purpose",
+                          "locale",
+                          "size",
+                          "created_at"
+                        ]
+                      },
+                      "description": "The captions of a video and the language versions of a document"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -42279,6 +42399,7 @@
                     "duration_ms",
                     "has_thumbnail",
                     "tags",
+                    "locale_files",
                     "usage_count",
                     "created_by",
                     "created_at",
@@ -42418,6 +42539,41 @@
                         "type": "string"
                       }
                     },
+                    "locale_files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "purpose": {
+                            "enum": [
+                              "caption",
+                              "version"
+                            ],
+                            "type": "string",
+                            "description": "`caption`: a WebVTT file of a video; `version`: a language version of a document"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "In bytes"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "purpose",
+                          "locale",
+                          "size",
+                          "created_at"
+                        ]
+                      },
+                      "description": "The captions of a video and the language versions of a document"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -42465,6 +42621,7 @@
                     "duration_ms",
                     "has_thumbnail",
                     "tags",
+                    "locale_files",
                     "usage_count",
                     "created_by",
                     "created_at",
@@ -42628,6 +42785,10 @@
                         ],
                         "description": "The role a link of a single role moves to when another asset takes its place"
                       },
+                      "alt_required": {
+                        "type": "boolean",
+                        "description": "Linked images need alt text in every locale of the channels to count towards completeness"
+                      },
                       "sort_order": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -42644,6 +42805,7 @@
                       "kinds",
                       "single",
                       "demote_to",
+                      "alt_required",
                       "sort_order",
                       "created_at"
                     ]
@@ -42712,6 +42874,10 @@
                       }
                     ],
                     "default": null
+                  },
+                  "alt_required": {
+                    "type": "boolean",
+                    "default": false
                   }
                 },
                 "required": [
@@ -42771,6 +42937,10 @@
                       ],
                       "description": "The role a link of a single role moves to when another asset takes its place"
                     },
+                    "alt_required": {
+                      "type": "boolean",
+                      "description": "Linked images need alt text in every locale of the channels to count towards completeness"
+                    },
                     "sort_order": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -42787,6 +42957,7 @@
                     "kinds",
                     "single",
                     "demote_to",
+                    "alt_required",
                     "sort_order",
                     "created_at"
                   ]
@@ -42860,6 +43031,9 @@
                       }
                     ]
                   },
+                  "alt_required": {
+                    "type": "boolean"
+                  },
                   "sort_order": {
                     "type": "integer",
                     "minimum": -9007199254740991,
@@ -42918,6 +43092,10 @@
                       ],
                       "description": "The role a link of a single role moves to when another asset takes its place"
                     },
+                    "alt_required": {
+                      "type": "boolean",
+                      "description": "Linked images need alt text in every locale of the channels to count towards completeness"
+                    },
                     "sort_order": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -42934,6 +43112,7 @@
                     "kinds",
                     "single",
                     "demote_to",
+                    "alt_required",
                     "sort_order",
                     "created_at"
                   ]
@@ -43105,6 +43284,41 @@
                               "type": "string"
                             }
                           },
+                          "locale_files": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "purpose": {
+                                  "enum": [
+                                    "caption",
+                                    "version"
+                                  ],
+                                  "type": "string",
+                                  "description": "`caption`: a WebVTT file of a video; `version`: a language version of a document"
+                                },
+                                "locale": {
+                                  "type": "string"
+                                },
+                                "size": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "In bytes"
+                                },
+                                "created_at": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "purpose",
+                                "locale",
+                                "size",
+                                "created_at"
+                              ]
+                            },
+                            "description": "The captions of a video and the language versions of a document"
+                          },
                           "usage_count": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -43152,6 +43366,7 @@
                           "duration_ms",
                           "has_thumbnail",
                           "tags",
+                          "locale_files",
                           "usage_count",
                           "created_by",
                           "created_at",
@@ -43167,6 +43382,16 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
+                      },
+                      "alt": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        },
+                        "description": "The alt text of an image link by locale; empty for other kinds and when unset"
                       },
                       "depth": {
                         "type": "integer",
@@ -43197,6 +43422,7 @@
                       "asset",
                       "role",
                       "sort_order",
+                      "alt",
                       "depth",
                       "inherited",
                       "hidden_here",
@@ -43434,6 +43660,94 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/assets/{link}/alt/{locale}": {
+      "put": {
+        "operationId": "entityAssets.setAlt",
+        "description": "Sets the alt text of an image link, which is the record’s own, in a locale. Null or an empty text clears it, and the locale then falls back along its fallback chain\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The record"
+            }
+          },
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The link"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -43854,6 +44168,41 @@
                         "type": "string"
                       }
                     },
+                    "locale_files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "purpose": {
+                            "enum": [
+                              "caption",
+                              "version"
+                            ],
+                            "type": "string",
+                            "description": "`caption`: a WebVTT file of a video; `version`: a language version of a document"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "In bytes"
+                          },
+                          "created_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "purpose",
+                          "locale",
+                          "size",
+                          "created_at"
+                        ]
+                      },
+                      "description": "The captions of a video and the language versions of a document"
+                    },
                     "usage_count": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -43901,6 +44250,7 @@
                     "duration_ms",
                     "has_thumbnail",
                     "tags",
+                    "locale_files",
                     "usage_count",
                     "created_by",
                     "created_at",
@@ -43978,6 +44328,218 @@
                 "schema": {
                   "type": "string",
                   "contentMediaType": "*/*"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/assets/{id}/locale-files/{purpose}/{locale}": {
+      "put": {
+        "operationId": "localeFiles.upload",
+        "description": "Sets the file of an asset in a locale, replacing the one there. A `caption` is a WebVTT file (starting with `WEBVTT`) of a video; a `version` is a PDF, the language version of a document. The body is the file itself. A grant limited to locales may only set those\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "caption",
+                "version"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "*/*": {
+              "schema": {
+                "type": "string",
+                "contentMediaType": "*/*"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "purpose": {
+                      "enum": [
+                        "caption",
+                        "version"
+                      ],
+                      "type": "string",
+                      "description": "`caption`: a WebVTT file of a video; `version`: a language version of a document"
+                    },
+                    "locale": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "In bytes"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "purpose",
+                    "locale",
+                    "size",
+                    "created_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "localeFiles.download",
+        "description": "Access: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "caption",
+                "version"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "*/*"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "localeFiles.delete",
+        "description": "Access: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "caption",
+                "version"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ]
                 }
               }
             }

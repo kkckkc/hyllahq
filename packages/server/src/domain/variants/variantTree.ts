@@ -26,16 +26,20 @@ export const orVariantError = async <T>(promise: Promise<T>): Promise<T> => {
     return await promise;
   } catch (error) {
     if (error instanceof VariantError) {
-      const code = { bad_request: 'BAD_REQUEST', conflict: 'CONFLICT', not_found: 'NOT_FOUND' }[
-        error.kind
-      ] as 'BAD_REQUEST' | 'CONFLICT' | 'NOT_FOUND';
+      const code = {
+        bad_request: 'BAD_REQUEST',
+        conflict: 'CONFLICT',
+        not_found: 'NOT_FOUND'
+      }[error.kind] as 'BAD_REQUEST' | 'CONFLICT' | 'NOT_FOUND';
       throw new ORPCError(code, { message: error.message });
     }
     if (error instanceof ValueError || error instanceof AttributeValueError) {
       throw new ORPCError('BAD_REQUEST', { message: error.message });
     }
     if (error instanceof DatabaseError && error.code === 'unique') {
-      throw new ORPCError('CONFLICT', { message: 'A sibling with the same axis values exists' });
+      throw new ORPCError('CONFLICT', {
+        message: 'A sibling with the same axis values exists'
+      });
     }
     throw error;
   }
@@ -122,7 +126,10 @@ export const parseAxisValues = async (
     values.set(
       attributeId,
       parseAttributeValue(
-        { type: attribute.type, config: attribute.config } as AttributeDefinition,
+        {
+          type: attribute.type,
+          config: attribute.config
+        } as AttributeDefinition,
         raw[attributeId]
       ).value
     );
@@ -165,7 +172,11 @@ export const moveVariant = async (
     }
     if (parentId === entity.parent_id) return entity;
 
-    const moved: EntityDb = { ...entity, parent_id: parentId, updated_at: new Date() };
+    const moved: EntityDb = {
+      ...entity,
+      parent_id: parentId,
+      updated_at: new Date()
+    };
     await tx.entities.updateEntity(moved);
     for (const id of below) await rebuildProjection(tx, workspaceId, id);
     return moved;
@@ -292,5 +303,9 @@ export const readTree = async (
       )
     };
   });
-  return { root_id: rootId, variant_definition_id: root.variant_definition_id, items };
+  return {
+    root_id: rootId,
+    variant_definition_id: root.variant_definition_id,
+    items
+  };
 };

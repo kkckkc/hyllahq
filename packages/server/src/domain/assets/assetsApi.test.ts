@@ -115,7 +115,14 @@ const files: Record<string, Uint8Array<ArrayBuffer>> = {};
 
 beforeAll(async () => {
   const picture = (width: number, height: number) =>
-    sharp({ create: { width, height, channels: 3, background: { r: 200, g: 80, b: 40 } } });
+    sharp({
+      create: {
+        width,
+        height,
+        channels: 3,
+        background: { r: 200, g: 80, b: 40 }
+      }
+    });
   files['png'] = new Uint8Array(await picture(800, 600).png().toBuffer());
   files['jpg'] = new Uint8Array(await picture(640, 480).jpeg().toBuffer());
   files['webp'] = new Uint8Array(await picture(300, 200).webp().toBuffer());
@@ -142,18 +149,29 @@ beforeAll(async () => {
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
   storage = createMemoryStorage();
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
     storage,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
   expect(
-    (await call('POST', '/workspaces/default/catalogs', { code: 'sweden', label: 'Sweden' })).status
+    (
+      await call('POST', '/workspaces/default/catalogs', {
+        code: 'sweden',
+        label: 'Sweden'
+      })
+    ).status
   ).toBe(201);
   editor = await userWith('editor', 'editor');
   limitedEditor = await userWith('limited', 'editor', ['sweden']);
@@ -243,13 +261,20 @@ describe('asset access', () => {
   });
 
   it('refuses callers who are not signed in', async () => {
-    const response = await app.request(`/api${assets}`, { method: 'POST', body: files['pdf']! });
+    const response = await app.request(`/api${assets}`, {
+      method: 'POST',
+      body: files['pdf']!
+    });
 
     expect(response.status).toBe(401);
   });
 
   it('keeps assets to their workspace', async () => {
-    await db.workspaces.createWorkspace({ id: 'hemma', name: 'Hemma', created_at: now });
+    await db.workspaces.createWorkspace({
+      id: 'hemma',
+      name: 'Hemma',
+      created_at: now
+    });
     const response = await send('POST', '/workspaces/hemma/assets', files['pdf']!, 'h.pdf', admin);
     const other = (await response.json()) as Asset;
 
@@ -327,10 +352,17 @@ describe('asset files', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('image/webp');
     const thumbnail = await sharp(new Uint8Array(await response.arrayBuffer())).metadata();
-    expect(thumbnail).toMatchObject({ format: 'webp', width: 400, height: 300 });
+    expect(thumbnail).toMatchObject({
+      format: 'webp',
+      width: 400,
+      height: 300
+    });
 
     const cached = await app.request(`/api${assets}/${image.id}/thumbnail`, {
-      headers: { cookie: admin, 'if-none-match': response.headers.get('etag')! }
+      headers: {
+        cookie: admin,
+        'if-none-match': response.headers.get('etag')!
+      }
     });
     expect(cached.status).toBe(304);
     expect((await call('GET', `${assets}/${document.id}/thumbnail`)).status).toBe(404);

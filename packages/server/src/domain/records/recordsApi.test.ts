@@ -33,7 +33,12 @@ type Item = {
   parent_id: string | null;
   identifiers?: { system: string; id: string }[];
   catalogs?: string[];
-  values?: { attribute_id: string; locale: string; channel: string; value: unknown }[];
+  values?: {
+    attribute_id: string;
+    locale: string;
+    channel: string;
+    value: unknown;
+  }[];
 };
 
 type Page = { items: Item[]; next: string | null; position: number };
@@ -44,7 +49,11 @@ type BulkResponse = {
     ref?: string;
     status: string;
     id?: string;
-    error?: { code: string; message: string; field_errors?: Record<string, string> };
+    error?: {
+      code: string;
+      message: string;
+      field_errors?: Record<string, string>;
+    };
   }[];
   counts: Record<string, number>;
 };
@@ -98,12 +107,18 @@ const upsert = (id: string, values: unknown[] = [], extra: Record<string, unknow
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -129,7 +144,10 @@ beforeEach(async () => {
       created_at: now
     });
   }
-  const group = await create(`${base}/attribute-groups`, { code: 'general', label: 'General' });
+  const group = await create(`${base}/attribute-groups`, {
+    code: 'general',
+    label: 'General'
+  });
   const attribute = async (code: string, extra: Record<string, unknown> = {}) =>
     (
       await create(`${base}/attributes`, {
@@ -177,7 +195,12 @@ beforeEach(async () => {
     user.id,
     [
       { role_id: 'viewer', catalogs: [], locales: [], attribute_groups: [] },
-      { role_id: 'editor', catalogs: ['no'], locales: [], attribute_groups: [] }
+      {
+        role_id: 'editor',
+        catalogs: ['no'],
+        locales: [],
+        attribute_groups: []
+      }
     ],
     now
   );
@@ -197,8 +220,17 @@ describe('bulk write', () => {
       { ...upsert('1002', [{ attribute_id: price, value: 80 }]), ref: 'row-2' }
     ]);
 
-    expect(response.counts).toEqual({ created: 2, updated: 0, unchanged: 0, error: 0 });
-    expect(response.results[1]).toMatchObject({ index: 1, ref: 'row-2', status: 'created' });
+    expect(response.counts).toEqual({
+      created: 2,
+      updated: 0,
+      unchanged: 0,
+      error: 0
+    });
+    expect(response.results[1]).toMatchObject({
+      index: 1,
+      ref: 'row-2',
+      status: 'created'
+    });
     const id = response.results[0]!.id!;
     expect(await db.externalIdentifiers.findEntityId('default', 'erp', '1001')).toBe(id);
     expect(await db.catalogs.listForEntity('default', id)).toMatchObject([{ code: 'se' }]);
@@ -213,14 +245,22 @@ describe('bulk write', () => {
     await bulk([upsert('1001', [{ attribute_id: price, value: 120 }])]);
     const again = await bulk([
       upsert('1001', [{ attribute_id: price, value: 120 }]),
-      upsert('1001', [{ attribute_id: price, value: 130 }], { status: 'active' })
+      upsert('1001', [{ attribute_id: price, value: 130 }], {
+        status: 'active'
+      })
     ]);
 
     expect(again.results.map(result => result.status)).toEqual(['unchanged', 'updated']);
     const [item] = (await list()).items;
     expect(item).toMatchObject({ status: 'active' });
     expect(item?.values).toEqual([
-      { attribute_id: price, locale: '*', channel: '*', value: 130, source: 'ui' }
+      {
+        attribute_id: price,
+        locale: '*',
+        channel: '*',
+        value: 130,
+        source: 'ui'
+      }
     ]);
   });
 
@@ -243,7 +283,10 @@ describe('bulk write', () => {
 
     expect(response.results[0]).toMatchObject({
       status: 'error',
-      error: { code: 'invalid', field_errors: { [`${price}:*:*`]: expect.any(String) } }
+      error: {
+        code: 'invalid',
+        field_errors: { [`${price}:*:*`]: expect.any(String) }
+      }
     });
     expect(response.results[1]?.status).toBe('created');
     expect(await db.externalIdentifiers.findEntityId('default', 'erp', '1001')).toBeNull();
@@ -265,7 +308,11 @@ describe('bulk write', () => {
       }),
       {
         match: erp('M1-L'),
-        create: { entity_type_id: typeId, parent: erp('M1'), axis_values: { [size]: 'L' } },
+        create: {
+          entity_type_id: typeId,
+          parent: erp('M1'),
+          axis_values: { [size]: 'L' }
+        },
         values: []
       }
     ]);
@@ -278,7 +325,9 @@ describe('bulk write', () => {
   it('holds each record to what the writer may change', async () => {
     const created = await bulk([
       upsert('SE-1'),
-      upsert('NO-1', [], { create: { entity_type_id: typeId, catalog_codes: ['no'] } })
+      upsert('NO-1', [], {
+        create: { entity_type_id: typeId, catalog_codes: ['no'] }
+      })
     ]);
     const response = await bulk(
       [
@@ -286,7 +335,9 @@ describe('bulk write', () => {
         upsert('NO-1', [{ attribute_id: price, value: 1 }]),
         // A new record must go into a catalog the writer may edit
         upsert('SE-2'),
-        upsert('NO-2', [], { create: { entity_type_id: typeId, catalog_codes: ['no'] } })
+        upsert('NO-2', [], {
+          create: { entity_type_id: typeId, catalog_codes: ['no'] }
+        })
       ],
       limited
     );
@@ -327,7 +378,14 @@ describe('bulk read', () => {
     expect(all[0]).toMatchObject({
       identifiers: [{ system: 'erp', id: expect.any(String) }],
       catalogs: ['se'],
-      values: [{ attribute_id: name, locale: 'en', channel: '*', value: expect.any(String) }]
+      values: [
+        {
+          attribute_id: name,
+          locale: 'en',
+          channel: '*',
+          value: expect.any(String)
+        }
+      ]
     });
   });
 
@@ -365,14 +423,23 @@ describe('bulk read', () => {
   it('leaves out records out of the reader’s catalogs', async () => {
     await bulk([
       upsert('SE-1'),
-      upsert('NO-1', [], { create: { entity_type_id: typeId, catalog_codes: ['no'] } })
+      upsert('NO-1', [], {
+        create: { entity_type_id: typeId, catalog_codes: ['no'] }
+      })
     ]);
     // The limited user's viewer role covers the whole workspace, so narrow it to Norway
     const user = (await db.auth.getUserByUsername('limited'))!;
     await db.workspaces.setMemberGrants(
       'default',
       user.id,
-      [{ role_id: 'editor', catalogs: ['no'], locales: [], attribute_groups: [] }],
+      [
+        {
+          role_id: 'editor',
+          catalogs: ['no'],
+          locales: [],
+          attribute_groups: []
+        }
+      ],
       now
     );
 

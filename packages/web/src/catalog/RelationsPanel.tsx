@@ -42,10 +42,15 @@ export const RelationsPanel = ({
   const [adding, setAdding] = useState<
     { typeCode: string; direction: RelationOption['direction'] } | 'any' | null
   >(null);
-  const [failure, setFailure] = useState<{ message: string; retry: () => void } | null>(null);
+  const [failure, setFailure] = useState<{
+    message: string;
+    retry: () => void;
+  } | null>(null);
 
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: ['entities', 'relations', workspace] });
+    queryClient.invalidateQueries({
+      queryKey: ['entities', 'relations', workspace]
+    });
 
   type Item = NonNullable<typeof relations.data>[number];
   const remove = useMutation({

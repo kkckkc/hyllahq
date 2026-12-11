@@ -121,11 +121,22 @@ export type ServerConfig = {
   trustedProxies: string[];
   /** Directory with the built web app, served by the server when set */
   webDistDir?: string;
-  logging: { level: 'debug' | 'info' | 'warn' | 'error'; format: 'json' | 'text' };
+  logging: {
+    level: 'debug' | 'info' | 'warn' | 'error';
+    format: 'json' | 'text';
+  };
   /** The /metrics endpoint; when a token is set, it must be presented as a bearer token */
   metrics: { enabled: boolean; token?: string };
-  dev: { apiDelayMs: number; apiDelayVarianceMs: number; userSwitcherEnabled: boolean };
-  jwt: { secret: string; accessExpirySeconds: number; refreshExpirySeconds: number };
+  dev: {
+    apiDelayMs: number;
+    apiDelayVarianceMs: number;
+    userSwitcherEnabled: boolean;
+  };
+  jwt: {
+    secret: string;
+    accessExpirySeconds: number;
+    refreshExpirySeconds: number;
+  };
   /** Imports and exports: the largest file that can be uploaded to import. */
   transfers: { maxFileBytes: number };
   assets: { maxFileBytes: number };
@@ -174,7 +185,10 @@ const parse = <T>(schema: z.ZodType<T>, env: unknown): T => {
 
 export const loadDbConfig = (env: Env): DbConfig => {
   const values = withoutEmpty(env);
-  const db = parse(dbEnvSchema, { ...values, DB_DRIVER: values['DB_DRIVER'] ?? 'sqlite' });
+  const db = parse(dbEnvSchema, {
+    ...values,
+    DB_DRIVER: values['DB_DRIVER'] ?? 'sqlite'
+  });
   return db.DB_DRIVER === 'sqlite'
     ? {
         driver: 'sqlite',
@@ -193,7 +207,10 @@ export const loadStorageConfig = (env: Env): StorageConfig => {
     }
     return { driver: 'memory' };
   }
-  return { driver: 'fs', path: resolve(serverPackageDir, values.STORAGE_FS_PATH) };
+  return {
+    driver: 'fs',
+    path: resolve(serverPackageDir, values.STORAGE_FS_PATH)
+  };
 };
 
 export const loadServerConfig = (env: Env): ServerConfig => {

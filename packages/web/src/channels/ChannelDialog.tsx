@@ -57,7 +57,10 @@ export const ChannelDialog = ({
   const [catalogCode, setCatalogCode] = useState(channel?.catalog_code ?? '');
   // Rows get an id so that React can tell them apart while they are edited
   const [rows, setRows] = useState(() =>
-    (channel?.category_trees ?? []).map(link => ({ ...link, id: crypto.randomUUID() }))
+    (channel?.category_trees ?? []).map(link => ({
+      ...link,
+      id: crypto.randomUUID()
+    }))
   );
   const links = rows.map(({ tree_code, role }) => ({ tree_code, role }));
   const [levelText, setLevelText] = useState(String(channel?.syndication_level ?? ''));
@@ -194,7 +197,9 @@ export const ChannelDialog = ({
                       className={styles.select}
                       value={link.role}
                       onChange={event =>
-                        changeRow(link.id, { role: event.target.value as ChannelTreeRole })
+                        changeRow(link.id, {
+                          role: event.target.value as ChannelTreeRole
+                        })
                       }
                     >
                       {CHANNEL_TREE_ROLES.map(role => (

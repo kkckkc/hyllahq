@@ -168,7 +168,10 @@ export const AddAssetsDialog = ({
     for (const row of ready) {
       if (row.role === null) {
         failures += 1;
-        change(row.key, { status: 'failed', error: 'No role takes this kind of asset' });
+        change(row.key, {
+          status: 'failed',
+          error: 'No role takes this kind of asset'
+        });
         continue;
       }
       change(row.key, { status: 'working', error: undefined });
@@ -176,7 +179,11 @@ export const AddAssetsDialog = ({
         // A file is uploaded once, even when linking it fails and is tried again
         const asset = row.asset ?? (await upload.mutateAsync(row.file!));
         change(row.key, { asset });
-        await link.mutateAsync({ entityId: row.levelId, assetId: asset.id, role: row.role });
+        await link.mutateAsync({
+          entityId: row.levelId,
+          assetId: asset.id,
+          role: row.role
+        });
         change(row.key, { status: 'done' });
       } catch (error) {
         failures += 1;
@@ -188,7 +195,10 @@ export const AddAssetsDialog = ({
     if (failures === 0 && rows.every(row => row.kind !== null)) onClose();
   };
 
-  const levelItems = levels.map(level => ({ value: level.id, label: level.label }));
+  const levelItems = levels.map(level => ({
+    value: level.id,
+    label: level.label
+  }));
 
   return (
     <Dialog open onOpenChange={open => !open && !busy && onClose()}>

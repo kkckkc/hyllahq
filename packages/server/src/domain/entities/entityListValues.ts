@@ -3,7 +3,10 @@ import type { AttributeDb } from '../attributes/db/attributesDatabase';
 type Resolved = Record<string, unknown> | undefined;
 
 const optionLabel = (attribute: AttributeDb, code: unknown) => {
-  const options = (attribute.config['options'] ?? []) as { code: string; label: string }[];
+  const options = (attribute.config['options'] ?? []) as {
+    code: string;
+    label: string;
+  }[];
   return options.find(option => option.code === code)?.label ?? String(code);
 };
 

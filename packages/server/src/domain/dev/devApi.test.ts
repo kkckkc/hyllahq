@@ -19,7 +19,10 @@ const createTestApp = (extraEnv: Record<string, string> = {}) => {
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
 };
@@ -39,7 +42,10 @@ const cookieOf = (response: Response) =>
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
 });
 
 afterEach(() => db.core.close());
@@ -71,17 +77,25 @@ describe('dev user switcher', () => {
       const response = await call(app, 'GET', '/dev/users');
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual([
-        expect.objectContaining({ username: 'admin', is_admin: true, is_active: true })
+        expect.objectContaining({
+          username: 'admin',
+          is_admin: true,
+          is_active: true
+        })
       ]);
     });
 
     it('signs in as the chosen user', async () => {
       const id = (await db.auth.getUserByUsername('admin'))!.id;
 
-      const response = await call(app, 'POST', '/dev/switch-user', { userId: id });
+      const response = await call(app, 'POST', '/dev/switch-user', {
+        userId: id
+      });
       expect(response.status).toBe(200);
 
-      const me = await app.request('/api/auth/me', { headers: { cookie: cookieOf(response) } });
+      const me = await app.request('/api/auth/me', {
+        headers: { cookie: cookieOf(response) }
+      });
       expect(await me.json()).toMatchObject({ username: 'admin' });
     });
 

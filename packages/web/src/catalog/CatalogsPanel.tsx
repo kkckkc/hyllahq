@@ -34,15 +34,22 @@ export const CatalogsPanel = ({
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const toasts = useToast();
-  const [failure, setFailure] = useState<{ message: string; retry: () => void } | null>(null);
+  const [failure, setFailure] = useState<{
+    message: string;
+    retry: () => void;
+  } | null>(null);
   const assigned = useQuery(entityCatalogsQuery(workspace, entityId));
   const catalogs = useQuery(catalogsQuery(workspace));
   const editable = canEdit && !inherited;
 
   const refresh = () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['entities', 'catalogs', workspace, entityId] }),
-      queryClient.invalidateQueries({ queryKey: ['entities', 'search', workspace] }),
+      queryClient.invalidateQueries({
+        queryKey: ['entities', 'catalogs', workspace, entityId]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ['entities', 'search', workspace]
+      }),
       queryClient.invalidateQueries({ queryKey: ['catalogs', workspace] })
     ]);
 

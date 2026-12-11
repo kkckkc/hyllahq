@@ -111,7 +111,12 @@ export const CatalogPage = ({
   useEffect(() => {
     if (typed === q) return;
     const timer = setTimeout(
-      () => onSearchChange({ ...search, q: typed === '' ? undefined : typed, page: undefined }),
+      () =>
+        onSearchChange({
+          ...search,
+          q: typed === '' ? undefined : typed,
+          page: undefined
+        }),
       SEARCH_DELAY_MS
     );
     return () => clearTimeout(timer);
@@ -180,7 +185,10 @@ export const CatalogPage = ({
             <Select
               items={[
                 { value: ALL, label: 'Any family' },
-                ...families.data.map(family => ({ value: family.id, label: family.label }))
+                ...families.data.map(family => ({
+                  value: family.id,
+                  label: family.label
+                }))
               ]}
               value={search.family ?? ALL}
               onValueChange={value =>
@@ -206,7 +214,10 @@ export const CatalogPage = ({
             <Select
               items={[
                 { value: ALL, label: 'Any catalog' },
-                ...catalogs.data.map(catalog => ({ value: catalog.code, label: catalog.label }))
+                ...catalogs.data.map(catalog => ({
+                  value: catalog.code,
+                  label: catalog.label
+                }))
               ]}
               value={search.catalog ?? ALL}
               onValueChange={value =>
@@ -323,7 +334,11 @@ export const CatalogPage = ({
                     <TableCell>
                       <Link
                         to="/$workspace/catalog/$entityTypeId/$entityId"
-                        params={{ workspace, entityTypeId, entityId: entity.id }}
+                        params={{
+                          workspace,
+                          entityTypeId,
+                          entityId: entity.id
+                        }}
                         className={styles.recordTitle}
                       >
                         {title}

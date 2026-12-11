@@ -114,4 +114,7 @@ const jobsRouter = router.router({
 });
 
 export const createJobsHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(jobsRouter, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(jobsRouter, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

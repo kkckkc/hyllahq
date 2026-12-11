@@ -29,6 +29,27 @@ export const assetTagSchema = z
   .max(50)
   .refine(tag => !tag.includes(','), 'A tag cannot contain a comma');
 
+export const LOCALE_FILE_PURPOSES = ['caption', 'version'] as const;
+export const localeFilePurposeSchema = z.enum(LOCALE_FILE_PURPOSES);
+export type LocaleFilePurpose = z.infer<typeof localeFilePurposeSchema>;
+
+/** The file kinds that can have a file in a locale, and what it is for. */
+export const LOCALE_FILE_KINDS = {
+  caption: 'video',
+  version: 'document'
+} as const;
+
+export const localeFileSchema = z.object({
+  purpose: localeFilePurposeSchema.describe(
+    '`caption`: a WebVTT file of a video; `version`: a language version of a document'
+  ),
+  locale: z.string(),
+  size: z.number().int().describe('In bytes'),
+  created_at: z.string()
+});
+
+export type LocaleFile = z.infer<typeof localeFileSchema>;
+
 export const assetSchema = z.object({
   id: z.string(),
   kind: assetKindSchema,
@@ -40,6 +61,9 @@ export const assetSchema = z.object({
   duration_ms: z.number().int().nullable().describe('Of a video'),
   has_thumbnail: z.boolean().describe('Whether the thumbnail endpoint has an image'),
   tags: z.array(z.string()),
+  locale_files: z
+    .array(localeFileSchema)
+    .describe('The captions of a video and the language versions of a document'),
   usage_count: z.number().int().describe('How many links to records the asset has'),
   created_by: z
     .object({ id: z.string(), display_name: z.string() })
@@ -76,6 +100,10 @@ export const assetsContract = {
             .optional()
             .describe('Comma separated; assets with every one of them'),
           q: z.string().optional().describe('Part of the file name'),
+          missing_alt_locale: z
+            .string()
+            .optional()
+            .describe('Images with a link that has no alt text in this locale'),
           sort: z.enum(ASSET_SORTS).default('recent'),
           limit: z.coerce.number().int().min(1).max(100).default(60),
           offset: z.coerce.number().int().min(0).default(0)
@@ -130,6 +158,11 @@ const uploadHeaders = z.object({
     .describe('`attachment; filename="…"` names the asset')
 });
 
+const localeFileParams = assetParams.extend({
+  purpose: localeFilePurposeSchema,
+  locale: z.string()
+});
+
 /**
  * The files of assets. Bodies are streamed rather than parsed, so these routes are served by
  * a handler of their own (`assetFilesHandler` in the server); this contract documents them and
@@ -147,7 +180,13 @@ export const assetFilesContract = {
           'Uploads a file as a new asset. The body is the file itself (not a form): JPG, PNG, ' +
           'WebP, TIFF, MP4 or PDF, up to the configured maximum size'
       })
-      .input(z.object({ params: workspaceParam, headers: uploadHeaders, body: z.file() }))
+      .input(
+        z.object({
+          params: workspaceParam,
+          headers: uploadHeaders,
+          body: z.file()
+        })
+      )
       .output(assetSchema),
     replace: oc
       .meta(access({ capability: 'data.edit' }))
@@ -158,11 +197,20 @@ export const assetFilesContract = {
         description:
           'Replaces the file of an asset, keeping its id and tags. The body is the file itself'
       })
-      .input(z.object({ params: assetParams, headers: uploadHeaders, body: z.file() }))
+      .input(
+        z.object({
+          params: assetParams,
+          headers: uploadHeaders,
+          body: z.file()
+        })
+      )
       .output(assetSchema),
     download: oc
       .meta(access({ capability: 'data.view' }))
-      .route({ method: 'GET', path: '/workspaces/{workspace}/assets/{id}/file' })
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/assets/{id}/file'
+      })
       .input(assetParams)
       .output(z.file()),
     thumbnail: oc
@@ -174,5 +222,37 @@ export const assetFilesContract = {
       })
       .input(assetParams)
       .output(z.file())
+  },
+  localeFiles: {
+    upload: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/assets/{id}/locale-files/{purpose}/{locale}',
+        inputStructure: 'detailed',
+        description:
+          'Sets the file of an asset in a locale, replacing the one there. A `caption` is a ' +
+          'WebVTT file (starting with `WEBVTT`) of a video; a `version` is a PDF, the language ' +
+          'version of a document. The body is the file itself. A grant limited to locales may ' +
+          'only set those'
+      })
+      .input(z.object({ params: localeFileParams, body: z.file() }))
+      .output(localeFileSchema),
+    download: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/assets/{id}/locale-files/{purpose}/{locale}'
+      })
+      .input(localeFileParams)
+      .output(z.file()),
+    delete: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/assets/{id}/locale-files/{purpose}/{locale}'
+      })
+      .input(localeFileParams)
+      .output(z.object({ deleted: z.literal(true) }))
   }
 };

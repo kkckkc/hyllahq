@@ -205,7 +205,9 @@ export const RelationTypeDialog = ({
                         className={styles.select}
                         value={field.kind}
                         onChange={event =>
-                          updateField(index, { kind: event.target.value as FieldDraft['kind'] })
+                          updateField(index, {
+                            kind: event.target.value as FieldDraft['kind']
+                          })
                         }
                       >
                         <option value="integer">Whole number</option>
@@ -225,7 +227,11 @@ export const RelationTypeDialog = ({
                         <input
                           type="checkbox"
                           checked={field.required}
-                          onChange={event => updateField(index, { required: event.target.checked })}
+                          onChange={event =>
+                            updateField(index, {
+                              required: event.target.checked
+                            })
+                          }
                         />
                         Required
                       </label>

@@ -78,7 +78,9 @@ for (const { driver, create, skip } of databases) {
 
     it('lists the tokens of a user, newest first', async () => {
       const older = token(userId, { created_at: now });
-      const newer = token(userId, { created_at: new Date(now.getTime() + 1000) });
+      const newer = token(userId, {
+        created_at: new Date(now.getTime() + 1000)
+      });
       await db.apiTokens.createToken(older);
       await db.apiTokens.createToken(newer);
 

@@ -11,8 +11,18 @@ const quantity: RelationField = {
 };
 
 const demoTypes = [
-  { code: 'cross_sell', label: 'Cross-sell', source: 'Cross-sells', target: 'Cross-sold from' },
-  { code: 'accessory', label: 'Accessory', source: 'Accessories', target: 'Accessory of' },
+  {
+    code: 'cross_sell',
+    label: 'Cross-sell',
+    source: 'Cross-sells',
+    target: 'Cross-sold from'
+  },
+  {
+    code: 'accessory',
+    label: 'Accessory',
+    source: 'Accessories',
+    target: 'Accessory of'
+  },
   {
     code: 'replacement',
     label: 'Replacement',
@@ -20,8 +30,20 @@ const demoTypes = [
     target: 'Replaces',
     unique: true
   },
-  { code: 'bundle', label: 'Bundle', source: 'Components', target: 'Part of bundles', parts: true },
-  { code: 'kit', label: 'Kit', source: 'Parts', target: 'Part of kits', parts: true }
+  {
+    code: 'bundle',
+    label: 'Bundle',
+    source: 'Components',
+    target: 'Part of bundles',
+    parts: true
+  },
+  {
+    code: 'kit',
+    label: 'Kit',
+    source: 'Parts',
+    target: 'Part of kits',
+    parts: true
+  }
 ];
 
 /**
@@ -54,7 +76,11 @@ export const seedDemoRelations = async (db: DatabaseAdapter, workspaceId = 'defa
     let relations = 0;
     const product = await tx.entities.getEntityTypeByCode(workspaceId, 'product');
     if (product) {
-      const roots = (await tx.entities.listEntities(workspaceId, { entity_type_id: product.id }))
+      const roots = (
+        await tx.entities.listEntities(workspaceId, {
+          entity_type_id: product.id
+        })
+      )
         .filter(entity => entity.parent_id === null && entity.status === 'active')
         .sort((a, b) => a.id.localeCompare(b.id));
       const link = async (type: string, from: number, to: number, data = {}) => {

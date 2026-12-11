@@ -17,12 +17,18 @@ let app: ReturnType<typeof createApp>;
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { ...credentials, email: 'admin@example.com' });
+  await createAdminUser(db, argon2PasswordHasher, {
+    ...credentials,
+    email: 'admin@example.com'
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
 });
@@ -62,7 +68,10 @@ describe('auth API', () => {
   });
 
   it('accepts the email address, in any case, as username', async () => {
-    const response = await post('/auth/login', { ...credentials, username: 'Admin@Example.com' });
+    const response = await post('/auth/login', {
+      ...credentials,
+      username: 'Admin@Example.com'
+    });
     expect(response.status).toBe(200);
   });
 
@@ -72,7 +81,10 @@ describe('auth API', () => {
     const first = cookiesFrom(login);
 
     const session = await me(first);
-    expect(await session.json()).toMatchObject({ username: 'admin', is_admin: true });
+    expect(await session.json()).toMatchObject({
+      username: 'admin',
+      is_admin: true
+    });
 
     const refresh = await post('/auth/refresh', undefined, first);
     expect(refresh.status).toBe(200);
@@ -178,7 +190,11 @@ describe('jobs API', () => {
 
   beforeEach(() =>
     ensureSystemSchedules(db, [
-      { name: 'nightly', jobType: 'test', recurrence: { type: 'daily', timeUtc: '03:00' } }
+      {
+        name: 'nightly',
+        jobType: 'test',
+        recurrence: { type: 'daily', timeUtc: '03:00' }
+      }
     ])
   );
 
@@ -195,7 +211,10 @@ describe('jobs API', () => {
     });
     await db.workspaces.setMemberRoles('default', memberUser.id, ['viewer'], new Date());
     const cookie = cookiesFrom(
-      await post('/auth/login', { username: 'plain', password: credentials.password })
+      await post('/auth/login', {
+        username: 'plain',
+        password: credentials.password
+      })
     );
     expect((await get('/jobs/runs', cookie)).status).toBe(403);
     expect((await get('/jobs/schedules', cookie)).status).toBe(403);

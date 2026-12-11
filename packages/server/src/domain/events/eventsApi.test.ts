@@ -44,7 +44,12 @@ const call = (method: string, path: string, body?: unknown, cookie = admin) =>
 
 const base = '/workspaces/default';
 
-type Held = { role: string; catalogs?: string[]; locales?: string[]; groups?: string[] };
+type Held = {
+  role: string;
+  catalogs?: string[];
+  locales?: string[];
+  groups?: string[];
+};
 
 const userWith = async (username: string, grants: Held[]) => {
   const user = await db.auth.createUser({
@@ -115,18 +120,30 @@ const readAll = async (after: number, cookie = admin, limit = 100) => {
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
   for (const code of ['en', 'sv-SE']) {
     expect(
-      (await call('POST', `${base}/locales`, { code, label: code, fallback_code: null })).status
+      (
+        await call('POST', `${base}/locales`, {
+          code,
+          label: code,
+          fallback_code: null
+        })
+      ).status
     ).toBe(201);
   }
   const group = async (code: string) =>
@@ -156,7 +173,12 @@ beforeEach(async () => {
     localizable: true,
     group_ids: [copy]
   });
-  price = await attribute({ code: 'cost', label: 'Cost', type: 'number', group_ids: [pricing] });
+  price = await attribute({
+    code: 'cost',
+    label: 'Cost',
+    type: 'number',
+    group_ids: [pricing]
+  });
   for (const code of ['sweden', 'norway']) {
     expect((await call('POST', `${base}/catalogs`, { code, label: code })).status).toBe(201);
   }
@@ -197,9 +219,16 @@ describe('change feed API', () => {
     expect(new Set(events.map(event => event.id)).size).toBe(events.length);
 
     const [created, values, catalog] = events;
-    expect(created).toMatchObject({ topic: 'records', subject: { kind: 'record', id } });
+    expect(created).toMatchObject({
+      topic: 'records',
+      subject: { kind: 'record', id }
+    });
     expect(created!.changes).toContainEqual(
-      expect.objectContaining({ kind: 'catalog', target_key: 'sweden', new_value: true })
+      expect.objectContaining({
+        kind: 'catalog',
+        target_key: 'sweden',
+        new_value: true
+      })
     );
     expect(values).toMatchObject({
       topic: 'values',
@@ -217,7 +246,9 @@ describe('change feed API', () => {
       topic: 'configuration',
       subject: { kind: 'catalog', id: 'sweden', label: 'Sverige' },
       changes: [
-        expect.objectContaining({ old_value: expect.objectContaining({ label: 'sweden' }) })
+        expect.objectContaining({
+          old_value: expect.objectContaining({ label: 'sweden' })
+        })
       ]
     });
 

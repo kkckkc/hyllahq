@@ -33,31 +33,53 @@ describe('describeChange', () => {
       },
       names
     );
-    expect(created).toMatchObject({ label: 'Title', before: undefined, after: '1' });
+    expect(created).toMatchObject({
+      label: 'Title',
+      before: undefined,
+      after: '1'
+    });
     const removed = describeChange(
       { kind: 'catalog', target_key: 'web', old_value: true, new_value: null },
       names
     );
-    expect(removed).toMatchObject({ label: 'Catalog web', before: 'In catalog', after: undefined });
+    expect(removed).toMatchObject({
+      label: 'Catalog web',
+      before: 'In catalog',
+      after: undefined
+    });
   });
 
   it('reads fields, relations and identifiers', () => {
     expect(
       describeChange(
-        { kind: 'field', target_key: 'family_id', old_value: 'f1', new_value: 'f2' },
+        {
+          kind: 'field',
+          target_key: 'family_id',
+          old_value: 'f1',
+          new_value: 'f2'
+        },
         names
       )
     ).toMatchObject({ label: 'family', before: 'f1', after: 'f2' });
     expect(
       describeChange(
-        { kind: 'identifier', target_key: 'erp|42', old_value: null, new_value: { system: 'erp' } },
+        {
+          kind: 'identifier',
+          target_key: 'erp|42',
+          old_value: null,
+          new_value: { system: 'erp' }
+        },
         names
       )
     ).toMatchObject({ label: 'Identifier in erp', after: '42' });
   });
 
   it('describes asset links and hides', () => {
-    const state = { asset_id: 'x', asset_name: 'front.jpg', role: 'size_chart' };
+    const state = {
+      asset_id: 'x',
+      asset_name: 'front.jpg',
+      role: 'size_chart'
+    };
     expect(
       describeChange({ kind: 'asset', target_key: 'l1', old_value: null, new_value: state }, names)
     ).toEqual({
@@ -68,7 +90,12 @@ describe('describeChange', () => {
     });
     expect(
       describeChange(
-        { kind: 'asset_hidden', target_key: 'l1', old_value: state, new_value: null },
+        {
+          kind: 'asset_hidden',
+          target_key: 'l1',
+          old_value: state,
+          new_value: null
+        },
         names
       )
     ).toEqual({

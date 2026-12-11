@@ -27,7 +27,11 @@ for (const { driver, create, skip } of databases) {
         created_at: at(0),
         updated_at: at(0)
       });
-      await db.workspaces.createWorkspace({ id: 'hemma', name: 'Hemma', created_at: at(0) });
+      await db.workspaces.createWorkspace({
+        id: 'hemma',
+        name: 'Hemma',
+        created_at: at(0)
+      });
     });
 
     afterEach(() => dispose());
@@ -56,7 +60,10 @@ for (const { driver, create, skip } of databases) {
     const names = (items: AssetDb[]) => items.map(item => item.name);
 
     it('creates and reads an asset with its tags and uploader', async () => {
-      const asset = newAsset({ tags: ['studio', 'front'], size: 3_000_000_000 });
+      const asset = newAsset({
+        tags: ['studio', 'front'],
+        size: 3_000_000_000
+      });
       await db.assets.createAsset(asset);
 
       expect(await db.assets.getAsset('default', asset.id)).toEqual({
@@ -83,7 +90,12 @@ for (const { driver, create, skip } of databases) {
         'c',
         'a'
       ]);
-      const page = await db.assets.listAssets({ ...base, sort: 'recent', limit: 1, offset: 1 });
+      const page = await db.assets.listAssets({
+        ...base,
+        sort: 'recent',
+        limit: 1,
+        offset: 1
+      });
       expect(names(page.items)).toEqual(['b']);
       expect(page.total).toBe(3);
     });
@@ -92,7 +104,11 @@ for (const { driver, create, skip } of databases) {
       await db.assets.createAsset(newAsset({ name: 'Moss_Front.jpg', tags: ['moss', 'front'] }));
       await db.assets.createAsset(newAsset({ name: 'moss_back.jpg', tags: ['moss'] }));
       await db.assets.createAsset(
-        newAsset({ name: 'teaser.mp4', kind: 'video', content_type: 'video/mp4' })
+        newAsset({
+          name: 'teaser.mp4',
+          kind: 'video',
+          content_type: 'video/mp4'
+        })
       );
       await db.assets.createAsset(newAsset({ name: '100%_off.pdf', kind: 'document' }));
       const list = async (filter: object) =>

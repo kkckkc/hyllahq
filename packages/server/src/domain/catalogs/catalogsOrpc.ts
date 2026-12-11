@@ -56,7 +56,9 @@ const requireCatalog = async (db: DatabaseAdapter, workspace: string, code: stri
 const requireCatalogReach = (access: Access, catalog: string) => {
   const reach = scopeOf(access, 'data.edit');
   if (reach !== 'all' && !reach.includes(catalog)) {
-    throw new ORPCError('FORBIDDEN', { message: 'You do not have access to that catalog' });
+    throw new ORPCError('FORBIDDEN', {
+      message: 'You do not have access to that catalog'
+    });
   }
 };
 
@@ -93,7 +95,10 @@ const router = base.router({
         await context.db.catalogs.getCatalog(input.workspace, input.catalog),
         'Catalog not found'
       );
-      const updated: CatalogDb = { ...existing, label: input.label ?? existing.label };
+      const updated: CatalogDb = {
+        ...existing,
+        label: input.label ?? existing.label
+      };
       await context.db.core.transaction(async tx => {
         await tx.catalogs.updateCatalog(input.workspace, input.catalog, updated);
         await auditCatalog(tx, context, input.workspace, 'update', existing, updated);
@@ -173,7 +178,9 @@ const router = base.router({
           input.catalog
         );
         if (!removed)
-          throw new ORPCError('NOT_FOUND', { message: 'The record is not in the catalog' });
+          throw new ORPCError('NOT_FOUND', {
+            message: 'The record is not in the catalog'
+          });
         await recordEntityEvent(
           tx,
           auditContextOf(context.event, input.workspace),
@@ -189,4 +196,7 @@ const router = base.router({
 });
 
 export const createCatalogsHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

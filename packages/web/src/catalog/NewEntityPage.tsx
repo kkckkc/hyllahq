@@ -160,7 +160,10 @@ export const NewEntityPage = ({
           <h1 className={styles.title}>New {entityType.label.toLowerCase()}</h1>
           <div className={styles.meta}>
             <Select
-              items={familyList.map(item => ({ value: item.id, label: item.label }))}
+              items={familyList.map(item => ({
+                value: item.id,
+                label: item.label
+              }))}
               value={selectedFamily.id}
               onValueChange={value => {
                 // The attributes depend on the family, so what was typed for others is dropped
@@ -204,7 +207,10 @@ export const NewEntityPage = ({
               <Select
                 items={[
                   { value: 'none', label: 'No variants' },
-                  ...definitionList.map(item => ({ value: item.id, label: item.label }))
+                  ...definitionList.map(item => ({
+                    value: item.id,
+                    label: item.label
+                  }))
                 ]}
                 value={chosenDefinition ?? 'none'}
                 onValueChange={value => setDefinitionId(value === 'none' ? null : String(value))}
@@ -264,7 +270,10 @@ export const NewEntityPage = ({
             ))}
           </fieldset>
           <Select
-            items={localeList.map(item => ({ value: item.code, label: item.label }))}
+            items={localeList.map(item => ({
+              value: item.code,
+              label: item.label
+            }))}
             value={activeLocale}
             onValueChange={value => setLocale(String(value))}
           >

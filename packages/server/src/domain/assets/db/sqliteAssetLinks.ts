@@ -1,6 +1,7 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
   AssetHiddenDb,
+  AssetLinkAltDb,
   AssetLinkDb,
   AssetLinksDatabase,
   AssetRoleDb
@@ -10,12 +11,18 @@ const mapRole = (row: Record<string, unknown>): AssetRoleDb => ({
   ...(row as unknown as AssetRoleDb),
   kinds: JSON.parse(row['kinds'] as string),
   single: row['single'] === 1,
+  alt_required: row['alt_required'] === 1,
   created_at: new Date(row['created_at'] as string)
 });
 
 const mapLink = (row: Record<string, unknown>): AssetLinkDb => ({
   ...(row as unknown as AssetLinkDb),
   created_at: new Date(row['created_at'] as string)
+});
+
+const mapAlt = (row: Record<string, unknown>): AssetLinkAltDb => ({
+  ...(row as unknown as AssetLinkAltDb),
+  updated_at: new Date(row['updated_at'] as string)
 });
 
 const marks = (values: readonly unknown[]) => values.map(() => '?').join(', ');
@@ -39,14 +46,15 @@ export class SqliteAssetLinksDatabase extends SqliteDatabaseBase implements Asse
 
   async createRole(role: AssetRoleDb) {
     this.run(
-      `INSERT INTO asset_role (workspace_id, code, label, kinds, single, demote_to, sort_order, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO asset_role (workspace_id, code, label, kinds, single, alt_required, demote_to, sort_order, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         role.workspace_id,
         role.code,
         role.label,
         JSON.stringify(role.kinds),
         role.single ? 1 : 0,
+        role.alt_required ? 1 : 0,
         role.demote_to,
         role.sort_order,
         role.created_at.toISOString()
@@ -57,16 +65,24 @@ export class SqliteAssetLinksDatabase extends SqliteDatabaseBase implements Asse
   async updateRole(
     role: Pick<
       AssetRoleDb,
-      'workspace_id' | 'code' | 'label' | 'kinds' | 'single' | 'demote_to' | 'sort_order'
+      | 'workspace_id'
+      | 'code'
+      | 'label'
+      | 'kinds'
+      | 'single'
+      | 'demote_to'
+      | 'sort_order'
+      | 'alt_required'
     >
   ) {
     this.run(
-      `UPDATE asset_role SET label = ?, kinds = ?, single = ?, demote_to = ?, sort_order = ?
+      `UPDATE asset_role SET label = ?, kinds = ?, single = ?, alt_required = ?, demote_to = ?, sort_order = ?
        WHERE workspace_id = ? AND code = ?`,
       [
         role.label,
         JSON.stringify(role.kinds),
         role.single ? 1 : 0,
+        role.alt_required ? 1 : 0,
         role.demote_to,
         role.sort_order,
         role.workspace_id,
@@ -143,6 +159,44 @@ export class SqliteAssetLinksDatabase extends SqliteDatabaseBase implements Asse
        ORDER BY entity_id, sort_order, created_at, id`,
       [workspaceId, assetId],
       mapLink
+    );
+  }
+
+  async listAlt(workspaceId: string, linkIds: readonly string[]) {
+    if (linkIds.length === 0) return [];
+    return this.all(
+      `SELECT * FROM asset_link_alt WHERE workspace_id = ? AND link_id IN (${marks(linkIds)})
+       ORDER BY link_id, locale`,
+      [workspaceId, ...linkIds],
+      mapAlt
+    );
+  }
+
+  async setAlt(alt: AssetLinkAltDb) {
+    this.run(
+      `INSERT INTO asset_link_alt (workspace_id, link_id, locale, text, updated_by, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (workspace_id, link_id, locale)
+       DO UPDATE SET text = excluded.text, updated_by = excluded.updated_by,
+                     updated_at = excluded.updated_at`,
+      [
+        alt.workspace_id,
+        alt.link_id,
+        alt.locale,
+        alt.text,
+        alt.updated_by,
+        alt.updated_at.toISOString()
+      ]
+    );
+  }
+
+  async deleteAlt(workspaceId: string, linkId: string, locale: string) {
+    return (
+      this.run('DELETE FROM asset_link_alt WHERE workspace_id = ? AND link_id = ? AND locale = ?', [
+        workspaceId,
+        linkId,
+        locale
+      ]).changes === 1
     );
   }
 

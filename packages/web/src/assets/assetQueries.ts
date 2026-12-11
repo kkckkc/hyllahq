@@ -16,6 +16,8 @@ export type AssetSearch = {
   q?: string;
   kind?: AssetKind;
   tags?: string[];
+  /** Images with a link that has no alt text in this locale. */
+  missingAlt?: string;
   sort?: AssetSort;
   page?: number;
 };
@@ -33,6 +35,7 @@ export const validateAssetSearch = (search: Record<string, unknown>): AssetSearc
     ...(text('q') ? { q: text('q') } : {}),
     ...(kind ? { kind } : {}),
     ...(tags.length > 0 ? { tags } : {}),
+    ...(text('missingAlt') ? { missingAlt: text('missingAlt') } : {}),
     ...(sort && sort !== 'recent' ? { sort } : {}),
     ...(Number.isInteger(page) && page > 1 ? { page } : {})
   };
@@ -47,6 +50,7 @@ export const assetsQuery = (workspace: string, search: AssetSearch) =>
         q: search.q,
         kind: search.kind,
         tags: search.tags?.join(','),
+        missing_alt_locale: search.missingAlt,
         sort: search.sort ?? 'recent',
         limit: ASSET_PAGE_SIZE,
         offset: ((search.page ?? 1) - 1) * ASSET_PAGE_SIZE

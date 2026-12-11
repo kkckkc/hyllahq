@@ -199,7 +199,9 @@ export const EntityDetailPage = ({
     mutationFn: (address: { attribute_id: string; locale: string; channel: string }) =>
       api.values.markCurrent({ workspace, id: entityId, ...address }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['values', workspace, entityId] });
+      await queryClient.invalidateQueries({
+        queryKey: ['values', workspace, entityId]
+      });
       await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
     },
     onError: failure => setErrors({ page: errorMessage(failure) })
@@ -233,7 +235,9 @@ export const EntityDetailPage = ({
         Object.fromEntries(Object.entries(current).filter(([key]) => key in failed))
       );
       setErrors(failed);
-      await queryClient.invalidateQueries({ queryKey: ['values', workspace, entityId] });
+      await queryClient.invalidateQueries({
+        queryKey: ['values', workspace, entityId]
+      });
       await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
     },
     onError: failure => setErrors({ page: errorMessage(failure) })
@@ -259,8 +263,12 @@ export const EntityDetailPage = ({
 
   const refreshEntity = async () => {
     await queryClient.invalidateQueries({ queryKey: ['entities'] });
-    await queryClient.invalidateQueries({ queryKey: ['values', workspace, entityId] });
-    await queryClient.invalidateQueries({ queryKey: ['requirements', 'effective'] });
+    await queryClient.invalidateQueries({
+      queryKey: ['values', workspace, entityId]
+    });
+    await queryClient.invalidateQueries({
+      queryKey: ['requirements', 'effective']
+    });
   };
 
   const changeStatus = useMutation({
@@ -378,7 +386,10 @@ export const EntityDetailPage = ({
     const owner = ownerLevel(definition.levels, attribute.id);
     if (owner === level) {
       return definition.levels[level - 1]?.axes.includes(attribute.id)
-        ? { label: 'axis', note: 'Set when the variant was created, and cannot be changed.' }
+        ? {
+            label: 'axis',
+            note: 'Set when the variant was created, and cannot be changed.'
+          }
         : undefined;
     }
     if (owner > level) {
@@ -690,7 +701,10 @@ export const EntityDetailPage = ({
             ))}
           </fieldset>
           <Select
-            items={localeList.map(item => ({ value: item.code, label: item.label }))}
+            items={localeList.map(item => ({
+              value: item.code,
+              label: item.label
+            }))}
             value={locale}
             onValueChange={value => setLocale(String(value))}
           >
@@ -749,9 +763,16 @@ export const EntityDetailPage = ({
                     const channelLabel =
                       channels.data?.find(channel => channel.code === cell.channel)?.label ??
                       cell.channel;
-                    const missing = cell.missing.map(
-                      id => attributes.data?.find(attribute => attribute.id === id)?.label ?? id
-                    );
+                    const missing = cell.missing.map(id => {
+                      // `asset_alt:` and a link: an image that lacks alt text in this locale
+                      if (id.startsWith('asset_alt:')) {
+                        const name = assetLinks.data?.find(
+                          item => item.id === id.slice('asset_alt:'.length)
+                        )?.asset.name;
+                        return name === undefined ? 'alt text' : `alt text of ${name}`;
+                      }
+                      return attributes.data?.find(attribute => attribute.id === id)?.label ?? id;
+                    });
                     return (
                       <li key={`${cell.channel}:${cell.locale}`}>
                         {channelLabel}
@@ -845,7 +866,10 @@ export const EntityDetailPage = ({
                           setPending(current =>
                             sameDraft(draft, stored)
                               ? without(current, key)
-                              : { ...current, [key]: { attribute, ...cell, draft } }
+                              : {
+                                  ...current,
+                                  [key]: { attribute, ...cell, draft }
+                                }
                           );
                         }}
                         onDiscard={() => {

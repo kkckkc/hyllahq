@@ -35,7 +35,10 @@ const router = base.router({
       // A record deleted between the two reads is left out
       const entities = page.flatMap(id => byId.get(id) ?? []);
       return {
-        items: await readRecords(db, workspace, access, entities, { include, locales }),
+        items: await readRecords(db, workspace, access, entities, {
+          include,
+          locales
+        }),
         next: ids.length > limit ? page.at(-1)! : null,
         position
       };
@@ -68,4 +71,7 @@ const router = base.router({
 });
 
 export const createRecordsHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

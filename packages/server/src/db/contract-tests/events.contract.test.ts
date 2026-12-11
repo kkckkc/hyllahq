@@ -18,12 +18,29 @@ for (const { driver, create, skip } of databases) {
     /** One change set with a record change, a value audit row and an attribute audit row. */
     const change = (entityId: string, label: string) =>
       db.core.transaction(async tx => {
-        const set = await openChangeSet(tx, { workspaceId: 'default', actor: 'u1', source: 'ui' });
+        const set = await openChangeSet(tx, {
+          workspaceId: 'default',
+          actor: 'u1',
+          source: 'ui'
+        });
         await recordHistory(tx, set, [
-          { entityId, kind: 'field', targetKey: 'status', old: 'draft', new: 'active' }
+          {
+            entityId,
+            kind: 'field',
+            targetKey: 'status',
+            old: 'draft',
+            new: 'active'
+          }
         ]);
         await recordAudit(tx, { workspaceId: 'default', actor: 'u1', changeSet: set }, [
-          { kind: 'value', targetId: 'a1', action: 'update', entityId, old: 1, new: 2 },
+          {
+            kind: 'value',
+            targetId: 'a1',
+            action: 'update',
+            entityId,
+            old: 1,
+            new: 2
+          },
           {
             kind: 'attribute',
             targetId: 'a1',
@@ -32,7 +49,12 @@ for (const { driver, create, skip } of databases) {
             old: { x: 1 },
             new: { x: 2 }
           },
-          { kind: 'member', targetId: 'u2', action: 'create', new: { roles: ['viewer'] } }
+          {
+            kind: 'member',
+            targetId: 'u2',
+            action: 'create',
+            new: { roles: ['viewer'] }
+          }
         ]);
         return set.sequence;
       });
@@ -59,7 +81,10 @@ for (const { driver, create, skip } of databases) {
       ]);
       // Values come from the record versions, and members and roles are not in the feed
       expect(set!.audit_events.map(event => event.target_kind)).toEqual(['attribute']);
-      expect(set!.audit_events[0]).toMatchObject({ old_value: { x: 1 }, new_value: { x: 2 } });
+      expect(set!.audit_events[0]).toMatchObject({
+        old_value: { x: 1 },
+        new_value: { x: 2 }
+      });
 
       const page = await db.events.listChangeSetsAfter('default', first, 1);
       expect(page.map(set => set.sequence)).toEqual([second]);

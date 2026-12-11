@@ -105,7 +105,10 @@ export const AddVariantDialog = ({
                   <FieldLabel>{axis.label}</FieldLabel>
                   {options && draft.kind === 'text' ? (
                     <Select
-                      items={options.map(option => ({ value: option.code, label: option.label }))}
+                      items={options.map(option => ({
+                        value: option.code,
+                        label: option.label
+                      }))}
                       value={draft.text === '' ? null : draft.text}
                       onValueChange={value =>
                         setDrafts(current => ({
@@ -128,7 +131,12 @@ export const AddVariantDialog = ({
                       attribute={axis}
                       draft={draft}
                       disabled={false}
-                      onChange={next => setDrafts(current => ({ ...current, [axis.id]: next }))}
+                      onChange={next =>
+                        setDrafts(current => ({
+                          ...current,
+                          [axis.id]: next
+                        }))
+                      }
                     />
                   )}
                 </Field>

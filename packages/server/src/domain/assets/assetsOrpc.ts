@@ -8,7 +8,8 @@ import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { cleanFileName } from './assetFileNames';
-import { removeFiles, toAsset } from './assetService';
+import { removeLocaleFiles } from './assetLocaleFiles';
+import { removeFiles, toAssets } from './assetService';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -26,18 +27,21 @@ export const createAssetsRouter = (storage: FileStorage) =>
           kind: input.kind,
           tags: input.tags,
           search: input.q?.trim(),
+          missingAltLocale: input.missing_alt_locale,
           sort: input.sort,
           limit: input.limit,
           offset: input.offset
         });
-        return { items: items.map(toAsset), total };
+        return {
+          items: await toAssets(context.db, input.workspace, items),
+          total
+        };
       }),
 
       get: base.assets.get.handler(async ({ input, context }) => {
         await requireWorkspace(context.db, input.workspace);
-        return toAsset(
-          found(await context.db.assets.getAsset(input.workspace, input.id), NOT_FOUND)
-        );
+        const row = found(await context.db.assets.getAsset(input.workspace, input.id), NOT_FOUND);
+        return (await toAssets(context.db, input.workspace, [row]))[0]!;
       }),
 
       update: base.assets.update.handler(async ({ input, context }) => {
@@ -58,11 +62,13 @@ export const createAssetsRouter = (storage: FileStorage) =>
             updated_at: new Date()
           });
         });
-        return toAsset(found(await context.db.assets.getAsset(workspace, id), NOT_FOUND));
+        const row = found(await context.db.assets.getAsset(workspace, id), NOT_FOUND);
+        return (await toAssets(context.db, workspace, [row]))[0]!;
       }),
 
       delete: base.assets.delete.handler(async ({ input, context }) => {
         await requireWorkspace(context.db, input.workspace);
+        const localeFiles = await context.db.assets.listLocaleFiles(input.workspace, [input.id]);
         const deleted = found(
           await context.db.core
             .transaction(tx => tx.assets.deleteAsset(input.workspace, input.id))
@@ -78,6 +84,7 @@ export const createAssetsRouter = (storage: FileStorage) =>
           NOT_FOUND
         );
         await removeFiles(storage, input.workspace, deleted);
+        await removeLocaleFiles(storage, input.workspace, localeFiles);
         return { deleted: true as const };
       }),
 

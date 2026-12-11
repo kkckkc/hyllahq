@@ -3,9 +3,17 @@ import { currentRequestId } from './requestContext';
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 export type LogFormat = 'json' | 'text';
 
-const levelOrder: Record<LogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
+const levelOrder: Record<LogLevel, number> = {
+  debug: 0,
+  info: 1,
+  warn: 2,
+  error: 3
+};
 
-const settings: { level: LogLevel; format: LogFormat } = { level: 'info', format: 'text' };
+const settings: { level: LogLevel; format: LogFormat } = {
+  level: 'info',
+  format: 'text'
+};
 
 /** Called once at startup with the values from the server config */
 export const configureLogger = (options: Partial<typeof settings>) => {

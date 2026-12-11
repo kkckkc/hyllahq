@@ -36,7 +36,10 @@ export const RequirementsEditor = ({
   inherited?: Requirement[];
   editable: boolean;
   /** Columns between the attribute and the channels */
-  extraColumns?: { header: string; render: (attribute: Attribute) => ReactNode }[];
+  extraColumns?: {
+    header: string;
+    render: (attribute: Attribute) => ReactNode;
+  }[];
   onChange: (requirements: Requirement[]) => void;
 }) => {
   if (channels.length === 0) return <span className={styles.muted}>No channels yet.</span>;
@@ -82,7 +85,10 @@ export const RequirementsEditor = ({
                 <TableCell key={column.header}>{column.render(attribute)}</TableCell>
               ))}
               {channels.map(channel => {
-                const key = { channel: channel.code, attribute_id: attribute.id };
+                const key = {
+                  channel: channel.code,
+                  attribute_id: attribute.id
+                };
                 const locked = hasRequirement(inherited, key);
                 return (
                   <TableCell key={channel.code} className={styles.channelColumn}>

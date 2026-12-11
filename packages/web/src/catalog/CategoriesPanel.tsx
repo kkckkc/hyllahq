@@ -23,7 +23,10 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const toasts = useToast();
-  const [failure, setFailure] = useState<{ message: string; retry: () => void } | null>(null);
+  const [failure, setFailure] = useState<{
+    message: string;
+    retry: () => void;
+  } | null>(null);
   const assigned = useQuery(entityCategoriesQuery(workspace, entityId));
   const trees = useQuery(categoryTreesQuery(workspace));
   const perTree = useQueries({
@@ -32,7 +35,9 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
   const all = perTree.flatMap(result => result.data ?? []);
 
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: ['entities', 'categories', workspace, entityId] });
+    queryClient.invalidateQueries({
+      queryKey: ['entities', 'categories', workspace, entityId]
+    });
   const address = (categoryId: string) => ({
     workspace,
     id: entityId,

@@ -168,7 +168,9 @@ export const uniqueConflict = async (
 export const subtree = async (db: DatabaseAdapter, workspaceId: string, entityId: string) => {
   const ids = [entityId];
   for (let index = 0; index < ids.length; index++) {
-    const children = await db.entities.listEntities(workspaceId, { parent_id: ids[index] });
+    const children = await db.entities.listEntities(workspaceId, {
+      parent_id: ids[index]
+    });
     ids.push(...children.map(child => child.id));
   }
   return ids;
@@ -220,7 +222,10 @@ export const rebuildProjection = async (
       ...withSources(policies.get(attribute))
     });
     if (result) {
-      resolved[attribute] = { ...resolved[attribute], [`${locale}|${channel}`]: result.value };
+      resolved[attribute] = {
+        ...resolved[attribute],
+        [`${locale}|${channel}`]: result.value
+      };
     }
   }
 
@@ -291,7 +296,11 @@ const syncConflicts = async (
         await tx.values.getCandidate({ ...address, source: conflict.source })
       );
       if (manual && upstream && !isDeepStrictEqual(manual.value, upstream.value)) {
-        await tx.conflicts.upsertOpen({ ...conflict, manual_value: manual.value, updated_at: now });
+        await tx.conflicts.upsertOpen({
+          ...conflict,
+          manual_value: manual.value,
+          updated_at: now
+        });
       } else {
         await supersede(conflict);
       }
@@ -602,7 +611,10 @@ export const setValue = async (
   const existing = await db.values.getCandidate(keyOf(context.workspaceId, address));
   await checkScope(db, context.workspaceId, attribute, address);
 
-  const definition = { type: attribute.type, config: attribute.config } as AttributeDefinition;
+  const definition = {
+    type: attribute.type,
+    config: attribute.config
+  } as AttributeDefinition;
   // A warning only flags the record (see validation.check) instead of refusing the value
   const warnOnly = (attribute.config as { severity?: string }).severity === 'warning';
   const parsed = parseAttributeValue(definition, raw, {

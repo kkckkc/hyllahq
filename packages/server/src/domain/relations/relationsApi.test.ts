@@ -91,11 +91,22 @@ const createType = (body: Record<string, unknown>, cookie = admin) =>
 const createRelation = (body: Record<string, unknown>, cookie = admin) =>
   call('POST', `${base}/relations`, body, cookie);
 
-const kitFields = [{ key: 'quantity', label: 'Quantity', kind: 'integer', required: true, min: 1 }];
+const kitFields = [
+  {
+    key: 'quantity',
+    label: 'Quantity',
+    kind: 'integer',
+    required: true,
+    min: 1
+  }
+];
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   const memberUser = await db.auth.createUser({
     id: randomUUID(),
     username: 'member',
@@ -113,7 +124,10 @@ beforeEach(async () => {
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -126,7 +140,10 @@ afterEach(() => db.core.close());
 
 describe('relation types', () => {
   it('creates, lists, updates and deletes a type', async () => {
-    const created = await createType({ code: 'accessory', source_label: 'Accessories' });
+    const created = await createType({
+      code: 'accessory',
+      source_label: 'Accessories'
+    });
     expect(created.status).toBe(201);
     expect(await created.json()).toMatchObject({
       code: 'accessory',
@@ -139,7 +156,9 @@ describe('relation types', () => {
     const listed = await call('GET', `${base}/relation-types`, undefined, member);
     expect(((await listed.json()) as unknown[]).length).toBe(1);
 
-    const updated = await call('PATCH', `${base}/relation-types/accessory`, { label: 'Accessory' });
+    const updated = await call('PATCH', `${base}/relation-types/accessory`, {
+      label: 'Accessory'
+    });
     expect(await updated.json()).toMatchObject({ label: 'Accessory' });
 
     expect((await call('DELETE', `${base}/relation-types/accessory`)).status).toBe(200);
@@ -180,7 +199,11 @@ describe('relations', () => {
   it('creates a relation and lists it from both ends', async () => {
     await createType({ code: 'accessory' });
     const [a, b] = [await createEntity(), await createEntity()];
-    const created = await createRelation({ type_code: 'accessory', source_id: a, target_id: b });
+    const created = await createRelation({
+      type_code: 'accessory',
+      source_id: a,
+      target_id: b
+    });
     expect(created.status).toBe(201);
     const relation = (await created.json()) as { id: string };
 
@@ -192,7 +215,11 @@ describe('relations', () => {
       relation: { id: string };
     }[];
     expect(fromA).toHaveLength(1);
-    expect(fromA[0]).toMatchObject({ direction: 'outgoing', other: { id: b }, other_title: b });
+    expect(fromA[0]).toMatchObject({
+      direction: 'outgoing',
+      other: { id: b },
+      other_title: b
+    });
     expect(fromA[0]?.relation.id).toBe(relation.id);
 
     const fromB = (await (await call('GET', `${base}/entities/${b}/relations`)).json()) as {
@@ -223,11 +250,22 @@ describe('relations', () => {
     await createType({ code: 'accessory' });
     const a = await createEntity();
     expect(
-      (await createRelation({ type_code: 'accessory', source_id: a, target_id: a })).status
+      (
+        await createRelation({
+          type_code: 'accessory',
+          source_id: a,
+          target_id: a
+        })
+      ).status
     ).toBe(400);
     expect(
-      (await createRelation({ type_code: 'accessory', source_id: a, target_id: randomUUID() }))
-        .status
+      (
+        await createRelation({
+          type_code: 'accessory',
+          source_id: a,
+          target_id: randomUUID()
+        })
+      ).status
     ).toBe(400);
   });
 
@@ -240,10 +278,22 @@ describe('relations', () => {
     });
     const [product, brand] = [await createEntity(), await createEntity(brandType)];
     expect(
-      (await createRelation({ type_code: 'made_by', source_id: product, target_id: brand })).status
+      (
+        await createRelation({
+          type_code: 'made_by',
+          source_id: product,
+          target_id: brand
+        })
+      ).status
     ).toBe(201);
     expect(
-      (await createRelation({ type_code: 'made_by', source_id: brand, target_id: product })).status
+      (
+        await createRelation({
+          type_code: 'made_by',
+          source_id: brand,
+          target_id: product
+        })
+      ).status
     ).toBe(400);
   });
 
@@ -276,7 +326,10 @@ describe('relations', () => {
       data: { quantity: 4 },
       sort_order: 2
     });
-    expect(await updated.json()).toMatchObject({ data: { quantity: 4 }, sort_order: 2 });
+    expect(await updated.json()).toMatchObject({
+      data: { quantity: 4 },
+      sort_order: 2
+    });
     expect((await call('PATCH', `${base}/relations/${id}`, { data: {} })).status).toBe(400);
     expect((await call('DELETE', `${base}/relations/${id}`)).status).toBe(200);
   });
@@ -288,7 +341,13 @@ describe('relations', () => {
     expect((await createRelation(body)).status).toBe(201);
     expect((await createRelation(body)).status).toBe(409);
     expect(
-      (await createRelation({ type_code: 'replacement', source_id: b, target_id: a })).status
+      (
+        await createRelation({
+          type_code: 'replacement',
+          source_id: b,
+          target_id: a
+        })
+      ).status
     ).toBe(201);
   });
 
@@ -308,10 +367,22 @@ describe('relations', () => {
     await createType({ code: 'cross_sell' });
     const [a, b] = [await createEntity(), await createEntity()];
     expect(
-      (await createRelation({ type_code: 'cross_sell', source_id: a, target_id: b })).status
+      (
+        await createRelation({
+          type_code: 'cross_sell',
+          source_id: a,
+          target_id: b
+        })
+      ).status
     ).toBe(201);
     expect(
-      (await createRelation({ type_code: 'cross_sell', source_id: b, target_id: a })).status
+      (
+        await createRelation({
+          type_code: 'cross_sell',
+          source_id: b,
+          target_id: a
+        })
+      ).status
     ).toBe(201);
   });
 });

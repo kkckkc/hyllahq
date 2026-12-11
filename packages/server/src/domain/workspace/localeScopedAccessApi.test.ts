@@ -87,12 +87,18 @@ const make = async (catalog_codes: string[]) => {
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -120,7 +126,10 @@ beforeEach(async () => {
     syndication_level: null,
     created_at: now
   });
-  const type = await call('POST', `${base}/entity-types`, { code: 'product', label: 'Product' });
+  const type = await call('POST', `${base}/entity-types`, {
+    code: 'product',
+    label: 'Product'
+  });
   typeId = ((await type.json()) as { id: string }).id;
   const group = randomUUID();
   await db.attributes.createGroup({
@@ -139,10 +148,19 @@ beforeEach(async () => {
   const attribute = async (body: Record<string, unknown>) =>
     (
       (await (
-        await call('POST', `${base}/attributes`, { group_ids: [group], config: {}, ...body })
+        await call('POST', `${base}/attributes`, {
+          group_ids: [group],
+          config: {},
+          ...body
+        })
       ).json()) as { id: string }
     ).id;
-  name = await attribute({ code: 'name', label: 'Name', type: 'text', localizable: true });
+  name = await attribute({
+    code: 'name',
+    label: 'Name',
+    type: 'text',
+    localizable: true
+  });
   sku = await attribute({ code: 'sku', label: 'SKU', type: 'text' });
   for (const code of ['sweden', 'norway']) {
     await call('POST', `${base}/catalogs`, { code, label: code });
@@ -337,18 +355,28 @@ describe('giving members locale limited roles', () => {
 
   it('refuses an unknown locale, an empty limit and a role that cannot be limited', async () => {
     const { id } = await userWith('someone', [{ role: 'viewer' }]);
-    expect((await set(id, { scoped_roles: [{ role: 'editor', locales: ['xx-XX'] }] })).status).toBe(
-      400
-    );
+    expect(
+      (
+        await set(id, {
+          scoped_roles: [{ role: 'editor', locales: ['xx-XX'] }]
+        })
+      ).status
+    ).toBe(400);
     expect((await set(id, { scoped_roles: [{ role: 'editor' }] })).status).toBe(400);
     expect(
-      (await set(id, { scoped_roles: [{ role: 'workspace_admin', locales: ['sv-SE'] }] })).status
+      (
+        await set(id, {
+          scoped_roles: [{ role: 'workspace_admin', locales: ['sv-SE'] }]
+        })
+      ).status
     ).toBe(400);
   });
 
   it('does not count a locale limited manager as the last manager', async () => {
     const { id } = await userWith('manager', [{ role: 'workspace_admin' }]);
-    const response = await set(id, { scoped_roles: [{ role: 'editor', locales: ['sv-SE'] }] });
+    const response = await set(id, {
+      scoped_roles: [{ role: 'editor', locales: ['sv-SE'] }]
+    });
     expect(response.status).toBe(409);
   });
 

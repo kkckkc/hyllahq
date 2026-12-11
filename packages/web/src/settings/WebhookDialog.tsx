@@ -32,7 +32,10 @@ export const TOPIC_INFO: Record<EventTopic, { label: string; description: string
     label: 'Records',
     description: 'Created, changed and deleted records, their catalogs, relations and categories.'
   },
-  values: { label: 'Values', description: 'Every value that is set, changed or removed.' },
+  values: {
+    label: 'Values',
+    description: 'Every value that is set, changed or removed.'
+  },
   configuration: {
     label: 'Configuration',
     description: 'Attributes, entity types, families, locales, channels, catalogs and categories.'
@@ -50,8 +53,14 @@ export const WebhookDialog = ({ webhook, onClose }: { webhook?: Webhook; onClose
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const canSeeRecords = useCan('data.view');
-  const catalogs = useQuery({ ...catalogsQuery(workspace), enabled: canSeeRecords });
-  const locales = useQuery({ ...localesQuery(workspace), enabled: canSeeRecords });
+  const catalogs = useQuery({
+    ...catalogsQuery(workspace),
+    enabled: canSeeRecords
+  });
+  const locales = useQuery({
+    ...localesQuery(workspace),
+    enabled: canSeeRecords
+  });
   const [name, setName] = useState(webhook?.name ?? '');
   const [url, setUrl] = useState(webhook?.url ?? '');
   const [topics, setTopics] = useState<EventTopic[]>(
@@ -65,7 +74,13 @@ export const WebhookDialog = ({ webhook, onClose }: { webhook?: Webhook; onClose
 
   const save = useMutation({
     mutationFn: async () => {
-      const definition = { name, url, topics, catalogs: catalogCodes, locales: localeCodes };
+      const definition = {
+        name,
+        url,
+        topics,
+        catalogs: catalogCodes,
+        locales: localeCodes
+      };
       if (webhook) {
         await api.webhooks.update({ workspace, id: webhook.id, ...definition });
         return null;
@@ -73,7 +88,9 @@ export const WebhookDialog = ({ webhook, onClose }: { webhook?: Webhook; onClose
       return (await api.webhooks.create({ workspace, ...definition, start })).secret;
     },
     onSuccess: created => {
-      void queryClient.invalidateQueries({ queryKey: webhooksQuery(workspace).queryKey });
+      void queryClient.invalidateQueries({
+        queryKey: webhooksQuery(workspace).queryKey
+      });
       if (created === null) onClose();
       else setSecret(created);
     },

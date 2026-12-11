@@ -1,4 +1,5 @@
 import type { DatabaseAdapter } from '../../db/database';
+import { resolveAssets } from '../assets/resolveAssets';
 import { effectiveAttributeIds, effectiveRequirements } from '../entities/familyRules';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import type { CompletenessRow } from './db/completenessDatabase';
@@ -24,7 +25,7 @@ const isEmpty = (value: unknown) =>
 export type CompletenessContext = Awaited<ReturnType<typeof loadCompletenessContext>>;
 
 export const loadCompletenessContext = async (db: DatabaseAdapter, workspaceId: string) => {
-  const [typeLinks, familyLinks, memberships, requirements, attributes, channels, locales] =
+  const [typeLinks, familyLinks, memberships, requirements, attributes, channels, locales, roles] =
     await Promise.all([
       db.entities.listEntityTypeGroups(workspaceId),
       db.entities.listFamilyGroups(workspaceId),
@@ -32,7 +33,8 @@ export const loadCompletenessContext = async (db: DatabaseAdapter, workspaceId: 
       db.requirements.listRequirements(workspaceId),
       db.attributes.listAttributes(workspaceId, false),
       db.locales.listChannels(workspaceId),
-      db.locales.listLocales(workspaceId)
+      db.locales.listLocales(workspaceId),
+      db.assetLinks.listRoles(workspaceId)
     ]);
   return {
     typeLinks,
@@ -41,7 +43,9 @@ export const loadCompletenessContext = async (db: DatabaseAdapter, workspaceId: 
     requirements,
     attributes: new Map(attributes.map(attribute => [attribute.id, attribute])),
     channels,
-    enabled: new Set(locales.filter(locale => locale.enabled).map(locale => locale.code))
+    enabled: new Set(locales.filter(locale => locale.enabled).map(locale => locale.code)),
+    singleRoles: new Set(roles.filter(role => role.single).map(role => role.code)),
+    altRoles: new Set(roles.filter(role => role.alt_required).map(role => role.code))
   };
 };
 
@@ -97,6 +101,68 @@ export const requiredCells = (context: CompletenessContext, entity: EntityDb): R
   return cells;
 };
 
+/** What `missing` holds for an image that lacks alt text, with the id of its link after it. */
+export const ALT_MISSING_PREFIX = 'asset_alt:';
+
+type AltCell = {
+  channel: string;
+  rowLocale: string;
+  linkId: string;
+  filled: boolean;
+};
+
+/**
+ * The alt text an entity must have: one cell per image it has in a role that requires alt text,
+ * channel and enabled locale of the channel. Like a value, alt text counts only in the exact
+ * locale, so a fallback does not make it complete.
+ */
+const requiredAltCells = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  entity: EntityDb,
+  context: CompletenessContext
+): Promise<AltCell[]> => {
+  if (context.altRoles.size === 0) return [];
+  const chain = await chainOf(db, workspaceId, entity);
+  const [links, hidden] = await Promise.all([
+    db.assetLinks.listLinks(workspaceId, chain),
+    db.assetLinks.listHidden(workspaceId, chain)
+  ]);
+  const wanted = resolveAssets({
+    chain,
+    links,
+    hidden,
+    singleRoles: context.singleRoles
+  }).filter(({ link, effective }) => effective && context.altRoles.has(link.role_code));
+  if (wanted.length === 0) return [];
+  const images = new Set<string>();
+  for (const assetId of new Set(wanted.map(({ link }) => link.asset_id))) {
+    if ((await db.assets.getAsset(workspaceId, assetId))?.kind === 'image') images.add(assetId);
+  }
+  const imageLinks = wanted.filter(({ link }) => images.has(link.asset_id));
+  const alt = await db.assetLinks.listAlt(
+    workspaceId,
+    imageLinks.map(({ link }) => link.id)
+  );
+  const has = new Set(alt.map(entry => `${entry.link_id}\u0000${entry.locale}`));
+  const cells: AltCell[] = [];
+  for (const channel of context.channels) {
+    for (const rowLocale of channel.locale_codes
+      .filter(code => context.enabled.has(code))
+      .toSorted()) {
+      for (const { link } of imageLinks) {
+        cells.push({
+          channel: channel.code,
+          rowLocale,
+          linkId: link.id,
+          filled: has.has(`${link.id}\u0000${rowLocale}`)
+        });
+      }
+    }
+  }
+  return cells;
+};
+
 /**
  * Scores one entity. A value counts when the entity or a variant parent holds an active value at
  * the exact address, or one that is not channel specific. A locale fallback does not count, so a
@@ -109,7 +175,8 @@ export const scoreEntity = async (
   context: CompletenessContext
 ): Promise<CompletenessRow[]> => {
   const cells = requiredCells(context, entity);
-  if (cells.length === 0) return [];
+  const altCells = await requiredAltCells(db, workspaceId, entity, context);
+  if (cells.length === 0 && altCells.length === 0) return [];
 
   const chain = await chainOf(db, workspaceId, entity);
   const filled = new Set(
@@ -124,19 +191,29 @@ export const scoreEntity = async (
     filled.has(`${cell.attributeId}\u0000${cell.valueLocale}\u0000`);
 
   const rows = new Map<string, CompletenessRow>();
-  for (const cell of cells) {
-    const key = `${cell.channel}\u0000${cell.rowLocale}`;
+  const rowOf = (channel: string, locale: string) => {
+    const key = `${channel}\u0000${locale}`;
     const row = rows.get(key) ?? {
-      channel: cell.channel,
-      locale: cell.rowLocale,
+      channel,
+      locale,
       required: 0,
       filled: 0,
       missing: []
     };
+    rows.set(key, row);
+    return row;
+  };
+  for (const cell of cells) {
+    const row = rowOf(cell.channel, cell.rowLocale);
     row.required += 1;
     if (has(cell)) row.filled += 1;
     else row.missing.push(cell.attributeId);
-    rows.set(key, row);
+  }
+  for (const cell of altCells) {
+    const row = rowOf(cell.channel, cell.rowLocale);
+    row.required += 1;
+    if (cell.filled) row.filled += 1;
+    else row.missing.push(`${ALT_MISSING_PREFIX}${cell.linkId}`);
   }
   return [...rows.values()].toSorted(
     (a, b) => a.channel.localeCompare(b.channel) || a.locale.localeCompare(b.locale)
@@ -159,6 +236,23 @@ export const refreshCompleteness = async (
     context ?? (await loadCompletenessContext(db, workspaceId))
   );
   await db.completeness.replaceForEntity(workspaceId, entityId, rows);
+};
+
+/** Rescores the entity and every one below it, which inherit its assets. */
+export const refreshCompletenessBelow = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  entityId: string
+) => {
+  const context = await loadCompletenessContext(db, workspaceId);
+  const ids = [entityId];
+  for (let index = 0; index < ids.length; index++) {
+    const children = await db.entities.listEntities(workspaceId, {
+      parent_id: ids[index]
+    });
+    ids.push(...children.map(child => child.id));
+  }
+  for (const id of ids) await refreshCompleteness(db, workspaceId, id, context);
 };
 
 /** Rescores every entity, for when requirements, channels or locales change. */

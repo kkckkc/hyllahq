@@ -44,7 +44,12 @@ describe('validateRange', () => {
 });
 
 describe('validateMeasurement', () => {
-  const rules = { family: 'length' as const, default_unit: 'cm', min: 10, max: 200 };
+  const rules = {
+    family: 'length' as const,
+    default_unit: 'cm',
+    min: 10,
+    max: 200
+  };
 
   it('converts to the default unit before comparing', () => {
     expect(validateMeasurement(rules, 1, 'm')).toBeNull();

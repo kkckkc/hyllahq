@@ -9,7 +9,11 @@ export const THUMBNAIL_SIZE = 400;
 // About 270 megapixels, sharp's default, refused rather than decoded
 const MAX_PIXELS = 268_402_689;
 
-export type ImageInfo = { width: number; height: number; thumbnail: Uint8Array };
+export type ImageInfo = {
+  width: number;
+  height: number;
+  thumbnail: Uint8Array;
+};
 
 /**
  * The dimensions of an image as it is shown (after EXIF rotation) and a WebP thumbnail of it.
@@ -26,7 +30,10 @@ export const readImage = async (content: ReadableStream<Uint8Array>): Promise<Im
       image
         .clone()
         .rotate()
-        .resize(THUMBNAIL_SIZE, THUMBNAIL_SIZE, { fit: 'inside', withoutEnlargement: true })
+        .resize(THUMBNAIL_SIZE, THUMBNAIL_SIZE, {
+          fit: 'inside',
+          withoutEnlargement: true
+        })
         .webp({ quality: 80 })
         .toBuffer()
     ]);

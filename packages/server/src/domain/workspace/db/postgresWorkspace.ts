@@ -203,7 +203,12 @@ export class PostgresWorkspaceDatabase extends PostgresDatabaseBase implements W
     await this.setMemberGrants(
       workspaceId,
       userId,
-      roleIds.map(role_id => ({ role_id, catalogs: [], locales: [], attribute_groups: [] })),
+      roleIds.map(role_id => ({
+        role_id,
+        catalogs: [],
+        locales: [],
+        attribute_groups: []
+      })),
       at
     );
   }

@@ -1,0 +1,224 @@
+import type { EntityAsset } from '@hyllahq/api-types/assetLinksContract';
+import type { LocaleFilePurpose } from '@hyllahq/api-types/assetsContract';
+import { Button } from '@hyllahq/components/Button';
+import { Input } from '@hyllahq/components/Input';
+import { useToast } from '@hyllahq/components/Toast';
+import { useQuery } from '@tanstack/react-query';
+import { useRef } from 'react';
+import { errorMessage } from '../attributes/attributeQueries';
+import { localesQuery } from '../locales/localeQueries';
+import { fallbackChainOf } from '../locales/localeDraft';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { localeFileUrl } from './assetFiles';
+import { formatSize } from './assetFormat';
+import { altFor, LOCALISED_NOUN, missingLocalesOf } from './entityAssetGroups';
+import { useSetAlt, useSetLocaleFile } from './entityAssetQueries';
+import styles from './LocalisedMetadata.module.css';
+
+const FILE_ACCEPT: Record<LocaleFilePurpose, string> = {
+  caption: '.vtt,text/vtt',
+  version: '.pdf,application/pdf'
+};
+
+/** The caption of a video or the language version of a document in one locale. */
+const LocaleFileRow = ({
+  item,
+  locale,
+  canEdit
+}: {
+  item: EntityAsset;
+  locale: string;
+  canEdit: boolean;
+}) => {
+  const workspace = useWorkspaceId();
+  const toasts = useToast();
+  const mutation = useSetLocaleFile(workspace);
+  const input = useRef<HTMLInputElement>(null);
+  const purpose: LocaleFilePurpose = item.asset.kind === 'video' ? 'caption' : 'version';
+  const file = item.asset.locale_files.find(
+    candidate => candidate.purpose === purpose && candidate.locale === locale
+  );
+  const change = (next: File | null) =>
+    mutation.mutate(
+      { assetId: item.asset.id, purpose, locale, file: next },
+      {
+        onError: error =>
+          toasts.add({
+            title: 'Could not save',
+            description: errorMessage(error)
+          })
+      }
+    );
+
+  return (
+    <li className={styles.row}>
+      <span className={styles.locale}>{locale}</span>
+      <div className={styles.fileRow}>
+        <span className={styles.fileState}>
+          {file ? (
+            <a href={localeFileUrl(workspace, item.asset.id, purpose, locale)} download>
+              {formatSize(file.size)}
+            </a>
+          ) : (
+            <span className={styles.missing}>Missing</span>
+          )}
+        </span>
+        {canEdit && (
+          <>
+            <input
+              ref={input}
+              className={styles.hidden}
+              type="file"
+              accept={FILE_ACCEPT[purpose]}
+              aria-label={`${purpose === 'caption' ? 'Caption' : 'Version'} file for ${locale}`}
+              onChange={event => {
+                const chosen = event.currentTarget.files?.[0];
+                event.currentTarget.value = '';
+                if (chosen) change(chosen);
+              }}
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              tone="neutral"
+              disabled={mutation.isPending}
+              onClick={() => input.current?.click()}
+            >
+              {file ? 'Replace' : 'Upload'}
+            </Button>
+            {file && (
+              <Button
+                size="sm"
+                variant="ghost"
+                tone="danger"
+                disabled={mutation.isPending}
+                onClick={() => change(null)}
+              >
+                Remove
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+    </li>
+  );
+};
+
+/** The alt text of an image link in one locale, saved when the field loses focus. */
+const AltRow = ({
+  item,
+  locale,
+  chain,
+  canEdit,
+  entityId
+}: {
+  item: EntityAsset;
+  locale: string;
+  chain: readonly string[];
+  canEdit: boolean;
+  entityId: string;
+}) => {
+  const workspace = useWorkspaceId();
+  const toasts = useToast();
+  const setAlt = useSetAlt(workspace, entityId);
+  const own = item.alt[locale] ?? '';
+  const fallback = altFor(item.alt, locale, chain);
+
+  return (
+    <li className={styles.row}>
+      <div className={styles.row}>
+        <span className={styles.locale}>{locale}</span>
+        <Input
+          // A new key when the saved text changes, so that the field shows what the server has
+          key={own}
+          size="sm"
+          defaultValue={own}
+          readOnly={!canEdit}
+          maxLength={1000}
+          aria-label={`Alt text in ${locale} for ${item.asset.name}`}
+          placeholder={fallback.from === null ? '' : fallback.text}
+          onBlur={event => {
+            const text = event.currentTarget.value.trim();
+            if (text === own) return;
+            setAlt.mutate(
+              { link: item.id, locale, text: text === '' ? null : text },
+              {
+                onError: error =>
+                  toasts.add({
+                    title: 'Could not save alt text',
+                    description: errorMessage(error)
+                  })
+              }
+            );
+          }}
+        />
+      </div>
+      {own === '' && fallback.from !== null && (
+        <span className={styles.hint}>Shows the text of {fallback.from}</span>
+      )}
+    </li>
+  );
+};
+
+/**
+ * The alt text of an image link, the captions of a video or the language versions of a document,
+ * per locale, with the locales that lack one. Alt text belongs to a link, so it is edited on the
+ * level that links the image; a level that inherits the link only reads it.
+ */
+export const LocalisedMetadata = ({
+  item,
+  canEdit,
+  entityId
+}: {
+  item: EntityAsset;
+  canEdit: boolean;
+  entityId: string;
+}) => {
+  const workspace = useWorkspaceId();
+  const locales = useQuery(localesQuery(workspace));
+  const enabled = (locales.data ?? []).filter(locale => locale.enabled);
+  if (enabled.length === 0) return null;
+
+  const codes = enabled.map(locale => locale.code);
+  const missing = missingLocalesOf(item, codes);
+  const noun = LOCALISED_NOUN[item.asset.kind];
+  // Alt text is the link's own, so only the level that holds the link can change it
+  const editable = canEdit && !item.inherited;
+
+  return (
+    <details className={styles.root}>
+      <summary className={styles.summary}>
+        {noun[0]!.toUpperCase() + noun.slice(1)}{' '}
+        {missing.length === 0 ? (
+          <span className={styles.complete}>· all {codes.length} locales</span>
+        ) : (
+          <span className={styles.missing} data-testid="missing-locales">
+            · missing {missing.join(', ')}
+          </span>
+        )}
+      </summary>
+      <ul className={styles.rows}>
+        {codes.map(code =>
+          item.asset.kind === 'image' ? (
+            <AltRow
+              key={code}
+              item={item}
+              locale={code}
+              chain={fallbackChainOf(enabled, code)}
+              canEdit={editable}
+              entityId={entityId}
+            />
+          ) : (
+            <LocaleFileRow
+              key={code}
+              item={item}
+              locale={code}
+              // A caption or version belongs to the asset, whichever level links it
+              canEdit={canEdit}
+            />
+          )
+        )}
+      </ul>
+    </details>
+  );
+};

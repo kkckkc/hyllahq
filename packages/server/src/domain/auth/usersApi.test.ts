@@ -19,12 +19,18 @@ let admin: string;
 const request = (method: string, path: string, body?: unknown, cookie?: string) =>
   app.request(`/api${path}`, {
     method,
-    headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
+    headers: {
+      'content-type': 'application/json',
+      ...(cookie ? { cookie } : {})
+    },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
 
 const login = async (username: string, pass = password) => {
-  const response = await request('POST', '/auth/login', { username, password: pass });
+  const response = await request('POST', '/auth/login', {
+    username,
+    password: pass
+  });
   return {
     status: response.status,
     cookie: response.headers
@@ -41,12 +47,18 @@ const idOf = async (username: string) => (await db.auth.getUserByUsername(userna
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = (await login('admin')).cookie;
@@ -56,10 +68,17 @@ afterEach(() => db.core.close());
 
 describe('user management', () => {
   it('creates users who can log in, and lists them without secrets', async () => {
-    const created = await createUser('jane', { email: 'jane@example.com', display_name: 'Jane' });
+    const created = await createUser('jane', {
+      email: 'jane@example.com',
+      display_name: 'Jane'
+    });
     expect(created.status).toBe(201);
     const body = await created.json();
-    expect(body).toMatchObject({ username: 'jane', display_name: 'Jane', is_admin: false });
+    expect(body).toMatchObject({
+      username: 'jane',
+      display_name: 'Jane',
+      is_admin: false
+    });
     expect(body).not.toHaveProperty('password_hash');
 
     expect((await login('jane')).status).toBe(200);
@@ -91,7 +110,10 @@ describe('user management', () => {
       admin
     );
 
-    expect(await response.json()).toMatchObject({ display_name: 'Jane D', is_admin: true });
+    expect(await response.json()).toMatchObject({
+      display_name: 'Jane D',
+      is_admin: true
+    });
     expect(
       (await request('PATCH', `/users/${randomUUID()}`, { is_admin: true }, admin)).status
     ).toBe(404);
@@ -195,7 +217,10 @@ describe('changing your own password', () => {
     const me = async (cookie: string) =>
       (await request('GET', '/auth/me', undefined, cookie)).json();
 
-    expect(await me(admin)).toMatchObject({ can_change_password: true, can_manage_users: true });
+    expect(await me(admin)).toMatchObject({
+      can_change_password: true,
+      can_manage_users: true
+    });
     expect(await me((await login('jane')).cookie)).toMatchObject({
       can_change_password: true,
       can_manage_users: false

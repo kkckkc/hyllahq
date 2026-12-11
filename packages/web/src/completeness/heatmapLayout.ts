@@ -26,7 +26,12 @@ export type HeatmapLayout = {
   /** Each channel and locale, in the order of the cells of a row. */
   columns: { channel: string; channelLabel: string; locale: string }[];
   /** The scored families in their own order, with how many records are scored. */
-  rows: { id: string; label: string; records: number; cells: (FamilyCell | undefined)[] }[];
+  rows: {
+    id: string;
+    label: string;
+    records: number;
+    cells: (FamilyCell | undefined)[];
+  }[];
 };
 
 /**
@@ -47,7 +52,11 @@ export const heatmapLayout = (
     }))
     .filter(channel => channel.locales.length > 0);
   const columns = scored.flatMap(channel =>
-    channel.locales.map(locale => ({ channel: channel.code, channelLabel: channel.label, locale }))
+    channel.locales.map(locale => ({
+      channel: channel.code,
+      channelLabel: channel.label,
+      locale
+    }))
   );
   const rows = families.flatMap(family => {
     const own = cells.filter(cell => cell.family_id === family.id);

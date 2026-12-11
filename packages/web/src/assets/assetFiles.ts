@@ -1,4 +1,4 @@
-import type { Asset } from '@hyllahq/api-types/assetsContract';
+import type { Asset, LocaleFilePurpose } from '@hyllahq/api-types/assetsContract';
 import { fetchWithRefresh } from '../lib/apiClient';
 
 const base = (workspace: string) => `/api/workspaces/${encodeURIComponent(workspace)}/assets`;
@@ -36,7 +36,9 @@ const send = async (method: 'POST' | 'PUT', url: string, file: File): Promise<As
     })
   );
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { message?: string } | null;
+    const body = (await response.json().catch(() => null)) as {
+      message?: string;
+    } | null;
     throw new AssetUploadFailed(
       response.status,
       body?.message ?? `Upload failed (${response.status})`
@@ -49,3 +51,53 @@ export const uploadAsset = (workspace: string, file: File) => send('POST', base(
 
 export const replaceAssetFile = (workspace: string, id: string, file: File) =>
   send('PUT', assetFileUrl(workspace, id), file);
+
+const localeFilePath = (workspace: string, id: string, purpose: string, locale: string) =>
+  `${assetFileUrl(workspace, id).replace(/\/file$/, '')}/locale-files/${purpose}/${encodeURIComponent(locale)}`;
+
+/** Where the caption or language version of an asset in a locale is downloaded. */
+export const localeFileUrl = (
+  workspace: string,
+  id: string,
+  purpose: LocaleFilePurpose,
+  locale: string
+) => localeFilePath(workspace, id, purpose, locale);
+
+const failed = async (response: Response) => {
+  const body = (await response.json().catch(() => null)) as {
+    message?: string;
+  } | null;
+  return new AssetUploadFailed(response.status, body?.message ?? `Failed (${response.status})`);
+};
+
+/** Sets the caption of a video or the language version of a document in a locale. */
+export const setLocaleFile = async (
+  workspace: string,
+  id: string,
+  purpose: LocaleFilePurpose,
+  locale: string,
+  file: File
+) => {
+  const response = await fetchWithRefresh(
+    new Request(new URL(localeFilePath(workspace, id, purpose, locale), window.location.origin), {
+      method: 'PUT',
+      body: file,
+      headers: { 'content-type': file.type || 'application/octet-stream' }
+    })
+  );
+  if (!response.ok) throw await failed(response);
+};
+
+export const deleteLocaleFile = async (
+  workspace: string,
+  id: string,
+  purpose: LocaleFilePurpose,
+  locale: string
+) => {
+  const response = await fetchWithRefresh(
+    new Request(new URL(localeFilePath(workspace, id, purpose, locale), window.location.origin), {
+      method: 'DELETE'
+    })
+  );
+  if (!response.ok) throw await failed(response);
+};

@@ -69,7 +69,10 @@ const createToken = async (body: Record<string, unknown> = {}, cookie = admin) =
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   const user = await db.auth.createUser({
     id: randomUUID(),
     username: 'editor',
@@ -87,7 +90,10 @@ beforeEach(async () => {
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -105,7 +111,11 @@ describe('API tokens', () => {
 
     const listed = (await (await call('GET', '/auth/tokens')).json()) as Record<string, unknown>[];
     expect(listed).toHaveLength(1);
-    expect(listed[0]).toMatchObject({ id: created.id, name: 'Importer', revoked_at: null });
+    expect(listed[0]).toMatchObject({
+      id: created.id,
+      name: 'Importer',
+      revoked_at: null
+    });
     expect(JSON.stringify(listed)).not.toContain(created.token);
   });
 
@@ -169,7 +179,9 @@ describe('API tokens', () => {
   });
 
   it('rejects an expiry in the past', async () => {
-    const { response } = await createToken({ expires_at: '2020-01-01T00:00:00.000Z' });
+    const { response } = await createToken({
+      expires_at: '2020-01-01T00:00:00.000Z'
+    });
     expect(response.status).toBe(400);
   });
 
@@ -210,8 +222,12 @@ describe('API tokens', () => {
 
     expect((await createToken({ locales: ['xx-XX'] })).response.status).toBe(400);
     expect(
-      (await createToken({ capabilities: ['workspace.view', 'audit.view'], locales: ['sv-SE'] }))
-        .response.status
+      (
+        await createToken({
+          capabilities: ['workspace.view', 'audit.view'],
+          locales: ['sv-SE']
+        })
+      ).response.status
     ).toBe(400);
 
     // An owner limited to a locale cannot hand out another one, nor all of them
@@ -219,7 +235,14 @@ describe('API tokens', () => {
     await db.workspaces.setMemberGrants(
       'default',
       owner!.id,
-      [{ role_id: 'viewer', catalogs: [], locales: ['sv-SE'], attribute_groups: [] }],
+      [
+        {
+          role_id: 'viewer',
+          catalogs: [],
+          locales: ['sv-SE'],
+          attribute_groups: []
+        }
+      ],
       new Date()
     );
     expect((await createToken({ locales: ['sv-SE'] }, editor)).response.status).toBe(201);
@@ -256,7 +279,14 @@ describe('API tokens', () => {
     await db.workspaces.setMemberGrants(
       'default',
       owner!.id,
-      [{ role_id: 'viewer', catalogs: [], locales: [], attribute_groups: [copy] }],
+      [
+        {
+          role_id: 'viewer',
+          catalogs: [],
+          locales: [],
+          attribute_groups: [copy]
+        }
+      ],
       new Date()
     );
     expect((await createToken({ attribute_groups: [copy] }, editor)).response.status).toBe(201);
@@ -304,7 +334,9 @@ describe('API tokens', () => {
   });
 
   it('lets a token make the changes it was given', async () => {
-    const { created } = await createToken({ capabilities: ['workspace.view', 'schema.edit'] });
+    const { created } = await createToken({
+      capabilities: ['workspace.view', 'schema.edit']
+    });
     const made = await withToken('POST', '/workspaces/default/locales', created.token, {
       code: 'en',
       label: 'English',

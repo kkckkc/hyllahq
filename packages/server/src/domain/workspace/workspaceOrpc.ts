@@ -38,7 +38,14 @@ const toWorkspace = async (db: DatabaseAdapter, user: User, workspace: Workspace
     // What the web needs to run the same check as the server. Administrators hold
     // everything, so they get one grant that says so.
     grants: user.is_admin
-      ? [{ capabilities: [...CAPABILITIES], catalogs: [], locales: [], attribute_groups: [] }]
+      ? [
+          {
+            capabilities: [...CAPABILITIES],
+            catalogs: [],
+            locales: [],
+            attribute_groups: []
+          }
+        ]
       : access.grants.map((grant, index) => ({
           capabilities: [...grant.capabilities],
           catalogs: [...(held[index]?.catalogs ?? [])],
@@ -62,7 +69,11 @@ const router = base.router({
     create: base.workspaces.create.handler(async ({ input, context }) => {
       const { db } = context;
       const { user } = context.event.context;
-      const workspace = { id: input.id, name: input.name, created_at: new Date() };
+      const workspace = {
+        id: input.id,
+        name: input.name,
+        created_at: new Date()
+      };
       try {
         await db.core.transaction(async tx => {
           await tx.workspaces.createWorkspace(workspace);
@@ -78,7 +89,9 @@ const router = base.router({
         });
       } catch (error) {
         if (error instanceof DatabaseError && error.code === 'unique') {
-          throw new ORPCError('CONFLICT', { message: 'A workspace with this id already exists' });
+          throw new ORPCError('CONFLICT', {
+            message: 'A workspace with this id already exists'
+          });
         }
         throw error;
       }
@@ -90,4 +103,7 @@ const router = base.router({
 });
 
 export const createWorkspaceHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

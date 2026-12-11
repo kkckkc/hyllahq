@@ -74,7 +74,11 @@ export const parseColumnOptions = (text: string) =>
     .filter(Boolean)
     .map(part => {
       const [code = '', ...label] = part.split('=');
-      return { code: code.trim(), label: label.join('=').trim() || code.trim(), retired: false };
+      return {
+        code: code.trim(),
+        label: label.join('=').trim() || code.trim(),
+        retired: false
+      };
     });
 
 export type OptionDraft = {
@@ -219,10 +223,16 @@ export const draftFrom = (attribute: Attribute): Draft => {
       draft.measurementDecimals = attribute.config.decimals ?? null;
       break;
     case 'select':
-      draft.options = attribute.config.options.map(option => ({ ...option, saved: true }));
+      draft.options = attribute.config.options.map(option => ({
+        ...option,
+        saved: true
+      }));
       break;
     case 'multi_select':
-      draft.options = attribute.config.options.map(option => ({ ...option, saved: true }));
+      draft.options = attribute.config.options.map(option => ({
+        ...option,
+        saved: true
+      }));
       draft.minItems = attribute.config.min_items ?? null;
       draft.maxItems = attribute.config.max_items ?? null;
       break;
@@ -309,11 +319,19 @@ export const configFrom = (draft: Draft): Record<string, unknown> => {
       };
     case 'select':
       return {
-        options: draft.options.map(({ code, label, retired }) => ({ code, label, retired }))
+        options: draft.options.map(({ code, label, retired }) => ({
+          code,
+          label,
+          retired
+        }))
       };
     case 'multi_select':
       return {
-        options: draft.options.map(({ code, label, retired }) => ({ code, label, retired })),
+        options: draft.options.map(({ code, label, retired }) => ({
+          code,
+          label,
+          retired
+        })),
         ...(draft.minItems === null ? {} : { min_items: draft.minItems }),
         ...(draft.maxItems === null ? {} : { max_items: draft.maxItems }),
         ...severityOf(draft)

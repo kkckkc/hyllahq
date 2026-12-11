@@ -100,7 +100,9 @@ const loadEntityType = async (db: DatabaseAdapter, workspace: string, entityType
 const requireGroups = async (db: DatabaseAdapter, workspace: string, ids: string[]) => {
   const known = new Set((await db.attributes.listGroups(workspace)).map(group => group.id));
   if (ids.some(id => !known.has(id))) {
-    throw new ORPCError('BAD_REQUEST', { message: 'Attribute group not found' });
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'Attribute group not found'
+    });
   }
 };
 
@@ -133,7 +135,10 @@ const checkGroupScopes = async (
 const settleLocalItems = async (tx: DatabaseAdapter, workspace: string, familyId: string) => {
   const family = found(await tx.entities.getFamily(workspace, familyId), 'Family not found');
   const now = new Date();
-  const promoted = { scope_kind: 'entity_type' as const, scope_id: family.entity_type_id };
+  const promoted = {
+    scope_kind: 'entity_type' as const,
+    scope_id: family.entity_type_id
+  };
   const isOwn = (item: { scope_kind: string; scope_id: string | null }) =>
     item.scope_kind === 'family' && item.scope_id === familyId;
   const usedElsewhere = (users: { family_id: string | null }[]) =>
@@ -144,7 +149,11 @@ const settleLocalItems = async (tx: DatabaseAdapter, workspace: string, familyId
       await tx.attributes.setAttributeScope(workspace, attribute.id, promoted, now);
     } else {
       // Attributes are archived, not deleted; the scope stays valid by moving to the type
-      await tx.attributes.updateAttribute({ ...attribute, archived: true, updated_at: now });
+      await tx.attributes.updateAttribute({
+        ...attribute,
+        archived: true,
+        updated_at: now
+      });
       await tx.attributes.setAttributeScope(workspace, attribute.id, promoted, now);
     }
   }
@@ -367,7 +376,9 @@ const router = base.router({
               targetId: created.id,
               label: created.code,
               action: 'create',
-              new: snapshot(created, { group_ids: [...new Set(input.group_ids)] })
+              new: snapshot(created, {
+                group_ids: [...new Set(input.group_ids)]
+              })
             }
           ]);
           return created;
@@ -427,7 +438,9 @@ const router = base.router({
         'Family not found'
       );
       if (current.is_default) {
-        throw new ORPCError('BAD_REQUEST', { message: 'The default family cannot be deleted' });
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'The default family cannot be deleted'
+        });
       }
       try {
         await context.db.core.transaction(async tx => {
@@ -462,7 +475,9 @@ const router = base.router({
         });
       } catch (error) {
         if (error instanceof DatabaseError && error.code === 'foreign') {
-          throw new ORPCError('CONFLICT', { message: 'Entities still belong to the family' });
+          throw new ORPCError('CONFLICT', {
+            message: 'Entities still belong to the family'
+          });
         }
         throw error;
       }
@@ -489,13 +504,17 @@ const router = base.router({
       const access = context.event.context.access!;
       const readable = localesAnywhere(access, 'data.view');
       if (filter.outdated_locale !== undefined && !isViewable(readable, filter.outdated_locale)) {
-        throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
+        throw new ORPCError('FORBIDDEN', {
+          message: 'You do not have access to this locale'
+        });
       }
       if (
         filter.completeness_locale !== undefined &&
         !isViewable(readable, filter.completeness_locale)
       ) {
-        throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
+        throw new ORPCError('FORBIDDEN', {
+          message: 'You do not have access to this locale'
+        });
       }
       // Attributes out of reach are left out of matching, titles and the key columns
       const attributeReach = await viewableAttributesAnywhere(db, access, workspace);
@@ -506,7 +525,9 @@ const router = base.router({
         ...catalogReach(access),
         ...(readable === 'all' ? {} : { value_locales: readable }),
         ...(limitedAttributes
-          ? { value_attributes: everyAttribute.map(a => a.id).filter(attributeReach) }
+          ? {
+              value_attributes: everyAttribute.map(a => a.id).filter(attributeReach)
+            }
           : {})
       });
       const keyAttributes = everyAttribute.filter(
@@ -541,7 +562,10 @@ const router = base.router({
       );
       return {
         total,
-        columns: keyAttributes.map(({ id, label }) => ({ attribute_id: id, label })),
+        columns: keyAttributes.map(({ id, label }) => ({
+          attribute_id: id,
+          label
+        })),
         items: items.map(({ entity, family_label, title, completeness }, index) => ({
           entity: toEntity(entity),
           family_label,
@@ -693,4 +717,7 @@ const router = base.router({
 });
 
 export const createEntitiesHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

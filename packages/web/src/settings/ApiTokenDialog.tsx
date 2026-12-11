@@ -54,7 +54,10 @@ export const ApiTokenDialog = ({
     'members.manage': useCan('members.manage'),
     'audit.view': useCan('audit.view')
   } satisfies Record<Capability, boolean>;
-  const roles = useQuery({ ...rolesQuery(workspace), enabled: account !== undefined });
+  const roles = useQuery({
+    ...rolesQuery(workspace),
+    enabled: account !== undefined
+  });
   const accountHolds = new Set(
     (roles.data ?? [])
       .filter(
@@ -83,9 +86,13 @@ export const ApiTokenDialog = ({
     onSuccess: token => {
       setCreated(token);
       if (account === undefined) {
-        void queryClient.invalidateQueries({ queryKey: apiTokensQuery.queryKey });
+        void queryClient.invalidateQueries({
+          queryKey: apiTokensQuery.queryKey
+        });
       } else {
-        void queryClient.invalidateQueries({ queryKey: serviceAccountsQuery(workspace).queryKey });
+        void queryClient.invalidateQueries({
+          queryKey: serviceAccountsQuery(workspace).queryKey
+        });
         void queryClient.invalidateQueries({
           queryKey: serviceAccountTokensQuery(workspace, account.id).queryKey
         });

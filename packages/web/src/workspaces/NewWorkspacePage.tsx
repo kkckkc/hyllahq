@@ -31,7 +31,10 @@ export const NewWorkspacePage = () => {
         workspaces =>
           workspaces && [...workspaces, workspace].sort((a, b) => a.name.localeCompare(b.name))
       );
-      await navigate({ to: '/$workspace', params: { workspace: workspace.id } });
+      await navigate({
+        to: '/$workspace',
+        params: { workspace: workspace.id }
+      });
     }
   });
 

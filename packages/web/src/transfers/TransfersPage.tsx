@@ -35,7 +35,10 @@ import {
 import styles from './TransfersPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
-const TABS: { label: string; search: Pick<TransfersSearch, 'status' | 'kind'> }[] = [
+const TABS: {
+  label: string;
+  search: Pick<TransfersSearch, 'status' | 'kind'>;
+}[] = [
   { label: 'All', search: {} },
   { label: 'Running', search: { status: 'running' } },
   { label: 'Failed', search: { status: 'failed' } },

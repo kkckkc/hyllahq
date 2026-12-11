@@ -11,7 +11,11 @@ import { describeAccess, generateOpenApiSpec } from './openApiSpec';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 
-type Operation = { operationId: string; description: string; security?: unknown[] };
+type Operation = {
+  operationId: string;
+  description: string;
+  security?: unknown[];
+};
 type Spec = {
   openapi: string;
   security: unknown[];
@@ -34,7 +38,10 @@ beforeEach(async () => {
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
 });
@@ -66,7 +73,9 @@ describe('OpenAPI document', () => {
         .flatMap(methods => Object.values(methods))
         .find(candidate => candidate.operationId === id)!;
 
-    expect(spec.components.securitySchemes['bearer']).toMatchObject({ scheme: 'bearer' });
+    expect(spec.components.securitySchemes['bearer']).toMatchObject({
+      scheme: 'bearer'
+    });
     expect(spec.security).toEqual([{ bearer: [] }]);
     expect(operation('auth.login').security).toEqual([]);
     expect(operation('records.bulk').security).toBeUndefined();

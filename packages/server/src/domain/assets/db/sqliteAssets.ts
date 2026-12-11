@@ -1,5 +1,12 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
-import type { AssetDb, AssetFilter, AssetRowDb, AssetsDatabase } from './assetsDatabase';
+import type {
+  AssetDb,
+  AssetFilter,
+  AssetLocaleFileDb,
+  AssetRowDb,
+  AssetsDatabase,
+  LocaleFilePurpose
+} from './assetsDatabase';
 
 /** Escapes LIKE wildcards so that the search text is matched literally. */
 const like = (text: string) => `%${text.replace(/[\\%_]/g, match => `\\${match}`)}%`;
@@ -20,6 +27,11 @@ const mapAsset = (row: Record<string, unknown>): AssetRowDb =>
     updated_at: new Date(row['updated_at'] as string)
   }) as AssetRowDb;
 
+const mapFile = (row: Record<string, unknown>): AssetLocaleFileDb => ({
+  ...(row as unknown as AssetLocaleFileDb),
+  created_at: new Date(row['created_at'] as string)
+});
+
 const conditions = (filter: AssetFilter) => {
   const clauses = ['a.workspace_id = ?'];
   const params: unknown[] = [filter.workspaceId];
@@ -30,6 +42,14 @@ const conditions = (filter: AssetFilter) => {
   if (filter.search !== undefined && filter.search !== '') {
     clauses.push("a.name LIKE ? ESCAPE '\\'");
     params.push(like(filter.search));
+  }
+  if (filter.missingAltLocale !== undefined) {
+    clauses.push(
+      `EXISTS (SELECT 1 FROM asset_link l WHERE l.asset_id = a.id AND a.kind = 'image'
+         AND NOT EXISTS (SELECT 1 FROM asset_link_alt t WHERE t.workspace_id = l.workspace_id
+           AND t.link_id = l.id AND t.locale = ?))`
+    );
+    params.push(filter.missingAltLocale);
   }
   const tags = [...new Set(filter.tags ?? [])];
   if (tags.length > 0) {
@@ -130,6 +150,80 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
     this.run('DELETE FROM asset WHERE workspace_id = ? AND id = ?', [workspaceId, id]);
     const { created_by_name: _, usage_count: __, ...deleted } = asset;
     return deleted;
+  }
+
+  async listLocaleFiles(workspaceId: string, assetIds: readonly string[]) {
+    if (assetIds.length === 0) return [];
+    return this.all(
+      `SELECT * FROM asset_locale_file
+       WHERE workspace_id = ? AND asset_id IN (${assetIds.map(() => '?').join(', ')})
+       ORDER BY asset_id, purpose, locale`,
+      [workspaceId, ...assetIds],
+      mapFile
+    );
+  }
+
+  async getLocaleFile(
+    workspaceId: string,
+    assetId: string,
+    purpose: LocaleFilePurpose,
+    locale: string
+  ) {
+    return this.get(
+      `SELECT * FROM asset_locale_file
+       WHERE workspace_id = ? AND asset_id = ? AND purpose = ? AND locale = ?`,
+      [workspaceId, assetId, purpose, locale],
+      mapFile
+    );
+  }
+
+  async putLocaleFile(file: AssetLocaleFileDb) {
+    const previous = await this.getLocaleFile(
+      file.workspace_id,
+      file.asset_id,
+      file.purpose,
+      file.locale
+    );
+    if (previous !== null) {
+      this.run('DELETE FROM asset_locale_file WHERE workspace_id = ? AND id = ?', [
+        previous.workspace_id,
+        previous.id
+      ]);
+    }
+    this.run(
+      `INSERT INTO asset_locale_file (workspace_id, id, asset_id, purpose, locale, file_key,
+         content_type, size, sha256, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        file.workspace_id,
+        file.id,
+        file.asset_id,
+        file.purpose,
+        file.locale,
+        file.file_key,
+        file.content_type,
+        file.size,
+        file.sha256,
+        file.created_by,
+        file.created_at.toISOString()
+      ]
+    );
+    return previous;
+  }
+
+  async deleteLocaleFile(
+    workspaceId: string,
+    assetId: string,
+    purpose: LocaleFilePurpose,
+    locale: string
+  ) {
+    const file = await this.getLocaleFile(workspaceId, assetId, purpose, locale);
+    if (file === null) return null;
+    this.run('DELETE FROM asset_locale_file WHERE workspace_id = ? AND id = ?', [
+      workspaceId,
+      file.id
+    ]);
+    return file;
   }
 
   async listTags(workspaceId: string) {

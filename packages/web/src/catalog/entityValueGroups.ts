@@ -1,6 +1,10 @@
 import type { Attribute, AttributeGroup } from '@hyllahq/api-types/attributesContract';
 
-export type ValueSection = { id: string; label: string; attributes: Attribute[] };
+export type ValueSection = {
+  id: string;
+  label: string;
+  attributes: Attribute[];
+};
 
 const OTHER = 'other';
 

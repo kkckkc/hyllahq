@@ -22,7 +22,10 @@ export const CAPABILITY_INFO: Record<Capability, { label: string; description: s
     label: 'Enter the workspace',
     description: 'See the workspace and read its schema and reference data.'
   },
-  'data.view': { label: 'View records', description: 'Read records, their values and relations.' },
+  'data.view': {
+    label: 'View records',
+    description: 'Read records, their values and relations.'
+  },
   'data.edit': {
     label: 'Edit records',
     description: 'Create, change and delete records, values, relations and classification.'
@@ -36,7 +39,10 @@ export const CAPABILITY_INFO: Record<Capability, { label: string; description: s
     label: 'Manage members',
     description: 'Give users access to the workspace and manage roles.'
   },
-  'audit.view': { label: 'View the audit log', description: 'Read who changed what and when.' }
+  'audit.view': {
+    label: 'View the audit log',
+    description: 'Read who changed what and when.'
+  }
 };
 
 /**

@@ -20,8 +20,11 @@ export type MappableAttribute = {
 export const optionsOf = (attribute: MappableAttribute | null) =>
   attribute?.type === 'select' || attribute?.type === 'multi_select'
     ? (
-        (attribute.config as { options?: { code: string; label: string; retired?: boolean }[] })
-          .options ?? []
+        (
+          attribute.config as {
+            options?: { code: string; label: string; retired?: boolean }[];
+          }
+        ).options ?? []
       ).filter(option => !option.retired)
     : [];
 
@@ -71,7 +74,10 @@ export const guessColumn = (
 export const withAttribute = (
   draft: ColumnDraft,
   attribute: MappableAttribute | null,
-  keep: { locale: string; channel: string } = { locale: draft.locale, channel: draft.channel }
+  keep: { locale: string; channel: string } = {
+    locale: draft.locale,
+    channel: draft.channel
+  }
 ): ColumnDraft => ({
   column: draft.column,
   ...(attribute?.id === draft.attribute_id && draft.value_map

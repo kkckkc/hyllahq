@@ -105,10 +105,14 @@ export const requireRecordRight = async (
     })) === 'denied';
   if (capability === 'data.view') {
     if (attributeOut) {
-      throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this attribute' });
+      throw new ORPCError('FORBIDDEN', {
+        message: 'You do not have access to this attribute'
+      });
     }
     if (value?.locale !== undefined && value.locale !== '') {
-      throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
+      throw new ORPCError('FORBIDDEN', {
+        message: 'You do not have access to this locale'
+      });
     }
     throw notFound();
   }

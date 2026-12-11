@@ -37,7 +37,11 @@ export const localesContract = {
       .output(z.array(localeSchema)),
     create: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'POST', path: '/workspaces/{workspace}/locales', successStatus: 201 })
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/locales',
+        successStatus: 201
+      })
       .input(
         workspaceParam.extend({
           code: localeCodeSchema,

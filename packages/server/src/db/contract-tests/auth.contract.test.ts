@@ -63,7 +63,11 @@ for (const { driver, create, skip } of databases) {
     });
 
     it('keeps service accounts per workspace', async () => {
-      await db.workspaces.createWorkspace({ id: 'hemma', name: 'Hemma', created_at: now });
+      await db.workspaces.createWorkspace({
+        id: 'hemma',
+        name: 'Hemma',
+        created_at: now
+      });
       const service = (username: string, workspace: string, created_at = now) =>
         user({
           username,
@@ -80,7 +84,10 @@ for (const { driver, create, skip } of databases) {
       await db.auth.createUser(service('svc-c', 'hemma'));
       await db.auth.createUser(user({ username: 'person', email: null }));
 
-      expect(first).toMatchObject({ kind: 'service', service_workspace_id: 'default' });
+      expect(first).toMatchObject({
+        kind: 'service',
+        service_workspace_id: 'default'
+      });
       expect((await db.auth.listServiceAccounts('default')).map(u => u.id)).toEqual([
         first.id,
         second.id
@@ -117,11 +124,20 @@ for (const { driver, create, skip } of databases) {
 
       const updated = await db.auth.updateUser(
         first.id,
-        { display_name: 'Ay', is_admin: true, is_active: false, email: undefined },
+        {
+          display_name: 'Ay',
+          is_admin: true,
+          is_active: false,
+          email: undefined
+        },
         later
       );
 
-      expect(updated).toMatchObject({ display_name: 'Ay', is_admin: true, is_active: false });
+      expect(updated).toMatchObject({
+        display_name: 'Ay',
+        is_admin: true,
+        is_active: false
+      });
       expect(updated?.updated_at).toEqual(later);
       expect((await db.auth.listUsers()).map(u => u.username).sort()).toEqual(['a', 'b']);
       expect(await db.auth.updateUser(randomUUID(), { is_admin: true }, later)).toBeNull();
@@ -163,9 +179,18 @@ for (const { driver, create, skip } of databases) {
 
     it('saves and deletes throttle counters', async () => {
       const empty = await db.auth.lockThrottle('key', now);
-      expect(empty).toMatchObject({ failures: 0, lockouts: 0, locked_until: null });
+      expect(empty).toMatchObject({
+        failures: 0,
+        lockouts: 0,
+        locked_until: null
+      });
 
-      const saved = { ...empty, failures: 2, last_attempt_at: now, locked_until: now };
+      const saved = {
+        ...empty,
+        failures: 2,
+        last_attempt_at: now,
+        locked_until: now
+      };
       await db.auth.saveThrottle(saved);
       expect(await db.auth.lockThrottle('key', new Date())).toEqual(saved);
 
@@ -189,9 +214,20 @@ for (const { driver, create, skip } of databases) {
         client_ip: null
       };
       const old = new Date(now.getTime() - 91 * 86_400_000);
-      await db.auth.createSecurityEvent({ ...event, id: 'old', occurred_at: old });
-      await db.auth.createSecurityEvent({ ...event, id: 'new', occurred_at: now });
-      await db.auth.saveThrottle({ ...(await db.auth.lockThrottle('stale', old)), failures: 3 });
+      await db.auth.createSecurityEvent({
+        ...event,
+        id: 'old',
+        occurred_at: old
+      });
+      await db.auth.createSecurityEvent({
+        ...event,
+        id: 'new',
+        occurred_at: now
+      });
+      await db.auth.saveThrottle({
+        ...(await db.auth.lockThrottle('stale', old)),
+        failures: 3
+      });
 
       await purgeExpiredLoginData(db, 90, now);
 

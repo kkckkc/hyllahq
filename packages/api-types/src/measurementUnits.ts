@@ -70,7 +70,11 @@ export const measurementFamilies = {
     units: {
       K: { label: 'Kelvin', factor: 1 },
       C: { label: 'Degree Celsius', factor: 1, offset: 273.15 },
-      F: { label: 'Degree Fahrenheit', factor: 5 / 9, offset: (459.67 * 5) / 9 }
+      F: {
+        label: 'Degree Fahrenheit',
+        factor: 5 / 9,
+        offset: (459.67 * 5) / 9
+      }
     }
   },
   power: {

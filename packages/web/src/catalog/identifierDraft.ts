@@ -13,10 +13,16 @@ export const checkIdentifier = (
   if (system === '') return { ok: false, message: 'Enter the system, for example gtin' };
   if (identifier === '') return { ok: false, message: 'Enter the identifier' };
   if (system.length > MAX_SYSTEM) {
-    return { ok: false, message: `The system can be at most ${MAX_SYSTEM} characters` };
+    return {
+      ok: false,
+      message: `The system can be at most ${MAX_SYSTEM} characters`
+    };
   }
   if (identifier.length > MAX_IDENTIFIER) {
-    return { ok: false, message: `The identifier can be at most ${MAX_IDENTIFIER} characters` };
+    return {
+      ok: false,
+      message: `The identifier can be at most ${MAX_IDENTIFIER} characters`
+    };
   }
   const same = (item: { system: string; id: string }) =>
     item.system === system && item.id === identifier;

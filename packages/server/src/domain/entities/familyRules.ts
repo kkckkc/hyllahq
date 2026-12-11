@@ -31,11 +31,19 @@ export const effectiveRequirements = (
 ) => {
   const result = new Map<string, RequirementLike & { inherited: boolean }>();
   for (const r of typeReqs) {
-    result.set(keyOf(r), { channel: r.channel, attribute_id: r.attribute_id, inherited: true });
+    result.set(keyOf(r), {
+      channel: r.channel,
+      attribute_id: r.attribute_id,
+      inherited: true
+    });
   }
   for (const r of familyReqs) {
     if (!result.has(keyOf(r))) {
-      result.set(keyOf(r), { channel: r.channel, attribute_id: r.attribute_id, inherited: false });
+      result.set(keyOf(r), {
+        channel: r.channel,
+        attribute_id: r.attribute_id,
+        inherited: false
+      });
     }
   }
   return [...result.values()].sort(

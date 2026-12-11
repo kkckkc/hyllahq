@@ -62,9 +62,10 @@ const router = base.router({
         const key = `${locale}\u0000${channel}`;
         const cached = cache.get(key);
         if (cached) return cached;
-        const loaded = readValues(db, input.workspace, input.id, { locale, channel }).then(
-          values => new Set(values.filter(v => !isEmpty(v.value)).map(v => v.attribute_id))
-        );
+        const loaded = readValues(db, input.workspace, input.id, {
+          locale,
+          channel
+        }).then(values => new Set(values.filter(v => !isEmpty(v.value)).map(v => v.attribute_id)));
         cache.set(key, loaded);
         return loaded;
       };
@@ -97,7 +98,10 @@ const router = base.router({
         const messages: string[] = [];
         try {
           parseAttributeValue(
-            { type: attribute.type, config: attribute.config } as AttributeDefinition,
+            {
+              type: attribute.type,
+              config: attribute.config
+            } as AttributeDefinition,
             candidate.value,
             { previous: candidate.value, warnings: messages }
           );
@@ -105,7 +109,11 @@ const router = base.router({
             db,
             input.workspace,
             attribute,
-            { entityId: input.id, locale: candidate.locale, channel: candidate.channel },
+            {
+              entityId: input.id,
+              locale: candidate.locale,
+              channel: candidate.channel
+            },
             candidate.value
           );
           if (conflict !== null) messages.push(conflict);
@@ -129,4 +137,7 @@ const router = base.router({
 });
 
 export const createValidationHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

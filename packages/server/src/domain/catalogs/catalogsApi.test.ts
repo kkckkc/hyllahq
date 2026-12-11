@@ -40,7 +40,10 @@ const call = (method: string, path: string, body?: unknown, cookie = admin) =>
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   const memberUser = await db.auth.createUser({
     id: randomUUID(),
     username: 'member',
@@ -58,7 +61,10 @@ beforeEach(async () => {
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -74,13 +80,19 @@ describe('catalogs', () => {
   it('creates, lists, updates and deletes a catalog', async () => {
     const created = await createCatalog({ code: 'sweden', label: 'Sweden' });
     expect(created.status).toBe(201);
-    expect(await created.json()).toMatchObject({ workspace: 'default', code: 'sweden' });
+    expect(await created.json()).toMatchObject({
+      workspace: 'default',
+      code: 'sweden'
+    });
 
     const listed = await call('GET', base, undefined, member);
     expect(((await listed.json()) as unknown[]).length).toBe(1);
 
     const updated = await call('PATCH', `${base}/sweden`, { label: 'Sverige' });
-    expect(await updated.json()).toMatchObject({ code: 'sweden', label: 'Sverige' });
+    expect(await updated.json()).toMatchObject({
+      code: 'sweden',
+      label: 'Sverige'
+    });
     const kept = await call('PATCH', `${base}/sweden`, {});
     expect(await kept.json()).toMatchObject({ label: 'Sverige' });
 
@@ -112,7 +124,10 @@ describe('catalogs', () => {
       catalog_code: 'sweden'
     });
     expect(await created.json()).toMatchObject({ catalog_code: 'sweden' });
-    const without = await call('POST', channels, { code: 'print', label: 'Print' });
+    const without = await call('POST', channels, {
+      code: 'print',
+      label: 'Print'
+    });
     expect(await without.json()).toMatchObject({ catalog_code: null });
 
     const unknown = await call('POST', channels, {
@@ -121,7 +136,9 @@ describe('catalogs', () => {
       catalog_code: 'missing'
     });
     expect(unknown.status).toBe(400);
-    const badUpdate = await call('PATCH', `${channels}/print`, { catalog_code: 'missing' });
+    const badUpdate = await call('PATCH', `${channels}/print`, {
+      catalog_code: 'missing'
+    });
     expect(badUpdate.status).toBe(400);
 
     // Fields left out are kept, and null moves the channel out of the catalog
@@ -129,7 +146,9 @@ describe('catalogs', () => {
     expect(await kept.json()).toMatchObject({ catalog_code: 'sweden' });
 
     expect((await call('DELETE', `${base}/sweden`)).status).toBe(409);
-    const cleared = await call('PATCH', `${channels}/web`, { catalog_code: null });
+    const cleared = await call('PATCH', `${channels}/web`, {
+      catalog_code: null
+    });
     expect(await cleared.json()).toMatchObject({ catalog_code: null });
     expect((await call('DELETE', `${base}/sweden`)).status).toBe(200);
   });
@@ -140,7 +159,10 @@ describe('assortment', () => {
   let entityTypeId: string;
 
   const makeEntity = async (body: Record<string, unknown> = {}) => {
-    const response = await call('POST', entityBase, { entity_type_id: entityTypeId, ...body });
+    const response = await call('POST', entityBase, {
+      entity_type_id: entityTypeId,
+      ...body
+    });
     expect(response.status).toBe(201);
     return ((await response.json()) as { id: string }).id;
   };
@@ -160,12 +182,18 @@ describe('assortment', () => {
     const id = await makeEntity();
     const other = await makeEntity();
 
-    const added = await call('POST', `${entityBase}/${id}/catalogs`, { catalog_code: 'sweden' });
+    const added = await call('POST', `${entityBase}/${id}/catalogs`, {
+      catalog_code: 'sweden'
+    });
     expect(added.status).toBe(200);
     expect(await added.json()).toMatchObject({ code: 'sweden' });
     // Adding again changes nothing
     expect(
-      (await call('POST', `${entityBase}/${id}/catalogs`, { catalog_code: 'sweden' })).status
+      (
+        await call('POST', `${entityBase}/${id}/catalogs`, {
+          catalog_code: 'sweden'
+        })
+      ).status
     ).toBe(200);
 
     const listed = (await (await call('GET', `${entityBase}/${id}/catalogs`)).json()) as {
@@ -213,7 +241,9 @@ describe('assortment', () => {
   });
 
   it('creates a record straight into catalogs, or not at all', async () => {
-    const id = await makeEntity({ catalog_codes: ['sweden', 'norway', 'sweden'] });
+    const id = await makeEntity({
+      catalog_codes: ['sweden', 'norway', 'sweden']
+    });
     const listed = (await (await call('GET', `${entityBase}/${id}/catalogs`)).json()) as {
       code: string;
     }[];
@@ -247,7 +277,9 @@ describe('assortment', () => {
 
   it('writes assortment changes to the audit log', async () => {
     const id = await makeEntity({ catalog_codes: ['sweden'] });
-    await call('POST', `${entityBase}/${id}/catalogs`, { catalog_code: 'norway' });
+    await call('POST', `${entityBase}/${id}/catalogs`, {
+      catalog_code: 'norway'
+    });
     await call('DELETE', `${entityBase}/${id}/catalogs/sweden`);
 
     const response = await call(

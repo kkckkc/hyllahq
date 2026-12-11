@@ -10,7 +10,11 @@ import {
 const parse = (json: unknown) => (typeof json === 'string' ? JSON.parse(json) : null);
 
 const withValues = <T>(row: Record<string, unknown>) =>
-  ({ ...row, old_value: parse(row['old_value']), new_value: parse(row['new_value']) }) as T;
+  ({
+    ...row,
+    old_value: parse(row['old_value']),
+    new_value: parse(row['new_value'])
+  }) as T;
 
 const placeholders = (count: number) => Array.from({ length: count }, () => '?').join(', ');
 

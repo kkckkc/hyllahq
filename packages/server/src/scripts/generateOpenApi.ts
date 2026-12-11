@@ -8,7 +8,9 @@ const target = resolve(import.meta.dirname, '../../../../docs/openapi.json');
 
 /** Writes docs/openapi.json from the contracts, or with --check fails when it is out of date. */
 const main = async () => {
-  const { values } = parseArgs({ options: { check: { type: 'boolean', default: false } } });
+  const { values } = parseArgs({
+    options: { check: { type: 'boolean', default: false } }
+  });
   const content = `${JSON.stringify(await generateOpenApiSpec(), null, 2)}\n`;
 
   if (!values.check) {

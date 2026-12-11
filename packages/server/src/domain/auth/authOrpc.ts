@@ -28,7 +28,10 @@ const writeCookies = (
     event,
     config.isProduction,
     { token: tokens.access_token, maxAge: tokens.expires_in },
-    { token: tokens.refresh_token, maxAge: tokenService.expirySeconds('refresh') }
+    {
+      token: tokens.refresh_token,
+      maxAge: tokenService.expirySeconds('refresh')
+    }
   );
 };
 
@@ -36,7 +39,9 @@ const clientIpOf = ({ event, resolveClientIp }: PublicContext) =>
   resolveClientIp(event.req.ip, event.req.headers.get('x-forwarded-for'));
 
 const invalidRefreshToken = () =>
-  new ORPCError('UNAUTHORIZED', { message: 'Invalid or expired refresh token' });
+  new ORPCError('UNAUTHORIZED', {
+    message: 'Invalid or expired refresh token'
+  });
 
 const publicAuthRouter = publicRouter.router({
   health: publicRouter.health.handler(() => ({ status: 'ok' as const })),
@@ -66,21 +71,34 @@ const publicAuthRouter = publicRouter.router({
 
       if (result.status !== 'invalid') await releaseAttempt(db, attempt.reservation);
       if (result.status !== 'ok') {
-        await recordSecurityEvent(db, { ...securityEvent, type: 'login_failed' });
+        await recordSecurityEvent(db, {
+          ...securityEvent,
+          type: 'login_failed'
+        });
         if (result.status === 'invalid' && attempt.reservation.some(counter => counter.locked)) {
-          await recordSecurityEvent(db, { ...securityEvent, type: 'login_locked' });
+          await recordSecurityEvent(db, {
+            ...securityEvent,
+            type: 'login_locked'
+          });
         }
       }
       if (result.status === 'invalid') {
-        throw new ORPCError('UNAUTHORIZED', { message: 'Invalid username or password' });
+        throw new ORPCError('UNAUTHORIZED', {
+          message: 'Invalid username or password'
+        });
       }
       if (result.status === 'inactive') {
-        throw new ORPCError('FORBIDDEN', { message: 'User account is inactive' });
+        throw new ORPCError('FORBIDDEN', {
+          message: 'User account is inactive'
+        });
       }
 
       await context.db.auth.updateUserLastLogin(result.user.id, new Date());
       const tokens = await issueTokenPair(context.db, context.tokenService, result.user.id);
-      await recordSecurityEvent(db, { ...securityEvent, type: 'login_succeeded' });
+      await recordSecurityEvent(db, {
+        ...securityEvent,
+        type: 'login_succeeded'
+      });
       writeCookies(context, tokens);
       return tokens;
     }),
@@ -144,14 +162,18 @@ const protectedAuthRouter = protectedRouter.router({
       const { db, passwordHasher, tokenService } = context;
       const { user } = context.event.context;
       if (context.config.authMode !== 'local' || user.auth_provider !== 'local') {
-        throw new ORPCError('FORBIDDEN', { message: 'The password is managed elsewhere' });
+        throw new ORPCError('FORBIDDEN', {
+          message: 'The password is managed elsewhere'
+        });
       }
 
       const matches =
         !!user.password_hash &&
         (await passwordHasher.verify(user.password_hash, input.current_password));
       if (!matches)
-        throw new ORPCError('BAD_REQUEST', { message: 'Current password is incorrect' });
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'Current password is incorrect'
+        });
 
       const now = new Date();
       await db.auth.updateUser(
@@ -176,7 +198,11 @@ const protectedAuthRouter = protectedRouter.router({
 
 export const createPublicHandler = (deps: AppDependencies) => {
   const resolveClientIp = createClientIpResolver(deps.config.trustedProxies);
-  return createOrpcHandler(publicAuthRouter, event => ({ ...deps, event, resolveClientIp }));
+  return createOrpcHandler(publicAuthRouter, event => ({
+    ...deps,
+    event,
+    resolveClientIp
+  }));
 };
 
 export const createProtectedAuthHandler = (deps: AppDependencies) =>

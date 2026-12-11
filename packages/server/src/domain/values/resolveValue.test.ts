@@ -34,7 +34,10 @@ describe('resolveValue', () => {
     ];
     expect(resolveValue({ ...request, candidates })?.value).toBe('rule');
     expect(
-      resolveValue({ ...request, candidates: candidates.filter(c => c.source !== 'rule:7') })?.value
+      resolveValue({
+        ...request,
+        candidates: candidates.filter(c => c.source !== 'rule:7')
+      })?.value
     ).toBe('erp');
   });
 
@@ -47,7 +50,11 @@ describe('resolveValue', () => {
     const request = { chain: ['self'], locales, channel: '' };
     const english = [candidate({ locale: 'en', value: 'en' })];
 
-    const viaChain = resolveValue({ ...request, candidates: english, locale: 'sv-FI' });
+    const viaChain = resolveValue({
+      ...request,
+      candidates: english,
+      locale: 'sv-FI'
+    });
     expect(viaChain?.value).toBe('en');
     expect(viaChain?.fallback).toEqual({ locale: 'en' });
 
@@ -114,7 +121,10 @@ describe('resolveValue', () => {
     const english = candidate({ locale: 'en', value: 'en' });
 
     expect(
-      resolveValue({ ...request, candidates: [unlocalised, unlocalisedWeb, english] })?.value
+      resolveValue({
+        ...request,
+        candidates: [unlocalised, unlocalisedWeb, english]
+      })?.value
     ).toBe('en');
     // Nothing localised is left, so the unlocalised values apply, channel specific first
     expect(resolveValue({ ...request, candidates: [unlocalised, unlocalisedWeb] })?.value).toBe(
@@ -162,7 +172,12 @@ describe('resolveValue', () => {
       candidate({ entity_id: 'size', locale: 'en', value: 'size en' }),
       candidate({ entity_id: 'model', locale: 'sv', value: 'model sv' })
     ];
-    const request = { chain: ['size', 'model'], candidates, channel: '', fallbacks: ['en'] };
+    const request = {
+      chain: ['size', 'model'],
+      candidates,
+      channel: '',
+      fallbacks: ['en']
+    };
     expect(resolveValue({ ...request, locale: 'sv' })?.value).toBe('size en');
   });
 
@@ -218,7 +233,11 @@ describe('resolveValue', () => {
     });
 
     it('falls through to the parent when the entity only has values the policy ignores', () => {
-      const parent = candidate({ entity_id: 'parent', source: 'ui', value: 'inherited' });
+      const parent = candidate({
+        entity_id: 'parent',
+        source: 'ui',
+        value: 'inherited'
+      });
       const result = resolveValue({
         ...request,
         chain: ['self', 'parent'],
@@ -291,10 +310,25 @@ describe('resolveValue explanation', () => {
       sources: ['ui'],
       candidates: [
         candidate({ source: 'import:erp', locale: 'sv', value: 'not listed' }),
-        candidate({ source: 'ui', locale: 'sv', state: 'proposed', value: 'proposal' }),
-        candidate({ entity_id: 'parent', source: 'ui', locale: 'sv', value: 'inherited' }),
+        candidate({
+          source: 'ui',
+          locale: 'sv',
+          state: 'proposed',
+          value: 'proposal'
+        }),
+        candidate({
+          entity_id: 'parent',
+          source: 'ui',
+          locale: 'sv',
+          value: 'inherited'
+        }),
         // Not at an address the read tries, so it is not part of the story
-        candidate({ entity_id: 'parent', source: 'ui', locale: 'en', value: 'english' })
+        candidate({
+          entity_id: 'parent',
+          source: 'ui',
+          locale: 'en',
+          value: 'english'
+        })
       ]
     });
     expect(result?.value).toBe('inherited');
@@ -307,8 +341,22 @@ describe('resolveValue explanation', () => {
         rank: null,
         pattern: null
       },
-      { entity: 'self', locale: 'sv', source: 'ui', outcome: 'not_active', rank: 0, pattern: 'ui' },
-      { entity: 'parent', locale: 'sv', source: 'ui', outcome: 'won', rank: 0, pattern: 'ui' }
+      {
+        entity: 'self',
+        locale: 'sv',
+        source: 'ui',
+        outcome: 'not_active',
+        rank: 0,
+        pattern: 'ui'
+      },
+      {
+        entity: 'parent',
+        locale: 'sv',
+        source: 'ui',
+        outcome: 'won',
+        rank: 0,
+        pattern: 'ui'
+      }
     ]);
   });
 
@@ -317,7 +365,12 @@ describe('resolveValue explanation', () => {
       candidate({ source: 'ui', value: 'a' }),
       candidate({ source: 'import:erp', value: 'b' })
     ];
-    const result = resolveValue({ chain: ['self'], locale: '', channel: '', candidates });
+    const result = resolveValue({
+      chain: ['self'],
+      locale: '',
+      channel: '',
+      candidates
+    });
     expect(result?.explanation.map(entry => entry.candidate)).toEqual(candidates);
     expect(candidates).toHaveLength(2);
   });

@@ -18,7 +18,11 @@ const providerFor = (user: Partial<UserDbResult> | null) =>
     hasher
   );
 
-const local = { auth_provider: 'local', password_hash: 'secret', is_active: true };
+const local = {
+  auth_provider: 'local',
+  password_hash: 'secret',
+  is_active: true
+};
 const attempt = { username: 'jane', password: 'secret' };
 
 describe('local auth provider', () => {

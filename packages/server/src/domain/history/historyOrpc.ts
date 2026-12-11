@@ -77,13 +77,18 @@ const router = base.router({
         'Version not found'
       );
       const changes = await readable(context, input.workspace, input.id, result.changes);
-      return { version: toVersion(result.version), changes: changes.map(toChange) };
+      return {
+        version: toVersion(result.version),
+        changes: changes.map(toChange)
+      };
     }),
 
     compare: base.history.compare.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       if (input.from >= input.to) {
-        throw new ORPCError('BAD_REQUEST', { message: '`from` must be before `to`' });
+        throw new ORPCError('BAD_REQUEST', {
+          message: '`from` must be before `to`'
+        });
       }
       const changes = await context.db.history.listChangesBetween(
         input.workspace,
@@ -135,4 +140,7 @@ const router = base.router({
 });
 
 export const createHistoryHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

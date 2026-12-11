@@ -246,7 +246,10 @@ export const transfersContract = {
     imports: {
       start: oc
         .meta(access({ capability: 'data.edit' }))
-        .route({ method: 'POST', path: '/workspaces/{workspace}/transfers/imports' })
+        .route({
+          method: 'POST',
+          path: '/workspaces/{workspace}/transfers/imports'
+        })
         .input(z.intersection(workspaceParam, importSpecSchema))
         .output(transferRunSchema),
       push: oc
@@ -275,7 +278,10 @@ export const transfersContract = {
     runs: {
       list: oc
         .meta(access({ capability: 'data.view' }))
-        .route({ method: 'GET', path: '/workspaces/{workspace}/transfers/runs' })
+        .route({
+          method: 'GET',
+          path: '/workspaces/{workspace}/transfers/runs'
+        })
         .input(
           workspaceParam.extend({
             status: transferStatusSchema.optional(),
@@ -284,15 +290,26 @@ export const transfersContract = {
             offset: z.coerce.number().int().min(0).default(0)
           })
         )
-        .output(z.object({ items: z.array(transferRunSchema), total: z.number().int() })),
+        .output(
+          z.object({
+            items: z.array(transferRunSchema),
+            total: z.number().int()
+          })
+        ),
       get: oc
         .meta(access({ capability: 'data.view' }))
-        .route({ method: 'GET', path: '/workspaces/{workspace}/transfers/runs/{id}' })
+        .route({
+          method: 'GET',
+          path: '/workspaces/{workspace}/transfers/runs/{id}'
+        })
         .input(runParams)
         .output(transferRunSchema),
       errors: oc
         .meta(access({ capability: 'data.view' }))
-        .route({ method: 'GET', path: '/workspaces/{workspace}/transfers/runs/{id}/errors' })
+        .route({
+          method: 'GET',
+          path: '/workspaces/{workspace}/transfers/runs/{id}/errors'
+        })
         .input(
           runParams.extend({
             after: z.coerce.number().int().min(0).default(0).describe('The last seq seen'),

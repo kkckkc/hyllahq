@@ -68,7 +68,12 @@ describe('resolveAssets', () => {
   it('tells a link hidden here from one hidden above', () => {
     const links = [link('m1', 'model', 'gallery')];
     const hidden = [{ entity_id: 'colour', link_id: 'm1' }];
-    const [here] = resolveAssets({ chain: ['colour', 'model'], links, hidden, singleRoles });
+    const [here] = resolveAssets({
+      chain: ['colour', 'model'],
+      links,
+      hidden,
+      singleRoles
+    });
     expect([here!.hidden_here, here!.hidden_above]).toEqual([true, false]);
     const [above] = resolveAssets({ chain, links, hidden, singleRoles });
     expect([above!.hidden_here, above!.hidden_above]).toEqual([false, true]);

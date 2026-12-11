@@ -178,7 +178,9 @@ for (const { driver, create, skip } of databases) {
         /does not vary by channel/
       );
       await setValue(db, context, address, 'x');
-      expect((await db.values.getResolved('default', id))?.[plain.id]).toEqual({ '|': 'x' });
+      expect((await db.values.getResolved('default', id))?.[plain.id]).toEqual({
+        '|': 'x'
+      });
     });
 
     it('keeps one candidate per source and address', async () => {
@@ -233,7 +235,11 @@ for (const { driver, create, skip } of databases) {
       const id = await entity();
       expect(
         await codeOf(
-          db.values.upsertCandidate({ ...candidate, entity_id: id, workspace_id: 'other' })
+          db.values.upsertCandidate({
+            ...candidate,
+            entity_id: id,
+            workspace_id: 'other'
+          })
         )
       ).toBe('foreign');
     });
@@ -245,7 +251,11 @@ for (const { driver, create, skip } of databases) {
       await set(id, 'ui', 'by hand');
       await set(id, 'erp', 'changed in erp');
       expect(await resolved(id)).toEqual({ '|': 'by hand' });
-      await removeValue(db, context, { entityId: id, attributeId: text.id, source: 'ui' });
+      await removeValue(db, context, {
+        entityId: id,
+        attributeId: text.id,
+        source: 'ui'
+      });
       expect(await resolved(id)).toEqual({ '|': 'changed in erp' });
     });
 
@@ -264,7 +274,10 @@ for (const { driver, create, skip } of databases) {
       });
 
       // A channel override for sv-FI is a different address that falls back to sv-SE web
-      await set(id, 'erp', 'only in finland', { locale: 'sv-FI', channel: 'print' });
+      await set(id, 'erp', 'only in finland', {
+        locale: 'sv-FI',
+        channel: 'print'
+      });
       expect((await resolved(id))?.['sv-FI|print']).toBe('only in finland');
     });
 
@@ -281,13 +294,21 @@ for (const { driver, create, skip } of databases) {
 
       await set(size, 'ui', 'size text');
       expect(await resolved(size)).toEqual({ '|': 'size text' });
-      await removeValue(db, context, { entityId: size, attributeId: text.id, source: 'ui' });
+      await removeValue(db, context, {
+        entityId: size,
+        attributeId: text.id,
+        source: 'ui'
+      });
       expect(await resolved(size)).toEqual({ '|': 'colour text' });
     });
 
     it('keeps proposals out of the result until they are accepted', async () => {
       const id = await entity();
-      const address = { entityId: id, attributeId: text.id, source: 'ai:enrich' };
+      const address = {
+        entityId: id,
+        attributeId: text.id,
+        source: 'ai:enrich'
+      };
       await setValue(db, context, address, 'suggestion', { state: 'proposed' });
       expect(await resolved(id)).toEqual({});
       await setValueState(db, context, address, 'active');
@@ -327,22 +348,39 @@ for (const { driver, create, skip } of databases) {
       });
       expect(candidate?.updated_at).toBeInstanceOf(Date);
       const [changeSet] = await db.values.listChangeSets('default');
-      expect(changeSet).toMatchObject({ actor: 'tester', token: 'token-1', job: 'run-1' });
+      expect(changeSet).toMatchObject({
+        actor: 'tester',
+        token: 'token-1',
+        job: 'run-1'
+      });
 
       // A later write replaces all of it, so the candidate never mixes two writers
       await setValue(db, { workspaceId: 'default' }, key, 'changed');
       const rewritten = (await db.values.listCandidates('default', [id]))[0];
-      expect(rewritten).toMatchObject({ actor: null, token: null, job: null, raw_ref: null });
+      expect(rewritten).toMatchObject({
+        actor: null,
+        token: null,
+        job: null,
+        raw_ref: null
+      });
     });
 
     it('records every write in a change set with gapless, increasing sequences', async () => {
       const id = await entity();
       await set(id, 'erp', 'one');
       await set(id, 'erp', 'two');
-      await removeValue(db, context, { entityId: id, attributeId: text.id, source: 'erp' });
+      await removeValue(db, context, {
+        entityId: id,
+        attributeId: text.id,
+        source: 'erp'
+      });
       // Nothing to remove, so nothing is recorded
       expect(
-        await removeValue(db, context, { entityId: id, attributeId: text.id, source: 'erp' })
+        await removeValue(db, context, {
+          entityId: id,
+          attributeId: text.id,
+          source: 'erp'
+        })
       ).toBe(false);
 
       const sets = await db.values.listChangeSets('default');

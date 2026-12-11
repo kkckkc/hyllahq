@@ -43,7 +43,10 @@ const createLocale = (code: string, fallback_code: string | null = null, cookie 
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   const memberUser = await db.auth.createUser({
     id: randomUUID(),
     username: 'member',
@@ -61,7 +64,10 @@ beforeEach(async () => {
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -75,19 +81,28 @@ describe('locales', () => {
     expect((await createLocale('en')).status).toBe(201);
     const created = await createLocale('sv-SE', 'en');
     expect(created.status).toBe(201);
-    expect(await created.json()).toMatchObject({ code: 'sv-SE', fallback_code: 'en' });
+    expect(await created.json()).toMatchObject({
+      code: 'sv-SE',
+      fallback_code: 'en'
+    });
 
     const listed = await call('GET', base, undefined, member);
     expect(((await listed.json()) as { code: string }[]).map(l => l.code)).toEqual(['en', 'sv-SE']);
 
-    const updated = await call('PATCH', `${base}/sv-SE`, { label: 'Swedish', fallback_code: null });
+    const updated = await call('PATCH', `${base}/sv-SE`, {
+      label: 'Swedish',
+      fallback_code: null
+    });
     expect(await updated.json()).toMatchObject({
       label: 'Swedish',
       fallback_code: null,
       enabled: true
     });
     const off = await call('PATCH', `${base}/sv-SE`, { enabled: false });
-    expect(await off.json()).toMatchObject({ label: 'Swedish', enabled: false });
+    expect(await off.json()).toMatchObject({
+      label: 'Swedish',
+      enabled: false
+    });
     const on = await call('PATCH', `${base}/sv-SE`, { enabled: true });
     expect(await on.json()).toMatchObject({ enabled: true });
 

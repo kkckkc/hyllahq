@@ -26,7 +26,10 @@ const call = async (method: string, path: string, body?: unknown) => {
     body: body === undefined ? undefined : JSON.stringify(body)
   });
   const text = await response.text();
-  return { status: response.status, body: (text ? JSON.parse(text) : null) as Json };
+  return {
+    status: response.status,
+    body: (text ? JSON.parse(text) : null) as Json
+  };
 };
 
 const create = async (path: string, body: Record<string, unknown>) => {
@@ -36,18 +39,30 @@ const create = async (path: string, body: Record<string, unknown>) => {
 };
 
 const attribute = (code: string, extra: Record<string, unknown> = {}) =>
-  create('/attributes', { code, label: code, type: 'text', config: {}, ...extra });
+  create('/attributes', {
+    code,
+    label: code,
+    type: 'text',
+    config: {},
+    ...extra
+  });
 const group = (code: string, extra: Record<string, unknown> = {}) =>
   create('/attribute-groups', { code, label: code, ...extra });
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   const login = await app.request('/api/auth/login', {
@@ -82,8 +97,12 @@ describe('effective attributes', () => {
     const title = await attribute('title');
     const baseGroup = await group('base', {});
     const seo = await group('seo', {});
-    await call('PATCH', `${base}/attributes/${name.id}`, { group_ids: [baseGroup.id, seo.id] });
-    await call('PATCH', `${base}/attributes/${title.id}`, { group_ids: [seo.id] });
+    await call('PATCH', `${base}/attributes/${name.id}`, {
+      group_ids: [baseGroup.id, seo.id]
+    });
+    await call('PATCH', `${base}/attributes/${title.id}`, {
+      group_ids: [seo.id]
+    });
 
     const type = await create('/entity-types', {
       code: 'product',
@@ -110,8 +129,12 @@ describe('requirements', () => {
     const weight = await attribute('weight');
     const baseGroup = await group('base');
     const extra = await group('extra');
-    await call('PATCH', `${base}/attributes/${name.id}`, { group_ids: [baseGroup.id] });
-    await call('PATCH', `${base}/attributes/${weight.id}`, { group_ids: [extra.id] });
+    await call('PATCH', `${base}/attributes/${name.id}`, {
+      group_ids: [baseGroup.id]
+    });
+    await call('PATCH', `${base}/attributes/${weight.id}`, {
+      group_ids: [extra.id]
+    });
     const type = await create('/entity-types', {
       code: 'product',
       label: 'Product',
@@ -146,7 +169,9 @@ describe('requirements', () => {
     ]);
 
     // Clearing the family requirements cannot clear what the type requires
-    await call('PUT', `${base}/families/${family.id}/requirements`, { requirements: [] });
+    await call('PUT', `${base}/families/${family.id}/requirements`, {
+      requirements: []
+    });
     const effective = await call('GET', `${base}/families/${family.id}/effective`);
     expect(effective.body['requirements']).toEqual([
       { channel: 'web', attribute_id: name.id, inherited: true }
@@ -174,8 +199,12 @@ describe('dormant values', () => {
     const weight = await attribute('weight');
     const baseGroup = await group('base');
     const extra = await group('extra');
-    await call('PATCH', `${base}/attributes/${name.id}`, { group_ids: [baseGroup.id] });
-    await call('PATCH', `${base}/attributes/${weight.id}`, { group_ids: [extra.id] });
+    await call('PATCH', `${base}/attributes/${name.id}`, {
+      group_ids: [baseGroup.id]
+    });
+    await call('PATCH', `${base}/attributes/${weight.id}`, {
+      group_ids: [extra.id]
+    });
     const type = await create('/entity-types', {
       code: 'product',
       label: 'Product',
@@ -192,7 +221,9 @@ describe('dormant values', () => {
     });
 
     const put = (attributeId: string, value: string) =>
-      call('PUT', `${base}/entities/${entity.id}/values/${attributeId}/*/*`, { value });
+      call('PUT', `${base}/entities/${entity.id}/values/${attributeId}/*/*`, {
+        value
+      });
     expect((await put(name.id, 'Chair')).status).toBe(200);
     expect((await put(weight.id, '5')).status).toBe(200);
 
@@ -208,7 +239,9 @@ describe('dormant values', () => {
     );
 
     // Move to the default family, which does not include the extra group
-    await call('PATCH', `${base}/entities/${entity.id}`, { family_id: type.default_family_id });
+    await call('PATCH', `${base}/entities/${entity.id}`, {
+      family_id: type.default_family_id
+    });
     expect((await list()).map(v => v['attribute_id'])).toEqual([name.id]);
     const withDormant = await list(true);
     expect(withDormant.find(v => v['attribute_id'] === weight.id)).toMatchObject({
@@ -218,7 +251,9 @@ describe('dormant values', () => {
     // Writes outside the family are refused, and the stored value is untouched
     expect((await put(weight.id, '9')).status).toBe(400);
 
-    await call('PATCH', `${base}/entities/${entity.id}`, { family_id: heavy.id });
+    await call('PATCH', `${base}/entities/${entity.id}`, {
+      family_id: heavy.id
+    });
     expect((await list()).find(v => v['attribute_id'] === weight.id)).toMatchObject({
       dormant: false,
       value: '5'
@@ -228,9 +263,14 @@ describe('dormant values', () => {
 
 describe('scope', () => {
   it('hides local items from global lists but finds them by search', async () => {
-    const type = await create('/entity-types', { code: 'product', label: 'Product' });
+    const type = await create('/entity-types', {
+      code: 'product',
+      label: 'Product'
+    });
     await attribute('global_one');
-    await attribute('local_one', { scope: { kind: 'entity_type', id: type.id } });
+    await attribute('local_one', {
+      scope: { kind: 'entity_type', id: type.id }
+    });
 
     const codes = async (query: string) =>
       ((await call('GET', `${base}/attributes${query}`)).body as Json[]).map(a => a['code']);
@@ -240,8 +280,14 @@ describe('scope', () => {
   });
 
   it('refuses a group scoped to another entity type and warns about another family', async () => {
-    const product = await create('/entity-types', { code: 'product', label: 'Product' });
-    const brand = await create('/entity-types', { code: 'brand', label: 'Brand' });
+    const product = await create('/entity-types', {
+      code: 'product',
+      label: 'Product'
+    });
+    const brand = await create('/entity-types', {
+      code: 'brand',
+      label: 'Brand'
+    });
     const productOnly = await group('product_only', {
       scope: { kind: 'entity_type', id: product.id }
     });
@@ -255,24 +301,33 @@ describe('scope', () => {
       code: 'apparel',
       label: 'Apparel'
     });
-    const local = await group('apparel_only', { scope: { kind: 'family', id: apparel.id } });
+    const local = await group('apparel_only', {
+      scope: { kind: 'family', id: apparel.id }
+    });
     const shoes = await create(`/entity-types/${product.id}/families`, {
       code: 'shoes',
       label: 'Shoes',
       group_ids: [local.id]
     });
     expect(shoes.warnings).toHaveLength(1);
-    const own = await call('PATCH', `${base}/families/${apparel.id}`, { group_ids: [local.id] });
+    const own = await call('PATCH', `${base}/families/${apparel.id}`, {
+      group_ids: [local.id]
+    });
     expect(own.body['warnings']).toBeUndefined();
   });
 
   it('promotes in one step and demotes only when nothing outside uses the item', async () => {
-    const product = await create('/entity-types', { code: 'product', label: 'Product' });
+    const product = await create('/entity-types', {
+      code: 'product',
+      label: 'Product'
+    });
     const apparel = await create(`/entity-types/${product.id}/families`, {
       code: 'apparel',
       label: 'Apparel'
     });
-    const item = await group('fit', { scope: { kind: 'family', id: apparel.id } });
+    const item = await group('fit', {
+      scope: { kind: 'family', id: apparel.id }
+    });
 
     const promoted = await call('POST', `${base}/attribute-groups/${item.id}/promote`, {
       to: { kind: 'global' }
@@ -301,24 +356,36 @@ describe('scope', () => {
   });
 
   it('deletes unused local groups and promotes used ones when the family is deleted', async () => {
-    const product = await create('/entity-types', { code: 'product', label: 'Product' });
+    const product = await create('/entity-types', {
+      code: 'product',
+      label: 'Product'
+    });
     const apparel = await create(`/entity-types/${product.id}/families`, {
       code: 'apparel',
       label: 'Apparel'
     });
-    const unused = await group('unused', { scope: { kind: 'family', id: apparel.id } });
-    const shared = await group('shared', { scope: { kind: 'family', id: apparel.id } });
+    const unused = await group('unused', {
+      scope: { kind: 'family', id: apparel.id }
+    });
+    const shared = await group('shared', {
+      scope: { kind: 'family', id: apparel.id }
+    });
     await create(`/entity-types/${product.id}/families`, {
       code: 'shoes',
       label: 'Shoes',
       group_ids: [shared.id]
     });
-    await call('PATCH', `${base}/families/${apparel.id}`, { group_ids: [unused.id, shared.id] });
+    await call('PATCH', `${base}/families/${apparel.id}`, {
+      group_ids: [unused.id, shared.id]
+    });
 
     expect((await call('DELETE', `${base}/families/${apparel.id}`)).status).toBe(200);
     const groups = (await call('GET', `${base}/attribute-groups?include_local=true`))
       .body as Json[];
     expect(groups.map(g => g['code'])).toEqual(['shared']);
-    expect(groups[0]?.['scope']).toEqual({ kind: 'entity_type', id: product.id });
+    expect(groups[0]?.['scope']).toEqual({
+      kind: 'entity_type',
+      id: product.id
+    });
   });
 });

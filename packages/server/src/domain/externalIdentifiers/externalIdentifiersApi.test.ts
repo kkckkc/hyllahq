@@ -46,7 +46,10 @@ const add = (entity: string, system: string, identifier: string, cookie = admin)
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   const memberUser = await db.auth.createUser({
     id: randomUUID(),
     username: 'member',
@@ -64,7 +67,10 @@ beforeEach(async () => {
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -141,7 +147,10 @@ describe('external identifiers API', () => {
         parent_id: string | null;
       };
     expect(await found('P-1')).toMatchObject({ id: parent, parent_id: null });
-    expect(await found('P-1-RED')).toMatchObject({ id: variant, parent_id: parent });
+    expect(await found('P-1-RED')).toMatchObject({
+      id: variant,
+      parent_id: parent
+    });
     expect((await call('GET', `${base}/identifiers/erp/nope`)).status).toBe(404);
   });
 

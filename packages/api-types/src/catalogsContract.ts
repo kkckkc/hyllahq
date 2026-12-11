@@ -35,7 +35,11 @@ export const catalogsContract = {
       .output(z.array(catalogSchema)),
     create: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'POST', path: '/workspaces/{workspace}/catalogs', successStatus: 201 })
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/catalogs',
+        successStatus: 201
+      })
       .input(workspaceParam.extend({ code: codeSchema, label }))
       .output(catalogSchema),
     update: oc

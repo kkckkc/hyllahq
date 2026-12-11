@@ -21,7 +21,10 @@ describe('cellToValue', () => {
     expect(cellToValue(attr('multi_select'), 'red| blue |')).toEqual(['red', 'blue']);
     expect(cellToValue(attr('entity_reference', { multiple: true }), 'a|b')).toEqual(['a', 'b']);
     expect(cellToValue(attr('entity_reference'), ' a ')).toBe('a');
-    expect(cellToValue(attr('measurement'), '650 cuin')).toEqual({ amount: 650, unit: 'cuin' });
+    expect(cellToValue(attr('measurement'), '650 cuin')).toEqual({
+      amount: 650,
+      unit: 'cuin'
+    });
     expect(cellToValue(attr('price'), '19,90 EUR|21.00 USD')).toEqual([
       { amount: '19.90', currency: 'EUR' },
       { amount: '21.00', currency: 'USD' }

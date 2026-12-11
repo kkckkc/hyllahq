@@ -41,7 +41,10 @@ export const CategoryTreePage = ({ treeCode }: { treeCode?: string }) => {
       await queryClient.invalidateQueries({ queryKey: ['categoryTrees'] });
       await queryClient.invalidateQueries({ queryKey: ['categories'] });
       setDialog(null);
-      await navigate({ to: '/$workspace/category-trees', params: { workspace } });
+      await navigate({
+        to: '/$workspace/category-trees',
+        params: { workspace }
+      });
     }
   });
 

@@ -18,12 +18,24 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 const ALL = 'all';
 const SEARCH_DELAY_MS = 300;
 
-const KINDS: { value: AuditEntry['target_kind']; label: string; noun: string }[] = [
+const KINDS: {
+  value: AuditEntry['target_kind'];
+  label: string;
+  noun: string;
+}[] = [
   { value: 'attribute', label: 'Attributes', noun: 'attribute' },
-  { value: 'attribute_group', label: 'Attribute groups', noun: 'attribute group' },
+  {
+    value: 'attribute_group',
+    label: 'Attribute groups',
+    noun: 'attribute group'
+  },
   { value: 'entity_type', label: 'Entity types', noun: 'entity type' },
   { value: 'family', label: 'Families', noun: 'family' },
-  { value: 'variant_definition', label: 'Variant definitions', noun: 'variant definition' },
+  {
+    value: 'variant_definition',
+    label: 'Variant definitions',
+    noun: 'variant definition'
+  },
   { value: 'entity', label: 'Records', noun: 'record' },
   { value: 'value', label: 'Values', noun: 'value' },
   { value: 'member', label: 'Members', noun: 'member' },
@@ -106,7 +118,11 @@ const Details = ({ entry, who }: { entry: AuditEntry; who: string }) => {
       <div className={styles.summary}>
         <span className={styles.summaryTitle}>{summaryOf(entry)}</span>
         <span className={styles.muted}>
-          {created.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} · {who}
+          {created.toLocaleString(undefined, {
+            dateStyle: 'medium',
+            timeStyle: 'short'
+          })}{' '}
+          · {who}
         </span>
         {entry.message && <span>{entry.message}</span>}
       </div>
@@ -140,7 +156,10 @@ export const AuditLogPage = ({
   const canView = useCan('audit.view');
   const canSeeMembers = useCan('members.manage');
   const log = useQuery({ ...auditQuery(workspace, search), enabled: canView });
-  const members = useQuery({ ...membersQuery(workspace), enabled: canSeeMembers });
+  const members = useQuery({
+    ...membersQuery(workspace),
+    enabled: canSeeMembers
+  });
   const user = useQuery(currentUserQuery);
   const page = search.page ?? 1;
   const q = search.q ?? '';
@@ -151,7 +170,12 @@ export const AuditLogPage = ({
   useEffect(() => {
     if (typed === q) return;
     const timer = setTimeout(
-      () => onSearchChange({ ...search, q: typed === '' ? undefined : typed, page: undefined }),
+      () =>
+        onSearchChange({
+          ...search,
+          q: typed === '' ? undefined : typed,
+          page: undefined
+        }),
       SEARCH_DELAY_MS
     );
     return () => clearTimeout(timer);
@@ -213,7 +237,9 @@ export const AuditLogPage = ({
           items={[{ value: ALL, label: 'Any kind' }, ...KINDS]}
           value={search.kind ?? ALL}
           onValueChange={value =>
-            setFilter({ kind: value === ALL ? undefined : (value as AuditEntry['target_kind']) })
+            setFilter({
+              kind: value === ALL ? undefined : (value as AuditEntry['target_kind'])
+            })
           }
         >
           <SelectTrigger aria-label="Kind" size="sm" />
@@ -230,7 +256,9 @@ export const AuditLogPage = ({
           items={[{ value: ALL, label: 'Any action' }, ...ACTIONS]}
           value={search.action ?? ALL}
           onValueChange={value =>
-            setFilter({ action: value === ALL ? undefined : (value as AuditEntry['action']) })
+            setFilter({
+              action: value === ALL ? undefined : (value as AuditEntry['action'])
+            })
           }
         >
           <SelectTrigger aria-label="Action" size="sm" />
@@ -247,7 +275,10 @@ export const AuditLogPage = ({
           <Select
             items={[
               { value: ALL, label: 'Anyone' },
-              ...members.data.map(member => ({ value: member.user_id, label: member.display_name }))
+              ...members.data.map(member => ({
+                value: member.user_id,
+                label: member.display_name
+              }))
             ]}
             value={search.actor ?? ALL}
             onValueChange={value => setFilter({ actor: value === ALL ? undefined : String(value) })}

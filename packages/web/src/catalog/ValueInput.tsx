@@ -163,7 +163,10 @@ export const ValueInput = ({ attribute, draft, disabled, onChange }: Props) => {
               size="sm"
               disabled={disabled}
               onClick={() =>
-                onChange({ kind: 'price', rows: draft.rows.filter((_, at) => at !== index) })
+                onChange({
+                  kind: 'price',
+                  rows: draft.rows.filter((_, at) => at !== index)
+                })
               }
             >
               Remove
@@ -251,7 +254,10 @@ export const ValueInput = ({ attribute, draft, disabled, onChange }: Props) => {
               size="sm"
               disabled={disabled}
               onClick={() =>
-                onChange({ kind: 'table', rows: draft.rows.filter((_, at) => at !== index) })
+                onChange({
+                  kind: 'table',
+                  rows: draft.rows.filter((_, at) => at !== index)
+                })
               }
             >
               Remove

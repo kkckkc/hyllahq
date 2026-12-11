@@ -37,7 +37,10 @@ let allGroup: string;
 const attribute = async (body: Record<string, unknown>) =>
   (
     (await (
-      await call('POST', `${base}/attributes`, { group_ids: [allGroup], ...body })
+      await call('POST', `${base}/attributes`, {
+        group_ids: [allGroup],
+        ...body
+      })
     ).json()) as { id: string }
   ).id;
 
@@ -46,12 +49,18 @@ const path = (entity: string, attributeId: string, locale = '*', channel = '*') 
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   const login = await app.request('/api/auth/login', {
@@ -152,7 +161,12 @@ beforeEach(async () => {
     localizable: true,
     scopable: true
   });
-  sku = await attribute({ code: 'sku', label: 'SKU', type: 'text', config: {} });
+  sku = await attribute({
+    code: 'sku',
+    label: 'SKU',
+    type: 'text',
+    config: {}
+  });
 });
 
 afterEach(() => db.core.close());
@@ -168,7 +182,10 @@ type Cell = {
 
 const require = (attributes: string[]) =>
   call('PUT', `${base}/entity-types/${typeId}/requirements`, {
-    requirements: attributes.map(attribute_id => ({ channel: 'web', attribute_id }))
+    requirements: attributes.map(attribute_id => ({
+      channel: 'web',
+      attribute_id
+    }))
   });
 
 const cells = async (entity: string) =>
@@ -208,7 +225,10 @@ describe('completeness API', () => {
           missing: [name, sku].toSorted()
         }
       ].map(cell =>
-        expect.objectContaining({ ...cell, missing: expect.arrayContaining(cell.missing) })
+        expect.objectContaining({
+          ...cell,
+          missing: expect.arrayContaining(cell.missing)
+        })
       )
     );
 
@@ -227,7 +247,10 @@ describe('completeness API', () => {
     // sv-SE falls back to en, which has the value
     await call('PUT', path(model, name, 'en', 'web'), { value: 'Chair' });
     const scored = await cells(model);
-    expect(scored.find(c => c.locale === 'sv-SE')).toMatchObject({ filled: 0, score: 0 });
+    expect(scored.find(c => c.locale === 'sv-SE')).toMatchObject({
+      filled: 0,
+      score: 0
+    });
   });
 
   it('lets a variant count what it inherits from its parent', async () => {
@@ -251,7 +274,10 @@ describe('completeness API', () => {
     await require([sku]);
     const other = (
       (await (
-        await call('POST', `${base}/entities`, { entity_type_id: typeId, family_id: familyId })
+        await call('POST', `${base}/entities`, {
+          entity_type_id: typeId,
+          family_id: familyId
+        })
       ).json()) as { id: string }
     ).id;
     await call('PUT', path(model, sku), { value: 'A-1' });

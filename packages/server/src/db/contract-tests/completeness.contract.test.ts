@@ -65,11 +65,23 @@ for (const { driver, create, skip } of databases) {
 
     it('replaces the rows of one entity and leaves others alone', async () => {
       await db.completeness.replaceForEntity('default', first, [
-        { channel: 'web', locale: 'en', required: 2, filled: 1, missing: ['a'] },
+        {
+          channel: 'web',
+          locale: 'en',
+          required: 2,
+          filled: 1,
+          missing: ['a']
+        },
         { channel: 'web', locale: 'sv', required: 2, filled: 2, missing: [] }
       ]);
       await db.completeness.replaceForEntity('default', second, [
-        { channel: 'web', locale: 'en', required: 1, filled: 0, missing: ['b'] }
+        {
+          channel: 'web',
+          locale: 'en',
+          required: 1,
+          filled: 0,
+          missing: ['b']
+        }
       ]);
       await db.completeness.replaceForEntity('default', first, [
         { channel: 'web', locale: 'en', required: 2, filled: 2, missing: [] }
@@ -87,14 +99,33 @@ for (const { driver, create, skip } of databases) {
         { channel: 'web', locale: 'en', required: 2, filled: 2, missing: [] }
       ]);
       await db.completeness.replaceForEntity('default', second, [
-        { channel: 'web', locale: 'en', required: 2, filled: 1, missing: ['a'] }
+        {
+          channel: 'web',
+          locale: 'en',
+          required: 2,
+          filled: 1,
+          missing: ['a']
+        }
       ]);
       await db.completeness.replaceForEntity('default', archived, [
-        { channel: 'web', locale: 'en', required: 2, filled: 0, missing: ['a', 'b'] }
+        {
+          channel: 'web',
+          locale: 'en',
+          required: 2,
+          filled: 0,
+          missing: ['a', 'b']
+        }
       ]);
 
       expect(await db.completeness.overview('default', {})).toEqual([
-        { channel: 'web', locale: 'en', entities: 2, complete: 1, required: 4, filled: 3 }
+        {
+          channel: 'web',
+          locale: 'en',
+          entities: 2,
+          complete: 1,
+          required: 4,
+          filled: 3
+        }
       ]);
       expect(await db.completeness.overview('default', { family_id: randomUUID() })).toEqual([]);
       expect(await db.completeness.overview('default', { entity_type_id: typeId })).toHaveLength(1);
@@ -119,13 +150,27 @@ for (const { driver, create, skip } of databases) {
         { channel: 'web', locale: 'en', required: 2, filled: 2, missing: [] }
       ]);
       await db.completeness.replaceForEntity('default', second, [
-        { channel: 'web', locale: 'en', required: 2, filled: 1, missing: ['a'] }
+        {
+          channel: 'web',
+          locale: 'en',
+          required: 2,
+          filled: 1,
+          missing: ['a']
+        }
       ]);
       await db.completeness.replaceForEntity('default', other, [
-        { channel: 'web', locale: 'en', required: 1, filled: 0, missing: ['a'] }
+        {
+          channel: 'web',
+          locale: 'en',
+          required: 1,
+          filled: 0,
+          missing: ['a']
+        }
       ]);
 
-      const rows = await db.completeness.overviewByFamily('default', { entity_type_id: typeId });
+      const rows = await db.completeness.overviewByFamily('default', {
+        entity_type_id: typeId
+      });
       expect(rows).toHaveLength(2);
       expect(rows).toEqual(
         expect.arrayContaining([
@@ -152,13 +197,21 @@ for (const { driver, create, skip } of databases) {
         ])
       );
       expect(
-        await db.completeness.overviewByFamily('default', { entity_type_id: randomUUID() })
+        await db.completeness.overviewByFamily('default', {
+          entity_type_id: randomUUID()
+        })
       ).toEqual([]);
     });
 
     it('removes the rows when the entity is deleted', async () => {
       await db.completeness.replaceForEntity('default', second, [
-        { channel: 'web', locale: 'en', required: 1, filled: 0, missing: ['a'] }
+        {
+          channel: 'web',
+          locale: 'en',
+          required: 1,
+          filled: 0,
+          missing: ['a']
+        }
       ]);
       await db.entities.deleteEntity('default', second);
       expect(await db.completeness.listForEntity('default', second)).toEqual([]);

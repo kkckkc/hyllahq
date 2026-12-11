@@ -16,7 +16,10 @@ const externalIdentifierSchema = z.object({
   created_at: z.string()
 });
 
-const entityParams = z.object({ workspace: z.string(), id: z.string().describe('The entity') });
+const entityParams = z.object({
+  workspace: z.string(),
+  id: z.string().describe('The entity')
+});
 const identifierParams = entityParams.extend({
   system: systemSchema,
   identifier: identifierSchema
@@ -27,7 +30,10 @@ export const externalIdentifiersContract = {
   externalIdentifiers: {
     list: oc
       .meta(access({ capability: 'data.view', entity: ['id'] }))
-      .route({ method: 'GET', path: '/workspaces/{workspace}/entities/{id}/identifiers' })
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/identifiers'
+      })
       .input(entityParams)
       .output(z.array(externalIdentifierSchema)),
     add: oc
@@ -37,7 +43,12 @@ export const externalIdentifiersContract = {
         path: '/workspaces/{workspace}/entities/{id}/identifiers',
         description: 'An identifier is unique within its system, across all entities'
       })
-      .input(entityParams.extend({ system: systemSchema, identifier: identifierSchema }))
+      .input(
+        entityParams.extend({
+          system: systemSchema,
+          identifier: identifierSchema
+        })
+      )
       .output(externalIdentifierSchema),
     remove: oc
       .meta(access({ capability: 'data.edit', entity: ['id'] }))
@@ -55,7 +66,11 @@ export const externalIdentifiersContract = {
         description: 'The entity, at any variant level, that holds the identifier'
       })
       .input(
-        z.object({ workspace: z.string(), system: systemSchema, identifier: identifierSchema })
+        z.object({
+          workspace: z.string(),
+          system: systemSchema,
+          identifier: identifierSchema
+        })
       )
       .output(entitySchema)
   }

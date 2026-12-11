@@ -113,7 +113,10 @@ for (const { driver, create, skip } of databases) {
       await claim('token');
       const settle = (token: string, at: Date) =>
         db.core.transaction(tx =>
-          tx.jobs.settleRun(id, token, at, { status: 'succeeded', result: { ok: true } })
+          tx.jobs.settleRun(id, token, at, {
+            status: 'succeeded',
+            result: { ok: true }
+          })
         );
 
       expect(await settle('other', now)).toBe(false);
@@ -195,7 +198,11 @@ for (const { driver, create, skip } of databases) {
       expect(await db.jobs.cancelQueuedRun(cancelled.id, now)).toBe(true);
       expect(await db.jobs.cancelQueuedRun(cancelled.id, now)).toBe(false);
       expect(await db.jobs.deleteFinishedRunsBefore(later(1))).toBe(1);
-      const { items } = await db.jobs.listRuns({ status: 'queued', limit: 10, offset: 0 });
+      const { items } = await db.jobs.listRuns({
+        status: 'queued',
+        limit: 10,
+        offset: 0
+      });
       expect(items.map(run => run.id)).toEqual([queued.id]);
     });
 
@@ -233,7 +240,13 @@ for (const { driver, create, skip } of databases) {
             id,
             'token',
             later(20),
-            { done: 4, changed: 3, failed: 1, unchanged: 0, checkpoint: { row: 5 } },
+            {
+              done: 4,
+              changed: 3,
+              failed: 1,
+              unchanged: 0,
+              checkpoint: { row: 5 }
+            },
             [error('row 3'), error('row 4')]
           )
         )
@@ -252,7 +265,13 @@ for (const { driver, create, skip } of databases) {
           id,
           'token',
           later(30),
-          { done: 1, changed: 0, failed: 1, unchanged: 2, checkpoint: { row: 6 } },
+          {
+            done: 1,
+            changed: 0,
+            failed: 1,
+            unchanged: 2,
+            checkpoint: { row: 6 }
+          },
           [error('row 6')]
         )
       );
@@ -281,11 +300,15 @@ for (const { driver, create, skip } of databases) {
       await claim('token');
 
       expect(await db.jobs.requestCancel(queued.id, now)).toBe(true);
-      expect(await db.jobs.getRun(queued.id)).toMatchObject({ status: 'cancelled' });
+      expect(await db.jobs.getRun(queued.id)).toMatchObject({
+        status: 'cancelled'
+      });
       expect(await db.jobs.isCancelRequested(running.id)).toBe(false);
       expect(await db.jobs.requestCancel(running.id, now)).toBe(true);
       expect(await db.jobs.isCancelRequested(running.id)).toBe(true);
-      expect(await db.jobs.getRun(running.id)).toMatchObject({ status: 'running' });
+      expect(await db.jobs.getRun(running.id)).toMatchObject({
+        status: 'running'
+      });
       expect(await db.jobs.requestCancel(queued.id, now)).toBe(false);
     });
 
@@ -297,12 +320,21 @@ for (const { driver, create, skip } of databases) {
           id,
           'token',
           later(10),
-          { done: 2, changed: 2, failed: 0, unchanged: 0, checkpoint: { row: 3 } },
+          {
+            done: 2,
+            changed: 2,
+            failed: 0,
+            unchanged: 0,
+            checkpoint: { row: 3 }
+          },
           []
         )
       );
       await db.core.transaction(tx =>
-        tx.jobs.settleRun(id, 'token', later(20), { status: 'failed', error: 'boom' })
+        tx.jobs.settleRun(id, 'token', later(20), {
+          status: 'failed',
+          error: 'boom'
+        })
       );
       expect(await db.jobs.resumeRun(await createRun().then(run => run.id), later(30))).toBe(false);
 
@@ -327,7 +359,10 @@ for (const { driver, create, skip } of databases) {
       });
       await createRun({ job_type: 'import.csv', workspace_id: 'other' });
       await createRun({ job_type: 'imports_x', workspace_id: 'ws' });
-      const exported = await createRun({ job_type: 'export.csv', workspace_id: 'ws' });
+      const exported = await createRun({
+        job_type: 'export.csv',
+        workspace_id: 'ws'
+      });
 
       const { items, total } = await db.jobs.listRuns({
         workspaceId: 'ws',
@@ -337,7 +372,9 @@ for (const { driver, create, skip } of databases) {
       });
       expect(total).toBe(2);
       expect(items.map(run => run.id).sort()).toEqual([imported.id, exported.id].sort());
-      expect(items.find(run => run.id === imported.id)).toMatchObject({ created_by: 'u' });
+      expect(items.find(run => run.id === imported.id)).toMatchObject({
+        created_by: 'u'
+      });
       expect((await db.jobs.listRuns({ jobTypePrefixes: [], limit: 10, offset: 0 })).total).toBe(0);
     });
 

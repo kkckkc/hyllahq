@@ -59,7 +59,10 @@ for (const { driver, create, skip } of databases) {
         await tx.jobFiles.appendPart(file.id, 2, bytes('1,Ä\n'));
       });
 
-      expect(await db.jobFiles.getFile('ws', file.id)).toEqual({ ...file, size: 14 });
+      expect(await db.jobFiles.getFile('ws', file.id)).toEqual({
+        ...file,
+        size: 14
+      });
       expect(await db.jobFiles.getFile('other', file.id)).toBeNull();
       expect(text(await db.jobFiles.readPart(file.id, 1))).toBe('sku,name\n');
       expect(text(await db.jobFiles.readPart(file.id, 2))).toBe('1,Ä\n');

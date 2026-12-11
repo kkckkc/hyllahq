@@ -68,7 +68,11 @@ export const variantDefinitionsContract = {
         successStatus: 201
       })
       .input(
-        familyParams.extend({ code: codeSchema, label: z.string().min(1), levels: levelsInput })
+        familyParams.extend({
+          code: codeSchema,
+          label: z.string().min(1),
+          levels: levelsInput
+        })
       )
       .output(variantDefinitionSchema),
     update: oc
@@ -80,12 +84,18 @@ export const variantDefinitionsContract = {
           'Changes the label, and the levels while no entity uses the definition. Use migrate for a tree that exists'
       })
       .input(
-        idParams.extend({ label: z.string().min(1).optional(), levels: levelsInput.optional() })
+        idParams.extend({
+          label: z.string().min(1).optional(),
+          levels: levelsInput.optional()
+        })
       )
       .output(variantDefinitionSchema),
     delete: oc
       .meta(access({ capability: 'schema.edit' }))
-      .route({ method: 'DELETE', path: '/workspaces/{workspace}/variant-definitions/{id}' })
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/variant-definitions/{id}'
+      })
       .input(idParams)
       .output(z.object({ ok: z.literal(true) })),
     previewMigration: oc

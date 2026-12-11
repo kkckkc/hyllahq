@@ -4,7 +4,11 @@ import type { ChannelDb } from '../locales/db/localesDatabase';
 import { readValues } from '../values/valueService';
 import { isViewable, viewableAttributes, viewableLocales } from '../workspace/recordAccess';
 
-export type ExportedEntity = { entity_id: string; level: number; values: Record<string, unknown> };
+export type ExportedEntity = {
+  entity_id: string;
+  level: number;
+  values: Record<string, unknown>;
+};
 
 /**
  * One entry per entity at the level the channel syndicates, with inherited values resolved in.
@@ -51,7 +55,10 @@ export const flattenToLevel = async (
       continue;
     }
 
-    const values = await readValues(db, workspaceId, entity.id, { locale, channel: channel.code });
+    const values = await readValues(db, workspaceId, entity.id, {
+      locale,
+      channel: channel.code
+    });
     // A user limited to attribute groups gets the attributes within reach
     const readable =
       access === undefined

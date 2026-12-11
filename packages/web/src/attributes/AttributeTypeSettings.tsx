@@ -314,10 +314,15 @@ const TypeFields = ({
               value={draft.format === '' ? 'none' : draft.format}
               items={[
                 { value: 'none', label: 'Any text' },
-                ...textFormats.map(value => ({ value, label: textFormatLabels[value] }))
+                ...textFormats.map(value => ({
+                  value,
+                  label: textFormatLabels[value]
+                }))
               ]}
               onValueChange={value =>
-                change({ format: value === null || value === 'none' ? '' : (value as TextFormat) })
+                change({
+                  format: value === null || value === 'none' ? '' : (value as TextFormat)
+                })
               }
             >
               <SelectTrigger />

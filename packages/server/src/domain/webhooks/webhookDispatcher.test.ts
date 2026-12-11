@@ -117,7 +117,14 @@ const webhook = async (overrides: Partial<WebhookDb> = {}) => {
 const change = (label: string) =>
   db.core.transaction(async tx => {
     await recordAudit(tx, { workspaceId: 'default', actor: ownerId }, [
-      { kind: 'channel', targetId: 'web', label, action: 'update', old: {}, new: { label } }
+      {
+        kind: 'channel',
+        targetId: 'web',
+        label,
+        action: 'update',
+        old: {},
+        new: { label }
+      }
     ]);
     return db.events.headSequence('default');
   });
@@ -139,7 +146,10 @@ describe('webhook dispatcher', () => {
       workspace: 'default',
       position: last
     });
-    const events = delivery!.json['events'] as { type: string; subject: { label: string } }[];
+    const events = delivery!.json['events'] as {
+      type: string;
+      subject: { label: string };
+    }[];
     expect(events.map(event => `${event.type} ${event.subject.label}`)).toEqual([
       'channel.updated Web',
       'channel.updated Webshop'
@@ -176,7 +186,11 @@ describe('webhook dispatcher', () => {
 
     await dispatcher().tick();
     let state = await reload(hook.id);
-    expect(state).toMatchObject({ position: 0, failure_count: 1, status: 'active' });
+    expect(state).toMatchObject({
+      position: 0,
+      failure_count: 1,
+      status: 'active'
+    });
     expect(state.last_error).toContain('500');
     expect(state.next_attempt_at.getTime() - clock.getTime()).toBe(retryDelayMs(1, () => 0.5));
 
@@ -193,7 +207,11 @@ describe('webhook dispatcher', () => {
     clock = new Date(state.next_attempt_at.getTime() + 1);
     await dispatcher().tick();
     state = await reload(hook.id);
-    expect(state).toMatchObject({ position: second, failure_count: 0, failing_since: null });
+    expect(state).toMatchObject({
+      position: second,
+      failure_count: 0,
+      failing_since: null
+    });
 
     // Every attempt carried the first change first; the last one also the second
     expect(
@@ -261,7 +279,11 @@ describe('webhook dispatcher', () => {
 });
 
 describe('webhook sender', () => {
-  const strict = { allowPrivateNetworks: false, requireHttps: true, timeoutMs: 1_000 };
+  const strict = {
+    allowPrivateNetworks: false,
+    requireHttps: true,
+    timeoutMs: 1_000
+  };
 
   it('refuses URLs that are not https, carry credentials or point to a private network', () => {
     expect(webhookUrlProblem('http://example.com/hook', strict)).toBe('The URL must use https');
@@ -300,7 +322,12 @@ describe('webhook sender', () => {
     expect(received).toEqual([]);
 
     const refused = await sendWebhook(
-      { url: 'http://127.0.0.1:1/hook', secret: 's', deliveryId: 'd', body: '{}' },
+      {
+        url: 'http://127.0.0.1:1/hook',
+        secret: 's',
+        deliveryId: 'd',
+        body: '{}'
+      },
       config
     );
     expect(refused).toMatchObject({ succeeded: false, statusCode: null });

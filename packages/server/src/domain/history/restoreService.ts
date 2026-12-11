@@ -1,4 +1,5 @@
 import type { DatabaseAdapter } from '../../db/database';
+import { setAlt } from '../assets/assetLinkService';
 import { recordHiddenChange, recordLinkChange } from '../assets/assetLinkHistory';
 import type { AssetLinkDb } from '../assets/db/assetLinksDatabase';
 import { recordEntityEvent } from '../entities/entityAudit';
@@ -18,7 +19,12 @@ export class RestoreError extends Error {}
 
 type Net = ReturnType<typeof netChanges>[number];
 
-type Context = { workspaceId: string; actor: string; token?: string | null; source?: string };
+type Context = {
+  workspaceId: string;
+  actor: string;
+  token?: string | null;
+  source?: string;
+};
 
 const NEWEST = Number.MAX_SAFE_INTEGER;
 
@@ -34,7 +40,10 @@ const restoreOther = async (
   switch (change.kind) {
     case 'value': {
       const address = { entityId, ...parseValueTargetKey(change.target_key) };
-      const state = old as { state: 'active' | 'proposed' | 'rejected'; value: unknown } | null;
+      const state = old as {
+        state: 'active' | 'proposed' | 'rejected';
+        value: unknown;
+      } | null;
       if (state === null) {
         await removeValue(tx, context, address);
       } else {
@@ -60,7 +69,11 @@ const restoreOther = async (
         'type_code' | 'source_entity_id' | 'target_entity_id' | 'data' | 'sort_order'
       >;
       if (current) {
-        const updated = { ...current, data: state.data, sort_order: state.sort_order };
+        const updated = {
+          ...current,
+          data: state.data,
+          sort_order: state.sort_order
+        };
         await tx.relations.updateRelation(updated);
         await recordRelationChange(tx, context, current, updated);
         return;
@@ -96,12 +109,20 @@ const restoreOther = async (
         }
         return;
       }
-      const state = old as { asset_id: string; role: string; sort_order: number };
+      const state = old as {
+        asset_id: string;
+        role: string;
+        sort_order: number;
+      };
       if (!(await tx.assetLinks.getRole(workspaceId, state.role))) {
         throw new RestoreError(`The asset role '${state.role}' no longer exists`);
       }
       if (current) {
-        const updated = { ...current, role_code: state.role, sort_order: state.sort_order };
+        const updated = {
+          ...current,
+          role_code: state.role,
+          sort_order: state.sort_order
+        };
         await tx.assetLinks.updateLink(updated);
         await recordLinkChange(tx, context, current, updated);
         return;
@@ -134,6 +155,17 @@ const restoreOther = async (
       if (!link) throw new RestoreError('An asset link the record hid no longer exists');
       await tx.assetLinks.hide(workspaceId, entityId, link.id, new Date());
       await recordHiddenChange(tx, context, entityId, link, true);
+      return;
+    }
+    case 'asset_alt': {
+      const [linkId = '', locale = ''] = change.target_key.split('|');
+      const link = await tx.assetLinks.getLink(workspaceId, linkId);
+      if (!link) throw new RestoreError('An asset link the alt text belonged to no longer exists');
+      const state = old as { text: string } | null;
+      if (state !== null && !(await tx.locales.getLocale(workspaceId, locale))) {
+        throw new RestoreError(`Locale '${locale}' no longer exists`);
+      }
+      await setAlt(tx, context, link, locale, state?.text ?? null);
       return;
     }
     case 'category': {

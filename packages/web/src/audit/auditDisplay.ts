@@ -19,7 +19,10 @@ export const dayLabel = (iso: string, now: Date) => {
 
 /** The time of an event in local time, as hours and minutes. */
 export const timeLabel = (iso: string) =>
-  new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  new Date(iso).toLocaleTimeString(undefined, {
+    hour: '2-digit',
+    minute: '2-digit'
+  });
 
 /** Consecutive events of the same day, keeping their order. */
 export const groupByDay = <T extends { created_at: string }>(entries: T[], now: Date) =>

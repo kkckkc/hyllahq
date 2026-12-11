@@ -28,7 +28,11 @@ import { rolesQuery } from './roleQueries';
 import styles from './MembersPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
-type Limit = { catalogs: string[]; locales: string[]; attribute_groups: string[] };
+type Limit = {
+  catalogs: string[];
+  locales: string[];
+  attribute_groups: string[];
+};
 const noLimit: Limit = { catalogs: [], locales: [], attribute_groups: [] };
 const isLimited = (limit: Limit) =>
   limit.catalogs.length > 0 || limit.locales.length > 0 || limit.attribute_groups.length > 0;
@@ -88,7 +92,10 @@ export const MemberDialog = ({
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const query = useDeferredValue(search.trim());
-  const candidates = useQuery({ ...candidatesQuery(workspace, query), enabled: member === null });
+  const candidates = useQuery({
+    ...candidatesQuery(workspace, query),
+    enabled: member === null
+  });
   const [picked, setPicked] = useState<MemberCandidate | null>(null);
   const roleList = useQuery(rolesQuery(workspace)).data ?? [];
   const catalogList = useQuery(catalogsQuery(workspace)).data ?? [];
@@ -144,7 +151,10 @@ export const MemberDialog = ({
     setHeld(({ [role]: _, ...rest }) => (on ? { ...rest, [role]: noLimit } : rest));
 
   const setLimit = (role: string, limit: Partial<Limit>) =>
-    setHeld(current => ({ ...current, [role]: { ...current[role]!, ...limit } }));
+    setHeld(current => ({
+      ...current,
+      [role]: { ...current[role]!, ...limit }
+    }));
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -209,7 +219,10 @@ export const MemberDialog = ({
                         all="All catalogs"
                         one="catalog"
                         many="catalogs"
-                        options={catalogList.map(({ code, label }) => ({ code, label }))}
+                        options={catalogList.map(({ code, label }) => ({
+                          code,
+                          label
+                        }))}
                         chosen={held[role.id]!.catalogs}
                         onChange={catalogs => setLimit(role.id, { catalogs })}
                       />
@@ -217,7 +230,10 @@ export const MemberDialog = ({
                         all="All locales"
                         one="locale"
                         many="locales"
-                        options={localeList.map(({ code, label }) => ({ code, label }))}
+                        options={localeList.map(({ code, label }) => ({
+                          code,
+                          label
+                        }))}
                         chosen={held[role.id]!.locales}
                         onChange={locales => setLimit(role.id, { locales })}
                       />
@@ -225,7 +241,10 @@ export const MemberDialog = ({
                         all="All attributes"
                         one="attribute group"
                         many="attribute groups"
-                        options={groupList.map(({ id, label }) => ({ code: id, label }))}
+                        options={groupList.map(({ id, label }) => ({
+                          code: id,
+                          label
+                        }))}
                         chosen={held[role.id]!.attribute_groups}
                         onChange={attribute_groups => setLimit(role.id, { attribute_groups })}
                       />

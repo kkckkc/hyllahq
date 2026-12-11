@@ -13,7 +13,11 @@ const setup = (refreshStatus: number) => {
     return new Response(null, { status: signedIn ? 200 : 401 });
   });
   const onSessionExpired = vi.fn();
-  const refreshingFetch = createRefreshingFetch({ fetch, onSessionExpired, lock: task => task() });
+  const refreshingFetch = createRefreshingFetch({
+    fetch,
+    onSessionExpired,
+    lock: task => task()
+  });
   const refreshCalls = () => fetch.mock.calls.filter(([i]) => i === '/api/auth/refresh').length;
   return { refreshingFetch, onSessionExpired, refreshCalls };
 };

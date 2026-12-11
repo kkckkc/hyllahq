@@ -123,7 +123,9 @@ export const MembersPage = () => {
                   <span className={styles.person}>
                     <span
                       className={styles.avatar}
-                      style={{ background: `oklch(0.48 0.1 ${hueOf(member.user_id)})` }}
+                      style={{
+                        background: `oklch(0.48 0.1 ${hueOf(member.user_id)})`
+                      }}
                       aria-hidden="true"
                     >
                       {initialsOf(member.display_name)}

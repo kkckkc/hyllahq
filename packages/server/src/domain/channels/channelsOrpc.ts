@@ -29,7 +29,9 @@ const orUnknownLocale = async <T>(promise: Promise<T>): Promise<T> => {
     return await promise;
   } catch (error) {
     if (error instanceof DatabaseError && error.code === 'foreign') {
-      throw new ORPCError('BAD_REQUEST', { message: 'A locale of the channel was not found' });
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'A locale of the channel was not found'
+      });
     }
     throw error;
   }
@@ -38,7 +40,9 @@ const orUnknownLocale = async <T>(promise: Promise<T>): Promise<T> => {
 /** The catalog must exist in the workspace; SQLite has no foreign key to enforce it. */
 const requireCatalog = async (db: DatabaseAdapter, workspace: string, code: string | null) => {
   if (code !== null && (await db.catalogs.getCatalog(workspace, code)) === null) {
-    throw new ORPCError('BAD_REQUEST', { message: 'The catalog of the channel was not found' });
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'The catalog of the channel was not found'
+    });
   }
 };
 
@@ -55,7 +59,9 @@ const requireTrees = async (
   for (const { tree_code } of links) {
     const tree = await db.categories.getTree(workspace, tree_code);
     if (tree === null) {
-      throw new ORPCError('BAD_REQUEST', { message: `Category tree ${tree_code} was not found` });
+      throw new ORPCError('BAD_REQUEST', {
+        message: `Category tree ${tree_code} was not found`
+      });
     }
     if (tree.catalog_code !== null && tree.catalog_code !== catalogCode) {
       throw new ORPCError('BAD_REQUEST', {
@@ -200,7 +206,9 @@ const router = base.router({
       );
       const locale = input.locale === '*' ? '' : input.locale;
       if (!isViewable(localesAnywhere(context.event.context.access!, 'data.view'), locale)) {
-        throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
+        throw new ORPCError('FORBIDDEN', {
+          message: 'You do not have access to this locale'
+        });
       }
       return orVariantError(
         flattenToLevel(context.db, channel, locale, context.event.context.access!)
@@ -210,4 +218,7 @@ const router = base.router({
 });
 
 export const createChannelsHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+  createOrpcHandler(router, event => ({
+    db,
+    event: event as AuthenticatedEvent
+  }));

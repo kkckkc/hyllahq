@@ -113,12 +113,18 @@ const newGroup = async (code: string) => {
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
-  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
-    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
     tokenService: createJwtTokenService(config.jwt)
   });
   admin = await login('admin');
@@ -145,7 +151,10 @@ beforeEach(async () => {
     syndication_level: null,
     created_at: now
   });
-  const type = await call('POST', `${base}/entity-types`, { code: 'product', label: 'Product' });
+  const type = await call('POST', `${base}/entity-types`, {
+    code: 'product',
+    label: 'Product'
+  });
   typeId = ((await type.json()) as { id: string }).id;
   copy = await newGroup('copy');
   tech = await newGroup('tech');
@@ -163,8 +172,18 @@ beforeEach(async () => {
     localizable: true,
     group_ids: [copy]
   });
-  blurb = await attribute({ code: 'blurb', label: 'Blurb', type: 'text', group_ids: [copy, tech] });
-  weight = await attribute({ code: 'weight', label: 'Weight', type: 'text', group_ids: [tech] });
+  blurb = await attribute({
+    code: 'blurb',
+    label: 'Blurb',
+    type: 'text',
+    group_ids: [copy, tech]
+  });
+  weight = await attribute({
+    code: 'weight',
+    label: 'Weight',
+    type: 'text',
+    group_ids: [tech]
+  });
   for (const code of ['sweden', 'norway']) {
     await call('POST', `${base}/catalogs`, { code, label: code });
   }
@@ -250,7 +269,12 @@ describe('roles limited to attribute groups', () => {
 
   it('combines with catalogs and locales: all must match', async () => {
     const { cookie } = await userWith('narrow', [
-      { role: 'editor', catalogs: ['sweden'], locales: ['sv-SE'], attribute_groups: [copy] }
+      {
+        role: 'editor',
+        catalogs: ['sweden'],
+        locales: ['sv-SE'],
+        attribute_groups: [copy]
+      }
     ]);
     const put = (entity: string, attribute: string, locale: string) =>
       call('PUT', path(entity, attribute, locale), { value: 'x' }, cookie);
@@ -304,7 +328,9 @@ describe('roles limited to attribute groups', () => {
         undefined,
         cookie
       );
-      const body = (await response.json()) as { changes: { kind: string; target_key: string }[] };
+      const body = (await response.json()) as {
+        changes: { kind: string; target_key: string }[];
+      };
       targets.push(
         ...body.changes.filter(c => c.kind === 'value').map(c => c.target_key.split('|')[0]!)
       );
@@ -339,7 +365,9 @@ describe('giving members attribute group limited roles', () => {
     });
 
     const events = (await (await call('GET', `${base}/audit?kind=member`)).json()) as {
-      items: { new_value: { grants: { role: string; attribute_groups: string[] }[] } }[];
+      items: {
+        new_value: { grants: { role: string; attribute_groups: string[] }[] };
+      }[];
     };
     expect(events.items[0]?.new_value.grants).toContainEqual(
       expect.objectContaining({ role: 'editor', attribute_groups: ['copy'] })
@@ -348,8 +376,12 @@ describe('giving members attribute group limited roles', () => {
 
   it('logs a change that only changes the groups', async () => {
     const { id } = await userWith('someone', []);
-    await set(id, { scoped_roles: [{ role: 'editor', attribute_groups: [copy] }] });
-    await set(id, { scoped_roles: [{ role: 'editor', attribute_groups: [tech] }] });
+    await set(id, {
+      scoped_roles: [{ role: 'editor', attribute_groups: [copy] }]
+    });
+    await set(id, {
+      scoped_roles: [{ role: 'editor', attribute_groups: [tech] }]
+    });
     const events = (await (await call('GET', `${base}/audit?kind=member`)).json()) as {
       items: unknown[];
     };
@@ -359,11 +391,18 @@ describe('giving members attribute group limited roles', () => {
   it('refuses an unknown group and a role that cannot be limited', async () => {
     const { id } = await userWith('someone', [{ role: 'viewer' }]);
     expect(
-      (await set(id, { scoped_roles: [{ role: 'editor', attribute_groups: ['nope'] }] })).status
+      (
+        await set(id, {
+          scoped_roles: [{ role: 'editor', attribute_groups: ['nope'] }]
+        })
+      ).status
     ).toBe(400);
     expect(
-      (await set(id, { scoped_roles: [{ role: 'workspace_admin', attribute_groups: [copy] }] }))
-        .status
+      (
+        await set(id, {
+          scoped_roles: [{ role: 'workspace_admin', attribute_groups: [copy] }]
+        })
+      ).status
     ).toBe(400);
   });
 
@@ -377,7 +416,9 @@ describe('giving members attribute group limited roles', () => {
 
   it('keeps a group from being deleted while a grant uses it', async () => {
     const { id } = await userWith('someone', []);
-    await set(id, { scoped_roles: [{ role: 'editor', attribute_groups: [tech] }] });
+    await set(id, {
+      scoped_roles: [{ role: 'editor', attribute_groups: [tech] }]
+    });
     expect((await call('DELETE', `${base}/attribute-groups/${tech}`)).status).toBe(409);
   });
 });

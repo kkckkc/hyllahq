@@ -10,7 +10,10 @@ export type PluginEntityType = {
   baseGroups?: string[];
 };
 
-type RegisteredEntityType = Required<PluginEntityType> & { plugin: string; fullCode: string };
+type RegisteredEntityType = Required<PluginEntityType> & {
+  plugin: string;
+  fullCode: string;
+};
 
 const pluginCodePattern = /^[a-z][a-z0-9_]*$/;
 

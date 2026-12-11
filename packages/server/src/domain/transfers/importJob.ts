@@ -42,7 +42,11 @@ type Column = {
   field: string;
 };
 
-type RowResult = { errors: JobRecordErrorInput[]; changed: boolean; unchanged: boolean };
+type RowResult = {
+  errors: JobRecordErrorInput[];
+  changed: boolean;
+  unchanged: boolean;
+};
 
 const isValueError = (error: unknown) =>
   error instanceof ValueError || error instanceof AttributeValueError || error instanceof CellError;
@@ -105,7 +109,11 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       for await (const _ of readRecords()) total++;
       checkpoint = { row: 0 };
       const start = checkpoint;
-      await context.commitChunk(async () => ({ done: 0, total, checkpoint: start }));
+      await context.commitChunk(async () => ({
+        done: 0,
+        total,
+        checkpoint: start
+      }));
     }
 
     /** Applies one row: its errors, and whether it changed anything or was skipped unchanged. */
@@ -218,7 +226,11 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
           lazyChangeSet
         };
         const valueError = (code: string, message: string) =>
-          errors.push({ ...rowError(code, message), entity_id: target, field: column.field });
+          errors.push({
+            ...rowError(code, message),
+            entity_id: target,
+            field: column.field
+          });
         const address = {
           entityId: target,
           attributeId: column.attribute.id,
@@ -320,7 +332,9 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
           failed,
           unchanged,
           errors,
-          checkpoint: { row: (chunk.at(-1) as InputRecord).position } satisfies Checkpoint
+          checkpoint: {
+            row: (chunk.at(-1) as InputRecord).position
+          } satisfies Checkpoint
         };
       });
     };

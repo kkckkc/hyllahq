@@ -82,7 +82,11 @@ export const webhooksContract = {
       .output(webhookSchema),
     create: oc
       .meta(access({ capability: 'workspace.view' }))
-      .route({ method: 'POST', path: '/workspaces/{workspace}/webhooks', successStatus: 201 })
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/webhooks',
+        successStatus: 201
+      })
       .input(
         workspaceParam.extend({
           name,
@@ -120,7 +124,10 @@ export const webhooksContract = {
       .output(webhookSchema),
     delete: oc
       .meta(access({ capability: 'workspace.view' }))
-      .route({ method: 'DELETE', path: '/workspaces/{workspace}/webhooks/{id}' })
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/webhooks/{id}'
+      })
       .input(webhookParams)
       .output(z.object({ ok: z.boolean() })),
     rotateSecret: oc
@@ -140,7 +147,9 @@ export const webhooksContract = {
         description: 'Delivers again from a position (0 is the start), or skips to the latest'
       })
       .input(
-        webhookParams.extend({ position: z.union([z.number().int().min(0), z.literal('head')]) })
+        webhookParams.extend({
+          position: z.union([z.number().int().min(0), z.literal('head')])
+        })
       )
       .output(webhookSchema),
     test: oc
@@ -159,7 +168,11 @@ export const webhooksContract = {
         path: '/workspaces/{workspace}/webhooks/{id}/deliveries',
         description: 'Recent delivery attempts, newest first'
       })
-      .input(webhookParams.extend({ limit: z.coerce.number().int().min(1).max(200).default(50) }))
+      .input(
+        webhookParams.extend({
+          limit: z.coerce.number().int().min(1).max(200).default(50)
+        })
+      )
       .output(z.array(webhookDeliverySchema))
   }
 };
