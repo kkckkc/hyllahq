@@ -20,6 +20,18 @@ const readMigrations = (driver: 'sqlite' | 'postgres') => {
     }));
 };
 
+/** Every table the migrations create, so a reset drops exactly this application's tables. */
+export const migrationTables = (driver: 'sqlite' | 'postgres') => [
+  ...new Set([
+    ...readMigrations(driver).flatMap(({ sql }) =>
+      [...sql.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?([a-z_][a-z0-9_]*)/gi)].map(
+        match => match[1]!.toLowerCase()
+      )
+    ),
+    'schema_migrations'
+  ])
+];
+
 /**
  * A SQLite migration that rebuilds a table other tables refer to must run with foreign keys off,
  * which cannot be changed inside a transaction. Such a migration starts with this line.
