@@ -256,7 +256,8 @@
 
     - @id:hh.assets.manage
       Users with edit rights can rename and tag an asset, replace its file, and delete it, which removes the file
-      from storage. Anyone who can view data can download an asset's file.
+      from storage. Anyone who can view data can download an asset's file. Files can be kept on disk or in
+      S3-compatible storage (AWS S3, MinIO, R2), where downloads can be served directly from the bucket.
 
     - @id:hh.assets.links
       Users with edit rights can link an asset to a record in a role, on any level of its variant tree (model, colour,

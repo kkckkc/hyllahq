@@ -329,6 +329,24 @@ describe('the asset library', () => {
 });
 
 describe('asset files', () => {
+  it('redirects a download to a pre-signed URL when storage offers one', async () => {
+    const asset = await upload(files['jpg']!, 'front.jpg');
+    const key = await fileKeyOf(asset.id);
+    storage.presignDownload = async (workspace, scope, name, options) =>
+      `https://files.example/${workspace}/${scope}/${name}?type=${encodeURIComponent(options.contentType)}`;
+
+    const response = await call('GET', `${assets}/${asset.id}/file`);
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe(
+      `https://files.example/default/${ASSET_SCOPE}/${key}?type=image%2Fjpeg`
+    );
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    // Access is still checked before any redirect
+    expect((await call('GET', `${assets}/${randomUUID()}/file`)).status).toBe(404);
+    expect((await call('GET', `${assets}/${asset.id}/file`, undefined, 'bad=1')).status).toBe(401);
+  });
+
   it('downloads the file with its name and type', async () => {
     const asset = await upload(files['jpg']!, 'fjällvind front.jpg');
 

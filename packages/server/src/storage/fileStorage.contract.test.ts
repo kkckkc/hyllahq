@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -5,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { bytesOf, FileNotFoundError, type FileStorage, streamOf } from './fileStorage';
 import { createFsStorage } from './fsStorage';
 import { createMemoryStorage } from './memoryStorage';
+import { createS3Storage } from './s3Storage';
 
 const roots: string[] = [];
 
@@ -23,6 +25,29 @@ const storages: [string, () => Promise<FileStorage>][] = [
   ],
   ['memory', async () => createMemoryStorage()]
 ];
+
+// Runs against a real S3-compatible service, such as the MinIO of docker-compose.yml, when
+// TEST_S3_ENDPOINT is set; the bucket must exist. Each test gets its own key prefix.
+const s3Endpoint = process.env['TEST_S3_ENDPOINT'];
+if (s3Endpoint !== undefined) {
+  storages.push([
+    's3',
+    async () =>
+      createS3Storage({
+        driver: 's3',
+        bucket: process.env['TEST_S3_BUCKET'] ?? 'hyllahq-test',
+        region: 'us-east-1',
+        endpoint: s3Endpoint,
+        keyPrefix: `contract-${randomUUID()}`,
+        credentials: {
+          accessKeyId: process.env['TEST_S3_ACCESS_KEY_ID'] ?? 'hyllahq',
+          secretAccessKey: process.env['TEST_S3_SECRET_ACCESS_KEY'] ?? 'hyllahq-secret'
+        },
+        forcePathStyle: true,
+        presign: { enabled: false, ttlSeconds: 300 }
+      })
+  ]);
+}
 
 const bytes = (text: string) => streamOf(new TextEncoder().encode(text));
 const text = async (content: Promise<ReadableStream<Uint8Array>>) =>

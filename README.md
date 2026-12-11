@@ -274,8 +274,9 @@ Configuration is read from environment variables:
 | `DB_DRIVER`                                           | `sqlite`                 | `sqlite` or `postgres`                                           |
 | `SQLITE_PATH`                                         | `/data/hyllahq.db`       | In the image; mount a volume at `/data`                          |
 | `DATABASE_URL`                                        | none                     | Required for `postgres`                                          |
-| `STORAGE_DRIVER`                                      | `fs`                     | File storage: `fs`, or `memory` outside production               |
+| `STORAGE_DRIVER`                                      | `fs`                     | File storage: `fs`, `s3`, or `memory` outside production         |
 | `STORAGE_FS_PATH`                                     | `/data/files`            | In the image; directory for stored files, on the `/data` volume  |
+| `STORAGE_S3_*`                                        |                          | See [S3-compatible file storage](#s3-compatible-file-storage)    |
 | `JWT_ACCESS_TOKEN_EXPIRY`, `JWT_REFRESH_TOKEN_EXPIRY` | `1h`, `7d`               |                                                                  |
 | `TRUSTED_PROXIES`                                     | none                     | Reverse proxies whose `X-Forwarded-For` is believed              |
 | `LOG_LEVEL`                                           | `info`                   | `debug`, `info`, `warn` or `error`                               |
@@ -296,7 +297,8 @@ Notes:
 - With SQLite, keep the data on a volume and run the job server on the same host and volume. For
   several hosts use PostgreSQL (`--profile postgres` in the compose example).
 - Stored files, such as the files of assets and their thumbnails, are kept in `STORAGE_FS_PATH`,
-  which the app and job server must share, so with several hosts it has to be a shared volume.
+  which the app and job server must share, so with several hosts it has to be a shared volume, or
+  use [S3-compatible storage](#s3-compatible-file-storage) instead.
 - Observability:
   - Every response carries an `x-request-id` (a well-formed incoming one is kept). Logs are JSON
     lines in production, with the request id on every line written while handling a request,
@@ -392,6 +394,44 @@ as dormant values; it is not possible for a variant tree. `entities.delete` remo
 its values, identifiers, category links and relations, keeps its change history, and is refused with
 409 while the record has variants.
 
+### S3-compatible file storage
+
+`STORAGE_DRIVER=s3` keeps files in an S3-compatible bucket (AWS S3, MinIO, Cloudflare R2), so the
+app and job servers can run on several hosts without a shared volume. The bucket must exist.
+Objects are stored as `<prefix>/<workspace>/<scope>/<name>`.
+
+| Variable                                                   | Default                 | Notes                                                                                        |
+| ---------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------- |
+| `STORAGE_S3_BUCKET`                                        | none                    | Required                                                                                     |
+| `STORAGE_S3_REGION`                                        | `us-east-1`             | Use `auto` for R2                                                                            |
+| `STORAGE_S3_ENDPOINT`                                      | none                    | Set for MinIO and R2; leave unset for AWS S3                                                 |
+| `STORAGE_S3_KEY_PREFIX`                                    | none                    | Lets several installations share a bucket                                                    |
+| `STORAGE_S3_ACCESS_KEY_ID`, `STORAGE_S3_SECRET_ACCESS_KEY` | none                    | Both or neither; without them the AWS default credential chain (such as an IAM role) is used |
+| `STORAGE_S3_FORCE_PATH_STYLE`                              | `true` with an endpoint | Path-style addressing, needed by MinIO                                                       |
+| `STORAGE_S3_PRESIGN_DOWNLOADS`                             | `false`                 | Redirect downloads to pre-signed URLs instead of streaming them                              |
+| `STORAGE_S3_PRESIGN_TTL`                                   | `5m`                    | How long a pre-signed URL is valid                                                           |
+
+With pre-signed downloads the browser fetches asset and locale files straight from the bucket
+(thumbnails are still served by the app), so the endpoint must be reachable from users' browsers
+and, for MinIO, published or proxied. Access is still checked by the app before it hands out a URL.
+
+To try it with the bundled MinIO, use the `s3` profile of the compose example, which also creates the
+bucket:
+
+```sh
+# in .env.deploy
+STORAGE_DRIVER=s3
+STORAGE_S3_BUCKET=hyllahq
+STORAGE_S3_ENDPOINT=http://minio:9000
+STORAGE_S3_ACCESS_KEY_ID=hyllahq
+STORAGE_S3_SECRET_ACCESS_KEY=change-me   # at least 8 characters
+
+docker compose -f docker-compose.deploy.yml --env-file .env.deploy --profile s3 up -d --build
+```
+
+For development, `docker compose up -d minio minio-init` starts MinIO on port 9000 (console on 9001)
+with the buckets `hyllahq` and `hyllahq-test`.
+
 ## Development
 
 ```bash
@@ -403,6 +443,9 @@ pnpm build
 ```
 
 With the compose database, `TEST_DATABASE_URL=postgresql://hyllahq:hyllahq@localhost:5433/hyllahq`.
+
+The file storage contract tests also cover S3 when `TEST_S3_ENDPOINT` is set; with the compose
+MinIO, `TEST_S3_ENDPOINT=http://localhost:9000 pnpm test`.
 
 ## License
 
