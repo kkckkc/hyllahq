@@ -1,16 +1,47 @@
 import type { z } from 'zod';
+import type { DatabaseAdapter } from '../../db/database';
+import type { JobRecordErrorInput } from './db/jobsDatabase';
+
+/** What one chunk of work did, saved in the transaction that did it. */
+export type JobChunk = {
+  /** Records processed in the chunk, failed ones included. */
+  done: number;
+  changed?: number;
+  failed?: number;
+  /** Replaces the total when given. */
+  total?: number | null;
+  /** Where to continue after this chunk; given to the handler again on a retry or resume. */
+  checkpoint: unknown;
+  errors?: JobRecordErrorInput[];
+};
 
 export type JobContext<TPayload> = {
   runId: string;
   payload: TPayload;
   attempt: number;
-  /** Aborted on timeout, shutdown or a lost lease. Stop side effects when it is. */
+  /** Aborted on timeout, shutdown, a lost lease or when a user cancels. Stop when it is. */
   signal: AbortSignal;
+  /** The workspace of a run a user started; null for system runs. */
+  workspaceId: string | null;
+  /** The user who started the run. */
+  createdBy: string | null;
+  /**
+   * The checkpoint of the last committed chunk: null on a first run, else where a retried or
+   * resumed run continues. Updated by `commitChunk`.
+   */
+  checkpoint: unknown;
+  /**
+   * Runs one chunk of work in a transaction that also saves its progress, checkpoint and record
+   * errors, so a chunk is applied exactly once however often the run is retried or resumed.
+   * Throws `LeaseLostError`, and rolls the chunk back, if the run is no longer this worker's.
+   */
+  commitChunk: (work: (tx: DatabaseAdapter) => Promise<JobChunk>) => Promise<void>;
 };
 
 /**
- * A run can execute more than once, so handlers must be safe to repeat. On SQLite, keep
- * transactions short: lease heartbeats wait for them.
+ * A run can execute more than once, so handlers must be safe to repeat: do the work in
+ * `commitChunk` and continue from `checkpoint`. On SQLite, keep transactions short: lease
+ * heartbeats wait for them.
  */
 export type JobDefinition<TPayload = unknown> = {
   type: string;
@@ -21,6 +52,13 @@ export type JobDefinition<TPayload = unknown> = {
 };
 
 export const DEFAULT_MAX_ATTEMPTS = 3;
+
+/** The run was given up by this worker, so the work of the chunk was not kept. */
+export class LeaseLostError extends Error {
+  constructor() {
+    super('The run is no longer leased by this worker');
+  }
+}
 
 /** Lets definitions with different payloads be collected in one list. */
 // biome-ignore lint/suspicious/noExplicitAny: the payload is validated before the handler is called

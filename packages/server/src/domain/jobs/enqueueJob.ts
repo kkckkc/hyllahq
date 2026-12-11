@@ -10,6 +10,10 @@ export type EnqueueOptions = {
   priority?: number;
   /** A second run of the type with the same key is not created while the first is kept. */
   dedupeKey?: string;
+  /** The workspace the run belongs to, which its users can follow. */
+  workspaceId?: string;
+  /** The user who starts the run. */
+  createdBy?: string;
   now?: Date;
 };
 
@@ -34,7 +38,9 @@ export const enqueueJob = <TPayload extends Record<string, unknown>>(
       planned_at: options.plannedAt ?? now,
       created_at: now,
       max_attempts: definition.maxAttempts ?? DEFAULT_MAX_ATTEMPTS,
-      dedupe_key: options.dedupeKey ?? null
+      dedupe_key: options.dedupeKey ?? null,
+      workspace_id: options.workspaceId ?? null,
+      created_by: options.createdBy ?? null
     });
     return (
       created

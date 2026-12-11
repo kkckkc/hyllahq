@@ -52,7 +52,12 @@ const serverEnvSchema = z.object({
   METRICS_TOKEN: z.string().min(16, 'METRICS_TOKEN must be at least 16 characters').optional(),
   DEV_API_DELAY_MS: z.coerce.number().int().min(0).default(0),
   DEV_API_DELAY_VARIANCE_MS: z.coerce.number().int().min(0).default(0),
-  DEV_USER_SWITCHER_ENABLED: z.enum(['true', 'false']).default('false')
+  DEV_USER_SWITCHER_ENABLED: z.enum(['true', 'false']).default('false'),
+  IMPORT_MAX_FILE_BYTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(50 * 1024 * 1024)
 });
 
 // Local development conveniences; they must never be switched on in production
@@ -99,6 +104,8 @@ export type ServerConfig = {
   metrics: { enabled: boolean; token?: string };
   dev: { apiDelayMs: number; apiDelayVarianceMs: number; userSwitcherEnabled: boolean };
   jwt: { secret: string; accessExpirySeconds: number; refreshExpirySeconds: number };
+  /** Imports and exports: the largest file that can be uploaded to import. */
+  transfers: { maxFileBytes: number };
 };
 
 // Empty values, as in a freshly copied .env.example, count as unset
@@ -160,7 +167,8 @@ export const loadServerConfig = (env: Env): ServerConfig => {
       secret: values.JWT_SECRET,
       accessExpirySeconds: values.JWT_ACCESS_TOKEN_EXPIRY,
       refreshExpirySeconds: values.JWT_REFRESH_TOKEN_EXPIRY
-    }
+    },
+    transfers: { maxFileBytes: values.IMPORT_MAX_FILE_BYTES }
   };
 };
 

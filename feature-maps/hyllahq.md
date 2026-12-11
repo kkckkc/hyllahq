@@ -213,12 +213,28 @@
     - @id:hh.integration.external-identifiers
       Records can carry identifiers from external systems (ERP, GTIN, supplier SKU) that are unique per system.
 
+    - @id:hh.integration.csv-import
+      Users can upload a CSV file, map its columns to attributes with a locale and channel, match rows to existing records
+      by an external identifier and import the values as a background job. Each row becomes one version in the record's
+      history with the source `import`; empty cells and unchanged values are skipped, values set by hand are kept, and
+      rows that fail are reported per record without stopping the rest.
+
+    - @id:hh.integration.csv-export
+      Users can export the values of all records, or a catalog's records, to a CSV file with one column per attribute
+      and locale, optionally with an external identifier, as a background job whose file they download when it is done.
+
   - @id:hh.operations
     Background processing and administration.
     - @id:hh.operations.jobs
       Background and recurring jobs run on one or more job servers with retries; platform administrators can inspect
       servers, schedules and runs, trigger or enable schedules and cancel queued runs. A Jobs page under Settings shows
-      server availability, schedules and run history filtered by status and type, with attempts, errors and results.
+      server availability, schedules and run history filtered by status and type, with attempts, progress, errors and
+      results. Administrators can also ask a running run to stop.
+
+    - @id:hh.operations.workspace-jobs
+      A Jobs page lists the workspace's imports and exports with their status and progress. The user who started a job,
+      and workspace administrators, can cancel it while it runs, resume it from where it stopped after it failed or was
+      cancelled, see its errors per record and download the error report or the exported file.
 
     - @id:hh.operations.logging
       The server writes structured JSON logs with a request id on every response and log line, and one access log line

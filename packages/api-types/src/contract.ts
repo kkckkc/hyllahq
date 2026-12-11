@@ -15,6 +15,7 @@ import { entityTypesContract } from './entityTypesContract';
 import { completenessContract } from './completenessContract';
 import { historyContract } from './historyContract';
 import { jobsContract } from './jobsContract';
+import { transfersContract } from './transfersContract';
 import { membersContract } from './membersContract';
 import { localesContract } from './localesContract';
 import { relationsContract } from './relationsContract';
@@ -58,7 +59,8 @@ export const protectedContract = {
   ...validationContract,
   ...completenessContract,
   ...auditContract,
-  ...historyContract
+  ...historyContract,
+  ...transfersContract
 };
 
 // Dev routes are public, so the user switcher works from the login screen, but each handler

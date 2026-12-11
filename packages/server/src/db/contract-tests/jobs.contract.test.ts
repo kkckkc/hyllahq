@@ -74,7 +74,15 @@ for (const { driver, create, skip } of databases) {
         lease_token: null,
         lease_expires_at: null,
         result: null,
-        error: null
+        error: null,
+        workspace_id: null,
+        created_by: null,
+        progress_total: null,
+        progress_done: 0,
+        progress_changed: 0,
+        progress_failed: 0,
+        checkpoint: null,
+        cancel_requested_at: null
       });
     });
 
@@ -188,6 +196,134 @@ for (const { driver, create, skip } of databases) {
       expect(await db.jobs.deleteFinishedRunsBefore(later(1))).toBe(1);
       const { items } = await db.jobs.listRuns({ status: 'queued', limit: 10, offset: 0 });
       expect(items.map(run => run.id)).toEqual([queued.id]);
+    });
+
+    const error = (ref: string) => ({
+      record_ref: ref,
+      record_key: 'SKU-1',
+      entity_id: null,
+      field: 'name:en:*',
+      code: 'invalid_value',
+      message: 'Expected text'
+    });
+
+    it('saves progress, checkpoint and record errors only for the lease holder', async () => {
+      const { id } = await createRun();
+      await claim('token');
+      const save = (
+        token: string,
+        update: Parameters<typeof db.jobs.saveProgress>[3],
+        errors = []
+      ) => db.core.transaction(tx => tx.jobs.saveProgress(id, token, later(10), update, errors));
+
+      expect(
+        await save('token', { done: 0, changed: 0, failed: 0, total: 10, checkpoint: { row: 1 } })
+      ).toBe(true);
+      expect(
+        await db.core.transaction(tx =>
+          tx.jobs.saveProgress(
+            id,
+            'token',
+            later(20),
+            { done: 4, changed: 3, failed: 1, checkpoint: { row: 5 } },
+            [error('row 3'), error('row 4')]
+          )
+        )
+      ).toBe(true);
+      expect(await save('other', { done: 1, changed: 1, failed: 0, checkpoint: { row: 9 } })).toBe(
+        false
+      );
+      await db.core.transaction(tx =>
+        tx.jobs.saveProgress(
+          id,
+          'token',
+          later(30),
+          { done: 1, changed: 0, failed: 1, checkpoint: { row: 6 } },
+          [error('row 6')]
+        )
+      );
+
+      expect(await db.jobs.getRun(id)).toMatchObject({
+        progress_total: 10,
+        progress_done: 5,
+        progress_changed: 3,
+        progress_failed: 2,
+        checkpoint: { row: 6 }
+      });
+      const errors = await db.jobs.listRecordErrors(id, 0, 10);
+      expect(errors.map(e => [e.seq, e.record_ref])).toEqual([
+        [1, 'row 3'],
+        [2, 'row 4'],
+        [3, 'row 6']
+      ]);
+      expect(errors[0]).toMatchObject({ ...error('row 3'), run_id: id });
+      expect((await db.jobs.listRecordErrors(id, 1, 1)).map(e => e.seq)).toEqual([2]);
+    });
+
+    it('cancels queued runs at once and asks running ones to stop', async () => {
+      const queued = await createRun({ priority: 9 });
+      const running = await createRun();
+      await claim('token');
+
+      expect(await db.jobs.requestCancel(queued.id, now)).toBe(true);
+      expect(await db.jobs.getRun(queued.id)).toMatchObject({ status: 'cancelled' });
+      expect(await db.jobs.isCancelRequested(running.id)).toBe(false);
+      expect(await db.jobs.requestCancel(running.id, now)).toBe(true);
+      expect(await db.jobs.isCancelRequested(running.id)).toBe(true);
+      expect(await db.jobs.getRun(running.id)).toMatchObject({ status: 'running' });
+      expect(await db.jobs.requestCancel(queued.id, now)).toBe(false);
+    });
+
+    it('resumes failed and cancelled runs with their checkpoint and one more attempt', async () => {
+      const { id } = await createRun({ max_attempts: 1 });
+      await claim('token');
+      await db.core.transaction(tx =>
+        tx.jobs.saveProgress(
+          id,
+          'token',
+          later(10),
+          { done: 2, changed: 2, failed: 0, checkpoint: { row: 3 } },
+          []
+        )
+      );
+      await db.core.transaction(tx =>
+        tx.jobs.settleRun(id, 'token', later(20), { status: 'failed', error: 'boom' })
+      );
+      expect(await db.jobs.resumeRun(await createRun().then(run => run.id), later(30))).toBe(false);
+
+      expect(await db.jobs.resumeRun(id, later(30))).toBe(true);
+      expect(await db.jobs.getRun(id)).toMatchObject({
+        status: 'queued',
+        error: null,
+        completed_at: null,
+        planned_at: later(30),
+        attempt_count: 1,
+        max_attempts: 2,
+        progress_done: 2,
+        checkpoint: { row: 3 }
+      });
+    });
+
+    it('lists the runs of a workspace by type prefix', async () => {
+      const imported = await createRun({
+        job_type: 'import.csv',
+        workspace_id: 'ws',
+        created_by: 'u'
+      });
+      await createRun({ job_type: 'import.csv', workspace_id: 'other' });
+      await createRun({ job_type: 'imports_x', workspace_id: 'ws' });
+      const exported = await createRun({ job_type: 'export.csv', workspace_id: 'ws' });
+
+      const { items, total } = await db.jobs.listRuns({
+        workspaceId: 'ws',
+        jobTypePrefixes: ['import.', 'export.'],
+        limit: 10,
+        offset: 0
+      });
+      expect(total).toBe(2);
+      expect(items.map(run => run.id).sort()).toEqual([imported.id, exported.id].sort());
+      expect(items.find(run => run.id === imported.id)).toMatchObject({ created_by: 'u' });
+      expect((await db.jobs.listRuns({ jobTypePrefixes: [], limit: 10, offset: 0 })).total).toBe(0);
     });
 
     it('lets a new instance take over a job server id', async () => {

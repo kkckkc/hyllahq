@@ -1,0 +1,246 @@
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+import { access } from './accessMeta';
+import { scopeSchema, unscoped } from './valuesContract';
+
+/** The job types of imports and exports, which workspace members follow on the Jobs page. */
+export const IMPORT_JOB_TYPE = 'import.csv-values';
+export const EXPORT_JOB_TYPE = 'export.csv-values';
+
+/** The separator of several values in one cell: options, prices, references. */
+export const CSV_LIST_SEPARATOR = '|';
+
+const systemSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .describe('The system whose identifiers name the records, e.g. erp or gtin');
+
+const columnMappingSchema = z.object({
+  column: z.string().min(1).describe('The header of the column in the file'),
+  attribute_id: z.string(),
+  locale: scopeSchema.default(unscoped),
+  channel: scopeSchema.default(unscoped)
+});
+
+/** Values from a CSV file, matched to records by an external identifier. */
+export const importSpecSchema = z.object({
+  file_id: z.string().describe('From files.upload'),
+  match: z.object({
+    column: z.string().min(1).describe('The column holding the identifier of each record'),
+    system: systemSchema
+  }),
+  columns: z.array(columnMappingSchema).min(1).max(500),
+  source: z
+    .string()
+    .regex(/^import(:[a-z0-9_.-]{1,48})?$/)
+    .default('import')
+    .describe('The source the values are written as; values set by hand still win')
+});
+
+/** One row per record, one column per attribute and locale. */
+export const exportSpecSchema = z.object({
+  catalog: z.string().optional().describe('Only records in this catalog'),
+  attribute_ids: z.array(z.string()).min(1).max(500),
+  locales: z
+    .array(scopeSchema)
+    .min(1)
+    .max(50)
+    .describe(`The locales of localizable attributes; '${unscoped}' for the others alone`),
+  channel: scopeSchema.default(unscoped),
+  identifier_system: systemSchema
+    .optional()
+    .describe('Adds a column with the identifier of each record in this system')
+});
+
+const grantSchema = z.object({
+  capabilities: z.array(z.string()),
+  scope: z
+    .object({
+      catalogs: z.array(z.string()).optional(),
+      locales: z.array(z.string()).optional(),
+      attributeGroups: z.array(z.string()).optional()
+    })
+    .optional()
+});
+
+/**
+ * What the job of a run receives. Runs act with the rights of the user who started them, looked
+ * up when they run, narrowed to the token's grant when started with an API token.
+ */
+export const importPayloadSchema = importSpecSchema.extend({
+  token_grant: grantSchema.nullable().default(null)
+});
+export const exportPayloadSchema = exportSpecSchema.extend({
+  token_grant: grantSchema.nullable().default(null)
+});
+
+export const transferKindSchema = z.enum(['import', 'export']);
+const transferStatusSchema = z.enum(['queued', 'running', 'succeeded', 'failed', 'cancelled']);
+
+const transferFileSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  size: z.number().int()
+});
+
+const uploadedFileSchema = transferFileSchema.extend({
+  columns: z.array(z.string()),
+  sample_rows: z.array(z.array(z.string())),
+  row_count: z.number().int()
+});
+
+const transferRunSchema = z.object({
+  id: z.string(),
+  kind: transferKindSchema,
+  status: transferStatusSchema,
+  name: z.string().describe('The file imported or the export written'),
+  created_by: z.string().nullable(),
+  created_at: z.string(),
+  started_at: z.string().nullable(),
+  completed_at: z.string().nullable(),
+  attempt_count: z.number().int(),
+  progress: z.object({
+    total: z.number().int().nullable(),
+    done: z.number().int(),
+    changed: z.number().int(),
+    failed: z.number().int().describe('Records with at least one error')
+  }),
+  error: z.string().nullable().describe('Why the run as a whole stopped'),
+  file: transferFileSchema.nullable().describe('The file imported, or the one an export wrote'),
+  cancel_requested: z.boolean(),
+  can_manage: z
+    .boolean()
+    .describe('The caller started it or manages the workspace: may see its errors and files'),
+  can_cancel: z.boolean(),
+  can_resume: z.boolean().describe('Failed or cancelled: it continues where it stopped')
+});
+
+const recordErrorSchema = z.object({
+  seq: z.number().int(),
+  record_ref: z.string().describe('Where the record is in the input, e.g. row 12'),
+  record_key: z.string().nullable().describe('The identifier of the record in the input'),
+  entity_id: z.string().nullable(),
+  field: z.string().nullable().describe('attribute code, locale and channel of the value'),
+  code: z.string(),
+  message: z.string()
+});
+
+const workspaceParam = z.object({ workspace: z.string() });
+const runParams = workspaceParam.extend({ id: z.string() });
+
+/** Imports and exports run as jobs in the workspace; their progress is visible to its members. */
+export const transfersContract = {
+  transfers: {
+    files: {
+      upload: oc
+        .meta(access({ capability: 'data.edit' }))
+        .route({
+          method: 'POST',
+          path: '/workspaces/{workspace}/transfers/files',
+          description: 'Stores a CSV file to import, with its header and first rows to map'
+        })
+        .input(workspaceParam.extend({ file: z.file() }))
+        .output(uploadedFileSchema)
+    },
+    imports: {
+      start: oc
+        .meta(access({ capability: 'data.edit' }))
+        .route({ method: 'POST', path: '/workspaces/{workspace}/transfers/imports' })
+        .input(workspaceParam.extend(importSpecSchema.shape))
+        .output(transferRunSchema)
+    },
+    exports: {
+      start: oc
+        .meta(access({ capability: 'data.view' }))
+        .route({
+          method: 'POST',
+          path: '/workspaces/{workspace}/transfers/exports',
+          description: 'Starts a job that writes what the caller can see; it changes no data'
+        })
+        .input(workspaceParam.extend(exportSpecSchema.shape))
+        .output(transferRunSchema)
+    },
+    runs: {
+      list: oc
+        .meta(access({ capability: 'data.view' }))
+        .route({ method: 'GET', path: '/workspaces/{workspace}/transfers/runs' })
+        .input(
+          workspaceParam.extend({
+            status: transferStatusSchema.optional(),
+            kind: transferKindSchema.optional(),
+            limit: z.coerce.number().int().min(1).max(100).default(25),
+            offset: z.coerce.number().int().min(0).default(0)
+          })
+        )
+        .output(z.object({ items: z.array(transferRunSchema), total: z.number().int() })),
+      get: oc
+        .meta(access({ capability: 'data.view' }))
+        .route({ method: 'GET', path: '/workspaces/{workspace}/transfers/runs/{id}' })
+        .input(runParams)
+        .output(transferRunSchema),
+      errors: oc
+        .meta(access({ capability: 'data.view' }))
+        .route({ method: 'GET', path: '/workspaces/{workspace}/transfers/runs/{id}/errors' })
+        .input(
+          runParams.extend({
+            after: z.coerce.number().int().min(0).default(0).describe('The last seq seen'),
+            limit: z.coerce.number().int().min(1).max(500).default(100)
+          })
+        )
+        .output(
+          z.object({
+            items: z.array(recordErrorSchema),
+            next: z.number().int().nullable().describe('Pass as after for more')
+          })
+        ),
+      errorReport: oc
+        .meta(access({ capability: 'data.view' }))
+        .route({
+          method: 'GET',
+          path: '/workspaces/{workspace}/transfers/runs/{id}/errors.csv',
+          description: 'All record errors as CSV'
+        })
+        .input(runParams)
+        .output(z.file()),
+      download: oc
+        .meta(access({ capability: 'data.view' }))
+        .route({
+          method: 'GET',
+          path: '/workspaces/{workspace}/transfers/runs/{id}/file',
+          description: 'The file the run imported or exported'
+        })
+        .input(runParams)
+        .output(z.file()),
+      cancel: oc
+        .meta(access({ capability: 'data.edit' }))
+        .route({
+          method: 'POST',
+          path: '/workspaces/{workspace}/transfers/runs/{id}/cancel',
+          description: 'For the user who started it or a workspace administrator'
+        })
+        .input(runParams)
+        .output(transferRunSchema),
+      resume: oc
+        .meta(access({ capability: 'data.edit' }))
+        .route({
+          method: 'POST',
+          path: '/workspaces/{workspace}/transfers/runs/{id}/resume',
+          description:
+            'Continues a failed or cancelled run where it stopped. For the user who started it ' +
+            'or a workspace administrator'
+        })
+        .input(runParams)
+        .output(transferRunSchema)
+    }
+  }
+};
+
+export type TransferRun = z.infer<typeof transferRunSchema>;
+export type TransferRecordError = z.infer<typeof recordErrorSchema>;
+export type TransferKind = z.infer<typeof transferKindSchema>;
+export type ImportSpec = z.input<typeof importSpecSchema>;
+export type ExportSpec = z.input<typeof exportSpecSchema>;
+export type ImportPayload = z.infer<typeof importPayloadSchema>;
+export type ExportPayload = z.infer<typeof exportPayloadSchema>;
+export type UploadedFile = z.infer<typeof uploadedFileSchema>;

@@ -250,6 +250,24 @@ for (const { driver, create, skip } of databases) {
       ]);
     });
 
+    it('pages through entity ids', async () => {
+      const { entityType, family } = await typeWithFamily();
+      const entities = Array.from({ length: 5 }, () => newEntity(entityType.id, family.id));
+      for (const entity of entities) await db.entities.createEntity(entity);
+      const ids = entities.map(entity => entity.id);
+
+      const first = await db.entities.listEntityIdsAfter('default', {}, null, 2);
+      const second = await db.entities.listEntityIdsAfter('default', {}, first.at(-1)!, 2);
+      const rest = await db.entities.listEntityIdsAfter('default', {}, second.at(-1)!, 10);
+      // In the database's own order, which may differ from JavaScript's
+      const paged = [...first, ...second, ...rest];
+      expect(paged.toSorted()).toEqual(ids.toSorted());
+      expect([first.length, second.length, rest.length]).toEqual([2, 2, 1]);
+      expect(
+        await db.entities.listEntityIdsAfter('default', { family_id: 'none' }, null, 10)
+      ).toEqual([]);
+    });
+
     it('searches the root entities of a type with paging, filters and text', async () => {
       const { entityType, family } = await typeWithFamily();
       const other = await typeWithFamily('brand');

@@ -5,6 +5,7 @@ import {
   maintenanceSchedules
 } from '@hyllahq/server/domain/jobs/maintenanceJobs';
 import { ensureSystemSchedules } from '@hyllahq/server/domain/jobs/scheduling';
+import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
 import { createLogger } from '@hyllahq/server/utils/logger';
 import { createJobServer } from './worker';
 
@@ -15,7 +16,11 @@ const main = async () => {
   const db = await createDatabase(loadDbConfig(process.env));
   await ensureSystemSchedules(db, maintenanceSchedules);
 
-  const server = createJobServer({ ...config, db, definitions: createMaintenanceJobs(db, config) });
+  const server = createJobServer({
+    ...config,
+    db,
+    definitions: [...createMaintenanceJobs(db, config), ...createTransferJobs(db)]
+  });
 
   const shutdown = async () => {
     logger.info('Shutting down...');

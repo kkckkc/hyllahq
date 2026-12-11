@@ -35,6 +35,10 @@ export type JobRunDbCreate = {
   created_at: Date;
   max_attempts: number;
   dedupe_key: string | null;
+  /** The workspace a run started by a user belongs to; null for system runs. */
+  workspace_id?: string | null;
+  /** The user who started the run. */
+  created_by?: string | null;
 };
 
 export type JobRunDb = JobRunDbCreate & {
@@ -47,7 +51,45 @@ export type JobRunDb = JobRunDbCreate & {
   lease_expires_at: Date | null;
   result: Record<string, unknown> | null;
   error: string | null;
+  workspace_id: string | null;
+  created_by: string | null;
+  /** How many records the run will process, when it is known. */
+  progress_total: number | null;
+  progress_done: number;
+  progress_changed: number;
+  progress_failed: number;
+  /** Where a resumed or retried run continues, as the handler last committed it. */
+  checkpoint: unknown;
+  cancel_requested_at: Date | null;
 };
+
+/** Saved with the work it describes, in the same transaction. */
+export type JobProgressUpdate = {
+  /** Added to the counts so far. */
+  done: number;
+  changed: number;
+  failed: number;
+  /** Replaces the total when given. */
+  total?: number | null;
+  checkpoint: unknown;
+};
+
+export type JobRecordErrorDb = {
+  run_id: string;
+  seq: number;
+  /** Where the record is in the input, e.g. `row 12`. */
+  record_ref: string;
+  /** How the input names the record, e.g. its identifier. */
+  record_key: string | null;
+  entity_id: string | null;
+  /** The value that failed, as `attribute:locale:channel`, when it is one value. */
+  field: string | null;
+  code: string;
+  message: string;
+  created_at: Date;
+};
+
+export type JobRecordErrorInput = Omit<JobRecordErrorDb, 'run_id' | 'seq' | 'created_at'>;
 
 export type JobRunClaimInput = {
   jobTypes: string[];
@@ -59,7 +101,7 @@ export type JobRunClaimInput = {
 
 /** How a running attempt ended. A queued status means it will run again. */
 export type JobRunSettlement = {
-  status: 'succeeded' | 'failed' | 'queued';
+  status: 'succeeded' | 'failed' | 'cancelled' | 'queued';
   planned_at?: Date;
   result?: Record<string, unknown> | null;
   error?: string | null;
@@ -70,7 +112,10 @@ export type JobRunSettlement = {
 export type JobRunFilter = {
   status?: JobRunStatus;
   jobType?: string;
+  /** Only runs whose type starts with one of these, e.g. `import.`. */
+  jobTypePrefixes?: readonly string[];
   scheduleId?: string;
+  workspaceId?: string;
   limit: number;
   offset: number;
 };
@@ -126,6 +171,31 @@ export type JobsDatabase = {
   lockExpiredRuns(now: Date): Promise<JobRunDb[]>;
   /** Requeues or fails a run returned by lockExpiredRuns. */
   releaseExpiredRun(id: string, now: Date, retryAt: Date | null, error: string): Promise<void>;
+  /**
+   * Saves progress and checkpoint, and appends the record errors, if the lease is still held.
+   * False otherwise, so the caller can roll back the work it did in the same transaction.
+   */
+  saveProgress(
+    id: string,
+    leaseToken: string,
+    now: Date,
+    update: JobProgressUpdate,
+    errors: JobRecordErrorInput[]
+  ): Promise<boolean>;
+  /** In `seq` order, after the given one. */
+  listRecordErrors(runId: string, afterSeq: number, limit: number): Promise<JobRecordErrorDb[]>;
+  /**
+   * A queued run is cancelled at once; a running one is asked to stop, which its worker sees at
+   * the next heartbeat. False if the run is finished.
+   */
+  requestCancel(id: string, at: Date): Promise<boolean>;
+  /** Whether a user asked a running run to stop. */
+  isCancelRequested(id: string): Promise<boolean>;
+  /**
+   * Queues a failed or cancelled run again, keeping its checkpoint, progress and errors, with one
+   * more attempt. False if the run is not failed or cancelled.
+   */
+  resumeRun(id: string, now: Date): Promise<boolean>;
   /** Deletes succeeded, failed and cancelled runs completed before the given time. */
   deleteFinishedRunsBefore(before: Date): Promise<number>;
 };

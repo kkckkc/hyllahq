@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import type { JobRunDb, JobRunSettlement } from '@hyllahq/server/domain/jobs/db/jobsDatabase';
-import type { AnyJobDefinition } from '@hyllahq/server/domain/jobs/jobDefinition';
+import {
+  type AnyJobDefinition,
+  type JobChunk,
+  LeaseLostError
+} from '@hyllahq/server/domain/jobs/jobDefinition';
 import { PermanentJobError, retryDelayMs } from '@hyllahq/server/domain/jobs/jobRetry';
 import {
   materializeDueSchedules,
@@ -62,9 +66,9 @@ export const createJobServer = (options: JobServerOptions) => {
     const label = `${run.job_type} run ${run.id}`;
     const abort = new AbortController();
     // Set when the handler is no longer waited for
-    let givenUp: 'timeout' | 'lease lost' | null = null;
+    let givenUp: 'timeout' | 'lease lost' | 'cancelled' | null = null;
     const abandoned = Promise.withResolvers<void>();
-    const giveUp = (reason: 'timeout' | 'lease lost') => {
+    const giveUp = (reason: 'timeout' | 'lease lost' | 'cancelled') => {
       givenUp ??= reason;
       abort.abort(new Error(reason));
       abandoned.resolve();
@@ -87,6 +91,7 @@ export const createJobServer = (options: JobServerOptions) => {
         );
         heartbeatFailures = 0;
         if (!extended) giveUp('lease lost');
+        else if (await db.jobs.isCancelRequested(run.id)) giveUp('cancelled');
       } catch (error) {
         logger.error(`Heartbeat failed for ${label}`, error);
         if (++heartbeatFailures >= 2) giveUp('lease lost');
@@ -113,8 +118,35 @@ export const createJobServer = (options: JobServerOptions) => {
 
     const requeue = () => settle({ status: 'queued', refundAttempt: true });
 
+    let checkpoint: unknown = run.checkpoint ?? null;
+    const commitChunk = async (work: (tx: DatabaseAdapter) => Promise<JobChunk>) => {
+      if (abort.signal.aborted) throw abort.signal.reason;
+      await db.core.transaction(async tx => {
+        const chunk = await work(tx);
+        const saved = await tx.jobs.saveProgress(
+          run.id,
+          leaseToken,
+          now(),
+          {
+            done: chunk.done,
+            changed: chunk.changed ?? 0,
+            failed: chunk.failed ?? 0,
+            ...(chunk.total === undefined ? {} : { total: chunk.total }),
+            checkpoint: chunk.checkpoint
+          },
+          chunk.errors ?? []
+        );
+        // Rolls the chunk back: the run is someone else's now
+        if (!saved) throw new LeaseLostError();
+        checkpoint = chunk.checkpoint;
+      });
+    };
+
     try {
       if (shutdown.signal.aborted) return await requeue();
+      if (run.cancel_requested_at !== null) {
+        return await settle({ status: 'cancelled', error: 'Cancelled' });
+      }
 
       const definition = definitions.get(run.job_type)!;
       const handle = async () => {
@@ -124,7 +156,13 @@ export const createJobServer = (options: JobServerOptions) => {
           runId: run.id,
           payload: payload.data,
           attempt: run.attempt_count,
-          signal: abort.signal
+          signal: abort.signal,
+          workspaceId: run.workspace_id,
+          createdBy: run.created_by,
+          get checkpoint() {
+            return checkpoint;
+          },
+          commitChunk
         });
       };
       const outcome = await Promise.race([
@@ -137,6 +175,9 @@ export const createJobServer = (options: JobServerOptions) => {
 
       if (givenUp === 'lease lost') {
         logger.warn(`Lost the lease for ${label}; leaving it to lease recovery`);
+      } else if (givenUp === 'cancelled') {
+        await settle({ status: 'cancelled', error: 'Cancelled' });
+        logger.info(`Cancelled ${label}`);
       } else if (givenUp === 'timeout' || !outcome) {
         await fail(new Error(`Timed out after ${options.jobTimeoutMs}ms`));
       } else if (outcome.ok) {

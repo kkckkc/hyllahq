@@ -151,10 +151,9 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     }
   }
 
-  async listEntities(workspaceId: string, filter: EntityFilter) {
-    return await this.sql<EntityDb[]>`
-      SELECT * FROM entity
-      WHERE workspace_id = ${workspaceId}
+  private entityConditions(workspaceId: string, filter: EntityFilter) {
+    return this.sql`
+      workspace_id = ${workspaceId}
         AND (${filter.entity_type_id ?? null}::text IS NULL
           OR entity_type_id = ${filter.entity_type_id ?? null})
         AND (${filter.family_id ?? null}::text IS NULL OR family_id = ${filter.family_id ?? null})
@@ -173,8 +172,28 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
               UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
                 WHERE p.workspace_id = entity.workspace_id)
               SELECT id FROM a WHERE parent_id IS NULL)))
+    `;
+  }
+
+  async listEntities(workspaceId: string, filter: EntityFilter) {
+    return await this.sql<EntityDb[]>`
+      SELECT * FROM entity WHERE ${this.entityConditions(workspaceId, filter)}
       ORDER BY created_at, id
     `.catch(normalizePostgresError);
+  }
+
+  async listEntityIdsAfter(
+    workspaceId: string,
+    filter: EntityFilter,
+    afterId: string | null,
+    limit: number
+  ) {
+    const rows = await this.sql<{ id: string }[]>`
+      SELECT id FROM entity WHERE ${this.entityConditions(workspaceId, filter)}
+        AND (${afterId}::text IS NULL OR id > ${afterId})
+      ORDER BY id LIMIT ${limit}
+    `.catch(normalizePostgresError);
+    return rows.map(row => row.id);
   }
 
   async searchEntities(workspaceId: string, filter: EntitySearchFilter) {

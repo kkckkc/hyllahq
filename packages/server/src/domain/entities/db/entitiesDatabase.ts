@@ -125,6 +125,13 @@ export type EntitiesDatabase = {
   setFamilyGroups(workspaceId: string, familyId: string, groupIds: string[]): Promise<void>;
 
   listEntities(workspaceId: string, filter: EntityFilter): Promise<EntityDb[]>;
+  /** The ids of the entities the filter matches, in id order, after the given id. For paging. */
+  listEntityIdsAfter(
+    workspaceId: string,
+    filter: EntityFilter,
+    afterId: string | null,
+    limit: number
+  ): Promise<string[]>;
   /** Pages through the root entities of one type, in creation order; `total` ignores paging. */
   searchEntities(
     workspaceId: string,

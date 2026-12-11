@@ -40,7 +40,15 @@ const toRun = (run: JobRunDb): JobRun => ({
   max_attempts: run.max_attempts,
   worker_id: run.worker_id,
   result: run.result,
-  error: run.error
+  error: run.error,
+  workspace_id: run.workspace_id,
+  progress: {
+    total: run.progress_total,
+    done: run.progress_done,
+    changed: run.progress_changed,
+    failed: run.progress_failed
+  },
+  cancel_requested: run.cancel_requested_at !== null
 });
 
 const found = <T>(value: T | null): T => {
@@ -90,11 +98,13 @@ const jobsRouter = router.router({
       ),
       cancel: router.jobs.runs.cancel.handler(async ({ input, context }) => {
         const cancelled = await context.db.core.transaction(tx =>
-          tx.jobs.cancelQueuedRun(input.id, new Date())
+          tx.jobs.requestCancel(input.id, new Date())
         );
         const run = found(await context.db.jobs.getRun(input.id));
         if (!cancelled) {
-          throw new ORPCError('CONFLICT', { message: 'Only queued runs can be cancelled' });
+          throw new ORPCError('CONFLICT', {
+            message: 'Only queued or running runs can be cancelled'
+          });
         }
         return toRun(run);
       })

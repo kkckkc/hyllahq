@@ -126,4 +126,107 @@ describe('job server', () => {
     expect(await run()).toMatchObject({ status: 'queued', attempt_count: 0 });
     expect(await db.jobs.listServers()).toMatchObject([{ status: 'unavailable' }]);
   });
+
+  it('saves chunks with their progress and resumes a failed run from its checkpoint', async () => {
+    const processed: number[] = [];
+    const { server, run } = await setup(async context => {
+      let next = (context.checkpoint as { next: number } | null)?.next ?? 1;
+      while (next <= 6) {
+        const first = next;
+        await context.commitChunk(async () => {
+          processed.push(first, first + 1);
+          return {
+            done: 2,
+            changed: 1,
+            failed: first === 3 ? 1 : 0,
+            total: 6,
+            checkpoint: { next: first + 2 },
+            errors:
+              first === 3
+                ? [
+                    {
+                      record_ref: 'row 4',
+                      record_key: null,
+                      entity_id: null,
+                      field: null,
+                      code: 'invalid',
+                      message: 'Bad'
+                    }
+                  ]
+                : []
+          };
+        });
+        next = first + 2;
+        // The first attempt stops after two chunks
+        if (context.attempt === 1 && next === 5) throw new PermanentJobError('storage lost');
+      }
+      return { finished: true };
+    });
+
+    await server.poll();
+    await server.idle();
+    const failed = await run();
+    expect(failed).toMatchObject({
+      status: 'failed',
+      error: 'storage lost',
+      progress_done: 4,
+      checkpoint: { next: 5 }
+    });
+
+    expect(await db.core.transaction(tx => tx.jobs.resumeRun(failed.id, new Date()))).toBe(true);
+    await server.poll();
+    await server.idle();
+
+    expect(processed).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(await run()).toMatchObject({
+      status: 'succeeded',
+      result: { finished: true },
+      attempt_count: 2,
+      progress_total: 6,
+      progress_done: 6,
+      progress_changed: 3,
+      progress_failed: 1
+    });
+    expect(await db.jobs.listRecordErrors(failed.id, 0, 10)).toMatchObject([
+      { seq: 1, record_ref: 'row 4', message: 'Bad' }
+    ]);
+  });
+
+  it('stops a running job a user cancels', async () => {
+    let aborted = false;
+    const { server, run } = await setup(context => {
+      context.signal.addEventListener('abort', () => {
+        aborted = true;
+      });
+      return untilAborted(context);
+    });
+
+    await server.poll();
+    await vi.waitFor(async () => expect((await run()).status).toBe('running'));
+    await db.core.transaction(async tx => tx.jobs.requestCancel((await run()).id, new Date()));
+    await server.idle();
+
+    expect(aborted).toBe(true);
+    expect(await run()).toMatchObject({ status: 'cancelled', error: 'Cancelled' });
+  });
+
+  it('refuses a chunk once the job is aborted', async () => {
+    let refused: unknown;
+    const { server, run } = await setup(async context => {
+      await db.core.transaction(async tx => tx.jobs.requestCancel(context.runId, new Date()));
+      await new Promise(resolve => context.signal.addEventListener('abort', resolve));
+      try {
+        await context.commitChunk(async () => ({ done: 1, checkpoint: null }));
+      } catch (error) {
+        refused = error;
+      }
+      return null;
+    });
+
+    await server.poll();
+    await server.idle();
+
+    expect(refused).toBeDefined();
+    expect(await run()).toMatchObject({ status: 'cancelled', progress_done: 0 });
+  });
 });
