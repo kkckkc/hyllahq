@@ -36,6 +36,7 @@ ENV NODE_ENV=production \
     PORT=3100 \
     DB_DRIVER=sqlite \
     SQLITE_PATH=/data/hyllahq.db \
+    STORAGE_FS_PATH=/data/files \
     WEB_DIST_DIR=/app/packages/web/dist
 WORKDIR /app
 COPY --from=deps /app /app

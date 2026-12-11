@@ -369,7 +369,7 @@
 
     - @id:hh.operations.container-deployment
       HyllaHQ ships as a container image that serves the web app and API, with a compose example, SQLite or PostgreSQL
-      storage and a command for creating the first admin user.
+      storage, file storage in a local directory and a command for creating the first admin user.
 
   - @id:hh.extensibility
     Plugins can extend the data model.

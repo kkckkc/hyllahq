@@ -4,9 +4,10 @@ import { createApp } from './app';
 import { argon2PasswordHasher } from './auth/argon2PasswordHasher';
 import { createAuthProvider } from './auth/authProviderRegistry';
 import { createJwtTokenService } from './auth/jwtTokenService';
-import { loadDbConfig, loadServerConfig } from './config';
+import { loadDbConfig, loadServerConfig, loadStorageConfig } from './config';
 import { backfillCompleteness } from './domain/completeness/completenessService';
 import { createDatabase } from './db/factory';
+import { createStorage } from './storage/storageFactory';
 import { configureLogger, createLogger } from './utils/logger';
 
 const logger = createLogger('server');
@@ -16,6 +17,8 @@ const main = async () => {
   configureLogger(config.logging);
   const readiness = { shuttingDown: false };
   const db = await createDatabase(loadDbConfig(process.env));
+  // Not used by any endpoint yet; created at startup so that a bad configuration fails fast
+  await createStorage(loadStorageConfig(process.env));
   await backfillCompleteness(db);
   const app = createApp({
     db,

@@ -35,6 +35,12 @@ const dbEnvSchema = z.discriminatedUnion('DB_DRIVER', [
   })
 ]);
 
+const storageEnvSchema = z.object({
+  NODE_ENV: z.string().default('development'),
+  STORAGE_DRIVER: z.enum(['fs', 'memory']).default('fs'),
+  STORAGE_FS_PATH: z.string().default('./data/files')
+});
+
 const serverEnvSchema = z.object({
   NODE_ENV: z.string().default('development'),
   PORT: z.coerce.number().int().positive().default(3100),
@@ -94,12 +100,14 @@ const webhookEnvSchema = z.object({
 
 type Env = Record<string, string | undefined>;
 
-// Relative SQLite paths start here, so that every process opens the same file
+// Relative SQLite and file storage paths start here, so that every process uses the same files
 const serverPackageDir = resolve(import.meta.dirname, '..');
 
 export type DbConfig =
   | { driver: 'sqlite'; path: string }
   | { driver: 'postgres'; url: string; schema?: string };
+
+export type StorageConfig = { driver: 'fs'; path: string } | { driver: 'memory' };
 
 export type ServerConfig = {
   port: number;
@@ -168,6 +176,18 @@ export const loadDbConfig = (env: Env): DbConfig => {
           db.SQLITE_PATH === ':memory:' ? db.SQLITE_PATH : resolve(serverPackageDir, db.SQLITE_PATH)
       }
     : { driver: 'postgres', url: db.DATABASE_URL };
+};
+
+export const loadStorageConfig = (env: Env): StorageConfig => {
+  const values = parse(storageEnvSchema, withoutEmpty(env));
+  if (values.STORAGE_DRIVER === 'memory') {
+    // Files would vanish on restart and the job server could not see them
+    if (values.NODE_ENV === 'production') {
+      throw new Error('Invalid configuration:\nSTORAGE_DRIVER=memory is not allowed in production');
+    }
+    return { driver: 'memory' };
+  }
+  return { driver: 'fs', path: resolve(serverPackageDir, values.STORAGE_FS_PATH) };
 };
 
 export const loadServerConfig = (env: Env): ServerConfig => {

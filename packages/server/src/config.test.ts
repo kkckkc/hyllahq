@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { resolve } from 'node:path';
-import { loadDbConfig, loadJobServerConfig, loadServerConfig, loadWebhookConfig } from './config';
+import {
+  loadDbConfig,
+  loadJobServerConfig,
+  loadServerConfig,
+  loadStorageConfig,
+  loadWebhookConfig
+} from './config';
 
 const secret = 'x'.repeat(32);
 
@@ -70,6 +76,33 @@ describe('loadDbConfig', () => {
 
   it('requires a URL for postgres', () => {
     expect(() => loadDbConfig({ DB_DRIVER: 'postgres' })).toThrow('DATABASE_URL');
+  });
+});
+
+describe('loadStorageConfig', () => {
+  it('defaults to a directory under the server package', () => {
+    expect(loadStorageConfig({ STORAGE_DRIVER: '' })).toEqual({
+      driver: 'fs',
+      path: resolve(import.meta.dirname, '../data/files')
+    });
+  });
+
+  it('keeps an absolute path', () => {
+    expect(loadStorageConfig({ STORAGE_FS_PATH: '/data/files' })).toEqual({
+      driver: 'fs',
+      path: '/data/files'
+    });
+  });
+
+  it('allows memory storage only outside production', () => {
+    expect(loadStorageConfig({ STORAGE_DRIVER: 'memory' })).toEqual({ driver: 'memory' });
+    expect(() => loadStorageConfig({ STORAGE_DRIVER: 'memory', NODE_ENV: 'production' })).toThrow(
+      'STORAGE_DRIVER=memory is not allowed in production'
+    );
+  });
+
+  it('rejects an unknown driver', () => {
+    expect(() => loadStorageConfig({ STORAGE_DRIVER: 's3' })).toThrow('STORAGE_DRIVER');
   });
 });
 

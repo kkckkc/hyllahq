@@ -1,4 +1,4 @@
-import { loadDbConfig, loadJobServerConfig } from '@hyllahq/server/config';
+import { loadDbConfig, loadJobServerConfig, loadStorageConfig } from '@hyllahq/server/config';
 import { createDatabase } from '@hyllahq/server/db/factory';
 import {
   createMaintenanceJobs,
@@ -7,6 +7,7 @@ import {
 import { ensureSystemSchedules } from '@hyllahq/server/domain/jobs/scheduling';
 import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
 import { createWebhookDispatcher } from '@hyllahq/server/domain/webhooks/webhookDispatcher';
+import { createStorage } from '@hyllahq/server/storage/storageFactory';
 import { createLogger } from '@hyllahq/server/utils/logger';
 import { createJobServer } from './worker';
 
@@ -15,6 +16,8 @@ const logger = createLogger('job-server');
 const main = async () => {
   const config = loadJobServerConfig(process.env);
   const db = await createDatabase(loadDbConfig(process.env));
+  // Not used by any job yet; created at startup so that a bad configuration fails fast
+  await createStorage(loadStorageConfig(process.env));
   await ensureSystemSchedules(db, maintenanceSchedules);
 
   const server = createJobServer({
