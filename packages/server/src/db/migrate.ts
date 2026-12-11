@@ -24,8 +24,8 @@ const readMigrations = (driver: 'sqlite' | 'postgres') => {
 export const migrationTables = (driver: 'sqlite' | 'postgres') => [
   ...new Set([
     ...readMigrations(driver).flatMap(({ sql }) =>
-      [...sql.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?([a-z_][a-z0-9_]*)/gi)].map(
-        match => match[1]!.toLowerCase()
+      [...sql.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?([a-z_][a-z0-9_]*)/gi)].map(match =>
+        match[1]!.toLowerCase()
       )
     ),
     'schema_migrations'
