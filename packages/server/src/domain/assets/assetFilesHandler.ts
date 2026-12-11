@@ -137,9 +137,36 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
     return Response.json(replaced);
   };
 
+  /** Sends the client to storage itself, when storage can serve downloads. */
+  const redirectToStorage = async (
+    scope: string,
+    workspaceId: string,
+    key: string,
+    contentType: string,
+    disposition: string
+  ) => {
+    if (storage.presignDownload === undefined) return null;
+    const url = await storage.presignDownload(workspaceId, scope, key, {
+      contentType,
+      contentDisposition: disposition
+    });
+    return new Response(null, {
+      status: 302,
+      headers: { location: url, 'cache-control': 'private, no-store' }
+    });
+  };
+
   const download = async (workspaceId: string, id: string) => {
     const asset = await db.assets.getAsset(workspaceId, id);
     if (asset === null) throw notFound();
+    const redirect = await redirectToStorage(
+      ASSET_SCOPE,
+      workspaceId,
+      asset.file_key,
+      asset.content_type,
+      contentDisposition('attachment', asset.name)
+    );
+    if (redirect !== null) return redirect;
     const content = await storage.read(workspaceId, ASSET_SCOPE, asset.file_key);
     return new Response(content, {
       headers: {
@@ -218,8 +245,16 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
     if (file === null || asset === null) {
       throw new ORPCError('NOT_FOUND', { message: 'Locale file not found' });
     }
-    const content = await storage.read(workspaceId, LOCALE_FILE_SCOPE, file.file_key);
     const extension = purpose === 'caption' ? 'vtt' : 'pdf';
+    const redirect = await redirectToStorage(
+      LOCALE_FILE_SCOPE,
+      workspaceId,
+      file.file_key,
+      CONTENT_TYPES[purpose],
+      contentDisposition('attachment', `${asset.name}.${locale}.${extension}`)
+    );
+    if (redirect !== null) return redirect;
+    const content = await storage.read(workspaceId, LOCALE_FILE_SCOPE, file.file_key);
     return new Response(content, {
       headers: {
         ...FILE_HEADERS,

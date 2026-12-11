@@ -11,5 +11,34 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
 
+  # S3-compatible storage for STORAGE_DRIVER=s3 and the TEST_S3_* contract tests; the console is
+  # at http://localhost:9001 (hyllahq / hyllahq-secret)
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: hyllahq
+      MINIO_ROOT_PASSWORD: hyllahq-secret
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  minio-init:
+    image: minio/mc
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "mc alias set local http://minio:9000 hyllahq hyllahq-secret &&
+      mc mb --ignore-existing local/hyllahq local/hyllahq-test"
+
 volumes:
   postgres-data:
+  minio-data:

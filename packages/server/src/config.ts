@@ -35,11 +35,30 @@ const dbEnvSchema = z.discriminatedUnion('DB_DRIVER', [
   })
 ]);
 
-const storageEnvSchema = z.object({
-  NODE_ENV: z.string().default('development'),
-  STORAGE_DRIVER: z.enum(['fs', 'memory']).default('fs'),
-  STORAGE_FS_PATH: z.string().default('./data/files')
-});
+const storageEnvSchema = z.discriminatedUnion('STORAGE_DRIVER', [
+  z.object({
+    NODE_ENV: z.string().default('development'),
+    STORAGE_DRIVER: z.literal('fs'),
+    STORAGE_FS_PATH: z.string().default('./data/files')
+  }),
+  z.object({
+    NODE_ENV: z.string().default('development'),
+    STORAGE_DRIVER: z.literal('memory')
+  }),
+  z.object({
+    NODE_ENV: z.string().default('development'),
+    STORAGE_DRIVER: z.literal('s3'),
+    STORAGE_S3_BUCKET: z.string({ error: 'STORAGE_S3_BUCKET is required for s3' }).min(1),
+    STORAGE_S3_REGION: z.string().default('us-east-1'),
+    STORAGE_S3_ENDPOINT: z.url().optional(),
+    STORAGE_S3_KEY_PREFIX: z.string().default(''),
+    STORAGE_S3_ACCESS_KEY_ID: z.string().optional(),
+    STORAGE_S3_SECRET_ACCESS_KEY: z.string().optional(),
+    STORAGE_S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).optional(),
+    STORAGE_S3_PRESIGN_DOWNLOADS: z.enum(['true', 'false']).default('false'),
+    STORAGE_S3_PRESIGN_TTL: durationSchema.prefault('5m')
+  })
+]);
 
 const serverEnvSchema = z.object({
   NODE_ENV: z.string().default('development'),
@@ -112,7 +131,22 @@ export type DbConfig =
   | { driver: 'sqlite'; path: string }
   | { driver: 'postgres'; url: string; schema?: string };
 
-export type StorageConfig = { driver: 'fs'; path: string } | { driver: 'memory' };
+export type S3StorageConfig = {
+  driver: 's3';
+  bucket: string;
+  region: string;
+  /** For S3-compatible services such as MinIO and Cloudflare R2; unset for AWS S3 */
+  endpoint?: string;
+  /** Prepended to every key, without leading or trailing slash; empty for none */
+  keyPrefix: string;
+  /** When unset, the SDK's default credential chain is used */
+  credentials?: { accessKeyId: string; secretAccessKey: string };
+  forcePathStyle: boolean;
+  /** Downloads are redirected to short-lived pre-signed URLs instead of streamed by the server */
+  presign: { enabled: boolean; ttlSeconds: number };
+};
+
+export type StorageConfig = { driver: 'fs'; path: string } | { driver: 'memory' } | S3StorageConfig;
 
 export type ServerConfig = {
   port: number;
@@ -199,7 +233,40 @@ export const loadDbConfig = (env: Env): DbConfig => {
 };
 
 export const loadStorageConfig = (env: Env): StorageConfig => {
-  const values = parse(storageEnvSchema, withoutEmpty(env));
+  const present = withoutEmpty(env);
+  const values = parse(storageEnvSchema, {
+    ...present,
+    STORAGE_DRIVER: present['STORAGE_DRIVER'] ?? 'fs'
+  });
+  if (values.STORAGE_DRIVER === 's3') {
+    const { STORAGE_S3_ACCESS_KEY_ID: accessKeyId, STORAGE_S3_SECRET_ACCESS_KEY: secretAccessKey } =
+      values;
+    if ((accessKeyId === undefined) !== (secretAccessKey === undefined)) {
+      throw new Error(
+        'Invalid configuration:\nSTORAGE_S3_ACCESS_KEY_ID and STORAGE_S3_SECRET_ACCESS_KEY must be set together'
+      );
+    }
+    return {
+      driver: 's3',
+      bucket: values.STORAGE_S3_BUCKET,
+      region: values.STORAGE_S3_REGION,
+      endpoint: values.STORAGE_S3_ENDPOINT,
+      keyPrefix: values.STORAGE_S3_KEY_PREFIX.replace(/^\/+|\/+$/g, ''),
+      credentials:
+        accessKeyId !== undefined && secretAccessKey !== undefined
+          ? { accessKeyId, secretAccessKey }
+          : undefined,
+      // MinIO and most compatible services need path-style addressing
+      forcePathStyle:
+        values.STORAGE_S3_FORCE_PATH_STYLE !== undefined
+          ? values.STORAGE_S3_FORCE_PATH_STYLE === 'true'
+          : values.STORAGE_S3_ENDPOINT !== undefined,
+      presign: {
+        enabled: values.STORAGE_S3_PRESIGN_DOWNLOADS === 'true',
+        ttlSeconds: values.STORAGE_S3_PRESIGN_TTL
+      }
+    };
+  }
   if (values.STORAGE_DRIVER === 'memory') {
     // Files would vanish on restart and the job server could not see them
     if (values.NODE_ENV === 'production') {

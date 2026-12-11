@@ -22,6 +22,16 @@ export type FileStorage = {
   delete(workspaceId: string, scope: string, name: string): Promise<void>;
   /** Deletes every file in the scope. */
   deleteAll(workspaceId: string, scope: string): Promise<void>;
+  /**
+   * Only for storage that clients can fetch from directly: a short-lived URL that downloads the
+   * file with the given headers, so the server need not stream it.
+   */
+  presignDownload?(
+    workspaceId: string,
+    scope: string,
+    name: string,
+    options: { contentDisposition: string; contentType: string }
+  ): Promise<string>;
 };
 
 export class FileNotFoundError extends Error {

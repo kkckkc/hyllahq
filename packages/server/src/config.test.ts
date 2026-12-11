@@ -114,7 +114,52 @@ describe('loadStorageConfig', () => {
   });
 
   it('rejects an unknown driver', () => {
-    expect(() => loadStorageConfig({ STORAGE_DRIVER: 's3' })).toThrow('STORAGE_DRIVER');
+    expect(() => loadStorageConfig({ STORAGE_DRIVER: 'ftp' })).toThrow('STORAGE_DRIVER');
+  });
+
+  it('reads s3 storage with defaults', () => {
+    expect(loadStorageConfig({ STORAGE_DRIVER: 's3', STORAGE_S3_BUCKET: 'files' })).toEqual({
+      driver: 's3',
+      bucket: 'files',
+      region: 'us-east-1',
+      endpoint: undefined,
+      keyPrefix: '',
+      credentials: undefined,
+      forcePathStyle: false,
+      presign: { enabled: false, ttlSeconds: 300 }
+    });
+  });
+
+  it('reads s3 storage for a compatible service', () => {
+    expect(
+      loadStorageConfig({
+        STORAGE_DRIVER: 's3',
+        STORAGE_S3_BUCKET: 'files',
+        STORAGE_S3_ENDPOINT: 'http://localhost:9000',
+        STORAGE_S3_KEY_PREFIX: '/hyllahq/prod/',
+        STORAGE_S3_ACCESS_KEY_ID: 'key',
+        STORAGE_S3_SECRET_ACCESS_KEY: 'secret',
+        STORAGE_S3_PRESIGN_DOWNLOADS: 'true',
+        STORAGE_S3_PRESIGN_TTL: '10m'
+      })
+    ).toMatchObject({
+      endpoint: 'http://localhost:9000',
+      keyPrefix: 'hyllahq/prod',
+      credentials: { accessKeyId: 'key', secretAccessKey: 'secret' },
+      forcePathStyle: true,
+      presign: { enabled: true, ttlSeconds: 600 }
+    });
+  });
+
+  it('requires a bucket and complete credentials for s3', () => {
+    expect(() => loadStorageConfig({ STORAGE_DRIVER: 's3' })).toThrow('STORAGE_S3_BUCKET');
+    expect(() =>
+      loadStorageConfig({
+        STORAGE_DRIVER: 's3',
+        STORAGE_S3_BUCKET: 'files',
+        STORAGE_S3_ACCESS_KEY_ID: 'key'
+      })
+    ).toThrow('must be set together');
   });
 });
 

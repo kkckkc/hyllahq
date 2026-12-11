@@ -6,6 +6,9 @@
 #     -e ADMIN_USERNAME=admin -e ADMIN_PASSWORD=change-me app pnpm --filter @hyllahq/server create-admin
 #
 # For PostgreSQL instead of SQLite, add `--profile postgres` and set DB_DRIVER=postgres in .env.deploy.
+# For S3-compatible file storage instead of the /data volume, set STORAGE_DRIVER=s3 and the
+# STORAGE_S3_* variables in .env.deploy; `--profile s3` also runs a MinIO to use as the bucket
+# (STORAGE_S3_ENDPOINT=http://minio:9000, see .env.deploy.example).
 # The app sets Secure cookies in production: serve it over HTTPS (TLS-terminating reverse proxy)
 # and list the proxy in TRUSTED_PROXIES.
 x-app: &app
@@ -21,6 +24,16 @@ x-app: &app
     TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     LOG_LEVEL: ${LOG_LEVEL:-info}
     METRICS_TOKEN: ${METRICS_TOKEN:-}
+    STORAGE_DRIVER: ${STORAGE_DRIVER:-fs}
+    STORAGE_S3_BUCKET: ${STORAGE_S3_BUCKET:-}
+    STORAGE_S3_REGION: ${STORAGE_S3_REGION:-}
+    STORAGE_S3_ENDPOINT: ${STORAGE_S3_ENDPOINT:-}
+    STORAGE_S3_KEY_PREFIX: ${STORAGE_S3_KEY_PREFIX:-}
+    STORAGE_S3_ACCESS_KEY_ID: ${STORAGE_S3_ACCESS_KEY_ID:-}
+    STORAGE_S3_SECRET_ACCESS_KEY: ${STORAGE_S3_SECRET_ACCESS_KEY:-}
+    STORAGE_S3_FORCE_PATH_STYLE: ${STORAGE_S3_FORCE_PATH_STYLE:-}
+    STORAGE_S3_PRESIGN_DOWNLOADS: ${STORAGE_S3_PRESIGN_DOWNLOADS:-}
+    STORAGE_S3_PRESIGN_TTL: ${STORAGE_S3_PRESIGN_TTL:-}
   volumes:
     - hyllahq-data:/data
 
@@ -50,6 +63,39 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
 
+  # Only with `--profile s3`. Publish port 9000 (or put it behind your proxy) when
+  # STORAGE_S3_PRESIGN_DOWNLOADS=true, because browsers then download from it directly.
+  minio:
+    profiles: [s3]
+    image: minio/minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${STORAGE_S3_ACCESS_KEY_ID:-hyllahq}
+      MINIO_ROOT_PASSWORD: ${STORAGE_S3_SECRET_ACCESS_KEY:?Set STORAGE_S3_SECRET_ACCESS_KEY in .env.deploy}
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  minio-init:
+    profiles: [s3]
+    image: minio/mc
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "mc alias set local http://minio:9000 $${MINIO_USER} $${MINIO_PASSWORD} &&
+      mc mb --ignore-existing local/$${BUCKET}"
+    environment:
+      MINIO_USER: ${STORAGE_S3_ACCESS_KEY_ID:-hyllahq}
+      MINIO_PASSWORD: ${STORAGE_S3_SECRET_ACCESS_KEY:-}
+      BUCKET: ${STORAGE_S3_BUCKET:-hyllahq}
+
 volumes:
   hyllahq-data:
   postgres-data:
+  minio-data:
