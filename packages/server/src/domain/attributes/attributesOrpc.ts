@@ -27,23 +27,91 @@ import {
 } from './scopeRules';
 import { attributeUsers, groupUsers } from './scopeUsage';
 import { attributeHasOverrides, rebuildAttributeProjections } from '../values/valueService';
+import { effectivePolicy, type PolicyGroup } from '@hyllahq/api-types/attributeOwnership';
+import { overlapMessage, policyGroupsByAttribute } from './attributePolicy';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(attributesContract).$context<Context>().use(enforceAccess);
 
+/**
+ * `sources` is the policy that applies, so readers need not know where it is set; the
+ * attribute's own policy is `own_sources`.
+ */
 const toAttribute = (
-  { workspace_id, scope_kind, scope_id, ...attribute }: AttributeDb,
-  groupIds: string[]
-): Attribute =>
-  ({
+  { workspace_id, scope_kind, scope_id, sources, ...attribute }: AttributeDb,
+  groupIds: string[],
+  groups: readonly PolicyGroup[]
+): Attribute => {
+  const policy = effectivePolicy(sources, groups);
+  return {
     ...attribute,
+    sources: [...policy.sources],
+    own_sources: sources,
+    sources_from: policy.from,
     scope: toScope({ scope_kind, scope_id }),
     workspace: workspace_id,
     group_ids: groupIds,
     created_at: attribute.created_at.toISOString(),
     updated_at: attribute.updated_at.toISOString()
-  }) as Attribute;
+  } as Attribute;
+};
+
+/** The groups of each attribute, with the policy each sets. */
+const policyGroupsOf = async (db: DatabaseAdapter, workspace: string) =>
+  policyGroupsByAttribute(
+    await db.attributes.listGroups(workspace),
+    await db.attributes.listMemberships(workspace)
+  );
+
+/** The groups an attribute would belong to, with the policy each sets. */
+const policyGroupsFor = async (db: DatabaseAdapter, workspace: string, groupIds: string[]) => {
+  const groups = new Map((await db.attributes.listGroups(workspace)).map(g => [g.id, g]));
+  return [...new Set(groupIds)].flatMap(id => {
+    const group = groups.get(id);
+    return group ? [{ id: group.id, code: group.code, sources: group.sources }] : [];
+  });
+};
+
+/** Refuses an attribute that inherits while more than one of its groups sets a policy. */
+const requireNoOverlap = (code: string, own: string[] | null, groups: PolicyGroup[]) => {
+  const message = overlapMessage(code, own, groups);
+  if (message) throw new ORPCError('BAD_REQUEST', { message });
+};
+
+/**
+ * Rebuilds what shows the values of the attributes whose policy changed, from the policies that
+ * applied before; run after the change, in its transaction.
+ */
+const rebuildChangedPolicies = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  before: Map<string, readonly string[]>
+) => {
+  const after = await policyGroupsOf(db, workspace);
+  for (const attribute of await db.attributes.listAttributes(workspace, true)) {
+    const previous = before.get(attribute.id);
+    if (previous === undefined) continue;
+    const now = effectivePolicy(attribute.sources, after.get(attribute.id) ?? []).sources;
+    // Precedence decides what resolves, so what shows the attribute's values is rebuilt
+    if (!isDeepStrictEqual(now, previous)) {
+      await rebuildAttributeProjections(db, workspace, attribute.id);
+    }
+  }
+};
+
+/** The policy that applies to each of the attributes, before a change that may alter it. */
+const policiesBefore = async (db: DatabaseAdapter, workspace: string, ids: Set<string>) => {
+  const groupsOf = await policyGroupsOf(db, workspace);
+  return new Map(
+    (await db.attributes.listAttributes(workspace, true))
+      .filter(attribute => ids.has(attribute.id))
+      .map(attribute => [
+        attribute.id,
+        effectivePolicy(attribute.sources, groupsOf.get(attribute.id) ?? []).sources
+      ])
+  );
+};
 
 const toGroup = ({
   workspace_id,
@@ -102,6 +170,16 @@ const groupIdsByAttribute = (memberships: AttributeMembershipDb[]) => {
 
 const groupIdsOf = async (db: DatabaseAdapter, workspace: string, attributeId: string) =>
   groupIdsByAttribute(await db.attributes.listMemberships(workspace)).get(attributeId) ?? [];
+
+/** The attributes in a group, archived ones included. */
+const membersOf = async (db: DatabaseAdapter, workspace: string, groupId: string) => {
+  const ids = new Set(
+    (await db.attributes.listMemberships(workspace))
+      .filter(membership => membership.group_id === groupId)
+      .map(membership => membership.attribute_id)
+  );
+  return (await db.attributes.listAttributes(workspace, true)).filter(a => ids.has(a.id));
+};
 
 type Column = { code: string; kind: string };
 const columnsOf = (config: Record<string, unknown>) => (config['columns'] ?? []) as Column[];
@@ -175,6 +253,7 @@ const changeAttributeScope = async (
   return db.core.transaction(async tx => {
     await tx.attributes.setAttributeScope(workspace, current.id, toScopeDb(to), now);
     const groupIds = await groupIdsOf(tx, workspace, current.id);
+    const groups = (await policyGroupsOf(tx, workspace)).get(current.id) ?? [];
     await recordAudit(tx, { workspaceId: workspace, actor }, [
       {
         kind: 'attribute',
@@ -185,7 +264,7 @@ const changeAttributeScope = async (
         new: snapshot(changed)
       }
     ]);
-    return toAttribute(changed, groupIds);
+    return toAttribute(changed, groupIds, groups);
   });
 };
 
@@ -231,12 +310,15 @@ const router = base.router({
       const groupIds = groupIdsByAttribute(
         await context.db.attributes.listMemberships(input.workspace)
       );
+      const groupsOf = await policyGroupsOf(context.db, input.workspace);
       // Local items are hidden from global views, but a search finds them too
       const showLocal = input.include_local === 'true' || !!input.q?.trim();
       return list
         .filter(a => showLocal || !isLocal(toScope(a)))
         .filter(a => matchesQuery(input.q, a.code, a.label))
-        .map(attribute => toAttribute(attribute, groupIds.get(attribute.id) ?? []));
+        .map(attribute =>
+          toAttribute(attribute, groupIds.get(attribute.id) ?? [], groupsOf.get(attribute.id) ?? [])
+        );
     }),
 
     get: attributes.get.handler(async ({ input, context }) =>
@@ -245,7 +327,8 @@ const router = base.router({
           await context.db.attributes.getAttribute(input.workspace, input.id),
           'Attribute not found'
         ),
-        await groupIdsOf(context.db, input.workspace, input.id)
+        await groupIdsOf(context.db, input.workspace, input.id),
+        (await policyGroupsOf(context.db, input.workspace)).get(input.id) ?? []
       )
     ),
 
@@ -254,6 +337,8 @@ const router = base.router({
       await requireGroups(context.db, input.workspace, input.group_ids);
       await requireScope(context.db, input.workspace, input.scope);
       await requireEntityTypes(context.db, input.workspace, input.type, input.config);
+      const groups = await policyGroupsFor(context.db, input.workspace, input.group_ids);
+      requireNoOverlap(input.code, input.sources, groups);
       const now = new Date();
 
       const attribute = await orConflict(
@@ -293,7 +378,7 @@ const router = base.router({
         }),
         'Attribute'
       );
-      return toAttribute(attribute, [...new Set(input.group_ids)]);
+      return toAttribute(attribute, [...new Set(input.group_ids)], groups);
     }),
 
     update: attributes.update.handler(async ({ input, context }) => {
@@ -341,8 +426,14 @@ const router = base.router({
         });
       }
 
-      const sources = input.sources ?? current.sources;
-      const policyChanged = !isDeepStrictEqual(sources, current.sources);
+      // Null inherits, so an explicit null is a change and only a missing field keeps the policy
+      const sources = input.sources === undefined ? current.sources : input.sources;
+      const nextGroups = await policyGroupsFor(
+        context.db,
+        input.workspace,
+        input.group_ids ?? (await groupIdsOf(context.db, input.workspace, input.id))
+      );
+      requireNoOverlap(current.code, sources, nextGroups);
 
       const updated: AttributeDb = {
         ...current,
@@ -360,14 +451,12 @@ const router = base.router({
       };
       const groupIds = await context.db.core.transaction(async tx => {
         const before = await groupIdsOf(tx, input.workspace, input.id);
+        const policies = await policiesBefore(tx, input.workspace, new Set([current.id]));
         await tx.attributes.updateAttribute(updated);
-        if (policyChanged) {
-          // Precedence decides what resolves, so what shows the attribute's values is rebuilt
-          await rebuildAttributeProjections(tx, input.workspace, current.id);
-        }
         if (input.group_ids !== undefined) {
           await tx.attributes.setAttributeGroups(input.workspace, input.id, input.group_ids);
         }
+        await rebuildChangedPolicies(tx, input.workspace, policies);
         const after = await groupIdsOf(tx, input.workspace, input.id);
         await recordAudit(tx, auditContext(context, input.workspace), [
           {
@@ -381,7 +470,7 @@ const router = base.router({
         ]);
         return after;
       });
-      return toAttribute(updated, groupIds);
+      return toAttribute(updated, groupIds, nextGroups);
     }),
 
     previewMigration: attributes.previewMigration.handler(async ({ input, context }) => {
@@ -480,6 +569,7 @@ const router = base.router({
             ...toScopeDb(input.scope),
             sort_order:
               input.sort_order ?? (await tx.attributes.nextGroupSortOrder(input.workspace)),
+            sources: input.sources,
             created_at: now,
             updated_at: now
           };
@@ -505,14 +595,31 @@ const router = base.router({
         await context.db.attributes.getGroup(input.workspace, input.id),
         'Group not found'
       );
-      const updated = {
+      const updated: AttributeGroupDb = {
         ...current,
         label: input.label ?? current.label,
         sort_order: input.sort_order ?? current.sort_order,
+        sources: input.sources === undefined ? current.sources : input.sources,
         updated_at: new Date()
       };
+      const members = await membersOf(context.db, input.workspace, current.id);
+      if (updated.sources !== null) {
+        const groupsOf = await policyGroupsOf(context.db, input.workspace);
+        for (const member of members) {
+          const groups = (groupsOf.get(member.id) ?? []).map(group =>
+            group.id === current.id ? { ...group, sources: updated.sources } : group
+          );
+          requireNoOverlap(member.code, member.sources, groups);
+        }
+      }
       await context.db.core.transaction(async tx => {
+        const policies = await policiesBefore(
+          tx,
+          input.workspace,
+          new Set(members.map(member => member.id))
+        );
         await tx.attributes.updateGroup(updated);
+        await rebuildChangedPolicies(tx, input.workspace, policies);
         await recordAudit(tx, auditContext(context, input.workspace), [
           {
             kind: 'attribute_group',
@@ -585,7 +692,15 @@ const router = base.router({
       const deleted = await context.db.core
         .transaction(async tx => {
           const current = await tx.attributes.getGroup(input.workspace, input.id);
+          const members = await membersOf(tx, input.workspace, input.id);
+          const policies = await policiesBefore(
+            tx,
+            input.workspace,
+            new Set(members.map(member => member.id))
+          );
           const removed = await tx.attributes.deleteGroup(input.workspace, input.id);
+          // Members that inherited the group's policy fall back to the default
+          if (removed) await rebuildChangedPolicies(tx, input.workspace, policies);
           if (removed && current) {
             await recordAudit(tx, auditContext(context, input.workspace), [
               {

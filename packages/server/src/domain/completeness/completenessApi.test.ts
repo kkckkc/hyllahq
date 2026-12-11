@@ -120,6 +120,7 @@ beforeEach(async () => {
     scope_kind: 'global',
     scope_id: null,
     sort_order: 0,
+    sources: null,
     created_at: now,
     updated_at: now
   });

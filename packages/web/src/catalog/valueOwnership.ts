@@ -1,7 +1,12 @@
 import { isUiEditable, ownerOf, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
-import type { ResolvedValue } from '@hyllahq/api-types/valuesContract';
+import type {
+  PrecedenceOutcome,
+  ResolvedValue,
+  ValuePrecedence
+} from '@hyllahq/api-types/valuesContract';
 import { displayValue } from './levelAttributes';
+import { sourceLabel } from './valueProvenance';
 
 /** Why an attribute is read-only in the record editor because another source owns it. */
 export const ownershipLock = (attribute: Pick<Attribute, 'sources'>) => {
@@ -29,5 +34,47 @@ export const sourceNotes = (resolved: Pick<ResolvedValue, 'from' | 'conflicts'> 
       conflict =>
         `${conflict.source === UI_SOURCE ? 'Set by hand' : conflict.source}: ${displayValue(conflict.value)}`
     )
+  };
+};
+
+const outcomeLabels: Record<PrecedenceOutcome, string> = {
+  won: 'Shown',
+  lower_precedence: 'Lower precedence',
+  same_rank_by_name: 'Same precedence, later by name',
+  not_allowed: 'Not allowed to write it',
+  not_active: 'Not active (proposed or rejected)'
+};
+
+/**
+ * Why the value shown won, in words: the precedence that applied and where it is set, and each
+ * candidate resolution looked at with what happened to it. `entityId` is the record shown, so a
+ * value held by a parent says so.
+ */
+export const precedenceNotes = (precedence: ValuePrecedence, entityId: string) => {
+  const { policy_from: from } = precedence;
+  return {
+    origin:
+      from.kind === 'attribute'
+        ? 'Set on the attribute'
+        : from.kind === 'group'
+          ? `Inherited from the group ${from.code}`
+          : 'The default',
+    policy: precedence.policy.map(sourceLabel),
+    rows: precedence.candidates.map(candidate => {
+      const where = [
+        ...(candidate.entity_id === entityId ? [] : ['on a parent']),
+        ...(candidate.locale === '*' ? [] : [candidate.locale]),
+        ...(candidate.channel === '*' ? [] : [candidate.channel])
+      ];
+      return {
+        key: [candidate.entity_id, candidate.locale, candidate.channel, candidate.source].join('|'),
+        source: sourceLabel(candidate.source),
+        value: displayValue(candidate.value),
+        where: where.join(', '),
+        rank: candidate.rank === null ? null : candidate.rank + 1,
+        outcome: outcomeLabels[candidate.outcome],
+        won: candidate.outcome === 'won'
+      };
+    })
   };
 };

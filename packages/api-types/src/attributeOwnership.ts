@@ -51,3 +51,59 @@ export const ownerOf = (sources: readonly string[]) => sources[0] ?? UI_SOURCE;
 
 /** Values of the attribute can be edited by hand only when the UI owns it. */
 export const isUiEditable = (sources: readonly string[]) => ownerOf(sources) === UI_SOURCE;
+
+/** The pattern of a policy a source matches, which gives it its rank; null when none does. */
+export const matchedPattern = (sources: readonly string[], source: string): string | null =>
+  sources.find(pattern => matches(pattern, source)) ?? null;
+
+/** Where the policy that applies to an attribute is set. */
+export const policyOriginSchema = z
+  .discriminatedUnion('kind', [
+    z.object({ kind: z.literal('attribute') }),
+    z.object({ kind: z.literal('group'), group_id: z.string(), code: z.string() }),
+    z.object({ kind: z.literal('default') })
+  ])
+  .describe(
+    'Where the policy is set: on the attribute, on one of its groups, or the default when neither sets one'
+  );
+
+export type PolicyOrigin = z.infer<typeof policyOriginSchema>;
+
+/** A group an attribute belongs to, with the policy it sets for its members, if any. */
+export type PolicyGroup = { id: string; code: string; sources: readonly string[] | null };
+
+export type EffectivePolicy = { sources: readonly string[]; from: PolicyOrigin };
+
+/**
+ * The groups that would each give an attribute its policy. An attribute with its own policy
+ * inherits nothing; one that inherits may get it from at most one group, so which applies is
+ * never a matter of order.
+ */
+export const policyOverlap = (
+  own: readonly string[] | null,
+  groups: readonly PolicyGroup[]
+): PolicyGroup[] => {
+  if (own !== null) return [];
+  const setting = groups.filter(group => group.sources !== null);
+  return setting.length > 1 ? setting : [];
+};
+
+/**
+ * The policy that applies to an attribute: its own, otherwise the one its group sets, otherwise
+ * `DEFAULT_SOURCES`. Callers refuse an overlap before it is stored; should one exist anyway, the
+ * first group wins so resolution stays deterministic.
+ */
+export const effectivePolicy = (
+  own: readonly string[] | null,
+  groups: readonly PolicyGroup[]
+): EffectivePolicy => {
+  if (own !== null) return { sources: own, from: { kind: 'attribute' } };
+  const group = groups.find(candidate => candidate.sources !== null);
+  if (group?.sources) {
+    return {
+      sources: group.sources,
+      from: { kind: 'group', group_id: group.id, code: group.code }
+    };
+  }
+  return { sources: DEFAULT_SOURCES, from: { kind: 'default' } };
+};

@@ -78,7 +78,8 @@ const toApiProvenance = (provenance: Provenance, names: Names) => ({
 const provenancesOf = (values: ReadValue[]) =>
   values.flatMap(value => [
     value.provenance,
-    ...value.conflicts.map(conflict => conflict.provenance)
+    ...value.conflicts.map(conflict => conflict.provenance),
+    ...value.precedence.candidates.map(candidate => candidate.provenance)
   ]);
 
 const toApiValue =
@@ -94,7 +95,8 @@ const toApiValue =
     source_locale,
     outdated,
     conflicts,
-    provenance
+    provenance,
+    precedence
   }: ReadValue) => ({
     attribute_id,
     value,
@@ -109,7 +111,17 @@ const toApiValue =
       ...conflict,
       provenance: toApiProvenance(conflict.provenance, names)
     })),
-    provenance: toApiProvenance(provenance, names)
+    provenance: toApiProvenance(provenance, names),
+    precedence: {
+      policy: [...precedence.policy],
+      policy_from: precedence.policy_from,
+      candidates: precedence.candidates.map(candidate => ({
+        ...candidate,
+        locale: toApi(candidate.locale),
+        channel: toApi(candidate.channel),
+        provenance: toApiProvenance(candidate.provenance, names)
+      }))
+    }
   });
 
 /** Values as the API returns them, with the names their provenance refers to. */

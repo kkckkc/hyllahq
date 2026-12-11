@@ -229,3 +229,96 @@ describe('resolveValue', () => {
     });
   });
 });
+
+describe('resolveValue explanation', () => {
+  const outcomes = (result: ReturnType<typeof resolveValue>) =>
+    result?.explanation.map(({ candidate, outcome, rank, pattern }) => ({
+      entity: candidate.entity_id,
+      locale: candidate.locale,
+      source: candidate.source,
+      outcome,
+      rank,
+      pattern
+    }));
+
+  it('names the winner, then the losers in precedence order, ties by source name', () => {
+    const result = resolveValue({
+      chain: ['self'],
+      locale: '',
+      channel: '',
+      sources: ['import:*', 'ui'],
+      candidates: [
+        candidate({ source: 'ui', value: 'by hand' }),
+        candidate({ source: 'import:pim', value: 'pim' }),
+        candidate({ source: 'import:erp', value: 'erp' })
+      ]
+    });
+    expect(result?.value).toBe('erp');
+    expect(outcomes(result)).toEqual([
+      {
+        entity: 'self',
+        locale: '',
+        source: 'import:erp',
+        outcome: 'won',
+        rank: 0,
+        pattern: 'import:*'
+      },
+      {
+        entity: 'self',
+        locale: '',
+        source: 'import:pim',
+        outcome: 'same_rank_by_name',
+        rank: 0,
+        pattern: 'import:*'
+      },
+      {
+        entity: 'self',
+        locale: '',
+        source: 'ui',
+        outcome: 'lower_precedence',
+        rank: 1,
+        pattern: 'ui'
+      }
+    ]);
+  });
+
+  it('lists what was skipped at a better address, and on the entity before the holder', () => {
+    const result = resolveValue({
+      chain: ['self', 'parent'],
+      locale: 'sv',
+      channel: '',
+      fallbacks: [],
+      sources: ['ui'],
+      candidates: [
+        candidate({ source: 'import:erp', locale: 'sv', value: 'not listed' }),
+        candidate({ source: 'ui', locale: 'sv', state: 'proposed', value: 'proposal' }),
+        candidate({ entity_id: 'parent', source: 'ui', locale: 'sv', value: 'inherited' }),
+        // Not at an address the read tries, so it is not part of the story
+        candidate({ entity_id: 'parent', source: 'ui', locale: 'en', value: 'english' })
+      ]
+    });
+    expect(result?.value).toBe('inherited');
+    expect(outcomes(result)).toEqual([
+      {
+        entity: 'self',
+        locale: 'sv',
+        source: 'import:erp',
+        outcome: 'not_allowed',
+        rank: null,
+        pattern: null
+      },
+      { entity: 'self', locale: 'sv', source: 'ui', outcome: 'not_active', rank: 0, pattern: 'ui' },
+      { entity: 'parent', locale: 'sv', source: 'ui', outcome: 'won', rank: 0, pattern: 'ui' }
+    ]);
+  });
+
+  it('keeps every losing candidate it was given', () => {
+    const candidates = [
+      candidate({ source: 'ui', value: 'a' }),
+      candidate({ source: 'import:erp', value: 'b' })
+    ];
+    const result = resolveValue({ chain: ['self'], locale: '', channel: '', candidates });
+    expect(result?.explanation.map(entry => entry.candidate)).toEqual(candidates);
+    expect(candidates).toHaveLength(2);
+  });
+});

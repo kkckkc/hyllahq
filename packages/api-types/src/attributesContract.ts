@@ -3,7 +3,7 @@ import { access } from './accessMeta';
 import { z } from 'zod';
 import { isUnitInFamily, measurementFamilyNames } from './measurementUnits';
 import { isValidPattern, textFormats } from './validation';
-import { DEFAULT_SOURCES, sourcesSchema } from './attributeOwnership';
+import { policyOriginSchema, sourcesSchema } from './attributeOwnership';
 
 /** Codes are permanent, so keep them simple and portable. */
 const codeSchema = z
@@ -326,6 +326,23 @@ const variants = <T extends z.ZodRawShape>(base: T) =>
 
 const descriptionSchema = z.string().max(2000);
 
+/** An attribute's own policy; null to inherit its group's, or the default. */
+const ownSourcesSchema = sourcesSchema
+  .nullable()
+  .describe(
+    'The sources that may write the attribute, highest precedence first, or null to inherit the ' +
+      "policy of its group (or the default). The first owns it; when that is not 'ui' the " +
+      'attribute is read-only in the UI'
+  );
+
+/** The policy a group gives the attributes in it that have none of their own. */
+const groupSourcesSchema = sourcesSchema
+  .nullable()
+  .describe(
+    'The policy members without their own inherit, highest precedence first; null for none. ' +
+      'An attribute that inherits may be in only one group that sets a policy'
+  );
+
 /** Where an attribute or group is meant to be used. Only validation and the admin UI look at it. */
 export const scopeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('global') }),
@@ -352,7 +369,15 @@ const attributeSchema = variants({
     .describe(
       'A variant below the owning level may set its own value instead of the inherited one'
     ),
-  sources: sourcesSchema,
+  sources: sourcesSchema.describe(
+    'The policy that applies: the sources that may write the attribute, highest precedence first. ' +
+      "Its own policy, otherwise its group's, otherwise the default. The first owns it; when that " +
+      "is not 'ui' the attribute is read-only in the UI"
+  ),
+  own_sources: sourcesSchema
+    .nullable()
+    .describe("The attribute's own policy; null when it inherits its group's or the default"),
+  sources_from: policyOriginSchema,
   sort_order: z.number().int(),
   archived: z.boolean(),
   created_at: z.string(),
@@ -369,7 +394,7 @@ const createAttributeSchema = variants({
   scopable: z.boolean().default(false),
   key_attribute: z.boolean().default(false),
   overridable: z.boolean().default(false),
-  sources: sourcesSchema.default([...DEFAULT_SOURCES]),
+  sources: ownSourcesSchema.default(null),
   sort_order: z.number().int().optional().describe('Defaults to the end of the list')
 });
 
@@ -404,6 +429,7 @@ const attributeGroupSchema = z.object({
   label: z.string(),
   scope: scopeSchema,
   sort_order: z.number().int(),
+  sources: groupSourcesSchema,
   created_at: z.string(),
   updated_at: z.string()
 });
@@ -460,7 +486,7 @@ export const attributesContract = {
           scopable: z.boolean().optional(),
           key_attribute: z.boolean().optional(),
           overridable: z.boolean().optional(),
-          sources: sourcesSchema.optional(),
+          sources: ownSourcesSchema.optional(),
           sort_order: z.number().int().optional(),
           archived: z.boolean().optional(),
           config: z
@@ -531,7 +557,8 @@ export const attributesContract = {
           code: codeSchema,
           label: z.string().min(1).max(200),
           scope: scopeSchema.default({ kind: 'global' }),
-          sort_order: z.number().int().optional()
+          sort_order: z.number().int().optional(),
+          sources: groupSourcesSchema.default(null)
         })
       )
       .output(attributeGroupSchema),
@@ -541,7 +568,8 @@ export const attributesContract = {
       .input(
         attributeParams.extend({
           label: z.string().min(1).max(200).optional(),
-          sort_order: z.number().int().optional()
+          sort_order: z.number().int().optional(),
+          sources: groupSourcesSchema.optional()
         })
       )
       .output(attributeGroupSchema),

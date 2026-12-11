@@ -238,6 +238,7 @@ describe('API tokens', () => {
         scope_kind: 'global',
         scope_id: null,
         sort_order: 0,
+        sources: null,
         created_at: new Date(),
         updated_at: new Date()
       });

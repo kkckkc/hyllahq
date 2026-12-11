@@ -17,7 +17,14 @@ import {
   type ChangeSetHandle
 } from '../history/historyService';
 import { resolveValue } from './resolveValue';
-import { mayWrite, ownerOf } from '@hyllahq/api-types/attributeOwnership';
+import type { PrecedenceOutcome } from '@hyllahq/api-types/valuesContract';
+import {
+  type EffectivePolicy,
+  effectivePolicy,
+  mayWrite,
+  ownerOf
+} from '@hyllahq/api-types/attributeOwnership';
+import { policiesByAttribute, policyOf } from '../attributes/attributePolicy';
 import { refreshCompleteness } from '../completeness/completenessService';
 
 export class ValueError extends Error {}
@@ -26,16 +33,18 @@ export class ValueError extends Error {}
 export class OwnershipError extends ValueError {}
 
 /**
- * Only the sources an attribute's policy lists may write it. Removing a source's own value is
- * always allowed, so a hand edit over an upstream value can be taken back.
+ * Only the sources the policy that applies to an attribute lists may write it: its own, its
+ * group's or the default. Removing a source's own value is always allowed, so a hand edit over an
+ * upstream value can be taken back.
  */
 export const checkOwnership = (
-  attribute: { code: string; sources: readonly string[] },
+  attribute: { code: string },
+  policy: Pick<EffectivePolicy, 'sources'>,
   source: string
 ) => {
-  if (!mayWrite(attribute.sources, source)) {
+  if (!mayWrite(policy.sources, source)) {
     throw new OwnershipError(
-      `Attribute '${attribute.code}' is owned by ${ownerOf(attribute.sources)}; ${source} may not write it`
+      `Attribute '${attribute.code}' is owned by ${ownerOf(policy.sources)}; ${source} may not write it`
     );
   }
 };
@@ -168,16 +177,8 @@ const localesOf = async (
   override: LocaleFallbacks | undefined
 ) => (override ? [] : await db.locales.listLocales(workspaceId));
 
-const withSources = (sources: readonly string[] | undefined) => (sources ? { sources } : {});
-
-/** The ownership policy of each attribute in the workspace, archived ones included. */
-export const sourcesByAttribute = async (db: DatabaseAdapter, workspaceId: string) =>
-  new Map(
-    (await db.attributes.listAttributes(workspaceId, true)).map(attribute => [
-      attribute.id,
-      attribute.sources
-    ])
-  );
+const withSources = (policy: EffectivePolicy | undefined) =>
+  policy ? { sources: policy.sources } : {};
 
 /** Rebuilds what is shown for one entity from the candidates on it and its ancestors. */
 export const rebuildProjection = async (
@@ -187,7 +188,7 @@ export const rebuildProjection = async (
   { fallbacks: override }: Options = {}
 ) => {
   const locales = await localesOf(db, workspaceId, override);
-  const policies = await sourcesByAttribute(db, workspaceId);
+  const policies = await policiesByAttribute(db, workspaceId);
   const chain = await entityChain(db, workspaceId, entityId);
   const allowed = await familyAttributeIds(db, workspaceId, entityId);
   const candidates = (await db.values.listCandidates(workspaceId, chain)).filter(
@@ -512,7 +513,9 @@ export const setValue = async (
 ): Promise<boolean> => {
   const attribute = await db.attributes.getAttribute(context.workspaceId, address.attributeId);
   if (!attribute) throw new ValueError('Attribute not found');
-  if (enforceOwnership) checkOwnership(attribute, address.source);
+  if (enforceOwnership) {
+    checkOwnership(attribute, await policyOf(db, context.workspaceId, attribute), address.source);
+  }
 
   if (!(await db.entities.getEntity(context.workspaceId, address.entityId))) {
     throw new ValueError('Entity not found');
@@ -583,7 +586,9 @@ export const markCurrent = async (
   if (!existing) throw new ValueError('Value not found');
   if (existing.source_locale === null) throw new ValueError('The value is not a translation');
   const attribute = await db.attributes.getAttribute(context.workspaceId, address.attributeId);
-  if (attribute) checkOwnership(attribute, address.source);
+  if (attribute) {
+    checkOwnership(attribute, await policyOf(db, context.workspaceId, attribute), address.source);
+  }
   const mark = await sourceMark(db, context.workspaceId, address, existing.source_locale);
   await db.values.upsertCandidate({
     ...existing,
@@ -668,6 +673,22 @@ export type ReadValue = {
   conflicts: { source: string; value: unknown; provenance: Provenance }[];
   /** Where the value shown came from. */
   provenance: Provenance;
+  /** Why the value won: the policy that applied and every candidate resolution looked at. */
+  precedence: {
+    policy: readonly string[];
+    policy_from: EffectivePolicy['from'];
+    candidates: {
+      entity_id: string;
+      locale: string;
+      channel: string;
+      source: string;
+      value: unknown;
+      rank: number | null;
+      pattern: string | null;
+      outcome: PrecedenceOutcome;
+      provenance: Provenance;
+    }[];
+  };
   /** The locale the value was translated from, when it is a translation. */
   source_locale: string | null;
   /** True when the source of the translation changed after it was written or confirmed. */
@@ -690,7 +711,7 @@ export const readValues = async (
   { fallbacks: override }: Options = {}
 ): Promise<ReadValue[]> => {
   const chain = await entityChain(db, workspaceId, entityId);
-  const policies = await sourcesByAttribute(db, workspaceId);
+  const policies = await policiesByAttribute(db, workspaceId);
   const locales = await localesOf(db, workspaceId, override);
   const candidates = await db.values.listCandidates(workspaceId, chain);
 
@@ -700,6 +721,7 @@ export const readValues = async (
     .toSorted();
   const values: ReadValue[] = [];
   for (const attributeId of attributeIds) {
+    const policy = policies.get(attributeId) ?? effectivePolicy(null, []);
     const result = resolveValue({
       chain,
       candidates: candidates.filter(candidate => candidate.attribute_id === attributeId),
@@ -707,7 +729,7 @@ export const readValues = async (
       channel,
       locales,
       ...(override ? { fallbacks: override(locale) } : {}),
-      ...withSources(policies.get(attributeId))
+      sources: policy.sources
     });
     if (result) {
       const at = (source: string) =>
@@ -734,12 +756,29 @@ export const readValues = async (
               candidate.state === 'active'
           ),
         dormant: !allowed.has(attributeId),
-        ...result,
+        value: result.value,
+        from: result.from,
+        fallback: result.fallback,
         conflicts: result.conflicts.map(conflict => ({
           ...conflict,
           provenance: provenanceOf(at(conflict.source))
         })),
-        provenance: provenanceOf(winner)
+        provenance: provenanceOf(winner),
+        precedence: {
+          policy: policy.sources,
+          policy_from: policy.from,
+          candidates: result.explanation.map(({ candidate, rank, pattern, outcome }) => ({
+            entity_id: candidate.entity_id,
+            locale: candidate.locale,
+            channel: candidate.channel,
+            source: candidate.source,
+            value: candidate.value,
+            rank,
+            pattern,
+            outcome,
+            provenance: provenanceOf(candidate)
+          }))
+        }
       });
     }
   }

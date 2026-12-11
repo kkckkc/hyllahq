@@ -1,4 +1,3 @@
-import { DEFAULT_SOURCES } from '@hyllahq/api-types/attributeOwnership';
 import { randomUUID } from 'node:crypto';
 import type { AttributeType } from '@hyllahq/api-types/attributesContract';
 import type { DatabaseAdapter } from '../../db/database';
@@ -251,6 +250,7 @@ export const seedDemoAttributes = async (
           scope_kind: 'global',
           scope_id: null,
           sort_order: groupOrder++,
+          sources: null,
           created_at: now,
           updated_at: now
         });
@@ -278,7 +278,7 @@ export const seedDemoAttributes = async (
           scopable: attribute.scopable ?? false,
           key_attribute: attribute.key_attribute ?? false,
           overridable: attribute.overridable ?? false,
-          sources: [...DEFAULT_SOURCES],
+          sources: null,
           archived: false,
           created_at: now,
           updated_at: now

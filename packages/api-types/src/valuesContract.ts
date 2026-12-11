@@ -1,6 +1,7 @@
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { z } from 'zod';
+import { policyOriginSchema } from './attributeOwnership';
 
 /** Written in place of a locale or channel for a value that is not scoped by it. Never null. */
 export const unscoped = '*';
@@ -41,6 +42,54 @@ const provenanceSchema = z
 
 export type ValueProvenance = z.infer<typeof provenanceSchema>;
 
+export const precedenceOutcomes = [
+  'won',
+  'lower_precedence',
+  'same_rank_by_name',
+  'not_allowed',
+  'not_active'
+] as const;
+
+export type PrecedenceOutcome = (typeof precedenceOutcomes)[number];
+
+const precedenceSchema = z
+  .object({
+    policy: z.array(z.string()).describe('The sources that may write, highest precedence first'),
+    policy_from: policyOriginSchema,
+    candidates: z
+      .array(
+        z.object({
+          entity_id: z.string(),
+          locale: scopeSchema,
+          channel: scopeSchema,
+          source: z.string(),
+          value: z.unknown(),
+          rank: z
+            .number()
+            .int()
+            .nullable()
+            .describe('Position in the policy, lower wins; null when the policy does not list it'),
+          pattern: z.string().nullable().describe('The policy entry the source matched'),
+          outcome: z
+            .enum(precedenceOutcomes)
+            .describe(
+              'won; lower_precedence: a source ranked higher won; same_rank_by_name: ranked the ' +
+                'same and lost on source name; not_allowed: the policy does not list the source; ' +
+                'not_active: proposed or rejected'
+            ),
+          provenance: provenanceSchema
+        })
+      )
+      .describe(
+        'Every candidate resolution looked at, in the order it did: each entity from the record ' +
+          'up to the one holding the value, and on it each address up to the one that won. ' +
+          'Losing candidates are kept'
+      )
+  })
+  .describe('Why the value shown won');
+
+export type ValuePrecedence = z.infer<typeof precedenceSchema>;
+
 const resolvedValueSchema = z.object({
   attribute_id: z.string(),
   value: z.unknown(),
@@ -72,7 +121,8 @@ const resolvedValueSchema = z.object({
     .describe(
       'Other sources that set a different value at the same address and lost on precedence'
     ),
-  provenance: provenanceSchema
+  provenance: provenanceSchema,
+  precedence: precedenceSchema
 });
 
 const candidateSchema = z.object({

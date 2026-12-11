@@ -195,6 +195,7 @@ for (const { driver, create, skip } of databases) {
         scope_kind: 'global' as const,
         scope_id: null,
         sort_order: index,
+        sources: null,
         created_at: now,
         updated_at: now
       }));

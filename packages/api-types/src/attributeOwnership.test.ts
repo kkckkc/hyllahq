@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SOURCES,
+  effectivePolicy,
   isUiEditable,
+  matchedPattern,
   mayWrite,
   ownerOf,
+  policyOverlap,
   sourceRank,
   sourcesSchema
 } from './attributeOwnership';
@@ -51,5 +54,53 @@ describe('sourcesSchema', () => {
     expect(sourcesSchema.safeParse(['UI']).success).toBe(false);
     expect(sourcesSchema.safeParse(['import:']).success).toBe(false);
     expect(sourcesSchema.safeParse(['*:erp']).success).toBe(false);
+  });
+});
+
+describe('effectivePolicy', () => {
+  const erp = { id: 'g1', code: 'logistics', sources: ['import:erp', 'ui'] };
+  const plain = { id: 'g2', code: 'marketing', sources: null };
+
+  it('prefers the policy of the attribute', () => {
+    expect(effectivePolicy(['ui'], [erp])).toEqual({
+      sources: ['ui'],
+      from: { kind: 'attribute' }
+    });
+  });
+
+  it('inherits the policy of the group that sets one', () => {
+    expect(effectivePolicy(null, [plain, erp])).toEqual({
+      sources: ['import:erp', 'ui'],
+      from: { kind: 'group', group_id: 'g1', code: 'logistics' }
+    });
+  });
+
+  it('falls back to the default', () => {
+    expect(effectivePolicy(null, [plain])).toEqual({
+      sources: DEFAULT_SOURCES,
+      from: { kind: 'default' }
+    });
+  });
+});
+
+describe('policyOverlap', () => {
+  const a = { id: 'a', code: 'a', sources: ['ui'] };
+  const b = { id: 'b', code: 'b', sources: ['import:*'] };
+  const none = { id: 'c', code: 'c', sources: null };
+
+  it('reports an inheriting attribute in two groups that set a policy', () => {
+    expect(policyOverlap(null, [a, none, b])).toEqual([a, b]);
+  });
+
+  it('is fine with one such group, or a policy of its own', () => {
+    expect(policyOverlap(null, [a, none])).toEqual([]);
+    expect(policyOverlap(['ui'], [a, b])).toEqual([]);
+  });
+});
+
+describe('matchedPattern', () => {
+  it('names the entry that gives a source its rank', () => {
+    expect(matchedPattern(['ui', 'import:*'], 'import:erp')).toBe('import:*');
+    expect(matchedPattern(['ui'], 'import:erp')).toBeNull();
   });
 });

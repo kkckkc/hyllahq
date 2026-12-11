@@ -135,6 +135,7 @@ beforeEach(async () => {
     scope_kind: 'global',
     scope_id: null,
     sort_order: 0,
+    sources: null,
     created_at: now,
     updated_at: now
   });
@@ -568,6 +569,26 @@ describe('import sources', () => {
     ]);
     expect(await value(chair, weight)).toBeUndefined();
     expect(await value(chair, colour)).toBe('red');
+  });
+
+  it('applies the precedence an attribute inherits from its group', async () => {
+    const { group_ids } = await json<{ group_ids: string[] }>(
+      call('GET', `${base}/attributes/${weight}`)
+    );
+    const handmade = await json<{ id: string }>(
+      call('POST', `${base}/attribute-groups`, {
+        code: 'handmade',
+        label: 'Handmade',
+        sources: ['ui']
+      })
+    );
+    await call('PATCH', `${base}/attributes/${weight}`, { group_ids: [...group_ids, handmade.id] });
+    const source = await createSource();
+    const run = await importWith(source.id, `${header}E-1,Chair,4.5,RD,\n`);
+    expect(await errorsOf(run.id)).toMatchObject([
+      { entity_id: chair, field: 'weight:*:*', code: 'source_not_allowed' }
+    ]);
+    expect(await value(chair, weight)).toBeUndefined();
   });
 
   it('lets an owning source win over a value set by hand', async () => {

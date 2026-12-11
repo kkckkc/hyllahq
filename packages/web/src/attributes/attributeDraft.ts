@@ -1,5 +1,6 @@
 import type {
   Attribute,
+  AttributeGroup,
   AttributeType,
   CreateAttribute
 } from '@hyllahq/api-types/attributesContract';
@@ -10,7 +11,11 @@ import {
   unitsInFamily
 } from '@hyllahq/api-types/measurementUnits';
 import type { TextFormat } from '@hyllahq/api-types/validation';
-import { DEFAULT_SOURCES } from '@hyllahq/api-types/attributeOwnership';
+import {
+  effectivePolicy,
+  type PolicyGroup,
+  policyOverlap
+} from '@hyllahq/api-types/attributeOwnership';
 
 export const typeLabels: Record<AttributeType, string> = {
   text: 'Text',
@@ -92,8 +97,11 @@ export type Draft = {
   scopable: boolean;
   keyAttribute: boolean;
   overridable: boolean;
-  /** The sources that may write the attribute, highest precedence first; the first owns it */
-  sources: string[];
+  /**
+   * The attribute's own sources that may write it, highest precedence first; the first owns it.
+   * Null to inherit the precedence of its group, or the default
+   */
+  sources: string[] | null;
   archived: boolean;
   minLength: number | null;
   maxLength: number | null;
@@ -138,7 +146,7 @@ export const emptyDraft = (): Draft => ({
   scopable: false,
   keyAttribute: false,
   overridable: false,
-  sources: [...DEFAULT_SOURCES],
+  sources: null,
   archived: false,
   minLength: null,
   maxLength: null,
@@ -177,7 +185,7 @@ export const draftFrom = (attribute: Attribute): Draft => {
     scopable: attribute.scopable,
     keyAttribute: attribute.key_attribute,
     overridable: attribute.overridable,
-    sources: attribute.sources,
+    sources: attribute.own_sources,
     archived: attribute.archived
   };
   if ('severity' in attribute.config && attribute.config.severity === 'warning') {
@@ -377,6 +385,38 @@ export const createPayload = (draft: Draft): CreateAttribute =>
     type: draft.type,
     config: configFrom(draft)
   }) as CreateAttribute;
+
+/**
+ * The precedence that applies to the draft: its own, otherwise that of the group that sets one,
+ * otherwise the default. `overlap` lists the groups when more than one would give it, which the
+ * server refuses.
+ */
+export const draftPolicy = (
+  draft: Pick<Draft, 'sources' | 'groupIds'>,
+  groups: readonly Pick<AttributeGroup, 'id' | 'code' | 'label' | 'sources'>[]
+) => {
+  const byId = new Map(groups.map(group => [group.id, group]));
+  const policyGroups: (PolicyGroup & { label: string })[] = draft.groupIds.flatMap(id => {
+    const group = byId.get(id);
+    return group ? [{ id, code: group.code, label: group.label, sources: group.sources }] : [];
+  });
+  const policy = effectivePolicy(draft.sources, policyGroups);
+  const { from } = policy;
+  const group = from.kind === 'group' ? policyGroups.find(g => g.id === from.group_id) : null;
+  return {
+    ...policy,
+    /** Where the precedence comes from, in words */
+    origin:
+      policy.from.kind === 'attribute'
+        ? 'Its own'
+        : group
+          ? `From the group ${group.label}`
+          : 'The default',
+    overlap: policyOverlap(draft.sources, policyGroups).map(
+      overlapping => policyGroups.find(g => g.id === overlapping.id)?.label ?? overlapping.code
+    )
+  };
+};
 
 /** Moves the source at `index` one step towards the top (-1) or bottom (1) of the list. */
 export const moveSource = (sources: readonly string[], index: number, step: -1 | 1) => {

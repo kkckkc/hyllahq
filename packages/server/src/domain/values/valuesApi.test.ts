@@ -119,6 +119,7 @@ beforeEach(async () => {
     scope_kind: 'global',
     scope_id: null,
     sort_order: 0,
+    sources: null,
     created_at: now,
     updated_at: now
   });
@@ -534,6 +535,175 @@ describe('attribute ownership', () => {
       const change = await call('PATCH', `${base}/attributes/${sku}`, { sources });
       expect(change.status).toBe(400);
     }
+  });
+});
+
+describe('source precedence', () => {
+  const fromErp = (entity: string, attributeId: string, value: unknown) =>
+    setValue(
+      db,
+      { workspaceId: 'default' },
+      { entityId: entity, attributeId, source: 'import:erp' },
+      value
+    );
+  const group = async (code: string, sources: string[] | null) => {
+    const created = await call('POST', `${base}/attribute-groups`, { code, label: code, sources });
+    expect(created.status).toBe(201);
+    return ((await created.json()) as { id: string }).id;
+  };
+  const attributeOf = async (id: string) =>
+    (await (await call('GET', `${base}/attributes/${id}`)).json()) as {
+      sources: string[];
+      own_sources: string[] | null;
+      sources_from: { kind: string; code?: string };
+    };
+
+  it('inherits the precedence of a group, unless the attribute sets its own', async () => {
+    const logistics = await group('logistics', ['import:erp', 'ui']);
+    await call('PATCH', `${base}/attributes/${sku}`, { group_ids: [allGroup, logistics] });
+    expect(await attributeOf(sku)).toMatchObject({
+      sources: ['import:erp', 'ui'],
+      own_sources: null,
+      sources_from: { kind: 'group', code: 'logistics' }
+    });
+
+    await fromErp(model, sku, 'E-1');
+    await call('PUT', path(model, sku), { value: 'by hand' });
+    expect(await (await call('GET', path(model, sku))).json()).toMatchObject({ value: 'E-1' });
+
+    await call('PATCH', `${base}/attributes/${sku}`, { sources: ['ui', 'import:*'] });
+    expect(await attributeOf(sku)).toMatchObject({
+      sources: ['ui', 'import:*'],
+      own_sources: ['ui', 'import:*'],
+      sources_from: { kind: 'attribute' }
+    });
+    expect(await (await call('GET', path(model, sku))).json()).toMatchObject({
+      value: 'by hand'
+    });
+
+    // Back to inheriting
+    await call('PATCH', `${base}/attributes/${sku}`, { sources: null });
+    expect((await attributeOf(sku)).sources_from).toEqual({
+      kind: 'group',
+      group_id: logistics,
+      code: 'logistics'
+    });
+  });
+
+  it('enforces the precedence a group gives on writes', async () => {
+    const logistics = await group('logistics', ['import:erp']);
+    await call('PATCH', `${base}/attributes/${sku}`, { group_ids: [allGroup, logistics] });
+    expect((await call('PUT', path(model, sku), { value: 'by hand' })).status).toBe(403);
+  });
+
+  it('projects again when the precedence of a group changes, or the group goes', async () => {
+    const logistics = await group('logistics', null);
+    await call('PATCH', `${base}/attributes/${sku}`, { group_ids: [allGroup, logistics] });
+    await fromErp(model, sku, 'E-1');
+    await call('PUT', path(model, sku), { value: 'by hand' });
+    expect((await db.values.getResolved('default', size))?.[sku]).toEqual({ '|': 'by hand' });
+
+    const change = await call('PATCH', `${base}/attribute-groups/${logistics}`, {
+      sources: ['import:erp', 'ui']
+    });
+    expect(change.status).toBe(200);
+    expect(await change.json()).toMatchObject({ sources: ['import:erp', 'ui'] });
+    expect((await db.values.getResolved('default', size))?.[sku]).toEqual({ '|': 'E-1' });
+
+    expect((await call('DELETE', `${base}/attribute-groups/${logistics}`)).status).toBe(200);
+    expect((await db.values.getResolved('default', size))?.[sku]).toEqual({ '|': 'by hand' });
+    expect((await attributeOf(sku)).sources_from).toEqual({ kind: 'default' });
+  });
+
+  it('refuses an attribute that would inherit from two groups', async () => {
+    const logistics = await group('logistics', ['import:erp', 'ui']);
+    const marketing = await group('marketing', ['ui']);
+    const plain = await group('plain', null);
+
+    const joined = await call('PATCH', `${base}/attributes/${sku}`, {
+      group_ids: [allGroup, logistics, marketing]
+    });
+    expect(joined.status).toBe(400);
+    expect(await joined.json()).toMatchObject({
+      message: expect.stringMatching(/'logistics', 'marketing'/)
+    });
+
+    // With its own precedence it may be in both
+    const own = await call('PATCH', `${base}/attributes/${sku}`, {
+      group_ids: [allGroup, logistics, marketing],
+      sources: ['ui']
+    });
+    expect(own.status).toBe(200);
+    expect((await call('PATCH', `${base}/attributes/${sku}`, { sources: null })).status).toBe(400);
+
+    // A group that starts to set one is refused the same way
+    await call('PATCH', `${base}/attributes/${name}`, { group_ids: [allGroup, logistics, plain] });
+    const set = await call('PATCH', `${base}/attribute-groups/${plain}`, { sources: ['ui'] });
+    expect(set.status).toBe(400);
+    expect(await set.json()).toMatchObject({ message: expect.stringMatching(/'name'/) });
+
+    const created = await call('POST', `${base}/attributes`, {
+      code: 'colour',
+      label: 'Colour',
+      type: 'text',
+      config: {},
+      group_ids: [allGroup, logistics, marketing]
+    });
+    expect(created.status).toBe(400);
+  });
+
+  it('explains which candidate won and keeps the ones that lost', async () => {
+    const logistics = await group('logistics', ['import:*', 'ui']);
+    await call('PATCH', `${base}/attributes/${sku}`, { group_ids: [allGroup, logistics] });
+    await setValue(
+      db,
+      { workspaceId: 'default', job: 'run-1' },
+      { entityId: model, attributeId: sku, source: 'import:pim' },
+      'P-1'
+    );
+    await fromErp(model, sku, 'E-1');
+    await call('PUT', path(model, sku), { value: 'by hand' });
+
+    const read = await (await call('GET', path(size, sku))).json();
+    expect(read).toMatchObject({
+      value: 'E-1',
+      precedence: {
+        policy: ['import:*', 'ui'],
+        policy_from: { kind: 'group', group_id: logistics, code: 'logistics' },
+        candidates: [
+          { entity_id: model, source: 'import:erp', rank: 0, pattern: 'import:*', outcome: 'won' },
+          {
+            entity_id: model,
+            source: 'import:pim',
+            value: 'P-1',
+            rank: 0,
+            outcome: 'same_rank_by_name',
+            provenance: { source: 'import:pim', job: 'run-1' }
+          },
+          { entity_id: model, source: 'ui', rank: 1, outcome: 'lower_precedence' }
+        ]
+      }
+    });
+    const list = await (
+      await call('GET', `${base}/entities/${size}/values?locale=*&channel=*`)
+    ).json();
+    expect(list).toContainEqual(
+      expect.objectContaining({
+        precedence: expect.objectContaining({
+          policy_from: { kind: 'group', group_id: logistics, code: 'logistics' }
+        })
+      })
+    );
+
+    // Resolution chose; nothing that lost is gone
+    const candidates = await (
+      await call('GET', `${base}/entities/${model}/value-candidates`)
+    ).json();
+    expect(candidates.map((candidate: { source: string }) => candidate.source).toSorted()).toEqual([
+      'import:erp',
+      'import:pim',
+      'ui'
+    ]);
   });
 });
 

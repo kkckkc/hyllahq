@@ -10,6 +10,14 @@ import type {
 } from './attributesDatabase';
 
 export class PostgresAttributesDatabase extends PostgresDatabaseBase implements AttributesDatabase {
+  /**
+   * An attribute's policy as JSONB. A policy that inherits is the JSON literal null, which
+   * `sql.json` would send as SQL NULL.
+   */
+  private jsonSources(sources: string[] | null) {
+    return this.sql`${JSON.stringify(sources)}::text::jsonb`;
+  }
+
   async listAttributes(workspaceId: string, includeArchived: boolean) {
     return await this.sql<AttributeDb[]>`
       SELECT * FROM attribute
@@ -39,7 +47,7 @@ export class PostgresAttributesDatabase extends PostgresDatabaseBase implements 
       INSERT INTO attribute ${this.sql({
         ...rest,
         config: this.sql.json(config as postgres.JSONValue),
-        sources: this.sql.json(sources)
+        sources: this.jsonSources(sources)
       })}
     `.catch(normalizePostgresError);
   }
@@ -66,7 +74,7 @@ export class PostgresAttributesDatabase extends PostgresDatabaseBase implements 
         sort_order = ${update.sort_order},
         archived = ${update.archived}, localizable = ${update.localizable},
         scopable = ${update.scopable}, key_attribute = ${update.key_attribute},
-        overridable = ${update.overridable}, sources = ${this.sql.json(update.sources)},
+        overridable = ${update.overridable}, sources = ${this.jsonSources(update.sources)},
         updated_at = ${update.updated_at}
       WHERE workspace_id = ${update.workspace_id} AND id = ${update.id}
     `.catch(normalizePostgresError);
@@ -117,15 +125,25 @@ export class PostgresAttributesDatabase extends PostgresDatabaseBase implements 
   }
 
   async createGroup(group: AttributeGroupDb) {
-    await this.sql`INSERT INTO attribute_group ${this.sql(group)}`.catch(normalizePostgresError);
+    const { sources, ...rest } = group;
+    await this.sql`
+      INSERT INTO attribute_group ${this.sql({
+        ...rest,
+        sources: sources === null ? null : this.sql.json(sources)
+      })}
+    `.catch(normalizePostgresError);
   }
 
   async updateGroup(
-    update: Pick<AttributeGroupDb, 'id' | 'workspace_id' | 'label' | 'sort_order' | 'updated_at'>
+    update: Pick<
+      AttributeGroupDb,
+      'id' | 'workspace_id' | 'label' | 'sort_order' | 'sources' | 'updated_at'
+    >
   ) {
+    const sources = update.sources === null ? null : this.sql.json(update.sources);
     const result = await this.sql`
       UPDATE attribute_group SET label = ${update.label}, sort_order = ${update.sort_order},
-        updated_at = ${update.updated_at}
+        sources = ${sources}, updated_at = ${update.updated_at}
       WHERE workspace_id = ${update.workspace_id} AND id = ${update.id}
     `.catch(normalizePostgresError);
     return result.count === 1;
