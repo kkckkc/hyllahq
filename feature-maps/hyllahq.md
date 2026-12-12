@@ -107,7 +107,8 @@
     - @id:hh.model.attributes
       Administrators can define attributes of many types (text, rich text, number, measurement, select, multi-select,
       boolean, date, price, asset reference, table, entity reference), archive them rather than delete them, and
-      organize them into attribute groups.
+      organize them into attribute groups. Successful concurrent API updates to different fields of the same
+      attribute preserve both edits.
 
     - @id:hh.model.attribute-scope
       Attributes and groups can be global or local to an entity type or family, and can be promoted or demoted

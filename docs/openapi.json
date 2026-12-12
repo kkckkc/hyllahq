@@ -14090,7 +14090,7 @@
       },
       "patch": {
         "operationId": "attributes.update",
-        "description": "Updates the definition. When a locale or channel migration is confirmed, applies it in the same transaction as the definition changes\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Updates the definition. Successful concurrent patches to different fields preserve both edits. When a locale or channel migration is confirmed, applies it in the same transaction as the definition changes\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",

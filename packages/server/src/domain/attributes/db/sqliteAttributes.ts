@@ -46,6 +46,11 @@ export class SqliteAttributesDatabase extends SqliteDatabaseBase implements Attr
     );
   }
 
+  async getAttributeForUpdate(workspaceId: string, id: string) {
+    // The surrounding BEGIN IMMEDIATE transaction already reserves the database for writing.
+    return this.getAttribute(workspaceId, id);
+  }
+
   async nextAttributeSortOrder(workspaceId: string) {
     const row = this.get<{ next: number }>(
       'SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM attribute WHERE workspace_id = ?',
