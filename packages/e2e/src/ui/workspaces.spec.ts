@@ -18,13 +18,20 @@ test('sends an unknown workspace to the list of workspaces', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'Switch user (dev)' })).toBeVisible();
 });
 
-test('switches back from a user with no workspace access', async ({ page }) => {
+test('switches back from a user with no workspace access in both tabs', async ({
+  page,
+  context
+}) => {
   const username = `no-workspaces-${Date.now()}`;
   const displayName = 'No workspace access';
   const user = await page.request.post('/api/users', {
     data: { username, display_name: displayName, password: 'no-workspace-password' }
   });
   await expect(user).toBeOK();
+
+  const otherTab = await context.newPage();
+  await otherTab.goto('/default');
+  await expect(otherTab.getByText('Admin', { exact: true })).toBeVisible();
 
   await page.goto('/default');
   await page.getByText('Admin', { exact: true }).click();
@@ -36,10 +43,85 @@ test('switches back from a user with no workspace access', async ({ page }) => {
   await expect(
     page.getByText("You don't have access to any workspace yet.", { exact: false })
   ).toBeVisible();
+  await expect(otherTab).toHaveURL(/\/workspaces$/);
+  await expect(otherTab.getByText(`Signed in as ${displayName}`)).toBeVisible();
+  await expect(otherTab.getByRole('link', { name: /Default/ })).toHaveCount(0);
+
   await page.getByRole('button', { name: 'Switch user (dev)' }).click();
   await page.getByRole('menuitemradio', { name: `(${adminUsername})` }).click();
   await expect(page).toHaveURL(/\/default$/);
   await expect(page.getByText('Admin', { exact: true })).toBeVisible();
+  await expect(otherTab).toHaveURL(/\/workspaces$/);
+  await expect(otherTab.getByText(`Signed in as ${adminUsername}`)).toBeVisible();
+  await expect(otherTab.getByRole('link', { name: /Default/ })).toBeVisible();
+});
+
+test('hides the previous user and actions in another tab while reloading', async ({
+  page,
+  context
+}) => {
+  const username = `viewer-${Date.now()}`;
+  const displayName = 'Workspace Viewer';
+  const user = await page.request.post('/api/users', {
+    data: { username, display_name: displayName, password: 'viewer-password' }
+  });
+  await expect(user).toBeOK();
+  const { id } = (await user.json()) as { id: string };
+  await expect(
+    await page.request.put(`/api/workspaces/default/members/${id}`, { data: { roles: ['viewer'] } })
+  ).toBeOK();
+
+  const otherTab = await context.newPage();
+  const membersPath = '/default/settings/members';
+  await otherTab.goto(membersPath);
+  const addMember = otherTab.getByRole('button', { name: 'Add member' });
+  await expect(addMember).toBeVisible();
+  await expect(otherTab.getByRole('cell', { name: new RegExp(username) })).toBeVisible();
+
+  await page.goto('/workspaces');
+  const viewerOption = page.getByRole('menuitemradio', { name: `${displayName} (${username})` });
+  await page.route(
+    '**/api/dev/switch-user',
+    route => route.fulfill({ status: 403, json: { message: 'User account is inactive' } }),
+    { times: 1 }
+  );
+  await page.getByRole('button', { name: 'Switch user (dev)' }).click();
+  await viewerOption.click();
+  await expect(page.getByText('Could not switch user')).toBeVisible();
+  await expect(page.getByText(`Signed in as ${adminUsername}`)).toBeVisible();
+  await expect(otherTab).toHaveURL(new RegExp(`${membersPath}$`));
+  await expect(addMember).toBeVisible();
+
+  // Capture what the old document shows at the moment it starts to unload.
+  await otherTab.evaluate(() => {
+    window.addEventListener(
+      'beforeunload',
+      () => {
+        const status = document.getElementById('root')?.textContent ?? '';
+        sessionStorage.setItem('workspace-switch-status', status);
+      },
+      { once: true }
+    );
+  });
+  const refreshUser = Promise.withResolvers<void>();
+  await otherTab.route('**/api/auth/me', async route => {
+    await refreshUser.promise;
+    await route.continue();
+  });
+  try {
+    await Promise.all([otherTab.waitForRequest('**/api/auth/me'), viewerOption.click()]);
+    expect(await otherTab.evaluate(() => sessionStorage.getItem('workspace-switch-status'))).toBe(
+      'Switching user…'
+    );
+    await expect(addMember).toHaveCount(0);
+  } finally {
+    refreshUser.resolve();
+  }
+
+  await expect(page.getByText(displayName, { exact: true })).toBeVisible();
+  await expect(otherTab).toHaveURL(/\/default$/);
+  await expect(otherTab.getByText(displayName, { exact: true })).toBeVisible();
+  await expect(otherTab.getByRole('cell', { name: new RegExp(username) })).toHaveCount(0);
 });
 
 test('hides the chooser user switcher when disabled', async ({ page }) => {
