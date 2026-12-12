@@ -57,6 +57,11 @@ export type AssetDeliveryDatabase = {
     workspaceId: string,
     linkIds: readonly string[]
   ): Promise<{ link_id: string; channel_code: string }[]>;
+  /** The links limited to a channel, each with all the channels it is limited to. */
+  listLinksOfChannel(
+    workspaceId: string,
+    channel: string
+  ): Promise<{ link_id: string; channels: string[] }[]>;
   /** Replaces the channels of a link; none means every channel. */
   setLinkChannels(workspaceId: string, linkId: string, channels: readonly string[]): Promise<void>;
 

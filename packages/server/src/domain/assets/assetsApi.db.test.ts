@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Asset } from '@hyllahq/api-types/assetsContract';
 import sharp from 'sharp';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
 import { createAuthProvider } from '../../auth/authProviderRegistry';
@@ -423,6 +423,73 @@ describe('asset files', () => {
     expect(response.status).toBe(415);
     expect(await fileKeyOf(asset.id)).toBe(oldKey);
     expect(await storage.exists('default', ASSET_SCOPE, oldKey)).toBe(true);
+  });
+
+  /** A record to link assets on. */
+  const record = async () => {
+    const [entityTypeId, familyId, id] = [randomUUID(), randomUUID(), randomUUID()];
+    const shared = { workspace_id: 'default', created_at: now, updated_at: now };
+    const named = { code: 'linked', label: 'Linked', sort_order: 0 };
+    await db.entities.createEntityType({ ...shared, ...named, id: entityTypeId, plugin: null });
+    await db.entities.createFamily({
+      ...shared,
+      ...named,
+      id: familyId,
+      entity_type_id: entityTypeId,
+      is_default: true
+    });
+    await db.entities.createEntity({
+      ...shared,
+      id,
+      entity_type_id: entityTypeId,
+      family_id: familyId,
+      parent_id: null,
+      variant_definition_id: null,
+      axis_key: null,
+      status: 'draft'
+    });
+    return id;
+  };
+
+  const linkOn = async (entityId: string, assetId: string, role: string) => {
+    const response = await call('POST', `/workspaces/default/entities/${entityId}/assets`, {
+      asset_id: assetId,
+      role
+    });
+    expect(response.status, await response.clone().text()).toBe(201);
+  };
+
+  it('refuses a file of a kind that a role of the asset does not take', async () => {
+    const asset = await upload(files['png']!, 'front.png');
+    const entityId = await record();
+    await linkOn(entityId, asset.id, 'size_chart');
+    await linkOn(entityId, asset.id, 'gallery');
+    const oldKey = await fileKeyOf(asset.id);
+    const writes = vi.spyOn(storage, 'write');
+
+    const response = await send('PUT', `${assets}/${asset.id}/file`, files['pdf']!, null);
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      message: "The asset is linked in the role 'gallery', which does not take a document"
+    });
+    expect(await fileKeyOf(asset.id)).toBe(oldKey);
+    expect(await storage.exists('default', ASSET_SCOPE, oldKey)).toBe(true);
+    expect(await storage.exists('default', THUMBNAIL_SCOPE, oldKey)).toBe(true);
+    expect(writes).toHaveBeenCalled();
+    for (const [workspaceId, scope, key] of writes.mock.calls) {
+      expect(await storage.exists(workspaceId, scope, key)).toBe(false);
+    }
+  });
+
+  it('replaces a linked file with one of a kind that every role of it takes', async () => {
+    const asset = await upload(files['png']!, 'sizes.png');
+    await linkOn(await record(), asset.id, 'size_chart');
+
+    const response = await send('PUT', `${assets}/${asset.id}/file`, files['pdf']!, null);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ kind: 'document' });
   });
 
   it('deletes an asset and removes its files from storage', async () => {

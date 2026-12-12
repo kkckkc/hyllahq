@@ -105,4 +105,22 @@ describe('describeChange', () => {
       after: undefined
     });
   });
+
+  it('names the channels an asset link is limited to', () => {
+    const state = { asset_id: 'x', asset_name: 'front.jpg', role: 'gallery' };
+    expect(
+      describeChange(
+        {
+          kind: 'asset',
+          target_key: 'l1',
+          old_value: { ...state, channels: [] },
+          new_value: { ...state, channels: ['amazon', 'web'] }
+        },
+        names
+      )
+    ).toMatchObject({
+      before: 'front.jpg as gallery',
+      after: 'front.jpg as gallery, only amazon, web'
+    });
+  });
 });

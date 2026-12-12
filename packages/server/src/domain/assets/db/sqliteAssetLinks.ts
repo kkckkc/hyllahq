@@ -6,6 +6,7 @@ import type {
   AssetLinksDatabase,
   AssetRoleDb
 } from './assetLinksDatabase';
+import type { AssetKind } from './assetsDatabase';
 
 const mapRole = (row: Record<string, unknown>): AssetRoleDb => ({
   ...(row as unknown as AssetRoleDb),
@@ -102,6 +103,27 @@ export class SqliteAssetLinksDatabase extends SqliteDatabaseBase implements Asse
       ]);
     }
     return deleted;
+  }
+
+  async listKindsInRole(workspaceId: string, code: string) {
+    return this.all(
+      `SELECT DISTINCT asset.kind AS kind FROM asset_link
+       JOIN asset ON asset.id = asset_link.asset_id
+       WHERE asset_link.workspace_id = ? AND asset_link.role_code = ?
+       ORDER BY asset.kind`,
+      [workspaceId, code],
+      row => row['kind'] as AssetKind
+    );
+  }
+
+  async hasCrowdedLevel(workspaceId: string, code: string) {
+    return (
+      this.get(
+        `SELECT entity_id FROM asset_link WHERE workspace_id = ? AND role_code = ?
+         GROUP BY entity_id HAVING COUNT(*) > 1 LIMIT 1`,
+        [workspaceId, code]
+      ) !== null
+    );
   }
 
   async getLink(workspaceId: string, id: string) {
