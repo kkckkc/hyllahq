@@ -243,9 +243,9 @@ const preview = async (channel = 'web', locale = 'sv-SE') => {
   return (await response.json()) as AssetPreview;
 };
 
-const completeness = async () =>
+const completeness = async (id = entityId) =>
   (
-    (await (await call('GET', `${base}/entities/${entityId}/completeness`)).json()) as {
+    (await (await call('GET', `${base}/entities/${id}/completeness`)).json()) as {
       cells: {
         channel: string;
         locale: string;
@@ -712,5 +712,123 @@ describe('rules on assets', () => {
     expect((await preview()).rules[0]).toMatchObject({ passed: false });
     await linked((await assetOf('image', 'b.png')).id, 'gallery');
     expect((await preview()).rules[0]).toMatchObject({ passed: true });
+  });
+});
+
+describe('stored completeness', () => {
+  let childId: string;
+
+  beforeEach(async () => {
+    const parent = (await db.entities.getEntity('default', entityId))!;
+    childId = randomUUID();
+    await db.entities.createEntity({ ...parent, id: childId, parent_id: entityId });
+  });
+
+  /** A rule that the record and its variant meet with this many assets in the gallery. */
+  const atLeast = (count: number) =>
+    putConfig('web', {
+      rules: [{ id: 'gallery', type: 'min_count', role: 'gallery', count }] as never
+    });
+
+  const expectFilled = async (filled: number, id = entityId) => {
+    const cells = await completeness(id);
+    expect(cells.map(cell => cell.filled)).toEqual([filled, filled]);
+  };
+
+  const latestVersion = async (id: string) => {
+    const response = await call('GET', `${base}/entities/${id}/history`);
+    return ((await response.json()) as { items: { sequence: number }[] }).items[0]!.sequence;
+  };
+
+  const restore = async (id: string, sequence: number) => {
+    const response = await call('POST', `${base}/entities/${id}/history/${sequence}/restore`);
+    expect(response.status, await response.clone().text()).toBe(200);
+  };
+
+  it('follows links that a restore brings back or removes', async () => {
+    await atLeast(1);
+    const link = await linked((await assetOf('image', 'a.png')).id);
+    const withLink = await latestVersion(entityId);
+    await call('DELETE', `${base}/entities/${entityId}/assets/${link}`);
+    const withoutLink = await latestVersion(entityId);
+    await expectFilled(0);
+    await expectFilled(0, childId);
+
+    await restore(entityId, withLink);
+    await expectFilled(1);
+    await expectFilled(1, childId);
+
+    await restore(entityId, withoutLink);
+    await expectFilled(0);
+    await expectFilled(0, childId);
+  });
+
+  it('follows hides that a restore brings back or removes', async () => {
+    await atLeast(1);
+    const link = await linked((await assetOf('image', 'a.png')).id);
+    const hidden = `${base}/entities/${childId}/assets/${link}/hidden`;
+    expect((await call('PUT', hidden)).status).toBe(200);
+    const whileHidden = await latestVersion(childId);
+    expect((await call('DELETE', hidden)).status).toBe(200);
+    const whileShown = await latestVersion(childId);
+    await expectFilled(1, childId);
+
+    await restore(childId, whileHidden);
+    await expectFilled(0, childId);
+
+    await restore(childId, whileShown);
+    await expectFilled(1, childId);
+  });
+
+  it('follows alt text that a restore brings back', async () => {
+    const role = (await db.assetLinks.getRole('default', 'gallery'))!;
+    await db.assetLinks.updateRole({ ...role, alt_required: true });
+    const link = await linked((await assetOf('image', 'a.png')).id);
+    const alt = `${base}/entities/${entityId}/assets/${link}/alt/en`;
+    await call('PUT', alt, { text: 'A chair' });
+    const withAlt = await latestVersion(entityId);
+    await call('PUT', alt, { text: null });
+    const filledInEnglish = async (id: string) =>
+      (await completeness(id)).find(cell => cell.locale === 'en')?.filled;
+    expect(await filledInEnglish(childId)).toBe(0);
+
+    await restore(entityId, withAlt);
+    expect(await filledInEnglish(entityId)).toBe(1);
+    expect(await filledInEnglish(childId)).toBe(1);
+  });
+
+  it('follows a link that a merge drops', async () => {
+    await atLeast(2);
+    const original = await assetOf('image', 'a.png');
+    const copy = await assetOf('image', 'copy.png');
+    await linked(original.id);
+    await linked(copy.id);
+    await expectFilled(1);
+    await expectFilled(1, childId);
+
+    const response = await call('POST', `${base}/assets/${copy.id}/merge`, { into: original.id });
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect((await preview()).rules).toMatchObject([{ passed: false }]);
+    await expectFilled(0);
+    await expectFilled(0, childId);
+  });
+
+  it('follows the expiry of an asset', async () => {
+    await atLeast(1);
+    const asset = await assetOf('image', 'licensed.jpg');
+    await linked(asset.id);
+    const expire = async (expires_at: string | null) =>
+      expect((await call('PATCH', `${base}/assets/${asset.id}`, { expires_at })).status).toBe(200);
+    await expectFilled(1);
+
+    await expire('2020-01-01');
+    expect((await preview()).rules).toMatchObject([{ passed: false }]);
+    await expectFilled(0);
+    await expectFilled(0, childId);
+
+    await expire(null);
+    expect((await preview()).rules).toMatchObject([{ passed: true }]);
+    await expectFilled(1);
+    await expectFilled(1, childId);
   });
 });

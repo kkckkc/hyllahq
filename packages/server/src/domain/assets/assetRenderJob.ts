@@ -83,11 +83,12 @@ export const createAssetRenderJob = (
 
     if (needsWhiteCheck) {
       // Rules on white backgrounds count towards the readiness of the records with the image
-      for (const entityId of new Set(
-        (await db.assetLinks.listLinksOfAsset(workspaceId, assetId)).map(link => link.entity_id)
-      )) {
-        await refreshCompletenessBelow(db, workspaceId, entityId);
-      }
+      const links = await db.assetLinks.listLinksOfAsset(workspaceId, assetId);
+      await refreshCompletenessBelow(
+        db,
+        workspaceId,
+        links.map(link => link.entity_id)
+      );
     }
 
     for (const row of stale) {

@@ -331,7 +331,7 @@ export const restoreEntity = async (
   }
   // What a channel is delivered counts towards its rules, for the record and below it
   if (net.some(change => ['asset', 'asset_hidden', 'asset_alt'].includes(change.kind))) {
-    await refreshCompletenessBelow(tx, workspaceId, entityId);
+    await refreshCompletenessBelow(tx, workspaceId, [entityId]);
   }
   return changeSet.sequence;
 };

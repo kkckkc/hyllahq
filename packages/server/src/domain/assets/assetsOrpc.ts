@@ -83,6 +83,7 @@ export const createAssetsRouter = (storage: FileStorage) =>
             duplicate_of_name: ___,
             ...asset
           } = found(await tx.assets.getAsset(workspace, id), NOT_FOUND);
+          const expiresAt = nullable(input.expires_at, asset.expires_at);
           await tx.assets.updateAsset({
             ...asset,
             name: name ?? asset.name,
@@ -91,10 +92,19 @@ export const createAssetsRouter = (storage: FileStorage) =>
             licence: input.licence ?? asset.licence,
             licence_holder: nullable(input.licence_holder, asset.licence_holder),
             licence_note: nullable(input.licence_note, asset.licence_note),
-            expires_at: nullable(input.expires_at, asset.expires_at),
+            expires_at: expiresAt,
             updated_by: context.event.context.user.id,
             updated_at: new Date()
           });
+          // An expired asset is not delivered, which the rules of a channel see
+          if (expiresAt !== asset.expires_at) {
+            const links = await tx.assetLinks.listLinksOfAsset(workspace, id);
+            await refreshCompletenessBelow(
+              tx,
+              workspace,
+              links.map(link => link.entity_id)
+            );
+          }
         });
         const row = found(await context.db.assets.getAsset(workspace, id), NOT_FOUND);
         return (await toAssets(context.db, workspace, [row]))[0]!;
@@ -165,7 +175,6 @@ export const createAssetsRouter = (storage: FileStorage) =>
           }
 
           const ctx = { workspaceId: workspace, actor, changeSet };
-          const moved = new Set<string>();
           for (const { link, drop } of links) {
             await recordLinkChange(tx, ctx, link, undefined);
             if (drop) {
@@ -177,12 +186,14 @@ export const createAssetsRouter = (storage: FileStorage) =>
                 ...link,
                 asset_id: into
               });
-              moved.add(link.entity_id);
             }
           }
-          for (const entityId of moved) {
-            await refreshCompletenessBelow(tx, workspace, entityId);
-          }
+          // A dropped link changes what its record delivers as much as a moved one does
+          await refreshCompletenessBelow(
+            tx,
+            workspace,
+            links.map(({ link }) => link.entity_id)
+          );
           const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...row } = original;
           await tx.assets.updateAsset({
             ...row,
