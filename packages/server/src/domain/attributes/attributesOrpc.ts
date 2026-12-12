@@ -11,6 +11,7 @@ import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
+import { attributeConfigChangeProblem, unknownEntityTypeProblem } from './attributeConfig';
 import { applyAttributeMigration, previewAttributeMigration } from './attributeMigration';
 import { recordAudit, snapshot } from '../audit/auditService';
 import { enforceAccess } from '../../utils/access';
@@ -185,68 +186,14 @@ const membersOf = async (db: DatabaseAdapter, workspace: string, groupId: string
   return (await db.attributes.listAttributes(workspace, true)).filter(a => ids.has(a.id));
 };
 
-type Column = { code: string; kind: string };
-const columnsOf = (config: Record<string, unknown>) => (config['columns'] ?? []) as Column[];
-
-type Option = { code: string; retired: boolean };
-const optionsOf = (config: Record<string, unknown>) => (config['options'] ?? []) as Option[];
-
-/**
- * Changes that would invalidate or reinterpret stored values are refused: options can be retired
- * but not removed, and a measurement keeps its unit family.
- */
-const checkConfigChange = (current: AttributeDb, next: Record<string, unknown>) => {
-  if (current.type === 'select' || current.type === 'multi_select') {
-    const kept = new Set(optionsOf(next).map(option => option.code));
-    const removed = optionsOf(current.config).filter(option => !kept.has(option.code));
-    if (removed.length > 0) {
-      throw new ORPCError('BAD_REQUEST', {
-        message: `Options cannot be removed, retire them instead: ${removed.map(o => o.code).join(', ')}`
-      });
-    }
-  }
-  if (current.type === 'measurement' && next['family'] !== current.config['family']) {
-    throw new ORPCError('BAD_REQUEST', {
-      message: 'The unit family cannot be changed'
-    });
-  }
-  if (current.type === 'table') {
-    const kept = new Map(columnsOf(next).map(column => [column.code, column.kind]));
-    for (const column of columnsOf(current.config)) {
-      if (!kept.has(column.code)) {
-        throw new ORPCError('BAD_REQUEST', {
-          message: `Column '${column.code}' cannot be removed`
-        });
-      }
-      if (kept.get(column.code) !== column.kind) {
-        throw new ORPCError('BAD_REQUEST', {
-          message: `The kind of column '${column.code}' cannot be changed`
-        });
-      }
-    }
-  }
-  if (current.type === 'entity_reference' && next['multiple'] !== current.config['multiple']) {
-    throw new ORPCError('BAD_REQUEST', {
-      message: 'Whether several entities can be linked cannot be changed'
-    });
-  }
-};
-
-/** The entity types an entity reference may point to must exist. */
 const requireEntityTypes = async (
   db: DatabaseAdapter,
   workspace: string,
   type: string,
   config: Record<string, unknown>
 ) => {
-  if (type !== 'entity_reference') return;
-  for (const code of config['entity_types'] as string[]) {
-    if (!(await db.entities.getEntityTypeByCode(workspace, code))) {
-      throw new ORPCError('BAD_REQUEST', {
-        message: `Entity type '${code}' not found`
-      });
-    }
-  }
+  const message = await unknownEntityTypeProblem(db, workspace, type, config);
+  if (message) throw new ORPCError('BAD_REQUEST', { message });
 };
 
 const changeAttributeScope = async (
@@ -407,8 +354,8 @@ const router = base.router({
             });
           }
           config = parsed.data as Record<string, unknown>;
-          checkConfigChange(current, config);
-          await requireEntityTypes(tx, input.workspace, current.type, config);
+          const message = await attributeConfigChangeProblem(tx, input.workspace, current, config);
+          if (message) throw new ORPCError('BAD_REQUEST', { message });
         }
         if (input.group_ids !== undefined) {
           await requireGroups(tx, input.workspace, input.group_ids);
@@ -519,7 +466,7 @@ const router = base.router({
           'Attribute not found'
         );
         const type = input.type ?? current.type;
-        if (input.config !== undefined) {
+        if (type !== current.type && input.config !== undefined) {
           await requireEntityTypes(tx, input.workspace, type, input.config);
         }
         return applyAttributeMigration(

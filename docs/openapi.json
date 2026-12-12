@@ -17293,7 +17293,7 @@
                       "type": "string"
                     },
                     "additionalProperties": {},
-                    "description": "The settings of the new type; required when the type changes"
+                    "description": "Replacement settings for the attribute. Required when the type changes. For an unchanged type, the same configuration rules as a regular update apply"
                   },
                   "localizable": {
                     "type": "boolean"
@@ -17433,7 +17433,7 @@
                       "type": "string"
                     },
                     "additionalProperties": {},
-                    "description": "The settings of the new type; required when the type changes"
+                    "description": "Replacement settings for the attribute. Required when the type changes. For an unchanged type, the same configuration rules as a regular update apply"
                   },
                   "localizable": {
                     "type": "boolean"

@@ -477,7 +477,9 @@ const migrationInput = attributeParams.extend({
   config: z
     .record(z.string(), z.unknown())
     .optional()
-    .describe('The settings of the new type; required when the type changes'),
+    .describe(
+      'Replacement settings for the attribute. Required when the type changes. For an unchanged type, the same configuration rules as a regular update apply'
+    ),
   localizable: z.boolean().optional(),
   scopable: z.boolean().optional()
 });

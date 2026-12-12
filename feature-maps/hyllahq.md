@@ -148,9 +148,11 @@
     - @id:hh.model.guarded-migrations
       Changing the locale or channel settings of an attribute that has values, or its type, is previewed first: the
       report shows which stored values are converted and which cannot be kept, and nothing changes unless the
-      administrator confirms. The editor saves the definition and migration together, so a failed save preserves
-      the original settings and stored values. When a conversion changes a value, its old and new values appear
-      in record history and the change feed. Changing the type is available through the API only. @status:partial
+      administrator confirms. When the attribute keeps its type, the same configuration rules as ordinary attribute
+      edits apply, and a configuration that breaks those rules blocks the migration. The editor saves the definition
+      and migration together, so a failed save preserves the original settings and stored values. When a conversion
+      changes a value, its old and new values appear in record history and the change feed. Changing the type is
+      available through the API only. @status:partial
 
     - @id:hh.model.attribute-ownership
       Each attribute has an ownership policy: the sources that may write it (hand edits, an import source, every

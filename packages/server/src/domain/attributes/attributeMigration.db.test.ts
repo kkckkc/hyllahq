@@ -360,6 +360,112 @@ describe('attribute migration API', () => {
     });
   });
 
+  it('blocks a measurement family change during a locale migration', async () => {
+    const config = { family: 'length', default_unit: 'cm' };
+    const { id, entity, set, read } = await setup({ type: 'measurement', config });
+    const record = await entity();
+    const value = { amount: 10, unit: 'cm' };
+    await set(record, value);
+
+    const state = async () => ({
+      definition: await read(),
+      candidates: await db.values.listCandidates('default', [record]),
+      resolved: await db.values.getResolved('default', record),
+      eventSequence: await db.events.headSequence('default')
+    });
+    const before = await state();
+    expect(before.candidates).toMatchObject([{ value, number: 0.1 }]);
+    expect(before.resolved).toEqual({ [id]: { '|': value } });
+
+    const request = { localizable: true, config: { family: 'weight', default_unit: 'kg' } };
+    const report = {
+      blocking: true,
+      value_count: 1,
+      convert_count: 0,
+      problems: [{ kind: 'blocked', message: 'The unit family cannot be changed' }]
+    };
+    expect(await migrate(id, 'preview', request)).toEqual(report);
+    expect(await state()).toEqual(before);
+    expect(await migrate(id, 'apply', { ...request, discard_incompatible: true })).toEqual({
+      ...report,
+      applied: false
+    });
+    expect(await state()).toEqual(before);
+
+    const allowed = { localizable: true, config: { ...config, default_unit: 'm' } };
+    const preview = await migrate(id, 'preview', allowed);
+    expect(preview).toEqual({ blocking: false, value_count: 1, convert_count: 0, problems: [] });
+    expect(await migrate(id, 'apply', allowed)).toEqual({ ...preview, applied: true });
+    expect(await read()).toMatchObject({ localizable: true, config: allowed.config });
+    expect(await db.values.listCandidates('default', [record])).toEqual(before.candidates);
+    expect(await db.values.getResolved('default', record)).toEqual(before.resolved);
+  });
+
+  const red = { code: 'red', label: 'Red' };
+  const blue = { code: 'blue', label: 'Blue' };
+  const width = { code: 'width', label: 'Width', kind: 'integer' };
+  const height = { code: 'height', label: 'Height', kind: 'integer' };
+
+  it.each([
+    {
+      type: 'select',
+      current: { options: [red, blue] },
+      next: { options: [blue] },
+      message: 'Options cannot be removed, retire them instead: red'
+    },
+    {
+      type: 'multi_select',
+      current: { options: [red, blue] },
+      next: { options: [blue] },
+      message: 'Options cannot be removed, retire them instead: red'
+    },
+    {
+      type: 'table',
+      current: { columns: [width, height] },
+      next: { columns: [height] },
+      message: "Column 'width' cannot be removed"
+    },
+    {
+      type: 'table',
+      current: { columns: [width] },
+      next: { columns: [{ ...width, kind: 'decimal' }] },
+      message: "The kind of column 'width' cannot be changed"
+    },
+    {
+      type: 'entity_reference',
+      current: { entity_types: ['brand'], multiple: false },
+      next: { entity_types: ['brand'], multiple: true },
+      message: 'Whether several entities can be linked cannot be changed'
+    },
+    {
+      type: 'entity_reference',
+      current: { entity_types: ['brand'], multiple: false },
+      next: { entity_types: ['missing'], multiple: false },
+      message: "Entity type 'missing' not found"
+    }
+  ])('blocks channel migrations for $type: $message', async ({ type, current, next, message }) => {
+    if (type === 'entity_reference') {
+      await post('/entity-types', { code: 'brand', label: 'Brand' });
+    }
+    const { id, read } = await setup({ type, config: current });
+    const before = await read();
+
+    const patch = await call('PATCH', `${base}/attributes/${id}`, { config: next });
+    expect(patch.status).toBe(400);
+    expect(await patch.json()).toMatchObject({ message });
+
+    const request = { type, scopable: true, config: next };
+    const report = {
+      blocking: true,
+      value_count: 0,
+      convert_count: 0,
+      problems: [{ kind: 'blocked', message }]
+    };
+    expect(await migrate(id, 'preview', request)).toEqual(report);
+    expect(await migrate(id, 'apply', request)).toEqual({ ...report, applied: false });
+    expect(await read()).toEqual(before);
+  });
+
   it('guards turning off locale settings, and lets localisation on without losing values', async () => {
     const { id, record, read } = await setupLocalized();
 
