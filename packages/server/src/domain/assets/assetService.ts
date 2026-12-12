@@ -4,6 +4,8 @@ import { ASSET_CONTENT_TYPES, type Asset } from '@hyllahq/api-types/assetsContra
 import type { DatabaseAdapter } from '../../db/database';
 import { type FileStorage, streamOf } from '../../storage/fileStorage';
 import { createLogger } from '../../utils/logger';
+import { refreshCompletenessBelow } from '../completeness/completenessService';
+import { openChangeSet } from '../history/historyService';
 import { findDuplicate } from './assetDuplicates';
 import { createIngest } from './assetIngest';
 import { toLocaleFile } from './assetLocaleFiles';
@@ -217,6 +219,30 @@ export const uploadAsset = async (request: UploadRequest): Promise<Asset> => {
   return (await toAssets(db, workspaceId, [(await db.assets.getAsset(workspaceId, id))!]))[0]!;
 };
 
+/** A new file of a kind that a role the asset is linked in does not take. */
+export class AssetKindConflict extends Error {}
+
+/** Refuses a kind that a role of the asset does not take; returns the records it is linked on. */
+const requireLinkableKind = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  assetId: string,
+  kind: AssetDb['kind']
+) => {
+  const links = await db.assetLinks.listLinksOfAsset(workspaceId, assetId);
+  const linkedRoles = new Set(links.map(link => link.role_code));
+  const refusing = (await db.assetLinks.listRoles(workspaceId)).filter(
+    role => linkedRoles.has(role.code) && !role.kinds.includes(kind)
+  );
+  if (refusing.length > 0) {
+    const names = refusing.map(role => `'${role.code}'`).join(', ');
+    throw new AssetKindConflict(
+      `The asset is linked in the role ${names}, which does not take a ${kind}`
+    );
+  }
+  return [...new Set(links.map(link => link.entity_id))];
+};
+
 /**
  * Replaces the file of an asset, keeping its id and tags, and its name unless the upload gives
  * one. The old file is removed once the asset points at the new one, so it is never missing.
@@ -229,10 +255,14 @@ export const replaceAssetFile = async (
   const file = await storeFile(storage, workspaceId, request.body, request.maxBytes);
   const previous = await recording(storage, workspaceId, file, () =>
     db.core.transaction(async tx => {
+      // Take the workspace write lock, so that no link or role changes while they are checked
+      await openChangeSet(tx, { workspaceId, actor: userId });
       // Read again, so that the file replaced is the one the asset has now
       const current = await tx.assets.getAsset(workspaceId, id);
       if (current === null) return null;
       const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...asset } = current;
+      const relinked =
+        file.kind === current.kind ? [] : await requireLinkableKind(tx, workspaceId, id, file.kind);
       const duplicate = await findDuplicate(tx, workspaceId, {
         ...file,
         excludeId: id
@@ -252,6 +282,10 @@ export const replaceAssetFile = async (
         // Whatever was found of the old file does not hold for the new one
         await tx.assetDelivery.setWhiteBackground(workspaceId, id, null);
         await enqueueRenditions(tx, workspaceId, id);
+      }
+      // Alt text and the asset rules of channels depend on the kind
+      for (const entityId of relinked) {
+        await refreshCompletenessBelow(tx, workspaceId, entityId);
       }
       return current;
     })

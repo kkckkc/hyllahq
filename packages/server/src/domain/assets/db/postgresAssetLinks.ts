@@ -6,6 +6,7 @@ import type {
   AssetLinksDatabase,
   AssetRoleDb
 } from './assetLinksDatabase';
+import type { AssetKind } from './assetsDatabase';
 
 // JSON is kept in TEXT columns, as in SQLite, so both drivers store the same thing.
 type RoleRow = Omit<AssetRoleDb, 'kinds'> & { kinds: string };
@@ -67,6 +68,25 @@ export class PostgresAssetLinksDatabase extends PostgresDatabaseBase implements 
       WHERE workspace_id = ${workspaceId} AND demote_to = ${code}
     `.catch(normalizePostgresError);
     return true;
+  }
+
+  async listKindsInRole(workspaceId: string, code: string) {
+    const rows = await this.sql<{ kind: AssetKind }[]>`
+      SELECT DISTINCT asset.kind FROM asset_link
+      JOIN asset ON asset.id = asset_link.asset_id
+      WHERE asset_link.workspace_id = ${workspaceId} AND asset_link.role_code = ${code}
+      ORDER BY asset.kind
+    `.catch(normalizePostgresError);
+    return rows.map(row => row.kind);
+  }
+
+  async hasCrowdedLevel(workspaceId: string, code: string) {
+    const rows = await this.sql`
+      SELECT entity_id FROM asset_link
+      WHERE workspace_id = ${workspaceId} AND role_code = ${code}
+      GROUP BY entity_id HAVING COUNT(*) > 1 LIMIT 1
+    `.catch(normalizePostgresError);
+    return rows.length > 0;
   }
 
   async getLink(workspaceId: string, id: string) {

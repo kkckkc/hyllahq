@@ -21,7 +21,13 @@ import {
   removeLocaleFiles,
   setLocaleFile
 } from './assetLocaleFiles';
-import { ASSET_SCOPE, replaceAssetFile, THUMBNAIL_SCOPE, uploadAsset } from './assetService';
+import {
+  ASSET_SCOPE,
+  AssetKindConflict,
+  replaceAssetFile,
+  THUMBNAIL_SCOPE,
+  uploadAsset
+} from './assetService';
 
 const logger = createLogger('assets');
 
@@ -83,6 +89,9 @@ const errorResponse = (error: ORPCError<string, unknown>) =>
 
 const asOrpcError = (error: unknown) => {
   if (error instanceof ORPCError) return error;
+  if (error instanceof AssetKindConflict) {
+    return new ORPCError('CONFLICT', { message: error.message });
+  }
   if (error instanceof AssetUploadError) {
     const code =
       error.status === 413

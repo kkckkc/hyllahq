@@ -181,7 +181,9 @@
       Administrators can mark a role as requiring alt text for completeness. Administrators can configure the roles an asset can have when it is linked to a record (main image, gallery,
       detail, lifestyle, swatch, 360° spin, product video, size chart, care instructions, certificate, test report,
       safety information, or their own), which kinds of asset each takes, and which role allows only one link per
-      level, such as the main image. A role that still has links cannot be deleted.
+      level, such as the main image. A role that still has links cannot be deleted. A change to a role that its links
+      or the roles moving links to it do not fit is refused, such as removing a kind they use, or allowing only one
+      link per level while a record has several.
 
     - @id:hh.model.category-trees
       Administrators can maintain category trees (a master taxonomy and channel-specific trees) for navigation and
@@ -306,7 +308,8 @@
     - @id:hh.assets.manage
       Users with edit rights can rename and tag an asset, replace its file, and delete it, which removes the file
       from storage. Anyone who can view data can download an asset's file. Files can be kept on disk or in
-      S3-compatible storage (AWS S3, MinIO, R2), where downloads can be served directly from the bucket.
+      S3-compatible storage (AWS S3, MinIO, R2), where downloads can be served directly from the bucket. A file of
+      a kind that a role of the asset's links does not take cannot replace the current one.
 
     - @id:hh.assets.links
       Users with edit rights can link an asset to a record in a role, on any level of its variant tree (model, colour,
