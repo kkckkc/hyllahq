@@ -78,6 +78,7 @@ export const notifyAssetRights = async (db: DatabaseAdapter, now = new Date()) =
           asset_id: asset.id,
           change_request_id: null,
           view_id: null,
+          job_run_id: null,
           title,
           body,
           dedupe_key: `${kind}:${asset.id}:${expires}`,

@@ -1,5 +1,6 @@
 import { type EntityStatus, entityStatuses } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
+import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import {
@@ -22,6 +23,10 @@ import { channelsQuery } from '../channels/channelQueries';
 import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import styles from './CatalogPage.module.css';
+import { BulkActionDialog } from './bulk/BulkActionDialog';
+import { selectedText } from './bulk/bulkText';
+import { selectionOf, useRecordSelection } from './bulk/recordSelection';
+import { filterOf } from './searchFilter';
 import { attributesQuery } from '../attributes/attributeQueries';
 import { ColumnChooser } from './ColumnChooser';
 import { PAGE_SIZE, entitySearchQuery } from './entitySearchQueries';
@@ -145,6 +150,10 @@ export const CatalogPage = ({
     return () => clearTimeout(timer);
   }, [typed, q, search, onSearchChange]);
 
+  // Choosing another filter starts the selection over; paging keeps it
+  const selection = useRecordSelection(JSON.stringify([entityTypeId, filterOf(search)]));
+  const [bulkOpen, setBulkOpen] = useState(false);
+
   if (!entityType) return null;
 
   const columnChoices = (attributes.data ?? []).filter(
@@ -167,6 +176,9 @@ export const CatalogPage = ({
   const first = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const last = Math.min(page * PAGE_SIZE, total);
   const goTo = (next: number) => onSearchChange({ ...search, page: next <= 1 ? undefined : next });
+  const pageIds = records.data?.items.map(item => item.entity.id) ?? [];
+  const onPage = pageIds.filter(selection.has).length;
+  const selectedCount = selection.all ? total : selection.ids.size;
 
   return (
     <div className={styles.screen}>
@@ -389,9 +401,35 @@ export const CatalogPage = ({
           {records.error && <p role="alert">{errorMessage(records.error)}</p>}
           {records.data && (
             <>
+              {canEdit && selectedCount > 0 && (
+                <div className={styles.selection} role="status">
+                  <span>{selectedCount.toLocaleString('en')} selected</span>
+                  {!selection.all && total > selection.ids.size && (
+                    <Button variant="ghost" size="sm" onClick={selection.selectAll}>
+                      Select all {total.toLocaleString('en')} matching
+                    </Button>
+                  )}
+                  <Button size="sm" onClick={() => setBulkOpen(true)}>
+                    Bulk action
+                  </Button>
+                  <Button variant="ghost" tone="neutral" size="sm" onClick={selection.clear}>
+                    Clear
+                  </Button>
+                </div>
+              )}
               <Table>
                 <TableHeader>
                   <TableRow>
+                    {canEdit && (
+                      <TableHead>
+                        <Checkbox
+                          aria-label="Select all on this page"
+                          checked={pageIds.length > 0 && onPage === pageIds.length}
+                          indeterminate={onPage > 0 && onPage < pageIds.length}
+                          onCheckedChange={checked => selection.set(pageIds, checked === true)}
+                        />
+                      </TableHead>
+                    )}
                     <TableHead>Record</TableHead>
                     <TableHead>Family</TableHead>
                     {records.data.columns.map(column => (
@@ -406,6 +444,20 @@ export const CatalogPage = ({
                   {records.data.items.map(
                     ({ entity, title, family_label, values, completeness }) => (
                       <TableRow key={entity.id}>
+                        {canEdit && (
+                          <TableCell>
+                            <Checkbox
+                              aria-label={`Select ${title}`}
+                              checked={selection.has(entity.id)}
+                              onCheckedChange={checked =>
+                                // Unticking one of all matching leaves the rest of the page
+                                selection.all
+                                  ? selection.only(pageIds.filter(id => id !== entity.id))
+                                  : selection.set([entity.id], checked === true)
+                              }
+                            />
+                          </TableCell>
+                        )}
                         <TableCell>
                           <Link
                             to="/$workspace/catalog/$entityTypeId/$entityId"
@@ -487,6 +539,14 @@ export const CatalogPage = ({
           )}
         </div>
       </div>
+      {bulkOpen && (
+        <BulkActionDialog
+          entityTypeId={entityTypeId}
+          selection={selectionOf(entityTypeId, selection, filterOf(search))}
+          selectionLabel={selectedText(selectedCount)}
+          onClose={() => setBulkOpen(false)}
+        />
+      )}
     </div>
   );
 };

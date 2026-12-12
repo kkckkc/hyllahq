@@ -1,6 +1,11 @@
 import type postgres from 'postgres';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
-import type { EntityChangeDb, HistoryDatabase, HistoryVersionDb } from './historyDatabase';
+import type {
+  ChangeCursor,
+  EntityChangeDb,
+  HistoryDatabase,
+  HistoryVersionDb
+} from './historyDatabase';
 
 export class PostgresHistoryDatabase extends PostgresDatabaseBase implements HistoryDatabase {
   private json(value: unknown) {
@@ -72,6 +77,22 @@ export class PostgresHistoryDatabase extends PostgresDatabaseBase implements His
       version,
       changes: changes.map(({ sequence: _sequence, ...change }) => change)
     };
+  }
+
+  async listValueChangesByJob(
+    workspaceId: string,
+    job: string,
+    after: ChangeCursor | null,
+    limit: number
+  ) {
+    const rows = await this.sql<(EntityChangeDb & { sequence: number })[]>`
+      SELECT e.*, c.sequence
+      FROM change_set c JOIN entity_change e ON e.change_set_id = c.id
+      WHERE c.workspace_id = ${workspaceId} AND c.job = ${job} AND e.kind = 'value'
+        AND (c.sequence, e.ordinal) > (${after?.sequence ?? -1}, ${after?.ordinal ?? -1})
+      ORDER BY c.sequence, e.ordinal LIMIT ${limit}
+    `.catch(normalizePostgresError);
+    return [...rows];
   }
 
   async listChangesBetween(

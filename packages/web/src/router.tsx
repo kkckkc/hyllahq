@@ -513,7 +513,9 @@ const transfersRoute = createRoute({
   path: 'jobs',
   validateSearch: (search: Record<string, unknown>): TransfersSearch => {
     const status = transferStatuses.find(candidate => candidate === search['status']);
-    const kind = (['import', 'export'] as const).find(candidate => candidate === search['kind']);
+    const kind = (['import', 'export', 'bulk'] as const).find(
+      candidate => candidate === search['kind']
+    );
     return {
       ...(status ? { status } : {}),
       ...(kind ? { kind } : {}),

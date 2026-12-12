@@ -12,7 +12,15 @@ import { recordEntityEvent } from '../entities/entityAudit';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import type { RelationDb } from '../relations/db/relationsDatabase';
 import { recordRelationChange } from '../relations/relationHistory';
-import { rebuildProjection, removeValue, setValue, subtree } from '../values/valueService';
+import type { CandidateState } from '../values/db/valuesDatabase';
+import {
+  rebuildProjection,
+  removeValue,
+  setValue,
+  subtree,
+  type ValueAddress,
+  type WriteContext
+} from '../values/valueService';
 import {
   netChanges,
   openChangeSet,
@@ -42,6 +50,27 @@ const restoreOrder = (change: Net) => {
   return 1;
 };
 
+/** A value candidate as history keeps it; null when there was none. */
+export type ValueState = { state: CandidateState; value: unknown };
+
+/** Puts a candidate back as history says it was. */
+export const restoreValue = async (
+  tx: DatabaseAdapter,
+  context: WriteContext,
+  address: ValueAddress,
+  state: ValueState | null
+) => {
+  if (state === null) {
+    await removeValue(tx, context, address);
+    return;
+  }
+  await setValue(tx, context, address, state.value, {
+    state: state.state,
+    allowAxis: true,
+    enforceOwnership: false
+  });
+};
+
 /** Applies what a net change says the target looked like before, for the kinds besides fields. */
 const restoreOther = async (
   tx: DatabaseAdapter,
@@ -54,19 +83,7 @@ const restoreOther = async (
   switch (change.kind) {
     case 'value': {
       const address = { entityId, ...parseValueTargetKey(change.target_key) };
-      const state = old as {
-        state: 'active' | 'proposed' | 'rejected';
-        value: unknown;
-      } | null;
-      if (state === null) {
-        await removeValue(tx, context, address);
-      } else {
-        await setValue(tx, context, address, state.value, {
-          state: state.state,
-          allowAxis: true,
-          enforceOwnership: false
-        });
-      }
+      await restoreValue(tx, context, address, old as ValueState | null);
       return;
     }
     case 'relation': {

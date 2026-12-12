@@ -40130,7 +40130,8 @@
                     "kind": {
                       "enum": [
                         "import",
-                        "export"
+                        "export",
+                        "bulk"
                       ],
                       "type": "string"
                     },
@@ -40285,6 +40286,32 @@
                     "can_resume": {
                       "type": "boolean",
                       "description": "Failed or cancelled: it continues where it stopped"
+                    },
+                    "can_undo": {
+                      "type": "boolean",
+                      "description": "A finished bulk action whose changes have not been undone"
+                    },
+                    "undo_of": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For an undo: the bulk action it undoes"
+                    },
+                    "undo_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For a bulk action: the run that undoes it"
                     }
                   },
                   "required": [
@@ -40303,7 +40330,10 @@
                     "cancel_requested",
                     "can_manage",
                     "can_cancel",
-                    "can_resume"
+                    "can_resume",
+                    "can_undo",
+                    "undo_of",
+                    "undo_run_id"
                   ]
                 }
               }
@@ -40381,7 +40411,8 @@
                     "kind": {
                       "enum": [
                         "import",
-                        "export"
+                        "export",
+                        "bulk"
                       ],
                       "type": "string"
                     },
@@ -40536,6 +40567,32 @@
                     "can_resume": {
                       "type": "boolean",
                       "description": "Failed or cancelled: it continues where it stopped"
+                    },
+                    "can_undo": {
+                      "type": "boolean",
+                      "description": "A finished bulk action whose changes have not been undone"
+                    },
+                    "undo_of": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For an undo: the bulk action it undoes"
+                    },
+                    "undo_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For a bulk action: the run that undoes it"
                     }
                   },
                   "required": [
@@ -40554,7 +40611,10 @@
                     "cancel_requested",
                     "can_manage",
                     "can_cancel",
-                    "can_resume"
+                    "can_resume",
+                    "can_undo",
+                    "undo_of",
+                    "undo_run_id"
                   ]
                 }
               }
@@ -40644,7 +40704,8 @@
                     "kind": {
                       "enum": [
                         "import",
-                        "export"
+                        "export",
+                        "bulk"
                       ],
                       "type": "string"
                     },
@@ -40799,6 +40860,32 @@
                     "can_resume": {
                       "type": "boolean",
                       "description": "Failed or cancelled: it continues where it stopped"
+                    },
+                    "can_undo": {
+                      "type": "boolean",
+                      "description": "A finished bulk action whose changes have not been undone"
+                    },
+                    "undo_of": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For an undo: the bulk action it undoes"
+                    },
+                    "undo_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For a bulk action: the run that undoes it"
                     }
                   },
                   "required": [
@@ -40817,7 +40904,10 @@
                     "cancel_requested",
                     "can_manage",
                     "can_cancel",
-                    "can_resume"
+                    "can_resume",
+                    "can_undo",
+                    "undo_of",
+                    "undo_run_id"
                   ]
                 }
               }
@@ -40861,7 +40951,8 @@
             "schema": {
               "enum": [
                 "import",
-                "export"
+                "export",
+                "bulk"
               ],
               "type": "string"
             },
@@ -40912,7 +41003,8 @@
                           "kind": {
                             "enum": [
                               "import",
-                              "export"
+                              "export",
+                              "bulk"
                             ],
                             "type": "string"
                           },
@@ -41067,6 +41159,32 @@
                           "can_resume": {
                             "type": "boolean",
                             "description": "Failed or cancelled: it continues where it stopped"
+                          },
+                          "can_undo": {
+                            "type": "boolean",
+                            "description": "A finished bulk action whose changes have not been undone"
+                          },
+                          "undo_of": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "For an undo: the bulk action it undoes"
+                          },
+                          "undo_run_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "For a bulk action: the run that undoes it"
                           }
                         },
                         "required": [
@@ -41085,7 +41203,10 @@
                           "cancel_requested",
                           "can_manage",
                           "can_cancel",
-                          "can_resume"
+                          "can_resume",
+                          "can_undo",
+                          "undo_of",
+                          "undo_run_id"
                         ]
                       }
                     },
@@ -41142,7 +41263,8 @@
                     "kind": {
                       "enum": [
                         "import",
-                        "export"
+                        "export",
+                        "bulk"
                       ],
                       "type": "string"
                     },
@@ -41297,6 +41419,32 @@
                     "can_resume": {
                       "type": "boolean",
                       "description": "Failed or cancelled: it continues where it stopped"
+                    },
+                    "can_undo": {
+                      "type": "boolean",
+                      "description": "A finished bulk action whose changes have not been undone"
+                    },
+                    "undo_of": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For an undo: the bulk action it undoes"
+                    },
+                    "undo_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For a bulk action: the run that undoes it"
                     }
                   },
                   "required": [
@@ -41315,7 +41463,10 @@
                     "cancel_requested",
                     "can_manage",
                     "can_cancel",
-                    "can_resume"
+                    "can_resume",
+                    "can_undo",
+                    "undo_of",
+                    "undo_run_id"
                   ]
                 }
               }
@@ -41579,7 +41730,8 @@
                     "kind": {
                       "enum": [
                         "import",
-                        "export"
+                        "export",
+                        "bulk"
                       ],
                       "type": "string"
                     },
@@ -41734,6 +41886,32 @@
                     "can_resume": {
                       "type": "boolean",
                       "description": "Failed or cancelled: it continues where it stopped"
+                    },
+                    "can_undo": {
+                      "type": "boolean",
+                      "description": "A finished bulk action whose changes have not been undone"
+                    },
+                    "undo_of": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For an undo: the bulk action it undoes"
+                    },
+                    "undo_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For a bulk action: the run that undoes it"
                     }
                   },
                   "required": [
@@ -41752,7 +41930,10 @@
                     "cancel_requested",
                     "can_manage",
                     "can_cancel",
-                    "can_resume"
+                    "can_resume",
+                    "can_undo",
+                    "undo_of",
+                    "undo_run_id"
                   ]
                 }
               }
@@ -41797,7 +41978,8 @@
                     "kind": {
                       "enum": [
                         "import",
-                        "export"
+                        "export",
+                        "bulk"
                       ],
                       "type": "string"
                     },
@@ -41952,6 +42134,32 @@
                     "can_resume": {
                       "type": "boolean",
                       "description": "Failed or cancelled: it continues where it stopped"
+                    },
+                    "can_undo": {
+                      "type": "boolean",
+                      "description": "A finished bulk action whose changes have not been undone"
+                    },
+                    "undo_of": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For an undo: the bulk action it undoes"
+                    },
+                    "undo_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For a bulk action: the run that undoes it"
                     }
                   },
                   "required": [
@@ -41970,7 +42178,1229 @@
                     "cancel_requested",
                     "can_manage",
                     "can_cancel",
-                    "can_resume"
+                    "can_resume",
+                    "can_undo",
+                    "undo_of",
+                    "undo_run_id"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/bulk-actions/preview": {
+      "post": {
+        "operationId": "bulkActions.preview",
+        "description": "Reports what the action would change and skip, without saving anything\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "selection": {
+                    "type": "object",
+                    "properties": {
+                      "entity_type_id": {
+                        "type": "string"
+                      },
+                      "ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20000,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "filter": {
+                        "type": "object",
+                        "properties": {
+                          "q": {
+                            "type": "string",
+                            "description": "Matches id, external identifiers and text values"
+                          },
+                          "status": {
+                            "enum": [
+                              "draft",
+                              "active",
+                              "archived"
+                            ],
+                            "type": "string"
+                          },
+                          "family_id": {
+                            "type": "string"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "description": "Only records in this catalog"
+                          },
+                          "outdated_locale": {
+                            "type": "string",
+                            "description": "Only records with a translation into this locale that is outdated"
+                          },
+                          "completeness_channel": {
+                            "type": "string",
+                            "description": "The channel whose completeness filters and scores the records"
+                          },
+                          "completeness_locale": {
+                            "type": "string",
+                            "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                          },
+                          "completeness_max": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100,
+                            "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "entity_type_id"
+                    ]
+                  },
+                  "action": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "const": "set"
+                          },
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
+                          },
+                          "value": {
+                            "description": "The value, as the value API takes it"
+                          },
+                          "include_overrides": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Also sets the value on every variant below, for an attribute they may override"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "attribute_id"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "const": "fill_empty"
+                          },
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
+                          },
+                          "value": {
+                            "description": "The value, as the value API takes it"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "attribute_id"
+                        ],
+                        "description": "Sets the value where no value shows at the locale and channel"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "const": "find_replace"
+                          },
+                          "attribute_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Text and rich text attributes"
+                          },
+                          "locales": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The locales of localizable attributes; all when left out"
+                          },
+                          "channels": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The channels of channel specific attributes; all when left out"
+                          },
+                          "find": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "replace": {
+                            "type": "string"
+                          },
+                          "match_case": {
+                            "type": "boolean",
+                            "default": false
+                          },
+                          "whole_value": {
+                            "type": "boolean",
+                            "default": false
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "attribute_ids",
+                          "find",
+                          "replace"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "selection",
+                  "action"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "selected": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Selected records, not counting what is below"
+                    },
+                    "examined": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many of them the counts cover. A preview looks at no more than about 500 records, variants included"
+                    },
+                    "records": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Records, variants included, that would change"
+                    },
+                    "values": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Values that would change"
+                    },
+                    "failed": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Records whose new values would be refused"
+                    },
+                    "skipped": {
+                      "type": "object",
+                      "propertyNames": {
+                        "enum": [
+                          "owned_upstream",
+                          "not_in_family",
+                          "other_level",
+                          "overridden",
+                          "axis",
+                          "forbidden",
+                          "has_value",
+                          "unchanged",
+                          "changed_since",
+                          "missing"
+                        ],
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "samples": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "entity_id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "The title of the record"
+                          },
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "before": {
+                            "description": "null when there was no value"
+                          },
+                          "after": {
+                            "description": "null when the value was removed"
+                          }
+                        },
+                        "required": [
+                          "entity_id",
+                          "title",
+                          "attribute_id",
+                          "locale",
+                          "channel"
+                        ]
+                      }
+                    },
+                    "skip_samples": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "entity_id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "attribute_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "owned_upstream",
+                                  "not_in_family",
+                                  "other_level",
+                                  "overridden",
+                                  "axis",
+                                  "forbidden",
+                                  "has_value",
+                                  "unchanged",
+                                  "changed_since",
+                                  "missing"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "const": "invalid"
+                              }
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "entity_id",
+                          "title",
+                          "attribute_id",
+                          "reason",
+                          "message"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "selected",
+                    "examined",
+                    "records",
+                    "values",
+                    "failed",
+                    "skipped",
+                    "samples",
+                    "skip_samples"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/bulk-actions": {
+      "post": {
+        "operationId": "bulkActions.start",
+        "description": "Access: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "selection": {
+                    "type": "object",
+                    "properties": {
+                      "entity_type_id": {
+                        "type": "string"
+                      },
+                      "ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20000,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "filter": {
+                        "type": "object",
+                        "properties": {
+                          "q": {
+                            "type": "string",
+                            "description": "Matches id, external identifiers and text values"
+                          },
+                          "status": {
+                            "enum": [
+                              "draft",
+                              "active",
+                              "archived"
+                            ],
+                            "type": "string"
+                          },
+                          "family_id": {
+                            "type": "string"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "description": "Only records in this catalog"
+                          },
+                          "outdated_locale": {
+                            "type": "string",
+                            "description": "Only records with a translation into this locale that is outdated"
+                          },
+                          "completeness_channel": {
+                            "type": "string",
+                            "description": "The channel whose completeness filters and scores the records"
+                          },
+                          "completeness_locale": {
+                            "type": "string",
+                            "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                          },
+                          "completeness_max": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100,
+                            "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "entity_type_id"
+                    ]
+                  },
+                  "action": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "const": "set"
+                          },
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
+                          },
+                          "value": {
+                            "description": "The value, as the value API takes it"
+                          },
+                          "include_overrides": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Also sets the value on every variant below, for an attribute they may override"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "attribute_id"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "const": "fill_empty"
+                          },
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                            "default": "*"
+                          },
+                          "value": {
+                            "description": "The value, as the value API takes it"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "attribute_id"
+                        ],
+                        "description": "Sets the value where no value shows at the locale and channel"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "const": "find_replace"
+                          },
+                          "attribute_ids": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Text and rich text attributes"
+                          },
+                          "locales": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The locales of localizable attributes; all when left out"
+                          },
+                          "channels": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The channels of channel specific attributes; all when left out"
+                          },
+                          "find": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "replace": {
+                            "type": "string"
+                          },
+                          "match_case": {
+                            "type": "boolean",
+                            "default": false
+                          },
+                          "whole_value": {
+                            "type": "boolean",
+                            "default": false
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "attribute_ids",
+                          "find",
+                          "replace"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "selection",
+                  "action"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "import",
+                        "export",
+                        "bulk"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "queued",
+                        "running",
+                        "succeeded",
+                        "failed",
+                        "cancelled"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The file imported or the export written"
+                    },
+                    "created_by": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "started_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "completed_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "attempt_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "progress": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "done": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "changed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "failed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with at least one error"
+                        },
+                        "unchanged": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records skipped as they are unchanged since the source last applied them"
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "done",
+                        "changed",
+                        "failed",
+                        "unchanged"
+                      ]
+                    },
+                    "error": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Why the run as a whole stopped"
+                    },
+                    "file": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "size": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "size"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The file imported, or the one an export wrote"
+                    },
+                    "cancel_requested": {
+                      "type": "boolean"
+                    },
+                    "can_manage": {
+                      "type": "boolean",
+                      "description": "The caller may see its errors and files: they started it or manage the workspace, and can view all the data it was started with access to"
+                    },
+                    "can_cancel": {
+                      "type": "boolean"
+                    },
+                    "can_resume": {
+                      "type": "boolean",
+                      "description": "Failed or cancelled: it continues where it stopped"
+                    },
+                    "can_undo": {
+                      "type": "boolean",
+                      "description": "A finished bulk action whose changes have not been undone"
+                    },
+                    "undo_of": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For an undo: the bulk action it undoes"
+                    },
+                    "undo_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For a bulk action: the run that undoes it"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "status",
+                    "name",
+                    "created_by",
+                    "created_at",
+                    "started_at",
+                    "completed_at",
+                    "attempt_count",
+                    "progress",
+                    "error",
+                    "file",
+                    "cancel_requested",
+                    "can_manage",
+                    "can_cancel",
+                    "can_resume",
+                    "can_undo",
+                    "undo_of",
+                    "undo_run_id"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/bulk-actions/{id}/changes": {
+      "get": {
+        "operationId": "bulkActions.changes",
+        "description": "The values a bulk action, or an undo of one, changed\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "The `next` of the previous page"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "entity_id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "The title of the record"
+                          },
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "before": {
+                            "description": "null when there was no value"
+                          },
+                          "after": {
+                            "description": "null when the value was removed"
+                          }
+                        },
+                        "required": [
+                          "entity_id",
+                          "title",
+                          "attribute_id",
+                          "locale",
+                          "channel"
+                        ]
+                      }
+                    },
+                    "next": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/bulk-actions/{id}/undo": {
+      "post": {
+        "operationId": "bulkActions.undo",
+        "description": "Starts a job that puts back every value the action changed and that has not been changed since\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "import",
+                        "export",
+                        "bulk"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "queued",
+                        "running",
+                        "succeeded",
+                        "failed",
+                        "cancelled"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The file imported or the export written"
+                    },
+                    "created_by": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "started_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "completed_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "attempt_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "progress": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "done": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "changed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "failed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with at least one error"
+                        },
+                        "unchanged": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records skipped as they are unchanged since the source last applied them"
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "done",
+                        "changed",
+                        "failed",
+                        "unchanged"
+                      ]
+                    },
+                    "error": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Why the run as a whole stopped"
+                    },
+                    "file": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "size": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "size"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The file imported, or the one an export wrote"
+                    },
+                    "cancel_requested": {
+                      "type": "boolean"
+                    },
+                    "can_manage": {
+                      "type": "boolean",
+                      "description": "The caller may see its errors and files: they started it or manage the workspace, and can view all the data it was started with access to"
+                    },
+                    "can_cancel": {
+                      "type": "boolean"
+                    },
+                    "can_resume": {
+                      "type": "boolean",
+                      "description": "Failed or cancelled: it continues where it stopped"
+                    },
+                    "can_undo": {
+                      "type": "boolean",
+                      "description": "A finished bulk action whose changes have not been undone"
+                    },
+                    "undo_of": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For an undo: the bulk action it undoes"
+                    },
+                    "undo_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For a bulk action: the run that undoes it"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "status",
+                    "name",
+                    "created_by",
+                    "created_at",
+                    "started_at",
+                    "completed_at",
+                    "attempt_count",
+                    "progress",
+                    "error",
+                    "file",
+                    "cancel_requested",
+                    "can_manage",
+                    "can_cancel",
+                    "can_resume",
+                    "can_undo",
+                    "undo_of",
+                    "undo_run_id"
                   ]
                 }
               }
@@ -50046,7 +51476,8 @@
                               "change.submitted",
                               "change.approved",
                               "change.rejected",
-                              "view.changed"
+                              "view.changed",
+                              "bulk.finished"
                             ],
                             "type": "string"
                           },
@@ -50089,6 +51520,17 @@
                             ],
                             "description": "The saved view it is about, while it exists"
                           },
+                          "job_run_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The bulk action or undo it is about"
+                          },
                           "read_at": {
                             "anyOf": [
                               {
@@ -50111,6 +51553,7 @@
                           "asset_id",
                           "change_request_id",
                           "view_id",
+                          "job_run_id",
                           "read_at",
                           "created_at"
                         ]

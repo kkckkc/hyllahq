@@ -108,6 +108,41 @@ for (const { driver, create, skip } of databases) {
       expect(between.map(c => c.sequence)).toEqual([2, 3]);
     });
 
+    it('pages through the value changes of one job run', async () => {
+      for (const [id, job] of [
+        ['c1', 'run'],
+        ['c2', 'other'],
+        ['c3', 'run']
+      ] as const) {
+        await db.values.createChangeSet({
+          id,
+          workspace_id: 'default',
+          sequence: await db.values.nextSequence('default'),
+          actor: null,
+          token: null,
+          job,
+          source: 'ui',
+          message: null,
+          created_at: day(1)
+        });
+      }
+      await db.history.insertChanges([
+        change('c1', 0),
+        change('c1', 2),
+        change('c1', 3, { kind: 'field', target_key: 'status' }),
+        change('c2', 0),
+        change('c3', 0, { entity_id: 'e2' })
+      ]);
+
+      const first = await db.history.listValueChangesByJob('default', 'run', null, 2);
+      expect(first.map(row => [row.change_set_id, row.ordinal])).toEqual([
+        ['c1', 0],
+        ['c1', 2]
+      ]);
+      const rest = await db.history.listValueChangesByJob('default', 'run', first[1]!, 2);
+      expect(rest.map(row => [row.change_set_id, row.entity_id])).toEqual([['c3', 'e2']]);
+    });
+
     it('applies alt-text locale limits before counting and paging versions', async () => {
       await changeSet('c1', day(1));
       await changeSet('c2', day(2));

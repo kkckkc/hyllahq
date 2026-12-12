@@ -14,9 +14,11 @@ import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCan, useCanSomewhere } from '../auth/workspaceAccess';
 import { relativeTime } from '../catalog/relativeTime';
+import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { openConflictCountQuery } from '../conflicts/conflictQueries';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
+import { BulkChanges } from './BulkChanges';
 import { ExportDialog } from './ExportDialog';
 import {
   describeProgress,
@@ -43,8 +45,17 @@ const TABS: {
   { label: 'Running', search: { status: 'running' } },
   { label: 'Failed', search: { status: 'failed' } },
   { label: 'Imports', search: { kind: 'import' } },
-  { label: 'Exports', search: { kind: 'export' } }
+  { label: 'Exports', search: { kind: 'export' } },
+  { label: 'Bulk actions', search: { kind: 'bulk' } }
 ];
+
+const KIND_LABELS: Record<TransferRun['kind'], string> = {
+  import: 'Import',
+  export: 'Export',
+  bulk: 'Bulk action'
+};
+
+const kindLabel = (run: TransferRun) => (run.undo_of === null ? KIND_LABELS[run.kind] : 'Undo');
 
 const Progress = ({ run }: { run: TransferRun }) => {
   const ratio = progressRatio(run.progress);
@@ -66,8 +77,10 @@ const RunPanel = ({ id }: { id: string }) => {
   const queryClient = useQueryClient();
   const run = useQuery(transferRunQuery(workspace, id));
   const failed = run.data?.progress.failed ?? 0;
+  // A bulk run also lists what it skipped
+  const listed = run.data?.kind === 'bulk' ? failed + run.data.progress.unchanged : failed;
   const errors = useQuery({
-    ...transferErrorsQuery(workspace, id, failed),
+    ...transferErrorsQuery(workspace, id, listed),
     enabled: run.data?.can_manage === true
   });
   const conflicts = useQuery({
@@ -82,6 +95,20 @@ const RunPanel = ({ id }: { id: string }) => {
   const resume = useMutation({
     mutationFn: () => api.transfers.runs.resume({ workspace, id }),
     onSuccess: refresh
+  });
+  const [confirmingUndo, setConfirmingUndo] = useState(false);
+  const navigate = useNavigate();
+  const undo = useMutation({
+    mutationFn: () => api.bulkActions.undo({ workspace, id }),
+    onSuccess: async started => {
+      setConfirmingUndo(false);
+      await refresh();
+      await navigate({
+        to: '/$workspace/jobs',
+        params: { workspace },
+        search: { run: started.id }
+      });
+    }
   });
   const download = useMutation({
     mutationFn: async (what: 'file' | 'errors') => {
@@ -101,7 +128,7 @@ const RunPanel = ({ id }: { id: string }) => {
   return (
     <aside aria-label="Job detail" className={styles.panel}>
       <div>
-        <div className={styles.eyebrow}>{data.kind === 'import' ? 'Import' : 'Export'}</div>
+        <div className={styles.eyebrow}>{kindLabel(data)}</div>
         <h2 className={styles.panelTitle}>{data.name}</h2>
         <span className={styles.muted} role="status">
           {statusLabel(data)}
@@ -118,9 +145,9 @@ const RunPanel = ({ id }: { id: string }) => {
           <dt>Changed</dt>
           <dd>{data.progress.changed.toLocaleString('en')}</dd>
         </div>
-        {data.kind === 'import' && (
+        {data.kind !== 'export' && (
           <div className={styles.tile}>
-            <dt>Unchanged</dt>
+            <dt>{data.kind === 'bulk' ? 'Skipped' : 'Unchanged'}</dt>
             <dd>{data.progress.unchanged.toLocaleString('en')}</dd>
           </div>
         )}
@@ -163,17 +190,49 @@ const RunPanel = ({ id }: { id: string }) => {
             Download {data.file.name}
           </Button>
         )}
-        {data.can_manage && failed > 0 && (
+        {data.can_undo && (
+          <Button size="sm" variant="ghost" tone="danger" onClick={() => setConfirmingUndo(true)}>
+            Undo changes
+          </Button>
+        )}
+        {data.can_manage && listed > 0 && (
           <Button
             size="sm"
             variant="ghost"
             tone="neutral"
             onClick={() => download.mutate('errors')}
           >
-            Download error report
+            {data.kind === 'bulk' ? 'Download skipped and failed' : 'Download error report'}
           </Button>
         )}
       </div>
+      {data.undo_of !== null && (
+        <p>
+          <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: data.undo_of }}>
+            Show the action this undoes
+          </Link>
+        </p>
+      )}
+      {data.undo_run_id !== null && (
+        <p>
+          <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: data.undo_run_id }}>
+            Show the undo of this action
+          </Link>
+        </p>
+      )}
+      <ConfirmDialog
+        open={confirmingUndo}
+        title={`Undo “${data.name}”?`}
+        description="Every value it changed is put back, except values that have been changed since."
+        error={undo.error ? errorMessage(undo.error) : undefined}
+        pending={undo.isPending}
+        confirmLabel="Undo changes"
+        onConfirm={() => undo.mutate()}
+        onClose={() => {
+          undo.reset();
+          setConfirmingUndo(false);
+        }}
+      />
       {failure && (
         <p className={styles.error} role="alert">
           {errorMessage(failure)}
@@ -185,12 +244,19 @@ const RunPanel = ({ id }: { id: string }) => {
           administrators, with access to all the data the job was started with.
         </p>
       )}
+      {data.can_manage && data.kind === 'bulk' && (
+        <BulkChanges id={id} changed={data.progress.changed} />
+      )}
       {data.can_manage && (
         <section className={styles.errors} aria-labelledby="record-errors">
           <h3 id="record-errors" className={styles.sectionTitle}>
-            Record errors
+            {data.kind === 'bulk' ? 'Skipped and failed' : 'Record errors'}
           </h3>
-          {errors.data?.items.length === 0 && <p className={styles.muted}>No record errors.</p>}
+          {errors.data?.items.length === 0 && (
+            <p className={styles.muted}>
+              {data.kind === 'bulk' ? 'Nothing was skipped.' : 'No record errors.'}
+            </p>
+          )}
           <ul className={styles.errorList}>
             {errors.data?.items.map(error => (
               <li key={error.seq} className={styles.recordError}>
@@ -204,7 +270,7 @@ const RunPanel = ({ id }: { id: string }) => {
             ))}
           </ul>
           {errors.data?.next != null && (
-            <p className={styles.muted}>Download the error report for all of them.</p>
+            <p className={styles.muted}>Download the report for all of them.</p>
           )}
         </section>
       )}
@@ -238,7 +304,7 @@ export const TransfersPage = ({
         <PageHeader
           eyebrow="Data in & out"
           title="Jobs"
-          subtitle="Imports and exports run in the background. A job that stops can be resumed where it stopped, and errors are reported per record."
+          subtitle="Imports, exports and bulk actions run in the background. A job that stops can be resumed where it stopped, and errors are reported per record."
         >
           {canImport && (
             <Button onClick={() => navigate({ to: '/$workspace/import', params: { workspace } })}>
@@ -289,9 +355,7 @@ export const TransfersPage = ({
                       onClick={() => onSearchChange({ ...search, run: run.id })}
                     >
                       <span>{run.name}</span>
-                      <span className={styles.muted}>
-                        {run.kind === 'import' ? 'Import' : 'Export'}
-                      </span>
+                      <span className={styles.muted}>{kindLabel(run)}</span>
                     </button>
                   </TableCell>
                   <TableCell>
@@ -314,9 +378,7 @@ export const TransfersPage = ({
           </Table>
         )}
         {runs.data && items.length === 0 && (
-          <p className={styles.muted}>
-            {tab === TABS[0] ? 'No imports or exports yet.' : 'No jobs match.'}
-          </p>
+          <p className={styles.muted}>{tab === TABS[0] ? 'No jobs yet.' : 'No jobs match.'}</p>
         )}
       </div>
       {selected && <RunPanel key={selected} id={selected} />}

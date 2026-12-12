@@ -5,7 +5,6 @@ import {
   cellErrors,
   chunkRecords,
   countStaged,
-  findReplace,
   parseTsv,
   pasteTargets,
   settle,
@@ -102,15 +101,5 @@ describe('paste', () => {
       { row: 1, col: 1, text: 'a' },
       { row: 2, col: 1, text: 'c' }
     ]);
-  });
-});
-
-describe('findReplace', () => {
-  it('replaces, ignoring case unless asked, and says nothing when there is no match', () => {
-    expect(findReplace('Red Jacket', 'red', 'Blue')).toBe('Blue Jacket');
-    expect(findReplace('Red Jacket', 'red', 'Blue', { matchCase: true })).toBeNull();
-    expect(findReplace('Red', 'red', 'Blue', { wholeValue: true })).toBe('Blue');
-    expect(findReplace('Reddish', 'red', 'Blue', { wholeValue: true })).toBeNull();
-    expect(findReplace('a.b', '.', '-')).toBe('a-b');
   });
 });

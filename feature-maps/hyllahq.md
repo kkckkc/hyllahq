@@ -281,6 +281,15 @@
       save and the review lists, per record, each value before and after and what would be refused. Records that
       pass are saved, each as one version; records that fail stay in the grid with their messages.
 
+    - @id:hh.catalog.bulk-actions
+      Users who may edit records can set a value, fill empty values, or find and replace across records ticked in
+      the list or grid, or everything the list's filters match, with their variants. A preview shows sample values
+      before and after and what is skipped, such as values owned by another source. The change runs as a background
+      job that tells the user in their inbox when it is done.
+      - @id:hh.catalog.bulk-actions.undo
+        All changes of one bulk action can be reviewed together and undone, keeping values changed since, for as long
+        as the job is retained.
+
     - @id:hh.catalog.change-requests
       Users who may edit a record can propose their edits to its values instead of saving them: the edits are kept
       as a draft that only the author sees, or submitted for approval, and the record stays as it is meanwhile.
@@ -565,7 +574,7 @@
       results. Administrators can also ask a running run to stop.
 
     - @id:hh.operations.workspace-jobs
-      A Jobs page lists the workspace's imports and exports with their status and progress. The user who started a job,
+      A Jobs page lists the workspace's imports, exports and bulk actions with their status and progress. The user who started a job,
       and workspace administrators, can cancel it while it runs, resume it from where it stopped after it failed or was
       cancelled, see its errors per record and download the error report or the exported file. This takes access to all
       the data the job was started with, so a narrower API token, or a user who has since lost access, cannot.

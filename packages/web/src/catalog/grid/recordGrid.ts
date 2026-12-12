@@ -127,17 +127,3 @@ export const pasteTargets = (
         : []
     )
   );
-
-/** Replaces text in the given values; nothing for a value without a match. */
-export const findReplace = (
-  value: string,
-  find: string,
-  replace: string,
-  { matchCase = false, wholeValue = false } = {}
-): string | null => {
-  if (find === '') return null;
-  const escaped = find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const pattern = new RegExp(wholeValue ? `^${escaped}$` : escaped, matchCase ? 'g' : 'gi');
-  const result = value.replace(pattern, () => replace);
-  return result === value ? null : result;
-};

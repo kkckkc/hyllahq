@@ -117,6 +117,7 @@ for (const { driver, create, skip } of databases) {
         asset_id: null,
         change_request_id: null,
         view_id: own.id,
+        job_run_id: null,
         title: 'Changed',
         body: '',
         dedupe_key: 'k',

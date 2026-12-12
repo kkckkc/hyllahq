@@ -51,6 +51,7 @@ const notify = (userId: string, title: string) => {
       asset_id: null,
       change_request_id: null,
       view_id: null,
+      job_run_id: null,
       title,
       body: 'Soon',
       dedupe_key: id,

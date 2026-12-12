@@ -1,0 +1,454 @@
+import { randomUUID } from 'node:crypto';
+import { createApp } from '@hyllahq/server/app';
+import { argon2PasswordHasher } from '@hyllahq/server/auth/argon2PasswordHasher';
+import { createAuthProvider } from '@hyllahq/server/auth/authProviderRegistry';
+import { createJwtTokenService } from '@hyllahq/server/auth/jwtTokenService';
+import { loadServerConfig } from '@hyllahq/server/config';
+import type { DatabaseAdapter } from '@hyllahq/server/db/database';
+import { createDatabase } from '@hyllahq/server/db/factory';
+import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
+import { createBulkActionJobs } from '@hyllahq/server/domain/bulkActions/bulkJobs';
+import type { AnyJobDefinition } from '@hyllahq/server/domain/jobs/jobDefinition';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createJobServer } from './worker';
+
+const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
+const password = 'correct horse';
+const base = '/workspaces/default';
+const now = new Date();
+
+let db: DatabaseAdapter;
+let app: ReturnType<typeof createApp>;
+let cookie: string;
+let limited: string;
+let typeId: string;
+let name: string;
+let season: string;
+let note: string;
+let code: string;
+let size: string;
+let body: string;
+/** A tree with two variants and two records without variants. */
+let jacket: string;
+let small: string;
+let large: string;
+let boot: string;
+let hat: string;
+
+type Body = Record<string, unknown>;
+type Run = {
+  id: string;
+  status: string;
+  name: string;
+  progress: { total: number; done: number; changed: number; failed: number; unchanged: number };
+  can_undo: boolean;
+  can_resume: boolean;
+  undo_of: string | null;
+  undo_run_id: string | null;
+};
+type Preview = {
+  selected: number;
+  records: number;
+  values: number;
+  failed: number;
+  skipped: Record<string, number>;
+  samples: Body[];
+  skip_samples: { reason: string }[];
+};
+
+const call = (method: string, path: string, body?: unknown, as = cookie) =>
+  app.request(`/api${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', cookie: as },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+
+const json = async <T = Body>(response: Response | Promise<Response>) => {
+  const resolved = await response;
+  const parsed = await resolved.json();
+  if (!resolved.ok) throw new Error(`${resolved.status}: ${JSON.stringify(parsed)}`);
+  return parsed as T;
+};
+
+const login = async (username: string) => {
+  const response = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+  return response.headers
+    .getSetCookie()
+    .map(c => c.split(';')[0])
+    .join('; ');
+};
+
+/** Runs queued jobs to the end, as a job server would. */
+const runJobs = async (definitions: AnyJobDefinition[] = createBulkActionJobs(db)) => {
+  const server = createJobServer({
+    db,
+    definitions,
+    id: 'worker',
+    name: 'Worker',
+    maxConcurrency: 1,
+    pollIntervalMs: 5,
+    leaseDurationMs: 60_000,
+    heartbeatIntervalMs: 1_000,
+    pingIntervalMs: 60_000,
+    jobTimeoutMs: 60_000,
+    shutdownTimeoutMs: 1_000
+  });
+  await server.poll();
+  await server.idle();
+};
+
+const selection = (ids?: string[]) => ({
+  entity_type_id: typeId,
+  ...(ids ? { ids } : { filter: {} })
+});
+const setSeason = (value: string, extra: Body = {}) => ({
+  type: 'set',
+  attribute_id: season,
+  value,
+  ...extra
+});
+
+const preview = (action: Body, ids?: string[], as = cookie) =>
+  json<Preview>(
+    call('POST', `${base}/bulk-actions/preview`, { selection: selection(ids), action }, as)
+  );
+const run = (id: string) => json<Run>(call('GET', `${base}/transfers/runs/${id}`));
+/** Starts an action, runs it and returns the finished run. */
+const apply = async (action: Body, ids?: string[], as = cookie) => {
+  const started = await json<Run>(
+    call('POST', `${base}/bulk-actions`, { selection: selection(ids), action }, as)
+  );
+  await runJobs();
+  return run(started.id);
+};
+const undo = async (id: string) => {
+  const started = await json<Run>(call('POST', `${base}/bulk-actions/${id}/undo`));
+  await runJobs();
+  return run(started.id);
+};
+
+/** The value the record holds itself, or undefined. */
+const own = async (entity: string, attribute: string, locale = '') =>
+  (
+    await db.values.getCandidate({
+      workspace_id: 'default',
+      entity_id: entity,
+      attribute_id: attribute,
+      locale,
+      channel: '',
+      source: 'ui'
+    })
+  )?.value;
+
+const errors = async (id: string) =>
+  (
+    await json<{ items: { entity_id: string; code: string }[] }>(
+      call('GET', `${base}/transfers/runs/${id}/errors`)
+    )
+  ).items.map(({ entity_id, code }) => `${entity_id}:${code}`);
+
+const inbox = async () =>
+  (
+    await json<{ items: { title: string; job_run_id: string }[] }>(
+      call('GET', `${base}/notifications`)
+    )
+  ).items;
+
+const setValue = (entity: string, attribute: string, value: unknown, locale = '*') =>
+  json(call('PUT', `${base}/entities/${entity}/values/${attribute}/${locale}/*`, { value }));
+
+beforeEach(async () => {
+  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  app = createApp({
+    passwordHasher: argon2PasswordHasher,
+    db,
+    config,
+    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    tokenService: createJwtTokenService(config.jwt)
+  });
+  cookie = await login('admin');
+
+  await db.locales.createLocale({
+    workspace_id: 'default',
+    code: 'en',
+    label: 'English',
+    fallback_code: null,
+    enabled: true,
+    created_at: now
+  });
+  await db.catalogs.createCatalog({
+    workspace_id: 'default',
+    code: 'se',
+    label: 'Sweden',
+    created_at: now
+  });
+
+  const create = async (path: string, value: Body) =>
+    json<Body & { id: string }>(call('POST', `${base}${path}`, value));
+  const group = await create('/attribute-groups', { code: 'general', label: 'General' });
+  const attribute = async (attributeCode: string, extra: Body = {}) =>
+    (
+      await create('/attributes', {
+        code: attributeCode,
+        label: attributeCode,
+        type: 'text',
+        config: {},
+        group_ids: [group.id],
+        ...extra
+      })
+    ).id;
+  name = await attribute('name', { localizable: true });
+  season = await attribute('season', { config: { max_length: 10 } });
+  note = await attribute('note', { overridable: true });
+  code = await attribute('code', { config: { unique: true } });
+  size = await attribute('size');
+  body = await attribute('body', { type: 'rich_text' });
+  const type = await create('/entity-types', {
+    code: 'product',
+    label: 'Product',
+    base_group_ids: [group.id]
+  });
+  typeId = type.id;
+  const definition = await create(`/families/${type['default_family_id']}/variant-definitions`, {
+    code: 'sizes',
+    label: 'Sizes',
+    levels: [{ axes: [size], attributes: [] }]
+  });
+
+  const root = async (values: Body = {}) =>
+    (await create('/entities', { entity_type_id: typeId, ...values })).id;
+  jacket = await root({ variant_definition_id: definition.id });
+  const variant = async (value: string) =>
+    (
+      await create('/entities', {
+        entity_type_id: typeId,
+        parent_id: jacket,
+        axis_values: { [size]: value }
+      })
+    ).id;
+  small = await variant('S');
+  large = await variant('L');
+  boot = await root({ catalog_codes: ['se'] });
+  hat = await root();
+
+  // May edit only the records of the Swedish catalog
+  const user = await db.auth.createUser({
+    id: randomUUID(),
+    username: 'limited',
+    email: null,
+    display_name: 'limited',
+    auth_provider: 'local',
+    password_hash: await argon2PasswordHasher.hash(password),
+    is_active: true,
+    is_admin: false,
+    created_at: now,
+    updated_at: now
+  });
+  await db.workspaces.setMemberGrants(
+    'default',
+    user.id,
+    [
+      { role_id: 'viewer', catalogs: [], locales: [], attribute_groups: [] },
+      { role_id: 'editor', catalogs: ['se'], locales: [], attribute_groups: [] }
+    ],
+    now
+  );
+  limited = await login('limited');
+});
+
+afterEach(() => db.core.close());
+
+describe('set value', () => {
+  it('previews without saving, then writes what it showed at the owning level', async () => {
+    await setValue(boot, season, 'AW26');
+    const rehearsed = await preview(setSeason('SS27'));
+    expect(rehearsed).toMatchObject({ selected: 3, records: 3, values: 3, failed: 0, skipped: {} });
+    expect(rehearsed.samples).toContainEqual(
+      expect.objectContaining({ entity_id: boot, before: 'AW26', after: 'SS27' })
+    );
+    expect(await own(boot, season)).toBe('AW26');
+
+    const done = await apply(setSeason('SS27'));
+    expect(done).toMatchObject({
+      status: 'succeeded',
+      name: 'Set season on 3 records',
+      progress: { total: 3, done: 3, changed: 3, failed: 0, unchanged: 0 },
+      can_undo: true
+    });
+    expect(await Promise.all([jacket, boot, hat].map(id => own(id, season)))).toEqual([
+      'SS27',
+      'SS27',
+      'SS27'
+    ]);
+    // Variants inherit it
+    expect(await own(small, season)).toBeUndefined();
+    expect(await inbox()).toMatchObject([
+      { title: 'Set season on 3 records: 3 records changed', job_run_id: done.id }
+    ]);
+  });
+
+  it('keeps variant overrides unless every variant is set', async () => {
+    await setValue(small, note, 'own');
+    const action = { type: 'set', attribute_id: note, value: 'shared' };
+    const kept = await apply(action, [jacket]);
+    expect(await own(small, note)).toBe('own');
+    expect(kept.progress).toMatchObject({ changed: 1, unchanged: 1 });
+    expect(await errors(kept.id)).toEqual([`${small}:overridden`]);
+
+    await apply({ ...action, include_overrides: true }, [jacket]);
+    expect(await Promise.all([jacket, small, large].map(id => own(id, note)))).toEqual([
+      'shared',
+      'shared',
+      'shared'
+    ]);
+  });
+
+  it('skips a selected variant for an attribute of the level above', async () => {
+    const done = await apply(setSeason('SS27'), [small]);
+    expect(done.progress).toMatchObject({ changed: 0, unchanged: 1 });
+    expect(await errors(done.id)).toEqual([`${small}:other_level`]);
+  });
+
+  it('skips attributes owned upstream', async () => {
+    await json(call('PATCH', `${base}/attributes/${season}`, { sources: ['import:erp', 'ui'] }));
+    expect(await preview(setSeason('SS27'))).toMatchObject({
+      records: 0,
+      skipped: { owned_upstream: 3 }
+    });
+  });
+
+  it('skips records the user may not change', async () => {
+    expect(await preview(setSeason('SS27'), undefined, limited)).toMatchObject({
+      records: 1,
+      skipped: { forbidden: 2 }
+    });
+    const done = await apply(setSeason('SS27'), undefined, limited);
+    expect(done.progress).toMatchObject({ changed: 1, unchanged: 2 });
+    expect(await own(boot, season)).toBe('SS27');
+    expect(await own(hat, season)).toBeUndefined();
+  });
+
+  it('reports records whose value is refused and saves the others', async () => {
+    const action = { type: 'set', attribute_id: code, value: 'X' };
+    expect(await preview(action, [boot, hat])).toMatchObject({ records: 2, failed: 0 });
+    const done = await apply(action, [boot, hat]);
+    expect(done.progress).toMatchObject({ changed: 1, failed: 1 });
+  });
+
+  it('refuses a value the attribute does not take', async () => {
+    const response = await call('POST', `${base}/bulk-actions`, {
+      selection: selection(),
+      action: setSeason('much too long')
+    });
+    expect(response.status).toBe(400);
+  });
+});
+
+describe('fill empty', () => {
+  it('only writes where nothing shows', async () => {
+    await setValue(boot, season, 'AW26');
+    const done = await apply({ type: 'fill_empty', attribute_id: season, value: 'SS27' });
+    expect(done.progress).toMatchObject({ changed: 2, unchanged: 1 });
+    expect(await own(boot, season)).toBe('AW26');
+    expect(await own(hat, season)).toBe('SS27');
+    expect(await errors(done.id)).toEqual([`${boot}:has_value`]);
+  });
+});
+
+describe('find and replace', () => {
+  it('replaces in every value a selected record or variant sets itself', async () => {
+    await setValue(jacket, name, 'Goretex jacket', 'en');
+    await setValue(small, note, 'goretex small');
+    await setValue(boot, body, '<p class="goretex">Goretex</p>');
+    const action = {
+      type: 'find_replace',
+      attribute_ids: [name, note, body],
+      find: 'goretex',
+      replace: 'GORE-TEX'
+    };
+    expect(await preview(action)).toMatchObject({ records: 3, values: 3 });
+    const done = await apply(action);
+    expect(done.progress).toMatchObject({ changed: 3, failed: 0 });
+    expect(await own(jacket, name, 'en')).toBe('GORE-TEX jacket');
+    expect(await own(small, note)).toBe('GORE-TEX small');
+    expect(await own(boot, body)).toBe('<p class="goretex">GORE-TEX</p>');
+  });
+});
+
+describe('runs', () => {
+  it('continues a cancelled run without applying a record twice', async () => {
+    const started = await json<Run>(
+      call('POST', `${base}/bulk-actions`, { selection: selection(), action: setSeason('SS27') })
+    );
+    await json(call('POST', `${base}/transfers/runs/${started.id}/cancel`));
+    await runJobs();
+    expect(await run(started.id)).toMatchObject({ status: 'cancelled', can_resume: true });
+
+    await json(call('POST', `${base}/transfers/runs/${started.id}/resume`));
+    await runJobs();
+    expect(await run(started.id)).toMatchObject({
+      status: 'succeeded',
+      progress: { done: 3, changed: 3 }
+    });
+  });
+
+  it('tells the user when a run fails for good', async () => {
+    const started = await json<Run>(
+      call('POST', `${base}/bulk-actions`, { selection: selection(), action: setSeason('SS27') })
+    );
+    const admin = (await db.auth.getUserByUsername('admin'))!;
+    await db.auth.updateUser(admin.id, { is_active: false }, now);
+    await runJobs();
+    expect((await db.jobs.getRun(started.id))?.status).toBe('failed');
+    const { items } = await db.notifications.listNotifications('default', admin.id, {
+      unreadOnly: false,
+      limit: 10,
+      offset: 0
+    });
+    expect(items.map(item => item.title)).toEqual([
+      'Set season on 3 records stopped before it finished'
+    ]);
+  });
+});
+
+describe('review and undo', () => {
+  it('lists what a run changed', async () => {
+    await setValue(boot, season, 'AW26');
+    const done = await apply(setSeason('SS27'));
+    type Page = { items: Body[]; next: string | null };
+    const first = await json<Page>(call('GET', `${base}/bulk-actions/${done.id}/changes?limit=2`));
+    const rest = await json<Page>(
+      call('GET', `${base}/bulk-actions/${done.id}/changes?limit=2&after=${first.next}`)
+    );
+    expect(rest.next).toBeNull();
+    expect([...first.items, ...rest.items]).toContainEqual(
+      expect.objectContaining({ entity_id: boot, before: 'AW26', after: 'SS27' })
+    );
+    expect(first.items.length + rest.items.length).toBe(3);
+  });
+
+  it('puts values back, but keeps the ones changed since', async () => {
+    await setValue(boot, season, 'AW26');
+    const done = await apply(setSeason('SS27'));
+    await setValue(hat, season, 'later');
+
+    const undone = await undo(done.id);
+    expect(undone).toMatchObject({
+      status: 'succeeded',
+      undo_of: done.id,
+      can_undo: false,
+      progress: { total: 3, done: 3, changed: 2, unchanged: 1 }
+    });
+    expect(await own(boot, season)).toBe('AW26');
+    expect(await own(jacket, season)).toBeUndefined();
+    expect(await own(hat, season)).toBe('later');
+    expect(await errors(undone.id)).toEqual([`${hat}:changed_since`]);
+    expect(await run(done.id)).toMatchObject({ can_undo: false, undo_run_id: undone.id });
+    expect((await call('POST', `${base}/bulk-actions/${done.id}/undo`)).status).toBe(409);
+  });
+});

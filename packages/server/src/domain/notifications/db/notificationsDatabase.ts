@@ -11,6 +11,8 @@ export type NotificationDb = {
   change_request_id: string | null;
   /** The saved view it is about; null once it is deleted. */
   view_id: string | null;
+  /** The bulk action or undo it is about; its run may since have been purged. */
+  job_run_id: string | null;
   title: string;
   body: string;
   /** What the notification is about, so that it is made once for a user. */

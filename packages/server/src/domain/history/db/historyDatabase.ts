@@ -36,6 +36,9 @@ export type HistoryVersionDb = {
   change_count: number;
 };
 
+/** A place in the changes of a run, in the order they were made. */
+export type ChangeCursor = { sequence: number; ordinal: number };
+
 export type HistoryDatabase = {
   /** Appends changes to an existing change set. */
   insertChanges(changes: EntityChangeDb[]): Promise<void>;
@@ -54,6 +57,13 @@ export type HistoryDatabase = {
     sequence: number,
     altLocales?: 'all' | readonly string[]
   ): Promise<{ version: HistoryVersionDb; changes: EntityChangeDb[] } | null>;
+  /** The value changes a job run made, in the order it made them, after the cursor. */
+  listValueChangesByJob(
+    workspaceId: string,
+    job: string,
+    after: ChangeCursor | null,
+    limit: number
+  ): Promise<(EntityChangeDb & { sequence: number })[]>;
   /** Changes to the record with `after < sequence <= upTo`, in sequence order. */
   listChangesBetween(
     workspaceId: string,

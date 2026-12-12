@@ -10,6 +10,7 @@ import { assetFilesContract, assetsContract } from './assetsContract';
 import { auditContract } from './auditContract';
 import { apiTokensContract } from './apiTokensContract';
 import { attributesContract } from './attributesContract';
+import { bulkActionsContract } from './bulkActionsContract';
 import { authProtectedContract, authPublicContract } from './authContract';
 import { devContract } from './devContract';
 import { entitiesContract } from './entitiesContract';
@@ -77,6 +78,7 @@ export const protectedContract = {
   ...auditContract,
   ...historyContract,
   ...transfersContract,
+  ...bulkActionsContract,
   ...importSourcesContract,
   ...eventsContract,
   ...webhooksContract,

@@ -47,6 +47,7 @@ for (const { driver, create, skip } of databases) {
       asset_id: null,
       change_request_id: null,
       view_id: null,
+      job_run_id: null,
       title: 'Rights expire',
       body: 'Soon',
       dedupe_key: randomUUID(),

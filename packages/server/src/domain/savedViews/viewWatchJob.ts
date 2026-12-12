@@ -66,6 +66,7 @@ const checkWatch = async (
       asset_id: null,
       change_request_id: null,
       view_id,
+      job_run_id: null,
       title: `“${view.name}”: ${changeText(change)}, now ${matches.length}`,
       body: 'Records matching a saved view you watch have changed.',
       dedupe_key: `view.changed:${view_id}:${watch.checked_at.toISOString()}`,

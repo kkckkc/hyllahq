@@ -19,6 +19,7 @@ const toNotification = (row: NotificationDb) => ({
   asset_id: row.asset_id,
   change_request_id: row.change_request_id,
   view_id: row.view_id,
+  job_run_id: row.job_run_id,
   read_at: row.read_at?.toISOString() ?? null,
   created_at: row.created_at.toISOString()
 });
