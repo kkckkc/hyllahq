@@ -190,7 +190,8 @@ export const assetsContract = {
         path: '/workspaces/{workspace}/assets/{id}/merge',
         description:
           'Merges a duplicate into the original: its links move to the original (dropped where ' +
-          'the original already has the same link), its tags are added, and it is deleted'
+          'the original already has the same link), its tags are added, and it is deleted. ' +
+          'The caller must be able to edit every affected record or the entire merge is refused.'
       })
       .input(assetParams.extend({ into: z.string().describe('The id of the original') }))
       .output(assetSchema.describe('The original')),

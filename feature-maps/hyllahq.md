@@ -380,8 +380,10 @@
         An upload is never refused, but the uploader is told which asset it is likely a duplicate of, and the asset is
         flagged in the library.
       - @id:hh.assets.duplicates.merge
-        Users with edit rights can merge a duplicate into the original: its links to records move to the original (a
-        link the original already has in the same role is dropped), its tags are added, and the duplicate is deleted.
+        A duplicate can be merged into the original when the caller can edit every record whose links or hide settings
+        change. Its links move to the original, dropping links the original already has in the same role. Its tags are
+        added and the duplicate is deleted. If any affected record is outside the caller’s edit scope, the merge leaves
+        both assets and all links intact. The same check applies to sessions and API tokens.
       - @id:hh.assets.duplicates.dismiss
         Users with edit rights can mark an asset as not a duplicate, so that it is not suggested as one again.
       - @id:hh.assets.duplicates.filter
