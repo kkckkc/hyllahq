@@ -228,6 +228,18 @@
     - @id:hh.catalog.classification
       Users can assign categories, add relations to other records, and manage external identifiers on a record.
 
+    - @id:hh.catalog.bulk-grid @status:partial
+      Users who may edit records can open a record type's records in a spreadsheet-style grid (with the list's
+      filters): records down with their variants indented, attributes across, for a chosen channel and locale. They
+      edit cells in place, paste ranges from a spreadsheet, fill down and find and replace over text cells. Values
+      that come from a parent are shown as inherited and attributes owned by another source are read-only. Text,
+      number, date, select and yes/no attributes can be edited here; other types are edited on the record.
+
+    - @id:hh.catalog.bulk-preview
+      Edits made in the grid are saved only after a review: the server checks every record with the rules of a real
+      save and the review lists, per record, each value before and after and what would be refused. Records that
+      pass are saved, each as one version; records that fail stay in the grid with their messages.
+
     - @id:hh.catalog.change-history
       Changes to records are kept, including after a record is deleted.
 
@@ -391,7 +403,8 @@
       Other systems can create and update up to 500 records and their values in one call, matching records by id or
       external identifier and creating those that do not exist yet, variants included. Each record is saved on its own
       as one version, so one that fails is reported with its errors per value while the others are saved; values that
-      did not change are skipped, so the same call can be sent again safely.
+      did not change are skipped, so the same call can be sent again safely. A call can be a dry run, which runs every
+      check and reports each value before and after but saves nothing.
 
     - @id:hh.integration.channel-export
       A channel's records can be exported flattened to its syndication level.

@@ -37,6 +37,7 @@ import { WorkspacesPage } from './workspaces/WorkspacesPage';
 import { HomePage } from './routes/HomePage';
 import { entityStatuses } from '@hyllahq/api-types/entitiesContract';
 import { CatalogPage, type CatalogSearch } from './catalog/CatalogPage';
+import { RecordGridPage } from './catalog/grid/RecordGridPage';
 import { EntityDetailPage } from './catalog/EntityDetailPage';
 import { NewEntityPage } from './catalog/NewEntityPage';
 import { ApiTokensPage } from './settings/ApiTokensPage';
@@ -175,6 +176,19 @@ const catalogRoute = createRoute({
       />
     );
   }
+});
+
+const gridRoute = createRoute({
+  beforeLoad: requireCan('data.edit'),
+  getParentRoute: () => workspaceRoute,
+  path: 'catalog/$entityTypeId/grid',
+  validateSearch: catalogRoute.options.validateSearch!,
+  component: () => (
+    <RecordGridPage
+      entityTypeId={gridRoute.useParams().entityTypeId}
+      search={gridRoute.useSearch()}
+    />
+  )
 });
 
 const newEntityRoute = createRoute({
@@ -556,6 +570,7 @@ export const router = createRouter({
       workspaceRoute.addChildren([
         homeRoute,
         catalogRoute,
+        gridRoute,
         newEntityRoute,
         entityRoute,
         attributesRoute.addChildren([

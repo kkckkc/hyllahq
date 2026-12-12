@@ -149,6 +149,20 @@ export const CatalogPage = ({
         >
           {canEdit && (
             <Button
+              variant="outline"
+              onClick={() =>
+                void navigate({
+                  to: '/$workspace/catalog/$entityTypeId/grid',
+                  params: { workspace, entityTypeId },
+                  search
+                })
+              }
+            >
+              Bulk edit
+            </Button>
+          )}
+          {canEdit && (
+            <Button
               onClick={() =>
                 void navigate({
                   to: '/$workspace/catalog/$entityTypeId/new',
