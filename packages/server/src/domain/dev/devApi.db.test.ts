@@ -1,3 +1,4 @@
+import type { TokenPair } from '@hyllahq/api-types/authContract';
 import { DEV_USER_SWITCHER_KEY_HEADER } from '@hyllahq/api-types/devContract';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
@@ -8,6 +9,7 @@ import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { createAdminUser } from '../auth/createAdminUser';
+import { revokeDisabledDevSwitcherSessions } from '../auth/refreshSessions';
 
 const password = 'correct horse';
 const env = { JWT_SECRET: 'x'.repeat(32) };
@@ -16,8 +18,9 @@ const enabledEnv = { DEV_USER_SWITCHER_ENABLED: 'true', DEV_USER_SWITCHER_KEY: d
 
 let db: DatabaseAdapter;
 
-const createTestApp = (extraEnv: Record<string, string> = {}) => {
+const createTestApp = async (extraEnv: Record<string, string> = {}) => {
   const config = loadServerConfig({ ...env, ...extraEnv });
+  await revokeDisabledDevSwitcherSessions(db, config);
   return createApp({
     passwordHasher: argon2PasswordHasher,
     db,
@@ -36,8 +39,10 @@ type RequestOptions = {
   headers?: Record<string, string>;
 };
 
+type TestApp = Awaited<ReturnType<typeof createTestApp>>;
+
 const call = (
-  app: ReturnType<typeof createApp>,
+  app: TestApp,
   method: string,
   path: string,
   body?: unknown,
@@ -61,6 +66,11 @@ const cookieOf = (response: Response) =>
     .map(cookie => cookie.split(';')[0])
     .join('; ');
 
+const sessionOf = (response: Response): RequestOptions => ({
+  key: null,
+  headers: { cookie: cookieOf(response) }
+});
+
 beforeEach(async () => {
   db = await createTestDatabase();
   await createAdminUser(db, argon2PasswordHasher, {
@@ -73,7 +83,7 @@ afterEach(() => db.core.close());
 
 describe('dev user switcher', () => {
   it('is disabled by default', async () => {
-    const app = createTestApp();
+    const app = await createTestApp();
     const id = (await db.auth.getUserByUsername('admin'))!.id;
 
     const config = await call(app, 'GET', '/dev/config');
@@ -83,10 +93,10 @@ describe('dev user switcher', () => {
   });
 
   describe('when enabled', () => {
-    let app: ReturnType<typeof createApp>;
+    let app: TestApp;
 
-    beforeEach(() => {
-      app = createTestApp(enabledEnv);
+    beforeEach(async () => {
+      app = await createTestApp(enabledEnv);
     });
 
     it.each(['127.0.0.1', '127.0.0.2', '::1', '::ffff:127.0.0.1', '::ffff:7f00:1'])(
@@ -125,6 +135,77 @@ describe('dev user switcher', () => {
       expect(await me.json()).toMatchObject({ username: 'admin' });
     });
 
+    it('ends switched sessions across a restart with the switcher disabled', async () => {
+      const regular = await call(app, 'POST', '/auth/login', { username: 'admin', password });
+      expect(regular.status).toBe(200);
+      const regularSession = sessionOf(regular);
+
+      const id = (await db.auth.getUserByUsername('admin'))!.id;
+      const switched = await call(app, 'POST', '/dev/switch-user', { userId: id });
+      expect(switched.status).toBe(200);
+      const switchedSession = sessionOf(switched);
+      const rotated = await call(app, 'POST', '/auth/refresh', undefined, switchedSession);
+      expect(rotated.status).toBe(200);
+      const rotatedSession = sessionOf(rotated);
+      const { access_token, refresh_token } = (await rotated.json()) as TokenPair;
+      expect((await call(app, 'GET', '/auth/me', undefined, rotatedSession)).status).toBe(200);
+
+      const disabled = await createTestApp({ DEV_USER_SWITCHER_ENABLED: 'false' });
+      expect((await call(disabled, 'GET', '/auth/me', undefined, switchedSession)).status).toBe(
+        401
+      );
+      expect((await call(disabled, 'GET', '/auth/me', undefined, rotatedSession)).status).toBe(401);
+      expect(
+        (await call(disabled, 'POST', '/auth/refresh', undefined, rotatedSession)).status
+      ).toBe(401);
+      const bearer = { key: null, headers: { authorization: `Bearer ${access_token}` } };
+      expect((await call(disabled, 'GET', '/auth/me', undefined, bearer)).status).toBe(401);
+      expect(
+        (await call(disabled, 'POST', '/auth/refresh', { refresh_token }, { key: null })).status
+      ).toBe(401);
+
+      expect((await call(disabled, 'GET', '/auth/me', undefined, regularSession)).status).toBe(200);
+      expect(
+        (await call(disabled, 'POST', '/auth/refresh', undefined, regularSession)).status
+      ).toBe(200);
+
+      const reenabled = await createTestApp(enabledEnv);
+      expect((await call(reenabled, 'GET', '/auth/me', undefined, rotatedSession)).status).toBe(
+        401
+      );
+      expect(
+        (await call(reenabled, 'POST', '/auth/refresh', undefined, rotatedSession)).status
+      ).toBe(401);
+      const fresh = await call(reenabled, 'POST', '/dev/switch-user', { userId: id });
+      expect(fresh.status).toBe(200);
+      expect((await call(reenabled, 'GET', '/auth/me', undefined, sessionOf(fresh))).status).toBe(
+        200
+      );
+    });
+
+    it('keeps the session tied to the switcher after a password change', async () => {
+      const id = (await db.auth.getUserByUsername('admin'))!.id;
+      const switched = await call(app, 'POST', '/dev/switch-user', { userId: id });
+      expect(switched.status).toBe(200);
+
+      const changed = await call(
+        app,
+        'POST',
+        '/auth/password',
+        { current_password: password, new_password: 'a different password' },
+        sessionOf(switched)
+      );
+      expect(changed.status).toBe(200);
+      const replacement = sessionOf(changed);
+      expect((await call(app, 'GET', '/auth/me', undefined, replacement)).status).toBe(200);
+
+      const disabled = await createTestApp();
+      expect((await call(disabled, 'GET', '/auth/me', undefined, replacement)).status).toBe(401);
+      expect((await call(disabled, 'POST', '/auth/refresh', undefined, replacement)).status).toBe(
+        401
+      );
+    });
+
     it('rejects unknown and inactive users', async () => {
       expect((await call(app, 'POST', '/dev/switch-user', { userId: 'nope' })).status).toBe(404);
 
@@ -157,10 +238,10 @@ describe('dev user switcher', () => {
   });
 
   describe('behind configured proxies', () => {
-    let app: ReturnType<typeof createApp>;
+    let app: TestApp;
 
-    beforeEach(() => {
-      app = createTestApp({
+    beforeEach(async () => {
+      app = await createTestApp({
         ...enabledEnv,
         DEV_USER_SWITCHER_TRUSTED_PROXIES: '127.0.0.1,10.0.0.2'
       });
@@ -192,7 +273,7 @@ describe('dev user switcher', () => {
   });
 });
 
-const expectSwitcherDenied = async (app: ReturnType<typeof createApp>, options: RequestOptions) => {
+const expectSwitcherDenied = async (app: TestApp, options: RequestOptions) => {
   const id = (await db.auth.getUserByUsername('admin'))!.id;
   const listed = await call(app, 'GET', '/dev/users', undefined, options);
   expect(listed.status).toBe(403);

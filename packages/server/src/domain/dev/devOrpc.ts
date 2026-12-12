@@ -3,6 +3,7 @@ import { devContract, DEV_USER_SWITCHER_KEY_HEADER } from '@hyllahq/api-types/de
 import { implement, ORPCError } from '@orpc/server';
 import type { H3Event } from 'h3';
 import type { AppDependencies } from '../../app';
+import { isDevUserSwitcherEnabled } from '../../config';
 import { createLoopbackAccessCheck } from '../../utils/clientIp';
 import { setAuthCookies } from '../../utils/cookies';
 import { createOrpcHandler } from '../../utils/orpcHandler';
@@ -72,7 +73,7 @@ const devRouter = routes.router({
             message: 'User account is inactive'
           });
 
-        const tokens = await issueTokenPair(db, tokenService, user.id);
+        const tokens = await issueTokenPair(db, tokenService, user.id, 'dev-switcher');
         setAuthCookies(
           event,
           config.isProduction,
@@ -88,9 +89,9 @@ const devRouter = routes.router({
 });
 
 export const createDevHandler = (deps: AppDependencies) => {
-  const { isProduction, dev } = deps.config;
-  const permitsLoopback = createLoopbackAccessCheck(dev.userSwitcherTrustedProxies);
+  const enabled = isDevUserSwitcherEnabled(deps.config);
+  const permitsLoopback = createLoopbackAccessCheck(deps.config.dev.userSwitcherTrustedProxies);
   const hasLocalAccess = (event: H3Event) =>
-    !isProduction && dev.userSwitcherEnabled && permitsLoopback(event.req.ip, event.req.headers);
+    enabled && permitsLoopback(event.req.ip, event.req.headers);
   return createOrpcHandler(devRouter, event => ({ ...deps, event, hasLocalAccess }));
 };

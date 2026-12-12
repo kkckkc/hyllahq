@@ -25,10 +25,13 @@ export type UserDbUpdate = Partial<
   Pick<UserDbCreate, 'email' | 'display_name' | 'is_active' | 'is_admin' | 'password_hash'>
 >;
 
+export type SessionOrigin = 'login' | 'dev-switcher';
+
 export type RefreshSessionDb = {
   id: string;
   family_id: string;
   user_id: string;
+  origin: SessionOrigin;
   token_hash: string;
   issued_at: Date;
   expires_at: Date;
@@ -94,10 +97,12 @@ export type AuthDatabase = {
   updateUser(id: string, changes: UserDbUpdate, at: Date): Promise<UserDbResult | null>;
 
   createRefreshSession(session: RefreshSessionDb): Promise<void>;
+  getRefreshSessionById(id: string): Promise<RefreshSessionDb | null>;
   getRefreshSessionByTokenHash(tokenHash: string): Promise<RefreshSessionDb | null>;
   /** Marks a session used. Returns false if it was already used or revoked. */
   consumeRefreshSession(id: string, at: Date, replacedBy: string): Promise<boolean>;
   revokeRefreshSessionFamily(familyId: string, at: Date): Promise<void>;
+  revokeDevSwitcherRefreshSessions(at: Date): Promise<void>;
   /** Ends every login of the user. */
   revokeUserRefreshSessions(userId: string, at: Date): Promise<void>;
 

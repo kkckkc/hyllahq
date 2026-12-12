@@ -190,6 +190,9 @@ export type ServerConfig = {
   webhooks: WebhookConfig;
 };
 
+export const isDevUserSwitcherEnabled = (config: ServerConfig) =>
+  !config.isProduction && config.dev.userSwitcherEnabled;
+
 /** How webhooks are delivered; read by the API server (tests, checks) and the job server. */
 export type WebhookConfig = {
   /** Whether URLs may point at loopback, private and link-local addresses. */

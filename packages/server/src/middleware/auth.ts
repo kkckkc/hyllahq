@@ -4,7 +4,8 @@ import type { TokenService } from '../auth/tokenService';
 import type { DatabaseAdapter } from '../db/database';
 import { hashApiToken, isApiToken } from '../domain/apiTokens/apiTokens';
 import { USE_RECORD_INTERVAL_MS } from '../domain/apiTokens/db/apiTokensDatabase';
-import type { UserDbResult } from '../domain/auth/db/authDatabase';
+import type { SessionOrigin, UserDbResult } from '../domain/auth/db/authDatabase';
+import { isActiveDevSwitcherSession } from '../domain/auth/refreshSessions';
 import { recordSecurityEvent } from '../domain/auth/securityEvents';
 import { capabilitiesOf, scopeOf } from '../domain/workspace/access';
 import type { createClientIpResolver } from '../utils/clientIp';
@@ -12,7 +13,7 @@ import { ACCESS_TOKEN_COOKIE } from '../utils/cookies';
 
 /** Who is calling: a person with a session, or a system with an API token that acts as its owner. */
 export type Principal =
-  | { kind: 'session' }
+  | { kind: 'session'; origin: SessionOrigin }
   | { kind: 'token'; tokenId: string; workspaceId: string; grant: Grant };
 
 export type AuthenticatedEvent = H3Event & {
@@ -57,7 +58,8 @@ const unauthorized = (message: string) => new HTTPError({ status: 401, message }
 export const createAuthMiddleware = (
   db: DatabaseAdapter,
   tokenService: TokenService,
-  resolveClientIp: ReturnType<typeof createClientIpResolver>
+  resolveClientIp: ReturnType<typeof createClientIpResolver>,
+  devUserSwitcherEnabled: boolean
 ) => {
   const authenticateApiToken = async (event: H3Event, secret: string) => {
     const clientIp = resolveClientIp(event.req.ip, event.req.headers.get('x-forwarded-for'));
@@ -112,10 +114,22 @@ export const createAuthMiddleware = (
     const claims = tokenService.verify(token);
     if (claims?.type !== 'access') throw unauthorized('Invalid or expired token');
 
+    const { devSwitcherFamilyId } = claims;
+    if (
+      devSwitcherFamilyId !== undefined &&
+      (!devUserSwitcherEnabled ||
+        !(await isActiveDevSwitcherSession(db, claims.sub, devSwitcherFamilyId)))
+    ) {
+      throw unauthorized('Invalid or expired token');
+    }
+
     const user = await db.auth.getUser(claims.sub);
     if (!user?.is_active) throw unauthorized('User not found or inactive');
 
     event.context['user'] = user;
-    event.context['principal'] = { kind: 'session' } satisfies Principal;
+    event.context['principal'] = {
+      kind: 'session',
+      origin: devSwitcherFamilyId === undefined ? 'login' : 'dev-switcher'
+    } satisfies Principal;
   });
 };

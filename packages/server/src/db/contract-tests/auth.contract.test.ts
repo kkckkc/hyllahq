@@ -25,6 +25,7 @@ const session = (userId: string, overrides: Partial<RefreshSessionDb> = {}): Ref
   id: randomUUID(),
   family_id: 'family',
   user_id: userId,
+  origin: 'login',
   token_hash: randomUUID(),
   issued_at: now,
   expires_at: new Date(now.getTime() + 60_000),
@@ -175,6 +176,25 @@ for (const { driver, create, skip } of databases) {
       await db.auth.revokeRefreshSessionFamily('family', now);
 
       expect(await db.auth.consumeRefreshSession(input.id, now, 'next')).toBe(false);
+    });
+
+    it('revokes switcher sessions without revoking regular sign-ins', async () => {
+      const { id } = await db.auth.createUser(user());
+      const regular = session(id, { family_id: 'login' });
+      const first = session(id, { origin: 'dev-switcher' });
+      const next = session(id, { origin: 'dev-switcher' });
+      for (const input of [regular, first, next]) await db.auth.createRefreshSession(input);
+      expect(await db.auth.consumeRefreshSession(first.id, now, next.id)).toBe(true);
+
+      await db.auth.revokeDevSwitcherRefreshSessions(now);
+      await db.auth.revokeDevSwitcherRefreshSessions(new Date(now.getTime() + 1000));
+
+      expect(await db.auth.getRefreshSessionById(first.id)).toMatchObject({
+        origin: 'dev-switcher',
+        revoked_at: now
+      });
+      expect(await db.auth.getRefreshSessionById(next.id)).toMatchObject({ revoked_at: now });
+      expect(await db.auth.getRefreshSessionById(regular.id)).toEqual(regular);
     });
 
     it('saves and deletes throttle counters', async () => {

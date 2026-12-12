@@ -4,6 +4,7 @@ import { publicContract } from '@hyllahq/api-types/contract';
 import { implement, ORPCError } from '@orpc/server';
 import { getCookie, type H3Event } from 'h3';
 import type { AppDependencies } from '../../app';
+import { isDevUserSwitcherEnabled } from '../../config';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { createClientIpResolver, ipThrottleKey } from '../../utils/clientIp';
 import { clearAuthCookies, REFRESH_TOKEN_COOKIE, setAuthCookies } from '../../utils/cookies';
@@ -94,7 +95,7 @@ const publicAuthRouter = publicRouter.router({
       }
 
       await context.db.auth.updateUserLastLogin(result.user.id, new Date());
-      const tokens = await issueTokenPair(context.db, context.tokenService, result.user.id);
+      const tokens = await issueTokenPair(db, context.tokenService, result.user.id, 'login');
       await recordSecurityEvent(db, {
         ...securityEvent,
         type: 'login_succeeded'
@@ -111,7 +112,13 @@ const publicAuthRouter = publicRouter.router({
       const user = await context.db.auth.getUser(claims.sub);
       if (!user?.is_active) throw invalidRefreshToken();
 
-      const rotation = await rotateRefreshToken(context.db, context.tokenService, token, user.id);
+      const rotation = await rotateRefreshToken(
+        context.db,
+        context.tokenService,
+        token,
+        user.id,
+        isDevUserSwitcherEnabled(context.config)
+      );
       if (rotation.status === 'reused') {
         await recordSecurityEvent(context.db, {
           type: 'refresh_token_reused',
@@ -160,7 +167,7 @@ const protectedAuthRouter = protectedRouter.router({
 
     changePassword: protectedRouter.session.changePassword.handler(async ({ input, context }) => {
       const { db, passwordHasher, tokenService } = context;
-      const { user } = context.event.context;
+      const { user, principal } = context.event.context;
       if (context.config.authMode !== 'local' || user.auth_provider !== 'local') {
         throw new ORPCError('FORBIDDEN', {
           message: 'The password is managed elsewhere'
@@ -183,7 +190,8 @@ const protectedAuthRouter = protectedRouter.router({
       );
       // Every login ends, including this one; the caller continues on a fresh session
       await db.auth.revokeUserRefreshSessions(user.id, now);
-      const tokens = await issueTokenPair(db, tokenService, user.id);
+      const origin = principal?.kind === 'session' ? principal.origin : 'login';
+      const tokens = await issueTokenPair(db, tokenService, user.id, origin);
       await recordSecurityEvent(db, {
         type: 'password_changed',
         username: user.username,

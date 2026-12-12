@@ -155,6 +155,11 @@ chooser. Enter the developer key to switch to any active person without their pa
 keeps the key in memory until the tab reloads. A successful switch reloads open HyllaHQ tabs. To
 switch again, open the switcher and re-enter the developer key.
 
+To disable the switcher, unset `DEV_USER_SWITCHER_ENABLED` or set it to `false` and restart the
+server. Startup revokes sessions marked as issued by the switcher, including their access and
+refresh tokens. Regular sign-ins keep their sessions. Sessions issued before the server tracked
+their origin follow the regular expiration policy.
+
 For direct API access, connect from loopback and send the key in `X-Dev-Switcher-Key` on the user list
 and switch requests. A connection from an address listed as a trusted proxy must supply a valid
 `X-Forwarded-For` chain ending at a loopback client when resolved from the server outward. Configure
