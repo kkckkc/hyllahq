@@ -3,9 +3,11 @@ import {
   type Access,
   authorize,
   type Capability,
-  scopeOf,
-  narrowToOwner
+  type Grant,
+  narrowToOwner,
+  scopeOf
 } from '@hyllahq/api-types/permissions';
+import type { ImportPayload } from '@hyllahq/api-types/transfersContract';
 import type { DatabaseAdapter } from '../../db/database';
 import type { JobFileDb, JobFileKind } from '../jobFiles/db/jobFilesDatabase';
 import { PermanentJobError } from '../jobs/jobRetry';
@@ -65,24 +67,24 @@ export const readFileBytes = async (db: DatabaseAdapter, fileId: string) => {
   return Buffer.concat(parts);
 };
 
-type TokenGrant = {
-  capabilities: string[];
-  scope?: {
-    catalogs?: string[];
-    locales?: string[];
-    attributeGroups?: string[];
-  };
-} | null;
+/** A grant as a run's payload stores it. */
+export type StoredGrant = NonNullable<ImportPayload['token_grant']>;
+
+export const toRunGrant = (stored: StoredGrant): Grant => ({
+  capabilities: capabilitiesOf(stored.capabilities),
+  scope: stored.scope
+});
 
 /**
- * What the user who started a run may do in its workspace now, narrowed to the API token's grant
- * if a token started it. A run whose user is gone or deactivated stops for good.
+ * What the user who started a run may do in its workspace now, narrowed to the run's reach (or,
+ * for an older run, to the API token's grant). A run whose user is gone or deactivated stops for
+ * good.
  */
 export const runAccess = async (
   db: DatabaseAdapter,
   workspaceId: string | null,
   userId: string | null,
-  tokenGrant: TokenGrant
+  payload: Pick<ImportPayload, 'reach' | 'token_grant'>
 ): Promise<{ workspaceId: string; userId: string; access: Access }> => {
   if (workspaceId === null || userId === null) {
     throw new PermanentJobError('The run has no workspace or user');
@@ -92,16 +94,14 @@ export const runAccess = async (
     throw new PermanentJobError('The user who started the run is no longer active');
   }
   const owned = toAccess(user, await db.workspaces.listUserGrants(user.id, workspaceId));
+  const limits = payload.reach ?? (payload.token_grant === null ? null : [payload.token_grant]);
   const access =
-    tokenGrant === null
+    limits === null
       ? owned
-      : narrowToOwner(
-          {
-            capabilities: capabilitiesOf(tokenGrant.capabilities),
-            scope: tokenGrant.scope
-          },
-          owned
-        );
+      : {
+          isAdmin: false,
+          grants: limits.flatMap(limit => narrowToOwner(toRunGrant(limit), owned).grants)
+        };
   return { workspaceId, userId, access };
 };
 

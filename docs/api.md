@@ -160,6 +160,9 @@ concerned approves (`/approve`) or rejects (`/reject`, a comment is required) it
 values as one version of the record and is refused with 409 when a value set by hand changed since it was
 proposed, unless `overwrite_stale` is set. Only values can be proposed.
 
+Only the author can change, submit, withdraw or reopen a request, and needs edit access to every value
+on it. Replacing the values needs edit access to the new ones too.
+
 ## Idempotency
 
 Bulk writes match records by identifier and skip values that have not changed, so sending the same
