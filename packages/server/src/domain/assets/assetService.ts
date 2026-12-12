@@ -4,6 +4,7 @@ import { ASSET_CONTENT_TYPES, type Asset } from '@hyllahq/api-types/assetsContra
 import type { DatabaseAdapter } from '../../db/database';
 import { type FileStorage, streamOf } from '../../storage/fileStorage';
 import { createLogger } from '../../utils/logger';
+import { findDuplicate } from './assetDuplicates';
 import { createIngest } from './assetIngest';
 import { toLocaleFile } from './assetLocaleFiles';
 import { readImage, readMp4Duration } from './assetMetadata';
@@ -39,6 +40,14 @@ export const toAsset = (
   rights_status: rightsStatus(row, today),
   locale_files: files.filter(file => file.asset_id === row.id).map(toLocaleFile),
   usage_count: row.usage_count,
+  duplicate_of:
+    row.duplicate_of === null || row.duplicate_kind === null
+      ? null
+      : {
+          id: row.duplicate_of,
+          name: row.duplicate_of_name ?? '',
+          kind: row.duplicate_kind
+        },
   created_by:
     row.created_by === null
       ? null
@@ -86,6 +95,7 @@ type StoredFile = Pick<
   | 'height'
   | 'duration_ms'
   | 'has_thumbnail'
+  | 'phash'
 >;
 
 /**
@@ -113,7 +123,8 @@ const storeFile = async (
     width: null,
     height: null,
     duration_ms: null,
-    has_thumbnail: false
+    has_thumbnail: false,
+    phash: null
   };
   try {
     if (kind === 'image') {
@@ -123,7 +134,8 @@ const storeFile = async (
         ...file,
         width: image.width,
         height: image.height,
-        has_thumbnail: true
+        has_thumbnail: true,
+        phash: image.phash
       };
     }
     if (kind === 'video') {
@@ -172,10 +184,18 @@ export const uploadAsset = async (request: UploadRequest): Promise<Asset> => {
   const file = await storeFile(storage, workspaceId, request.body, request.maxBytes);
   const now = new Date();
   const id = randomUUID();
+  // An upload is never refused for being a duplicate; it is flagged, and the uploader warned
+  const duplicate = await findDuplicate(db, workspaceId, {
+    ...file,
+    excludeId: null
+  });
   await recording(storage, workspaceId, file, () =>
     db.core.transaction(async tx => {
       await tx.assets.createAsset({
         ...file,
+        duplicate_of: duplicate?.id ?? null,
+        duplicate_kind: duplicate?.kind ?? null,
+        duplicate_dismissed: false,
         id,
         workspace_id: workspaceId,
         name: request.name ?? defaultName(file),
@@ -212,10 +232,18 @@ export const replaceAssetFile = async (
       // Read again, so that the file replaced is the one the asset has now
       const current = await tx.assets.getAsset(workspaceId, id);
       if (current === null) return null;
-      const { created_by_name: _, usage_count: __, ...asset } = current;
+      const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...asset } = current;
+      const duplicate = await findDuplicate(tx, workspaceId, {
+        ...file,
+        excludeId: id
+      });
       await tx.assets.updateAsset({
         ...asset,
         ...file,
+        // The new file is judged afresh
+        duplicate_of: duplicate?.id ?? null,
+        duplicate_kind: duplicate?.kind ?? null,
+        duplicate_dismissed: false,
         name: request.name ?? asset.name,
         updated_by: userId,
         updated_at: new Date()

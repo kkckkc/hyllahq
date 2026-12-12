@@ -103,6 +103,13 @@ export class PostgresAssetLinksDatabase extends PostgresDatabaseBase implements 
     `.catch(normalizePostgresError);
   }
 
+  async setLinkAsset(workspaceId: string, id: string, assetId: string) {
+    await this.sql`
+      UPDATE asset_link SET asset_id = ${assetId}
+      WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
+  }
+
   async listLinksOfAsset(workspaceId: string, assetId: string) {
     return this.sql<AssetLinkDb[]>`
       SELECT * FROM asset_link WHERE workspace_id = ${workspaceId} AND asset_id = ${assetId}

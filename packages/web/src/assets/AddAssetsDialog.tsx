@@ -13,12 +13,13 @@ import {
 } from '@hyllahq/components/Dialog';
 import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
+import { useToast } from '@hyllahq/components/Toast';
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { assetFacts, formatSize } from './assetFormat';
+import { assetFacts, duplicateWarning, formatSize } from './assetFormat';
 import { Preview } from './AssetLibraryPage';
 import { assetsQuery, useUploadAsset } from './assetQueries';
 import { defaultRole, kindOfFile, rolesFor } from './entityAssetGroups';
@@ -142,6 +143,7 @@ export const AddAssetsDialog = ({
 }) => {
   const workspace = useWorkspaceId();
   const upload = useUploadAsset(workspace);
+  const toasts = useToast();
   const link = useLinkAsset(workspace);
   const current = levels[levels.length - 1]!.id;
   const [rows, setRows] = useState<Row[]>(() =>
@@ -179,6 +181,8 @@ export const AddAssetsDialog = ({
         // A file is uploaded once, even when linking it fails and is tried again
         const asset = row.asset ?? (await upload.mutateAsync(row.file!));
         change(row.key, { asset });
+        const warning = row.asset ? null : duplicateWarning(asset);
+        if (warning) toasts.add(warning);
         await link.mutateAsync({
           entityId: row.levelId,
           assetId: asset.id,

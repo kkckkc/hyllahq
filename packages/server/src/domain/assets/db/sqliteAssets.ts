@@ -12,17 +12,19 @@ import type {
 const like = (text: string) => `%${text.replace(/[\\%_]/g, match => `\\${match}`)}%`;
 
 const SELECT = `
-  SELECT a.*, u.display_name AS created_by_name,
+  SELECT a.*, u.display_name AS created_by_name, d.name AS duplicate_of_name,
     (SELECT COUNT(*) FROM asset_link l WHERE l.asset_id = a.id) AS usage_count,
     (SELECT json_group_array(tag) FROM (SELECT tag FROM asset_tag WHERE asset_id = a.id ORDER BY tag))
       AS tags
-  FROM asset a LEFT JOIN app_user u ON u.id = a.created_by`;
+  FROM asset a LEFT JOIN app_user u ON u.id = a.created_by
+  LEFT JOIN asset d ON d.id = a.duplicate_of`;
 
 // white_background belongs to asset delivery, which reads and writes it
 const mapAsset = ({ white_background: _white, ...row }: Record<string, unknown>): AssetRowDb =>
   ({
     ...row,
     has_thumbnail: row['has_thumbnail'] === 1,
+    duplicate_dismissed: row['duplicate_dismissed'] === 1,
     tags: JSON.parse(row['tags'] as string) as string[],
     created_at: new Date(row['created_at'] as string),
     updated_at: new Date(row['updated_at'] as string)
@@ -64,6 +66,12 @@ const conditions = (filter: AssetFilter) => {
       clauses.push("a.licence = 'unknown' AND (a.expires_at IS NULL OR a.expires_at > ?)");
       params.push(warnUntil);
     }
+  }
+  if (filter.unused === true) {
+    clauses.push('NOT EXISTS (SELECT 1 FROM asset_link l WHERE l.asset_id = a.id)');
+  }
+  if (filter.possibleDuplicates === true) {
+    clauses.push('a.duplicate_of IS NOT NULL');
   }
   const tags = [...new Set(filter.tags ?? [])];
   if (tags.length > 0) {
@@ -115,8 +123,9 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
     this.run(
       `INSERT INTO asset (id, workspace_id, kind, name, content_type, size, sha256, file_key, width,
          height, duration_ms, has_thumbnail, source, licence, licence_holder, licence_note,
-         expires_at, created_by, updated_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         expires_at, phash, duplicate_of, duplicate_kind, duplicate_dismissed, created_by,
+         updated_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         asset.id,
         asset.workspace_id,
@@ -135,6 +144,10 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
         asset.licence_holder,
         asset.licence_note,
         asset.expires_at,
+        asset.phash,
+        asset.duplicate_of,
+        asset.duplicate_kind,
+        asset.duplicate_dismissed ? 1 : 0,
         asset.created_by,
         asset.updated_by,
         asset.created_at.toISOString(),
@@ -149,7 +162,8 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
       this.run(
         `UPDATE asset SET kind = ?, name = ?, content_type = ?, size = ?, sha256 = ?, file_key = ?,
            width = ?, height = ?, duration_ms = ?, has_thumbnail = ?, source = ?, licence = ?,
-           licence_holder = ?, licence_note = ?, expires_at = ?, updated_by = ?, updated_at = ?
+           licence_holder = ?, licence_note = ?, expires_at = ?, phash = ?, duplicate_of = ?,
+           duplicate_kind = ?, duplicate_dismissed = ?, updated_by = ?, updated_at = ?
          WHERE workspace_id = ? AND id = ?`,
         [
           asset.kind,
@@ -167,6 +181,10 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
           asset.licence_holder,
           asset.licence_note,
           asset.expires_at,
+          asset.phash,
+          asset.duplicate_of,
+          asset.duplicate_kind,
+          asset.duplicate_dismissed ? 1 : 0,
           asset.updated_by,
           asset.updated_at.toISOString(),
           asset.workspace_id,
@@ -184,7 +202,7 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
     const asset = await this.getAsset(workspaceId, id);
     if (asset === null) return null;
     this.run('DELETE FROM asset WHERE workspace_id = ? AND id = ?', [workspaceId, id]);
-    const { created_by_name: _, usage_count: __, ...deleted } = asset;
+    const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...deleted } = asset;
     return deleted;
   }
 
@@ -260,6 +278,88 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
       file.id
     ]);
     return file;
+  }
+
+  async countAssets(workspaceId: string) {
+    const row = this.get<{ unused: number; duplicates: number }>(
+      `SELECT
+         COALESCE(SUM(NOT EXISTS (SELECT 1 FROM asset_link l WHERE l.asset_id = a.id)), 0) AS unused,
+         COALESCE(SUM(a.duplicate_of IS NOT NULL), 0) AS duplicates
+       FROM asset a WHERE a.workspace_id = ?`,
+      [workspaceId]
+    )!;
+    return { unused: row.unused, possibleDuplicates: row.duplicates };
+  }
+
+  async findAssetBySha256(workspaceId: string, sha256: string, excludeId: string | null) {
+    return this.get(
+      `SELECT id, name FROM asset
+       WHERE workspace_id = ? AND sha256 = ? AND id IS NOT ?
+       ORDER BY created_at, id LIMIT 1`,
+      [workspaceId, sha256, excludeId],
+      row => ({ id: row['id'] as string, name: row['name'] as string })
+    );
+  }
+
+  async listPhashes(workspaceId: string, excludeId: string | null) {
+    return this.all(
+      `SELECT id, name, phash FROM asset
+       WHERE workspace_id = ? AND phash IS NOT NULL AND id IS NOT ?
+       ORDER BY created_at, id`,
+      [workspaceId, excludeId],
+      row => ({
+        id: row['id'] as string,
+        name: row['name'] as string,
+        phash: row['phash'] as string
+      })
+    );
+  }
+
+  async listImagesWithoutPhash(workspaceId: string, limit: number) {
+    return this.all(
+      `${SELECT} WHERE a.workspace_id = ? AND a.kind = 'image' AND a.phash IS NULL
+       ORDER BY a.created_at, a.id LIMIT ?`,
+      [workspaceId, limit],
+      mapAsset
+    ).map(({ created_by_name: _, usage_count: __, duplicate_of_name: ___, ...asset }) => asset);
+  }
+
+  async setDuplicateInfo(
+    workspaceId: string,
+    id: string,
+    info: {
+      phash: string | null;
+      duplicate_of: string | null;
+      duplicate_kind: 'exact' | 'near' | null;
+    }
+  ) {
+    this.run(
+      `UPDATE asset SET phash = ?, duplicate_of = ?, duplicate_kind = ?
+       WHERE workspace_id = ? AND id = ?`,
+      [info.phash, info.duplicate_of, info.duplicate_kind, workspaceId, id]
+    );
+  }
+
+  async dismissDuplicate(workspaceId: string, id: string) {
+    return (
+      this.run(
+        `UPDATE asset SET duplicate_dismissed = 1, duplicate_of = NULL, duplicate_kind = NULL
+         WHERE workspace_id = ? AND id = ?`,
+        [workspaceId, id]
+      ).changes === 1
+    );
+  }
+
+  async deleteUnusedAssets(workspaceId: string, ids: readonly string[]) {
+    const deleted: AssetDb[] = [];
+    for (const id of new Set(ids)) {
+      const asset = await this.getAsset(workspaceId, id);
+      if (asset === null || asset.usage_count > 0) continue;
+      this.run('DELETE FROM asset WHERE workspace_id = ? AND id = ?', [workspaceId, id]);
+      const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...row } = asset;
+      deleted.push(row);
+    }
+    return deleted;
   }
 
   async listTags(workspaceId: string) {

@@ -4,6 +4,8 @@ import { access } from './accessMeta';
 
 export const ASSET_KINDS = ['image', 'video', 'document'] as const;
 export const ASSET_SORTS = ['recent', 'largest', 'used'] as const;
+export const ASSET_DUPLICATE_KINDS = ['exact', 'near'] as const;
+export type AssetDuplicateKind = (typeof ASSET_DUPLICATE_KINDS)[number];
 
 /** The types an asset can have, by what its content is rather than what the upload claims. */
 export const ASSET_CONTENT_TYPES = {
@@ -100,6 +102,18 @@ export const assetSchema = z.object({
     .array(localeFileSchema)
     .describe('The captions of a video and the language versions of a document'),
   usage_count: z.number().int().describe('How many links to records the asset has'),
+  duplicate_of: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      kind: z
+        .enum(ASSET_DUPLICATE_KINDS)
+        .describe('`exact`: the same file; `near`: a similar image')
+    })
+    .nullable()
+    .describe(
+      'The asset this one most likely duplicates, until merged or marked as not a duplicate'
+    ),
   created_by: z
     .object({ id: z.string(), display_name: z.string() })
     .nullable()
@@ -145,12 +159,60 @@ export const assetsContract = {
             .string()
             .optional()
             .describe('Images with a link that has no alt text in this locale'),
+          usage: z.enum(['unused']).optional().describe('Assets with no link to a record'),
+          duplicates: z
+            .enum(['possible'])
+            .optional()
+            .describe(
+              'Assets that may duplicate another and have not been marked as not duplicates'
+            ),
           sort: z.enum(ASSET_SORTS).default('recent'),
           limit: z.coerce.number().int().min(1).max(100).default(60),
           offset: z.coerce.number().int().min(0).default(0)
         })
       )
-      .output(z.object({ items: z.array(assetSchema), total: z.number().int() })),
+      .output(
+        z.object({
+          items: z.array(assetSchema),
+          total: z.number().int(),
+          counts: z
+            .object({
+              unused: z.number().int(),
+              possible_duplicates: z.number().int()
+            })
+            .describe('In the whole workspace, whatever the filters')
+        })
+      ),
+    merge: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/assets/{id}/merge',
+        description:
+          'Merges a duplicate into the original: its links move to the original (dropped where ' +
+          'the original already has the same link), its tags are added, and it is deleted'
+      })
+      .input(assetParams.extend({ into: z.string().describe('The id of the original') }))
+      .output(assetSchema.describe('The original')),
+    notDuplicate: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/assets/{id}/not-duplicate',
+        description: 'Says that the asset is not a duplicate, so that it is not suggested again'
+      })
+      .input(assetParams)
+      .output(assetSchema),
+    deleteUnused: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/assets/delete-unused',
+        description:
+          'Deletes the assets that have no link to a record; the others are skipped and listed'
+      })
+      .input(workspaceParam.extend({ ids: z.array(z.string()).min(1).max(200) }))
+      .output(z.object({ deleted: z.array(z.string()), skipped: z.array(z.string()) })),
     get: oc
       .meta(access({ capability: 'data.view' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/assets/{id}' })

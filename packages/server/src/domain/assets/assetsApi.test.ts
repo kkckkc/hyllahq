@@ -512,3 +512,103 @@ describe('usage rights', () => {
     expect((await call('GET', `${assets}?rights=nope`)).status).toBe(400);
   });
 });
+
+describe('duplicate and unused assets', () => {
+  // A picture with structure, so that a resized copy hashes like it and other pictures do not
+  const shapes = (svg: string, width: number) =>
+    sharp(Buffer.from(svg))
+      .resize(width)
+      .png()
+      .toBuffer()
+      .then(buffer => new Uint8Array(buffer));
+  const front = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300">
+    <rect width="400" height="300" fill="#ddd"/><circle cx="120" cy="100" r="70" fill="#222"/>
+    <rect x="220" y="140" width="140" height="120" fill="#777"/></svg>`;
+  const back = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300">
+    <rect width="400" height="300" fill="#111"/><rect x="10" y="200" width="380" height="80" fill="#eee"/>
+    <circle cx="320" cy="60" r="40" fill="#999"/></svg>`;
+
+  const listed = async (query: string) =>
+    (await (await call('GET', `${assets}?${query}`)).json()) as {
+      items: Asset[];
+      counts: { unused: number; possible_duplicates: number };
+    };
+
+  it('warns of the same file, and of a resized copy, and leaves other uploads alone', async () => {
+    const original = await upload(await shapes(front, 400), 'front.png');
+    expect(original.duplicate_of).toBeNull();
+
+    const same = await upload(await shapes(front, 400), 'front again.png');
+    expect(same.duplicate_of).toEqual({ id: original.id, name: 'front.png', kind: 'exact' });
+
+    const resized = await upload(await shapes(front, 200), 'front small.png');
+    expect(resized.duplicate_of).toMatchObject({ id: original.id, kind: 'near' });
+
+    expect((await upload(await shapes(back, 400), 'back.png')).duplicate_of).toBeNull();
+    expect((await upload(files['pdf']!, 'a.pdf')).duplicate_of).toBeNull();
+    expect((await upload(files['pdf']!, 'b.pdf')).duplicate_of).toMatchObject({ kind: 'exact' });
+  });
+
+  it('filters on possible duplicates and unused assets, with counts', async () => {
+    const original = await upload(await shapes(front, 400), 'front.png');
+    const copy = await upload(await shapes(front, 400), 'copy.png');
+    await upload(await shapes(back, 400), 'back.png');
+
+    const duplicates = await listed('duplicates=possible');
+    expect(duplicates.items.map(item => item.id)).toEqual([copy.id]);
+    expect(duplicates.counts).toEqual({ unused: 3, possible_duplicates: 1 });
+    expect((await listed('usage=unused')).items).toHaveLength(3);
+    expect(original.id).toBeDefined();
+  });
+
+  it('marks an asset as not a duplicate, and does not flag it again', async () => {
+    await upload(await shapes(front, 400), 'front.png');
+    const copy = await upload(await shapes(front, 400), 'copy.png');
+
+    const response = await send(
+      'POST',
+      `${assets}/${copy.id}/not-duplicate`,
+      new Uint8Array(),
+      null
+    );
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as Asset).duplicate_of).toBeNull();
+    expect((await listed('duplicates=possible')).counts.possible_duplicates).toBe(0);
+    expect((await call('POST', `${assets}/${randomUUID()}/not-duplicate`)).status).toBe(404);
+    expect(
+      (await call('POST', `${assets}/${copy.id}/not-duplicate`, undefined, viewer)).status
+    ).toBe(403);
+  });
+
+  it('merges a duplicate into the original and removes its files', async () => {
+    const original = await upload(await shapes(front, 400), 'front.png');
+    const copy = await upload(await shapes(front, 400), 'copy.png');
+    const copyKey = await fileKeyOf(copy.id);
+
+    const response = await call('POST', `${assets}/${copy.id}/merge`, { into: original.id });
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toMatchObject({ id: original.id });
+    expect(await countAssets()).toBe(1);
+    await expect(storage.read('default', ASSET_SCOPE, copyKey)).rejects.toThrow();
+  });
+
+  it('deletes unused assets in bulk and reports those it skipped', async () => {
+    const [a, b] = [
+      await upload(await shapes(front, 400), 'a.png'),
+      await upload(await shapes(back, 400), 'b.png')
+    ];
+    const key = await fileKeyOf(a.id);
+    const unknown = randomUUID();
+
+    const response = await call('POST', `${assets}/delete-unused`, { ids: [a.id, unknown] });
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toEqual({ deleted: [a.id], skipped: [unknown] });
+    expect(await countAssets()).toBe(1);
+    await expect(storage.read('default', ASSET_SCOPE, key)).rejects.toThrow();
+    expect((await call('POST', `${assets}/delete-unused`, { ids: [b.id] }, viewer)).status).toBe(
+      403
+    );
+  });
+});

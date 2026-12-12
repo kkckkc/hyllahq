@@ -99,6 +99,10 @@ const assetNamed = async (name: string, kind: AssetDb['kind'] = 'image') => {
     licence_holder: null,
     licence_note: null,
     expires_at: null,
+    phash: null,
+    duplicate_of: null,
+    duplicate_kind: null,
+    duplicate_dismissed: false,
     created_by: null,
     updated_by: null,
     created_at: now,
@@ -735,3 +739,69 @@ describe('deleting a record', () => {
     expect((await db.assets.getAsset('default', front.id))!.usage_count).toBe(0);
   });
 });
+
+describe('merging duplicate assets', () => {
+  const merge = (id: string, into: string) => call('POST', `${base}/assets/${id}/merge`, { into });
+
+  it('moves the links of the duplicate to the original, dropping those it has already', async () => {
+    const original = await assetNamed('front.jpg');
+    const copy = await assetNamed('front copy.jpg');
+    await db.assets.updateAsset({ ...(await rowOf(copy.id)), tags: ['moss'] });
+    await linked(model.id, original.id, 'gallery');
+    const duplicateOnModel = await linked(model.id, copy.id, 'gallery');
+    const onMoss = await linked(moss.id, copy.id, 'detail');
+    await db.locales.createLocale({
+      workspace_id: 'default',
+      code: 'sv',
+      label: 'Swedish',
+      fallback_code: null,
+      enabled: true,
+      created_at: now
+    });
+    await db.assetLinks.setAlt({
+      workspace_id: 'default',
+      link_id: onMoss.id,
+      locale: 'sv',
+      text: 'Mossa',
+      updated_by: null,
+      updated_at: now
+    });
+
+    const response = await merge(copy.id, original.id);
+
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      id: original.id,
+      tags: ['moss'],
+      usage_count: 2
+    });
+    expect(await db.assets.getAsset('default', copy.id)).toBeNull();
+    expect(await has(model.id)).toEqual(['gallery:front.jpg']);
+    expect(await db.assetLinks.getLink('default', duplicateOnModel.id)).toBeNull();
+    // The link keeps its identity, so its alt text stays with it
+    expect(await db.assetLinks.getLink('default', onMoss.id)).toMatchObject({
+      asset_id: original.id
+    });
+    expect(await db.assetLinks.listAlt('default', [onMoss.id])).toHaveLength(1);
+  });
+
+  it('refuses to merge an asset into itself or into another kind, or an unknown asset', async () => {
+    const image = await assetNamed('front.jpg');
+    const document = await assetNamed('manual.pdf', 'document');
+
+    expect((await merge(image.id, image.id)).status).toBe(400);
+    expect((await merge(image.id, document.id)).status).toBe(400);
+    expect((await merge(image.id, randomUUID())).status).toBe(404);
+    expect((await merge(randomUUID(), image.id)).status).toBe(404);
+  });
+});
+
+const rowOf = async (id: string) => {
+  const {
+    created_by_name: _,
+    usage_count: __,
+    duplicate_of_name: ___,
+    ...row
+  } = (await db.assets.getAsset('default', id))!;
+  return row;
+};

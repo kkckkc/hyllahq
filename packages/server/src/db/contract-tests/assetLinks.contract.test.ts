@@ -103,6 +103,10 @@ for (const { driver, create, skip } of databases) {
         licence_holder: null,
         licence_note: null,
         expires_at: null,
+        phash: null,
+        duplicate_of: null,
+        duplicate_kind: null,
+        duplicate_dismissed: false,
         created_by: null,
         updated_by: null,
         created_at: now,
@@ -177,6 +181,22 @@ for (const { driver, create, skip } of databases) {
       await db.assetLinks.createLink(linkOf(b, picture.id, 'gallery'));
       expect(await db.assetLinks.listLinksOfAsset('default', picture.id)).toHaveLength(3);
       expect((await db.assets.getAsset('default', picture.id))!.usage_count).toBe(3);
+    });
+
+    it('points a link at another asset, keeping its record and role', async () => {
+      const a = await entity();
+      const [from, to] = [await asset(), await asset()];
+      const link = linkOf(a, from.id, 'gallery');
+      await db.assetLinks.createLink(link);
+
+      await db.assetLinks.setLinkAsset('default', link.id, to.id);
+
+      expect(await db.assetLinks.listLinksOfAsset('default', from.id)).toEqual([]);
+      expect(await db.assetLinks.getLink('default', link.id)).toMatchObject({
+        asset_id: to.id,
+        entity_id: a,
+        role_code: 'gallery'
+      });
     });
 
     it('refuses links to an unknown record, asset or role', async () => {

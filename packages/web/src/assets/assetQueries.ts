@@ -23,6 +23,10 @@ export type AssetSearch = {
   /** Images with a link that has no alt text in this locale. */
   missingAlt?: string;
   rights?: AssetRightsFilter;
+  /** Assets with no link to a record. */
+  usage?: 'unused';
+  /** Assets that may duplicate another one. */
+  duplicates?: 'possible';
   sort?: AssetSort;
   page?: number;
 };
@@ -43,6 +47,8 @@ export const validateAssetSearch = (search: Record<string, unknown>): AssetSearc
     ...(tags.length > 0 ? { tags } : {}),
     ...(text('missingAlt') ? { missingAlt: text('missingAlt') } : {}),
     ...(rights ? { rights } : {}),
+    ...(search['usage'] === 'unused' ? { usage: 'unused' as const } : {}),
+    ...(search['duplicates'] === 'possible' ? { duplicates: 'possible' as const } : {}),
     ...(sort && sort !== 'recent' ? { sort } : {}),
     ...(Number.isInteger(page) && page > 1 ? { page } : {})
   };
@@ -59,6 +65,8 @@ export const assetsQuery = (workspace: string, search: AssetSearch) =>
         tags: search.tags?.join(','),
         missing_alt_locale: search.missingAlt,
         rights: search.rights,
+        usage: search.usage,
+        duplicates: search.duplicates,
         sort: search.sort ?? 'recent',
         limit: ASSET_PAGE_SIZE,
         offset: ((search.page ?? 1) - 1) * ASSET_PAGE_SIZE
@@ -114,6 +122,31 @@ export const useDeleteAsset = (workspace: string) => {
   const invalidate = useInvalidateAssets(workspace);
   return useMutation({
     mutationFn: (asset: Asset) => api.assets.delete({ workspace, id: asset.id }),
+    onSettled: invalidate
+  });
+};
+
+export const useMergeAsset = (workspace: string) => {
+  const invalidate = useInvalidateAssets(workspace);
+  return useMutation({
+    mutationFn: ({ id, into }: { id: string; into: string }) =>
+      api.assets.merge({ workspace, id, into }),
+    onSettled: invalidate
+  });
+};
+
+export const useDismissDuplicate = (workspace: string) => {
+  const invalidate = useInvalidateAssets(workspace);
+  return useMutation({
+    mutationFn: (asset: Asset) => api.assets.notDuplicate({ workspace, id: asset.id }),
+    onSettled: invalidate
+  });
+};
+
+export const useDeleteUnused = (workspace: string) => {
+  const invalidate = useInvalidateAssets(workspace);
+  return useMutation({
+    mutationFn: (ids: string[]) => api.assets.deleteUnused({ workspace, ids }),
     onSettled: invalidate
   });
 };

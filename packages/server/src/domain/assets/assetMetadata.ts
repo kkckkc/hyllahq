@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import sharp from 'sharp';
+import { dHash, HASH_HEIGHT, HASH_WIDTH } from './assetDuplicates';
 import { AssetUploadError } from './assetIngest';
 
 /** Thumbnails fit in a square of this size. */
@@ -13,6 +14,8 @@ export type ImageInfo = {
   width: number;
   height: number;
   thumbnail: Uint8Array;
+  /** A perceptual hash, to find the same image again. */
+  phash: string;
 };
 
 /**
@@ -25,7 +28,7 @@ export const readImage = async (content: ReadableStream<Uint8Array>): Promise<Im
   input.on('error', error => image.destroy(error));
   input.pipe(image);
   try {
-    const [metadata, thumbnail] = await Promise.all([
+    const [metadata, thumbnail, pixels] = await Promise.all([
       image.metadata(),
       image
         .clone()
@@ -35,11 +38,23 @@ export const readImage = async (content: ReadableStream<Uint8Array>): Promise<Im
           withoutEnlargement: true
         })
         .webp({ quality: 80 })
+        .toBuffer(),
+      image
+        .clone()
+        .rotate()
+        .greyscale()
+        .resize(HASH_WIDTH, HASH_HEIGHT, { fit: 'fill' })
+        .raw()
         .toBuffer()
     ]);
     const { width, height } = metadata.autoOrient ?? metadata;
     if (width === undefined || height === undefined) throw new Error('No dimensions');
-    return { width, height, thumbnail: new Uint8Array(thumbnail) };
+    return {
+      width,
+      height,
+      thumbnail: new Uint8Array(thumbnail),
+      phash: dHash(new Uint8Array(pixels))
+    };
   } catch {
     throw new AssetUploadError(400, 'The image could not be read; it may be damaged');
   }
