@@ -160,6 +160,9 @@ export const recordsContract = {
         workspaceParam.extend({
           entity_type_id: z.string().optional(),
           ...entitySearchFilterShape,
+          catalog: entitySearchFilterShape.catalog.describe(
+            'Only records whose root is in this catalog, including the root and its variants'
+          ),
           parent_id: z.string().optional(),
           root_matches: z
             .enum(['true', 'false'])
