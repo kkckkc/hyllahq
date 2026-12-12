@@ -18,6 +18,7 @@ import {
   type ChangeSetHandle
 } from '../history/historyService';
 import { resolveValue } from './resolveValue';
+import { searchValuesOf } from './searchValues';
 import type { PrecedenceOutcome } from '@hyllahq/api-types/valuesContract';
 import {
   type EffectivePolicy,
@@ -186,6 +187,18 @@ const localesOf = async (
 const withSources = (policy: EffectivePolicy | undefined) =>
   policy ? { sources: policy.sources } : {};
 
+/** What resolution of one entity reads: its chain and the active candidates of its family. */
+const projectionInput = async (db: DatabaseAdapter, workspaceId: string, entityId: string) => {
+  const chain = await entityChain(db, workspaceId, entityId);
+  return {
+    chain,
+    policies: await policiesByAttribute(db, workspaceId),
+    candidates: (await db.values.listCandidates(workspaceId, chain)).filter(
+      candidate => candidate.state === 'active'
+    )
+  };
+};
+
 /**
  * What is shown for one entity from the candidates on it and its ancestors. With `readable`, only
  * those values take part, so it is what a limited reader is shown.
@@ -196,16 +209,23 @@ export const projectValues = async (
   entityId: string,
   {
     fallbacks: override,
-    readable
-  }: Options & { readable?: (attributeId: string, locale: string) => boolean } = {}
+    readable,
+    input
+  }: Options & {
+    readable?: (attributeId: string, locale: string) => boolean;
+    /** Already loaded, so that it is not loaded twice. */
+    input?: Awaited<ReturnType<typeof projectionInput>>;
+  } = {}
 ) => {
   const locales = await localesOf(db, workspaceId, override);
-  const policies = await policiesByAttribute(db, workspaceId);
-  const chain = await entityChain(db, workspaceId, entityId);
+  const {
+    chain,
+    policies,
+    candidates: all
+  } = input ?? (await projectionInput(db, workspaceId, entityId));
   const allowed = await familyAttributeIds(db, workspaceId, entityId);
-  const candidates = (await db.values.listCandidates(workspaceId, chain)).filter(
+  const candidates = all.filter(
     candidate =>
-      candidate.state === 'active' &&
       allowed.has(candidate.attribute_id) &&
       (readable?.(candidate.attribute_id, candidate.locale) ?? true)
   );
@@ -248,8 +268,18 @@ export const rebuildProjection = async (
   entityId: string,
   options: Options = {}
 ) => {
-  const resolved = await projectValues(db, workspaceId, entityId, options);
+  const input = await projectionInput(db, workspaceId, entityId);
+  const resolved = await projectValues(db, workspaceId, entityId, { ...options, input });
   await db.values.setResolved(workspaceId, entityId, resolved);
+  // Dormant values are indexed too: whether a family allows one is asked when searching
+  await db.values.replaceSearchValues(
+    workspaceId,
+    entityId,
+    input.chain.at(-1)!,
+    searchValuesOf(entityId, input.candidates, attribute =>
+      withSources(input.policies.get(attribute))
+    )
+  );
   await refreshCompleteness(db, workspaceId, entityId);
   return resolved;
 };

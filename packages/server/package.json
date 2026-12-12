@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "node --watch --env-file-if-exists=.env --import tsx src/main.ts",
     "start": "node --env-file-if-exists=.env --import tsx src/main.ts",
+    "benchmark:search": "node --import tsx src/scripts/benchmarkSearch.ts",
     "bootstrap": "node --env-file-if-exists=.env --import tsx src/scripts/bootstrap.ts",
     "create-admin": "node --env-file-if-exists=.env --import tsx src/scripts/createAdmin.ts",
     "openapi": "node --import tsx src/scripts/generateOpenApi.ts"

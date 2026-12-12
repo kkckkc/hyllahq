@@ -10,7 +10,8 @@ import type {
   FamilyDb,
   GroupLinkDb
 } from './entitiesDatabase';
-import { likePattern } from './entitiesDatabase';
+import { likePattern, numericBound, withoutFacet } from './entitiesDatabase';
+import type { AttributeFilter, FacetValue } from '@hyllahq/api-types/entitiesContract';
 
 export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements EntitiesDatabase {
   async listEntityTypes(workspaceId: string) {
@@ -215,39 +216,117 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     return rows.map(row => row.id);
   }
 
+  /**
+   * The values the user may read, as a condition on `alias`. Values out of reach are left out of
+   * matching, counts and titles. `record` is the column with the id of the root record, whose
+   * catalogs the value is in.
+   */
+  private reachFilter(
+    filter: EntityMatchFilter,
+    alias: ReturnType<typeof this.sql>,
+    record: ReturnType<typeof this.sql>
+  ) {
+    if (filter.value_reach === undefined) return this.sql``;
+    const covers = filter.value_reach
+      .map(
+        grant => this.sql`(TRUE
+        ${
+          grant.locales === undefined
+            ? this.sql``
+            : this
+                .sql`AND (${alias}.locale = '' OR ${alias}.locale = ANY(${[...grant.locales]}::text[]))`
+        }
+        ${
+          grant.attributes === undefined
+            ? this.sql``
+            : this.sql`AND ${alias}.attribute_id = ANY(${[...grant.attributes]}::text[])`
+        }
+        ${
+          grant.catalogs === undefined
+            ? this.sql``
+            : this.sql`AND EXISTS (SELECT 1 FROM catalog_entity rc
+          WHERE rc.workspace_id = ${alias}.workspace_id AND rc.entity_id = ${record}
+            AND rc.catalog_code = ANY(${[...grant.catalogs]}::text[]))`
+        })`
+      )
+      .reduce((all, one) => this.sql`${all} OR ${one}`, this.sql`FALSE`);
+    return this.sql`AND (${covers})`;
+  }
+
+  /**
+   * That the family of the record `e` has the attribute; values of an attribute it does not have
+   * are dormant and match nothing.
+   */
+  private inFamily(attributeId: string) {
+    return this.sql`EXISTS (SELECT 1 FROM attribute_group_member m
+      WHERE m.workspace_id = e.workspace_id AND m.attribute_id = ${attributeId} AND (
+        m.group_id IN (SELECT fg.group_id FROM family_group fg
+          WHERE fg.workspace_id = e.workspace_id AND fg.family_id = e.family_id)
+        OR m.group_id IN (SELECT tg.group_id FROM entity_type_group tg
+          WHERE tg.workspace_id = e.workspace_id AND tg.entity_type_id = e.entity_type_id)))`;
+  }
+
+  /**
+   * That the row `s` is what the asked locale and channel read on its entity: its own value at
+   * them, or one without locale or channel that nothing more specific replaces.
+   */
+  private scopeCondition({ locale, channel }: EntityMatchFilter) {
+    if (locale === undefined && channel === undefined) return this.sql``;
+    const betterLocale =
+      locale === undefined
+        ? this.sql`FALSE`
+        : this.sql`(s.locale = '' AND o.locale = ${locale} AND ${
+            channel === undefined
+              ? this.sql`o.channel = s.channel`
+              : this.sql`o.channel IN (${channel}, '')`
+          })`;
+    const betterChannel =
+      channel === undefined
+        ? this.sql`FALSE`
+        : this.sql`(o.locale = s.locale AND s.channel = '' AND o.channel = ${channel})`;
+    return this.sql`
+      ${locale === undefined ? this.sql`` : this.sql`AND s.locale IN (${locale}, '')`}
+      ${channel === undefined ? this.sql`` : this.sql`AND s.channel IN (${channel}, '')`}
+      AND NOT EXISTS (SELECT 1 FROM search_value o
+        WHERE o.workspace_id = s.workspace_id AND o.entity_id = s.entity_id
+          AND o.attribute_id = s.attribute_id AND (${betterLocale} OR ${betterChannel}))`;
+  }
+
+  /** That the record `e`, or a variant below it, holds a matching value. */
+  private attributeCondition(
+    workspaceId: string,
+    filter: EntityMatchFilter,
+    { attribute_id, values, min, max }: AttributeFilter
+  ) {
+    const atLeast = min === undefined ? null : numericBound(min);
+    const atMost = max === undefined ? null : numericBound(max);
+    return this.sql`e.id IN (SELECT s.root_id FROM search_value s
+      WHERE s.workspace_id = ${workspaceId} AND s.attribute_id = ${attribute_id}
+        ${values === undefined ? this.sql`` : this.sql`AND s.value_key = ANY(${[...values]}::text[])`}
+        ${
+          min === undefined
+            ? this.sql``
+            : atLeast === null
+              ? this.sql`AND s.value_key >= ${min}`
+              : this.sql`AND s.number >= ${atLeast}`
+        }
+        ${
+          max === undefined
+            ? this.sql``
+            : atMost === null
+              ? this.sql`AND s.value_key <= ${max}`
+              : this.sql`AND s.number <= ${atMost}`
+        }
+        ${this.scopeCondition(filter)}
+        ${this.reachFilter(filter, this.sql`s`, this.sql`s.root_id`)})
+      AND ${this.inFamily(attribute_id)}`;
+  }
+
   /** The conditions of a search over root entities, aliased `e`. */
   private searchConditions(workspaceId: string, filter: EntityMatchFilter) {
-    // Values out of reach are left out of matching and titles. `record` is the column with the id
-    // of the root record, whose catalogs the value is in.
-    const reachFilter = (record: ReturnType<typeof this.sql>) => {
-      if (filter.value_reach === undefined) return this.sql``;
-      const covers = filter.value_reach
-        .map(
-          grant => this.sql`(TRUE
-          ${
-            grant.locales === undefined
-              ? this.sql``
-              : this.sql`AND (v.locale = '' OR v.locale = ANY(${[...grant.locales]}::text[]))`
-          }
-          ${
-            grant.attributes === undefined
-              ? this.sql``
-              : this.sql`AND v.attribute_id = ANY(${[...grant.attributes]}::text[])`
-          }
-          ${
-            grant.catalogs === undefined
-              ? this.sql``
-              : this.sql`AND EXISTS (SELECT 1 FROM catalog_entity rc
-            WHERE rc.workspace_id = v.workspace_id AND rc.entity_id = ${record}
-              AND rc.catalog_code = ANY(${[...grant.catalogs]}::text[]))`
-          })`
-        )
-        .reduce((all, one) => this.sql`${all} OR ${one}`, this.sql`FALSE`);
-      return this.sql`AND (${covers})`;
-    };
-    const matched = reachFilter(this.sql`e.id`);
+    const matched = this.reachFilter(filter, this.sql`v`, this.sql`e.id`);
     // The records listed are roots, so a title is in the catalogs of the entity that holds it
-    const titled = reachFilter(this.sql`v.entity_id`);
+    const titled = this.reachFilter(filter, this.sql`v`, this.sql`v.entity_id`);
     const pattern = filter.q === undefined || filter.q === '' ? null : likePattern(filter.q);
     // No row means nothing is required for the channel and locale, so the record is complete
     const scored =
@@ -279,16 +358,43 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           AND ce.catalog_code = ${filter.catalog})`
       }
       ${
+        filter.channel === undefined
+          ? this.sql``
+          : this.sql`AND EXISTS (SELECT 1 FROM channel h
+        WHERE h.workspace_id = e.workspace_id AND h.code = ${filter.channel}
+          AND (h.catalog_code IS NULL OR EXISTS (SELECT 1 FROM catalog_entity ce
+            WHERE ce.workspace_id = e.workspace_id AND ce.entity_id = e.id
+              AND ce.catalog_code = h.catalog_code)))`
+      }
+      ${
+        filter.category_id === undefined
+          ? this.sql``
+          : this.sql`AND e.id IN (WITH RECURSIVE
+        c(id) AS (SELECT ${filter.category_id}::text UNION SELECT k.id FROM category k
+          JOIN c ON k.parent_id = c.id WHERE k.workspace_id = ${workspaceId}),
+        placed(id, parent_id) AS (
+          SELECT en.id, en.parent_id FROM entity_category ec
+            JOIN entity en ON en.workspace_id = ec.workspace_id AND en.id = ec.entity_id
+            WHERE ec.workspace_id = ${workspaceId} AND ec.category_id IN (SELECT id FROM c)
+          UNION SELECT p.id, p.parent_id FROM entity p JOIN placed ON p.id = placed.parent_id
+            WHERE p.workspace_id = ${workspaceId})
+        SELECT id FROM placed WHERE parent_id IS NULL)`
+      }
+      ${(filter.attribute_filters ?? []).reduce(
+        (all, one) => this.sql`${all} AND ${this.attributeCondition(workspaceId, filter, one)}`,
+        this.sql``
+      )}
+      ${
         pattern === null
           ? this.sql``
           : this.sql`AND (
         e.id ILIKE ${pattern}
         OR EXISTS (SELECT 1 FROM external_identifier x
           WHERE x.workspace_id = e.workspace_id AND x.entity_id = e.id AND x.id ILIKE ${pattern})
-        OR EXISTS (SELECT 1 FROM value_candidate v
-          WHERE v.workspace_id = e.workspace_id AND v.entity_id = e.id AND v.state = 'active'
-            AND jsonb_typeof(v.value) = 'string' AND (v.value #>> '{}') ILIKE ${pattern}
-            ${matched})
+        OR e.id IN (SELECT s.entity_id FROM search_value s
+          WHERE s.workspace_id = ${workspaceId} AND s.entity_id = s.root_id
+            AND s.text ILIKE ${pattern}
+            ${this.reachFilter(filter, this.sql`s`, this.sql`s.entity_id`)})
       )`
       }
       ${
@@ -318,6 +424,53 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       }
     `;
     return { where, score, titled };
+  }
+
+  async countFacets(workspaceId: string, filter: EntityMatchFilter, facetIds: readonly string[]) {
+    const facets: Record<string, FacetValue[]> = {};
+    for (const facetId of facetIds) {
+      const counted = withoutFacet(filter, facetId);
+      facets[facetId] = [...(await this.facetRows(workspaceId, counted, facetId))];
+    }
+    return facets;
+  }
+
+  private async facetRows(workspaceId: string, filter: EntityMatchFilter, facetId: string) {
+    const { where } = this.searchConditions(workspaceId, filter);
+    if (facetId === 'status' || facetId === 'family') {
+      const column = facetId === 'status' ? this.sql`e.status` : this.sql`e.family_id`;
+      return await this.sql<FacetValue[]>`
+        SELECT ${column} AS value, COUNT(*)::int AS count FROM entity e WHERE ${where}
+        GROUP BY 1 ORDER BY count DESC, value
+      `.catch(normalizePostgresError);
+    }
+    if (facetId === 'category') {
+      return await this.sql<FacetValue[]>`
+        WITH RECURSIVE
+          tree(root_id, id) AS (
+            SELECT e.id, e.id FROM entity e WHERE ${where}
+            UNION ALL SELECT t.root_id, c.id FROM entity c JOIN tree t ON c.parent_id = t.id
+              WHERE c.workspace_id = ${workspaceId}),
+          placed(root_id, category_id) AS (
+            SELECT t.root_id, ec.category_id FROM tree t
+              JOIN entity_category ec
+                ON ec.workspace_id = ${workspaceId} AND ec.entity_id = t.id
+            UNION SELECT p.root_id, k.parent_id FROM placed p
+              JOIN category k ON k.workspace_id = ${workspaceId} AND k.id = p.category_id
+              WHERE k.parent_id IS NOT NULL)
+        SELECT category_id AS value, COUNT(*)::int AS count FROM placed
+        GROUP BY category_id ORDER BY count DESC, value
+      `.catch(normalizePostgresError);
+    }
+    return await this.sql<FacetValue[]>`
+      SELECT s.value_key AS value, COUNT(DISTINCT s.root_id)::int AS count FROM search_value s
+      WHERE s.workspace_id = ${workspaceId} AND s.attribute_id = ${facetId}
+        AND s.value_key IS NOT NULL
+        ${this.scopeCondition(filter)}
+        ${this.reachFilter(filter, this.sql`s`, this.sql`s.root_id`)}
+        AND s.root_id IN (SELECT e.id FROM entity e WHERE ${where} AND ${this.inFamily(facetId)})
+      GROUP BY s.value_key ORDER BY count DESC, value
+    `.catch(normalizePostgresError);
   }
 
   async searchEntityIds(workspaceId: string, filter: EntityMatchFilter) {
@@ -412,6 +565,9 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     }
     await this.sql`
       DELETE FROM entity_resolved WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM search_value WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
     `.catch(normalizePostgresError);
     await this.sql`
       DELETE FROM completeness WHERE workspace_id = ${workspaceId} AND entity_id = ${id}

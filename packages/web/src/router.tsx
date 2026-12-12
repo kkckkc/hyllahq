@@ -38,6 +38,7 @@ import { HomePage } from './routes/HomePage';
 import { entityStatuses } from '@hyllahq/api-types/entitiesContract';
 import { ViewRedirect } from './catalog/views/ViewRedirect';
 import { CatalogPage, type CatalogSearch } from './catalog/CatalogPage';
+import { parseAttributeFilters } from './catalog/facetFilters';
 import { RecordGridPage } from './catalog/grid/RecordGridPage';
 import { EntityDetailPage } from './catalog/EntityDetailPage';
 import { NewEntityPage } from './catalog/NewEntityPage';
@@ -151,6 +152,18 @@ const catalogRoute = createRoute({
         : {}),
       ...(typeof search['catalog'] === 'string' && search['catalog'] !== ''
         ? { catalog: search['catalog'] }
+        : {}),
+      ...(typeof search['category'] === 'string' && search['category'] !== ''
+        ? { category: search['category'] }
+        : {}),
+      ...(typeof search['channel'] === 'string' && search['channel'] !== ''
+        ? { channel: search['channel'] }
+        : {}),
+      ...(typeof search['locale'] === 'string' && search['locale'] !== ''
+        ? { locale: search['locale'] }
+        : {}),
+      ...(parseAttributeFilters(search['attributes']).length > 0
+        ? { attributes: parseAttributeFilters(search['attributes']) }
         : {}),
       ...(typeof search['outdated'] === 'string' && search['outdated'] !== ''
         ? { outdated: search['outdated'] }

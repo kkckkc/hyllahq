@@ -63,12 +63,61 @@ export const entitySearchItemSchema = z.object({
     .describe('Percentage for the requested completeness channel and locale')
 });
 
+/** The most attribute filters of one search, and the most values of one of them. */
+export const MAX_ATTRIBUTE_FILTERS = 20;
+export const MAX_FILTER_VALUES = 100;
+
+/** Narrows to records by the values of one attribute. */
+export const attributeFilterSchema = z
+  .object({
+    attribute_id: z.string(),
+    values: z
+      .array(z.string())
+      .min(1)
+      .max(MAX_FILTER_VALUES)
+      .optional()
+      .describe('Any of these: option codes, `true` or `false`, dates, ids or whole texts'),
+    min: z.coerce
+      .string()
+      .optional()
+      .describe('At least this: a number, a measurement in its base unit, or a date'),
+    max: z.coerce.string().optional().describe('At most this, as `min`')
+  })
+  .refine(
+    filter => filter.values !== undefined || filter.min !== undefined || filter.max !== undefined,
+    { message: 'Give values, min or max' }
+  );
+
+export type AttributeFilter = z.infer<typeof attributeFilterSchema>;
+
 /** What narrows a record list, besides the entity type. A saved view keeps these. */
 export const entitySearchFilterShape = {
   q: z.string().optional().describe('Matches id, external identifiers and text values'),
   status: entityStatusSchema.optional(),
   family_id: z.string().optional(),
   catalog: z.string().optional().describe('Only records in this catalog'),
+  category_id: z
+    .string()
+    .optional()
+    .describe('Only records that, or whose variants, are in this category or one below it'),
+  channel: z
+    .string()
+    .optional()
+    .describe(
+      "Only records in the channel's catalog, all of them when it has none; " +
+        "`attribute_filters` then match the channel's values"
+    ),
+  locale: z
+    .string()
+    .optional()
+    .describe('The locale `attribute_filters` match localised values in; any when left out'),
+  attribute_filters: z
+    .array(attributeFilterSchema)
+    .max(MAX_ATTRIBUTE_FILTERS)
+    .optional()
+    .describe(
+      'A record matches when it, or a variant below it, holds a matching value for every filter'
+    ),
   outdated_locale: z
     .string()
     .optional()
@@ -92,6 +141,16 @@ export const entitySearchFilterShape = {
 
 export const entitySearchFilterSchema = z.object(entitySearchFilterShape);
 export type EntitySearchFilterInput = z.infer<typeof entitySearchFilterSchema>;
+
+/** The facets every record type has; any other facet id is an attribute. */
+export const BUILT_IN_FACETS = ['status', 'family', 'category'] as const;
+
+export const facetValueSchema = z.object({
+  value: z.string().describe('A status, family id, category id, option code, `true` or `false`'),
+  count: z.number().int().describe('Records, counting a record with its variants once')
+});
+
+export type FacetValue = z.infer<typeof facetValueSchema>;
 
 export const entityColumnSchema = z.object({
   attribute_id: z.string(),
@@ -154,6 +213,36 @@ export const entitiesContract = {
             .describe('The key attributes, or those asked for, in attribute order'),
           items: z.array(entitySearchItemSchema),
           total: z.number().int()
+        })
+      ),
+    facets: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/facets',
+        description:
+          'Counts the records of a search per value. Each facet is counted with every filter ' +
+          'but its own, so that its other values stay choosable'
+      })
+      .input(
+        workspaceParam.extend({
+          entity_type_id: z.string(),
+          ...entitySearchFilterShape,
+          facet_ids: z
+            .string()
+            .transform(splitList)
+            .pipe(z.array(z.string()).max(MAX_ATTRIBUTE_FILTERS + BUILT_IN_FACETS.length))
+            .describe(
+              `Comma separated: ${BUILT_IN_FACETS.join(', ')}, and ids of select, multi select ` +
+                'and yes/no attributes'
+            )
+        })
+      )
+      .output(
+        z.object({
+          facets: z
+            .record(z.string(), z.array(facetValueSchema))
+            .describe('By facet id; attributes the caller cannot read are left out')
         })
       ),
     get: oc

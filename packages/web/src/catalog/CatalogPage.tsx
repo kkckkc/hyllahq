@@ -1,4 +1,8 @@
-import { type EntityStatus, entityStatuses } from '@hyllahq/api-types/entitiesContract';
+import {
+  type AttributeFilter,
+  type EntityStatus,
+  entityStatuses
+} from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Input } from '@hyllahq/components/Input';
@@ -29,7 +33,9 @@ import { selectionOf, useRecordSelection } from './bulk/recordSelection';
 import { filterOf } from './searchFilter';
 import { attributesQuery } from '../attributes/attributeQueries';
 import { ColumnChooser } from './ColumnChooser';
-import { PAGE_SIZE, entitySearchQuery } from './entitySearchQueries';
+import { FacetPanel, facetLabel, isFacetAttribute, measureOf } from './FacetPanel';
+import { fromBaseAmount, withAttributeFilter } from './facetFilters';
+import { PAGE_SIZE, entityFacetQuery, entitySearchQuery } from './entitySearchQueries';
 import { savedViewsQuery } from './views/savedViewQueries';
 import { SavedViewsPanel } from './views/SavedViewsPanel';
 import { ViewBar } from './views/ViewBar';
@@ -44,6 +50,14 @@ export type CatalogSearch = {
   family?: string;
   /** A catalog code: only records in that catalog */
   catalog?: string;
+  /** A category id: only records in it or below it */
+  category?: string;
+  /** A channel code: only records in its assortment, filtered on its values */
+  channel?: string;
+  /** The locale attribute filters read */
+  locale?: string;
+  /** Filters on attribute values */
+  attributes?: AttributeFilter[];
   /** A locale code: only records with an outdated translation into it */
   outdated?: string;
   /** With the locale ('' for a channel without one): scores the records for the channel */
@@ -117,21 +131,11 @@ export const CatalogPage = ({
     search.completenessChannel === undefined
       ? undefined
       : `${search.completenessChannel}|${search.completenessLocale ?? ''}`;
+  const filter = filterOf(search);
   const records = useQuery(
-    entitySearchQuery(workspace, {
-      entityTypeId,
-      q,
-      status: search.status,
-      familyId: search.family,
-      catalog: search.catalog,
-      outdatedLocale: search.outdated,
-      completenessChannel: search.completenessChannel,
-      completenessLocale: search.completenessLocale,
-      incomplete: search.incomplete,
-      attributeIds: search.columns,
-      page
-    })
+    entitySearchQuery(workspace, { entityTypeId, filter, attributeIds: search.columns, page })
   );
+  const statusCounts = useQuery(entityFacetQuery(workspace, entityTypeId, filter, 'status'));
 
   // The box keeps what is typed; the URL, and so the query, follows after a pause
   const [typed, setTyped] = useState(q);
@@ -151,7 +155,7 @@ export const CatalogPage = ({
   }, [typed, q, search, onSearchChange]);
 
   // Choosing another filter starts the selection over; paging keeps it
-  const selection = useRecordSelection(JSON.stringify([entityTypeId, filterOf(search)]));
+  const selection = useRecordSelection(JSON.stringify([entityTypeId, filter]));
   const [bulkOpen, setBulkOpen] = useState(false);
 
   if (!entityType) return null;
@@ -170,6 +174,58 @@ export const CatalogPage = ({
       columns: shown.includes(id) ? shown.filter(other => other !== id) : [...shown, id]
     });
   };
+
+  const facetAttributes = (attributes.data ?? []).filter(
+    attribute =>
+      !attribute.archived &&
+      isFacetAttribute(attribute) &&
+      (attribute.scope.kind !== 'entity_type' || attribute.scope.id === entityTypeId)
+  );
+  // Picking a channel also scores the records for it, in the first of its locales that is readable
+  const chooseChannel = (code: string | undefined) => {
+    const scored = scorings.find(option => option.value.startsWith(`${code}|`));
+    const [channel, locale] = scored?.value.split('|') ?? [];
+    onSearchChange({
+      ...search,
+      channel: code,
+      ...(channel === undefined
+        ? {}
+        : { completenessChannel: channel, completenessLocale: locale ?? '' }),
+      page: undefined
+    });
+  };
+  const chips = [
+    ...(search.family === undefined
+      ? []
+      : [
+          {
+            key: 'family',
+            label: `Family: ${families.data?.find(one => one.id === search.family)?.label ?? '…'}`,
+            next: { family: undefined }
+          }
+        ]),
+    ...(search.category === undefined
+      ? []
+      : [{ key: 'category', label: 'Category', next: { category: undefined } }]),
+    ...(search.attributes ?? []).map(filter => {
+      const attribute = attributes.data?.find(one => one.id === filter.attribute_id);
+      const measure = attribute && measureOf(attribute);
+      const bounds = [
+        filter.min === undefined ? '' : `from ${fromBaseAmount(filter.min, measure)}`,
+        filter.max === undefined ? '' : `to ${fromBaseAmount(filter.max, measure)}`
+      ];
+      const text = filter.values
+        ? filter.values.map(value => (attribute ? facetLabel(attribute, value) : value)).join(', ')
+        : [...bounds, measure?.unit ?? ''].filter(Boolean).join(' ');
+      return {
+        key: filter.attribute_id,
+        label: `${attribute?.label ?? '…'}: ${text}`,
+        next: {
+          attributes: withAttributeFilter(search.attributes ?? [], filter.attribute_id, {})
+        }
+      };
+    })
+  ];
 
   const view = views.data?.find(candidate => candidate.id === search.view);
   const total = records.data?.total ?? 0;
@@ -193,12 +249,24 @@ export const CatalogPage = ({
         />
       </div>
       <div className={styles.columns}>
-        <SavedViewsPanel
-          views={views.data ?? []}
-          current={search.view}
-          onOpen={opened => onSearchChange(viewSearch(opened))}
-          onClear={() => onSearchChange({})}
-        />
+        <div className={styles.side}>
+          <SavedViewsPanel
+            views={views.data ?? []}
+            current={search.view}
+            onOpen={opened => onSearchChange(viewSearch(opened))}
+            onClear={() => onSearchChange({})}
+          />
+          <FacetPanel
+            // Another record type has other facets, so what was open is forgotten
+            key={entityTypeId}
+            entityTypeId={entityTypeId}
+            filter={filter}
+            search={search}
+            onSearchChange={onSearchChange}
+            families={families.data ?? []}
+            attributes={facetAttributes}
+          />
+        </div>
         <div className={styles.page}>
           <PageHeader
             eyebrow="Catalog"
@@ -259,38 +327,15 @@ export const CatalogPage = ({
                   }
                 >
                   {status === ALL ? 'All' : statusLabel(status as EntityStatus)}
+                  {status !== ALL && statusCounts.data && (
+                    <span className={styles.muted}>
+                      {' '}
+                      {statusCounts.data.find(one => one.value === status)?.count ?? 0}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
-            {families.data && families.data.length > 1 && (
-              <Select
-                items={[
-                  { value: ALL, label: 'Any family' },
-                  ...families.data.map(family => ({
-                    value: family.id,
-                    label: family.label
-                  }))
-                ]}
-                value={search.family ?? ALL}
-                onValueChange={value =>
-                  onSearchChange({
-                    ...search,
-                    family: value === ALL ? undefined : String(value),
-                    page: undefined
-                  })
-                }
-              >
-                <SelectTrigger aria-label="Family" size="sm" />
-                <SelectContent>
-                  <SelectItem value={ALL}>Any family</SelectItem>
-                  {families.data.map(family => (
-                    <SelectItem key={family.id} value={family.id}>
-                      {family.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
             {catalogs.data && catalogs.data.length > 0 && (
               <Select
                 items={[
@@ -315,6 +360,55 @@ export const CatalogPage = ({
                   {catalogs.data.map(catalog => (
                     <SelectItem key={catalog.code} value={catalog.code}>
                       {catalog.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {channels.data && channels.data.length > 0 && (
+              <Select
+                items={[
+                  { value: ALL, label: 'Any channel' },
+                  ...channels.data.map(channel => ({ value: channel.code, label: channel.label }))
+                ]}
+                value={search.channel ?? ALL}
+                onValueChange={value => chooseChannel(value === ALL ? undefined : String(value))}
+              >
+                <SelectTrigger aria-label="Channel" size="sm" />
+                <SelectContent>
+                  <SelectItem value={ALL}>Any channel</SelectItem>
+                  {channels.data.map(channel => (
+                    <SelectItem key={channel.code} value={channel.code}>
+                      {channel.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {locales.data && locales.data.length > 0 && (
+              <Select
+                items={[
+                  { value: ALL, label: 'Values in any locale' },
+                  ...locales.data.map(locale => ({
+                    value: locale.code,
+                    label: `Values in ${locale.label}`
+                  }))
+                ]}
+                value={search.locale ?? ALL}
+                onValueChange={value =>
+                  onSearchChange({
+                    ...search,
+                    locale: value === ALL ? undefined : String(value),
+                    page: undefined
+                  })
+                }
+              >
+                <SelectTrigger aria-label="Locale of values" size="sm" />
+                <SelectContent>
+                  <SelectItem value={ALL}>Values in any locale</SelectItem>
+                  {locales.data.map(locale => (
+                    <SelectItem key={locale.code} value={locale.code}>
+                      Values in {locale.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -398,6 +492,22 @@ export const CatalogPage = ({
               onToggle={toggleColumn}
             />
           </div>
+          {chips.length > 0 && (
+            <div className={styles.chips}>
+              {chips.map(chip => (
+                <Button
+                  key={chip.key}
+                  variant="outline"
+                  tone="neutral"
+                  size="sm"
+                  aria-label={`Remove filter ${chip.label}`}
+                  onClick={() => onSearchChange({ ...search, ...chip.next, page: undefined })}
+                >
+                  {chip.label} ×
+                </Button>
+              ))}
+            </div>
+          )}
           {records.error && <p role="alert">{errorMessage(records.error)}</p>}
           {records.data && (
             <>
@@ -503,11 +613,7 @@ export const CatalogPage = ({
               </Table>
               {total === 0 && (
                 <p className={styles.muted}>
-                  {q === '' &&
-                  search.status === undefined &&
-                  search.catalog === undefined &&
-                  search.outdated === undefined &&
-                  scoring === undefined
+                  {Object.keys(filter).length === 0
                     ? 'There are no records of this type yet.'
                     : 'No records match.'}
                 </p>
@@ -542,7 +648,7 @@ export const CatalogPage = ({
       {bulkOpen && (
         <BulkActionDialog
           entityTypeId={entityTypeId}
-          selection={selectionOf(entityTypeId, selection, filterOf(search))}
+          selection={selectionOf(entityTypeId, selection, filter)}
           selectionLabel={selectedText(selectedCount)}
           onClose={() => setBulkOpen(false)}
         />

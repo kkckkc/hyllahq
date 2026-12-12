@@ -32,13 +32,18 @@ const recordFilter = async (
   const reach = catalogReach(access);
   if (root_matches !== 'true') {
     const { catalog, q, outdated_locale, completeness_channel, ...rest } = search;
-    const { completeness_locale, completeness_max, ...plain } = rest;
+    const { completeness_locale, completeness_max, category_id, channel, ...others } = rest;
+    const { locale, attribute_filters, ...plain } = others;
     const searchOnly = [
       q,
       outdated_locale,
       completeness_channel,
       completeness_locale,
-      completeness_max
+      completeness_max,
+      category_id,
+      channel,
+      locale,
+      attribute_filters
     ];
     if (searchOnly.some(value => value !== undefined)) {
       throw new ORPCError('BAD_REQUEST', {

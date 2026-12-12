@@ -238,9 +238,17 @@
   - @id:hh.catalog
     Users browse, create and edit product records.
     - @id:hh.catalog.list
-      Users can list, search and filter records, including by catalog and family. Values in key attribute columns
+      Users can list, search and filter records, including by catalog and channel. A channel narrows the list to
+      the records of its catalog. Free-text search matches identifiers and the values shown. Values in key attribute columns
       disappear when a change to attribute group membership puts the attribute outside the record's family, and
       return if the family includes the attribute again.
+
+    - @id:hh.catalog.faceted-search
+      Beside the record list, users can narrow records by family, category (with the categories below it) and
+      attribute values: choices for select, multi-select and yes/no attributes, and ranges for numbers,
+      measurements and dates. Values can be read in one locale and channel. A product matches when it or one of its
+      variants does. Status, family, category and choice values show how many records have them, counted with every
+      other filter applied. Filters are kept in the URL and in saved views.
 
     - @id:hh.catalog.list-columns
       Users can choose which text, number, date, select and yes/no attributes the record list shows as columns,
