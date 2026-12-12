@@ -10,6 +10,7 @@ import {
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { UserDbResult } from '../auth/db/authDatabase';
+import { recordSecurityEvent } from '../auth/securityEvents';
 import { capabilitiesOf, scopeOf, toAccess } from '../workspace/access';
 import { unknownLimit } from '../workspace/grantLimits';
 import { generateApiToken } from './apiTokens';
@@ -44,9 +45,8 @@ export const toApiToken = (token: ApiTokenDb): ApiToken => ({
 });
 
 /**
- * Checks a token request and stores the token for its owner: a user for their own tokens, or a
- * service account for one an administrator issues. The owner must hold all of it now, since a
- * token never gets more than its owner has. Returns the token and its secret, which is not kept.
+ * Validates a token request against its owner's access, then stores the token and its creation
+ * event together. Returns the token and its one-time secret after the transaction commits.
  */
 export const issueApiToken = async (
   db: DatabaseAdapter,
@@ -54,12 +54,14 @@ export const issueApiToken = async (
     owner,
     workspace,
     request,
-    createdBy
+    createdBy,
+    clientIp
   }: {
     owner: UserDbResult;
     workspace: string;
     request: ApiTokenRequest;
     createdBy: string;
+    clientIp: string | null;
   }
 ) => {
   const capabilities = capabilitiesOf([...new Set(request.capabilities)]);
@@ -117,6 +119,14 @@ export const issueApiToken = async (
     revoked_at: null,
     created_by: createdBy
   };
-  await db.apiTokens.createToken(token);
+  await db.core.transaction(async tx => {
+    await tx.apiTokens.createToken(token);
+    await recordSecurityEvent(tx, {
+      type: 'api_token_created',
+      username: owner.username,
+      user_id: owner.id,
+      client_ip: clientIp
+    });
+  });
   return { token, secret: secret.secret };
 };

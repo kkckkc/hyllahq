@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
 import { createAuthProvider } from '../../auth/authProviderRegistry';
@@ -108,7 +108,10 @@ beforeEach(async () => {
   viewer = await login('viewer');
 });
 
-afterEach(() => db.core.close());
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await db.core.close();
+});
 
 describe('service accounts', () => {
   it('creates an account as a member of the workspace with its roles', async () => {
@@ -182,13 +185,30 @@ describe('service accounts', () => {
     ).json()) as { name: string; last_used_at: string | null }[];
     expect(listed).toEqual([expect.objectContaining({ name: 'Nightly' })]);
     expect(listed[0]?.last_used_at).not.toBeNull();
-    expect((await db.apiTokens.listUserTokens(account.id))[0]?.created_by).not.toBe(account.id);
+    expect(JSON.stringify(listed)).not.toContain(token);
+
+    const issuer = await db.auth.getUserByUsername('admin');
+    expect((await db.apiTokens.listUserTokens(account.id))[0]?.created_by).toBe(issuer?.id);
+    const events = await db.auth.listSecurityEvents();
+    expect(events.filter(event => event.type === 'api_token_created')).toEqual([
+      expect.objectContaining({ username: account.username, user_id: account.id })
+    ]);
 
     // A viewer cannot be given a token that edits
     const beyond = await issueToken(account.id, {
       capabilities: ['workspace.view', 'data.view', 'data.edit']
     });
     expect(beyond.status).toBe(403);
+  });
+
+  it('rolls back a service-account token when the security event write fails', async () => {
+    const account = await createAccount(['viewer']);
+    vi.spyOn(db.auth, 'createSecurityEvent').mockRejectedValueOnce(new Error('Event write failed'));
+
+    const response = await issueToken(account.id);
+
+    expect(response.status).toBe(500);
+    expect(await db.apiTokens.listUserTokens(account.id)).toEqual([]);
   });
 
   it('issues tokens for the part of the workspace a scoped role covers', async () => {
