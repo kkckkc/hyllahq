@@ -74,6 +74,7 @@ export const HELD_BACK_REASONS = [
   'not_in_channel',
   'hidden',
   'outranked',
+  'rights_expired',
   'rendition_pending'
 ] as const;
 export const heldBackReasonSchema = z.enum(HELD_BACK_REASONS);

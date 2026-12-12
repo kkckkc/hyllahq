@@ -1,5 +1,6 @@
 import { loadDbConfig, loadJobServerConfig, loadStorageConfig } from '@hyllahq/server/config';
 import { createDatabase } from '@hyllahq/server/db/factory';
+import { assetRightsSchedule } from '@hyllahq/server/domain/assets/assetRightsJob';
 import { createAssetJobs } from '@hyllahq/server/domain/assets/assetRenderJob';
 import {
   createMaintenanceJobs,
@@ -18,7 +19,7 @@ const main = async () => {
   const config = loadJobServerConfig(process.env);
   const db = await createDatabase(loadDbConfig(process.env));
   const storage = await createStorage(loadStorageConfig(process.env));
-  await ensureSystemSchedules(db, maintenanceSchedules);
+  await ensureSystemSchedules(db, [...maintenanceSchedules, assetRightsSchedule]);
 
   const server = createJobServer({
     ...config,

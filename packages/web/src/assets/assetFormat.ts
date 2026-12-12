@@ -1,4 +1,4 @@
-import type { Asset } from '@hyllahq/api-types/assetsContract';
+import type { Asset, AssetRightsStatus } from '@hyllahq/api-types/assetsContract';
 
 const UNITS = ['KB', 'MB', 'GB', 'TB'];
 
@@ -56,3 +56,32 @@ export const normalizeTag = (text: string) => {
 /** How much an asset is used, as `Not used`, `On 1 record` or `On 3 records`. */
 export const usageText = (count: number) =>
   count === 0 ? 'Not used' : `On ${count} ${count === 1 ? 'record' : 'records'}`;
+
+/** The badge of an asset whose rights need attention; null when they are in order. */
+export const rightsBadge = (
+  asset: Pick<Asset, 'rights_status' | 'expires_at' | 'kind'>
+): { text: string; status: AssetRightsStatus } | null => {
+  const until = asset.kind === 'document' ? 'Valid until' : 'Expires';
+  switch (asset.rights_status) {
+    case 'expired':
+      return { text: asset.kind === 'document' ? 'Expired' : 'Rights expired', status: 'expired' };
+    case 'expiring':
+      return { text: `${until} ${asset.expires_at}`, status: 'expiring' };
+    case 'unknown':
+      return { text: 'Rights unknown', status: 'unknown' };
+    default:
+      return null;
+  }
+};
+
+export const SOURCE_LABELS = {
+  uploaded: 'Uploaded',
+  external_dam: 'External DAM',
+  migrated: 'Migrated'
+} as const;
+
+export const LICENCE_LABELS = {
+  owned: 'Owned',
+  licensed: 'Licensed',
+  unknown: 'Unknown'
+} as const;

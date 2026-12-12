@@ -68,6 +68,8 @@ describe('access rules on the contract', () => {
     const readOnlyLookups = ['records.lookup'];
     // A webhook belongs to its owner and sees no more than they can; it changes no workspace data
     const ownWebhooks = (key: string) => key.startsWith('webhooks.');
+    // Reading one's own notifications marks them read; it changes no workspace data
+    const ownNotifications = (key: string) => key.startsWith('notifications.');
     const offenders = procedures.filter(
       p =>
         p.method !== 'GET' &&
@@ -75,7 +77,8 @@ describe('access rules on the contract', () => {
         viewOnly.includes(p.access.capability) &&
         !readOnlyJobs.includes(p.key) &&
         !readOnlyLookups.includes(p.key) &&
-        !ownWebhooks(p.key)
+        !ownWebhooks(p.key) &&
+        !ownNotifications(p.key)
     );
     expect(offenders.map(p => p.key)).toEqual([]);
   });

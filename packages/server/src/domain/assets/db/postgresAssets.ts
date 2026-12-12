@@ -36,6 +36,16 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
       FROM asset a LEFT JOIN app_user u ON u.id = a.created_by`;
   }
 
+  private rights(rights: AssetFilter['rights']) {
+    if (rights === undefined) return this.sql``;
+    if (rights.filter === 'expired') return this.sql`AND a.expires_at < ${rights.today}`;
+    if (rights.filter === 'expiring') {
+      return this.sql`AND a.expires_at >= ${rights.today} AND a.expires_at <= ${rights.warnUntil}`;
+    }
+    return this.sql`AND a.licence = 'unknown'
+      AND (a.expires_at IS NULL OR a.expires_at > ${rights.warnUntil})`;
+  }
+
   private where(filter: AssetFilter) {
     const tags = [...new Set(filter.tags ?? [])];
     return this.sql`
@@ -54,6 +64,7 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
                 WHERE t.workspace_id = l.workspace_id AND t.link_id = l.id
                   AND t.locale = ${filter.missingAltLocale}))`
       }
+      ${this.rights(filter.rights)}
       ${
         tags.length === 0
           ? this.sql``
@@ -86,6 +97,16 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
     return rows[0] === undefined ? null : mapAsset(rows[0]);
   }
 
+  async listAssetsExpiringBetween(workspaceId: string, from: string | null, to: string) {
+    const rows = await this.sql<AssetRowDb[]>`
+      ${this.select()}
+      WHERE a.workspace_id = ${workspaceId} AND a.expires_at IS NOT NULL AND a.expires_at <= ${to}
+        ${from === null ? this.sql`` : this.sql`AND a.expires_at >= ${from}`}
+      ORDER BY a.expires_at, a.id
+    `.catch(normalizePostgresError);
+    return rows.map(mapAsset);
+  }
+
   async createAsset(asset: AssetDb) {
     const { tags, ...row } = asset;
     await this.sql`INSERT INTO asset ${this.sql(row)}`.catch(normalizePostgresError);
@@ -98,7 +119,9 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
         content_type = ${asset.content_type}, size = ${asset.size}, sha256 = ${asset.sha256},
         file_key = ${asset.file_key}, width = ${asset.width}, height = ${asset.height},
         duration_ms = ${asset.duration_ms}, has_thumbnail = ${asset.has_thumbnail},
-        updated_by = ${asset.updated_by}, updated_at = ${asset.updated_at}
+        source = ${asset.source}, licence = ${asset.licence},
+        licence_holder = ${asset.licence_holder}, licence_note = ${asset.licence_note},
+        expires_at = ${asset.expires_at}, updated_by = ${asset.updated_by}, updated_at = ${asset.updated_at}
       WHERE workspace_id = ${asset.workspace_id} AND id = ${asset.id}
     `.catch(normalizePostgresError);
     if (result.count !== 1) return false;

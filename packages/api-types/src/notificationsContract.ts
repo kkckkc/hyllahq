@@ -1,0 +1,56 @@
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+import { access } from './accessMeta';
+
+export const NOTIFICATION_KINDS = ['asset.rights_expiring', 'asset.rights_expired'] as const;
+export const notificationKindSchema = z.enum(NOTIFICATION_KINDS);
+export type NotificationKind = z.infer<typeof notificationKindSchema>;
+
+export const notificationSchema = z.object({
+  id: z.string(),
+  kind: notificationKindSchema,
+  title: z.string(),
+  body: z.string(),
+  asset_id: z.string().nullable().describe('The asset it is about, while it exists'),
+  read_at: z.string().nullable(),
+  created_at: z.string()
+});
+
+export type Notification = z.infer<typeof notificationSchema>;
+
+const workspaceParam = z.object({ workspace: z.string() });
+
+/** The inbox of the signed in user in a workspace; it can only be read as a person. */
+export const notificationsContract = {
+  notifications: {
+    list: oc
+      .meta(access({ capability: 'data.view', session: true }))
+      .route({ method: 'GET', path: '/workspaces/{workspace}/notifications' })
+      .input(
+        workspaceParam.extend({
+          unread_only: z
+            .enum(['true', 'false'])
+            .default('false')
+            .transform(value => value === 'true'),
+          limit: z.coerce.number().int().min(1).max(100).default(50),
+          offset: z.coerce.number().int().min(0).default(0)
+        })
+      )
+      .output(
+        z.object({
+          items: z.array(notificationSchema),
+          total: z.number().int(),
+          unread: z.number().int()
+        })
+      ),
+    markRead: oc
+      .meta(access({ capability: 'data.view', session: true }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/notifications/read',
+        description: 'Marks the given notifications as read, or every one when no ids are given'
+      })
+      .input(workspaceParam.extend({ ids: z.array(z.string()).max(500).optional() }))
+      .output(z.object({ updated: z.number().int() }))
+  }
+};

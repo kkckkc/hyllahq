@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { dateOf, rightsStatus } from '@hyllahq/api-types/assetRights';
 import { ASSET_CONTENT_TYPES, type Asset } from '@hyllahq/api-types/assetsContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { type FileStorage, streamOf } from '../../storage/fileStorage';
@@ -15,7 +16,11 @@ const logger = createLogger('assets');
 export const ASSET_SCOPE = 'assets';
 export const THUMBNAIL_SCOPE = 'asset-thumbnails';
 
-export const toAsset = (row: AssetRowDb, files: readonly AssetLocaleFileDb[] = []): Asset => ({
+export const toAsset = (
+  row: AssetRowDb,
+  files: readonly AssetLocaleFileDb[] = [],
+  today = dateOf(new Date())
+): Asset => ({
   id: row.id,
   kind: row.kind,
   name: row.name,
@@ -26,6 +31,12 @@ export const toAsset = (row: AssetRowDb, files: readonly AssetLocaleFileDb[] = [
   duration_ms: row.duration_ms,
   has_thumbnail: row.has_thumbnail,
   tags: row.tags,
+  source: row.source,
+  licence: row.licence,
+  licence_holder: row.licence_holder,
+  licence_note: row.licence_note,
+  expires_at: row.expires_at,
+  rights_status: rightsStatus(row, today),
   locale_files: files.filter(file => file.asset_id === row.id).map(toLocaleFile),
   usage_count: row.usage_count,
   created_by:
@@ -46,7 +57,8 @@ export const toAssets = async (
     workspaceId,
     rows.map(row => row.id)
   );
-  return rows.map(row => toAsset(row, files));
+  const today = dateOf(new Date());
+  return rows.map(row => toAsset(row, files, today));
 };
 
 /** Removes the files of an asset; a failure is logged, as the asset itself is gone already. */
@@ -168,6 +180,11 @@ export const uploadAsset = async (request: UploadRequest): Promise<Asset> => {
         workspace_id: workspaceId,
         name: request.name ?? defaultName(file),
         tags: [],
+        source: 'uploaded',
+        licence: 'unknown',
+        licence_holder: null,
+        licence_note: null,
+        expires_at: null,
         created_by: userId,
         updated_by: userId,
         created_at: now,

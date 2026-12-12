@@ -52,6 +52,19 @@ const conditions = (filter: AssetFilter) => {
     );
     params.push(filter.missingAltLocale);
   }
+  if (filter.rights !== undefined) {
+    const { filter: rights, today, warnUntil } = filter.rights;
+    if (rights === 'expired') {
+      clauses.push('a.expires_at < ?');
+      params.push(today);
+    } else if (rights === 'expiring') {
+      clauses.push('a.expires_at >= ? AND a.expires_at <= ?');
+      params.push(today, warnUntil);
+    } else {
+      clauses.push("a.licence = 'unknown' AND (a.expires_at IS NULL OR a.expires_at > ?)");
+      params.push(warnUntil);
+    }
+  }
   const tags = [...new Set(filter.tags ?? [])];
   if (tags.length > 0) {
     clauses.push(
@@ -88,11 +101,22 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
     return this.get(`${SELECT} WHERE a.workspace_id = ? AND a.id = ?`, [workspaceId, id], mapAsset);
   }
 
+  async listAssetsExpiringBetween(workspaceId: string, from: string | null, to: string) {
+    return this.all(
+      `${SELECT} WHERE a.workspace_id = ? AND a.expires_at IS NOT NULL AND a.expires_at <= ?
+         ${from === null ? '' : 'AND a.expires_at >= ?'}
+       ORDER BY a.expires_at, a.id`,
+      from === null ? [workspaceId, to] : [workspaceId, to, from],
+      mapAsset
+    );
+  }
+
   async createAsset(asset: AssetDb) {
     this.run(
       `INSERT INTO asset (id, workspace_id, kind, name, content_type, size, sha256, file_key, width,
-         height, duration_ms, has_thumbnail, created_by, updated_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         height, duration_ms, has_thumbnail, source, licence, licence_holder, licence_note,
+         expires_at, created_by, updated_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         asset.id,
         asset.workspace_id,
@@ -106,6 +130,11 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
         asset.height,
         asset.duration_ms,
         asset.has_thumbnail ? 1 : 0,
+        asset.source,
+        asset.licence,
+        asset.licence_holder,
+        asset.licence_note,
+        asset.expires_at,
         asset.created_by,
         asset.updated_by,
         asset.created_at.toISOString(),
@@ -119,7 +148,8 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
     const changed =
       this.run(
         `UPDATE asset SET kind = ?, name = ?, content_type = ?, size = ?, sha256 = ?, file_key = ?,
-           width = ?, height = ?, duration_ms = ?, has_thumbnail = ?, updated_by = ?, updated_at = ?
+           width = ?, height = ?, duration_ms = ?, has_thumbnail = ?, source = ?, licence = ?,
+           licence_holder = ?, licence_note = ?, expires_at = ?, updated_by = ?, updated_at = ?
          WHERE workspace_id = ? AND id = ?`,
         [
           asset.kind,
@@ -132,6 +162,11 @@ export class SqliteAssetsDatabase extends SqliteDatabaseBase implements AssetsDa
           asset.height,
           asset.duration_ms,
           asset.has_thumbnail ? 1 : 0,
+          asset.source,
+          asset.licence,
+          asset.licence_holder,
+          asset.licence_note,
+          asset.expires_at,
           asset.updated_by,
           asset.updated_at.toISOString(),
           asset.workspace_id,

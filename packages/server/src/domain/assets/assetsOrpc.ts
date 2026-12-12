@@ -1,4 +1,6 @@
 import { assetsContract } from '@hyllahq/api-types/assetsContract';
+import { addDays, dateOf } from '@hyllahq/api-types/assetRights';
+import { ASSET_EXPIRY_WARNING_DAYS } from '@hyllahq/api-types/assetsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
@@ -18,6 +20,10 @@ const base = implement(assetsContract).$context<Context>().use(enforceAccess);
 
 const NOT_FOUND = 'Asset not found';
 
+/** A field that can be cleared: undefined keeps it, null or an empty text clears it. */
+const nullable = (value: string | null | undefined, current: string | null) =>
+  value === undefined ? current : value === '' ? null : value;
+
 export const createAssetsRouter = (storage: FileStorage) =>
   base.router({
     assets: {
@@ -29,6 +35,14 @@ export const createAssetsRouter = (storage: FileStorage) =>
           tags: input.tags,
           search: input.q?.trim(),
           missingAltLocale: input.missing_alt_locale,
+          rights:
+            input.rights === undefined
+              ? undefined
+              : {
+                  filter: input.rights,
+                  today: dateOf(new Date()),
+                  warnUntil: addDays(dateOf(new Date()), ASSET_EXPIRY_WARNING_DAYS)
+                },
           sort: input.sort,
           limit: input.limit,
           offset: input.offset
@@ -59,6 +73,11 @@ export const createAssetsRouter = (storage: FileStorage) =>
             ...asset,
             name: name ?? asset.name,
             tags: input.tags === undefined ? asset.tags : [...new Set(input.tags)].sort(),
+            source: input.source ?? asset.source,
+            licence: input.licence ?? asset.licence,
+            licence_holder: nullable(input.licence_holder, asset.licence_holder),
+            licence_note: nullable(input.licence_note, asset.licence_note),
+            expires_at: nullable(input.expires_at, asset.expires_at),
             updated_by: context.event.context.user.id,
             updated_at: new Date()
           });

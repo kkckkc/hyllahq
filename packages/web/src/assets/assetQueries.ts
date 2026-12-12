@@ -1,9 +1,13 @@
 import {
   ASSET_KINDS,
+  ASSET_RIGHTS_FILTERS,
   ASSET_SORTS,
   type Asset,
   type AssetKind,
-  type AssetSort
+  type AssetLicence,
+  type AssetRightsFilter,
+  type AssetSort,
+  type AssetSource
 } from '@hyllahq/api-types/assetsContract';
 import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
@@ -18,6 +22,7 @@ export type AssetSearch = {
   tags?: string[];
   /** Images with a link that has no alt text in this locale. */
   missingAlt?: string;
+  rights?: AssetRightsFilter;
   sort?: AssetSort;
   page?: number;
 };
@@ -26,6 +31,7 @@ export const validateAssetSearch = (search: Record<string, unknown>): AssetSearc
   const text = (key: string) =>
     typeof search[key] === 'string' && search[key] !== '' ? (search[key] as string) : undefined;
   const kind = ASSET_KINDS.find(candidate => candidate === search['kind']);
+  const rights = ASSET_RIGHTS_FILTERS.find(candidate => candidate === search['rights']);
   const sort = ASSET_SORTS.find(candidate => candidate === search['sort']);
   const tags = Array.isArray(search['tags'])
     ? search['tags'].filter((tag): tag is string => typeof tag === 'string' && tag !== '')
@@ -36,6 +42,7 @@ export const validateAssetSearch = (search: Record<string, unknown>): AssetSearc
     ...(kind ? { kind } : {}),
     ...(tags.length > 0 ? { tags } : {}),
     ...(text('missingAlt') ? { missingAlt: text('missingAlt') } : {}),
+    ...(rights ? { rights } : {}),
     ...(sort && sort !== 'recent' ? { sort } : {}),
     ...(Number.isInteger(page) && page > 1 ? { page } : {})
   };
@@ -51,6 +58,7 @@ export const assetsQuery = (workspace: string, search: AssetSearch) =>
         kind: search.kind,
         tags: search.tags?.join(','),
         missing_alt_locale: search.missingAlt,
+        rights: search.rights,
         sort: search.sort ?? 'recent',
         limit: ASSET_PAGE_SIZE,
         offset: ((search.page ?? 1) - 1) * ASSET_PAGE_SIZE
@@ -88,8 +96,16 @@ export const useReplaceAssetFile = (workspace: string) => {
 export const useUpdateAsset = (workspace: string) => {
   const invalidate = useInvalidateAssets(workspace);
   return useMutation({
-    mutationFn: (change: { id: string; name?: string; tags?: string[] }) =>
-      api.assets.update({ workspace, ...change }),
+    mutationFn: (change: {
+      id: string;
+      name?: string;
+      tags?: string[];
+      source?: AssetSource;
+      licence?: AssetLicence;
+      licence_holder?: string | null;
+      licence_note?: string | null;
+      expires_at?: string | null;
+    }) => api.assets.update({ workspace, ...change }),
     onSettled: invalidate
   });
 };

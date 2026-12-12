@@ -17,6 +17,7 @@ import { AuditLogPage } from './audit/AuditLogPage';
 import { JobsPage } from './jobs/JobsPage';
 import { type JobsSearch, jobRunStatuses } from './jobs/jobQueries';
 import { auditActions, auditKinds, type AuditSearch } from './audit/auditQueries';
+import { NotificationsPage } from './notifications/NotificationsPage';
 import { AssetRolesPage } from './assets/AssetRolesPage';
 import { RelationTypesPage } from './relations/RelationTypesPage';
 import { EntityTypePage, EntityTypesIndexPage } from './entities/EntityTypePage';
@@ -450,6 +451,13 @@ const assetsRoute = createRoute({
   }
 });
 
+const inboxRoute = createRoute({
+  beforeLoad: requireCan('data.view'),
+  getParentRoute: () => workspaceRoute,
+  path: 'inbox',
+  component: NotificationsPage
+});
+
 const catalogsRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'catalogs',
@@ -561,6 +569,7 @@ export const router = createRouter({
         relationTypesRoute,
         assetRolesRoute,
         assetsRoute,
+        inboxRoute,
         catalogsRoute,
         channelsRoute,
         completenessRoute,

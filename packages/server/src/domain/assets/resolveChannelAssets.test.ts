@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AssetRenditionDb, ChannelAssetConfigDb } from './db/assetDeliveryDatabase';
 import type { AssetLocaleFileDb } from './db/assetsDatabase';
-import { renditionSpec, resolveChannelAssets } from './resolveChannelAssets';
+import { type ChannelAsset, renditionSpec, resolveChannelAssets } from './resolveChannelAssets';
 import type { ResolvedLink } from './resolveAssets';
 
 type Link = { id: string; entity_id: string; role_code: string; asset_id: string };
@@ -47,10 +47,10 @@ const rendition = (
   created_at: new Date(0),
   ...overrides
 });
-const assets = new Map([
-  ['img', { id: 'img', kind: 'image' as const, sha256: 'sha' }],
-  ['doc', { id: 'doc', kind: 'document' as const, sha256: 'd' }],
-  ['vid', { id: 'vid', kind: 'video' as const, sha256: 'v' }]
+const assets = new Map<string, ChannelAsset>([
+  ['img', { id: 'img', kind: 'image' as const, sha256: 'sha', expires_at: null }],
+  ['doc', { id: 'doc', kind: 'document' as const, sha256: 'd', expires_at: null }],
+  ['vid', { id: 'vid', kind: 'video' as const, sha256: 'v', expires_at: null }]
 ]);
 
 const run = (
@@ -64,6 +64,7 @@ const run = (
   resolveChannelAssets({
     channel: 'web',
     locale: 'sv-FI',
+    today: '2026-12-12',
     fallbacks: ['sv-SE', 'en'],
     resolved,
     assets,
@@ -98,6 +99,19 @@ describe('resolveChannelAssets', () => {
       run([link('l1', 'main', 'img')], { renditions: [rendition('img', { spec: '[]' })] })[0]
         ?.reason
     ).toBe('rendition_pending');
+  });
+
+  it('holds back an asset past its last day of use, but not on the day', () => {
+    const expiring = (expires_at: string) =>
+      new Map([['img', { id: 'img', kind: 'image' as const, sha256: 'sha', expires_at }]]);
+    expect(run([link('l1', 'main', 'img')], { assets: expiring('2026-12-11') })[0]).toMatchObject({
+      delivered: false,
+      reason: 'rights_expired'
+    });
+    expect(run([link('l1', 'main', 'img')], { assets: expiring('2026-12-12') })[0]).toMatchObject({
+      delivered: true,
+      reason: null
+    });
   });
 
   it('delivers the file when a channel has no renditions', () => {

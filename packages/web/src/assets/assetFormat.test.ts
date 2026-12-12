@@ -1,6 +1,13 @@
 import type { Asset } from '@hyllahq/api-types/assetsContract';
 import { describe, expect, it } from 'vitest';
-import { assetFacts, formatDuration, formatSize, normalizeTag, usageText } from './assetFormat';
+import {
+  assetFacts,
+  formatDuration,
+  formatSize,
+  normalizeTag,
+  rightsBadge,
+  usageText
+} from './assetFormat';
 
 const asset = (overrides: Partial<Asset>): Asset => ({
   id: 'a',
@@ -13,6 +20,12 @@ const asset = (overrides: Partial<Asset>): Asset => ({
   duration_ms: null,
   has_thumbnail: false,
   tags: [],
+  source: 'uploaded',
+  licence: 'unknown',
+  licence_holder: null,
+  licence_note: null,
+  expires_at: null,
+  rights_status: 'unknown',
   locale_files: [],
   usage_count: 0,
   created_by: null,
@@ -69,5 +82,32 @@ describe('usageText', () => {
     [14, 'On 14 records']
   ])('says %d as %s', (count, text) => {
     expect(usageText(count)).toBe(text);
+  });
+});
+
+describe('rightsBadge', () => {
+  const badge = (overrides: Partial<Asset>) => rightsBadge(asset(overrides));
+
+  it('says nothing about assets whose rights are in order', () => {
+    expect(badge({ rights_status: 'ok' })).toBeNull();
+  });
+
+  it('flags expiring, expired and unknown rights', () => {
+    expect(badge({ rights_status: 'expiring', expires_at: '2027-01-01' })).toEqual({
+      text: 'Expires 2027-01-01',
+      status: 'expiring'
+    });
+    expect(
+      badge({ kind: 'document', rights_status: 'expiring', expires_at: '2027-01-01' })?.text
+    ).toBe('Valid until 2027-01-01');
+    expect(badge({ rights_status: 'expired' })).toEqual({
+      text: 'Rights expired',
+      status: 'expired'
+    });
+    expect(badge({ kind: 'document', rights_status: 'expired' })?.text).toBe('Expired');
+    expect(badge({ rights_status: 'unknown' })).toEqual({
+      text: 'Rights unknown',
+      status: 'unknown'
+    });
   });
 });

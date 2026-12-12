@@ -1,6 +1,7 @@
 import type { AssetDeliveryDatabase } from '../domain/assets/db/assetDeliveryDatabase';
 import type { AssetLinksDatabase } from '../domain/assets/db/assetLinksDatabase';
 import type { AssetsDatabase } from '../domain/assets/db/assetsDatabase';
+import type { NotificationsDatabase } from '../domain/notifications/db/notificationsDatabase';
 import type { ApiTokensDatabase } from '../domain/apiTokens/db/apiTokensDatabase';
 import type { AttributesDatabase } from '../domain/attributes/db/attributesDatabase';
 import type { CatalogsDatabase } from '../domain/catalogs/db/catalogsDatabase';
@@ -62,4 +63,5 @@ export type DatabaseAdapter = {
   assets: AssetsDatabase;
   assetLinks: AssetLinksDatabase;
   assetDelivery: AssetDeliveryDatabase;
+  notifications: NotificationsDatabase;
 };

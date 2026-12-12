@@ -50,6 +50,11 @@ for (const { driver, create, skip } of databases) {
       duration_ms: null,
       has_thumbnail: true,
       tags: [],
+      source: 'uploaded',
+      licence: 'unknown',
+      licence_holder: null,
+      licence_note: null,
+      expires_at: null,
       created_by: userId,
       updated_by: userId,
       created_at: at(1),
@@ -160,6 +165,50 @@ for (const { driver, create, skip } of databases) {
       });
       expect(await db.assets.updateAsset({ ...updated, workspace_id: 'hemma' })).toBe(false);
       expect(await db.assets.updateAsset({ ...updated, id: randomUUID() })).toBe(false);
+    });
+
+    it('keeps source, licence and expiry, and lists assets by when they expire', async () => {
+      const soon = newAsset({
+        name: 'soon.jpg',
+        licence: 'licensed',
+        licence_holder: 'Studio Nord',
+        licence_note: 'Print only',
+        source: 'external_dam',
+        expires_at: '2026-12-20'
+      });
+      const later = newAsset({ name: 'later.jpg', expires_at: '2027-03-01' });
+      const gone = newAsset({ name: 'gone.jpg', expires_at: '2026-12-01' });
+      await db.assets.createAsset(soon);
+      await db.assets.createAsset(later);
+      await db.assets.createAsset(gone);
+      await db.assets.createAsset(newAsset({ name: 'never.jpg' }));
+      await db.assets.createAsset(newAsset({ workspace_id: 'hemma', expires_at: '2026-12-20' }));
+
+      expect(await db.assets.getAsset('default', soon.id)).toMatchObject({
+        source: 'external_dam',
+        licence: 'licensed',
+        licence_holder: 'Studio Nord',
+        licence_note: 'Print only',
+        expires_at: '2026-12-20'
+      });
+      const between = async (from: string | null, to: string) =>
+        names(await db.assets.listAssetsExpiringBetween('default', from, to));
+      expect(await between('2026-12-12', '2027-01-11')).toEqual(['soon.jpg']);
+      expect(await between('2026-12-20', '2026-12-20')).toEqual(['soon.jpg']);
+      expect(await between(null, '2026-12-31')).toEqual(['gone.jpg', 'soon.jpg']);
+
+      const base = { workspaceId: 'default', limit: 10, offset: 0, sort: 'recent' } as const;
+      const rights = (filter: 'expiring' | 'expired' | 'unknown') => ({
+        filter,
+        today: '2026-12-12',
+        warnUntil: '2027-01-11'
+      });
+      const list = async (filter: 'expiring' | 'expired' | 'unknown') =>
+        names((await db.assets.listAssets({ ...base, rights: rights(filter) })).items).sort();
+      expect(await list('expiring')).toEqual(['soon.jpg']);
+      expect(await list('expired')).toEqual(['gone.jpg']);
+      // Only an unknown licence with nothing that has lapsed or is about to
+      expect(await list('unknown')).toEqual(['later.jpg', 'never.jpg']);
     });
 
     it('counts the tags of the workspace', async () => {

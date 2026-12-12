@@ -4,6 +4,7 @@ import { bytesOf, type FileStorage, streamOf } from '../../storage/fileStorage';
 import type { AnyJobDefinition, JobDefinition } from '../jobs/jobDefinition';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
 import { PermanentJobError } from '../jobs/jobRetry';
+import { createAssetRightsJob } from './assetRightsJob';
 import { ASSET_SCOPE } from './assetService';
 import { hasWhiteBackground, renderRendition } from './assetRenditions';
 import {
@@ -147,5 +148,6 @@ export const createAssetRenderJob = (
 });
 
 export const createAssetJobs = (db: DatabaseAdapter, storage: FileStorage): AnyJobDefinition[] => [
-  createAssetRenderJob(db, storage)
+  createAssetRenderJob(db, storage),
+  createAssetRightsJob(db)
 ];

@@ -1,4 +1,9 @@
-import type { Asset, AssetKind, AssetSort } from '@hyllahq/api-types/assetsContract';
+import type {
+  Asset,
+  AssetKind,
+  AssetRightsFilter,
+  AssetSort
+} from '@hyllahq/api-types/assetsContract';
 import { Button } from '@hyllahq/components/Button';
 import {
   Combobox,
@@ -24,6 +29,7 @@ import {
   formatDuration,
   formatSize,
   normalizeTag,
+  rightsBadge,
   typeLabel,
   usageText
 } from './assetFormat';
@@ -39,6 +45,7 @@ import {
 } from './assetQueries';
 import { localesQuery } from '../locales/localeQueries';
 import { assetRolesQuery, assetUsageQuery } from './entityAssetQueries';
+import { RightsPanel } from './RightsPanel';
 import styles from './AssetLibraryPage.module.css';
 
 const SEARCH_DELAY_MS = 300;
@@ -54,6 +61,15 @@ const KINDS: { value: AssetKind | undefined; label: string }[] = [
   { value: 'image', label: 'Images' },
   { value: 'video', label: 'Video' },
   { value: 'document', label: 'Documents' }
+];
+
+const ANY_RIGHTS = 'any';
+
+const RIGHTS_CHOICES: { value: AssetRightsFilter | typeof ANY_RIGHTS; label: string }[] = [
+  { value: ANY_RIGHTS, label: 'Rights: any' },
+  { value: 'expiring', label: 'Expiring soon' },
+  { value: 'expired', label: 'Expired' },
+  { value: 'unknown', label: 'Unknown rights' }
 ];
 
 const SORTS: { value: AssetSort; label: string }[] = [
@@ -112,6 +128,15 @@ export const Preview = ({ asset, size }: { asset: Asset; size: 'card' | 'large' 
       ) : (
         <KindIcon kind={asset.kind} size={size === 'card' ? 22 : 36} />
       )}
+    </span>
+  );
+};
+
+const CardBadge = ({ asset }: { asset: Asset }) => {
+  const badge = rightsBadge(asset);
+  return badge === null ? null : (
+    <span className={styles.badge} data-status={badge.status}>
+      {badge.text}
     </span>
   );
 };
@@ -331,6 +356,10 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
         ))}
       </dl>
       <div className={styles.block}>
+        <span className={styles.label}>Usage rights</span>
+        <RightsPanel asset={asset} canEdit={canEdit} />
+      </div>
+      <div className={styles.block}>
         <span className={styles.label}>Tags</span>
         <TagEditor asset={asset} canEdit={canEdit} />
       </div>
@@ -472,7 +501,8 @@ export const AssetLibraryPage = ({
     search.q !== undefined ||
     search.kind !== undefined ||
     search.tags !== undefined ||
-    search.missingAlt !== undefined;
+    search.missingAlt !== undefined ||
+    search.rights !== undefined;
   const altChoices = [
     { value: ANY_LOCALE, label: 'Alt text: any' },
     ...(locales.data ?? [])
@@ -552,6 +582,24 @@ export const AssetLibraryPage = ({
             </SelectContent>
           </Select>
         )}
+        <Select
+          items={RIGHTS_CHOICES}
+          value={search.rights ?? ANY_RIGHTS}
+          onValueChange={value =>
+            setFilter({
+              rights: value === ANY_RIGHTS ? undefined : (value as AssetRightsFilter)
+            })
+          }
+        >
+          <SelectTrigger aria-label="Usage rights" size="sm" />
+          <SelectContent>
+            {RIGHTS_CHOICES.map(choice => (
+              <SelectItem key={choice.value} value={choice.value}>
+                {choice.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {tagNames.length > 0 && (
           <Combobox
             items={tagNames}
@@ -624,6 +672,7 @@ export const AssetLibraryPage = ({
                   {assetFacts(asset)}
                   {asset.usage_count > 0 && ` · ${usageText(asset.usage_count)}`}
                 </span>
+                <CardBadge asset={asset} />
               </button>
             ))}
           </div>

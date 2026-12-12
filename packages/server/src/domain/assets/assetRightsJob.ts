@@ -1,0 +1,98 @@
+import { addDays, dateOf } from '@hyllahq/api-types/assetRights';
+import { ASSET_EXPIRY_WARNING_DAYS } from '@hyllahq/api-types/assetsContract';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import type { DatabaseAdapter } from '../../db/database';
+import type { AnyJobDefinition } from '../jobs/jobDefinition';
+import type { SystemSchedule } from '../jobs/scheduling';
+import type { AssetRowDb } from './db/assetsDatabase';
+
+export const ASSET_RIGHTS_JOB_TYPE = 'assets.notify-rights';
+
+/** How long after the end of its rights people are still told that an asset expired. */
+const EXPIRED_NOTICE_DAYS = 7;
+
+export const assetRightsSchedule: SystemSchedule = {
+  name: 'notify-asset-rights',
+  jobType: ASSET_RIGHTS_JOB_TYPE,
+  recurrence: { type: 'daily', timeUtc: '06:00' }
+};
+
+const daysText = (days: number) =>
+  days === 0 ? 'today' : `in ${days} day${days === 1 ? '' : 's'}`;
+
+const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+
+/** The users who can edit assets in the workspace. */
+const editorsOf = async (db: DatabaseAdapter, workspaceId: string) => {
+  const grants = await db.workspaces.listMemberGrants(workspaceId);
+  return [
+    ...new Set(
+      grants.filter(grant => grant.capabilities.includes('data.edit')).map(grant => grant.user_id)
+    )
+  ];
+};
+
+/**
+ * Tells the people who can edit assets which assets expire within the warning period, and which
+ * expired recently. A user is told once of each asset and expiry date, so running it again, or on
+ * the same day, adds nothing.
+ */
+export const notifyAssetRights = async (db: DatabaseAdapter, now = new Date()) => {
+  const today = dateOf(now);
+  let created = 0;
+  for (const workspace of await db.workspaces.listWorkspaces()) {
+    const expiring = await db.assets.listAssetsExpiringBetween(
+      workspace.id,
+      today,
+      addDays(today, ASSET_EXPIRY_WARNING_DAYS)
+    );
+    const expired = await db.assets.listAssetsExpiringBetween(
+      workspace.id,
+      addDays(today, -EXPIRED_NOTICE_DAYS),
+      addDays(today, -1)
+    );
+    if (expiring.length === 0 && expired.length === 0) continue;
+    const editors = await editorsOf(db, workspace.id);
+
+    const notify = async (
+      asset: AssetRowDb,
+      kind: 'asset.rights_expiring' | 'asset.rights_expired'
+    ) => {
+      const expires = asset.expires_at!;
+      const title =
+        kind === 'asset.rights_expiring'
+          ? `Rights to ${asset.name} expire ${daysText(daysBetween(today, expires))}`
+          : `Rights to ${asset.name} expired`;
+      const body =
+        kind === 'asset.rights_expiring'
+          ? `The last day of use is ${expires}. After it, the asset is no longer delivered to channels.`
+          : `The last day of use was ${expires}. The asset is held back from channel delivery.`;
+      for (const userId of editors) {
+        const saved = await db.notifications.createNotification({
+          id: randomUUID(),
+          workspace_id: workspace.id,
+          user_id: userId,
+          kind,
+          asset_id: asset.id,
+          title,
+          body,
+          dedupe_key: `${kind}:${asset.id}:${expires}`,
+          read_at: null,
+          created_at: now
+        });
+        if (saved) created += 1;
+      }
+    };
+    for (const asset of expiring) await notify(asset, 'asset.rights_expiring');
+    for (const asset of expired) await notify(asset, 'asset.rights_expired');
+  }
+  return created;
+};
+
+export const createAssetRightsJob = (db: DatabaseAdapter): AnyJobDefinition => ({
+  type: ASSET_RIGHTS_JOB_TYPE,
+  payloadSchema: z.object({}),
+  handler: async () => ({ notified: await notifyAssetRights(db) })
+});

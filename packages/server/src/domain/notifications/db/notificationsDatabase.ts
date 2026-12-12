@@ -1,0 +1,34 @@
+import type { NotificationKind } from '@hyllahq/api-types/notificationsContract';
+
+export type NotificationDb = {
+  id: string;
+  workspace_id: string;
+  user_id: string;
+  kind: NotificationKind;
+  /** The asset it is about; null once the asset is deleted. */
+  asset_id: string | null;
+  title: string;
+  body: string;
+  /** What the notification is about, so that it is made once for a user. */
+  dedupe_key: string;
+  read_at: Date | null;
+  created_at: Date;
+};
+
+export type NotificationsDatabase = {
+  /** Saves it unless the user has one with its dedupe key; returns whether it was saved. */
+  createNotification(notification: NotificationDb): Promise<boolean>;
+  /** The user's notifications, newest first, and how many they have and have not read. */
+  listNotifications(
+    workspaceId: string,
+    userId: string,
+    options: { unreadOnly: boolean; limit: number; offset: number }
+  ): Promise<{ items: NotificationDb[]; total: number; unread: number }>;
+  /** Marks the user's notifications read, the given ones or all; returns how many changed. */
+  markRead(
+    workspaceId: string,
+    userId: string,
+    ids: readonly string[] | undefined,
+    at: Date
+  ): Promise<number>;
+};

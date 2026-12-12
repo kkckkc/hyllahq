@@ -38,6 +38,7 @@ import { createAssetFilesHandler } from './domain/assets/assetFilesHandler';
 import { createAssetDeliveryHandler } from './domain/assets/assetDeliveryOrpc';
 import { createAssetLinksHandler } from './domain/assets/assetLinksOrpc';
 import { createAssetsHandler } from './domain/assets/assetsOrpc';
+import { createNotificationsHandler } from './domain/notifications/notificationsOrpc';
 import { createAuthMiddleware } from './middleware/auth';
 import { createClientIpResolver } from './utils/clientIp';
 import {
@@ -142,6 +143,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createAssetsHandler(deps.db, storage));
   app.use(createAssetLinksHandler(deps.db));
   app.use(createAssetDeliveryHandler(deps.db));
+  app.use(createNotificationsHandler(deps.db));
 
   return app;
 };

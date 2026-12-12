@@ -338,3 +338,33 @@
     flex-direction: column;
   }
 }
+
+.badge {
+  align-self: flex-start;
+  padding: 0.0625rem 0.4375rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  line-height: 1.4;
+  background: var(--color-background-3);
+  color: var(--color-foreground);
+
+  &[data-status="expired"] {
+    background: light-dark(oklch(0.93 0.05 25), oklch(0.32 0.07 25));
+    color: light-dark(oklch(0.4 0.14 25), oklch(0.85 0.08 25));
+  }
+
+  &[data-status="expiring"] {
+    background: light-dark(oklch(0.94 0.06 85), oklch(0.34 0.06 85));
+    color: light-dark(oklch(0.42 0.1 70), oklch(0.88 0.08 85));
+  }
+}
+
+.rights {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.rightsRow {
+  display: grid;
+  gap: 0.25rem;
+}

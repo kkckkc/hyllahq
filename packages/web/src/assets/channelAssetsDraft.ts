@@ -24,6 +24,7 @@ export const HELD_BACK_LABELS: Record<HeldBackReason, string> = {
   not_in_channel: 'Limited to other channels',
   hidden: 'Hidden on this record',
   outranked: 'Another asset takes its place',
+  rights_expired: 'Rights have expired',
   rendition_pending: 'Renditions are being generated'
 };
 

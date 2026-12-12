@@ -1,3 +1,4 @@
+import { dateOf } from '@hyllahq/api-types/assetRights';
 import type { AssetRule, RuleResult } from '@hyllahq/api-types/assetDeliveryContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { fallbackChain } from '../locales/db/localesDatabase';
@@ -107,6 +108,7 @@ export const loadChannelDelivery = async (
   const entries = resolveChannelAssets({
     channel,
     locale,
+    today: dateOf(new Date()),
     fallbacks: fallbackChain(locales, locale),
     resolved,
     assets,
