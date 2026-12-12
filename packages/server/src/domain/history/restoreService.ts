@@ -1,5 +1,5 @@
 import type { DatabaseAdapter } from '../../db/database';
-import { setAlt } from '../assets/assetLinkService';
+import { removeLink, setAlt } from '../assets/assetLinkService';
 import { recordHiddenChange, recordLinkChange } from '../assets/assetLinkHistory';
 import type { AssetLinkDb } from '../assets/db/assetLinksDatabase';
 import { recordEntityEvent } from '../entities/entityAudit';
@@ -27,6 +27,14 @@ type Context = {
 };
 
 const NEWEST = Number.MAX_SAFE_INTEGER;
+
+// Remove links before recreating them so a link can reuse the same asset and role.
+// Apply alt text after the links are in their target state.
+const restoreOrder = (change: Net) => {
+  if (change.kind === 'asset' && change.old === null) return 0;
+  if (change.kind === 'asset_alt') return 2;
+  return 1;
+};
 
 /** Applies what a net change says the target looked like before, for the kinds besides fields. */
 const restoreOther = async (
@@ -96,17 +104,7 @@ const restoreOther = async (
     case 'asset': {
       const current = await tx.assetLinks.getLink(workspaceId, change.target_key);
       if (old === null) {
-        if (current) {
-          // Hides of the link by other records go with it, as when it is unlinked
-          for (const { entity_id } of await tx.assetLinks.listHiddenOfLink(
-            workspaceId,
-            current.id
-          )) {
-            await recordHiddenChange(tx, context, entity_id, current, false);
-          }
-          await tx.assetLinks.deleteLink(workspaceId, current.id);
-          await recordLinkChange(tx, context, current, undefined);
-        }
+        if (current) await removeLink(tx, context, current);
         return;
       }
       const state = old as {
@@ -160,7 +158,11 @@ const restoreOther = async (
     case 'asset_alt': {
       const [linkId = '', locale = ''] = change.target_key.split('|');
       const link = await tx.assetLinks.getLink(workspaceId, linkId);
-      if (!link) throw new RestoreError('An asset link the alt text belonged to no longer exists');
+      if (!link) {
+        // Removing the link already cleared and recorded its alt text.
+        if (old === null) return;
+        throw new RestoreError('An asset link the alt text belonged to no longer exists');
+      }
       const state = old as { text: string } | null;
       if (state !== null && !(await tx.locales.getLocale(workspaceId, locale))) {
         throw new RestoreError(`Locale '${locale}' no longer exists`);
@@ -297,7 +299,7 @@ export const restoreEntity = async (
     }
   }
 
-  for (const change of net) {
+  for (const change of net.sort((a, b) => restoreOrder(a) - restoreOrder(b))) {
     if (change.kind !== 'field' && change.kind !== 'catalog') {
       await restoreOther(tx, scoped, entityId, change);
     }
