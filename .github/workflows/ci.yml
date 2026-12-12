@@ -12,6 +12,32 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm openapi:check
+      - run: pnpm build
+      - run: pnpm build-storybook
+
+  # One job per suite, so they run in parallel, each against its own PostgreSQL server
+  postgres:
+    name: postgres (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ['test:db-contract', 'test:db', 'test:e2e:api']
+    env:
+      TEST_DATABASE_URL: postgresql://hyllahq:hyllahq@localhost:5432/hyllahq
+      # Only read by test:db; the other suites always use the URL above
+      TEST_DB_DRIVER: postgres
     services:
       postgres:
         image: postgres:17
@@ -31,18 +57,4 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm format:check
-      - run: pnpm openapi:check
-      - run: pnpm build
-      - run: pnpm build-storybook
-      - run: pnpm test:db-contract
-        env:
-          TEST_DATABASE_URL: postgresql://hyllahq:hyllahq@localhost:5432/hyllahq
-      - run: pnpm test:db
-        env:
-          TEST_DB_DRIVER: postgres
-          TEST_DATABASE_URL: postgresql://hyllahq:hyllahq@localhost:5432/hyllahq
-      - run: pnpm test:e2e:api
-        env:
-          TEST_DATABASE_URL: postgresql://hyllahq:hyllahq@localhost:5432/hyllahq
+      - run: pnpm ${{ matrix.suite }}

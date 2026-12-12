@@ -470,7 +470,8 @@ TEST_DATABASE_URL=postgresql://hyllahq_test:hyllahq_test@localhost:5432/hyllahq_
 ```
 
 Append a file name such as `variants.contract.test.ts` to run one file. The suite uses SQLite alone
-when `TEST_DATABASE_URL` is unset. To create the role and database once:
+when `TEST_DATABASE_URL` is unset. PostgreSQL runs take one test file at a time, to keep the load
+down. To create the role and database once:
 
 ```sql
 CREATE ROLE hyllahq_test LOGIN PASSWORD 'hyllahq_test' CREATEDB;

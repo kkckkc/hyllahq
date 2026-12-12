@@ -8,6 +8,7 @@ import { createJwtTokenService } from '../../auth/jwtTokenService';
 import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
+import { repositoryPrototype } from '../../db/contract-tests/repositoryPrototype';
 import { createAdminUser } from '../auth/createAdminUser';
 import { setValue } from '../values/valueService';
 import { convertValue } from './attributeMigration';
@@ -306,13 +307,15 @@ describe('attribute migration API', () => {
     const after = await db.events.headSequence('default');
     const historyPath = `${base}/entities/${record}/history`;
     const before = await (await call('GET', historyPath)).json();
-    const insertChanges = db.history.insertChanges.bind(db.history);
-    using historyWrite = vi
-      .spyOn(db.history, 'insertChanges')
-      .mockImplementationOnce(async rows => {
-        await insertChanges(rows);
-        throw new Error('History write failed');
-      });
+    const history = repositoryPrototype(db.history);
+    const { insertChanges } = history;
+    using historyWrite = vi.spyOn(history, 'insertChanges').mockImplementationOnce(async function (
+      this: typeof history,
+      rows
+    ) {
+      await insertChanges.call(this, rows);
+      throw new Error('History write failed');
+    });
 
     const request = { type: 'number', config: { decimals: 0 } };
     const failed = await call('POST', `${base}/attributes/${id}/apply-migration`, request);
@@ -442,7 +445,7 @@ describe('attribute migration API', () => {
     const before = await state();
 
     using setGroups = vi
-      .spyOn(db.attributes, 'setAttributeGroups')
+      .spyOn(repositoryPrototype(db.attributes), 'setAttributeGroups')
       .mockRejectedValueOnce(new Error('Group membership write failed'));
     const response = await call('PATCH', `${base}/attributes/${id}`, {
       ...target,

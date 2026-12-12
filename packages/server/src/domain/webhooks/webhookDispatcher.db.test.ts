@@ -127,7 +127,7 @@ const change = (label: string) =>
         new: { label }
       }
     ]);
-    return db.events.headSequence('default');
+    return tx.events.headSequence('default');
   });
 
 const reload = async (id: string) => (await db.webhooks.getWebhook('default', id))!;

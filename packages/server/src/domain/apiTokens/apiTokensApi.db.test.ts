@@ -7,6 +7,7 @@ import { createJwtTokenService } from '../../auth/jwtTokenService';
 import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
+import { repositoryPrototype } from '../../db/contract-tests/repositoryPrototype';
 import { createAdminUser } from '../auth/createAdminUser';
 import { hashApiToken } from './apiTokens';
 
@@ -129,7 +130,8 @@ describe('API tokens', () => {
   });
 
   it('rolls back token creation when the security event write fails', async () => {
-    vi.spyOn(db.auth, 'createSecurityEvent').mockRejectedValueOnce(new Error('Event write failed'));
+    using writeEvent = vi.spyOn(repositoryPrototype(db.auth), 'createSecurityEvent');
+    writeEvent.mockRejectedValueOnce(new Error('Event write failed'));
 
     const { response } = await createToken();
 
