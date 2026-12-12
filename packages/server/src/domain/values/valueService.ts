@@ -186,19 +186,28 @@ const localesOf = async (
 const withSources = (policy: EffectivePolicy | undefined) =>
   policy ? { sources: policy.sources } : {};
 
-/** Rebuilds what is shown for one entity from the candidates on it and its ancestors. */
-export const rebuildProjection = async (
+/**
+ * What is shown for one entity from the candidates on it and its ancestors. With `readable`, only
+ * those values take part, so it is what a limited reader is shown.
+ */
+export const projectValues = async (
   db: DatabaseAdapter,
   workspaceId: string,
   entityId: string,
-  { fallbacks: override }: Options = {}
+  {
+    fallbacks: override,
+    readable
+  }: Options & { readable?: (attributeId: string, locale: string) => boolean } = {}
 ) => {
   const locales = await localesOf(db, workspaceId, override);
   const policies = await policiesByAttribute(db, workspaceId);
   const chain = await entityChain(db, workspaceId, entityId);
   const allowed = await familyAttributeIds(db, workspaceId, entityId);
   const candidates = (await db.values.listCandidates(workspaceId, chain)).filter(
-    candidate => candidate.state === 'active' && allowed.has(candidate.attribute_id)
+    candidate =>
+      candidate.state === 'active' &&
+      allowed.has(candidate.attribute_id) &&
+      (readable?.(candidate.attribute_id, candidate.locale) ?? true)
   );
 
   const addresses = new Map<string, { attribute: string; locale: string; channel: string }>();
@@ -229,6 +238,17 @@ export const rebuildProjection = async (
     }
   }
 
+  return resolved;
+};
+
+/** Rebuilds what is stored as shown for one entity. */
+export const rebuildProjection = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  entityId: string,
+  options: Options = {}
+) => {
+  const resolved = await projectValues(db, workspaceId, entityId, options);
   await db.values.setResolved(workspaceId, entityId, resolved);
   await refreshCompleteness(db, workspaceId, entityId);
   return resolved;
@@ -805,12 +825,24 @@ export const readValues = async (
     channel = '',
     includeDormant = false
   }: { locale?: string; channel?: string; includeDormant?: boolean },
-  { fallbacks: override }: Options = {}
+  {
+    fallbacks: override,
+    readable
+  }: Options & {
+    /**
+     * Whether the reader may see values of the attribute at the locale (`''` for none). Others
+     * take no part, so a readable fallback is used in their place. Leave out for everything.
+     */
+    readable?: (attributeId: string, locale: string) => boolean;
+  } = {}
 ): Promise<ReadValue[]> => {
   const chain = await entityChain(db, workspaceId, entityId);
   const policies = await policiesByAttribute(db, workspaceId);
   const locales = await localesOf(db, workspaceId, override);
-  const candidates = await db.values.listCandidates(workspaceId, chain);
+  const stored = await db.values.listCandidates(workspaceId, chain);
+  const candidates = readable
+    ? stored.filter(candidate => readable(candidate.attribute_id, candidate.locale))
+    : stored;
   const openConflicts = await db.conflicts.listOpenForEntities(workspaceId, chain);
 
   const allowed = await familyAttributeIds(db, workspaceId, entityId);

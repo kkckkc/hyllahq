@@ -4,7 +4,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { type AuthenticatedEvent, auditSourceOf, tokenIdOf } from '../../middleware/auth';
 import { AttributeValueError } from '../attributes/attributeValues';
 import { enforceAccess } from '../../utils/access';
-import { isViewable, viewableAttributes, viewableLocales } from '../workspace/recordAccess';
+import { viewableValues } from '../workspace/recordAccess';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import {
@@ -161,44 +161,41 @@ const router = base.router({
     list: values.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       found(await context.db.entities.getEntity(input.workspace, input.id), 'Entity not found');
-      const resolved = await orBadRequest(
-        readValues(context.db, input.workspace, input.id, {
-          locale: toStored(input.locale),
-          channel: toStored(input.channel),
-          includeDormant: input.include_dormant === 'true'
-        })
-      );
-      const readable = await viewableAttributes(
+      const readable = await viewableValues(
         context.db,
         context.event.context.access!,
         input.workspace,
         input.id
       );
-      return toApiValues(
-        context.db,
-        resolved.filter(value => readable(value.attribute_id))
+      const resolved = await orBadRequest(
+        readValues(
+          context.db,
+          input.workspace,
+          input.id,
+          {
+            locale: toStored(input.locale),
+            channel: toStored(input.channel),
+            includeDormant: input.include_dormant === 'true'
+          },
+          { readable }
+        )
       );
+      return toApiValues(context.db, resolved);
     }),
 
     candidates: values.candidates.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       found(await context.db.entities.getEntity(input.workspace, input.id), 'Entity not found');
       const candidates = await context.db.values.listCandidates(input.workspace, [input.id]);
-      const reach = await viewableLocales(
-        context.db,
-        context.event.context.access!,
-        input.workspace,
-        input.id
-      );
-      const readable = await viewableAttributes(
+      const readable = await viewableValues(
         context.db,
         context.event.context.access!,
         input.workspace,
         input.id
       );
       const chain = await orBadRequest(entityChain(context.db, input.workspace, input.id));
-      const visible = candidates.filter(
-        candidate => isViewable(reach, candidate.locale) && readable(candidate.attribute_id)
+      const visible = candidates.filter(candidate =>
+        readable(candidate.attribute_id, candidate.locale)
       );
       const names = await namesFor(context.db, visible.map(provenanceOf));
       return Promise.all(
@@ -219,11 +216,20 @@ const router = base.router({
     get: values.get.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       found(await context.db.entities.getEntity(input.workspace, input.id), 'Entity not found');
+      const readable = await viewableValues(
+        context.db,
+        context.event.context.access!,
+        input.workspace,
+        input.id
+      );
       const resolved = await orBadRequest(
-        readValues(context.db, input.workspace, input.id, {
-          locale: toStored(input.locale),
-          channel: toStored(input.channel)
-        })
+        readValues(
+          context.db,
+          input.workspace,
+          input.id,
+          { locale: toStored(input.locale), channel: toStored(input.channel) },
+          { readable }
+        )
       );
       const match = found(
         resolved.find(value => value.attribute_id === input.attribute_id) ?? null,
@@ -252,10 +258,19 @@ const router = base.router({
           input.source_locale === undefined ? {} : { sourceLocale: toStored(input.source_locale) }
         )
       );
-      const resolved = await readValues(context.db, input.workspace, input.id, {
-        locale,
-        channel
-      });
+      const readable = await viewableValues(
+        context.db,
+        context.event.context.access!,
+        input.workspace,
+        input.id
+      );
+      const resolved = await readValues(
+        context.db,
+        input.workspace,
+        input.id,
+        { locale, channel },
+        { readable }
+      );
       const match = resolved.find(value => value.attribute_id === input.attribute_id);
       return match ? (await toApiValues(context.db, [match]))[0]! : null;
     }),

@@ -1,5 +1,4 @@
 import { assetLinksContract } from '@hyllahq/api-types/assetLinksContract';
-import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
@@ -14,7 +13,7 @@ import {
 import { openChangeSet } from '../history/historyService';
 import { entityChain } from '../values/valueService';
 import { entityDepth, readTitles } from '../variants/variantTree';
-import { viewableAttributesAnywhere, visibleTo } from '../workspace/recordAccess';
+import { valueReachesOf, visibleTo } from '../workspace/recordAccess';
 import { recordHiddenChange, recordLinkChange } from './assetLinkHistory';
 import {
   LinkConflict,
@@ -325,8 +324,7 @@ const router = base.router({
         context.db,
         input.workspace,
         [...seen],
-        localesAnywhere(access!, 'data.view'),
-        await viewableAttributesAnywhere(context.db, access!, input.workspace)
+        await valueReachesOf(context.db, access!, input.workspace, [...seen])
       );
       const items = [];
       for (const link of visible) {

@@ -2,7 +2,7 @@ import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ChannelDb } from '../locales/db/localesDatabase';
 import { readValues } from '../values/valueService';
-import { isViewable, viewableAttributes, viewableLocales } from '../workspace/recordAccess';
+import { isViewable, valueReachOf, viewableLocales } from '../workspace/recordAccess';
 
 export type ExportedEntity = {
   entity_id: string;
@@ -43,6 +43,7 @@ export const flattenToLevel = async (
     return depth;
   };
 
+  const reachFor = access === undefined ? undefined : await valueReachOf(db, access, workspaceId);
   const exported: ExportedEntity[] = [];
   for (const entity of entities) {
     const depth = depthOf(entity.id);
@@ -55,23 +56,19 @@ export const flattenToLevel = async (
       continue;
     }
 
-    const values = await readValues(db, workspaceId, entity.id, {
-      locale,
-      channel: channel.code
-    });
-    // A user limited to attribute groups gets the attributes within reach
-    const readable =
-      access === undefined
-        ? () => true
-        : await viewableAttributes(db, access, workspaceId, entity.id);
+    // A limited user gets the values within reach, with readable fallbacks for the rest
+    const readable = await reachFor?.(entity.id);
+    const values = await readValues(
+      db,
+      workspaceId,
+      entity.id,
+      { locale, channel: channel.code },
+      readable ? { readable } : {}
+    );
     exported.push({
       entity_id: entity.id,
       level: depth,
-      values: Object.fromEntries(
-        values
-          .filter(value => readable(value.attribute_id))
-          .map(value => [value.attribute_id, value.value])
-      )
+      values: Object.fromEntries(values.map(value => [value.attribute_id, value.value]))
     });
   }
   return exported;

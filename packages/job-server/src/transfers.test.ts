@@ -874,4 +874,109 @@ describe('exports', () => {
       [table, 'E-2', 'draft', '', '']
     ]);
   });
+
+  it('writes only values one grant covers, falling back to those it does', async () => {
+    await db.locales.createLocale({
+      workspace_id: 'default',
+      code: 'sv-SE',
+      label: 'Swedish',
+      fallback_code: 'en',
+      enabled: true,
+      created_at: now
+    });
+    const group = async (code: string) => {
+      const id = randomUUID();
+      await db.attributes.createGroup({
+        id,
+        workspace_id: 'default',
+        code,
+        label: code,
+        scope_kind: 'global',
+        scope_id: null,
+        sort_order: 0,
+        sources: null,
+        created_at: now,
+        updated_at: now
+      });
+      return id;
+    };
+    const copy = await group('copy');
+    const tech = await group('tech');
+    await db.entities.setEntityTypeGroups('default', typeId, [copy, tech]);
+    const attribute = async (code: string, groupId: string) =>
+      (
+        await json<{ id: string }>(
+          call('POST', `${base}/attributes`, {
+            code,
+            label: code,
+            type: 'text',
+            config: {},
+            localizable: true,
+            group_ids: [groupId]
+          })
+        )
+      ).id;
+    const title = await attribute('title', copy);
+    const note = await attribute('note', tech);
+    for (const [id, locale, text] of [
+      [title, 'en', 'Title en'],
+      [title, 'sv-SE', 'Title sv'],
+      [note, 'en', 'Note en'],
+      [note, 'sv-SE', 'Note sv']
+    ]) {
+      await call('PUT', `${base}/entities/${chair}/values/${id}/${locale}/*`, { value: text });
+    }
+
+    const user = await db.auth.createUser({
+      id: randomUUID(),
+      username: 'mixed',
+      email: null,
+      display_name: 'mixed',
+      auth_provider: 'local',
+      password_hash: await argon2PasswordHasher.hash(password),
+      is_active: true,
+      is_admin: false,
+      created_at: now,
+      updated_at: now
+    });
+    await db.workspaces.setMemberGrants(
+      'default',
+      user.id,
+      [
+        { role_id: 'editor', catalogs: [], locales: ['sv-SE'], attribute_groups: [tech] },
+        { role_id: 'viewer', catalogs: [], locales: ['en'], attribute_groups: [copy] }
+      ],
+      now
+    );
+    const login = await app.request('/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: 'mixed', password })
+    });
+    cookie = login.headers
+      .getSetCookie()
+      .map(c => c.split(';')[0])
+      .join('; ');
+
+    const started = await json(
+      call('POST', `${base}/transfers/exports`, {
+        attribute_ids: [title, note],
+        locales: ['en', 'sv-SE']
+      })
+    );
+    await runJobs();
+
+    const download = await call('GET', `${base}/transfers/runs/${started['id']}/file`);
+    const rows = parseCsv(await download.text());
+    expect(rows[0]).toEqual(['id', 'status', 'title@en', 'title@sv-SE', 'note@en', 'note@sv-SE']);
+    // The Swedish title is out of reach, so the English one stands in; nothing does for the note
+    expect(rows.find(row => row[0] === chair)).toEqual([
+      chair,
+      'draft',
+      'Title en',
+      'Title en',
+      '',
+      'Note sv'
+    ]);
+  });
 });
