@@ -182,7 +182,7 @@ const RunPanel = ({ id }: { id: string }) => {
       {!data.can_manage && (
         <p className={styles.muted}>
           The record errors and files are for the user who started the job and workspace
-          administrators.
+          administrators, with access to all the data the job was started with.
         </p>
       )}
       {data.can_manage && (

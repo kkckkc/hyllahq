@@ -51,7 +51,7 @@ export const createExportJob = (db: DatabaseAdapter): JobDefinition<ExportPayloa
       db,
       context.workspaceId,
       context.createdBy,
-      payload.token_grant
+      payload
     );
     const attributes: AttributeDb[] = [];
     for (const id of payload.attribute_ids) {

@@ -39925,7 +39925,7 @@
                     },
                     "can_manage": {
                       "type": "boolean",
-                      "description": "The caller started it or manages the workspace: may see its errors and files"
+                      "description": "The caller may see its errors and files: they started it or manage the workspace, and can view all the data it was started with access to"
                     },
                     "can_cancel": {
                       "type": "boolean"
@@ -40176,7 +40176,7 @@
                     },
                     "can_manage": {
                       "type": "boolean",
-                      "description": "The caller started it or manages the workspace: may see its errors and files"
+                      "description": "The caller may see its errors and files: they started it or manage the workspace, and can view all the data it was started with access to"
                     },
                     "can_cancel": {
                       "type": "boolean"
@@ -40439,7 +40439,7 @@
                     },
                     "can_manage": {
                       "type": "boolean",
-                      "description": "The caller started it or manages the workspace: may see its errors and files"
+                      "description": "The caller may see its errors and files: they started it or manage the workspace, and can view all the data it was started with access to"
                     },
                     "can_cancel": {
                       "type": "boolean"
@@ -40707,7 +40707,7 @@
                           },
                           "can_manage": {
                             "type": "boolean",
-                            "description": "The caller started it or manages the workspace: may see its errors and files"
+                            "description": "The caller may see its errors and files: they started it or manage the workspace, and can view all the data it was started with access to"
                           },
                           "can_cancel": {
                             "type": "boolean"
@@ -40937,7 +40937,7 @@
                     },
                     "can_manage": {
                       "type": "boolean",
-                      "description": "The caller started it or manages the workspace: may see its errors and files"
+                      "description": "The caller may see its errors and files: they started it or manage the workspace, and can view all the data it was started with access to"
                     },
                     "can_cancel": {
                       "type": "boolean"
@@ -41194,7 +41194,7 @@
     "/workspaces/{workspace}/transfers/runs/{id}/cancel": {
       "post": {
         "operationId": "transfers.runs.cancel",
-        "description": "For the user who started it or a workspace administrator\n\nAccess: `data.edit` in the workspace.",
+        "description": "For the user who started it or a workspace administrator, with all the access to data it was started with\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -41374,7 +41374,7 @@
                     },
                     "can_manage": {
                       "type": "boolean",
-                      "description": "The caller started it or manages the workspace: may see its errors and files"
+                      "description": "The caller may see its errors and files: they started it or manage the workspace, and can view all the data it was started with access to"
                     },
                     "can_cancel": {
                       "type": "boolean"
@@ -41412,7 +41412,7 @@
     "/workspaces/{workspace}/transfers/runs/{id}/resume": {
       "post": {
         "operationId": "transfers.runs.resume",
-        "description": "Continues a failed or cancelled run where it stopped. For the user who started it or a workspace administrator\n\nAccess: `data.edit` in the workspace.",
+        "description": "Continues a failed or cancelled run where it stopped. For the user who started it or a workspace administrator, with all the access to data it was started with\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -41592,7 +41592,7 @@
                     },
                     "can_manage": {
                       "type": "boolean",
-                      "description": "The caller started it or manages the workspace: may see its errors and files"
+                      "description": "The caller may see its errors and files: they started it or manage the workspace, and can view all the data it was started with access to"
                     },
                     "can_cancel": {
                       "type": "boolean"
