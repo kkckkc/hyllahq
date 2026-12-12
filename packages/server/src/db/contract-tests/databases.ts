@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import type { DatabaseAdapter } from '../database';
 import { createDatabase } from '../factory';
+import { createPostgresDatabase, dropPostgresDatabase, withDatabaseName } from './postgresTemplate';
 
 type TestDatabase = { db: DatabaseAdapter; dispose: () => Promise<void> };
 
@@ -15,19 +16,36 @@ const createSqlite = async (): Promise<TestDatabase> => {
   return { db, dispose: () => db.core.close() };
 };
 
-/** Each test database lives in its own schema, so existing data is left alone. */
+/**
+ * Each test gets its own database, cloned from the template the global setup migrated once.
+ * Without a template (global setup not run) it falls back to a fresh schema.
+ */
 const createPostgres = async (): Promise<TestDatabase> => {
   const url = postgresUrl!;
-  const schema = `test_${randomUUID().replaceAll('-', '')}`;
+  const template = process.env['TEST_DATABASE_TEMPLATE'];
+  const name = `test_${randomUUID().replaceAll('-', '')}`;
+
+  if (template) {
+    await createPostgresDatabase(url, name, template);
+    const db = await createDatabase({ driver: 'postgres', url: withDatabaseName(url, name) });
+    return {
+      db,
+      dispose: async () => {
+        await db.core.close();
+        await dropPostgresDatabase(url, name);
+      }
+    };
+  }
+
   const admin = postgres(url, { onnotice: () => {} });
-  await admin`CREATE SCHEMA ${admin(schema)}`;
-  const db = await createDatabase({ driver: 'postgres', url, schema });
+  await admin`CREATE SCHEMA ${admin(name)}`;
+  const db = await createDatabase({ driver: 'postgres', url, schema: name });
 
   return {
     db,
     dispose: async () => {
       await db.core.close();
-      await admin`DROP SCHEMA ${admin(schema)} CASCADE`;
+      await admin`DROP SCHEMA ${admin(name)} CASCADE`;
       await admin.end();
     }
   };
