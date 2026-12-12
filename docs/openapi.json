@@ -46805,7 +46805,7 @@
     "/workspaces/{workspace}/asset-roles/{role}": {
       "patch": {
         "operationId": "assetRoles.update",
-        "description": "Access: `schema.edit` in the workspace.",
+        "description": "Changes a role. A change that its links or the roles demoting to it do not fit is refused: removing a kind they use, or allowing only one link per level when a record has several or a role demotes to it\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -49120,7 +49120,7 @@
     "/workspaces/{workspace}/assets/{id}/file": {
       "put": {
         "operationId": "assetFiles.replace",
-        "description": "Replaces the file of an asset, keeping its id and tags. The body is the file itself\n\nAccess: `data.edit` in the workspace.",
+        "description": "Replaces the file of an asset, keeping its id and tags. The body is the file itself. A file of a kind that a role the asset is linked in does not take is refused\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",

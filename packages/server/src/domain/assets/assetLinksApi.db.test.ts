@@ -292,6 +292,64 @@ describe('asset roles', () => {
     expect((await call('DELETE', `${base}/asset-roles/detail`)).status).toBe(200);
   });
 
+  const patchRole = (code: string, body: Record<string, unknown>) =>
+    call('PATCH', `${base}/asset-roles/${code}`, body);
+
+  const roleNamed = async (code: string) => {
+    const roles = (await (await call('GET', `${base}/asset-roles`)).json()) as { code: string }[];
+    return roles.find(role => role.code === code);
+  };
+
+  const expectRefused = async (code: string, body: Record<string, unknown>, status: number) => {
+    const before = await roleNamed(code);
+    const links = await list(mossM.id);
+    const response = await patchRole(code, body);
+    expect(response.status, await response.clone().text()).toBe(status);
+    expect(await roleNamed(code)).toEqual(before);
+    expect(await list(mossM.id)).toEqual(links);
+  };
+
+  it('keeps the kinds that linked assets have', async () => {
+    const chart = await assetNamed('sizes.pdf', 'document');
+    await linked(model.id, chart.id, 'size_chart');
+
+    await expectRefused('size_chart', { kinds: ['image'] }, 409);
+    expect((await patchRole('size_chart', { kinds: ['document'] })).status).toBe(200);
+  });
+
+  it('keeps the kinds that a role demoting to it takes', async () => {
+    await expectRefused('gallery', { kinds: ['video'] }, 400);
+    expect((await patchRole('gallery', { kinds: ['image', 'video'] })).status).toBe(200);
+  });
+
+  it('allows one link per level only when no record has several', async () => {
+    const [one, two] = [await assetNamed('one.jpg'), await assetNamed('two.jpg')];
+    await linked(model.id, one.id, 'detail');
+    await linked(model.id, two.id, 'detail');
+
+    await expectRefused('detail', { single: true }, 409);
+
+    // One link each on different levels is one per level
+    await linked(model.id, one.id, 'swatch');
+    await linked(mossM.id, two.id, 'swatch');
+    expect((await patchRole('swatch', { single: true })).status).toBe(200);
+    expect((await has(mossM.id)).filter(entry => entry.startsWith('swatch'))).toEqual([
+      'swatch:two.jpg'
+    ]);
+  });
+
+  it('refuses one link per level for a role that another demotes to', async () => {
+    await expectRefused('gallery', { single: true }, 400);
+  });
+
+  it('does not hold back other changes of a role that has several links', async () => {
+    const [one, two] = [await assetNamed('one.jpg'), await assetNamed('two.jpg')];
+    await linked(model.id, one.id, 'gallery');
+    await linked(model.id, two.id, 'gallery');
+
+    expect((await patchRole('gallery', { label: 'Pictures' })).status).toBe(200);
+  });
+
   it('lets only those who edit the schema change roles', async () => {
     const editor = await userWith('editor', [{ role: 'editor' }]);
     expect((await call('GET', `${base}/asset-roles`, undefined, editor)).status).toBe(200);

@@ -306,7 +306,8 @@ export const assetFilesContract = {
         path: '/workspaces/{workspace}/assets/{id}/file',
         inputStructure: 'detailed',
         description:
-          'Replaces the file of an asset, keeping its id and tags. The body is the file itself'
+          'Replaces the file of an asset, keeping its id and tags. The body is the file itself. ' +
+          'A file of a kind that a role the asset is linked in does not take is refused'
       })
       .input(
         z.object({

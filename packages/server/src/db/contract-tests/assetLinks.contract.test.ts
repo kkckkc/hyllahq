@@ -162,6 +162,22 @@ for (const { driver, create, skip } of databases) {
       expect(await db.assetLinks.getRole('other', 'manual')).toBeNull();
     });
 
+    it('tells the kinds linked in a role, and whether a record has several links in it', async () => {
+      const [a, b] = [await entity(), await entity()];
+      const [one, two] = [await asset(), await asset()];
+      expect(await db.assetLinks.listKindsInRole('default', 'gallery')).toEqual([]);
+
+      await db.assetLinks.createLink(linkOf(a, one.id, 'gallery'));
+      await db.assetLinks.createLink(linkOf(b, two.id, 'gallery'));
+      await db.assetLinks.createLink(linkOf(a, two.id, 'detail'));
+      expect(await db.assetLinks.listKindsInRole('default', 'gallery')).toEqual(['image']);
+      expect(await db.assetLinks.hasCrowdedLevel('default', 'gallery')).toBe(false);
+
+      await db.assetLinks.createLink(linkOf(a, two.id, 'gallery', 1));
+      expect(await db.assetLinks.hasCrowdedLevel('default', 'gallery')).toBe(true);
+      expect(await db.assetLinks.hasCrowdedLevel('other', 'gallery')).toBe(false);
+    });
+
     it('forgets the demotion to a role that is deleted', async () => {
       await db.assetLinks.createRole(role('extra'));
       await db.assetLinks.createRole(role('hero', { single: true, demote_to: 'extra' }));
