@@ -87,9 +87,11 @@ const requireAccount = async (db: DatabaseAdapter, workspace: string, id: string
 const securityEvent = (
   context: Context,
   type: SecurityEventType,
-  user: Pick<UserDbResult, 'id' | 'username'>
+  user: Pick<UserDbResult, 'id' | 'username'>,
+  attribution?: { actor_user_id: string; target_token_id: string }
 ) =>
   recordSecurityEvent(context.db, {
+    ...attribution,
     type,
     username: user.username,
     user_id: user.id,
@@ -185,15 +187,19 @@ const router = base.router({
     }),
 
     revokeToken: accounts.revokeToken.handler(async ({ input, context }) => {
-      const { db } = context;
-      const account = await requireAccount(db, input.workspace, input.id);
-      const token = await db.apiTokens.getToken(input.token_id);
-      if (token?.user_id !== account.id) {
-        throw new ORPCError('NOT_FOUND', { message: 'Token not found' });
-      }
-      if (await db.apiTokens.revokeToken(token.id, new Date())) {
-        await securityEvent(context, 'api_token_revoked', account);
-      }
+      await context.db.core.transaction(async tx => {
+        const account = await requireAccount(tx, input.workspace, input.id);
+        const token = await tx.apiTokens.getToken(input.token_id);
+        if (token?.user_id !== account.id || token.workspace_id !== input.workspace) {
+          throw new ORPCError('NOT_FOUND', { message: 'Token not found' });
+        }
+        if (await tx.apiTokens.revokeToken(token.id, new Date())) {
+          await securityEvent({ ...context, db: tx }, 'api_token_revoked', account, {
+            actor_user_id: context.event.context.user.id,
+            target_token_id: token.id
+          });
+        }
+      });
       return { ok: true };
     })
   }

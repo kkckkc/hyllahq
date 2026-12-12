@@ -91,6 +91,7 @@ for (const { driver, create, skip } of databases) {
       author,
       submitted_at: null,
       decided_by: null,
+      decision_token: null,
       decided_at: null,
       decision_comment: null,
       created_at: now,
@@ -138,14 +139,16 @@ for (const { driver, create, skip } of databases) {
       const decided: ChangeRequestDb = {
         ...saved,
         title: 'Renamed',
-        status: 'rejected',
+        status: 'approved',
         submitted_at: now,
         decided_by: approver,
+        decision_token: 'approval-token',
         decided_at: later,
-        decision_comment: 'No',
+        decision_comment: 'Approved',
         updated_at: later
       };
-      await db.changeRequests.updateRequest(decided);
+      expect(await db.changeRequests.updateRequest(decided, 'draft')).toBe(true);
+      expect(await db.changeRequests.updateRequest(saved, 'draft')).toBe(false);
       await db.changeRequests.replaceItems(saved.id, [item(saved.id, { attribute_id: 'a9' })]);
 
       expect(await db.changeRequests.getRequest('default', saved.id)).toEqual(decided);

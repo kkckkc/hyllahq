@@ -105,9 +105,11 @@ const RequestReview = ({
           ))}
         </TableBody>
       </Table>
-      {request.data.decision_comment && (
+      {(request.data.decision_comment || request.data.decision_token) && (
         <p className={styles.decision}>
-          {request.data.decided_by?.name ?? 'An approver'}: {request.data.decision_comment}
+          {request.data.decided_by?.name ?? 'An approver'}
+          {request.data.decision_token ? ` (API token ${request.data.decision_token})` : ''}
+          {request.data.decision_comment ? `: ${request.data.decision_comment}` : ''}
         </p>
       )}
       {status === 'pending' && canApprove && (
