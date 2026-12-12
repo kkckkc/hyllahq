@@ -51,6 +51,8 @@ export type EntityFilter = {
   root_catalog?: string;
   /** Only entities, and variants below them, whose root is in one of these catalogs. */
   in_catalogs?: readonly string[];
+  /** Only the roots this search matches, and every variant below them. */
+  matching_roots?: EntityMatchFilter;
 };
 
 /**
@@ -63,7 +65,7 @@ export type ValueReachFilter = {
   attributes?: readonly string[];
 };
 
-export type EntitySearchFilter = {
+export type EntityMatchFilter = {
   entity_type_id: string;
   /** Matches the id, external identifiers and active text values, ignoring case. */
   q?: string;
@@ -84,6 +86,9 @@ export type EntitySearchFilter = {
    * out for all values; an empty list covers none.
    */
   value_reach?: readonly ValueReachFilter[];
+};
+
+export type EntitySearchFilter = EntityMatchFilter & {
   limit: number;
   offset: number;
 };
@@ -145,6 +150,8 @@ export type EntitiesDatabase = {
     workspaceId: string,
     filter: EntitySearchFilter
   ): Promise<{ items: EntitySearchRow[]; total: number }>;
+  /** The ids of every root entity the search matches, in id order. */
+  searchEntityIds(workspaceId: string, filter: EntityMatchFilter): Promise<string[]>;
   getEntity(workspaceId: string, id: string): Promise<EntityDb | null>;
   /** The entities among these ids, in no particular order; unknown ids are left out. */
   getEntities(workspaceId: string, ids: readonly string[]): Promise<EntityDb[]>;

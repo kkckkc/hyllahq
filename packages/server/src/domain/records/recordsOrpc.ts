@@ -1,11 +1,14 @@
+import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
+import type { Access } from '@hyllahq/api-types/permissions';
 import { recordsContract } from '@hyllahq/api-types/recordsContract';
-import { implement } from '@orpc/server';
+import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { requireWorkspace } from '../../utils/orpcHelpers';
-import { catalogReach } from '../entities/entitiesOrpc';
+import type { EntityFilter } from '../entities/db/entitiesDatabase';
+import { asksUnreadableLocale, catalogReach, reachedSearch } from '../entities/searchReach';
 import { lookupRecords, readRecords } from './bulkRead';
 import { writeRecords } from './bulkWrite';
 
@@ -13,21 +16,61 @@ type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(recordsContract).$context<Context>().use(enforceAccess);
 
+type RecordQuery = EntitySearchFilterInput & {
+  entity_type_id?: string;
+  parent_id?: string;
+  root_matches?: 'true' | 'false';
+};
+
+/** What the records asked for must match, held to what the user can read. */
+const recordFilter = async (
+  db: DatabaseAdapter,
+  access: Access,
+  workspace: string,
+  { root_matches, entity_type_id, parent_id, ...search }: RecordQuery
+): Promise<EntityFilter> => {
+  const reach = catalogReach(access);
+  if (root_matches !== 'true') {
+    const { q, outdated_locale, completeness_channel, ...rest } = search;
+    const { completeness_locale, completeness_max, ...plain } = rest;
+    const searchOnly = [
+      q,
+      outdated_locale,
+      completeness_channel,
+      completeness_locale,
+      completeness_max
+    ];
+    if (searchOnly.some(value => value !== undefined)) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'These filters need root_matches=true'
+      });
+    }
+    return { ...plain, entity_type_id, parent_id, ...reach };
+  }
+  if (entity_type_id === undefined) {
+    throw new ORPCError('BAD_REQUEST', { message: 'root_matches needs an entity_type_id' });
+  }
+  if (asksUnreadableLocale(access, search)) {
+    throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
+  }
+  return {
+    parent_id,
+    ...reach,
+    matching_roots: await reachedSearch(db, access, workspace, { ...search, entity_type_id })
+  };
+};
+
 const router = base.router({
   records: {
     list: base.records.list.handler(async ({ input, context }) => {
       const { db } = context;
       const access = context.event.context.access!;
-      const { workspace, after, limit, include, locales, ...filter } = input;
+      const { workspace, after, limit, include, locales, ...query } = input;
       await requireWorkspace(db, workspace);
+      const filter = await recordFilter(db, access, workspace, query);
       // Read first, so that following the feed from here misses nothing written meanwhile
       const position = await db.events.headSequence(workspace);
-      const ids = await db.entities.listEntityIdsAfter(
-        workspace,
-        { ...filter, ...catalogReach(access) },
-        after ?? null,
-        limit + 1
-      );
+      const ids = await db.entities.listEntityIdsAfter(workspace, filter, after ?? null, limit + 1);
       const page = ids.slice(0, limit);
       const byId = new Map(
         (await db.entities.getEntities(workspace, page)).map(entity => [entity.id, entity])

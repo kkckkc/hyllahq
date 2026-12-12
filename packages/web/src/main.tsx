@@ -5,21 +5,37 @@ import { TooltipProvider } from '@hyllahq/components/Tooltip';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { onDevUserSwitch } from './dev/devUserSwitchEvents';
 import { onSessionExpired } from './lib/apiClient';
 import { queryClient } from './lib/queryClient';
 import { router } from './router';
 
+initTheme();
+
+const root = createRoot(document.getElementById('root')!);
+let reloadingForDevUserSwitch = false;
+
+onDevUserSwitch(initiatedHere => {
+  if (reloadingForDevUserSwitch) return;
+  reloadingForDevUserSwitch = true;
+
+  flushSync(() => root.render(<p role="status">Switching user…</p>));
+  queryClient.clear();
+  // A fresh document also discards router state and other account-specific UI state.
+  if (initiatedHere) window.location.replace('/');
+  else window.location.reload();
+});
+
 onSessionExpired(() => {
   const { pathname, href } = router.state.location;
-  if (pathname === '/login') return;
+  if (pathname === '/login' || reloadingForDevUserSwitch) return;
   queryClient.clear();
   router.navigate({ to: '/login', search: { redirect: href } });
 });
 
-initTheme();
-
-createRoot(document.getElementById('root')!).render(
+root.render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>

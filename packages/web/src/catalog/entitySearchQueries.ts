@@ -17,6 +17,8 @@ export type EntitySearch = {
   completenessLocale?: string;
   /** Only records that are not fully complete */
   incomplete?: boolean;
+  /** The attribute columns to show, instead of the key attributes */
+  attributeIds?: readonly string[];
   page: number;
 };
 
@@ -32,6 +34,7 @@ export const entitySearchQuery = (
     completenessChannel,
     completenessLocale,
     incomplete,
+    attributeIds,
     page
   }: EntitySearch
 ) =>
@@ -49,6 +52,7 @@ export const entitySearchQuery = (
       completenessChannel ?? null,
       completenessLocale ?? null,
       incomplete ?? false,
+      attributeIds ?? null,
       page
     ],
     queryFn: () =>
@@ -63,6 +67,7 @@ export const entitySearchQuery = (
         completeness_channel: completenessChannel,
         completeness_locale: completenessLocale,
         completeness_max: incomplete ? 99 : undefined,
+        attribute_ids: attributeIds?.join(','),
         limit: PAGE_SIZE,
         offset: (page - 1) * PAGE_SIZE
       }),

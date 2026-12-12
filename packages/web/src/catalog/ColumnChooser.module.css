@@ -1,0 +1,8 @@
+.chooser {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-height: 18rem;
+  overflow: auto;
+  padding: 0.5rem 0;
+}

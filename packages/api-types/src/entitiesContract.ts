@@ -6,6 +6,12 @@ import { scopeSchema, unscoped } from './valuesContract';
 export const entityStatuses = ['draft', 'active', 'archived'] as const;
 export const entityStatusSchema = z.enum(entityStatuses);
 
+export const splitList = (text: string) =>
+  text
+    .split(',')
+    .map(part => part.trim())
+    .filter(part => part !== '');
+
 export type EntityStatus = z.infer<typeof entityStatusSchema>;
 
 /** System fields only; attribute values are handled separately. */
@@ -57,6 +63,36 @@ export const entitySearchItemSchema = z.object({
     .describe('Percentage for the requested completeness channel and locale')
 });
 
+/** What narrows a record list, besides the entity type. A saved view keeps these. */
+export const entitySearchFilterShape = {
+  q: z.string().optional().describe('Matches id, external identifiers and text values'),
+  status: entityStatusSchema.optional(),
+  family_id: z.string().optional(),
+  catalog: z.string().optional().describe('Only records in this catalog'),
+  outdated_locale: z
+    .string()
+    .optional()
+    .describe('Only records with a translation into this locale that is outdated'),
+  completeness_channel: z
+    .string()
+    .optional()
+    .describe('The channel whose completeness filters and scores the records'),
+  completeness_locale: z
+    .string()
+    .optional()
+    .describe("With the channel: the locale, or '' for a channel without an enabled locale"),
+  completeness_max: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(100)
+    .optional()
+    .describe('Only records whose completeness is at most this percentage, so 99 is incomplete')
+};
+
+export const entitySearchFilterSchema = z.object(entitySearchFilterShape);
+export type EntitySearchFilterInput = z.infer<typeof entitySearchFilterSchema>;
+
 export const entityColumnSchema = z.object({
   attribute_id: z.string(),
   label: z.string()
@@ -99,32 +135,13 @@ export const entitiesContract = {
       .input(
         workspaceParam.extend({
           entity_type_id: z.string(),
-          q: z.string().optional().describe('Matches id, external identifiers and text values'),
-          status: entityStatusSchema.optional(),
-          family_id: z.string().optional(),
-          catalog: z.string().optional().describe('Only records in this catalog'),
-          outdated_locale: z
+          ...entitySearchFilterShape,
+          attribute_ids: z
             .string()
-            .optional()
-            .describe('Only records with a translation into this locale that is outdated'),
-          completeness_channel: z
-            .string()
-            .optional()
-            .describe('The channel whose completeness filters and scores the records'),
-          completeness_locale: z
-            .string()
+            .transform(splitList)
             .optional()
             .describe(
-              "With the channel: the locale, or '' for a channel without an enabled locale"
-            ),
-          completeness_max: z.coerce
-            .number()
-            .int()
-            .min(0)
-            .max(100)
-            .optional()
-            .describe(
-              'Only records whose completeness is at most this percentage, so 99 is incomplete'
+              'Comma separated attribute ids to return as columns, instead of the key attributes'
             ),
           limit: z.coerce.number().int().min(1).max(100).default(50),
           offset: z.coerce.number().int().min(0).default(0)
@@ -132,7 +149,9 @@ export const entitiesContract = {
       )
       .output(
         z.object({
-          columns: z.array(entityColumnSchema).describe('The key attributes, in attribute order'),
+          columns: z
+            .array(entityColumnSchema)
+            .describe('The key attributes, or those asked for, in attribute order'),
           items: z.array(entitySearchItemSchema),
           total: z.number().int()
         })

@@ -18,6 +18,7 @@
     - @id:hh.access.dev-user-switch @experimental
       In local development, the user menu and workspace chooser let a developer unlock the switcher with a developer
       key and sign in as any active person without their password, even when the current user has no workspace access.
+      Open tabs hide the previous user's actions and reload as the new user.
       Production startup rejects the switcher settings.
 
     - @id:hh.access.workspace-switcher
@@ -236,6 +237,19 @@
       disappear when a change to attribute group membership puts the attribute outside the record's family, and
       return if the family includes the attribute again.
 
+    - @id:hh.catalog.list-columns
+      Users can choose which text, number, date, select and yes/no attributes the record list shows as columns,
+      instead of the key attributes.
+
+    - @id:hh.catalog.saved-views
+      Users can save the list's filters and columns as a named view, private or shared with everyone in the
+      workspace. Saved views are listed beside the records with how many each matches, and can be opened in the
+      bulk edit grid. Only the maker changes a view; workspace administrators can also delete a shared one.
+      Each user sees only the records they may read.
+      - @id:hh.catalog.saved-views.watch
+        Users can watch a view and are told in their inbox when records enter or leave it, checked every 15 minutes
+        by a background job. The notification counts the records added and removed.
+
     - @id:hh.catalog.create
       Users with edit rights can create records of any entity type and family, and add them to catalogs as they are
       created.
@@ -255,8 +269,8 @@
       Users can assign categories, add relations to other records, and manage external identifiers on a record.
 
     - @id:hh.catalog.bulk-grid @status:partial
-      Users who may edit records can open a record type's records in a spreadsheet-style grid (with the list's
-      filters): records down with their variants indented, attributes across, for a chosen channel and locale. They
+      Users who may edit records can open a record type's records in a spreadsheet-style grid (with all the list's
+      filters and chosen columns): records down with their variants indented, attributes across, for a chosen channel and locale. They
       edit cells in place, paste ranges from a spreadsheet, fill down and find and replace over text cells. Values
       that come from a parent are shown as inherited and attributes owned by another source are read-only. Text,
       number, date, select and yes/no attributes can be edited here; other types are edited on the record.

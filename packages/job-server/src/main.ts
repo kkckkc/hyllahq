@@ -8,6 +8,10 @@ import {
   maintenanceSchedules
 } from '@hyllahq/server/domain/jobs/maintenanceJobs';
 import { ensureSystemSchedules } from '@hyllahq/server/domain/jobs/scheduling';
+import {
+  createViewWatchJob,
+  viewWatchSchedule
+} from '@hyllahq/server/domain/savedViews/viewWatchJob';
 import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
 import { createWebhookDispatcher } from '@hyllahq/server/domain/webhooks/webhookDispatcher';
 import { createStorage } from '@hyllahq/server/storage/storageFactory';
@@ -23,7 +27,8 @@ const main = async () => {
   await ensureSystemSchedules(db, [
     ...maintenanceSchedules,
     assetRightsSchedule,
-    assetPhashSchedule
+    assetPhashSchedule,
+    viewWatchSchedule
   ]);
 
   const server = createJobServer({
@@ -32,7 +37,8 @@ const main = async () => {
     definitions: [
       ...createMaintenanceJobs(db, config),
       ...createTransferJobs(db),
-      ...createAssetJobs(db, storage)
+      ...createAssetJobs(db, storage),
+      createViewWatchJob(db)
     ]
   });
 

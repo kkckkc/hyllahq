@@ -36,6 +36,7 @@ import { NewWorkspacePage } from './workspaces/NewWorkspacePage';
 import { WorkspacesPage } from './workspaces/WorkspacesPage';
 import { HomePage } from './routes/HomePage';
 import { entityStatuses } from '@hyllahq/api-types/entitiesContract';
+import { ViewRedirect } from './catalog/views/ViewRedirect';
 import { CatalogPage, type CatalogSearch } from './catalog/CatalogPage';
 import { RecordGridPage } from './catalog/grid/RecordGridPage';
 import { EntityDetailPage } from './catalog/EntityDetailPage';
@@ -164,6 +165,12 @@ const catalogRoute = createRoute({
         : {}),
       ...(search['incomplete'] === true || search['incomplete'] === 'true'
         ? { incomplete: true }
+        : {}),
+      ...(Array.isArray(search['columns'])
+        ? { columns: search['columns'].filter(column => typeof column === 'string') }
+        : {}),
+      ...(typeof search['view'] === 'string' && search['view'] !== ''
+        ? { view: search['view'] }
         : {}),
       ...(Number.isInteger(page) && page > 1 ? { page } : {})
     };
@@ -474,6 +481,13 @@ const inboxRoute = createRoute({
   component: NotificationsPage
 });
 
+const savedViewRoute = createRoute({
+  beforeLoad: requireCan('data.view'),
+  getParentRoute: () => workspaceRoute,
+  path: 'views/$viewId',
+  component: () => <ViewRedirect viewId={savedViewRoute.useParams().viewId} />
+});
+
 const catalogsRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'catalogs',
@@ -609,6 +623,7 @@ export const router = createRouter({
         assetRolesRoute,
         assetsRoute,
         inboxRoute,
+        savedViewRoute,
         catalogsRoute,
         channelsRoute,
         completenessRoute,

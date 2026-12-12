@@ -7,7 +7,8 @@ export const NOTIFICATION_KINDS = [
   'asset.rights_expired',
   'change.submitted',
   'change.approved',
-  'change.rejected'
+  'change.rejected',
+  'view.changed'
 ] as const;
 export const notificationKindSchema = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof notificationKindSchema>;
@@ -22,6 +23,7 @@ export const notificationSchema = z.object({
     .string()
     .nullable()
     .describe('The change request it is about, while it exists'),
+  view_id: z.string().nullable().describe('The saved view it is about, while it exists'),
   read_at: z.string().nullable(),
   created_at: z.string()
 });

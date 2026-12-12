@@ -21,6 +21,7 @@ import { PostgresValuesDatabase } from '../domain/values/db/postgresValues';
 import { PostgresVariantsDatabase } from '../domain/variants/db/postgresVariants';
 import { PostgresEventsDatabase } from '../domain/events/db/postgresEvents';
 import { PostgresNotificationsDatabase } from '../domain/notifications/db/postgresNotifications';
+import { PostgresSavedViewsDatabase } from '../domain/savedViews/db/postgresSavedViews';
 import { PostgresAssetDeliveryDatabase } from '../domain/assets/db/postgresAssetDelivery';
 import { PostgresAssetLinksDatabase } from '../domain/assets/db/postgresAssetLinks';
 import { PostgresAssetsDatabase } from '../domain/assets/db/postgresAssets';
@@ -56,6 +57,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   assetLinks: new PostgresAssetLinksDatabase(sql),
   assetDelivery: new PostgresAssetDeliveryDatabase(sql),
   notifications: new PostgresNotificationsDatabase(sql),
+  savedViews: new PostgresSavedViewsDatabase(sql),
   changeRequests: new PostgresChangeRequestsDatabase(sql),
   core: {
     driver: 'postgres',
@@ -117,6 +119,7 @@ export const createPostgresDatabase = async (
     assetLinks: new PostgresAssetLinksDatabase(sql),
     assetDelivery: new PostgresAssetDeliveryDatabase(sql),
     notifications: new PostgresNotificationsDatabase(sql),
+    savedViews: new PostgresSavedViewsDatabase(sql),
     changeRequests: new PostgresChangeRequestsDatabase(sql),
     core: {
       driver: 'postgres',

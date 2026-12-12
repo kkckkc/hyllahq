@@ -152,7 +152,8 @@ Set these in `packages/server/.env`. The server refuses to start with any of the
 For `pnpm dev`, set `DEV_USER_SWITCHER_TRUSTED_PROXIES=127.0.0.1` for the Vite proxy. Open
 `http://localhost:5180`, sign in, and open **Switch user (dev)** from the user menu or the workspace
 chooser. Enter the developer key to switch to any active person without their password. The browser
-keeps the key in memory for the current tab, so you can switch back from a user with no workspace access.
+keeps the key in memory until the tab reloads. A successful switch reloads open HyllaHQ tabs. To
+switch again, open the switcher and re-enter the developer key.
 
 For direct API access, connect from loopback and send the key in `X-Dev-Switcher-Key` on the user list
 and switch requests. A connection from an address listed as a trusted proxy must supply a valid

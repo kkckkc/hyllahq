@@ -9,6 +9,8 @@ export type NotificationDb = {
   asset_id: string | null;
   /** The change request it is about; null once it is deleted. */
   change_request_id: string | null;
+  /** The saved view it is about; null once it is deleted. */
+  view_id: string | null;
   title: string;
   body: string;
   /** What the notification is about, so that it is made once for a user. */

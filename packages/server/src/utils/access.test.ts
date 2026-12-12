@@ -70,6 +70,8 @@ describe('access rules on the contract', () => {
     const ownWebhooks = (key: string) => key.startsWith('webhooks.');
     // Reading one's own notifications marks them read; it changes no workspace data
     const ownNotifications = (key: string) => key.startsWith('notifications.');
+    // A saved view is its maker's list filter, also when shared; it changes no workspace data
+    const ownViews = (key: string) => key.startsWith('savedViews.');
     const offenders = procedures.filter(
       p =>
         p.method !== 'GET' &&
@@ -78,7 +80,8 @@ describe('access rules on the contract', () => {
         !readOnlyJobs.includes(p.key) &&
         !readOnlyLookups.includes(p.key) &&
         !ownWebhooks(p.key) &&
-        !ownNotifications(p.key)
+        !ownNotifications(p.key) &&
+        !ownViews(p.key)
     );
     expect(offenders.map(p => p.key)).toEqual([]);
   });

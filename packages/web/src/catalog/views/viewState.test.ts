@@ -1,0 +1,37 @@
+import type { SavedView } from '@hyllahq/api-types/savedViewsContract';
+import { describe, expect, it } from 'vitest';
+import { differsFromView, viewSearch } from './viewState';
+
+const view: SavedView = {
+  id: 'v1',
+  name: 'Drafts',
+  entity_type_id: 't1',
+  visibility: 'private',
+  query: { completeness_max: 99, completeness_locale: '', completeness_channel: 'web' },
+  columns: [],
+  owned: true,
+  owner_name: 'Anna',
+  watching: false,
+  created_at: '2026-01-01T00:00:00.000Z',
+  updated_at: '2026-01-01T00:00:00.000Z'
+};
+
+describe('a saved view in the list URL', () => {
+  it('opens as it was saved, and stays so on another page', () => {
+    const search = viewSearch(view);
+    expect(search).toEqual({
+      view: 'v1',
+      completenessChannel: 'web',
+      completenessLocale: '',
+      incomplete: true,
+      columns: []
+    });
+    expect(differsFromView({ ...search, page: 2 }, view)).toBe(false);
+  });
+
+  it('differs once a filter or the columns are changed', () => {
+    const search = viewSearch(view);
+    expect(differsFromView({ ...search, q: 'shirt' }, view)).toBe(true);
+    expect(differsFromView({ ...search, columns: undefined }, view)).toBe(true);
+  });
+});
