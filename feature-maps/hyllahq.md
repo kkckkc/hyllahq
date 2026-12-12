@@ -283,8 +283,9 @@
       A record's History tab lists its versions, one per change made in one go (for example a create with its first
       values, or a restore). A version shows what it changed in fields, values, catalogs, relations, categories,
       identifiers, asset links and localized alt text. Two versions can be compared, and restoring an earlier version
-      saves the changes as a new version. Reading history needs access to the record. Restoring needs permission to
-      edit it.
+      saves the changes as a new version. A restore puts each asset link back on the asset it had in that version. If
+      that asset has since been removed, including by a duplicate merge, the restore fails and changes nothing. Reading
+      history needs access to the record. Restoring needs permission to edit it.
 
     - @id:hh.catalog.audit-log
       Workspace administrators can search and filter a log of who changed what and when, with the old and new value,

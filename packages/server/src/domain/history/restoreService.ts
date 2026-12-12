@@ -2,6 +2,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { removeLink, setAlt } from '../assets/assetLinkService';
 import { recordHiddenChange, recordLinkChange } from '../assets/assetLinkHistory';
 import type { AssetLinkDb } from '../assets/db/assetLinksDatabase';
+import { refreshCompletenessBelow } from '../completeness/completenessService';
 import { recordEntityEvent } from '../entities/entityAudit';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import type { RelationDb } from '../relations/db/relationsDatabase';
@@ -115,18 +116,28 @@ const restoreOther = async (
       if (!(await tx.assetLinks.getRole(workspaceId, state.role))) {
         throw new RestoreError(`The asset role '${state.role}' no longer exists`);
       }
+      // A duplicate merge may have moved the link to another asset since the version
+      const reattached = current !== null && current.asset_id !== state.asset_id;
+      if (
+        (current === null || reattached) &&
+        !(await tx.assets.getAsset(workspaceId, state.asset_id))
+      ) {
+        throw new RestoreError('An asset the record was linked to no longer exists');
+      }
       if (current) {
         const updated = {
           ...current,
+          asset_id: state.asset_id,
           role_code: state.role,
           sort_order: state.sort_order
         };
+        if (reattached) {
+          await tx.assetLinks.setLinkAsset(workspaceId, current.id, state.asset_id);
+        }
         await tx.assetLinks.updateLink(updated);
         await recordLinkChange(tx, context, current, updated);
+        if (reattached) await refreshCompletenessBelow(tx, workspaceId, entityId);
         return;
-      }
-      if (!(await tx.assets.getAsset(workspaceId, state.asset_id))) {
-        throw new RestoreError('An asset the record was linked to no longer exists');
       }
       const recreated: AssetLinkDb = {
         workspace_id: workspaceId,

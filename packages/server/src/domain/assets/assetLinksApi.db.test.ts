@@ -1013,6 +1013,68 @@ describe('merging duplicate assets', () => {
     });
   });
 
+  /** A record with a duplicate linked, merged into its original after the returned version. */
+  const mergedAfterVersion = async () => {
+    const original = await assetNamed('front.jpg');
+    const copy = await assetNamed('front copy.jpg');
+    const onMoss = await linked(moss.id, copy.id, 'gallery');
+    const [before] = await versionsOf(moss.id);
+    expect((await merge(copy.id, original.id)).status).toBe(200);
+    return { original, copy, onMoss, before: before!.sequence };
+  };
+
+  const versionsOf = async (entityId: string) =>
+    (
+      (await (await call('GET', `${base}/entities/${entityId}/history`)).json()) as {
+        items: { sequence: number }[];
+      }
+    ).items;
+
+  const restore = (entityId: string, sequence: number) =>
+    call('POST', `${base}/entities/${entityId}/history/${sequence}/restore`);
+
+  it('refuses to restore a link to a merged asset, changing nothing', async () => {
+    const { original, onMoss, before } = await mergedAfterVersion();
+    const lifestyle = await assetNamed('campfire.jpg');
+    await linked(moss.id, lifestyle.id, 'lifestyle');
+    const versions = await versionsOf(moss.id);
+
+    const restored = await restore(moss.id, before);
+
+    expect(restored.status, await restored.clone().text()).toBe(400);
+    expect(await restored.json()).toMatchObject({
+      message: 'An asset the record was linked to no longer exists'
+    });
+    expect(await db.assetLinks.getLink('default', onMoss.id)).toMatchObject({
+      asset_id: original.id
+    });
+    expect(await has(moss.id)).toEqual(['gallery:front.jpg', 'lifestyle:campfire.jpg']);
+    expect(await versionsOf(moss.id)).toEqual(versions);
+  });
+
+  it('restores a link to the asset it had when that asset is available', async () => {
+    const { original, copy, onMoss, before } = await mergedAfterVersion();
+    // Nothing brings a merged asset back yet, so put it back directly
+    await db.assets.createAsset(copy);
+
+    const restored = await restore(moss.id, before);
+
+    expect(restored.status, await restored.clone().text()).toBe(200);
+    const { sequence } = (await restored.json()) as { sequence: number };
+    expect(await db.assetLinks.getLink('default', onMoss.id)).toMatchObject({ asset_id: copy.id });
+    const version = await call('GET', `${base}/entities/${moss.id}/history/${sequence}`);
+    expect(await version.json()).toMatchObject({
+      changes: [
+        {
+          kind: 'asset',
+          target_key: onMoss.id,
+          old_value: { asset_id: original.id, asset_name: 'front.jpg' },
+          new_value: { asset_id: copy.id, asset_name: 'front copy.jpg' }
+        }
+      ]
+    });
+  });
+
   it('refuses to merge an asset into itself or into another kind, or an unknown asset', async () => {
     const image = await assetNamed('front.jpg');
     const document = await assetNamed('manual.pdf', 'document');

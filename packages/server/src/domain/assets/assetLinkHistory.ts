@@ -38,14 +38,16 @@ export const recordLinkChange = async (
   after: AssetLinkDb | undefined
 ) => {
   const link = (after ?? before)!;
-  const name = await nameOf(tx, link);
+  // The two states name different assets when a restore moves the link back to an earlier one
+  const beforeName = before ? await nameOf(tx, before) : null;
+  const afterName = after ? await nameOf(tx, after) : null;
   await recordChanges(tx, context, [
     {
       entityId: link.entity_id,
       kind: 'asset',
       targetKey: link.id,
-      old: linkState(before, name) ?? null,
-      new: linkState(after, name) ?? null
+      old: linkState(before, beforeName) ?? null,
+      new: linkState(after, afterName) ?? null
     }
   ]);
 };
