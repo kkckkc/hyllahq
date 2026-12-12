@@ -26195,6 +26195,17 @@
             "allowReserved": true
           },
           {
+            "name": "attribute_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Comma separated attribute ids to return as columns, instead of the key attributes"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -26246,7 +26257,7 @@
                           "label"
                         ]
                       },
-                      "description": "The key attributes, in attribute order"
+                      "description": "The key attributes, or those asked for, in attribute order"
                     },
                     "items": {
                       "type": "array",
@@ -26880,19 +26891,11 @@
             "allowReserved": true
           },
           {
-            "name": "family_id",
+            "name": "q",
             "in": "query",
             "schema": {
-              "type": "string"
-            },
-            "allowEmptyValue": true,
-            "allowReserved": true
-          },
-          {
-            "name": "parent_id",
-            "in": "query",
-            "schema": {
-              "type": "string"
+              "type": "string",
+              "description": "Matches id, external identifiers and text values"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -26912,11 +26915,85 @@
             "allowReserved": true
           },
           {
+            "name": "family_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
             "name": "catalog",
             "in": "query",
             "schema": {
               "type": "string",
               "description": "Only records in this catalog"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "outdated_locale",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Only records with a translation into this locale that is outdated"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "completeness_channel",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "The channel whose completeness filters and scores the records"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "completeness_locale",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "completeness_max",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "parent_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "root_matches",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string",
+              "description": "Filters pick root records as the record search does, and every variant of a match comes with it. Needs entity_type_id; q, outdated_locale and completeness need this"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -49955,7 +50032,8 @@
                               "asset.rights_expired",
                               "change.submitted",
                               "change.approved",
-                              "change.rejected"
+                              "change.rejected",
+                              "view.changed"
                             ],
                             "type": "string"
                           },
@@ -49987,6 +50065,17 @@
                             ],
                             "description": "The change request it is about, while it exists"
                           },
+                          "view_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The saved view it is about, while it exists"
+                          },
                           "read_at": {
                             "anyOf": [
                               {
@@ -50008,6 +50097,7 @@
                           "body",
                           "asset_id",
                           "change_request_id",
+                          "view_id",
                           "read_at",
                           "created_at"
                         ]
@@ -50085,6 +50175,1064 @@
                   },
                   "required": [
                     "updated"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/saved-views": {
+      "get": {
+        "operationId": "savedViews.list",
+        "description": "The caller's own views and those shared with the workspace, by name\n\nAccess: `data.view` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "entity_type_id": {
+                        "type": "string"
+                      },
+                      "visibility": {
+                        "enum": [
+                          "private",
+                          "workspace"
+                        ],
+                        "type": "string"
+                      },
+                      "query": {
+                        "type": "object",
+                        "properties": {
+                          "q": {
+                            "type": "string",
+                            "description": "Matches id, external identifiers and text values"
+                          },
+                          "status": {
+                            "enum": [
+                              "draft",
+                              "active",
+                              "archived"
+                            ],
+                            "type": "string"
+                          },
+                          "family_id": {
+                            "type": "string"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "description": "Only records in this catalog"
+                          },
+                          "outdated_locale": {
+                            "type": "string",
+                            "description": "Only records with a translation into this locale that is outdated"
+                          },
+                          "completeness_channel": {
+                            "type": "string",
+                            "description": "The channel whose completeness filters and scores the records"
+                          },
+                          "completeness_locale": {
+                            "type": "string",
+                            "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                          },
+                          "completeness_max": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100,
+                            "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                          }
+                        },
+                        "description": "What narrows the list, as in the record search"
+                      },
+                      "columns": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "maxItems": 50,
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Attribute ids shown as columns; null for the key attributes"
+                      },
+                      "owned": {
+                        "type": "boolean",
+                        "description": "Whether the caller made it"
+                      },
+                      "owner_name": {
+                        "type": "string"
+                      },
+                      "watching": {
+                        "type": "boolean",
+                        "description": "Whether the caller is told when its matches change"
+                      },
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "updated_at": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "entity_type_id",
+                      "visibility",
+                      "query",
+                      "columns",
+                      "owned",
+                      "owner_name",
+                      "watching",
+                      "created_at",
+                      "updated_at"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "savedViews.create",
+        "description": "Access: `data.view` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "entity_type_id": {
+                    "type": "string"
+                  },
+                  "visibility": {
+                    "enum": [
+                      "private",
+                      "workspace"
+                    ],
+                    "type": "string",
+                    "default": "private"
+                  },
+                  "query": {
+                    "type": "object",
+                    "properties": {
+                      "q": {
+                        "type": "string",
+                        "description": "Matches id, external identifiers and text values"
+                      },
+                      "status": {
+                        "enum": [
+                          "draft",
+                          "active",
+                          "archived"
+                        ],
+                        "type": "string"
+                      },
+                      "family_id": {
+                        "type": "string"
+                      },
+                      "catalog": {
+                        "type": "string",
+                        "description": "Only records in this catalog"
+                      },
+                      "outdated_locale": {
+                        "type": "string",
+                        "description": "Only records with a translation into this locale that is outdated"
+                      },
+                      "completeness_channel": {
+                        "type": "string",
+                        "description": "The channel whose completeness filters and scores the records"
+                      },
+                      "completeness_locale": {
+                        "type": "string",
+                        "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                      },
+                      "completeness_max": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100,
+                        "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                      }
+                    },
+                    "description": "What narrows the list, as in the record search"
+                  },
+                  "columns": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "maxItems": 50,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Attribute ids shown as columns; null for the key attributes",
+                    "default": null
+                  }
+                },
+                "required": [
+                  "name",
+                  "entity_type_id",
+                  "query"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "entity_type_id": {
+                      "type": "string"
+                    },
+                    "visibility": {
+                      "enum": [
+                        "private",
+                        "workspace"
+                      ],
+                      "type": "string"
+                    },
+                    "query": {
+                      "type": "object",
+                      "properties": {
+                        "q": {
+                          "type": "string",
+                          "description": "Matches id, external identifiers and text values"
+                        },
+                        "status": {
+                          "enum": [
+                            "draft",
+                            "active",
+                            "archived"
+                          ],
+                          "type": "string"
+                        },
+                        "family_id": {
+                          "type": "string"
+                        },
+                        "catalog": {
+                          "type": "string",
+                          "description": "Only records in this catalog"
+                        },
+                        "outdated_locale": {
+                          "type": "string",
+                          "description": "Only records with a translation into this locale that is outdated"
+                        },
+                        "completeness_channel": {
+                          "type": "string",
+                          "description": "The channel whose completeness filters and scores the records"
+                        },
+                        "completeness_locale": {
+                          "type": "string",
+                          "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                        },
+                        "completeness_max": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100,
+                          "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                        }
+                      },
+                      "description": "What narrows the list, as in the record search"
+                    },
+                    "columns": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "maxItems": 50,
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Attribute ids shown as columns; null for the key attributes"
+                    },
+                    "owned": {
+                      "type": "boolean",
+                      "description": "Whether the caller made it"
+                    },
+                    "owner_name": {
+                      "type": "string"
+                    },
+                    "watching": {
+                      "type": "boolean",
+                      "description": "Whether the caller is told when its matches change"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "entity_type_id",
+                    "visibility",
+                    "query",
+                    "columns",
+                    "owned",
+                    "owner_name",
+                    "watching",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/saved-views/{id}": {
+      "get": {
+        "operationId": "savedViews.get",
+        "description": "Access: `data.view` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "entity_type_id": {
+                      "type": "string"
+                    },
+                    "visibility": {
+                      "enum": [
+                        "private",
+                        "workspace"
+                      ],
+                      "type": "string"
+                    },
+                    "query": {
+                      "type": "object",
+                      "properties": {
+                        "q": {
+                          "type": "string",
+                          "description": "Matches id, external identifiers and text values"
+                        },
+                        "status": {
+                          "enum": [
+                            "draft",
+                            "active",
+                            "archived"
+                          ],
+                          "type": "string"
+                        },
+                        "family_id": {
+                          "type": "string"
+                        },
+                        "catalog": {
+                          "type": "string",
+                          "description": "Only records in this catalog"
+                        },
+                        "outdated_locale": {
+                          "type": "string",
+                          "description": "Only records with a translation into this locale that is outdated"
+                        },
+                        "completeness_channel": {
+                          "type": "string",
+                          "description": "The channel whose completeness filters and scores the records"
+                        },
+                        "completeness_locale": {
+                          "type": "string",
+                          "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                        },
+                        "completeness_max": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100,
+                          "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                        }
+                      },
+                      "description": "What narrows the list, as in the record search"
+                    },
+                    "columns": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "maxItems": 50,
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Attribute ids shown as columns; null for the key attributes"
+                    },
+                    "owned": {
+                      "type": "boolean",
+                      "description": "Whether the caller made it"
+                    },
+                    "owner_name": {
+                      "type": "string"
+                    },
+                    "watching": {
+                      "type": "boolean",
+                      "description": "Whether the caller is told when its matches change"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "entity_type_id",
+                    "visibility",
+                    "query",
+                    "columns",
+                    "owned",
+                    "owner_name",
+                    "watching",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "savedViews.update",
+        "description": "Only the owner can change a view\n\nAccess: `data.view` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "visibility": {
+                    "enum": [
+                      "private",
+                      "workspace"
+                    ],
+                    "type": "string"
+                  },
+                  "query": {
+                    "type": "object",
+                    "properties": {
+                      "q": {
+                        "type": "string",
+                        "description": "Matches id, external identifiers and text values"
+                      },
+                      "status": {
+                        "enum": [
+                          "draft",
+                          "active",
+                          "archived"
+                        ],
+                        "type": "string"
+                      },
+                      "family_id": {
+                        "type": "string"
+                      },
+                      "catalog": {
+                        "type": "string",
+                        "description": "Only records in this catalog"
+                      },
+                      "outdated_locale": {
+                        "type": "string",
+                        "description": "Only records with a translation into this locale that is outdated"
+                      },
+                      "completeness_channel": {
+                        "type": "string",
+                        "description": "The channel whose completeness filters and scores the records"
+                      },
+                      "completeness_locale": {
+                        "type": "string",
+                        "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                      },
+                      "completeness_max": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100,
+                        "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                      }
+                    },
+                    "description": "What narrows the list, as in the record search"
+                  },
+                  "columns": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "maxItems": 50,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Attribute ids shown as columns; null for the key attributes"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "entity_type_id": {
+                      "type": "string"
+                    },
+                    "visibility": {
+                      "enum": [
+                        "private",
+                        "workspace"
+                      ],
+                      "type": "string"
+                    },
+                    "query": {
+                      "type": "object",
+                      "properties": {
+                        "q": {
+                          "type": "string",
+                          "description": "Matches id, external identifiers and text values"
+                        },
+                        "status": {
+                          "enum": [
+                            "draft",
+                            "active",
+                            "archived"
+                          ],
+                          "type": "string"
+                        },
+                        "family_id": {
+                          "type": "string"
+                        },
+                        "catalog": {
+                          "type": "string",
+                          "description": "Only records in this catalog"
+                        },
+                        "outdated_locale": {
+                          "type": "string",
+                          "description": "Only records with a translation into this locale that is outdated"
+                        },
+                        "completeness_channel": {
+                          "type": "string",
+                          "description": "The channel whose completeness filters and scores the records"
+                        },
+                        "completeness_locale": {
+                          "type": "string",
+                          "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                        },
+                        "completeness_max": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100,
+                          "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                        }
+                      },
+                      "description": "What narrows the list, as in the record search"
+                    },
+                    "columns": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "maxItems": 50,
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Attribute ids shown as columns; null for the key attributes"
+                    },
+                    "owned": {
+                      "type": "boolean",
+                      "description": "Whether the caller made it"
+                    },
+                    "owner_name": {
+                      "type": "string"
+                    },
+                    "watching": {
+                      "type": "boolean",
+                      "description": "Whether the caller is told when its matches change"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "entity_type_id",
+                    "visibility",
+                    "query",
+                    "columns",
+                    "owned",
+                    "owner_name",
+                    "watching",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "savedViews.delete",
+        "description": "The owner can delete a view, and a workspace administrator a shared one\n\nAccess: `data.view` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/saved-views/{id}/watch": {
+      "put": {
+        "operationId": "savedViews.watch",
+        "description": "Notifies the caller in their inbox when records enter or leave the view\n\nAccess: `data.view` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "entity_type_id": {
+                      "type": "string"
+                    },
+                    "visibility": {
+                      "enum": [
+                        "private",
+                        "workspace"
+                      ],
+                      "type": "string"
+                    },
+                    "query": {
+                      "type": "object",
+                      "properties": {
+                        "q": {
+                          "type": "string",
+                          "description": "Matches id, external identifiers and text values"
+                        },
+                        "status": {
+                          "enum": [
+                            "draft",
+                            "active",
+                            "archived"
+                          ],
+                          "type": "string"
+                        },
+                        "family_id": {
+                          "type": "string"
+                        },
+                        "catalog": {
+                          "type": "string",
+                          "description": "Only records in this catalog"
+                        },
+                        "outdated_locale": {
+                          "type": "string",
+                          "description": "Only records with a translation into this locale that is outdated"
+                        },
+                        "completeness_channel": {
+                          "type": "string",
+                          "description": "The channel whose completeness filters and scores the records"
+                        },
+                        "completeness_locale": {
+                          "type": "string",
+                          "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                        },
+                        "completeness_max": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100,
+                          "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                        }
+                      },
+                      "description": "What narrows the list, as in the record search"
+                    },
+                    "columns": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "maxItems": 50,
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Attribute ids shown as columns; null for the key attributes"
+                    },
+                    "owned": {
+                      "type": "boolean",
+                      "description": "Whether the caller made it"
+                    },
+                    "owner_name": {
+                      "type": "string"
+                    },
+                    "watching": {
+                      "type": "boolean",
+                      "description": "Whether the caller is told when its matches change"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "entity_type_id",
+                    "visibility",
+                    "query",
+                    "columns",
+                    "owned",
+                    "owner_name",
+                    "watching",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "savedViews.unwatch",
+        "description": "Access: `data.view` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "entity_type_id": {
+                      "type": "string"
+                    },
+                    "visibility": {
+                      "enum": [
+                        "private",
+                        "workspace"
+                      ],
+                      "type": "string"
+                    },
+                    "query": {
+                      "type": "object",
+                      "properties": {
+                        "q": {
+                          "type": "string",
+                          "description": "Matches id, external identifiers and text values"
+                        },
+                        "status": {
+                          "enum": [
+                            "draft",
+                            "active",
+                            "archived"
+                          ],
+                          "type": "string"
+                        },
+                        "family_id": {
+                          "type": "string"
+                        },
+                        "catalog": {
+                          "type": "string",
+                          "description": "Only records in this catalog"
+                        },
+                        "outdated_locale": {
+                          "type": "string",
+                          "description": "Only records with a translation into this locale that is outdated"
+                        },
+                        "completeness_channel": {
+                          "type": "string",
+                          "description": "The channel whose completeness filters and scores the records"
+                        },
+                        "completeness_locale": {
+                          "type": "string",
+                          "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                        },
+                        "completeness_max": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100,
+                          "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                        }
+                      },
+                      "description": "What narrows the list, as in the record search"
+                    },
+                    "columns": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "maxItems": 50,
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Attribute ids shown as columns; null for the key attributes"
+                    },
+                    "owned": {
+                      "type": "boolean",
+                      "description": "Whether the caller made it"
+                    },
+                    "owner_name": {
+                      "type": "string"
+                    },
+                    "watching": {
+                      "type": "boolean",
+                      "description": "Whether the caller is told when its matches change"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "entity_type_id",
+                    "visibility",
+                    "query",
+                    "columns",
+                    "owned",
+                    "owner_name",
+                    "watching",
+                    "created_at",
+                    "updated_at"
                   ]
                 }
               }
