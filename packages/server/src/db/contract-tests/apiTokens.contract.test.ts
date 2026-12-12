@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiTokenDb } from '../../domain/apiTokens/db/apiTokensDatabase';
+import { issueApiToken } from '../../domain/apiTokens/issueApiToken';
+import * as securityEvents from '../../domain/auth/securityEvents';
 import type { DatabaseAdapter } from '../database';
 import { databases } from './databases';
 
@@ -49,7 +51,10 @@ for (const { driver, create, skip } of databases) {
       userId = user.id;
     });
 
-    afterEach(() => dispose());
+    afterEach(async () => {
+      vi.restoreAllMocks();
+      await dispose();
+    });
 
     it('stores a token and finds it by its hash', async () => {
       const input = token(userId, {
@@ -62,6 +67,38 @@ for (const { driver, create, skip } of databases) {
       expect(await db.apiTokens.getTokenByHash(input.token_hash)).toEqual(input);
       expect(await db.apiTokens.getToken(input.id)).toEqual(input);
       expect(await db.apiTokens.getTokenByHash('unknown')).toBeNull();
+    });
+
+    it('rolls back both issuance writes when recording the event throws', async () => {
+      const owner = (await db.auth.getUser(userId))!;
+      await db.workspaces.setMemberRoles('default', userId, ['viewer'], now);
+      const record = securityEvents.recordSecurityEvent;
+      vi.spyOn(securityEvents, 'recordSecurityEvent').mockImplementationOnce(
+        async (adapter, event) => {
+          await record(adapter, event);
+          throw new Error('Abort after event insert');
+        }
+      );
+
+      await expect(
+        issueApiToken(db, {
+          owner,
+          workspace: 'default',
+          request: {
+            name: 'Importer',
+            capabilities: ['workspace.view'],
+            catalogs: [],
+            locales: [],
+            attribute_groups: [],
+            expires_at: null
+          },
+          createdBy: userId,
+          clientIp: null
+        })
+      ).rejects.toThrow('Abort after event insert');
+
+      expect(await db.apiTokens.listUserTokens(userId)).toEqual([]);
+      expect(await db.auth.listSecurityEvents()).toEqual([]);
     });
 
     it('rejects a hash in use and an unknown user', async () => {

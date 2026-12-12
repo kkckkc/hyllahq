@@ -55,6 +55,7 @@ export const changeRequestSchema = z
     author: personSchema.nullable(),
     submitted_at: z.string().nullable(),
     decided_by: personSchema.nullable(),
+    decision_token: z.string().nullable().describe('The API token ID used to approve the request'),
     decided_at: z.string().nullable(),
     decision_comment: z.string().nullable(),
     created_at: z.string(),

@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import type { AuditEntry } from '@hyllahq/api-types/auditContract';
+import type { ChangeRequest } from '@hyllahq/api-types/changeRequestsContract';
+import type { HistoryVersion } from '@hyllahq/api-types/historyContract';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
@@ -93,6 +96,40 @@ const proposed = async (value: unknown, body: Record<string, unknown> = {}, cook
 
 const act = (id: string, action: string, body: unknown = {}, cookie = editor) =>
   call('POST', `${base}/change-requests/${id}/${action}`, body, cookie);
+
+const issueApprovalToken = async () => {
+  const response = await call(
+    'POST',
+    '/auth/tokens',
+    {
+      name: 'Approval integration',
+      workspace: 'default',
+      capabilities: ['workspace.view', 'data.view', 'data.approve']
+    },
+    approver
+  );
+  expect(response.status).toBe(201);
+  return (await response.json()) as { id: string; token: string };
+};
+
+const approveWithToken = (requestId: string, token: string) =>
+  app.request(`/api${base}/change-requests/${requestId}/approve`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: '{}'
+  });
+
+const recordHistory = async () => {
+  const response = await call('GET', `${base}/entities/${model}/history`);
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { items: HistoryVersion[] }).items;
+};
+
+const recordAudit = async () => {
+  const response = await call('GET', `${base}/audit?kind=value&entity_id=${model}`);
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { items: AuditEntry[] }).items;
+};
 
 const live = async () => {
   const body = (await (
@@ -246,16 +283,61 @@ describe('change requests', () => {
 
     const approved = await act(draft.id, 'approve', { comment: 'Looks right' }, approver);
     expect(approved.status).toBe(200);
-    expect(((await approved.json()) as Request).status).toBe('approved');
+    expect(await approved.json()).toMatchObject({
+      status: 'approved',
+      author: { id: editorId },
+      decided_by: { id: approverId },
+      decision_token: null
+    });
     expect(await live()).toBe('N-1');
     expect((await inbox(editor)).map(note => note.kind)).toEqual(['change.approved']);
 
-    const history = (await (await call('GET', `${base}/entities/${model}/history`)).json()) as {
-      items: { actor: string | null; message: string | null }[];
-    };
-    expect(history.items).toHaveLength(1);
-    expect(history.items[0]).toMatchObject({ actor: editorId });
-    expect(history.items[0]!.message).toContain('Approved by approver');
+    const history = await recordHistory();
+    expect(history).toHaveLength(1);
+    const attribution = { actor: approverId, source: 'ui', token: null };
+    expect(history[0]).toMatchObject(attribution);
+    expect(history[0]!.message).toContain('Approved by approver');
+    expect(await recordAudit()).toMatchObject([attribution]);
+  });
+
+  it('attributes a token approval to the approver and token while keeping the value author', async () => {
+    const request = await proposed('N-1', { submit: true });
+    const { id, token } = await issueApprovalToken();
+
+    const response = await approveWithToken(request.id, token);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      status: 'approved',
+      author: { id: editorId },
+      decided_by: { id: approverId },
+      decision_token: id
+    });
+
+    const attribution = { actor: approverId, source: 'api-token', token: id };
+    expect(await recordHistory()).toMatchObject([attribution]);
+    expect(await recordAudit()).toMatchObject([attribution]);
+    const value = await call('GET', `${base}/entities/${model}/values/${sku}/*/*`);
+    expect(await value.json()).toMatchObject({
+      value: 'N-1',
+      provenance: { actor: { id: editorId }, source: 'ui', token: null }
+    });
+  });
+
+  it('records the approval token on a decision that leaves the record unchanged', async () => {
+    const request = await proposed(null, { submit: true });
+    const { id, token } = await issueApprovalToken();
+
+    expect((await approveWithToken(request.id, token)).status).toBe(200);
+    const saved = await call('GET', `${base}/change-requests/${request.id}`);
+    const decision = (await saved.json()) as ChangeRequest;
+    expect(decision).toMatchObject({
+      status: 'approved',
+      author: { id: editorId },
+      decided_by: { id: approverId },
+      decision_token: id
+    });
+    expect(await recordHistory()).toEqual([]);
+    expect(await recordAudit()).toEqual([]);
   });
 
   it('lets only an approver decide, and only on pending requests', async () => {

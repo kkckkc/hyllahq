@@ -28,6 +28,11 @@ import { findRecord } from './bulkRead';
 
 type Outcome = Pick<BulkResult, 'status' | 'id' | 'changes'>;
 
+type ValueWriter = RecordWriter & {
+  /** When applying a proposal, the version identifies the approver and the values retain their author. */
+  valueProvenance?: Required<Pick<WriteContext, 'actor' | 'token'>>;
+};
+
 /** Thrown to roll back what a dry run wrote; carries the outcome out of the transaction. */
 class DryRunRollback extends Error {
   constructor(readonly outcome: Outcome) {
@@ -72,7 +77,7 @@ const requireValueRights = async (
  */
 const updateRecord = async (
   db: DatabaseAdapter,
-  writer: RecordWriter,
+  writer: ValueWriter,
   current: EntityDb,
   record: BulkRecord,
   dryRun: boolean
@@ -103,8 +108,7 @@ const updateRecord = async (
 
     const context: WriteContext = {
       workspaceId: writer.workspaceId,
-      actor: writer.actor,
-      token: writer.token ?? null,
+      ...(writer.valueProvenance ?? { actor: writer.actor, token: writer.token ?? null }),
       ...(writer.source === undefined ? {} : { changeSource: writer.source }),
       ...(writer.message === undefined ? {} : { message: writer.message }),
       lazyChangeSet
@@ -277,7 +281,7 @@ const writeRecord = async (
  */
 export const writeValues = async (
   db: DatabaseAdapter,
-  writer: RecordWriter,
+  writer: ValueWriter,
   entityId: string,
   values: BulkRecord['values'],
   dryRun: boolean
