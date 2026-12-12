@@ -55,6 +55,10 @@ for (const { driver, create, skip } of databases) {
       licence_holder: null,
       licence_note: null,
       expires_at: null,
+      phash: null,
+      duplicate_of: null,
+      duplicate_kind: null,
+      duplicate_dismissed: false,
       created_by: userId,
       updated_by: userId,
       created_at: at(1),
@@ -75,6 +79,7 @@ for (const { driver, create, skip } of databases) {
         ...asset,
         tags: ['front', 'studio'],
         created_by_name: 'Anna',
+        duplicate_of_name: null,
         usage_count: 0
       });
       expect(await db.assets.getAsset('hemma', asset.id)).toBeNull();
@@ -161,6 +166,7 @@ for (const { driver, create, skip } of databases) {
       expect(await db.assets.getAsset('default', asset.id)).toEqual({
         ...updated,
         created_by_name: 'Anna',
+        duplicate_of_name: null,
         usage_count: 0
       });
       expect(await db.assets.updateAsset({ ...updated, workspace_id: 'hemma' })).toBe(false);
@@ -209,6 +215,97 @@ for (const { driver, create, skip } of databases) {
       expect(await list('expired')).toEqual(['gone.jpg']);
       // Only an unknown licence with nothing that has lapsed or is about to
       expect(await list('unknown')).toEqual(['later.jpg', 'never.jpg']);
+    });
+
+    it('finds assets with the same content and images with a hash', async () => {
+      const first = newAsset({
+        name: 'first.jpg',
+        sha256: 'b'.repeat(64),
+        phash: '00ff00ff00ff00ff'
+      });
+      const second = newAsset({ name: 'second.jpg', sha256: 'c'.repeat(64), created_at: at(2) });
+      await db.assets.createAsset(first);
+      await db.assets.createAsset(second);
+      await db.assets.createAsset(newAsset({ workspace_id: 'hemma', sha256: 'b'.repeat(64) }));
+
+      expect(await db.assets.findAssetBySha256('default', 'b'.repeat(64), null)).toEqual({
+        id: first.id,
+        name: 'first.jpg'
+      });
+      expect(await db.assets.findAssetBySha256('default', 'b'.repeat(64), first.id)).toBeNull();
+      expect(await db.assets.listPhashes('default', null)).toEqual([
+        { id: first.id, name: 'first.jpg', phash: '00ff00ff00ff00ff' }
+      ]);
+      expect(await db.assets.listPhashes('default', first.id)).toEqual([]);
+      expect(names((await db.assets.listImagesWithoutPhash('default', 10)) as AssetDb[])).toEqual([
+        'second.jpg'
+      ]);
+    });
+
+    it('flags duplicates, lists and counts them, and dismisses them', async () => {
+      const original = newAsset({ name: 'original.jpg' });
+      const copy = newAsset({ name: 'copy.jpg', created_at: at(2) });
+      await db.assets.createAsset(original);
+      await db.assets.createAsset(copy);
+      await db.assets.setDuplicateInfo('default', copy.id, {
+        phash: 'ff00ff00ff00ff00',
+        duplicate_of: original.id,
+        duplicate_kind: 'near'
+      });
+
+      expect(await db.assets.getAsset('default', copy.id)).toMatchObject({
+        phash: 'ff00ff00ff00ff00',
+        duplicate_of: original.id,
+        duplicate_of_name: 'original.jpg',
+        duplicate_kind: 'near',
+        duplicate_dismissed: false
+      });
+      const base = { workspaceId: 'default', sort: 'recent' as const, limit: 10, offset: 0 };
+      expect(
+        names((await db.assets.listAssets({ ...base, possibleDuplicates: true })).items)
+      ).toEqual(['copy.jpg']);
+      expect(await db.assets.countAssets('default')).toEqual({ unused: 2, possibleDuplicates: 1 });
+
+      expect(await db.assets.dismissDuplicate('default', copy.id)).toBe(true);
+      expect(await db.assets.dismissDuplicate('hemma', copy.id)).toBe(false);
+      expect(await db.assets.getAsset('default', copy.id)).toMatchObject({
+        duplicate_of: null,
+        duplicate_kind: null,
+        duplicate_dismissed: true
+      });
+      expect(await db.assets.countAssets('default')).toEqual({ unused: 2, possibleDuplicates: 0 });
+    });
+
+    it('clears the duplicate flag when the original is deleted', async () => {
+      const original = newAsset({ name: 'original.jpg' });
+      const copy = newAsset({
+        name: 'copy.jpg',
+        duplicate_of: original.id,
+        duplicate_kind: 'exact'
+      });
+      await db.assets.createAsset(original);
+      await db.assets.createAsset(copy);
+
+      await db.assets.deleteAsset('default', original.id);
+
+      expect(await db.assets.getAsset('default', copy.id)).toMatchObject({
+        duplicate_of: null,
+        duplicate_of_name: null
+      });
+    });
+
+    it('deletes only assets without links, in bulk', async () => {
+      const unused = newAsset({ name: 'unused.jpg' });
+      const other = newAsset({ name: 'other.jpg' });
+      await db.assets.createAsset(unused);
+      await db.assets.createAsset(other);
+
+      const deleted = await db.assets.deleteUnusedAssets('default', [unused.id, unused.id, 'nope']);
+
+      expect(deleted.map(asset => asset.id)).toEqual([unused.id]);
+      expect(await db.assets.getAsset('default', unused.id)).toBeNull();
+      expect(await db.assets.getAsset('default', other.id)).not.toBeNull();
+      expect(await db.assets.deleteUnusedAssets('hemma', [other.id])).toEqual([]);
     });
 
     it('counts the tags of the workspace', async () => {

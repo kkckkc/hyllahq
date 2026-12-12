@@ -32,6 +32,7 @@ const item = (id: string, overrides: Partial<EntityAsset> = {}): EntityAsset => 
     licence_holder: null,
     licence_note: null,
     expires_at: null,
+    duplicate_of: null,
     rights_status: 'unknown',
     locale_files: [],
     usage_count: 1,

@@ -73,6 +73,8 @@ export type AssetLinksDatabase = {
   deleteLink(workspaceId: string, id: string): Promise<boolean>;
   /** The links on any of the records, by record, then role order and sort order. */
   listLinks(workspaceId: string, entityIds: readonly string[]): Promise<AssetLinkDb[]>;
+  /** Points a link at another asset, keeping its record, role, order, alt text and channels. */
+  setLinkAsset(workspaceId: string, id: string, assetId: string): Promise<void>;
   /** The links of an asset, for where it is used. */
   listLinksOfAsset(workspaceId: string, assetId: string): Promise<AssetLinkDb[]>;
 

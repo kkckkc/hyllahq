@@ -353,10 +353,60 @@
     color: light-dark(oklch(0.4 0.14 25), oklch(0.85 0.08 25));
   }
 
-  &[data-status="expiring"] {
+  &[data-status="expiring"],
+  &[data-status="duplicate"] {
     background: light-dark(oklch(0.94 0.06 85), oklch(0.34 0.06 85));
     color: light-dark(oklch(0.42 0.1 70), oklch(0.88 0.08 85));
   }
+}
+
+.cardWrap {
+  position: relative;
+  display: flex;
+  min-width: 0;
+
+  & > .card {
+    flex: 1;
+  }
+}
+
+.select {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+}
+
+.bulk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.5rem;
+}
+
+.duplicate {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.625rem;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: light-dark(oklch(0.97 0.03 85), oklch(0.28 0.03 85));
+  font-size: 0.8rem;
+
+  & p {
+    margin: 0;
+  }
+}
+
+.duplicatePair {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.duplicateActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
 }
 
 .rights {

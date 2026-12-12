@@ -2,6 +2,7 @@ import type { Asset } from '@hyllahq/api-types/assetsContract';
 import { describe, expect, it } from 'vitest';
 import {
   assetFacts,
+  duplicateWarning,
   formatDuration,
   formatSize,
   normalizeTag,
@@ -25,6 +26,7 @@ const asset = (overrides: Partial<Asset>): Asset => ({
   licence_holder: null,
   licence_note: null,
   expires_at: null,
+  duplicate_of: null,
   rights_status: 'unknown',
   locale_files: [],
   usage_count: 0,
@@ -109,5 +111,24 @@ describe('rightsBadge', () => {
       text: 'Rights unknown',
       status: 'unknown'
     });
+  });
+});
+
+describe('duplicateWarning', () => {
+  it('says nothing about an asset that is not a duplicate', () => {
+    expect(duplicateWarning(asset({ duplicate_of: null }))).toBeNull();
+  });
+
+  it('names the original, and whether it is the same file or a similar image', () => {
+    expect(
+      duplicateWarning(
+        asset({ name: 'b.jpg', duplicate_of: { id: 'a', name: 'a.jpg', kind: 'exact' } })
+      )
+    ).toEqual({ title: 'b.jpg may be a duplicate', description: 'It is the same file as a.jpg.' });
+    expect(
+      duplicateWarning(
+        asset({ name: 'b.jpg', duplicate_of: { id: 'a', name: 'a.jpg', kind: 'near' } })
+      )?.description
+    ).toBe('It looks like a.jpg.');
   });
 });

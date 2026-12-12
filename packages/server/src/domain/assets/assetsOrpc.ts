@@ -9,6 +9,9 @@ import type { FileStorage } from '../../storage/fileStorage';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
+import { refreshCompletenessBelow } from '../completeness/completenessService';
+import { openChangeSet } from '../history/historyService';
+import { recordLinkChange } from './assetLinkHistory';
 import { cleanFileName } from './assetFileNames';
 import { removeLocaleFiles } from './assetLocaleFiles';
 import { removeRenditionFiles } from './assetRenditionStore';
@@ -29,27 +32,36 @@ export const createAssetsRouter = (storage: FileStorage) =>
     assets: {
       list: base.assets.list.handler(async ({ input, context }) => {
         await requireWorkspace(context.db, input.workspace);
-        const { items, total } = await context.db.assets.listAssets({
-          workspaceId: input.workspace,
-          kind: input.kind,
-          tags: input.tags,
-          search: input.q?.trim(),
-          missingAltLocale: input.missing_alt_locale,
-          rights:
-            input.rights === undefined
-              ? undefined
-              : {
-                  filter: input.rights,
-                  today: dateOf(new Date()),
-                  warnUntil: addDays(dateOf(new Date()), ASSET_EXPIRY_WARNING_DAYS)
-                },
-          sort: input.sort,
-          limit: input.limit,
-          offset: input.offset
-        });
+        const [{ items, total }, counts] = await Promise.all([
+          context.db.assets.listAssets({
+            workspaceId: input.workspace,
+            kind: input.kind,
+            tags: input.tags,
+            search: input.q?.trim(),
+            missingAltLocale: input.missing_alt_locale,
+            rights:
+              input.rights === undefined
+                ? undefined
+                : {
+                    filter: input.rights,
+                    today: dateOf(new Date()),
+                    warnUntil: addDays(dateOf(new Date()), ASSET_EXPIRY_WARNING_DAYS)
+                  },
+            unused: input.usage === 'unused',
+            possibleDuplicates: input.duplicates === 'possible',
+            sort: input.sort,
+            limit: input.limit,
+            offset: input.offset
+          }),
+          context.db.assets.countAssets(input.workspace)
+        ]);
         return {
           items: await toAssets(context.db, input.workspace, items),
-          total
+          total,
+          counts: {
+            unused: counts.unused,
+            possible_duplicates: counts.possibleDuplicates
+          }
         };
       }),
 
@@ -67,6 +79,7 @@ export const createAssetsRouter = (storage: FileStorage) =>
           const {
             created_by_name: _,
             usage_count: __,
+            duplicate_of_name: ___,
             ...asset
           } = found(await tx.assets.getAsset(workspace, id), NOT_FOUND);
           await tx.assets.updateAsset({
@@ -110,6 +123,115 @@ export const createAssetsRouter = (storage: FileStorage) =>
         await removeLocaleFiles(storage, input.workspace, localeFiles);
         await removeRenditionFiles(storage, input.workspace, renditions);
         return { deleted: true as const };
+      }),
+
+      merge: base.assets.merge.handler(async ({ input, context }) => {
+        const { workspace, id, into } = input;
+        await requireWorkspace(context.db, workspace);
+        if (id === into) {
+          throw new ORPCError('BAD_REQUEST', {
+            message: 'An asset cannot be merged into itself'
+          });
+        }
+        const actor = context.event.context.user.id;
+        const merged = await context.db.core.transaction(async tx => {
+          const duplicate = found(await tx.assets.getAsset(workspace, id), NOT_FOUND);
+          const original = found(await tx.assets.getAsset(workspace, into), 'Original not found');
+          if (duplicate.kind !== original.kind) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: 'Only assets of the same kind can be merged'
+            });
+          }
+          const changeSet = await openChangeSet(tx, {
+            workspaceId: workspace,
+            actor
+          });
+          const ctx = { workspaceId: workspace, actor, changeSet };
+          const existing = await tx.assetLinks.listLinksOfAsset(workspace, into);
+          const moved: string[] = [];
+          for (const link of await tx.assetLinks.listLinksOfAsset(workspace, id)) {
+            await recordLinkChange(tx, ctx, link, undefined);
+            const taken = existing.some(
+              other => other.entity_id === link.entity_id && other.role_code === link.role_code
+            );
+            if (taken) {
+              // The original is linked there in the same role already
+              await tx.assetLinks.deleteLink(workspace, link.id);
+            } else {
+              await tx.assetLinks.setLinkAsset(workspace, link.id, into);
+              await recordLinkChange(tx, ctx, undefined, {
+                ...link,
+                asset_id: into
+              });
+              moved.push(link.entity_id);
+            }
+          }
+          for (const entityId of new Set(moved)) {
+            await refreshCompletenessBelow(tx, workspace, entityId);
+          }
+          const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...row } = original;
+          await tx.assets.updateAsset({
+            ...row,
+            tags: [...new Set([...original.tags, ...duplicate.tags])].sort(),
+            updated_by: actor,
+            updated_at: new Date()
+          });
+          const localeFiles = await tx.assets.listLocaleFiles(workspace, [id]);
+          const renditions = await tx.assetDelivery.listRenditions(workspace, {
+            assetIds: [id]
+          });
+          const {
+            created_by_name: _a,
+            usage_count: _b,
+            duplicate_of_name: _c,
+            ...deleted
+          } = duplicate;
+          await tx.assets.deleteAsset(workspace, id);
+          return { deleted, localeFiles, renditions };
+        });
+        await removeFiles(storage, workspace, merged.deleted);
+        await removeLocaleFiles(storage, workspace, merged.localeFiles);
+        await removeRenditionFiles(storage, workspace, merged.renditions);
+        const row = found(await context.db.assets.getAsset(workspace, into), NOT_FOUND);
+        return (await toAssets(context.db, workspace, [row]))[0]!;
+      }),
+
+      notDuplicate: base.assets.notDuplicate.handler(async ({ input, context }) => {
+        await requireWorkspace(context.db, input.workspace);
+        found(
+          (await context.db.assets.dismissDuplicate(input.workspace, input.id)) ? true : null,
+          NOT_FOUND
+        );
+        const row = found(await context.db.assets.getAsset(input.workspace, input.id), NOT_FOUND);
+        return (await toAssets(context.db, input.workspace, [row]))[0]!;
+      }),
+
+      deleteUnused: base.assets.deleteUnused.handler(async ({ input, context }) => {
+        const { workspace, ids } = input;
+        await requireWorkspace(context.db, workspace);
+        const localeFiles = await context.db.assets.listLocaleFiles(workspace, ids);
+        const renditions = await context.db.assetDelivery.listRenditions(workspace, {
+          assetIds: ids
+        });
+        const deleted = await context.db.core.transaction(tx =>
+          tx.assets.deleteUnusedAssets(workspace, ids)
+        );
+        const gone = new Set(deleted.map(asset => asset.id));
+        for (const asset of deleted) await removeFiles(storage, workspace, asset);
+        await removeLocaleFiles(
+          storage,
+          workspace,
+          localeFiles.filter(file => gone.has(file.asset_id))
+        );
+        await removeRenditionFiles(
+          storage,
+          workspace,
+          renditions.filter(rendition => gone.has(rendition.asset_id))
+        );
+        return {
+          deleted: [...gone],
+          skipped: [...new Set(ids)].filter(id => !gone.has(id))
+        };
       }),
 
       tags: base.assets.tags.handler(async ({ input, context }) => {

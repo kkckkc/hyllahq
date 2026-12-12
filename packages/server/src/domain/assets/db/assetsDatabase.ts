@@ -24,6 +24,13 @@ export type AssetDb = {
   licence_note: string | null;
   /** The last day of use, as YYYY-MM-DD. */
   expires_at: string | null;
+  /** A 64 bit difference hash of an image as 16 hex digits; null for other kinds. */
+  phash: string | null;
+  /** The asset this one most likely duplicates, until merged or marked as not a duplicate. */
+  duplicate_of: string | null;
+  duplicate_kind: 'exact' | 'near' | null;
+  /** Someone said that this is not a duplicate, so it is not suggested as one again. */
+  duplicate_dismissed: boolean;
   created_by: string | null;
   updated_by: string | null;
   created_at: Date;
@@ -33,6 +40,8 @@ export type AssetDb = {
 /** An asset as read, with the display name of the user who uploaded it. */
 export type AssetRowDb = AssetDb & {
   created_by_name: string | null;
+  /** The name of the asset it duplicates. */
+  duplicate_of_name: string | null;
   /** How many links to records the asset has. */
   usage_count: number;
 };
@@ -69,7 +78,15 @@ export type AssetFilter = {
    * Assets expiring within the warning period of `today`, already expired, or with an unknown
    * licence and no expiry that has passed or is near.
    */
-  rights?: { filter: 'expiring' | 'expired' | 'unknown'; today: string; warnUntil: string };
+  rights?: {
+    filter: 'expiring' | 'expired' | 'unknown';
+    today: string;
+    warnUntil: string;
+  };
+  /** Assets with no link to a record. */
+  unused?: boolean;
+  /** Assets that may duplicate another one and have not been dismissed. */
+  possibleDuplicates?: boolean;
   sort: AssetSort;
   limit: number;
   offset: number;
@@ -106,6 +123,38 @@ export type AssetsDatabase = {
     purpose: LocaleFilePurpose,
     locale: string
   ): Promise<AssetLocaleFileDb | null>;
+  /** How many assets have no link, and how many may be duplicates, in the whole workspace. */
+  countAssets(workspaceId: string): Promise<{ unused: number; possibleDuplicates: number }>;
+  /** The asset with the same content, if any, other than `excludeId`; the oldest one. */
+  findAssetBySha256(
+    workspaceId: string,
+    sha256: string,
+    excludeId: string | null
+  ): Promise<{ id: string; name: string } | null>;
+  /** The perceptual hashes of the images of the workspace, other than `excludeId`. */
+  listPhashes(
+    workspaceId: string,
+    excludeId: string | null
+  ): Promise<{ id: string; name: string; phash: string }[]>;
+  /** Images with no perceptual hash yet, oldest first. */
+  listImagesWithoutPhash(workspaceId: string, limit: number): Promise<AssetDb[]>;
+  /** Sets the hash and what the asset duplicates, leaving a dismissal as it is. */
+  setDuplicateInfo(
+    workspaceId: string,
+    id: string,
+    info: {
+      phash: string | null;
+      duplicate_of: string | null;
+      duplicate_kind: 'exact' | 'near' | null;
+    }
+  ): Promise<void>;
+  /** Marks the asset as not a duplicate and clears what it duplicates. */
+  dismissDuplicate(workspaceId: string, id: string): Promise<boolean>;
+  /**
+   * Deletes those of the assets that have no link, in one transaction, and returns them so
+   * that their files can be removed too.
+   */
+  deleteUnusedAssets(workspaceId: string, ids: readonly string[]): Promise<AssetDb[]>;
   /** The tags in use in the workspace, with how many assets have each, by tag. */
   listTags(workspaceId: string): Promise<{ tag: string; count: number }[]>;
 };

@@ -5,6 +5,7 @@ import type {
   AssetSort
 } from '@hyllahq/api-types/assetsContract';
 import { Button } from '@hyllahq/components/Button';
+import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Combobox,
   ComboboxChipsInput,
@@ -26,6 +27,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { assetFileUrl, assetThumbnailUrl } from './assetFiles';
 import {
   assetFacts,
+  duplicateWarning,
   formatDuration,
   formatSize,
   normalizeTag,
@@ -39,6 +41,9 @@ import {
   assetsQuery,
   assetTagsQuery,
   useDeleteAsset,
+  useDeleteUnused,
+  useDismissDuplicate,
+  useMergeAsset,
   useReplaceAssetFile,
   useUpdateAsset,
   useUploadAsset
@@ -134,10 +139,86 @@ export const Preview = ({ asset, size }: { asset: Asset; size: 'card' | 'large' 
 
 const CardBadge = ({ asset }: { asset: Asset }) => {
   const badge = rightsBadge(asset);
-  return badge === null ? null : (
-    <span className={styles.badge} data-status={badge.status}>
-      {badge.text}
-    </span>
+  return (
+    <>
+      {badge !== null && (
+        <span className={styles.badge} data-status={badge.status}>
+          {badge.text}
+        </span>
+      )}
+      {asset.duplicate_of !== null && (
+        <span className={styles.badge} data-status="duplicate">
+          Possible duplicate
+        </span>
+      )}
+    </>
+  );
+};
+
+/** Says that the asset may duplicate another, and lets an editor merge it or dismiss the doubt. */
+const DuplicateNotice = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
+  const workspace = useWorkspaceId();
+  const merge = useMergeAsset(workspace);
+  const dismiss = useDismissDuplicate(workspace);
+  const toasts = useToast();
+  const [confirming, setConfirming] = useState(false);
+  const original = asset.duplicate_of;
+  if (original === null) return null;
+  return (
+    <div className={styles.duplicate} role="note">
+      <p>
+        <strong>Possible duplicate.</strong>{' '}
+        {original.kind === 'exact' ? 'The same file as' : 'Looks like'} {original.name}.
+      </p>
+      <span className={styles.duplicatePair}>
+        <Preview asset={asset} size="card" />
+        <Preview asset={{ ...asset, id: original.id }} size="card" />
+      </span>
+      {canEdit && (
+        <div className={styles.duplicateActions}>
+          <Button size="sm" onClick={() => setConfirming(true)}>
+            Merge into original
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            tone="neutral"
+            disabled={dismiss.isPending}
+            onClick={() =>
+              dismiss.mutate(asset, {
+                onError: error =>
+                  toasts.add({ title: 'Could not save', description: errorMessage(error) })
+              })
+            }
+          >
+            Not a duplicate
+          </Button>
+        </div>
+      )}
+      <ConfirmDialog
+        open={confirming}
+        title={`Merge ${asset.name} into ${original.name}?`}
+        description="Its links to records move to the original, its tags are added to the original, and it is deleted. This cannot be undone."
+        error={merge.error ? errorMessage(merge.error) : undefined}
+        pending={merge.isPending}
+        confirmLabel="Merge"
+        onConfirm={() =>
+          merge.mutate(
+            { id: asset.id, into: original.id },
+            {
+              onSuccess: () => {
+                setConfirming(false);
+                toasts.add({ title: `Merged ${asset.name} into ${original.name}` });
+              }
+            }
+          )
+        }
+        onClose={() => {
+          setConfirming(false);
+          merge.reset();
+        }}
+      />
+    </div>
   );
 };
 
@@ -347,6 +428,7 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
     <aside aria-label="Asset details" className={styles.details}>
       <Preview asset={asset} size="large" />
       {canEdit ? <NameField asset={asset} /> : <h2 className={styles.detailsName}>{asset.name}</h2>}
+      <DuplicateNotice asset={asset} canEdit={canEdit} />
       <dl className={styles.facts}>
         {facts.map(([term, value]) => (
           <div key={term} className={styles.fact}>
@@ -441,7 +523,10 @@ export const AssetLibraryPage = ({
   const tags = useQuery(assetTagsQuery(workspace));
   const locales = useQuery(localesQuery(workspace));
   const upload = useUploadAsset(workspace);
+  const deleteUnused = useDeleteUnused(workspace);
   const toasts = useToast();
+  const [checked, setChecked] = useState<string[]>([]);
+  const [confirmingBulk, setConfirmingBulk] = useState(false);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [progress, setProgress] = useState<{
     done: number;
@@ -474,6 +559,8 @@ export const AssetLibraryPage = ({
         const asset = await upload.mutateAsync(file);
         uploaded += 1;
         if (files.length === 1) setSelectedId(asset.id);
+        const warning = duplicateWarning(asset);
+        if (warning) toasts.add(warning);
       } catch (error) {
         toasts.add({
           title: `Could not upload ${file.name}`,
@@ -502,7 +589,14 @@ export const AssetLibraryPage = ({
     search.kind !== undefined ||
     search.tags !== undefined ||
     search.missingAlt !== undefined ||
-    search.rights !== undefined;
+    search.rights !== undefined ||
+    search.usage !== undefined ||
+    search.duplicates !== undefined;
+  const counts = assets.data?.counts;
+  const selecting = canEdit && search.usage === 'unused';
+  const checkedHere = items.filter(asset => checked.includes(asset.id));
+  const toggleChecked = (id: string) =>
+    setChecked(all => (all.includes(id) ? all.filter(other => other !== id) : [...all, id]));
   const altChoices = [
     { value: ANY_LOCALE, label: 'Alt text: any' },
     ...(locales.data ?? [])
@@ -561,6 +655,27 @@ export const AssetLibraryPage = ({
               {kind.label}
             </button>
           ))}
+        </fieldset>
+        <fieldset className={styles.kinds}>
+          <legend className={styles.visuallyHidden}>Clean-up</legend>
+          <button
+            type="button"
+            className={styles.kind}
+            aria-pressed={search.duplicates === 'possible'}
+            onClick={() =>
+              setFilter({ duplicates: search.duplicates === 'possible' ? undefined : 'possible' })
+            }
+          >
+            Possible duplicates{counts ? ` (${counts.possible_duplicates})` : ''}
+          </button>
+          <button
+            type="button"
+            className={styles.kind}
+            aria-pressed={search.usage === 'unused'}
+            onClick={() => setFilter({ usage: search.usage === 'unused' ? undefined : 'unused' })}
+          >
+            Unused{counts ? ` (${counts.unused})` : ''}
+          </button>
         </fieldset>
         {altChoices.length > 1 && (
           <Select
@@ -656,24 +771,54 @@ export const AssetLibraryPage = ({
                   : 'No assets yet.'}
             </p>
           )}
+          {selecting && items.length > 0 && (
+            <div className={styles.bulk}>
+              <Checkbox
+                checked={checkedHere.length === items.length}
+                indeterminate={checkedHere.length > 0 && checkedHere.length < items.length}
+                onCheckedChange={all => setChecked(all ? items.map(asset => asset.id) : [])}
+              >
+                Select all on this page
+              </Checkbox>
+              <Button
+                size="sm"
+                tone="danger"
+                disabled={checkedHere.length === 0}
+                onClick={() => setConfirmingBulk(true)}
+              >
+                {checkedHere.length === 0
+                  ? 'Delete selected'
+                  : `Delete ${checkedHere.length} selected`}
+              </Button>
+            </div>
+          )}
           <div className={styles.grid}>
             {items.map(asset => (
-              <button
-                key={asset.id}
-                type="button"
-                className={styles.card}
-                aria-pressed={asset === selected}
-                aria-label={`${asset.name}, ${assetFacts(asset)}`}
-                onClick={() => setSelectedId(asset.id)}
-              >
-                <Preview asset={asset} size="card" />
-                <span className={styles.cardName}>{asset.name}</span>
-                <span className={styles.cardFacts}>
-                  {assetFacts(asset)}
-                  {asset.usage_count > 0 && ` · ${usageText(asset.usage_count)}`}
-                </span>
-                <CardBadge asset={asset} />
-              </button>
+              <div key={asset.id} className={styles.cardWrap}>
+                <button
+                  type="button"
+                  className={styles.card}
+                  aria-pressed={asset === selected}
+                  aria-label={`${asset.name}, ${assetFacts(asset)}`}
+                  onClick={() => setSelectedId(asset.id)}
+                >
+                  <Preview asset={asset} size="card" />
+                  <span className={styles.cardName}>{asset.name}</span>
+                  <span className={styles.cardFacts}>
+                    {assetFacts(asset)}
+                    {asset.usage_count > 0 && ` · ${usageText(asset.usage_count)}`}
+                  </span>
+                  <CardBadge asset={asset} />
+                </button>
+                {selecting && (
+                  <Checkbox
+                    className={styles.select}
+                    aria-label={`Select ${asset.name}`}
+                    checked={checked.includes(asset.id)}
+                    onCheckedChange={() => toggleChecked(asset.id)}
+                  />
+                )}
+              </div>
             ))}
           </div>
           {total > ASSET_PAGE_SIZE && (
@@ -704,6 +849,35 @@ export const AssetLibraryPage = ({
         </section>
         {selected && <Details key={selected.id} asset={selected} canEdit={canEdit} />}
       </div>
+      <ConfirmDialog
+        open={confirmingBulk}
+        title={`Delete ${checkedHere.length} unused ${checkedHere.length === 1 ? 'asset' : 'assets'}?`}
+        description="The assets are deleted and their files removed from storage. This cannot be undone."
+        error={deleteUnused.error ? errorMessage(deleteUnused.error) : undefined}
+        pending={deleteUnused.isPending}
+        confirmLabel="Delete"
+        onConfirm={() =>
+          deleteUnused.mutate(
+            checkedHere.map(asset => asset.id),
+            {
+              onSuccess: result => {
+                setConfirmingBulk(false);
+                setChecked([]);
+                toasts.add({
+                  title: `Deleted ${result.deleted.length} ${result.deleted.length === 1 ? 'asset' : 'assets'}`,
+                  ...(result.skipped.length > 0
+                    ? { description: `${result.skipped.length} were linked or gone, and kept.` }
+                    : {})
+                });
+              }
+            }
+          )
+        }
+        onClose={() => {
+          setConfirmingBulk(false);
+          deleteUnused.reset();
+        }}
+      />
     </div>
   );
 };

@@ -153,6 +153,14 @@ export class SqliteAssetLinksDatabase extends SqliteDatabaseBase implements Asse
     );
   }
 
+  async setLinkAsset(workspaceId: string, id: string, assetId: string) {
+    this.run('UPDATE asset_link SET asset_id = ? WHERE workspace_id = ? AND id = ?', [
+      assetId,
+      workspaceId,
+      id
+    ]);
+  }
+
   async listLinksOfAsset(workspaceId: string, assetId: string) {
     return this.all(
       `SELECT * FROM asset_link WHERE workspace_id = ? AND asset_id = ?

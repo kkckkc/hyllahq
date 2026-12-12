@@ -29,11 +29,12 @@ const mapAsset = ({
 export class PostgresAssetsDatabase extends PostgresDatabaseBase implements AssetsDatabase {
   private select() {
     return this.sql`
-      SELECT a.*, u.display_name AS created_by_name,
+      SELECT a.*, u.display_name AS created_by_name, d.name AS duplicate_of_name,
         (SELECT COUNT(*)::int FROM asset_link l WHERE l.asset_id = a.id) AS usage_count,
         COALESCE((SELECT array_agg(tag ORDER BY tag) FROM asset_tag WHERE asset_id = a.id), '{}')
           AS tags
-      FROM asset a LEFT JOIN app_user u ON u.id = a.created_by`;
+      FROM asset a LEFT JOIN app_user u ON u.id = a.created_by
+        LEFT JOIN asset d ON d.id = a.duplicate_of`;
   }
 
   private rights(rights: AssetFilter['rights']) {
@@ -65,6 +66,12 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
                   AND t.locale = ${filter.missingAltLocale}))`
       }
       ${this.rights(filter.rights)}
+      ${
+        filter.unused === true
+          ? this.sql`AND NOT EXISTS (SELECT 1 FROM asset_link l WHERE l.asset_id = a.id)`
+          : this.sql``
+      }
+      ${filter.possibleDuplicates === true ? this.sql`AND a.duplicate_of IS NOT NULL` : this.sql``}
       ${
         tags.length === 0
           ? this.sql``
@@ -121,7 +128,9 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
         duration_ms = ${asset.duration_ms}, has_thumbnail = ${asset.has_thumbnail},
         source = ${asset.source}, licence = ${asset.licence},
         licence_holder = ${asset.licence_holder}, licence_note = ${asset.licence_note},
-        expires_at = ${asset.expires_at}, updated_by = ${asset.updated_by}, updated_at = ${asset.updated_at}
+        expires_at = ${asset.expires_at}, phash = ${asset.phash},
+        duplicate_of = ${asset.duplicate_of}, duplicate_kind = ${asset.duplicate_kind},
+        duplicate_dismissed = ${asset.duplicate_dismissed}, updated_by = ${asset.updated_by}, updated_at = ${asset.updated_at}
       WHERE workspace_id = ${asset.workspace_id} AND id = ${asset.id}
     `.catch(normalizePostgresError);
     if (result.count !== 1) return false;
@@ -138,7 +147,87 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
     await this.sql`
       DELETE FROM asset WHERE workspace_id = ${workspaceId} AND id = ${id}
     `.catch(normalizePostgresError);
-    const { created_by_name: _, usage_count: __, ...deleted } = asset;
+    const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...deleted } = asset;
+    return deleted;
+  }
+
+  async countAssets(workspaceId: string) {
+    const rows = await this.sql<{ unused: number; duplicates: number }[]>`
+      SELECT
+        COUNT(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM asset_link l WHERE l.asset_id = a.id))::int
+          AS unused,
+        COUNT(*) FILTER (WHERE a.duplicate_of IS NOT NULL)::int AS duplicates
+      FROM asset a WHERE a.workspace_id = ${workspaceId}
+    `.catch(normalizePostgresError);
+    return { unused: rows[0]!.unused, possibleDuplicates: rows[0]!.duplicates };
+  }
+
+  async findAssetBySha256(workspaceId: string, sha256: string, excludeId: string | null) {
+    const rows = await this.sql<{ id: string; name: string }[]>`
+      SELECT id, name FROM asset
+      WHERE workspace_id = ${workspaceId} AND sha256 = ${sha256}
+        AND id IS DISTINCT FROM ${excludeId}
+      ORDER BY created_at, id LIMIT 1
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async listPhashes(workspaceId: string, excludeId: string | null) {
+    const rows = await this.sql<{ id: string; name: string; phash: string }[]>`
+      SELECT id, name, phash FROM asset
+      WHERE workspace_id = ${workspaceId} AND phash IS NOT NULL
+        AND id IS DISTINCT FROM ${excludeId}
+      ORDER BY created_at, id
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
+  async listImagesWithoutPhash(workspaceId: string, limit: number) {
+    const rows = await this.sql<AssetRowDb[]>`
+      ${this.select()}
+      WHERE a.workspace_id = ${workspaceId} AND a.kind = 'image' AND a.phash IS NULL
+      ORDER BY a.created_at, a.id LIMIT ${limit}
+    `.catch(normalizePostgresError);
+    return rows
+      .map(mapAsset)
+      .map(({ created_by_name: _, usage_count: __, duplicate_of_name: ___, ...asset }) => asset);
+  }
+
+  async setDuplicateInfo(
+    workspaceId: string,
+    id: string,
+    info: {
+      phash: string | null;
+      duplicate_of: string | null;
+      duplicate_kind: 'exact' | 'near' | null;
+    }
+  ) {
+    await this.sql`
+      UPDATE asset SET phash = ${info.phash}, duplicate_of = ${info.duplicate_of},
+        duplicate_kind = ${info.duplicate_kind}
+      WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
+  }
+
+  async dismissDuplicate(workspaceId: string, id: string) {
+    const result = await this.sql`
+      UPDATE asset SET duplicate_dismissed = TRUE, duplicate_of = NULL, duplicate_kind = NULL
+      WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
+  async deleteUnusedAssets(workspaceId: string, ids: readonly string[]) {
+    const deleted: AssetDb[] = [];
+    for (const id of new Set(ids)) {
+      const asset = await this.getAsset(workspaceId, id);
+      if (asset === null || asset.usage_count > 0) continue;
+      await this.sql`
+        DELETE FROM asset WHERE workspace_id = ${workspaceId} AND id = ${id}
+      `.catch(normalizePostgresError);
+      const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...row } = asset;
+      deleted.push(row);
+    }
     return deleted;
   }
 

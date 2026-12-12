@@ -57,6 +57,20 @@ export const normalizeTag = (text: string) => {
 export const usageText = (count: number) =>
   count === 0 ? 'Not used' : `On ${count} ${count === 1 ? 'record' : 'records'}`;
 
+/** What the uploader is told about an asset that looks like one already in the library. */
+export const duplicateWarning = (
+  asset: Pick<Asset, 'name' | 'duplicate_of'>
+): { title: string; description: string } | null =>
+  asset.duplicate_of === null
+    ? null
+    : {
+        title: `${asset.name} may be a duplicate`,
+        description:
+          asset.duplicate_of.kind === 'exact'
+            ? `It is the same file as ${asset.duplicate_of.name}.`
+            : `It looks like ${asset.duplicate_of.name}.`
+      };
+
 /** The badge of an asset whose rights need attention; null when they are in order. */
 export const rightsBadge = (
   asset: Pick<Asset, 'rights_status' | 'expires_at' | 'kind'>

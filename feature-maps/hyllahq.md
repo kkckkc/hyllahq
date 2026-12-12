@@ -273,7 +273,7 @@
 
     - @id:hh.assets.usage
       The asset library shows where each asset is used (record, level and role), and an asset that is still linked
-      cannot be deleted.
+      cannot be deleted. Unused assets can be listed and deleted in bulk.
 
     - @id:hh.assets.localized
       Assets carry locale-specific text and files.
@@ -326,6 +326,31 @@
       - @id:hh.assets.rights.notifications
         A daily background job tells users with edit rights in their inbox about assets whose rights expire within 30
         days and about those that expired in the past week, once for each asset and expiry date.
+
+    - @id:hh.assets.duplicates
+      The library is kept free of copies.
+      - @id:hh.assets.duplicates.detect
+        Every image gets a perceptual hash, so that the same file and visually similar images, such as a resized or
+        recompressed copy, are recognised as duplicates of an older asset. A background job hashes images that were
+        uploaded earlier.
+      - @id:hh.assets.duplicates.warn
+        An upload is never refused, but the uploader is told which asset it is likely a duplicate of, and the asset is
+        flagged in the library.
+      - @id:hh.assets.duplicates.merge
+        Users with edit rights can merge a duplicate into the original: its links to records move to the original (a
+        link the original already has in the same role is dropped), its tags are added, and the duplicate is deleted.
+      - @id:hh.assets.duplicates.dismiss
+        Users with edit rights can mark an asset as not a duplicate, so that it is not suggested as one again.
+      - @id:hh.assets.duplicates.filter
+        The asset library can be limited to possible duplicates, with their count.
+
+    - @id:hh.assets.unused
+      Assets that no record uses can be found and removed.
+      - @id:hh.assets.unused.filter
+        The asset library can be limited to unused assets, with their count.
+      - @id:hh.assets.unused.bulk-delete
+        Users with edit rights can select unused assets and delete them in one step; an asset that has been linked in
+        the meantime is kept.
 
   - @id:hh.notifications
     Users are told about things that need their attention.
