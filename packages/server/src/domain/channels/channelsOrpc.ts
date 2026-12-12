@@ -74,9 +74,9 @@ const requireMappings = async (
 
 const uniqueCurrencies = (codes: string[]) => [...new Set(codes)].sort();
 
-/** The catalog must exist in the workspace; SQLite has no foreign key to enforce it. */
-const requireCatalog = async (db: DatabaseAdapter, workspace: string, code: string | null) => {
-  if (code !== null && (await db.catalogs.getCatalog(workspace, code)) === null) {
+/** Keep the catalog available until the channel assignment commits. */
+const requireCatalog = async (tx: DatabaseAdapter, workspace: string, code: string | null) => {
+  if (code !== null && (await tx.catalogs.getCatalogForAssignment(workspace, code)) === null) {
     throw new ORPCError('BAD_REQUEST', {
       message: 'The catalog of the channel was not found'
     });
@@ -177,10 +177,7 @@ const router = base.router({
 
     create: channels.create.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      await requireCatalog(context.db, input.workspace, input.catalog_code);
       const categoryTrees = uniqueLinks(input.category_trees);
-      await requireTrees(context.db, input.workspace, input.catalog_code, categoryTrees);
-      await requireMappings(context.db, input.workspace, input.attribute_mappings);
       const channel: ChannelDb = {
         workspace_id: input.workspace,
         code: input.code,
@@ -196,6 +193,9 @@ const router = base.router({
       await orConflict(
         orUnknownLocale(
           context.db.core.transaction(async tx => {
+            await requireCatalog(tx, input.workspace, channel.catalog_code);
+            await requireTrees(tx, input.workspace, channel.catalog_code, categoryTrees);
+            await requireMappings(tx, input.workspace, channel.attribute_mappings);
             await tx.locales.createChannel(channel);
             await recordAudit(tx, auditContextOf(context.event, input.workspace), [
               {
@@ -213,45 +213,43 @@ const router = base.router({
       return toChannel(channel);
     }),
 
-    update: channels.update.handler(async ({ input, context }) => {
-      const existing = found(
-        await context.db.locales.getChannel(input.workspace, input.channel),
-        'Channel not found'
-      );
-      if (input.catalog_code !== undefined) {
-        await requireCatalog(context.db, input.workspace, input.catalog_code);
-      }
-      const catalogCode =
-        input.catalog_code === undefined ? existing.catalog_code : input.catalog_code;
-      const categoryTrees = input.category_trees
-        ? uniqueLinks(input.category_trees)
-        : existing.category_trees;
-      // Moving a channel to another catalog must not leave it with that catalog's foreign trees
-      if (input.catalog_code !== undefined || input.category_trees) {
-        await requireTrees(context.db, input.workspace, catalogCode, categoryTrees);
-      }
-      if (input.attribute_mappings) {
-        await requireMappings(context.db, input.workspace, input.attribute_mappings);
-      }
-      const updated: ChannelDb = {
-        ...existing,
-        label: input.label ?? existing.label,
-        catalog_code: catalogCode,
-        category_trees: categoryTrees,
-        locale_codes: input.locale_codes
-          ? [...new Set(input.locale_codes)].sort()
-          : existing.locale_codes,
-        syndication_level:
-          input.syndication_level === undefined
-            ? existing.syndication_level
-            : input.syndication_level,
-        currency_codes: input.currency_codes
-          ? uniqueCurrencies(input.currency_codes)
-          : existing.currency_codes,
-        attribute_mappings: input.attribute_mappings ?? existing.attribute_mappings
-      };
-      await orUnknownLocale(
+    update: channels.update.handler(({ input, context }) =>
+      orUnknownLocale(
         context.db.core.transaction(async tx => {
+          const existing = found(
+            await tx.locales.getChannel(input.workspace, input.channel),
+            'Channel not found'
+          );
+          const catalogCode =
+            input.catalog_code === undefined ? existing.catalog_code : input.catalog_code;
+          await requireCatalog(tx, input.workspace, catalogCode);
+          const categoryTrees = input.category_trees
+            ? uniqueLinks(input.category_trees)
+            : existing.category_trees;
+          // A move can make an existing category tree incompatible with the channel.
+          if (input.catalog_code !== undefined || input.category_trees) {
+            await requireTrees(tx, input.workspace, catalogCode, categoryTrees);
+          }
+          if (input.attribute_mappings) {
+            await requireMappings(tx, input.workspace, input.attribute_mappings);
+          }
+          const updated: ChannelDb = {
+            ...existing,
+            label: input.label ?? existing.label,
+            catalog_code: catalogCode,
+            category_trees: categoryTrees,
+            locale_codes: input.locale_codes
+              ? [...new Set(input.locale_codes)].sort()
+              : existing.locale_codes,
+            syndication_level:
+              input.syndication_level === undefined
+                ? existing.syndication_level
+                : input.syndication_level,
+            currency_codes: input.currency_codes
+              ? uniqueCurrencies(input.currency_codes)
+              : existing.currency_codes,
+            attribute_mappings: input.attribute_mappings ?? existing.attribute_mappings
+          };
           await tx.locales.updateChannel(input.workspace, input.channel, updated);
           await recordAudit(tx, auditContextOf(context.event, input.workspace), [
             {
@@ -267,10 +265,10 @@ const router = base.router({
           if (updated.locale_codes.join() !== existing.locale_codes.join()) {
             await refreshAllCompleteness(tx, input.workspace);
           }
+          return toChannel(updated);
         })
-      );
-      return toChannel(updated);
-    }),
+      )
+    ),
 
     delete: channels.delete.handler(async ({ input, context }) => {
       const existing = found(
