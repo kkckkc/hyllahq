@@ -32,13 +32,8 @@ const router = base.router({
         owner: user,
         workspace,
         request,
-        createdBy: user.id
-      });
-      await recordSecurityEvent(db, {
-        type: 'api_token_created',
-        username: user.username,
-        user_id: user.id,
-        client_ip: context.resolveClientIp(
+        createdBy: user.id,
+        clientIp: context.resolveClientIp(
           context.event.req.ip,
           context.event.req.headers.get('x-forwarded-for')
         )

@@ -175,9 +175,12 @@ const router = base.router({
         owner: account,
         workspace,
         request,
-        createdBy: context.event.context.user.id
+        createdBy: context.event.context.user.id,
+        clientIp: context.resolveClientIp(
+          context.event.req.ip,
+          context.event.req.headers.get('x-forwarded-for')
+        )
       });
-      await securityEvent(context, 'api_token_created', account);
       return { ...toApiToken(token), token: secret };
     }),
 
