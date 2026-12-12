@@ -1,7 +1,6 @@
 import {
   type Access,
   attributeGroupsAnywhere,
-  attributeGroupsOf,
   authorize,
   type Capability,
   isAttributeReached,
@@ -168,14 +167,62 @@ export const viewableLocales = async (
 export const isViewable = (reach: 'all' | string[], locale: string) =>
   locale === '' || reach === 'all' || reach.includes(locale);
 
-/** Whether the value of an attribute can be read; see `viewableAttributes`. */
+/** Whether the value of an attribute at a locale (`''` when it has none) can be read. */
+export type ValueReach = (attributeId: string, locale: string) => boolean;
+
+/** Whether the value of an attribute can be read at some locale; see `viewableAttributesAnywhere`. */
 export type AttributeReach = (attributeId: string) => boolean;
 
-const reachOfGroups = async (
+/**
+ * Which values the user can read, per record. One grant has to cover the record's catalogs, the
+ * locale and the attribute's groups together, so the parts of different grants never add up.
+ */
+export const valueReachOf = async (
   db: DatabaseAdapter,
+  access: Access,
+  workspace: string
+): Promise<(id: string) => Promise<ValueReach>> => {
+  if (authorize(access, 'data.view')) return async () => () => true;
+  const groups = await groupsByAttribute(db, workspace);
+  return async id => {
+    const catalogs = (await recordCatalogs(db, workspace, id)) ?? [];
+    return (attributeId, locale) =>
+      authorize(access, 'data.view', {
+        catalogs,
+        locale,
+        attributeGroups: groups.get(attributeId) ?? []
+      });
+  };
+};
+
+/** Which values of the record the user can read; see `valueReachOf`. */
+export const viewableValues = async (
+  db: DatabaseAdapter,
+  access: Access,
   workspace: string,
-  reach: 'all' | string[]
+  id: string
+): Promise<ValueReach> => (await valueReachOf(db, access, workspace))(id);
+
+/** `valueReachOf` for a set of records whose reaches are then needed without waiting. */
+export const valueReachesOf = async (
+  db: DatabaseAdapter,
+  access: Access,
+  workspace: string,
+  ids: readonly string[]
+): Promise<(id: string) => ValueReach> => {
+  const load = await valueReachOf(db, access, workspace);
+  const reaches = new Map<string, ValueReach>();
+  for (const id of new Set(ids)) reaches.set(id, await load(id));
+  return id => reaches.get(id) ?? (() => false);
+};
+
+/** Which attributes the user can read the values of for some record; for lists and searches. */
+export const viewableAttributesAnywhere = async (
+  db: DatabaseAdapter,
+  access: Access,
+  workspace: string
 ): Promise<AttributeReach> => {
+  const reach = attributeGroupsAnywhere(access, 'data.view');
   if (reach === 'all') return () => true;
   const groups = await groupsByAttribute(db, workspace);
   // An attribute in no group can be read by anyone who can read the record
@@ -184,23 +231,3 @@ const reachOfGroups = async (
     return held.length === 0 || isAttributeReached(reach, held);
   };
 };
-
-/** Which attributes the user can read the values of for the record. */
-export const viewableAttributes = async (
-  db: DatabaseAdapter,
-  access: Access,
-  workspace: string,
-  id: string
-): Promise<AttributeReach> => {
-  if (authorize(access, 'data.view')) return () => true;
-  const catalogs = (await recordCatalogs(db, workspace, id)) ?? [];
-  return reachOfGroups(db, workspace, attributeGroupsOf(access, 'data.view', { catalogs }));
-};
-
-/** Which attributes the user can read the values of for some record; for lists and searches. */
-export const viewableAttributesAnywhere = async (
-  db: DatabaseAdapter,
-  access: Access,
-  workspace: string
-): Promise<AttributeReach> =>
-  reachOfGroups(db, workspace, attributeGroupsAnywhere(access, 'data.view'));

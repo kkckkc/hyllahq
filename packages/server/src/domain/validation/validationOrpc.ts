@@ -10,6 +10,7 @@ import { loadAttributeSet } from '../requirements/requirementsOrpc';
 import { AttributeValueError, parseAttributeValue } from '../attributes/attributeValues';
 import type { AttributeDefinition } from '../attributes/attributeValues';
 import { readValues, uniqueConflict } from '../values/valueService';
+import { viewableValues } from '../workspace/recordAccess';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -131,7 +132,16 @@ const router = base.router({
           });
         }
       }
-      return { issues };
+      // Judged on all values, so that hidden ones are not reported missing; then narrowed
+      const readable = await viewableValues(
+        db,
+        context.event.context.access!,
+        input.workspace,
+        input.id
+      );
+      return {
+        issues: issues.filter(issue => readable(issue.attribute_id, issue.locale ?? ''))
+      };
     })
   }
 });

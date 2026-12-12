@@ -12,7 +12,7 @@ import type {
   CompletenessOverviewRow
 } from './db/completenessDatabase';
 import { ALT_MISSING_PREFIX, RULE_MISSING_PREFIX } from './completenessService';
-import { isViewable, viewableAttributes, viewableLocales } from '../workspace/recordAccess';
+import { isViewable, viewableLocales, viewableValues } from '../workspace/recordAccess';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -54,7 +54,7 @@ const router = base.router({
       found(await db.entities.getEntity(input.workspace, input.id), 'Entity not found');
       const access = context.event.context.access!;
       const locales = await viewableLocales(db, access, input.workspace, input.id);
-      const attributes = await viewableAttributes(db, access, input.workspace, input.id);
+      const readable = await viewableValues(db, access, input.workspace, input.id);
       const rows = await db.completeness.listForEntity(input.workspace, input.id);
       return {
         cells: rows
@@ -66,7 +66,7 @@ const router = base.router({
               id =>
                 id.startsWith(ALT_MISSING_PREFIX) ||
                 id.startsWith(RULE_MISSING_PREFIX) ||
-                attributes(id)
+                readable(id, row.locale)
             )
           }))
       };

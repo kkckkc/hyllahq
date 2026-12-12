@@ -1,21 +1,8 @@
 import type { ChangeEvent } from '@hyllahq/api-types/eventsContract';
-import {
-  type Access,
-  attributeGroupsOf,
-  authorize,
-  authorizeSomewhere,
-  isAttributeReached,
-  localesOf
-} from '@hyllahq/api-types/permissions';
+import { type Access, authorize, authorizeSomewhere } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
-import { groupsByAttribute, isViewable, recordCatalogs } from '../workspace/recordAccess';
+import { groupsByAttribute, recordCatalogs } from '../workspace/recordAccess';
 import type { BuiltEvent } from './changeEvents';
-
-/** What a reader may see of one record's values; null when it may not see the record. */
-type RecordReach = {
-  locales: 'all' | string[];
-  attributeGroups: 'all' | string[];
-} | null;
 
 /**
  * Leaves out the events the access may not see, and narrows value events to the locales and
@@ -33,33 +20,20 @@ export const filterForAccess = async (
   const anyRecords = authorizeSomewhere(access, 'data.view');
   const allRecords = authorize(access, 'data.view');
 
-  const reaches = new Map<string, RecordReach>();
-  const reachOf = async (built: BuiltEvent): Promise<RecordReach> => {
+  // The catalogs of each record the user may see; null for one it may not
+  const reaches = new Map<string, readonly string[] | null>();
+  const reachOf = async (built: BuiltEvent) => {
     const id = built.entityId!;
     const known = reaches.get(id);
     if (known !== undefined) return known;
     const catalogs = (await recordCatalogs(db, workspace, id)) ?? built.loggedCatalogs;
     const reach =
-      catalogs !== null && authorize(access, 'data.view', { catalogs })
-        ? {
-            locales: localesOf(access, 'data.view', { catalogs }),
-            attributeGroups: attributeGroupsOf(access, 'data.view', {
-              catalogs
-            })
-          }
-        : null;
+      catalogs !== null && authorize(access, 'data.view', { catalogs }) ? catalogs : null;
     reaches.set(id, reach);
     return reach;
   };
 
   let groups: Map<string, string[]> | undefined;
-  const attributeReached = async (reach: 'all' | string[], attributeId: string) => {
-    if (reach === 'all') return true;
-    groups ??= await groupsByAttribute(db, workspace);
-    // An attribute in no group can be read by anyone who can read the record
-    const held = groups.get(attributeId) ?? [];
-    return held.length === 0 || isAttributeReached(reach, held);
-  };
 
   const visible: ChangeEvent[] = [];
   for (const built of events) {
@@ -73,18 +47,22 @@ export const filterForAccess = async (
       visible.push(event);
       continue;
     }
-    const reach = await reachOf(built);
-    if (reach === null) continue;
+    const catalogs = await reachOf(built);
+    if (catalogs === null) continue;
     if (event.topic === 'records') {
       visible.push(event);
       continue;
     }
+    groups ??= await groupsByAttribute(db, workspace);
     const changes = [];
     for (const change of event.changes) {
-      const locale = change.locale === '*' ? '' : (change.locale ?? '');
-      if (!isViewable(reach.locales, locale)) continue;
-      if (!(await attributeReached(reach.attributeGroups, change.attribute ?? ''))) continue;
-      changes.push(change);
+      // One grant has to cover the record, the locale and the attribute together
+      const covered = authorize(access, 'data.view', {
+        catalogs,
+        locale: change.locale === '*' ? '' : (change.locale ?? ''),
+        attributeGroups: groups.get(change.attribute ?? '') ?? []
+      });
+      if (covered) changes.push(change);
     }
     if (changes.length > 0) visible.push({ ...event, changes });
   }

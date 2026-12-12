@@ -51,6 +51,16 @@ export type EntityFilter = {
   in_catalogs?: readonly string[];
 };
 
+/**
+ * The values one grant covers: those of records in the catalogs, at the locales or at none, of
+ * the attributes (ids). A part left out is unlimited; all parts that are set must match.
+ */
+export type ValueReachFilter = {
+  catalogs?: readonly string[];
+  locales?: readonly string[];
+  attributes?: readonly string[];
+};
+
 export type EntitySearchFilter = {
   entity_type_id: string;
   /** Matches the id, external identifiers and active text values, ignoring case. */
@@ -68,15 +78,10 @@ export type EntitySearchFilter = {
   completeness_locale?: string;
   completeness_max?: number;
   /**
-   * Matching and titles look at text values at these locales, and at locale-independent ones, only.
-   * Leave out for all locales.
+   * Limits what is matched and titled to the values that at least one entry covers in full. Leave
+   * out for all values; an empty list covers none.
    */
-  value_locales?: readonly string[];
-  /**
-   * Limits what is matched and titled to the values of these attributes (ids). Leave out for all
-   * attributes.
-   */
-  value_attributes?: readonly string[];
+  value_reach?: readonly ValueReachFilter[];
   limit: number;
   offset: number;
 };

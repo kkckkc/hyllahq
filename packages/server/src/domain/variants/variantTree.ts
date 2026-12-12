@@ -1,6 +1,6 @@
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
-import { type AttributeReach, isViewable } from '../workspace/recordAccess';
+import type { ValueReach } from '../workspace/recordAccess';
 import { DatabaseError } from '../../db/databaseError';
 import {
   type AttributeDefinition,
@@ -197,15 +197,14 @@ export const readTitles = async (
   db: DatabaseAdapter,
   workspaceId: string,
   ids: string[],
-  locales: 'all' | string[] = 'all',
-  readable: AttributeReach = () => true
+  reachOf: (entityId: string) => ValueReach = () => () => true
 ): Promise<Map<string, string | null>> => {
   const [allCandidates, attributes] = await Promise.all([
     db.values.listCandidates(workspaceId, ids),
     db.attributes.listAttributes(workspaceId, true)
   ]);
-  const candidates = allCandidates.filter(
-    candidate => isViewable(locales, candidate.locale) && readable(candidate.attribute_id)
+  const candidates = allCandidates.filter(candidate =>
+    reachOf(candidate.entity_id)(candidate.attribute_id, candidate.locale)
   );
   const textAttributes = new Map(
     attributes
@@ -239,8 +238,7 @@ export const readTree = async (
   db: DatabaseAdapter,
   workspaceId: string,
   entityId: string,
-  locales: 'all' | string[] = 'all',
-  readable: AttributeReach = () => true
+  readable: ValueReach = () => true
 ) => {
   const chain = await entityChain(db, workspaceId, entityId);
   const rootId = chain[chain.length - 1]!;
@@ -257,8 +255,9 @@ export const readTree = async (
     db.values.listCandidates(workspaceId, ids),
     db.attributes.listAttributes(workspaceId, true)
   ]);
-  const candidates = allCandidates.filter(
-    candidate => isViewable(locales, candidate.locale) && readable(candidate.attribute_id)
+  // The tree shares the root's catalogs, so one reach covers it
+  const candidates = allCandidates.filter(candidate =>
+    readable(candidate.attribute_id, candidate.locale)
   );
 
   const levelOf = (id: string) => {

@@ -1,5 +1,5 @@
 import { effectivePolicy } from '@hyllahq/api-types/attributeOwnership';
-import { type Access, authorize } from '@hyllahq/api-types/permissions';
+import type { Access } from '@hyllahq/api-types/permissions';
 import {
   RECORD_PARTS,
   type RecordItem,
@@ -13,13 +13,7 @@ import { toEntity } from '../entities/entitiesOrpc';
 import { effectiveAttributeIds } from '../entities/familyRules';
 import { ownValues } from '../values/ownValues';
 import { toApi } from '../values/valuesOrpc';
-import {
-  type AttributeReach,
-  isViewable,
-  viewableAttributes,
-  viewableLocales,
-  visibleTo
-} from '../workspace/recordAccess';
+import { valueReachesOf, visibleTo } from '../workspace/recordAccess';
 
 export type ReadOptions = {
   /** What to read besides the system fields; all of it when left out */
@@ -52,26 +46,6 @@ const familyAttributes = async (db: DatabaseAdapter, workspace: string) => {
     }
     return allowed;
   };
-};
-
-/** What the reader may see of each record's values: everything, or per record when limited. */
-const valueReach = async (
-  db: DatabaseAdapter,
-  access: Access,
-  workspace: string,
-  entities: readonly EntityDb[]
-) => {
-  const reach = new Map<string, { locales: 'all' | string[]; attributes: AttributeReach }>();
-  if (authorize(access, 'data.view')) {
-    return () => ({ locales: 'all' as const, attributes: () => true });
-  }
-  for (const entity of entities) {
-    reach.set(entity.id, {
-      locales: await viewableLocales(db, access, workspace, entity.id),
-      attributes: await viewableAttributes(db, access, workspace, entity.id)
-    });
-  }
-  return (id: string) => reach.get(id)!;
 };
 
 /**
@@ -111,20 +85,19 @@ export const readRecords = async (
       candidate => candidate.entity_id
     );
     const allowedOf = await familyAttributes(db, workspace);
-    const reachOf = await valueReach(db, access, workspace, entities);
+    const reachOf = await valueReachesOf(db, access, workspace, ids);
     const asked = options.locales;
     values = new Map(
       entities.map(entity => {
         const allowed = allowedOf(entity);
-        const reach = reachOf(entity.id);
+        const readable = reachOf(entity.id);
         return [
           entity.id,
           (own.get(entity.id) ?? [])
             .filter(
               candidate =>
                 allowed.has(candidate.attribute_id) &&
-                reach.attributes(candidate.attribute_id) &&
-                isViewable(reach.locales, candidate.locale) &&
+                readable(candidate.attribute_id, candidate.locale) &&
                 (asked === undefined || candidate.locale === '' || asked.includes(candidate.locale))
             )
             .map(candidate => ({

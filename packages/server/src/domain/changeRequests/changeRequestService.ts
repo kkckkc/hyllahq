@@ -13,7 +13,12 @@ import { readTitles } from '../variants/variantTree';
 import { keyOf } from '../values/valueService';
 import { toApi, toStored } from '../values/valuesOrpc';
 import { toAccess } from '../workspace/access';
-import { groupsByAttribute, requireRecordRight, rightOnRecord } from '../workspace/recordAccess';
+import {
+  groupsByAttribute,
+  requireRecordRight,
+  rightOnRecord,
+  valueReachesOf
+} from '../workspace/recordAccess';
 import type { ChangeRequestDb, ChangeRequestItemDb } from './db/changeRequestsDatabase';
 
 /** Who acts, and what they may do. */
@@ -203,6 +208,12 @@ const save = async (
   return updated;
 };
 
+/** What to call a record when telling someone about it: a title they may read, or else its id. */
+const recordName = async (db: DatabaseAdapter, access: Access, workspace: string, id: string) => {
+  const reaches = await valueReachesOf(db, access, workspace, [id]);
+  return (await readTitles(db, workspace, [id], reaches)).get(id) ?? id;
+};
+
 /** Tells the people who may approve the request that it waits for them. */
 const notifyApprovers = async (
   db: DatabaseAdapter,
@@ -211,8 +222,6 @@ const notifyApprovers = async (
 ) => {
   const workspace = request.workspace_id;
   const groups = await groupsByAttribute(db, workspace);
-  const titles = await readTitles(db, workspace, [request.entity_id]);
-  const record = titles.get(request.entity_id) ?? request.entity_id;
   const author = request.author === null ? null : await db.auth.getUser(request.author);
   const candidates = new Set(
     (await db.workspaces.listMemberGrants(workspace))
@@ -233,6 +242,7 @@ const notifyApprovers = async (
       if (right !== 'allowed') may = false;
     }
     if (!may) continue;
+    const record = await recordName(db, access, workspace, request.entity_id);
     await db.notifications.createNotification({
       id: randomUUID(),
       workspace_id: workspace,
@@ -256,8 +266,13 @@ const notifyAuthor = async (
   kind: 'change.approved' | 'change.rejected'
 ) => {
   if (request.author === null || request.author === request.decided_by) return;
-  const titles = await readTitles(db, request.workspace_id, [request.entity_id]);
-  const record = titles.get(request.entity_id) ?? request.entity_id;
+  const author = await db.auth.getUser(request.author);
+  if (!author) return;
+  const access = toAccess(
+    author,
+    await db.workspaces.listUserGrants(author.id, request.workspace_id)
+  );
+  const record = await recordName(db, access, request.workspace_id, request.entity_id);
   const decider = request.decided_by === null ? null : await db.auth.getUser(request.decided_by);
   const verb = kind === 'change.approved' ? 'approved' : 'rejected';
   await db.notifications.createNotification({
