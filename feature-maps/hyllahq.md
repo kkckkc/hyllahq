@@ -18,7 +18,7 @@
     - @id:hh.access.dev-user-switch @experimental
       In local development, the user menu and workspace chooser let a developer unlock the switcher with a developer
       key and sign in as any active person without their password, even when the current user has no workspace access.
-      Open tabs hide the previous user's actions and reload as the new user.
+      Open tabs hide the previous user's actions and reload as the new user, even if a session refresh was pending.
       Disabling the switcher ends sessions it issued. Developers can sign in normally or start a new switcher
       session after re-enabling the feature.
       Production startup rejects the switcher settings.
@@ -459,6 +459,7 @@
     Catalogs group channels and category trees within a workspace.
     - @id:hh.catalogs.management
       Administrators can create and manage catalogs and assign channels and category trees to them.
+      An assigned channel prevents catalog deletion, including when its assignment completes during the delete request.
 
     - @id:hh.catalogs.assortment
       Users with edit rights can add a record to any number of catalogs and remove it again; its variants follow the
@@ -483,6 +484,7 @@
     - @id:hh.integration.bulk-read
       Other systems can read the whole catalogue page by page, or many records at once by id or external identifier:
       each record with its identifiers, catalogs and the values it sets itself, optionally narrowed to some locales.
+      A catalog filter includes the roots in that catalog and their variants at every level.
       A reader sees only what it may, and gets the change feed position to follow changes from after the read.
 
     - @id:hh.integration.bulk-write

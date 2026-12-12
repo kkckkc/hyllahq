@@ -1,6 +1,7 @@
 import { type Catalog, catalogsContract } from '@hyllahq/api-types/catalogsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
+import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
@@ -51,6 +52,11 @@ const requireEntity = async (db: DatabaseAdapter, workspace: string, id: string)
 
 const requireCatalog = async (db: DatabaseAdapter, workspace: string, code: string) =>
   found(await db.catalogs.getCatalog(workspace, code), 'Catalog not found');
+
+const catalogInUse = () =>
+  new ORPCError('CONFLICT', {
+    message: 'A channel, category tree, record or member still belongs to the catalog'
+  });
 
 /** A user whose access is limited to some catalogs can only add records to, or take them from, those. */
 const requireCatalogReach = (access: Access, catalog: string) => {
@@ -107,17 +113,18 @@ const router = base.router({
     }),
 
     delete: catalogs.delete.handler(async ({ input, context }) => {
-      const existing = found(
-        await context.db.catalogs.getCatalog(input.workspace, input.catalog),
-        'Catalog not found'
-      );
+      const existing = await requireCatalog(context.db, input.workspace, input.catalog);
       if (await context.db.catalogs.isCatalogInUse(input.workspace, input.catalog)) {
-        throw new ORPCError('CONFLICT', {
-          message: 'A channel, category tree, record or member still belongs to the catalog'
-        });
+        throw catalogInUse();
       }
       await context.db.core.transaction(async tx => {
-        await tx.catalogs.deleteCatalog(input.workspace, input.catalog);
+        const deleted = await tx.catalogs
+          .deleteCatalog(input.workspace, input.catalog)
+          .catch(error => {
+            if (error instanceof DatabaseError && error.code === 'foreign') throw catalogInUse();
+            throw error;
+          });
+        if (!deleted) throw new ORPCError('NOT_FOUND', { message: 'Catalog not found' });
         await auditCatalog(tx, context, input.workspace, 'delete', existing, undefined);
       });
       return { ok: true };

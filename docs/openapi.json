@@ -26941,7 +26941,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "description": "Only records in this catalog"
+              "description": "Only records whose root is in this catalog, including the root and its variants"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -34711,7 +34711,7 @@
       },
       "delete": {
         "operationId": "catalogs.delete",
-        "description": "Only a catalog that no channel, category tree or record belongs to can be deleted\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Returns 409 if the catalog is in use by a channel, category tree, record or member grant, including a channel assigned concurrently\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",

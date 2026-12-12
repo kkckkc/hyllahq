@@ -79,6 +79,7 @@ for (const { driver, create, skip } of databases) {
       expect((await db.locales.getChannel('default', 'web'))?.catalog_code).toBe('sweden');
       expect((await db.locales.getChannel('default', 'print'))?.catalog_code).toBeNull();
       expect(await db.catalogs.isCatalogInUse('default', 'sweden')).toBe(true);
+      expect(await codeOf(db.catalogs.deleteCatalog('default', 'sweden'))).toBe('foreign');
 
       await db.locales.updateChannel('default', 'web', {
         label: 'web',
@@ -92,6 +93,19 @@ for (const { driver, create, skip } of databases) {
       expect(await db.catalogs.isCatalogInUse('default', 'sweden')).toBe(false);
       expect(await db.catalogs.deleteCatalog('default', 'sweden')).toBe(true);
       expect(await db.catalogs.deleteCatalog('default', 'sweden')).toBe(false);
+    });
+
+    it('requires an assigned catalog to exist in the channel workspace', async () => {
+      await db.workspaces.createWorkspace({ id: 'other', name: 'Other', created_at: now });
+      await db.catalogs.createCatalog({ ...catalog('sweden'), workspace_id: 'other' });
+      expect(await codeOf(db.locales.createChannel(channel('web', 'sweden')))).toBe('foreign');
+      expect(await db.locales.getChannel('default', 'web')).toBeNull();
+
+      await db.locales.createChannel(channel('web', null));
+      expect(
+        await codeOf(db.locales.updateChannel('default', 'web', channel('web', 'missing')))
+      ).toBe('foreign');
+      expect((await db.locales.getChannel('default', 'web'))?.catalog_code).toBeNull();
     });
 
     describe('assortment', () => {

@@ -23,6 +23,11 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
     );
   }
 
+  async getCatalogForAssignment(workspaceId: string, code: string) {
+    // The assignment transaction already holds the write lock.
+    return this.getCatalog(workspaceId, code);
+  }
+
   async createCatalog(catalog: CatalogDb) {
     this.run('INSERT INTO catalog (workspace_id, code, label, created_at) VALUES (?, ?, ?, ?)', [
       catalog.workspace_id,

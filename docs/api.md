@@ -76,7 +76,8 @@ At most 500 records per call, and at most 10 000 values per write. Send more in 
 **Read.**
 
 - `GET /api/workspaces/{workspace}/records` pages through records, roots and variants, in id order.
-  It filters by `entity_type_id`, `family_id`, `parent_id`, `status` and `catalog`.
+  It filters by `entity_type_id`, `family_id`, `parent_id`, `status` and `catalog`. The `catalog`
+  filter matches the root's membership, so it includes the root and its variants at any depth.
 - With `root_matches=true` and an `entity_type_id`, the filters of the record search (`q`, `status`,
   `family_id`, `catalog`, `outdated_locale`, completeness) pick root records, and every variant of a match
   comes with it.
