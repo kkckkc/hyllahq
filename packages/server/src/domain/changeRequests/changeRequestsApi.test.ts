@@ -20,6 +20,8 @@ let admin: string;
 let group: string;
 let model: string;
 let sku: string;
+let nameId: string;
+let approverRole: string;
 
 const call = (method: string, path: string, body?: unknown, cookie = admin) =>
   app.request(`/api${path}`, {
@@ -104,7 +106,7 @@ const live = async () => {
 const inbox = async (cookie: string) =>
   (
     (await (await call('GET', `${base}/notifications`, undefined, cookie)).json()) as {
-      items: { kind: string; change_request_id: string | null }[];
+      items: { kind: string; change_request_id: string | null; title: string }[];
     }
   ).items;
 
@@ -193,7 +195,7 @@ beforeEach(async () => {
         })
       ).json()) as { id: string }
     ).id;
-  await attribute({
+  nameId = await attribute({
     code: 'name',
     label: 'Name',
     type: 'text',
@@ -213,6 +215,7 @@ beforeEach(async () => {
       capabilities: ['workspace.view', 'data.view', 'data.approve']
     })
   ).json()) as { id: string };
+  approverRole = role.id;
   editorId = await createUser('editor', ['editor']);
   approverId = await createUser('approver', [role.id]);
   await createUser('other', ['editor']);
@@ -505,5 +508,146 @@ describe('changing a request after access has narrowed', () => {
     const send: Send = (method, path, body) => call(method, path, body, editor);
     await expectRefused(send, draft.id, 'PATCH', '', { title: 'Renamed' });
     await expectRefused(send, draft.id, 'POST', '/withdraw', {});
+  });
+});
+
+describe('record titles in change requests', () => {
+  let techGroup: string;
+  let techCode: string;
+
+  beforeEach(async () => {
+    await db.locales.createLocale({
+      workspace_id: 'default',
+      code: 'sv',
+      label: 'sv',
+      fallback_code: null,
+      enabled: true,
+      created_at: now
+    });
+    techGroup = randomUUID();
+    await db.attributes.createGroup({
+      id: techGroup,
+      workspace_id: 'default',
+      code: 'tech',
+      label: 'Tech',
+      scope_kind: 'global',
+      scope_id: null,
+      sort_order: 1,
+      sources: null,
+      created_at: now,
+      updated_at: now
+    });
+    const entity = (await db.entities.getEntity('default', model))!;
+    await db.entities.setEntityTypeGroups('default', entity.entity_type_id, [group, techGroup]);
+    // Sorts after the other text attributes, so it is the title only when they are unreadable
+    const response = await call('POST', `${base}/attributes`, {
+      code: 'zz_code',
+      label: 'Code',
+      type: 'text',
+      config: {},
+      group_ids: [techGroup]
+    });
+    techCode = ((await response.json()) as { id: string }).id;
+  });
+
+  type Limit = { locales?: string[]; attribute_groups?: string[] };
+
+  const limit = (userId: string, role: string, limits: Limit[]) =>
+    db.workspaces.setMemberGrants(
+      'default',
+      userId,
+      limits.map(({ locales = [], attribute_groups = [] }) => ({
+        role_id: role,
+        catalogs: [],
+        locales,
+        attribute_groups
+      })),
+      now
+    );
+
+  const limitedUser = async (username: string, role: string, limits: Limit[]) => {
+    await limit(await createUser(username, []), role, limits);
+    return login(username);
+  };
+
+  const setValue = async (attributeId: string, locale: string, value: string) => {
+    const response = await call(
+      'PUT',
+      `${base}/entities/${model}/values/${attributeId}/${locale}/*`,
+      { value }
+    );
+    expect(response.status).toBe(200);
+  };
+
+  /** The record title of the request, as its details and the list show it to the reader. */
+  const titles = async (id: string, cookie: string) => {
+    type Shown = { id: string; entity: { title: string } };
+    const detail = (await (
+      await call('GET', `${base}/change-requests/${id}`, undefined, cookie)
+    ).json()) as Shown;
+    const list = (await (
+      await call('GET', `${base}/change-requests`, undefined, cookie)
+    ).json()) as { items: Shown[] };
+    return [detail.entity.title, list.items.find(item => item.id === id)!.entity.title];
+  };
+
+  it('picks the title from a locale the reader can see, else shows the id', async () => {
+    await setValue(nameId, 'sv', 'Hidden name');
+    const request = await proposed('N-1', { submit: true });
+    const reader = await limitedUser('reader', 'viewer', [{ locales: ['en'] }]);
+
+    expect(await titles(request.id, reader)).toEqual([model, model]);
+    await setValue(sku, '*', 'SKU-1');
+    expect(await titles(request.id, reader)).toEqual(['SKU-1', 'SKU-1']);
+    expect(await titles(request.id, admin)).toEqual(['Hidden name', 'Hidden name']);
+  });
+
+  it('picks the title from an attribute group the reader can see, else shows the id', async () => {
+    await setValue(nameId, 'en', 'Hidden name');
+    const request = await proposed('N-1', { submit: true });
+    const reader = await limitedUser('reader', 'viewer', [{ attribute_groups: [techGroup] }]);
+
+    expect(await titles(request.id, reader)).toEqual([model, model]);
+    await setValue(techCode, '*', 'T-1');
+    expect(await titles(request.id, reader)).toEqual(['T-1', 'T-1']);
+  });
+
+  it('does not combine the locales of one grant with the groups of another', async () => {
+    await setValue(nameId, 'sv', 'Hidden name');
+    const request = await proposed('N-1', { submit: true });
+    const reader = await limitedUser('reader', 'viewer', [
+      { locales: ['en'] },
+      { attribute_groups: [techGroup] }
+    ]);
+
+    expect(await titles(request.id, reader)).toEqual([model, model]);
+  });
+
+  it('names the record in a notification as its approver may', async () => {
+    await setValue(nameId, 'sv', 'Hidden name');
+    const limited = await limitedUser('limited', approverRole, [{ locales: ['en'] }]);
+    await proposed('N-1', {
+      submit: true,
+      items: [{ attribute_id: nameId, locale: 'en', channel: '*', value: 'Name' }]
+    });
+
+    expect((await inbox(limited)).map(note => note.title)).toEqual([
+      `editor proposed changes to ${model}`
+    ]);
+  });
+
+  it('names the record in a notification as its author may', async () => {
+    await setValue(nameId, 'en', 'Hidden name');
+    const request = await proposed('T-1', {
+      submit: true,
+      items: [{ attribute_id: techCode, locale: '*', channel: '*', value: 'T-1' }]
+    });
+    // Limited after proposing: what counts is what the author can read when told
+    await limit(editorId, 'editor', [{ attribute_groups: [techGroup] }]);
+    expect((await act(request.id, 'approve', {}, approver)).status).toBe(200);
+
+    expect((await inbox(editor)).map(note => note.title)).toEqual([
+      'approver approved your changes to T-1'
+    ]);
   });
 });

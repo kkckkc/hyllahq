@@ -260,7 +260,8 @@
       Values are checked as for a real save when proposed. The author can edit a draft, withdraw a request, and
       reopen a rejected or withdrawn one as a draft, as long as they may still edit every value on the request. A
       record shows how many changes are proposed for it, and a Changes page lists requests waiting for the user's
-      approval, the user's own, or all of them.
+      approval, the user's own, or all of them. Record titles in change requests and inbox notifications use
+      values the recipient can read, with the record ID as a fallback.
 
     - @id:hh.catalog.change-approval
       Users who may approve changes for a record, a locale and an attribute group (see hh.access.approve) review a
