@@ -1,10 +1,10 @@
 import { defineConfig } from 'vitest/config';
 
+const include = ['packages/*/src/**/*.test.ts'];
+const exclude = ['**/node_modules/**', '**/contract-tests/**', 'packages/e2e/**'];
+
 export default defineConfig({
   test: {
-    environment: 'node',
-    include: ['packages/*/src/**/*.test.ts'],
-    exclude: ['**/node_modules/**', '**/contract-tests/**', 'packages/e2e/**'],
     coverage: {
       provider: 'v8',
       include: ['packages/*/src/**/*.{ts,tsx}'],
@@ -17,6 +17,28 @@ export default defineConfig({
       ],
       reporter: ['text-summary', 'json-summary'],
       reportsDirectory: 'coverage'
-    }
+    },
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          environment: 'node',
+          setupFiles: ['./vitest.setup.ts'],
+          include,
+          exclude: [...exclude, '**/*.db.test.ts']
+        }
+      },
+      {
+        extends: true,
+        test: {
+          name: 'db',
+          environment: 'node',
+          setupFiles: ['./vitest.setup.ts'],
+          include: ['packages/*/src/**/*.db.test.ts'],
+          exclude
+        }
+      }
+    ]
   }
 });

@@ -1,16 +1,18 @@
 import { currentRequestId } from './requestContext';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+export type LogThreshold = LogLevel | 'silent';
 export type LogFormat = 'json' | 'text';
 
-const levelOrder: Record<LogLevel, number> = {
+const levelOrder: Record<LogThreshold, number> = {
   debug: 0,
   info: 1,
   warn: 2,
-  error: 3
+  error: 3,
+  silent: 4
 };
 
-const settings: { level: LogLevel; format: LogFormat } = {
+const settings: { level: LogThreshold; format: LogFormat } = {
   level: 'info',
   format: 'text'
 };
