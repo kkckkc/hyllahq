@@ -8,6 +8,8 @@ export type CatalogDb = {
 export type CatalogsDatabase = {
   listCatalogs(workspaceId: string): Promise<CatalogDb[]>;
   getCatalog(workspaceId: string, code: string): Promise<CatalogDb | null>;
+  /** Locks the catalog against deletion for the rest of the assignment transaction. */
+  getCatalogForAssignment(workspaceId: string, code: string): Promise<CatalogDb | null>;
   /** Throws a DatabaseError with code `unique` when the code is taken. */
   createCatalog(catalog: CatalogDb): Promise<void>;
   /** False when the catalog does not exist. */
@@ -18,7 +20,7 @@ export type CatalogsDatabase = {
   ): Promise<boolean>;
   /** True when a channel, a category tree, an entity or a member's access belongs to the catalog. */
   isCatalogInUse(workspaceId: string, code: string): Promise<boolean>;
-  /** False when the catalog does not exist. Callers check `isCatalogInUse` first. */
+  /** False when the catalog does not exist. Throws a `foreign` DatabaseError when it is in use. */
   deleteCatalog(workspaceId: string, code: string): Promise<boolean>;
   /** Locks this record's assortment until the transaction ends. Acquire before reading memberships or opening a change set. */
   lockAssortment(workspaceId: string, entityId: string): Promise<void>;

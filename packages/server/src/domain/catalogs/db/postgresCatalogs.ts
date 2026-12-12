@@ -15,6 +15,14 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
     return rows[0] ?? null;
   }
 
+  async getCatalogForAssignment(workspaceId: string, code: string) {
+    const rows = await this.sql<CatalogDb[]>`
+      SELECT * FROM catalog WHERE workspace_id = ${workspaceId} AND code = ${code}
+      FOR KEY SHARE
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
   async createCatalog(catalog: CatalogDb) {
     await this.sql`INSERT INTO catalog ${this.sql(catalog)}`.catch(normalizePostgresError);
   }

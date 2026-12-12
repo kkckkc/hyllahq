@@ -57,7 +57,7 @@ export const catalogsContract = {
         method: 'DELETE',
         path: '/workspaces/{workspace}/catalogs/{catalog}',
         description:
-          'Only a catalog that no channel, category tree or record belongs to can be deleted'
+          'Returns 409 if the catalog is in use by a channel, category tree, record or member grant, including a channel assigned concurrently'
       })
       .input(catalogParams)
       .output(ok),

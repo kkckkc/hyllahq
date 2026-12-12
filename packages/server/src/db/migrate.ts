@@ -81,8 +81,18 @@ export const runSqliteMigrations = (db: Database) => {
         );
         logger.info(`Applied: ${version}`);
       }
-      if (needsForeignKeysOff && (db.pragma('foreign_key_check') as unknown[]).length > 0) {
-        throw new Error('A migration left rows that break a foreign key');
+      if (needsForeignKeysOff) {
+        const [violation] = db.pragma('foreign_key_check') as {
+          table: string;
+          rowid: number | null;
+          parent: string;
+        }[];
+        if (violation) {
+          const row = violation.rowid === null ? '' : ` rowid ${violation.rowid}`;
+          throw new Error(
+            `A migration left a broken foreign key in ${violation.table}${row} referencing ${violation.parent}`
+          );
+        }
       }
     }).immediate();
   } finally {

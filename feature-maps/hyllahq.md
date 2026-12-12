@@ -457,6 +457,7 @@
     Catalogs group channels and category trees within a workspace.
     - @id:hh.catalogs.management
       Administrators can create and manage catalogs and assign channels and category trees to them.
+      An assigned channel prevents catalog deletion, including when its assignment completes during the delete request.
 
     - @id:hh.catalogs.assortment
       Users with edit rights can add a record to any number of catalogs and remove it again; its variants follow the
