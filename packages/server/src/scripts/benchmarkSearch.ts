@@ -144,6 +144,7 @@ await search('one option', { attribute_filters: [select(0, 'option_3')] });
 await search('two options and a range', {
   attribute_filters: [select(0, 'option_3', 'option_4'), select(1, 'option_8'), range]
 });
+await search('text, two characters (no index)', { q: 'ak' });
 await search('text, rare', { q: 'item 4242' });
 await search('text, common', { q: 'linen' });
 await facet('facet: status', 'status');

@@ -473,15 +473,17 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       // Only the record's own values, so the root id is also the id of the entity that holds it
       const reach = this.reachCondition(filter, 's', 's.entity_id');
       const indexed = [...filter.q].length >= MIN_INDEXED_QUERY;
-      const text = indexed
-        ? 's.id IN (SELECT rowid FROM search_text WHERE search_text MATCH ?)'
-        : "s.text LIKE ? ESCAPE '\\'";
+      // CROSS JOIN reads the text index first; SQLite would otherwise walk every row
+      const matching = indexed
+        ? `search_text CROSS JOIN search_value s ON s.id = search_text.rowid
+           WHERE search_text MATCH ?`
+        : "search_value s WHERE s.text LIKE ? ESCAPE '\\'";
       conditions.push(`(
         e.id LIKE ? ESCAPE '\\'
         OR EXISTS (SELECT 1 FROM external_identifier x
           WHERE x.workspace_id = e.workspace_id AND x.entity_id = e.id AND x.id LIKE ? ESCAPE '\\')
-        OR e.id IN (SELECT s.entity_id FROM search_value s
-          WHERE ${text} AND s.workspace_id = ? AND s.entity_id = s.root_id ${reach.sql})
+        OR e.id IN (SELECT s.entity_id FROM ${matching}
+          AND s.workspace_id = ? AND s.entity_id = s.root_id ${reach.sql})
       )`);
       params.push(
         pattern,
