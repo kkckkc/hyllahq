@@ -45,6 +45,7 @@ for (const { driver, create, skip } of databases) {
       user_id: anna,
       kind: 'asset.rights_expiring',
       asset_id: null,
+      change_request_id: null,
       title: 'Rights expire',
       body: 'Soon',
       dedupe_key: randomUUID(),

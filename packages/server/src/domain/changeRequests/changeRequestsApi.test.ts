@@ -1,0 +1,373 @@
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../../app';
+import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
+import { createAuthProvider } from '../../auth/authProviderRegistry';
+import { createJwtTokenService } from '../../auth/jwtTokenService';
+import { loadServerConfig } from '../../config';
+import type { DatabaseAdapter } from '../../db/database';
+import { createDatabase } from '../../db/factory';
+import { createAdminUser } from '../auth/createAdminUser';
+
+const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
+const password = 'correct horse';
+const base = '/workspaces/default';
+const now = new Date();
+
+let db: DatabaseAdapter;
+let app: ReturnType<typeof createApp>;
+let admin: string;
+let group: string;
+let model: string;
+let sku: string;
+
+const call = (method: string, path: string, body?: unknown, cookie = admin) =>
+  app.request(`/api${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', cookie },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+
+const login = async (username: string) => {
+  const response = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+  return response.headers
+    .getSetCookie()
+    .map(cookie => cookie.split(';')[0])
+    .join('; ');
+};
+
+let editor: string;
+let editorId: string;
+let approver: string;
+let approverId: string;
+let otherEditor: string;
+
+const createUser = async (username: string, roles: string[]) => {
+  const user = await db.auth.createUser({
+    id: randomUUID(),
+    username,
+    email: null,
+    display_name: username,
+    auth_provider: 'local',
+    password_hash: await argon2PasswordHasher.hash(password),
+    is_active: true,
+    is_admin: false,
+    created_at: now,
+    updated_at: now
+  });
+  await db.workspaces.setMemberRoles('default', user.id, roles, now);
+  return user.id;
+};
+
+type Request = {
+  id: string;
+  status: string;
+  decision_comment: string | null;
+  items: { stale: boolean; current_value: unknown; base_value: unknown }[];
+};
+
+const propose = (value: unknown, body: Record<string, unknown> = {}, cookie = editor) =>
+  call(
+    'POST',
+    `${base}/change-requests`,
+    {
+      entity_id: model,
+      title: 'New SKU',
+      items: [{ attribute_id: sku, locale: '*', channel: '*', value }],
+      ...body
+    },
+    cookie
+  );
+
+const proposed = async (value: unknown, body: Record<string, unknown> = {}, cookie = editor) => {
+  const response = await propose(value, body, cookie);
+  expect(response.status).toBe(201);
+  return (await response.json()) as Request;
+};
+
+const act = (id: string, action: string, body: unknown = {}, cookie = editor) =>
+  call('POST', `${base}/change-requests/${id}/${action}`, body, cookie);
+
+const live = async () => {
+  const body = (await (
+    await call('GET', `${base}/entities/${model}/values/${sku}/*/*`)
+  ).json()) as {
+    value?: unknown;
+  };
+  return body.value ?? null;
+};
+
+const inbox = async (cookie: string) =>
+  (
+    (await (await call('GET', `${base}/notifications`, undefined, cookie)).json()) as {
+      items: { kind: string; change_request_id: string | null }[];
+    }
+  ).items;
+
+beforeEach(async () => {
+  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
+  app = createApp({
+    passwordHasher: argon2PasswordHasher,
+    db,
+    config,
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
+    tokenService: createJwtTokenService(config.jwt)
+  });
+  admin = await login('admin');
+  await db.locales.createLocale({
+    workspace_id: 'default',
+    code: 'en',
+    label: 'en',
+    fallback_code: null,
+    enabled: true,
+    created_at: now
+  });
+
+  const typeId = randomUUID();
+  const familyId = randomUUID();
+  await db.entities.createEntityType({
+    id: typeId,
+    workspace_id: 'default',
+    code: 'product',
+    label: 'Product',
+    plugin: null,
+    sort_order: 0,
+    created_at: now,
+    updated_at: now
+  });
+  await db.entities.createFamily({
+    id: familyId,
+    workspace_id: 'default',
+    entity_type_id: typeId,
+    code: 'default',
+    label: 'Default',
+    is_default: true,
+    sort_order: 0,
+    created_at: now,
+    updated_at: now
+  });
+  group = randomUUID();
+  await db.attributes.createGroup({
+    id: group,
+    workspace_id: 'default',
+    code: 'all',
+    label: 'All',
+    scope_kind: 'global',
+    scope_id: null,
+    sort_order: 0,
+    sources: null,
+    created_at: now,
+    updated_at: now
+  });
+  await db.entities.setEntityTypeGroups('default', typeId, [group]);
+  model = randomUUID();
+  await db.entities.createEntity({
+    id: model,
+    workspace_id: 'default',
+    entity_type_id: typeId,
+    family_id: familyId,
+    parent_id: null,
+    variant_definition_id: null,
+    axis_key: null,
+    status: 'draft',
+    created_at: now,
+    updated_at: now
+  });
+  const attribute = async (body: Record<string, unknown>) =>
+    (
+      (await (
+        await call('POST', `${base}/attributes`, {
+          group_ids: [group],
+          ...body
+        })
+      ).json()) as { id: string }
+    ).id;
+  await attribute({
+    code: 'name',
+    label: 'Name',
+    type: 'text',
+    config: {},
+    localizable: true
+  });
+  sku = await attribute({
+    code: 'sku',
+    label: 'SKU',
+    type: 'text',
+    config: {}
+  });
+
+  const role = (await (
+    await call('POST', `${base}/roles`, {
+      label: 'Approver',
+      capabilities: ['workspace.view', 'data.view', 'data.approve']
+    })
+  ).json()) as { id: string };
+  editorId = await createUser('editor', ['editor']);
+  approverId = await createUser('approver', [role.id]);
+  await createUser('other', ['editor']);
+  editor = await login('editor');
+  approver = await login('approver');
+  otherEditor = await login('other');
+});
+
+afterEach(() => db.core.close());
+
+describe('change requests', () => {
+  it('holds a draft back from the record and from other people until it is approved', async () => {
+    const draft = await proposed('N-1');
+    expect(draft.status).toBe('draft');
+    expect(await live()).toBeNull();
+    expect(
+      (await call('GET', `${base}/change-requests/${draft.id}`, undefined, otherEditor)).status
+    ).toBe(404);
+    expect((await inbox(approver)).length).toBe(0);
+
+    const submitted = (await (await act(draft.id, 'submit')).json()) as Request;
+    expect(submitted.status).toBe('pending');
+    expect((await inbox(approver)).map(note => note.kind)).toEqual(['change.submitted']);
+    expect(
+      (await call('GET', `${base}/change-requests/${draft.id}`, undefined, otherEditor)).status
+    ).toBe(200);
+    expect(await live()).toBeNull();
+
+    const approved = await act(draft.id, 'approve', { comment: 'Looks right' }, approver);
+    expect(approved.status).toBe(200);
+    expect(((await approved.json()) as Request).status).toBe('approved');
+    expect(await live()).toBe('N-1');
+    expect((await inbox(editor)).map(note => note.kind)).toEqual(['change.approved']);
+
+    const history = (await (await call('GET', `${base}/entities/${model}/history`)).json()) as {
+      items: { actor: string | null; message: string | null }[];
+    };
+    expect(history.items).toHaveLength(1);
+    expect(history.items[0]).toMatchObject({ actor: editorId });
+    expect(history.items[0]!.message).toContain('Approved by approver');
+  });
+
+  it('lets only an approver decide, and only on pending requests', async () => {
+    const request = await proposed('N-1', { submit: true });
+    expect((await act(request.id, 'approve', {}, editor)).status).toBe(403);
+    expect((await act(request.id, 'reject', { comment: 'no' }, editor)).status).toBe(403);
+    expect((await act(request.id, 'approve', {}, approver)).status).toBe(200);
+    expect((await act(request.id, 'approve', {}, approver)).status).toBe(409);
+    expect((await act(request.id, 'withdraw')).status).toBe(409);
+  });
+
+  it('rejects with a comment the author is told, and reopens as a draft', async () => {
+    const request = await proposed('N-1', { submit: true });
+    expect((await act(request.id, 'reject', {}, approver)).status).toBe(400);
+    expect((await act(request.id, 'reject', { comment: '  ' }, approver)).status).toBe(400);
+    const rejected = await act(request.id, 'reject', { comment: 'Wrong format' }, approver);
+    expect(((await rejected.json()) as Request).decision_comment).toBe('Wrong format');
+    expect(await live()).toBeNull();
+    expect((await inbox(editor)).map(note => note.kind)).toEqual(['change.rejected']);
+
+    expect((await act(request.id, 'reopen', {}, otherEditor)).status).toBe(403);
+    const reopened = (await (await act(request.id, 'reopen')).json()) as Request;
+    expect(reopened).toMatchObject({ status: 'draft', decision_comment: null });
+  });
+
+  it('refuses a stale request unless the approver overwrites', async () => {
+    await call('PUT', `${base}/entities/${model}/values/${sku}/*/*`, { value: 'old' });
+    const request = await proposed('N-1', { submit: true });
+    await call('PUT', `${base}/entities/${model}/values/${sku}/*/*`, { value: 'changed' });
+
+    const shown = (await (
+      await call('GET', `${base}/change-requests/${request.id}`, undefined, approver)
+    ).json()) as Request;
+    expect(shown.items[0]).toMatchObject({
+      stale: true,
+      base_value: 'old',
+      current_value: 'changed'
+    });
+    expect((await act(request.id, 'approve', {}, approver)).status).toBe(409);
+    expect(await live()).toBe('changed');
+    expect((await act(request.id, 'approve', { overwrite_stale: true }, approver)).status).toBe(
+      200
+    );
+    expect(await live()).toBe('N-1');
+  });
+
+  it('removes a value set by hand when the proposed value is null', async () => {
+    await call('PUT', `${base}/entities/${model}/values/${sku}/*/*`, { value: 'old' });
+    const request = await proposed(null, { submit: true });
+    await act(request.id, 'approve', {}, approver);
+    expect(await live()).toBeNull();
+  });
+
+  it('checks values when they are proposed', async () => {
+    const unknown = await propose('x', {
+      items: [{ attribute_id: randomUUID(), locale: '*', channel: '*', value: 'x' }]
+    });
+    expect(unknown.status).toBe(400);
+    const twice = await propose('x', {
+      items: [
+        { attribute_id: sku, locale: '*', channel: '*', value: 'a' },
+        { attribute_id: sku, locale: '*', channel: '*', value: 'b' }
+      ]
+    });
+    expect(twice.status).toBe(400);
+    // Someone who cannot edit cannot propose
+    expect((await propose('x', {}, approver)).status).toBe(403);
+  });
+
+  it('edits and withdraws drafts, for the author only', async () => {
+    const draft = await proposed('N-1');
+    const edit = (cookie: string) =>
+      call(
+        'PATCH',
+        `${base}/change-requests/${draft.id}`,
+        {
+          title: 'Renamed',
+          items: [{ attribute_id: sku, locale: '*', channel: '*', value: 'N-2' }]
+        },
+        cookie
+      );
+    expect((await edit(otherEditor)).status).toBe(404);
+    expect((await edit(editor)).status).toBe(200);
+    expect((await act(draft.id, 'submit')).status).toBe(200);
+    expect((await edit(editor)).status).toBe(409);
+    expect((await act(draft.id, 'withdraw')).status).toBe(200);
+    await act(draft.id, 'reopen');
+    await act(draft.id, 'submit');
+    await act(draft.id, 'approve', {}, approver);
+    expect(await live()).toBe('N-2');
+  });
+
+  it('lists what waits for the approver and counts it', async () => {
+    await proposed('N-1');
+    const pending = await proposed('N-2', { submit: true });
+    const awaiting = (await (
+      await call('GET', `${base}/change-requests?awaiting_me=true`, undefined, approver)
+    ).json()) as { items: Request[]; total: number };
+    expect(awaiting.items.map(item => item.id)).toEqual([pending.id]);
+    expect(awaiting.items[0]!.items).toBeUndefined();
+    expect(
+      await (await call('GET', `${base}/change-requests/count`, undefined, approver)).json()
+    ).toEqual({ awaiting_me: 1, drafts: 0 });
+    expect(
+      await (await call('GET', `${base}/change-requests/count`, undefined, editor)).json()
+    ).toEqual({ awaiting_me: 0, drafts: 1 });
+    // The editor sees their own draft in the list; others do not
+    const mine = (await (
+      await call('GET', `${base}/change-requests?mine=true`, undefined, editor)
+    ).json()) as { total: number };
+    expect(mine.total).toBe(2);
+    const others = (await (
+      await call('GET', `${base}/change-requests`, undefined, otherEditor)
+    ).json()) as { total: number };
+    expect(others.total).toBe(1);
+    expect(approverId).not.toBe(editorId);
+  });
+});

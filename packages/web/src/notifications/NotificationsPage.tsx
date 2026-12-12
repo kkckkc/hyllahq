@@ -63,6 +63,16 @@ export const NotificationsPage = () => {
                     Show in the asset library
                   </Link>
                 )}
+                {item.change_request_id !== null && (
+                  <Link
+                    to="/$workspace/changes"
+                    params={{ workspace }}
+                    search={item.kind === 'change.submitted' ? {} : { view: 'mine' }}
+                    onClick={() => item.read_at === null && markRead.mutate([item.id])}
+                  >
+                    Show in Changes
+                  </Link>
+                )}
                 {item.read_at === null && (
                   <Button
                     size="sm"

@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useCanSomewhere } from '../auth/workspaceAccess';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { unreadNotificationsQuery } from '../notifications/notificationQueries';
+import { changeCountQuery } from '../changes/changeRequestQueries';
 import { openConflictCountQuery } from '../conflicts/conflictQueries';
 import type { ReactNode } from 'react';
 import styles from './Sidebar.module.css';
@@ -118,6 +119,12 @@ const ImportSourcesIcon = () => (
   </Icon>
 );
 
+const ChangesIcon = () => (
+  <Icon>
+    <path d="M4 12.5 9 17.5 20 6.5" />
+  </Icon>
+);
+
 const ConflictsIcon = () => (
   <Icon>
     <path d="M7 4v10" />
@@ -160,6 +167,7 @@ export const Sidebar = () => {
   const canImport = useCanSomewhere('data.edit');
   const unreadNotifications = useQuery(unreadNotificationsQuery(workspace)).data ?? 0;
   const openConflicts = useQuery(openConflictCountQuery(workspace)).data?.open ?? 0;
+  const awaitingApproval = useQuery(changeCountQuery(workspace)).data?.awaiting_me ?? 0;
   return (
     <div className={styles.sidebar}>
       <WorkspaceSwitcher />
@@ -204,6 +212,16 @@ export const Sidebar = () => {
           <Link to="/$workspace/assets" params={{ workspace }} className={styles.link}>
             <AssetsIcon />
             Assets
+          </Link>
+          <Link to="/$workspace/changes" params={{ workspace }} search={{}} className={styles.link}>
+            <ChangesIcon />
+            Changes
+            {awaitingApproval > 0 && (
+              <span className={styles.count}>
+                {awaitingApproval}
+                <span className={styles.visuallyHidden}> to approve</span>
+              </span>
+            )}
           </Link>
         </Section>
         <Section label="Model">

@@ -36,6 +36,9 @@ import {
   familiesQuery,
   variantDefinitionsQuery
 } from '../entities/entityTypeQueries';
+import { itemsFromEdits } from '../changes/changeFormat';
+import { entityChangeRequestsQuery } from '../changes/changeRequestQueries';
+import { ProposeDialog } from '../changes/ProposeDialog';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { localesQuery } from '../locales/localeQueries';
@@ -258,7 +261,8 @@ export const EntityDetailPage = ({
       locale: cellLocale,
       attributeGroups: attribute.group_ids
     });
-  const [dialog, setDialog] = useState<'delete' | 'move' | null>(null);
+  const [dialog, setDialog] = useState<'delete' | 'move' | 'propose' | null>(null);
+  const openRequests = useQuery(entityChangeRequestsQuery(workspace, entityId));
   const [nextFamily, setNextFamily] = useState<string | null>(null);
 
   const refreshEntity = async () => {
@@ -504,6 +508,15 @@ export const EntityDetailPage = ({
             >
               Discard
             </Button>
+            <Button
+              variant="outline"
+              tone="neutral"
+              disabled={pendingCount === 0 || save.isPending}
+              title="Hold the changes back until an approver accepts them"
+              onClick={() => setDialog('propose')}
+            >
+              Propose…
+            </Button>
             <Button disabled={pendingCount === 0 || save.isPending} onClick={() => save.mutate()}>
               {save.isPending ? 'Saving…' : 'Save'}
             </Button>
@@ -594,6 +607,18 @@ export const EntityDetailPage = ({
               <span>· {variantLabel(treeItem, treeItems, attributes.data ?? [])}</span>
             )}
             {familyLabel && <span>· Family: {familyLabel}</span>}
+            {(openRequests.data?.length ?? 0) > 0 && (
+              <Link
+                to="/$workspace/changes"
+                params={{ workspace }}
+                search={{ view: 'all' }}
+                className={styles.chip}
+              >
+                {openRequests.data!.length === 1
+                  ? '1 proposed change'
+                  : `${openRequests.data!.length} proposed changes`}
+              </Link>
+            )}
             <span className={styles.chip}>
               <span className={styles.dot} data-status={entity.data.status} aria-hidden="true" />
               {statusLabel(entity.data.status)}
@@ -922,6 +947,24 @@ export const EntityDetailPage = ({
             )}
           </div>
         </div>
+      )}
+      {dialog === 'propose' && (
+        <ProposeDialog
+          entityId={entityId}
+          items={itemsFromEdits(
+            Object.values(pending).map(edit => ({
+              attributeId: edit.attribute.id,
+              locale: edit.locale,
+              channel: edit.channel,
+              change: changeFromDraft(edit.attribute, edit.draft)
+            }))
+          )}
+          onProposed={() => {
+            setPending({});
+            setErrors({});
+          }}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === 'move' && (
         <MoveVariantDialog

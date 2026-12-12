@@ -33,8 +33,8 @@
       viewer) that determine what they can see and change; changes to who has access are recorded in the audit log.
 
     - @id:hh.access.roles
-      Roles are sets of capabilities (view the workspace, view records, edit records, edit the schema, manage members,
-      view the audit log) that add up when a user holds several. Every API operation declares the capability it needs
+      Roles are sets of capabilities (view the workspace, view records, edit records, approve changes, edit the schema,
+      manage members, view the audit log) that add up when a user holds several. Every API operation declares the capability it needs
       and is refused otherwise, and the interface shows only what the user may do.
 
     - @id:hh.access.custom-roles
@@ -48,6 +48,11 @@
       in lists, searches, exports and by id, a record they can see but not change is refused (403), and a related record
       out of reach shows only as restricted. Such users add new records only to their own catalogs. A role that also
       allows editing the schema, managing members or reading the audit log cannot be limited.
+
+    - @id:hh.access.approve
+      The capability to approve changes is held next to editing: it can be limited to catalogs, locales and
+      attribute groups like editing records, belongs to the workspace admin role, and can be given to custom roles
+      and API tokens. Editing records does not allow approving them.
 
     - @id:hh.access.locale-scoped
       A role that is about records can also be given to a user for specific locales only, alone or together with
@@ -239,6 +244,21 @@
       Edits made in the grid are saved only after a review: the server checks every record with the rules of a real
       save and the review lists, per record, each value before and after and what would be refused. Records that
       pass are saved, each as one version; records that fail stay in the grid with their messages.
+
+    - @id:hh.catalog.change-requests
+      Users who may edit a record can propose their edits to its values instead of saving them: the edits are kept
+      as a draft that only the author sees, or submitted for approval, and the record stays as it is meanwhile.
+      Values are checked as for a real save when proposed. The author can edit a draft, withdraw a request, and
+      reopen a rejected or withdrawn one as a draft. A record shows how many changes are proposed for it, and a
+      Changes page lists requests waiting for the user's approval, the user's own, or all of them.
+
+    - @id:hh.catalog.change-approval
+      Users who may approve changes for a record, a locale and an attribute group (see hh.access.approve) review a
+      submitted request as before and after per value and approve or reject it, with a comment that a rejection
+      requires. An approved request is applied as one version of the record, with the author as writer and the
+      approver named in the version, and a value set by hand that changed since it was proposed is flagged and
+      needs an explicit overwrite. Approvers are told of submitted requests and authors of decisions in the inbox.
+      Only values can be proposed; relations, categories, catalogs, identifiers and assets are changed directly.
 
     - @id:hh.catalog.change-history
       Changes to records are kept, including after a record is deleted.

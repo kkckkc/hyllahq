@@ -17,6 +17,7 @@ import { eventsContract } from './eventsContract';
 import { externalIdentifiersContract } from './externalIdentifiersContract';
 import { entityTypesContract } from './entityTypesContract';
 import { completenessContract } from './completenessContract';
+import { changeRequestsContract } from './changeRequestsContract';
 import { conflictsContract } from './conflictsContract';
 import { historyContract } from './historyContract';
 import { jobsContract } from './jobsContract';
@@ -60,6 +61,7 @@ export const protectedContract = {
   ...entitiesContract,
   ...recordsContract,
   ...valuesContract,
+  ...changeRequestsContract,
   ...conflictsContract,
   ...externalIdentifiersContract,
   ...variantDefinitionsContract,

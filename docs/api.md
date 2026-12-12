@@ -150,6 +150,16 @@ WebVTT caption and a document a PDF language version per locale: send the file i
 `alt_required` makes alt text count towards completeness, where `missing` names `asset_alt:` and the
 link.
 
+## Change requests
+
+To have changes to values approved before they go live, create a change request
+(`POST /workspaces/{workspace}/change-requests`) with the record, a title and the values; the record is
+not changed. It stays a draft, seen only by its author, unless `submit` is set or it is submitted later
+(`/submit`). A user holding the `data.approve` capability for the record, locales and attribute groups
+concerned approves (`/approve`) or rejects (`/reject`, a comment is required) it. Approving writes the
+values as one version of the record and is refused with 409 when a value set by hand changed since it was
+proposed, unless `overwrite_stale` is set. Only values can be proposed.
+
 ## Idempotency
 
 Bulk writes match records by identifier and skip values that have not changed, so sending the same

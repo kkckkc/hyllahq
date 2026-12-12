@@ -46,6 +46,8 @@ import { WebhooksPage } from './settings/WebhooksPage';
 import { SettingsLayout } from './settings/SettingsLayout';
 import { ImportPage } from './transfers/ImportPage';
 import { ImportSourcesPage } from './transfers/ImportSourcesPage';
+import { ChangesPage } from './changes/ChangesPage';
+import { CHANGE_VIEWS, type ChangesSearch } from './changes/changeRequestQueries';
 import { ConflictsPage } from './conflicts/ConflictsPage';
 import type { ConflictsSearch } from './conflicts/conflictQueries';
 import { conflictStatuses } from '@hyllahq/api-types/conflictsContract';
@@ -551,6 +553,28 @@ const conflictsRoute = createRoute({
   }
 });
 
+const changesRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: 'changes',
+  validateSearch: (search: Record<string, unknown>): ChangesSearch => {
+    const page = Number(search['page']);
+    const view = CHANGE_VIEWS.find(candidate => candidate === search['view']);
+    return {
+      ...(view && view !== 'awaiting' ? { view } : {}),
+      ...(Number.isInteger(page) && page > 1 ? { page } : {})
+    };
+  },
+  component: () => {
+    const navigate = changesRoute.useNavigate();
+    return (
+      <ChangesPage
+        search={changesRoute.useSearch()}
+        onSearchChange={search => navigate({ search, replace: true })}
+      />
+    );
+  }
+});
+
 const familyRoute = createRoute({
   getParentRoute: () => entityTypesRoute,
   path: '$entityTypeId/families/$familyId',
@@ -592,6 +616,7 @@ export const router = createRouter({
         importRoute,
         importSourcesRoute,
         conflictsRoute,
+        changesRoute,
         settingsRoute.addChildren([
           settingsIndexRoute,
           localesRoute,

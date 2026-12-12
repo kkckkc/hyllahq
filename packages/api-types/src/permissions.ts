@@ -3,12 +3,13 @@ import { z } from 'zod';
 /**
  * What a user may do within one workspace. Code checks capabilities, never role names.
  * `workspace.view` is entering the workspace and reading its schema and reference data;
- * `data.view` and `data.edit` are about records and are the only ones a grant can scope.
+ * `data.view`, `data.edit` and `data.approve` are about records and are the only ones a grant can scope.
  */
 export const CAPABILITIES = [
   'workspace.view',
   'data.view',
   'data.edit',
+  'data.approve',
   'schema.edit',
   'members.manage',
   'audit.view'
@@ -29,6 +30,10 @@ export const CAPABILITY_INFO: Record<Capability, { label: string; description: s
   'data.edit': {
     label: 'Edit records',
     description: 'Create, change and delete records, values, relations and classification.'
+  },
+  'data.approve': {
+    label: 'Approve changes',
+    description: 'Accept or reject proposed changes to values.'
   },
   'schema.edit': {
     label: 'Edit the schema',
@@ -69,6 +74,9 @@ export const capabilityProblem = (capabilities: readonly Capability[]): string |
   if (capabilities.includes('data.edit') && !capabilities.includes('data.view')) {
     return `"${CAPABILITY_INFO['data.edit'].label}" needs "${CAPABILITY_INFO['data.view'].label}"`;
   }
+  if (capabilities.includes('data.approve') && !capabilities.includes('data.view')) {
+    return `"${CAPABILITY_INFO['data.approve'].label}" needs "${CAPABILITY_INFO['data.view'].label}"`;
+  }
   return null;
 };
 
@@ -87,6 +95,7 @@ export const WORKSPACE_ROLES = {
       'workspace.view',
       'data.view',
       'data.edit',
+      'data.approve',
       'schema.edit',
       'members.manage',
       'audit.view'
@@ -116,7 +125,11 @@ export const capabilitySchema = z.enum(CAPABILITIES);
 const isRole = (role: string): role is WorkspaceRole => role in WORKSPACE_ROLES;
 
 /** The capabilities a grant can be limited to a part of the data for. */
-export const SCOPABLE_CAPABILITIES = ['data.view', 'data.edit'] as const satisfies Capability[];
+export const SCOPABLE_CAPABILITIES = [
+  'data.view',
+  'data.edit',
+  'data.approve'
+] as const satisfies Capability[];
 
 /**
  * Restrictions on a grant. A dimension left out is unrestricted; dimensions combine with AND.

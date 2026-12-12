@@ -1,0 +1,120 @@
+import type { ChangeRequestItemInput } from '@hyllahq/api-types/changeRequestsContract';
+import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '../lib/apiClient';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
+
+export const CHANGE_PAGE_SIZE = 25;
+
+/** Which requests the Changes page lists. */
+export const CHANGE_VIEWS = ['awaiting', 'mine', 'pending', 'all'] as const;
+export type ChangeView = (typeof CHANGE_VIEWS)[number];
+
+export type ChangesSearch = {
+  view?: ChangeView;
+  page?: number;
+};
+
+/** Every change request query lives under this key, so one invalidation refreshes them all. */
+export const changeRequestsKey = (workspace: string) => ['change-requests', workspace] as const;
+
+export const changeRequestsQuery = (workspace: string, search: ChangesSearch) =>
+  queryOptions({
+    queryKey: [...changeRequestsKey(workspace), 'list', search],
+    queryFn: () => {
+      const view = search.view ?? 'awaiting';
+      return api.changeRequests.list({
+        workspace,
+        ...(view === 'pending' ? { status: 'pending' as const } : {}),
+        mine: view === 'mine' ? 'true' : 'false',
+        awaiting_me: view === 'awaiting' ? 'true' : 'false',
+        limit: CHANGE_PAGE_SIZE,
+        offset: ((search.page ?? 1) - 1) * CHANGE_PAGE_SIZE
+      });
+    },
+    placeholderData: keepPreviousData
+  });
+
+export const changeRequestQuery = (workspace: string, id: string) =>
+  queryOptions({
+    queryKey: [...changeRequestsKey(workspace), 'one', id],
+    queryFn: () => api.changeRequests.get({ workspace, id })
+  });
+
+/** The open requests on one record, for the banner on the record page. */
+export const entityChangeRequestsQuery = (workspace: string, entityId: string) =>
+  queryOptions({
+    queryKey: [...changeRequestsKey(workspace), 'entity', entityId],
+    queryFn: () =>
+      api.changeRequests.list({
+        workspace,
+        entity_id: entityId,
+        mine: 'false',
+        awaiting_me: 'false',
+        limit: 100,
+        offset: 0
+      }),
+    select: page => page.items.filter(item => item.status === 'draft' || item.status === 'pending')
+  });
+
+/** What waits for the user, polled so the sidebar keeps up with what others submit. */
+export const changeCountQuery = (workspace: string) =>
+  queryOptions({
+    queryKey: [...changeRequestsKey(workspace), 'count'],
+    queryFn: () => api.changeRequests.count({ workspace }),
+    refetchInterval: 30_000
+  });
+
+export const useProposeChanges = () => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: {
+      entity_id: string;
+      title: string;
+      items: ChangeRequestItemInput[];
+      submit: boolean;
+    }) => api.changeRequests.create({ workspace, ...input }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: changeRequestsKey(workspace) })
+  });
+};
+
+export type ChangeAction =
+  | { action: 'submit' | 'withdraw' | 'reopen' }
+  | { action: 'approve'; comment?: string; overwrite_stale: boolean }
+  | { action: 'reject'; comment: string };
+
+/**
+ * Moves a request along. Approving changes a record, so its values are refreshed as well.
+ */
+export const useChangeRequestAction = () => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id: string } & ChangeAction) => {
+      const target = { workspace, id: input.id };
+      switch (input.action) {
+        case 'submit':
+          return api.changeRequests.submit(target);
+        case 'withdraw':
+          return api.changeRequests.withdraw(target);
+        case 'reopen':
+          return api.changeRequests.reopen(target);
+        case 'approve':
+          return api.changeRequests.approve({
+            ...target,
+            ...(input.comment === undefined ? {} : { comment: input.comment }),
+            overwrite_stale: input.overwrite_stale
+          });
+        case 'reject':
+          return api.changeRequests.reject({ ...target, comment: input.comment });
+      }
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: changeRequestsKey(workspace) }),
+        queryClient.invalidateQueries({ queryKey: ['values', workspace] }),
+        queryClient.invalidateQueries({ queryKey: ['notifications', workspace] })
+      ]);
+    }
+  });
+};

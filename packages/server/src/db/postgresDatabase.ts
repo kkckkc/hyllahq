@@ -11,6 +11,7 @@ import { PostgresExternalIdentifiersDatabase } from '../domain/externalIdentifie
 import { PostgresJobsDatabase } from '../domain/jobs/db/postgresJobs';
 import { PostgresJobFilesDatabase } from '../domain/jobFiles/db/postgresJobFiles';
 import { PostgresImportSourcesDatabase } from '../domain/importSources/db/postgresImportSources';
+import { PostgresChangeRequestsDatabase } from '../domain/changeRequests/db/postgresChangeRequests';
 import { PostgresConflictsDatabase } from '../domain/conflicts/db/postgresConflicts';
 import { PostgresApiTokensDatabase } from '../domain/apiTokens/db/postgresApiTokens';
 import { PostgresLocalesDatabase } from '../domain/locales/db/postgresLocales';
@@ -55,6 +56,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   assetLinks: new PostgresAssetLinksDatabase(sql),
   assetDelivery: new PostgresAssetDeliveryDatabase(sql),
   notifications: new PostgresNotificationsDatabase(sql),
+  changeRequests: new PostgresChangeRequestsDatabase(sql),
   core: {
     driver: 'postgres',
     close: async () => {
@@ -115,6 +117,7 @@ export const createPostgresDatabase = async (
     assetLinks: new PostgresAssetLinksDatabase(sql),
     assetDelivery: new PostgresAssetDeliveryDatabase(sql),
     notifications: new PostgresNotificationsDatabase(sql),
+    changeRequests: new PostgresChangeRequestsDatabase(sql),
     core: {
       driver: 'postgres',
       close: () => sql.end(),

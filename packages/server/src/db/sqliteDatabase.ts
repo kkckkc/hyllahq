@@ -11,6 +11,7 @@ import { SqliteExternalIdentifiersDatabase } from '../domain/externalIdentifiers
 import { SqliteJobsDatabase } from '../domain/jobs/db/sqliteJobs';
 import { SqliteJobFilesDatabase } from '../domain/jobFiles/db/sqliteJobFiles';
 import { SqliteImportSourcesDatabase } from '../domain/importSources/db/sqliteImportSources';
+import { SqliteChangeRequestsDatabase } from '../domain/changeRequests/db/sqliteChangeRequests';
 import { SqliteConflictsDatabase } from '../domain/conflicts/db/sqliteConflicts';
 import { SqliteApiTokensDatabase } from '../domain/apiTokens/db/sqliteApiTokens';
 import { SqliteLocalesDatabase } from '../domain/locales/db/sqliteLocales';
@@ -61,6 +62,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   const assetLinks = new SqliteAssetLinksDatabase(db);
   const assetDelivery = new SqliteAssetDeliveryDatabase(db);
   const notifications = new SqliteNotificationsDatabase(db);
+  const changeRequests = new SqliteChangeRequestsDatabase(db);
 
   // There is a single connection, so transactions are queued rather than interleaved. Statements
   // issued outside a transaction while one is open still become part of it.
@@ -94,6 +96,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     assetLinks,
     assetDelivery,
     notifications,
+    changeRequests,
     core: {
       driver: 'sqlite',
       close: async () => {
@@ -145,6 +148,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     assetLinks,
     assetDelivery,
     notifications,
+    changeRequests,
     core: {
       driver: 'sqlite',
       close: async () => {

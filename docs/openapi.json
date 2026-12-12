@@ -407,6 +407,7 @@
                             "workspace.view",
                             "data.view",
                             "data.edit",
+                            "data.approve",
                             "schema.edit",
                             "members.manage",
                             "audit.view"
@@ -531,6 +532,7 @@
                         "workspace.view",
                         "data.view",
                         "data.edit",
+                        "data.approve",
                         "schema.edit",
                         "members.manage",
                         "audit.view"
@@ -605,6 +607,7 @@
                           "workspace.view",
                           "data.view",
                           "data.edit",
+                          "data.approve",
                           "schema.edit",
                           "members.manage",
                           "audit.view"
@@ -2385,6 +2388,7 @@
                             "workspace.view",
                             "data.view",
                             "data.edit",
+                            "data.approve",
                             "schema.edit",
                             "members.manage",
                             "audit.view"
@@ -2405,6 +2409,7 @@
                                   "workspace.view",
                                   "data.view",
                                   "data.edit",
+                                  "data.approve",
                                   "schema.edit",
                                   "members.manage",
                                   "audit.view"
@@ -2520,6 +2525,7 @@
                           "workspace.view",
                           "data.view",
                           "data.edit",
+                          "data.approve",
                           "schema.edit",
                           "members.manage",
                           "audit.view"
@@ -2540,6 +2546,7 @@
                                 "workspace.view",
                                 "data.view",
                                 "data.edit",
+                                "data.approve",
                                 "schema.edit",
                                 "members.manage",
                                 "audit.view"
@@ -3061,6 +3068,7 @@
                             "workspace.view",
                             "data.view",
                             "data.edit",
+                            "data.approve",
                             "schema.edit",
                             "members.manage",
                             "audit.view"
@@ -3128,6 +3136,7 @@
                         "workspace.view",
                         "data.view",
                         "data.edit",
+                        "data.approve",
                         "schema.edit",
                         "members.manage",
                         "audit.view"
@@ -3172,6 +3181,7 @@
                           "workspace.view",
                           "data.view",
                           "data.edit",
+                          "data.approve",
                           "schema.edit",
                           "members.manage",
                           "audit.view"
@@ -3247,6 +3257,7 @@
                         "workspace.view",
                         "data.view",
                         "data.edit",
+                        "data.approve",
                         "schema.edit",
                         "members.manage",
                         "audit.view"
@@ -3287,6 +3298,7 @@
                           "workspace.view",
                           "data.view",
                           "data.edit",
+                          "data.approve",
                           "schema.edit",
                           "members.manage",
                           "audit.view"
@@ -3871,6 +3883,7 @@
                             "workspace.view",
                             "data.view",
                             "data.edit",
+                            "data.approve",
                             "schema.edit",
                             "members.manage",
                             "audit.view"
@@ -4010,6 +4023,7 @@
                         "workspace.view",
                         "data.view",
                         "data.edit",
+                        "data.approve",
                         "schema.edit",
                         "members.manage",
                         "audit.view"
@@ -4083,6 +4097,7 @@
                           "workspace.view",
                           "data.view",
                           "data.edit",
+                          "data.approve",
                           "schema.edit",
                           "members.manage",
                           "audit.view"
@@ -29928,6 +29943,2474 @@
         }
       }
     },
+    "/workspaces/{workspace}/change-requests": {
+      "get": {
+        "operationId": "changeRequests.list",
+        "description": "Change requests on records the caller can read, most recently changed first. Other people's drafts are never listed\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "draft",
+                "pending",
+                "approved",
+                "rejected",
+                "withdrawn"
+              ],
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "entity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string",
+              "default": "false",
+              "description": "Only those the caller wrote"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "awaiting_me",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string",
+              "default": "false",
+              "description": "Only pending ones the caller may approve"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "default": 0
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "entity": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "entity_type_id": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string",
+                                "description": "The first text value of the record; its id when it has none"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "entity_type_id",
+                              "title"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "draft",
+                              "pending",
+                              "approved",
+                              "rejected",
+                              "withdrawn"
+                            ],
+                            "type": "string",
+                            "description": "draft: only its author sees it and may edit it; pending: waiting for an approver; approved: applied to the record; rejected: not applied; withdrawn: taken back by its author"
+                          },
+                          "author": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "submitted_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "decided_by": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "decided_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "decision_comment": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "updated_at": {
+                            "type": "string"
+                          },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "locale": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                },
+                                "channel": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                },
+                                "value": {
+                                  "description": "The proposed value; null removes the value set by hand"
+                                },
+                                "attribute": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "code",
+                                    "label"
+                                  ]
+                                },
+                                "base_value": {
+                                  "description": "The value set by hand when the change was proposed; null when there was none"
+                                },
+                                "current_value": {
+                                  "description": "The value set by hand now; null when there is none"
+                                },
+                                "stale": {
+                                  "type": "boolean",
+                                  "description": "The value set by hand changed after the change was proposed"
+                                },
+                                "error": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why the change would be refused now, if it would"
+                                }
+                              },
+                              "required": [
+                                "attribute_id",
+                                "locale",
+                                "channel",
+                                "attribute",
+                                "stale",
+                                "error"
+                              ]
+                            },
+                            "description": "Left out of lists"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "entity",
+                          "title",
+                          "status",
+                          "author",
+                          "submitted_at",
+                          "decided_by",
+                          "decided_at",
+                          "decision_comment",
+                          "created_at",
+                          "updated_at"
+                        ],
+                        "description": "Proposed changes to the values of a record, held until they are approved"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "changeRequests.create",
+        "description": "Proposes values for a record without changing it. The values are checked as for a real save and a value that would be refused is rejected. With `submit` the request goes to the approvers at once, otherwise it stays a draft\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entity_id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "attribute_id": {
+                          "type": "string"
+                        },
+                        "locale": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                        },
+                        "channel": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                        },
+                        "value": {
+                          "description": "The proposed value; null removes the value set by hand"
+                        }
+                      },
+                      "required": [
+                        "attribute_id",
+                        "locale",
+                        "channel"
+                      ]
+                    }
+                  },
+                  "submit": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "entity_id",
+                  "title",
+                  "items"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "entity": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "The first text value of the record; its id when it has none"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "entity_type_id",
+                        "title"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "draft",
+                        "pending",
+                        "approved",
+                        "rejected",
+                        "withdrawn"
+                      ],
+                      "type": "string",
+                      "description": "draft: only its author sees it and may edit it; pending: waiting for an approver; approved: applied to the record; rejected: not applied; withdrawn: taken back by its author"
+                    },
+                    "author": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "submitted_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decided_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decided_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decision_comment": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "value": {
+                            "description": "The proposed value; null removes the value set by hand"
+                          },
+                          "attribute": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "label"
+                            ]
+                          },
+                          "base_value": {
+                            "description": "The value set by hand when the change was proposed; null when there was none"
+                          },
+                          "current_value": {
+                            "description": "The value set by hand now; null when there is none"
+                          },
+                          "stale": {
+                            "type": "boolean",
+                            "description": "The value set by hand changed after the change was proposed"
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why the change would be refused now, if it would"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locale",
+                          "channel",
+                          "attribute",
+                          "stale",
+                          "error"
+                        ]
+                      },
+                      "description": "Left out of lists"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "entity",
+                    "title",
+                    "status",
+                    "author",
+                    "submitted_at",
+                    "decided_by",
+                    "decided_at",
+                    "decision_comment",
+                    "created_at",
+                    "updated_at"
+                  ],
+                  "description": "Proposed changes to the values of a record, held until they are approved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/change-requests/count": {
+      "get": {
+        "operationId": "changeRequests.count",
+        "description": "How many pending requests the caller may approve, and how many drafts are theirs\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "awaiting_me": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "drafts": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "awaiting_me",
+                    "drafts"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/change-requests/{id}": {
+      "get": {
+        "operationId": "changeRequests.get",
+        "description": "A request with its items, the current value of each and whether it is stale\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "entity": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "The first text value of the record; its id when it has none"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "entity_type_id",
+                        "title"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "draft",
+                        "pending",
+                        "approved",
+                        "rejected",
+                        "withdrawn"
+                      ],
+                      "type": "string",
+                      "description": "draft: only its author sees it and may edit it; pending: waiting for an approver; approved: applied to the record; rejected: not applied; withdrawn: taken back by its author"
+                    },
+                    "author": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "submitted_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decided_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decided_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decision_comment": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "value": {
+                            "description": "The proposed value; null removes the value set by hand"
+                          },
+                          "attribute": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "label"
+                            ]
+                          },
+                          "base_value": {
+                            "description": "The value set by hand when the change was proposed; null when there was none"
+                          },
+                          "current_value": {
+                            "description": "The value set by hand now; null when there is none"
+                          },
+                          "stale": {
+                            "type": "boolean",
+                            "description": "The value set by hand changed after the change was proposed"
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why the change would be refused now, if it would"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locale",
+                          "channel",
+                          "attribute",
+                          "stale",
+                          "error"
+                        ]
+                      },
+                      "description": "Left out of lists"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "entity",
+                    "title",
+                    "status",
+                    "author",
+                    "submitted_at",
+                    "decided_by",
+                    "decided_at",
+                    "decision_comment",
+                    "created_at",
+                    "updated_at"
+                  ],
+                  "description": "Proposed changes to the values of a record, held until they are approved"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "changeRequests.update",
+        "description": "Changes the title or replaces the items of a draft; only its author may\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "attribute_id": {
+                          "type": "string"
+                        },
+                        "locale": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                        },
+                        "channel": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                        },
+                        "value": {
+                          "description": "The proposed value; null removes the value set by hand"
+                        }
+                      },
+                      "required": [
+                        "attribute_id",
+                        "locale",
+                        "channel"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "entity": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "The first text value of the record; its id when it has none"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "entity_type_id",
+                        "title"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "draft",
+                        "pending",
+                        "approved",
+                        "rejected",
+                        "withdrawn"
+                      ],
+                      "type": "string",
+                      "description": "draft: only its author sees it and may edit it; pending: waiting for an approver; approved: applied to the record; rejected: not applied; withdrawn: taken back by its author"
+                    },
+                    "author": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "submitted_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decided_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decided_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decision_comment": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "value": {
+                            "description": "The proposed value; null removes the value set by hand"
+                          },
+                          "attribute": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "label"
+                            ]
+                          },
+                          "base_value": {
+                            "description": "The value set by hand when the change was proposed; null when there was none"
+                          },
+                          "current_value": {
+                            "description": "The value set by hand now; null when there is none"
+                          },
+                          "stale": {
+                            "type": "boolean",
+                            "description": "The value set by hand changed after the change was proposed"
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why the change would be refused now, if it would"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locale",
+                          "channel",
+                          "attribute",
+                          "stale",
+                          "error"
+                        ]
+                      },
+                      "description": "Left out of lists"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "entity",
+                    "title",
+                    "status",
+                    "author",
+                    "submitted_at",
+                    "decided_by",
+                    "decided_at",
+                    "decision_comment",
+                    "created_at",
+                    "updated_at"
+                  ],
+                  "description": "Proposed changes to the values of a record, held until they are approved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/change-requests/{id}/submit": {
+      "post": {
+        "operationId": "changeRequests.submit",
+        "description": "Sends a draft to the approvers, who are told\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "entity": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "The first text value of the record; its id when it has none"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "entity_type_id",
+                        "title"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "draft",
+                        "pending",
+                        "approved",
+                        "rejected",
+                        "withdrawn"
+                      ],
+                      "type": "string",
+                      "description": "draft: only its author sees it and may edit it; pending: waiting for an approver; approved: applied to the record; rejected: not applied; withdrawn: taken back by its author"
+                    },
+                    "author": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "submitted_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decided_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decided_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decision_comment": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "value": {
+                            "description": "The proposed value; null removes the value set by hand"
+                          },
+                          "attribute": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "label"
+                            ]
+                          },
+                          "base_value": {
+                            "description": "The value set by hand when the change was proposed; null when there was none"
+                          },
+                          "current_value": {
+                            "description": "The value set by hand now; null when there is none"
+                          },
+                          "stale": {
+                            "type": "boolean",
+                            "description": "The value set by hand changed after the change was proposed"
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why the change would be refused now, if it would"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locale",
+                          "channel",
+                          "attribute",
+                          "stale",
+                          "error"
+                        ]
+                      },
+                      "description": "Left out of lists"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "entity",
+                    "title",
+                    "status",
+                    "author",
+                    "submitted_at",
+                    "decided_by",
+                    "decided_at",
+                    "decision_comment",
+                    "created_at",
+                    "updated_at"
+                  ],
+                  "description": "Proposed changes to the values of a record, held until they are approved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/change-requests/{id}/withdraw": {
+      "post": {
+        "operationId": "changeRequests.withdraw",
+        "description": "Takes back a draft or pending request; only its author may\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "entity": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "The first text value of the record; its id when it has none"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "entity_type_id",
+                        "title"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "draft",
+                        "pending",
+                        "approved",
+                        "rejected",
+                        "withdrawn"
+                      ],
+                      "type": "string",
+                      "description": "draft: only its author sees it and may edit it; pending: waiting for an approver; approved: applied to the record; rejected: not applied; withdrawn: taken back by its author"
+                    },
+                    "author": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "submitted_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decided_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decided_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decision_comment": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "value": {
+                            "description": "The proposed value; null removes the value set by hand"
+                          },
+                          "attribute": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "label"
+                            ]
+                          },
+                          "base_value": {
+                            "description": "The value set by hand when the change was proposed; null when there was none"
+                          },
+                          "current_value": {
+                            "description": "The value set by hand now; null when there is none"
+                          },
+                          "stale": {
+                            "type": "boolean",
+                            "description": "The value set by hand changed after the change was proposed"
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why the change would be refused now, if it would"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locale",
+                          "channel",
+                          "attribute",
+                          "stale",
+                          "error"
+                        ]
+                      },
+                      "description": "Left out of lists"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "entity",
+                    "title",
+                    "status",
+                    "author",
+                    "submitted_at",
+                    "decided_by",
+                    "decided_at",
+                    "decision_comment",
+                    "created_at",
+                    "updated_at"
+                  ],
+                  "description": "Proposed changes to the values of a record, held until they are approved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/change-requests/{id}/reopen": {
+      "post": {
+        "operationId": "changeRequests.reopen",
+        "description": "Turns a rejected or withdrawn request back into a draft; only its author may\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "entity": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "The first text value of the record; its id when it has none"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "entity_type_id",
+                        "title"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "draft",
+                        "pending",
+                        "approved",
+                        "rejected",
+                        "withdrawn"
+                      ],
+                      "type": "string",
+                      "description": "draft: only its author sees it and may edit it; pending: waiting for an approver; approved: applied to the record; rejected: not applied; withdrawn: taken back by its author"
+                    },
+                    "author": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "submitted_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decided_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decided_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decision_comment": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "value": {
+                            "description": "The proposed value; null removes the value set by hand"
+                          },
+                          "attribute": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "label"
+                            ]
+                          },
+                          "base_value": {
+                            "description": "The value set by hand when the change was proposed; null when there was none"
+                          },
+                          "current_value": {
+                            "description": "The value set by hand now; null when there is none"
+                          },
+                          "stale": {
+                            "type": "boolean",
+                            "description": "The value set by hand changed after the change was proposed"
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why the change would be refused now, if it would"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locale",
+                          "channel",
+                          "attribute",
+                          "stale",
+                          "error"
+                        ]
+                      },
+                      "description": "Left out of lists"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "entity",
+                    "title",
+                    "status",
+                    "author",
+                    "submitted_at",
+                    "decided_by",
+                    "decided_at",
+                    "decision_comment",
+                    "created_at",
+                    "updated_at"
+                  ],
+                  "description": "Proposed changes to the values of a record, held until they are approved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/change-requests/{id}/approve": {
+      "post": {
+        "operationId": "changeRequests.approve",
+        "description": "Applies a pending request as one version of the record, by the author, and tells the author. Refused with 409 when a value set by hand changed since it was proposed, unless `overwrite_stale` is set; refused with 400, applying nothing, when a value would be refused now\n\nAccess: `data.approve` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "overwrite_stale": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "entity": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "The first text value of the record; its id when it has none"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "entity_type_id",
+                        "title"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "draft",
+                        "pending",
+                        "approved",
+                        "rejected",
+                        "withdrawn"
+                      ],
+                      "type": "string",
+                      "description": "draft: only its author sees it and may edit it; pending: waiting for an approver; approved: applied to the record; rejected: not applied; withdrawn: taken back by its author"
+                    },
+                    "author": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "submitted_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decided_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decided_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decision_comment": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "value": {
+                            "description": "The proposed value; null removes the value set by hand"
+                          },
+                          "attribute": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "label"
+                            ]
+                          },
+                          "base_value": {
+                            "description": "The value set by hand when the change was proposed; null when there was none"
+                          },
+                          "current_value": {
+                            "description": "The value set by hand now; null when there is none"
+                          },
+                          "stale": {
+                            "type": "boolean",
+                            "description": "The value set by hand changed after the change was proposed"
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why the change would be refused now, if it would"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locale",
+                          "channel",
+                          "attribute",
+                          "stale",
+                          "error"
+                        ]
+                      },
+                      "description": "Left out of lists"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "entity",
+                    "title",
+                    "status",
+                    "author",
+                    "submitted_at",
+                    "decided_by",
+                    "decided_at",
+                    "decision_comment",
+                    "created_at",
+                    "updated_at"
+                  ],
+                  "description": "Proposed changes to the values of a record, held until they are approved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/change-requests/{id}/reject": {
+      "post": {
+        "operationId": "changeRequests.reject",
+        "description": "Turns down a pending request with a comment, and tells the author\n\nAccess: `data.approve` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "comment": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "comment"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "entity": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "The first text value of the record; its id when it has none"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "entity_type_id",
+                        "title"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "draft",
+                        "pending",
+                        "approved",
+                        "rejected",
+                        "withdrawn"
+                      ],
+                      "type": "string",
+                      "description": "draft: only its author sees it and may edit it; pending: waiting for an approver; approved: applied to the record; rejected: not applied; withdrawn: taken back by its author"
+                    },
+                    "author": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "submitted_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decided_by": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decided_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decision_comment": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "value": {
+                            "description": "The proposed value; null removes the value set by hand"
+                          },
+                          "attribute": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "label"
+                            ]
+                          },
+                          "base_value": {
+                            "description": "The value set by hand when the change was proposed; null when there was none"
+                          },
+                          "current_value": {
+                            "description": "The value set by hand now; null when there is none"
+                          },
+                          "stale": {
+                            "type": "boolean",
+                            "description": "The value set by hand changed after the change was proposed"
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why the change would be refused now, if it would"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locale",
+                          "channel",
+                          "attribute",
+                          "stale",
+                          "error"
+                        ]
+                      },
+                      "description": "Left out of lists"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "entity",
+                    "title",
+                    "status",
+                    "author",
+                    "submitted_at",
+                    "decided_by",
+                    "decided_at",
+                    "decision_comment",
+                    "created_at",
+                    "updated_at"
+                  ],
+                  "description": "Proposed changes to the values of a record, held until they are approved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/conflicts": {
       "get": {
         "operationId": "conflicts.list",
@@ -47207,7 +49690,10 @@
                           "kind": {
                             "enum": [
                               "asset.rights_expiring",
-                              "asset.rights_expired"
+                              "asset.rights_expired",
+                              "change.submitted",
+                              "change.approved",
+                              "change.rejected"
                             ],
                             "type": "string"
                           },
@@ -47227,6 +49713,17 @@
                               }
                             ],
                             "description": "The asset it is about, while it exists"
+                          },
+                          "change_request_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The change request it is about, while it exists"
                           },
                           "read_at": {
                             "anyOf": [
@@ -47248,6 +49745,7 @@
                           "title",
                           "body",
                           "asset_id",
+                          "change_request_id",
                           "read_at",
                           "created_at"
                         ]
