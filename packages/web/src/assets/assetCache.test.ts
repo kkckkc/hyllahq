@@ -1,0 +1,26 @@
+import { QueryClient } from '@tanstack/react-query';
+import { describe, expect, it } from 'vitest';
+import { invalidateAssetData } from './assetCache';
+
+const keysOf = (workspace: string) => [
+  ['entityAssets', workspace, 'model'],
+  ['entityAssets', workspace, 'variant'],
+  ['assetPreview', workspace, 'variant', 'web', 'en'],
+  ['assets', workspace, 'usage', 'asset'],
+  ['history', workspace, 'model', 'list', 1],
+  ['values', workspace, 'variant', 'completeness']
+];
+
+describe('invalidateAssetData', () => {
+  it('invalidates what follows from asset links on every record of the workspace', async () => {
+    const queryClient = new QueryClient();
+    const stale = [...keysOf('one'), ['completeness', 'overview', 'one', null]];
+    const fresh = keysOf('two');
+    for (const key of [...stale, ...fresh]) queryClient.setQueryData(key, []);
+
+    await invalidateAssetData(queryClient, 'one');
+
+    for (const key of stale) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+    for (const key of fresh) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false);
+  });
+});
