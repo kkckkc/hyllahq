@@ -196,6 +196,76 @@ describe('requirements', () => {
 });
 
 describe('dormant values', () => {
+  it('refreshes list values and inherited projections when attribute group membership changes', async () => {
+    const baseGroup = await group('base');
+    const extra = await group('extra');
+    const colour = await attribute('colour', { group_ids: [baseGroup.id] });
+    const weight = await attribute('weight', {
+      group_ids: [extra.id],
+      key_attribute: true,
+      sources: ['ui']
+    });
+    const type = await create('/entity-types', {
+      code: 'product',
+      label: 'Product',
+      base_group_ids: [baseGroup.id]
+    });
+    const family = await create(`/entity-types/${type.id}/families`, {
+      code: 'furniture',
+      label: 'Furniture',
+      group_ids: [extra.id]
+    });
+    const definition = await create(`/families/${family.id}/variant-definitions`, {
+      code: 'by_colour',
+      label: 'By colour',
+      levels: [{ axes: [colour.id], attributes: [] }]
+    });
+    const root = await create('/entities', {
+      entity_type_id: type.id,
+      variant_definition_id: definition.id
+    });
+    const variant = await create('/entities', {
+      entity_type_id: type.id,
+      parent_id: root.id,
+      axis_values: { [colour.id]: 'Red' }
+    });
+    expect(
+      (await call('PUT', `${base}/entities/${root.id}/values/${weight.id}/*/*`, { value: '5 kg' }))
+        .status
+    ).toBe(200);
+
+    const listValues = async () => {
+      const { status, body } = await call(
+        'GET',
+        `${base}/entities/search?entity_type_id=${type.id}`
+      );
+      expect(status).toBe(200);
+      expect(body.items).toHaveLength(1);
+      expect(body.items[0].entity.id).toBe(root.id);
+      return body.items[0].values;
+    };
+    const inheritedValue = async () =>
+      (await db.values.getResolved('default', variant.id))?.[weight.id];
+    const setGroups = async (group_ids: string[]) => {
+      const { status, body } = await call('PATCH', `${base}/attributes/${weight.id}`, {
+        group_ids
+      });
+      expect(status).toBe(200);
+      expect(body.sources).toEqual(['ui']);
+    };
+
+    expect(await listValues()).toEqual({ [weight.id]: '5 kg' });
+    expect(await inheritedValue()).toEqual({ '|': '5 kg' });
+
+    await setGroups([]);
+    expect(await listValues()).toEqual({});
+    expect(await inheritedValue()).toBeUndefined();
+
+    await setGroups([extra.id]);
+    expect(await listValues()).toEqual({ [weight.id]: '5 kg' });
+    expect(await inheritedValue()).toEqual({ '|': '5 kg' });
+  });
+
   it('keeps values when the family changes, hides them, and restores them', async () => {
     const name = await attribute('name');
     const weight = await attribute('weight');

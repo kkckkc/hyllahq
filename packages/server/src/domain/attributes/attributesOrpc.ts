@@ -460,11 +460,8 @@ const router = base.router({
 
         // Null inherits, so an explicit null is a change and only a missing field keeps the policy
         const sources = input.sources === undefined ? current.sources : input.sources;
-        const nextGroups = await policyGroupsFor(
-          tx,
-          input.workspace,
-          input.group_ids ?? (await groupIdsOf(tx, input.workspace, input.id))
-        );
+        const before = await groupIdsOf(tx, input.workspace, input.id);
+        const nextGroups = await policyGroupsFor(tx, input.workspace, input.group_ids ?? before);
         requireNoOverlap(current.code, sources, nextGroups);
 
         const updated: AttributeDb = {
@@ -481,14 +478,18 @@ const router = base.router({
           archived: input.archived ?? current.archived,
           updated_at: new Date()
         };
-        const before = await groupIdsOf(tx, input.workspace, input.id);
         const policies = await policiesBefore(tx, input.workspace, new Set([current.id]));
         await tx.attributes.updateAttribute(updated);
         if (input.group_ids !== undefined) {
           await tx.attributes.setAttributeGroups(input.workspace, input.id, input.group_ids);
         }
-        await rebuildChangedPolicies(tx, input.workspace, policies);
         const after = await groupIdsOf(tx, input.workspace, input.id);
+        if (!isDeepStrictEqual(new Set(before), new Set(after))) {
+          // A membership change can make stored values dormant or active again.
+          await rebuildAttributeProjections(tx, input.workspace, input.id);
+        } else {
+          await rebuildChangedPolicies(tx, input.workspace, policies);
+        }
         await recordAudit(tx, auditContext(context, input.workspace), [
           {
             kind: 'attribute',
