@@ -10,7 +10,7 @@ import { createOrpcHandler } from '../../utils/orpcHandler';
 import { requireWorkspace } from '../../utils/orpcHelpers';
 import { toApi } from '../values/valuesOrpc';
 import { readTitles } from '../variants/variantTree';
-import { groupsByAttribute, rightOnRecord } from '../workspace/recordAccess';
+import { groupsByAttribute, rightOnRecord, viewableValues } from '../workspace/recordAccess';
 import {
   type Actor,
   approveRequest,
@@ -50,7 +50,9 @@ const toApiRequests = async (
   const workspace = actor.workspaceId;
   const entityIds = [...new Set(rows.map(({ request }) => request.entity_id))];
   const [titles, entities, attributes, groups] = await Promise.all([
-    readTitles(db, workspace, entityIds),
+    viewableValues(db, actor.access, workspace, entityIds).then(readable =>
+      readTitles(db, workspace, entityIds, 'all', readable)
+    ),
     Promise.all(entityIds.map(id => db.entities.getEntity(workspace, id))),
     db.attributes.listAttributes(workspace, true),
     groupsByAttribute(db, workspace)

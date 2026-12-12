@@ -197,6 +197,28 @@ export const viewableAttributes = async (
   return reachOfGroups(db, workspace, attributeGroupsOf(access, 'data.view', { catalogs }));
 };
 
+/**
+ * Which values the user can read across several records. Locale and attribute group are checked
+ * together: with several grants, one may reach the locale and another the group, and neither both.
+ */
+export const viewableValues = async (
+  db: DatabaseAdapter,
+  access: Access,
+  workspace: string,
+  ids: readonly string[]
+): Promise<(attributeId: string, locale: string, entityId: string) => boolean> => {
+  if (authorize(access, 'data.view')) return () => true;
+  const groups = await groupsByAttribute(db, workspace);
+  const catalogs = new Map<string, string[]>();
+  for (const id of ids) catalogs.set(id, (await recordCatalogs(db, workspace, id)) ?? []);
+  return (attributeId, locale, entityId) =>
+    authorize(access, 'data.view', {
+      catalogs: catalogs.get(entityId) ?? [],
+      locale,
+      attributeGroups: groups.get(attributeId) ?? []
+    });
+};
+
 /** Which attributes the user can read the values of for some record; for lists and searches. */
 export const viewableAttributesAnywhere = async (
   db: DatabaseAdapter,

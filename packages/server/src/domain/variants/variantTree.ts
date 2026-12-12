@@ -198,14 +198,16 @@ export const readTitles = async (
   workspaceId: string,
   ids: string[],
   locales: 'all' | string[] = 'all',
-  readable: AttributeReach = () => true
+  readable: (attributeId: string, locale: string, entityId: string) => boolean = () => true
 ): Promise<Map<string, string | null>> => {
   const [allCandidates, attributes] = await Promise.all([
     db.values.listCandidates(workspaceId, ids),
     db.attributes.listAttributes(workspaceId, true)
   ]);
   const candidates = allCandidates.filter(
-    candidate => isViewable(locales, candidate.locale) && readable(candidate.attribute_id)
+    candidate =>
+      isViewable(locales, candidate.locale) &&
+      readable(candidate.attribute_id, candidate.locale, candidate.entity_id)
   );
   const textAttributes = new Map(
     attributes
