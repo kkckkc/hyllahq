@@ -150,7 +150,6 @@ const restoreOther = async (
           await tx.assetDelivery.setLinkChannels(workspaceId, updated.id, state.channels);
           await recordChannelChange(tx, context, updated, before, state.channels);
         }
-        if (reattached) await refreshCompletenessBelow(tx, workspaceId, entityId);
         return;
       }
       // Recreating it as if it had no limit could send the asset to channels it was kept from
@@ -341,7 +340,7 @@ export const restoreEntity = async (
   }
   // What a channel is delivered counts towards its rules, for the record and below it
   if (net.some(change => ['asset', 'asset_hidden', 'asset_alt'].includes(change.kind))) {
-    await refreshCompletenessBelow(tx, workspaceId, entityId);
+    await refreshCompletenessBelow(tx, workspaceId, [entityId]);
   }
   return changeSet.sequence;
 };

@@ -47,6 +47,27 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
       AND (a.expires_at IS NULL OR a.expires_at > ${rights.warnUntil})`;
   }
 
+  private missingAlt({ missingAltLocale, missingAltCatalogs, workspaceId }: AssetFilter) {
+    if (missingAltLocale === undefined) return this.sql``;
+    const visible =
+      missingAltCatalogs === undefined
+        ? this.sql``
+        : this.sql`AND l.entity_id IN (
+          WITH RECURSIVE visible(id) AS (
+            SELECT e.id FROM catalog_entity ce JOIN entity e
+              ON e.workspace_id = ce.workspace_id AND e.id = ce.entity_id
+            WHERE ce.workspace_id = ${workspaceId} AND e.parent_id IS NULL
+              AND ce.catalog_code = ANY(${[...missingAltCatalogs]}::text[])
+            UNION
+            SELECT e.id FROM entity e JOIN visible v ON e.parent_id = v.id
+            WHERE e.workspace_id = ${workspaceId}
+          ) SELECT id FROM visible)`;
+    return this.sql`AND a.kind = 'image' AND EXISTS (SELECT 1 FROM asset_link l
+      WHERE l.asset_id = a.id AND NOT EXISTS (SELECT 1 FROM asset_link_alt t
+        WHERE t.workspace_id = l.workspace_id AND t.link_id = l.id
+          AND t.locale = ${missingAltLocale}) ${visible})`;
+  }
+
   private where(filter: AssetFilter) {
     const tags = [...new Set(filter.tags ?? [])];
     return this.sql`
@@ -57,14 +78,7 @@ export class PostgresAssetsDatabase extends PostgresDatabaseBase implements Asse
           ? this.sql``
           : this.sql`AND a.name ILIKE ${like(filter.search)}`
       }
-      ${
-        filter.missingAltLocale === undefined
-          ? this.sql``
-          : this.sql`AND a.kind = 'image' AND EXISTS (SELECT 1 FROM asset_link l
-              WHERE l.asset_id = a.id AND NOT EXISTS (SELECT 1 FROM asset_link_alt t
-                WHERE t.workspace_id = l.workspace_id AND t.link_id = l.id
-                  AND t.locale = ${filter.missingAltLocale}))`
-      }
+      ${this.missingAlt(filter)}
       ${this.rights(filter.rights)}
       ${
         filter.unused === true

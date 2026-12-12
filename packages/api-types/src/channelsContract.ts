@@ -14,6 +14,20 @@ export const channelTreeSchema = z.object({
   )
 });
 
+export const channelAttributeMappingSchema = z.object({
+  attribute_id: z.string(),
+  target_field: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .describe('The name the channel uses for the attribute; exports use it as the key')
+});
+
+const currencyCodeSchema = z
+  .string()
+  .regex(/^[A-Z]{3}$/, 'Use three-letter upper case currency codes');
+
 export const channelSchema = z.object({
   workspace: z.string(),
   code: z.string(),
@@ -28,13 +42,23 @@ export const channelSchema = z.object({
     .int()
     .nonnegative()
     .nullable()
-    .describe('The variant level the channel syndicates; null means the root')
+    .describe('The variant level the channel syndicates; null means the root'),
+  currency_codes: z
+    .array(currencyCodeSchema)
+    .describe(
+      'The currencies the channel takes; an export holds prices in these only. Empty means any'
+    ),
+  attribute_mappings: z
+    .array(channelAttributeMappingSchema)
+    .describe("The channel's own field names for attributes; unmapped attributes keep their id")
 });
 
 export const exportedEntitySchema = z.object({
   entity_id: z.string(),
   level: z.number().int().describe('The depth of the entity in its variant tree'),
-  values: z.record(z.string(), z.unknown()).describe('Resolved values by attribute id')
+  values: z
+    .record(z.string(), z.unknown())
+    .describe('Resolved values by the channel field name, or by attribute id when unmapped')
 });
 
 const workspaceParam = z.object({ workspace: z.string() });
@@ -47,6 +71,8 @@ const codeSchema = z
   );
 const label = z.string().min(1).max(200);
 const syndicationLevel = z.number().int().nonnegative().nullable();
+const currencyCodes = z.array(currencyCodeSchema);
+const attributeMappings = z.array(channelAttributeMappingSchema);
 const ok = z.object({ ok: z.boolean() });
 const channelParams = workspaceParam.extend({ channel: z.string() });
 
@@ -72,7 +98,9 @@ export const channelsContract = {
           catalog_code: z.string().min(1).nullable().default(null),
           locale_codes: z.array(z.string().min(1)).default([]),
           category_trees: z.array(channelTreeSchema).default([]),
-          syndication_level: syndicationLevel.default(null)
+          syndication_level: syndicationLevel.default(null),
+          currency_codes: currencyCodes.default([]),
+          attribute_mappings: attributeMappings.default([])
         })
       )
       .output(channelSchema),
@@ -82,7 +110,7 @@ export const channelsContract = {
         method: 'PATCH',
         path: '/workspaces/{workspace}/channels/{channel}',
         description:
-          'The code is fixed. Fields left out are kept. A channel can only use category trees of its own catalog or of the workspace'
+          'The code is fixed. Fields left out are kept. A channel can only use category trees of its own catalog or of the workspace. An attribute and a field name can each be mapped once'
       })
       .input(
         channelParams.extend({
@@ -90,7 +118,9 @@ export const channelsContract = {
           catalog_code: z.string().min(1).nullable().optional(),
           locale_codes: z.array(z.string().min(1)).optional(),
           category_trees: z.array(channelTreeSchema).optional(),
-          syndication_level: syndicationLevel.optional()
+          syndication_level: syndicationLevel.optional(),
+          currency_codes: currencyCodes.optional(),
+          attribute_mappings: attributeMappings.optional()
         })
       )
       .output(channelSchema),
@@ -110,7 +140,7 @@ export const channelsContract = {
         method: 'GET',
         path: '/workspaces/{workspace}/channels/{channel}/export',
         description:
-          'One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level'
+          'One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, and prices are limited to the channel currencies'
       })
       .input(channelParams.extend({ locale: z.string().min(1).default('') }))
       .output(z.array(exportedEntitySchema))

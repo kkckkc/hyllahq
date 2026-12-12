@@ -3,6 +3,7 @@ import type { EntityAsset } from '@hyllahq/api-types/assetLinksContract';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ChangeSetHandle } from '../history/historyService';
 import { entityChain } from '../values/valueService';
+import { isViewable } from '../workspace/recordAccess';
 import { recordAltChange, recordHiddenChange, recordLinkChange } from './assetLinkHistory';
 import { toAssets } from './assetService';
 import type { AssetLinkDb, AssetRoleDb } from './db/assetLinksDatabase';
@@ -164,7 +165,8 @@ export const moveLink = async (
 export const listEntityAssets = async (
   db: DatabaseAdapter,
   workspaceId: string,
-  entityId: string
+  entityId: string,
+  altLocales: 'all' | string[]
 ): Promise<EntityAsset[]> => {
   const chain = await entityChain(db, workspaceId, entityId);
   const [links, hidden, roles] = await Promise.all([
@@ -196,6 +198,7 @@ export const listEntityAssets = async (
     workspaceId,
     resolved.map(entry => entry.link.id)
   )) {
+    if (!isViewable(altLocales, alt.locale)) continue;
     altByLink.set(alt.link_id, {
       ...altByLink.get(alt.link_id),
       [alt.locale]: alt.text

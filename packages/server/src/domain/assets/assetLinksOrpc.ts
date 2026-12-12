@@ -13,7 +13,7 @@ import {
 import { openChangeSet } from '../history/historyService';
 import { entityChain } from '../values/valueService';
 import { entityDepth, readTitles } from '../variants/variantTree';
-import { valueReachesOf, visibleTo } from '../workspace/recordAccess';
+import { valueReachesOf, viewableLocales, visibleTo } from '../workspace/recordAccess';
 import { recordHiddenChange, recordLinkChange } from './assetLinkHistory';
 import {
   LinkConflict,
@@ -203,8 +203,11 @@ const router = base.router({
 
   entityAssets: {
     list: base.entityAssets.list.handler(async ({ input, context }) => {
-      await requireEntity(context.db, input.workspace, input.id);
-      return listEntityAssets(context.db, input.workspace, input.id);
+      const { workspace, id } = input;
+      const { db, event } = context;
+      await requireEntity(db, workspace, id);
+      const locales = await viewableLocales(db, event.context.access!, workspace, id);
+      return listEntityAssets(db, workspace, id, locales);
     }),
 
     link: base.entityAssets.link.handler(async ({ input, context }) => {
@@ -413,7 +416,7 @@ const writing = <T>(
         actor: context.event.context.user.id,
         changeSet
       });
-      if (entityId !== undefined) await refreshCompletenessBelow(tx, workspaceId, entityId);
+      if (entityId !== undefined) await refreshCompletenessBelow(tx, workspaceId, [entityId]);
       return result;
     })
     .catch(error => {

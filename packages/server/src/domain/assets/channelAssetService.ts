@@ -2,6 +2,7 @@ import { dateOf } from '@hyllahq/api-types/assetRights';
 import type { AssetRule, RuleResult } from '@hyllahq/api-types/assetDeliveryContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { fallbackChain } from '../locales/db/localesDatabase';
+import { isViewable } from '../workspace/recordAccess';
 import { type CountedAsset, evaluateRules } from './channelAssetRules';
 import type { ChannelAssetConfigDb, ChannelAssetRuleDb } from './db/assetDeliveryDatabase';
 import type { AssetRowDb } from './db/assetsDatabase';
@@ -59,7 +60,8 @@ export const loadChannelDelivery = async (
   workspaceId: string,
   entityId: string,
   channel: string,
-  locale: string
+  locale: string,
+  altLocales: 'all' | string[] = 'all'
 ): Promise<ChannelDelivery> => {
   const chain = await chainOf(db, workspaceId, entityId);
   const [links, hidden, roles, config, locales] = await Promise.all([
@@ -102,6 +104,7 @@ export const loadChannelDelivery = async (
   }
   const alt = new Map<string, Record<string, string>>();
   for (const row of altRows) {
+    if (!isViewable(altLocales, row.locale)) continue;
     alt.set(row.link_id, { ...alt.get(row.link_id), [row.locale]: row.text });
   }
 

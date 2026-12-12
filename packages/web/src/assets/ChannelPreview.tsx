@@ -69,10 +69,12 @@ const Item = ({ item, shown }: { item: PreviewItem; shown: string }) => {
 /** What shoppers see on a channel: the assets delivered to it in a locale, and what is held back. */
 export const ChannelPreview = ({
   entityId,
-  roleLabel
+  roleLabel,
+  readableLocales
 }: {
   entityId: string;
   roleLabel: (code: string) => string;
+  readableLocales: 'all' | readonly string[];
 }) => {
   const workspace = useWorkspaceId();
   const channels = useQuery(channelsQuery(workspace));
@@ -80,9 +82,10 @@ export const ChannelPreview = ({
   const [localeCode, setLocaleCode] = useState('');
   const list = channels.data ?? [];
   const channel = list.find(candidate => candidate.code === channelCode) ?? list[0];
-  const locale = channel?.locale_codes.includes(localeCode)
-    ? localeCode
-    : (channel?.locale_codes[0] ?? '');
+  const localeCodes = (channel?.locale_codes ?? []).filter(
+    code => readableLocales === 'all' || readableLocales.includes(code)
+  );
+  const locale = localeCodes.includes(localeCode) ? localeCode : (localeCodes[0] ?? '');
   const preview = useQuery({
     ...assetPreviewQuery(workspace, entityId, channel?.code ?? '', locale),
     enabled: channel !== undefined && locale !== ''
@@ -120,9 +123,9 @@ export const ChannelPreview = ({
             className={styles.select}
             value={locale}
             onChange={event => setLocaleCode(event.target.value)}
-            disabled={channel.locale_codes.length === 0}
+            disabled={localeCodes.length === 0}
           >
-            {channel.locale_codes.map(code => (
+            {localeCodes.map(code => (
               <option key={code} value={code}>
                 {code}
               </option>
@@ -130,8 +133,12 @@ export const ChannelPreview = ({
           </select>
         </label>
       </div>
-      {channel.locale_codes.length === 0 && (
-        <p className={styles.meta}>The channel has no locales to preview.</p>
+      {localeCodes.length === 0 && (
+        <p className={styles.meta}>
+          {channel.locale_codes.length === 0
+            ? 'The channel has no locales to preview.'
+            : 'You do not have access to the locales on this channel.'}
+        </p>
       )}
       {preview.error && (
         <p className={styles.error} role="alert">

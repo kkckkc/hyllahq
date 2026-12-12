@@ -1,16 +1,42 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
-import type { ChannelDb, ChannelTreeLink, LocaleDb, LocalesDatabase } from './localesDatabase';
+import type {
+  ChannelAttributeMapping,
+  ChannelDb,
+  ChannelTreeLink,
+  LocaleDb,
+  LocalesDatabase
+} from './localesDatabase';
 
-type ChannelRow = Omit<ChannelDb, 'locale_codes' | 'category_trees'>;
+type ChannelRow = Omit<
+  ChannelDb,
+  'locale_codes' | 'category_trees' | 'currency_codes' | 'attribute_mappings'
+>;
 type Link = { channel_code: string; locale_code: string };
 type TreeLink = ChannelTreeLink & { channel_code: string };
+type CurrencyLink = { channel_code: string; currency_code: string };
+type MappingLink = ChannelAttributeMapping & { channel_code: string };
+type ChannelLinks = {
+  links: Link[];
+  trees: TreeLink[];
+  currencies: CurrencyLink[];
+  mappings: MappingLink[];
+};
 
-const toChannel = (row: ChannelRow, links: Link[], trees: TreeLink[]): ChannelDb => ({
+const toChannel = (
+  row: ChannelRow,
+  { links, trees, currencies, mappings }: ChannelLinks
+): ChannelDb => ({
   ...row,
   locale_codes: links.filter(link => link.channel_code === row.code).map(l => l.locale_code),
   category_trees: trees
     .filter(link => link.channel_code === row.code)
-    .map(({ tree_code, role }) => ({ tree_code, role }))
+    .map(({ tree_code, role }) => ({ tree_code, role })),
+  currency_codes: currencies
+    .filter(link => link.channel_code === row.code)
+    .map(link => link.currency_code),
+  attribute_mappings: mappings
+    .filter(link => link.channel_code === row.code)
+    .map(({ attribute_id, target_field }) => ({ attribute_id, target_field }))
 });
 
 export class PostgresLocalesDatabase extends PostgresDatabaseBase implements LocalesDatabase {
@@ -77,7 +103,15 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       SELECT channel_code, tree_code, role FROM channel_category_tree
       WHERE workspace_id = ${workspaceId} ORDER BY tree_code, role
     `.catch(normalizePostgresError);
-    return rows.map(row => toChannel(row, links, trees));
+    const currencies = await this.sql<CurrencyLink[]>`
+      SELECT channel_code, currency_code FROM channel_currency
+      WHERE workspace_id = ${workspaceId} ORDER BY currency_code
+    `.catch(normalizePostgresError);
+    const mappings = await this.sql<MappingLink[]>`
+      SELECT channel_code, attribute_id, target_field FROM channel_attribute_mapping
+      WHERE workspace_id = ${workspaceId} ORDER BY target_field
+    `.catch(normalizePostgresError);
+    return rows.map(row => toChannel(row, { links, trees, currencies, mappings }));
   }
 
   async getChannel(workspaceId: string, code: string) {
@@ -94,7 +128,15 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       SELECT channel_code, tree_code, role FROM channel_category_tree
       WHERE workspace_id = ${workspaceId} AND channel_code = ${code} ORDER BY tree_code, role
     `.catch(normalizePostgresError);
-    return toChannel(row, links, trees);
+    const currencies = await this.sql<CurrencyLink[]>`
+      SELECT channel_code, currency_code FROM channel_currency
+      WHERE workspace_id = ${workspaceId} AND channel_code = ${code} ORDER BY currency_code
+    `.catch(normalizePostgresError);
+    const mappings = await this.sql<MappingLink[]>`
+      SELECT channel_code, attribute_id, target_field FROM channel_attribute_mapping
+      WHERE workspace_id = ${workspaceId} AND channel_code = ${code} ORDER BY target_field
+    `.catch(normalizePostgresError);
+    return toChannel(row, { links, trees, currencies, mappings });
   }
 
   async updateChannel(
@@ -102,7 +144,13 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
     code: string,
     changes: Pick<
       ChannelDb,
-      'label' | 'catalog_code' | 'locale_codes' | 'category_trees' | 'syndication_level'
+      | 'label'
+      | 'catalog_code'
+      | 'locale_codes'
+      | 'category_trees'
+      | 'syndication_level'
+      | 'currency_codes'
+      | 'attribute_mappings'
     >
   ) {
     const result = await this.sql`
@@ -121,6 +169,7 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       `.catch(normalizePostgresError);
     }
     await this.replaceTrees(workspaceId, code, changes.category_trees);
+    await this.replaceCurrenciesAndMappings(workspaceId, code, changes);
     return true;
   }
 
@@ -135,6 +184,13 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
   }
 
   async deleteChannel(workspaceId: string, code: string) {
+    await this.sql`
+      DELETE FROM channel_currency WHERE workspace_id = ${workspaceId} AND channel_code = ${code}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM channel_attribute_mapping
+      WHERE workspace_id = ${workspaceId} AND channel_code = ${code}
+    `.catch(normalizePostgresError);
     await this.sql`
       DELETE FROM channel_locale WHERE workspace_id = ${workspaceId} AND channel_code = ${code}
     `.catch(normalizePostgresError);
@@ -170,8 +226,40 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
     }
   }
 
+  private async replaceCurrenciesAndMappings(
+    workspaceId: string,
+    code: string,
+    changes: Pick<ChannelDb, 'currency_codes' | 'attribute_mappings'>
+  ) {
+    await this.sql`
+      DELETE FROM channel_currency WHERE workspace_id = ${workspaceId} AND channel_code = ${code}
+    `.catch(normalizePostgresError);
+    for (const currency of new Set(changes.currency_codes)) {
+      await this.sql`
+        INSERT INTO channel_currency (workspace_id, channel_code, currency_code)
+        VALUES (${workspaceId}, ${code}, ${currency})
+      `.catch(normalizePostgresError);
+    }
+    await this.sql`
+      DELETE FROM channel_attribute_mapping
+      WHERE workspace_id = ${workspaceId} AND channel_code = ${code}
+    `.catch(normalizePostgresError);
+    for (const { attribute_id, target_field } of changes.attribute_mappings) {
+      await this.sql`
+        INSERT INTO channel_attribute_mapping (workspace_id, channel_code, attribute_id, target_field)
+        VALUES (${workspaceId}, ${code}, ${attribute_id}, ${target_field})
+      `.catch(normalizePostgresError);
+    }
+  }
+
   async createChannel(channel: ChannelDb) {
-    const { locale_codes, category_trees, ...row } = channel;
+    const {
+      locale_codes,
+      category_trees,
+      currency_codes: _currencies,
+      attribute_mappings: _mappings,
+      ...row
+    } = channel;
     await this.sql`INSERT INTO channel ${this.sql(row)}`.catch(normalizePostgresError);
     for (const localeCode of new Set(locale_codes)) {
       await this.sql`
@@ -180,5 +268,6 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       `.catch(normalizePostgresError);
     }
     await this.replaceTrees(channel.workspace_id, channel.code, category_trees);
+    await this.replaceCurrenciesAndMappings(channel.workspace_id, channel.code, channel);
   }
 }
