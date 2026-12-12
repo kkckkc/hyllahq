@@ -375,6 +375,142 @@ describe('change requests', () => {
   });
 });
 
+describe('changing a request after access has narrowed', () => {
+  type Send = (method: string, path: string, body?: unknown) => ReturnType<typeof call>;
+
+  const narrowGrant = async (scope: { locales?: string[]; attribute_groups?: string[] }) =>
+    db.workspaces.setMemberGrants(
+      'default',
+      editorId,
+      [{ role_id: 'editor', catalogs: [], locales: [], attribute_groups: [], ...scope }],
+      new Date()
+    );
+
+  /** Ways for the author to be left with edit access to values in `en` only. */
+  const callers: [string, () => Promise<Send>][] = [
+    [
+      'a session',
+      async () => {
+        await narrowGrant({ locales: ['en'] });
+        return (method, path, body) => call(method, path, body, editor);
+      }
+    ],
+    [
+      'an API token',
+      async () => {
+        const response = await call(
+          'POST',
+          '/auth/tokens',
+          {
+            name: 'Translator',
+            workspace: 'default',
+            capabilities: ['workspace.view', 'data.view', 'data.edit'],
+            locales: ['en']
+          },
+          editor
+        );
+        expect(response.status).toBe(201);
+        const { token } = (await response.json()) as { token: string };
+        return async (method, path, body) =>
+          app.request(`/api${path}`, {
+            method,
+            headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+            body: body === undefined ? undefined : JSON.stringify(body)
+          });
+      }
+    ]
+  ];
+
+  const nameItem = async () => {
+    const attributes = await db.attributes.listAttributes('default', true);
+    const name = attributes.find(attribute => attribute.code === 'name')!;
+    return { attribute_id: name.id, locale: 'en', channel: '*', value: 'Chair' };
+  };
+
+  const stored = async (id: string) => ({
+    request: await db.changeRequests.getRequest('default', id),
+    items: await db.changeRequests.listItems(id)
+  });
+
+  const expectRefused = async (
+    send: Send,
+    id: string,
+    method: string,
+    action: string,
+    body: unknown
+  ) => {
+    const before = await stored(id);
+    const response = await send(method, `${base}/change-requests/${id}${action}`, body);
+    expect(response.status).toBe(403);
+    expect(await stored(id)).toEqual(before);
+  };
+
+  describe.each(callers)('for %s', (_, narrow) => {
+    it('refuses to replace or retitle items out of reach', async () => {
+      const draft = await proposed('N-1');
+      const send = await narrow();
+      await expectRefused(send, draft.id, 'PATCH', '', { items: [await nameItem()] });
+      await expectRefused(send, draft.id, 'PATCH', '', { title: 'Renamed' });
+    });
+
+    it('refuses replacements out of reach of items within it', async () => {
+      const draft = await proposed('N-1', { items: [await nameItem()] });
+      const send = await narrow();
+      await expectRefused(send, draft.id, 'PATCH', '', {
+        items: [{ attribute_id: sku, locale: '*', channel: '*', value: 'N-2' }]
+      });
+    });
+
+    it('refuses to withdraw a draft or a pending request', async () => {
+      const draft = await proposed('N-1');
+      const pending = await proposed('N-2', { submit: true });
+      const send = await narrow();
+      await expectRefused(send, draft.id, 'POST', '/withdraw', {});
+      await expectRefused(send, pending.id, 'POST', '/withdraw', {});
+    });
+
+    it('refuses to reopen a withdrawn or rejected request', async () => {
+      const withdrawn = await proposed('N-1');
+      expect((await act(withdrawn.id, 'withdraw')).status).toBe(200);
+      const rejected = await proposed('N-2', { submit: true });
+      expect((await act(rejected.id, 'reject', { comment: 'no' }, approver)).status).toBe(200);
+      const send = await narrow();
+      await expectRefused(send, withdrawn.id, 'POST', '/reopen', {});
+      await expectRefused(send, rejected.id, 'POST', '/reopen', {});
+    });
+
+    it('allows changes to items within reach', async () => {
+      const draft = await proposed('N-1', { items: [await nameItem()] });
+      const send = await narrow();
+      const path = `${base}/change-requests/${draft.id}`;
+      expect((await send('PATCH', path, { title: 'Renamed' })).status).toBe(200);
+      expect((await send('POST', `${path}/withdraw`, {})).status).toBe(200);
+      expect((await send('POST', `${path}/reopen`, {})).status).toBe(200);
+    });
+  });
+
+  it('holds the author to their attribute groups', async () => {
+    const copy = randomUUID();
+    await db.attributes.createGroup({
+      id: copy,
+      workspace_id: 'default',
+      code: 'copy',
+      label: 'Copy',
+      scope_kind: 'global',
+      scope_id: null,
+      sort_order: 1,
+      sources: null,
+      created_at: now,
+      updated_at: now
+    });
+    const draft = await proposed('N-1');
+    await narrowGrant({ attribute_groups: [copy] });
+    const send: Send = (method, path, body) => call(method, path, body, editor);
+    await expectRefused(send, draft.id, 'PATCH', '', { title: 'Renamed' });
+    await expectRefused(send, draft.id, 'POST', '/withdraw', {});
+  });
+});
+
 describe('record titles in change requests', () => {
   let techGroup: string;
   let techCode: string;

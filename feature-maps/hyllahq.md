@@ -249,8 +249,10 @@
       Users who may edit a record can propose their edits to its values instead of saving them: the edits are kept
       as a draft that only the author sees, or submitted for approval, and the record stays as it is meanwhile.
       Values are checked as for a real save when proposed. The author can edit a draft, withdraw a request, and
-      reopen a rejected or withdrawn one as a draft. A record shows how many changes are proposed for it, and a
-      Changes page lists requests waiting for the user's approval, the user's own, or all of them.
+      reopen a rejected or withdrawn one as a draft, as long as they may still edit every value on the request. A
+      record shows how many changes are proposed for it, and a Changes page lists requests waiting for the user's
+      approval, the user's own, or all of them. Record titles in change requests and inbox notifications use
+      values the recipient can read, with the record ID as a fallback.
 
     - @id:hh.catalog.change-approval
       Users who may approve changes for a record, a locale and an attribute group (see hh.access.approve) review a
@@ -511,7 +513,8 @@
     - @id:hh.operations.workspace-jobs
       A Jobs page lists the workspace's imports and exports with their status and progress. The user who started a job,
       and workspace administrators, can cancel it while it runs, resume it from where it stopped after it failed or was
-      cancelled, see its errors per record and download the error report or the exported file.
+      cancelled, see its errors per record and download the error report or the exported file. This takes access to all
+      the data the job was started with, so a narrower API token, or a user who has since lost access, cannot.
 
     - @id:hh.operations.logging
       The server writes structured JSON logs with a request id on every response and log line, and one access log line

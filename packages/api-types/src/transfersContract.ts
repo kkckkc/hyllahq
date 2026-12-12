@@ -118,7 +118,9 @@ const grantSchema = z.object({
 
 /**
  * What the job of a run receives. Runs act with the rights of the user who started them, looked
- * up when they run, narrowed to the token's grant when started with an API token.
+ * up when they run, narrowed to their reach: what the caller who started the run could do with
+ * data then, which for an API token is within its grant. Only those who have all of that reach
+ * may use the files and errors of the run, or control it.
  */
 export const importFormatSchema = z.enum(['csv', 'json']);
 
@@ -135,11 +137,14 @@ export const importPayloadSchema = z.object({
   reapply: z.boolean().default(false),
   /** Rows are applied again when the mapping they were applied with changes. */
   mapping_hash: z.string().default(''),
+  reach: z.array(grantSchema).nullable().default(null),
+  /** Only in runs stored before `reach`, when a token started them */
   token_grant: grantSchema.nullable().default(null),
   /** The API token that started the import, recorded as the provenance of its values */
   token_id: z.string().nullable().default(null)
 });
 export const exportPayloadSchema = exportSpecSchema.extend({
+  reach: z.array(grantSchema).nullable().default(null),
   token_grant: grantSchema.nullable().default(null)
 });
 
@@ -183,7 +188,10 @@ const transferRunSchema = z.object({
   cancel_requested: z.boolean(),
   can_manage: z
     .boolean()
-    .describe('The caller started it or manages the workspace: may see its errors and files'),
+    .describe(
+      'The caller may see its errors and files: they started it or manage the workspace, and can ' +
+        'view all the data it was started with access to'
+    ),
   can_cancel: z.boolean(),
   can_resume: z.boolean().describe('Failed or cancelled: it continues where it stopped')
 });
@@ -345,7 +353,9 @@ export const transfersContract = {
         .route({
           method: 'POST',
           path: '/workspaces/{workspace}/transfers/runs/{id}/cancel',
-          description: 'For the user who started it or a workspace administrator'
+          description:
+            'For the user who started it or a workspace administrator, with all the access to ' +
+            'data it was started with'
         })
         .input(runParams)
         .output(transferRunSchema),
@@ -356,7 +366,7 @@ export const transfersContract = {
           path: '/workspaces/{workspace}/transfers/runs/{id}/resume',
           description:
             'Continues a failed or cancelled run where it stopped. For the user who started it ' +
-            'or a workspace administrator'
+            'or a workspace administrator, with all the access to data it was started with'
         })
         .input(runParams)
         .output(transferRunSchema)
