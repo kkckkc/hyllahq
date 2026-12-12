@@ -262,6 +262,7 @@ export const restoreEntity = async (
   sequence: number
 ) => {
   const { workspaceId } = context;
+  await tx.catalogs.lockAssortment(workspaceId, entityId);
   const entity = await tx.entities.getEntity(workspaceId, entityId);
   if (!entity) throw new RestoreError('Entity not found');
 

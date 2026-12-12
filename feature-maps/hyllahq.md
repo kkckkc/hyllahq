@@ -435,7 +435,8 @@
     - @id:hh.catalogs.assortment
       Users with edit rights can add a record to any number of catalogs and remove it again; its variants follow the
       record. A record shows its catalogs, the record list can be filtered by catalog, and a catalog that still has
-      records cannot be deleted.
+      records cannot be deleted. Repeated adds succeed, and only actual membership changes appear in the audit log
+      and record history.
 
     - @id:hh.catalogs.scoped-content @status:planned
       A catalog can carry catalog-scoped content that differs from the workspace's.

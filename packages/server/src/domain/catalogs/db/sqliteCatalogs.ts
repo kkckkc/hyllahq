@@ -64,6 +64,10 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
     return result.changes === 1;
   }
 
+  async lockAssortment() {
+    // The transaction's BEGIN IMMEDIATE already serializes writes.
+  }
+
   async listForEntity(workspaceId: string, entityId: string) {
     return this.all(
       `SELECT c.* FROM catalog c
@@ -97,12 +101,13 @@ export class SqliteCatalogsDatabase extends SqliteDatabaseBase implements Catalo
   }
 
   async addToCatalog(workspaceId: string, entityId: string, code: string, createdAt: Date) {
-    this.run(
+    const result = this.run(
       `INSERT INTO catalog_entity (workspace_id, catalog_code, entity_id, created_at)
        VALUES (?, ?, ?, ?)
        ON CONFLICT (workspace_id, entity_id, catalog_code) DO NOTHING`,
       [workspaceId, code, entityId, createdAt.toISOString()]
     );
+    return result.changes === 1;
   }
 
   async removeFromCatalog(workspaceId: string, entityId: string, code: string) {

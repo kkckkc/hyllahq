@@ -675,12 +675,13 @@ const router = base.router({
     }),
 
     delete: entities.delete.handler(async ({ input, context }) => {
-      const current = found(
-        await context.db.entities.getEntity(input.workspace, input.id),
-        'Entity not found'
-      );
       try {
         await context.db.core.transaction(async tx => {
+          await tx.catalogs.lockAssortment(input.workspace, input.id);
+          const current = found(
+            await tx.entities.getEntity(input.workspace, input.id),
+            'Entity not found'
+          );
           const catalogs =
             current.parent_id === null
               ? (await tx.catalogs.listForEntity(input.workspace, input.id)).map(c => c.code)

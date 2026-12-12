@@ -20,6 +20,8 @@ export type CatalogsDatabase = {
   isCatalogInUse(workspaceId: string, code: string): Promise<boolean>;
   /** False when the catalog does not exist. Callers check `isCatalogInUse` first. */
   deleteCatalog(workspaceId: string, code: string): Promise<boolean>;
+  /** Locks this record's assortment until the transaction ends. Acquire before reading memberships or opening a change set. */
+  lockAssortment(workspaceId: string, entityId: string): Promise<void>;
   /** The catalogs the entity is directly in, by code. */
   listForEntity(workspaceId: string, entityId: string): Promise<CatalogDb[]>;
   /** The catalog codes each of these entities is in, ordered by entity and code. */
@@ -29,8 +31,13 @@ export type CatalogsDatabase = {
   ): Promise<{ entity_id: string; catalog_code: string }[]>;
   /** The ids of the entities directly in the catalog. */
   listEntityIds(workspaceId: string, code: string): Promise<string[]>;
-  /** Adding an entity again changes nothing. Throws a `foreign` DatabaseError for an unknown entity or catalog. */
-  addToCatalog(workspaceId: string, entityId: string, code: string, createdAt: Date): Promise<void>;
+  /** False when already a member. Throws a `foreign` DatabaseError for an unknown entity or catalog. */
+  addToCatalog(
+    workspaceId: string,
+    entityId: string,
+    code: string,
+    createdAt: Date
+  ): Promise<boolean>;
   /** False when the entity was not in the catalog. */
   removeFromCatalog(workspaceId: string, entityId: string, code: string): Promise<boolean>;
 };
