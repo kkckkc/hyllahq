@@ -10,7 +10,11 @@ import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { recordAudit, snapshot } from '../audit/auditService';
-import type { ChannelDb, ChannelTreeLink } from '../locales/db/localesDatabase';
+import type {
+  ChannelAttributeMapping,
+  ChannelDb,
+  ChannelTreeLink
+} from '../locales/db/localesDatabase';
 import type { FileStorage } from '../../storage/fileStorage';
 import { removeRenditionFiles } from '../assets/assetRenditionStore';
 import { flattenToLevel } from '../variants/flattenExport';
@@ -38,6 +42,35 @@ const orUnknownLocale = async <T>(promise: Promise<T>): Promise<T> => {
     throw error;
   }
 };
+
+/** An attribute must exist in the workspace, and a field name serves one attribute. */
+const requireMappings = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  mappings: ChannelAttributeMapping[]
+) => {
+  const attributes = new Set();
+  const fields = new Set();
+  for (const { attribute_id, target_field } of mappings) {
+    if ((await db.attributes.getAttribute(workspace, attribute_id)) === null) {
+      throw new ORPCError('BAD_REQUEST', { message: `Attribute ${attribute_id} was not found` });
+    }
+    if (attributes.has(attribute_id)) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: `Attribute ${attribute_id} is mapped more than once`
+      });
+    }
+    if (fields.has(target_field)) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: `The field name ${target_field} is used for more than one attribute`
+      });
+    }
+    attributes.add(attribute_id);
+    fields.add(target_field);
+  }
+};
+
+const uniqueCurrencies = (codes: string[]) => [...new Set(codes)].sort();
 
 /** The catalog must exist in the workspace; SQLite has no foreign key to enforce it. */
 const requireCatalog = async (db: DatabaseAdapter, workspace: string, code: string | null) => {
@@ -94,6 +127,7 @@ const router = base.router({
       await requireCatalog(context.db, input.workspace, input.catalog_code);
       const categoryTrees = uniqueLinks(input.category_trees);
       await requireTrees(context.db, input.workspace, input.catalog_code, categoryTrees);
+      await requireMappings(context.db, input.workspace, input.attribute_mappings);
       const channel: ChannelDb = {
         workspace_id: input.workspace,
         code: input.code,
@@ -102,6 +136,8 @@ const router = base.router({
         category_trees: categoryTrees,
         locale_codes: [...new Set(input.locale_codes)].sort(),
         syndication_level: input.syndication_level,
+        currency_codes: uniqueCurrencies(input.currency_codes),
+        attribute_mappings: input.attribute_mappings,
         created_at: new Date()
       };
       await orConflict(
@@ -141,6 +177,9 @@ const router = base.router({
       if (input.catalog_code !== undefined || input.category_trees) {
         await requireTrees(context.db, input.workspace, catalogCode, categoryTrees);
       }
+      if (input.attribute_mappings) {
+        await requireMappings(context.db, input.workspace, input.attribute_mappings);
+      }
       const updated: ChannelDb = {
         ...existing,
         label: input.label ?? existing.label,
@@ -152,7 +191,11 @@ const router = base.router({
         syndication_level:
           input.syndication_level === undefined
             ? existing.syndication_level
-            : input.syndication_level
+            : input.syndication_level,
+        currency_codes: input.currency_codes
+          ? uniqueCurrencies(input.currency_codes)
+          : existing.currency_codes,
+        attribute_mappings: input.attribute_mappings ?? existing.attribute_mappings
       };
       await orUnknownLocale(
         context.db.core.transaction(async tx => {

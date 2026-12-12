@@ -35025,6 +35025,36 @@
                           }
                         ],
                         "description": "The variant level the channel syndicates; null means the root"
+                      },
+                      "currency_codes": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        },
+                        "description": "The currencies the channel takes; an export holds prices in these only. Empty means any"
+                      },
+                      "attribute_mappings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "attribute_id": {
+                              "type": "string"
+                            },
+                            "target_field": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100,
+                              "description": "The name the channel uses for the attribute; exports use it as the key"
+                            }
+                          },
+                          "required": [
+                            "attribute_id",
+                            "target_field"
+                          ]
+                        },
+                        "description": "The channel's own field names for attributes; unmapped attributes keep their id"
                       }
                     },
                     "required": [
@@ -35034,7 +35064,9 @@
                       "catalog_code",
                       "locale_codes",
                       "category_trees",
-                      "syndication_level"
+                      "syndication_level",
+                      "currency_codes",
+                      "attribute_mappings"
                     ]
                   }
                 }
@@ -35129,6 +35161,36 @@
                       }
                     ],
                     "default": null
+                  },
+                  "currency_codes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    },
+                    "default": []
+                  },
+                  "attribute_mappings": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "attribute_id": {
+                          "type": "string"
+                        },
+                        "target_field": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "description": "The name the channel uses for the attribute; exports use it as the key"
+                        }
+                      },
+                      "required": [
+                        "attribute_id",
+                        "target_field"
+                      ]
+                    },
+                    "default": []
                   }
                 },
                 "required": [
@@ -35209,6 +35271,36 @@
                         }
                       ],
                       "description": "The variant level the channel syndicates; null means the root"
+                    },
+                    "currency_codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$"
+                      },
+                      "description": "The currencies the channel takes; an export holds prices in these only. Empty means any"
+                    },
+                    "attribute_mappings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "target_field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "description": "The name the channel uses for the attribute; exports use it as the key"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "target_field"
+                        ]
+                      },
+                      "description": "The channel's own field names for attributes; unmapped attributes keep their id"
                     }
                   },
                   "required": [
@@ -35218,7 +35310,9 @@
                     "catalog_code",
                     "locale_codes",
                     "category_trees",
-                    "syndication_level"
+                    "syndication_level",
+                    "currency_codes",
+                    "attribute_mappings"
                   ]
                 }
               }
@@ -35230,7 +35324,7 @@
     "/workspaces/{workspace}/channels/{channel}": {
       "patch": {
         "operationId": "channels.update",
-        "description": "The code is fixed. Fields left out are kept. A channel can only use category trees of its own catalog or of the workspace\n\nAccess: `schema.edit` in the workspace.",
+        "description": "The code is fixed. Fields left out are kept. A channel can only use category trees of its own catalog or of the workspace. An attribute and a field name can each be mapped once\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -35313,6 +35407,34 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "currency_codes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    }
+                  },
+                  "attribute_mappings": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "attribute_id": {
+                          "type": "string"
+                        },
+                        "target_field": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "description": "The name the channel uses for the attribute; exports use it as the key"
+                        }
+                      },
+                      "required": [
+                        "attribute_id",
+                        "target_field"
+                      ]
+                    }
                   }
                 }
               }
@@ -35389,6 +35511,36 @@
                         }
                       ],
                       "description": "The variant level the channel syndicates; null means the root"
+                    },
+                    "currency_codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$"
+                      },
+                      "description": "The currencies the channel takes; an export holds prices in these only. Empty means any"
+                    },
+                    "attribute_mappings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "target_field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "description": "The name the channel uses for the attribute; exports use it as the key"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "target_field"
+                        ]
+                      },
+                      "description": "The channel's own field names for attributes; unmapped attributes keep their id"
                     }
                   },
                   "required": [
@@ -35398,7 +35550,9 @@
                     "catalog_code",
                     "locale_codes",
                     "category_trees",
-                    "syndication_level"
+                    "syndication_level",
+                    "currency_codes",
+                    "attribute_mappings"
                   ]
                 }
               }
@@ -35452,7 +35606,7 @@
     "/workspaces/{workspace}/channels/{channel}/export": {
       "get": {
         "operationId": "channels.export",
-        "description": "One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level\n\nAccess: `data.view` in the workspace.",
+        "description": "One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, and prices are limited to the channel currencies\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -35507,7 +35661,7 @@
                           "type": "string"
                         },
                         "additionalProperties": {},
-                        "description": "Resolved values by attribute id"
+                        "description": "Resolved values by the channel field name, or by attribute id when unmapped"
                       }
                     },
                     "required": [

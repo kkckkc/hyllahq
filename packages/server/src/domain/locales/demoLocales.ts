@@ -40,6 +40,8 @@ export const seedDemoLocales = async (db: DatabaseAdapter, workspaceId = 'defaul
         ...channel,
         catalog_code: null,
         category_trees: [],
+        currency_codes: [],
+        attribute_mappings: [],
         workspace_id: workspaceId,
         created_at: now
       });

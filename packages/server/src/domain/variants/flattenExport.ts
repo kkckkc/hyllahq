@@ -10,6 +10,35 @@ export type ExportedEntity = {
   values: Record<string, unknown>;
 };
 
+/** Prices of a value in the given currencies; the value is left alone when no list is given. */
+const limitPrices = (value: unknown, currencies: readonly string[]) =>
+  currencies.length === 0 || !Array.isArray(value)
+    ? value
+    : value.filter(
+        price =>
+          typeof price !== 'object' ||
+          price === null ||
+          currencies.includes((price as { currency?: string }).currency ?? '')
+      );
+
+/**
+ * Keys values by the channel's field names, with prices limited to the channel's currencies.
+ * An unmapped attribute keeps its id.
+ */
+export const shapeForChannel = (
+  values: Record<string, unknown>,
+  channel: Pick<ChannelDb, 'currency_codes' | 'attribute_mappings'>,
+  priceAttributeIds: ReadonlySet<string>
+): Record<string, unknown> => {
+  const fields = new Map(channel.attribute_mappings.map(m => [m.attribute_id, m.target_field]));
+  return Object.fromEntries(
+    Object.entries(values).map(([attributeId, value]) => [
+      fields.get(attributeId) ?? attributeId,
+      priceAttributeIds.has(attributeId) ? limitPrices(value, channel.currency_codes) : value
+    ])
+  );
+};
+
 /**
  * One entry per entity at the level the channel syndicates, with inherited values resolved in.
  * A branch that ends above that level is exported at its last level. Entities above the level
@@ -43,6 +72,11 @@ export const flattenToLevel = async (
     return depth;
   };
 
+  const priceAttributeIds = new Set(
+    (await db.attributes.listAttributes(workspaceId, true))
+      .filter(attribute => attribute.type === 'price')
+      .map(attribute => attribute.id)
+  );
   const reachFor = access === undefined ? undefined : await valueReachOf(db, access, workspaceId);
   const exported: ExportedEntity[] = [];
   for (const entity of entities) {
@@ -68,7 +102,11 @@ export const flattenToLevel = async (
     exported.push({
       entity_id: entity.id,
       level: depth,
-      values: Object.fromEntries(values.map(value => [value.attribute_id, value.value]))
+      values: shapeForChannel(
+        Object.fromEntries(values.map(value => [value.attribute_id, value.value])),
+        channel,
+        priceAttributeIds
+      )
     });
   }
   return exported;

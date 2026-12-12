@@ -281,6 +281,8 @@ for (const { driver, create, skip } of databases) {
         catalog_code: null,
         category_trees: [],
         syndication_level: null,
+        currency_codes: [],
+        attribute_mappings: [],
         created_at: now
       });
       expect((await db.locales.getChannel('default', 'web'))?.syndication_level).toBeNull();

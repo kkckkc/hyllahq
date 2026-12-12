@@ -1,5 +1,11 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
-import type { ChannelDb, ChannelTreeLink, LocaleDb, LocalesDatabase } from './localesDatabase';
+import type {
+  ChannelAttributeMapping,
+  ChannelDb,
+  ChannelTreeLink,
+  LocaleDb,
+  LocalesDatabase
+} from './localesDatabase';
 
 const mapLocale = (row: Record<string, unknown>): LocaleDb => ({
   ...(row as LocaleDb),
@@ -9,6 +15,14 @@ const mapLocale = (row: Record<string, unknown>): LocaleDb => ({
 
 type Link = { channel_code: string; locale_code: string };
 type TreeLink = ChannelTreeLink & { channel_code: string };
+type CurrencyLink = { channel_code: string; currency_code: string };
+type MappingLink = ChannelAttributeMapping & { channel_code: string };
+type ChannelLinks = {
+  links: Link[];
+  trees: TreeLink[];
+  currencies: CurrencyLink[];
+  mappings: MappingLink[];
+};
 
 export class SqliteLocalesDatabase extends SqliteDatabaseBase implements LocalesDatabase {
   async listLocales(workspaceId: string) {
@@ -96,7 +110,19 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       [workspaceId],
       row => row as TreeLink
     );
-    return rows.map(row => this.mapChannel(row, links, trees));
+    const currencies = this.all(
+      `SELECT channel_code, currency_code FROM channel_currency WHERE workspace_id = ?
+       ORDER BY currency_code`,
+      [workspaceId],
+      row => row as CurrencyLink
+    );
+    const mappings = this.all(
+      `SELECT channel_code, attribute_id, target_field FROM channel_attribute_mapping
+       WHERE workspace_id = ? ORDER BY target_field`,
+      [workspaceId],
+      row => row as MappingLink
+    );
+    return rows.map(row => this.mapChannel(row, { links, trees, currencies, mappings }));
   }
 
   async getChannel(workspaceId: string, code: string) {
@@ -117,7 +143,19 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       [workspaceId, code],
       link => link as TreeLink
     );
-    return this.mapChannel(row, links, trees);
+    const currencies = this.all(
+      `SELECT channel_code, currency_code FROM channel_currency
+       WHERE workspace_id = ? AND channel_code = ? ORDER BY currency_code`,
+      [workspaceId, code],
+      link => link as CurrencyLink
+    );
+    const mappings = this.all(
+      `SELECT channel_code, attribute_id, target_field FROM channel_attribute_mapping
+       WHERE workspace_id = ? AND channel_code = ? ORDER BY target_field`,
+      [workspaceId, code],
+      link => link as MappingLink
+    );
+    return this.mapChannel(row, { links, trees, currencies, mappings });
   }
 
   async createChannel(channel: ChannelDb) {
@@ -141,6 +179,7 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       );
     }
     this.replaceTrees(channel.workspace_id, channel.code, channel.category_trees);
+    this.replaceCurrenciesAndMappings(channel.workspace_id, channel.code, channel);
   }
 
   async updateChannel(
@@ -148,7 +187,13 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
     code: string,
     changes: Pick<
       ChannelDb,
-      'label' | 'catalog_code' | 'locale_codes' | 'category_trees' | 'syndication_level'
+      | 'label'
+      | 'catalog_code'
+      | 'locale_codes'
+      | 'category_trees'
+      | 'syndication_level'
+      | 'currency_codes'
+      | 'attribute_mappings'
     >
   ) {
     const result = this.run(
@@ -169,6 +214,7 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       );
     }
     this.replaceTrees(workspaceId, code, changes.category_trees);
+    this.replaceCurrenciesAndMappings(workspaceId, code, changes);
     return true;
   }
 
@@ -184,6 +230,14 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
   }
 
   async deleteChannel(workspaceId: string, code: string) {
+    this.run('DELETE FROM channel_currency WHERE workspace_id = ? AND channel_code = ?', [
+      workspaceId,
+      code
+    ]);
+    this.run('DELETE FROM channel_attribute_mapping WHERE workspace_id = ? AND channel_code = ?', [
+      workspaceId,
+      code
+    ]);
     this.run('DELETE FROM channel_locale WHERE workspace_id = ? AND channel_code = ?', [
       workspaceId,
       code
@@ -221,7 +275,39 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
     }
   }
 
-  private mapChannel(row: Record<string, unknown>, links: Link[], trees: TreeLink[]): ChannelDb {
+  private replaceCurrenciesAndMappings(
+    workspaceId: string,
+    code: string,
+    changes: Pick<ChannelDb, 'currency_codes' | 'attribute_mappings'>
+  ) {
+    this.run('DELETE FROM channel_currency WHERE workspace_id = ? AND channel_code = ?', [
+      workspaceId,
+      code
+    ]);
+    for (const currency of new Set(changes.currency_codes)) {
+      this.run(
+        `INSERT INTO channel_currency (workspace_id, channel_code, currency_code)
+         VALUES (?, ?, ?)`,
+        [workspaceId, code, currency]
+      );
+    }
+    this.run('DELETE FROM channel_attribute_mapping WHERE workspace_id = ? AND channel_code = ?', [
+      workspaceId,
+      code
+    ]);
+    for (const { attribute_id, target_field } of changes.attribute_mappings) {
+      this.run(
+        `INSERT INTO channel_attribute_mapping (workspace_id, channel_code, attribute_id, target_field)
+         VALUES (?, ?, ?, ?)`,
+        [workspaceId, code, attribute_id, target_field]
+      );
+    }
+  }
+
+  private mapChannel(
+    row: Record<string, unknown>,
+    { links, trees, currencies, mappings }: ChannelLinks
+  ): ChannelDb {
     return {
       workspace_id: row['workspace_id'] as string,
       code: row['code'] as string,
@@ -232,6 +318,12 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       category_trees: trees
         .filter(link => link.channel_code === row['code'])
         .map(({ tree_code, role }) => ({ tree_code, role })),
+      currency_codes: currencies
+        .filter(link => link.channel_code === row['code'])
+        .map(link => link.currency_code),
+      attribute_mappings: mappings
+        .filter(link => link.channel_code === row['code'])
+        .map(({ attribute_id, target_field }) => ({ attribute_id, target_field })),
       created_at: new Date(row['created_at'] as string)
     };
   }

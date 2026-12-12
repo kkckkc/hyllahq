@@ -38,3 +38,38 @@ export const nextTreeLink = (
   }
   return null;
 };
+
+/** Currency codes typed into the form, separated by commas or spaces. Blank means any currency. */
+export const parseCurrencies = (text: string) => {
+  const codes = text
+    .split(/[\s,]+/)
+    .map(code => code.trim().toUpperCase())
+    .filter(code => code !== '');
+  const bad = codes.find(code => !/^[A-Z]{3}$/.test(code));
+  if (bad !== undefined) {
+    return { codes: [], problem: `${bad} is not a three-letter currency code` };
+  }
+  return { codes: [...new Set(codes)].sort(), problem: null };
+};
+
+export type MappingDraft = { attribute_id: string; target_field: string };
+
+/** The mappings to save: rows without an attribute or a field name are dropped, names trimmed. */
+export const cleanMappings = (rows: readonly MappingDraft[]) =>
+  rows
+    .map(row => ({ attribute_id: row.attribute_id, target_field: row.target_field.trim() }))
+    .filter(row => row.attribute_id !== '' && row.target_field !== '');
+
+/** Explains why the mappings cannot be saved, or null. An attribute and a field name are used once. */
+export const mappingProblem = (rows: readonly MappingDraft[]) => {
+  const mappings = cleanMappings(rows);
+  const attributes = new Set<string>();
+  const fields = new Set<string>();
+  for (const { attribute_id, target_field } of mappings) {
+    if (attributes.has(attribute_id)) return 'An attribute can be mapped only once';
+    if (fields.has(target_field)) return `The field name ${target_field} is used more than once`;
+    attributes.add(attribute_id);
+    fields.add(target_field);
+  }
+  return null;
+};

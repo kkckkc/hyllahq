@@ -188,6 +188,8 @@ beforeEach(async () => {
     catalog_code: null,
     category_trees: [],
     syndication_level: null,
+    currency_codes: [],
+    attribute_mappings: [],
     created_at: now
   });
 

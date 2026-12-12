@@ -128,6 +128,70 @@ describe('channels', () => {
     expect((await call('DELETE', `${base}/web`)).status).toBe(404);
   });
 
+  it('keeps currencies and attribute mappings, and shapes the export with them', async () => {
+    const attribute = (code: string, type: string) =>
+      db.attributes.createAttribute({
+        id: code,
+        workspace_id: 'default',
+        code,
+        label: code,
+        description: '',
+        type,
+        config: {},
+        scope_kind: 'global',
+        scope_id: null,
+        localizable: false,
+        scopable: false,
+        key_attribute: false,
+        overridable: false,
+        sources: ['ui', '*'],
+        sort_order: 0,
+        archived: false,
+        created_at: new Date(),
+        updated_at: new Date()
+      } as never);
+    await attribute('brand', 'text');
+    await attribute('price', 'price');
+
+    const created = await createChannel({
+      code: 'web',
+      currency_codes: ['SEK', 'EUR', 'SEK'],
+      attribute_mappings: [{ attribute_id: 'brand', target_field: ' manufacturer ' }]
+    });
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({
+      currency_codes: ['EUR', 'SEK'],
+      attribute_mappings: [{ attribute_id: 'brand', target_field: 'manufacturer' }]
+    });
+
+    // Fields left out are kept
+    const kept = await call('PATCH', `${base}/web`, { label: 'Web shop' });
+    expect(await kept.json()).toMatchObject({
+      currency_codes: ['EUR', 'SEK'],
+      attribute_mappings: [{ attribute_id: 'brand', target_field: 'manufacturer' }]
+    });
+
+    expect((await call('PATCH', `${base}/web`, { currency_codes: ['sek'] })).status).toBe(400);
+    expect(
+      (
+        await call('PATCH', `${base}/web`, {
+          attribute_mappings: [{ attribute_id: 'missing', target_field: 'x' }]
+        })
+      ).status
+    ).toBe(400);
+    expect(
+      (
+        await call('PATCH', `${base}/web`, {
+          attribute_mappings: [
+            { attribute_id: 'brand', target_field: 'x' },
+            { attribute_id: 'price', target_field: 'x' }
+          ]
+        })
+      ).status
+    ).toBe(400);
+    expect((await call('GET', `${base}/web/export`)).status).toBe(200);
+  });
+
   it('lets only administrators make changes', async () => {
     expect((await createChannel({ code: 'web' }, member)).status).toBe(403);
     await createChannel({ code: 'web' });
