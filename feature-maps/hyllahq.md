@@ -72,6 +72,13 @@
       delete it. The limit is shown in the member dialog and the members list, and logged in the audit log. A group
       that limits a member's access cannot be deleted.
 
+    - @id:hh.access.combined-value-scope
+      A user holding several limited roles reads a value only when one of them covers its record, locale and attribute
+      together; the limits of different roles never add up. Values are resolved from what the user can read, so where a
+      value is out of reach, a fallback locale they can read is shown in its place, also in exports. This applies
+      wherever values appear, including candidates, precedence details, conflicts, titles, search, history and change
+      events.
+
     - @id:hh.access.api-tokens
       Users can create API tokens for systems that sign in without a person. A token belongs to one workspace and
       carries a chosen subset of what its owner may do (optionally limited to catalogs, locales and attribute groups), never more, and it shrinks
