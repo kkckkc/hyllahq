@@ -64,14 +64,17 @@ export class PostgresChangeRequestsDatabase
     ];
   }
 
-  async updateRequest(request: ChangeRequestDb) {
-    await this.sql`
+  async updateRequest(request: ChangeRequestDb, previousStatus: ChangeRequestDb['status']) {
+    const result = await this.sql`
       UPDATE change_request SET title = ${request.title}, status = ${request.status},
         submitted_at = ${request.submitted_at}, decided_by = ${request.decided_by},
+        decision_token = ${request.decision_token},
         decided_at = ${request.decided_at}, decision_comment = ${request.decision_comment},
         updated_at = ${request.updated_at}
       WHERE workspace_id = ${request.workspace_id} AND id = ${request.id}
+        AND status = ${previousStatus}
     `.catch(normalizePostgresError);
+    return result.count === 1;
   }
 
   async replaceItems(requestId: string, items: ChangeRequestItemDb[]) {

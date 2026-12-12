@@ -93,9 +93,10 @@
       Workspace administrators can create service accounts for systems such as an ERP or a webshop: members of the
       workspace that are not people, hold roles like any member, have no password and cannot sign in. Administrators
       issue and revoke their API tokens on a Service accounts page under Settings, so an integration does not depend
-      on the person who set it up. Deactivating an account stops its tokens at once; accounts are never deleted, so
-      history keeps them. They are marked in the members list, are not offered to other workspaces, and cannot be
-      managed with a token.
+      on the person who set it up. Each token revocation records the administrator, service account and token ID
+      in the security log. Deactivating an account stops its tokens at once; accounts are never deleted, so history
+      keeps them. They are marked in the members list, are not offered to other workspaces, and cannot be managed
+      with a token.
 
   - @id:hh.model
     Administrators define what can be recorded about products and how records are structured.
@@ -266,9 +267,10 @@
     - @id:hh.catalog.change-approval
       Users who may approve changes for a record, a locale and an attribute group (see hh.access.approve) review a
       submitted request as before and after per value and approve or reject it, with a comment that a rejection
-      requires. An approved request is applied as one version of the record, with the author as writer and the
-      approver named in the version, and a value set by hand that changed since it was proposed is flagged and
-      needs an explicit overwrite. Approvers are told of submitted requests and authors of decisions in the inbox.
+      requires. Applied values retain the proposal author's attribution. The record version and audit log identify
+      the approver and any API token used. The request keeps the approval attribution even when no values change.
+      A value set by hand that changed since it was proposed is flagged and needs an explicit overwrite. Approvers
+      are told of submitted requests and authors of decisions in the inbox.
       Only values can be proposed; relations, categories, catalogs, identifiers and assets are changed directly.
 
     - @id:hh.catalog.change-history

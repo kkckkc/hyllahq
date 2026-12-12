@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from '../../db/database';
 import { createLogger } from '../../utils/logger';
-import type { SecurityEventDb } from './db/authDatabase';
+import type { SecurityEventCreateDb } from './db/authDatabase';
 
 const logger = createLogger('security');
 
-type SecurityEventInput = Omit<SecurityEventDb, 'id' | 'occurred_at'>;
+type SecurityEventInput = Omit<SecurityEventCreateDb, 'id' | 'occurred_at'>;
 
 export const recordSecurityEvent = async (db: DatabaseAdapter, input: SecurityEventInput) => {
   await db.auth.createSecurityEvent({

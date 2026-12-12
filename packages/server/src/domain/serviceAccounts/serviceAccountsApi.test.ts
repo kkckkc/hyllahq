@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
 import { createAuthProvider } from '../../auth/authProviderRegistry';
@@ -230,16 +230,42 @@ describe('service accounts', () => {
     expect((await withToken('GET', '/workspaces/default/locales', token)).status).toBe(200);
   });
 
-  it('revokes a token of the account', async () => {
+  it('records the revoking administrator, service account and token once', async () => {
     const account = await createAccount();
     const { id, token } = await tokenOf(account.id);
+    const path = `/workspaces/default/service-accounts/${account.id}/tokens/${id}`;
 
-    const revoked = await call(
-      'DELETE',
-      `/workspaces/default/service-accounts/${account.id}/tokens/${id}`
+    expect((await call('DELETE', path, undefined, viewer)).status).toBe(403);
+    await db.workspaces.setMemberRoles('default', viewerId, ['workspace_admin'], new Date());
+    expect((await call('DELETE', path, undefined, viewer)).status).toBe(200);
+    expect((await call('DELETE', path)).status).toBe(200);
+
+    expect((await withToken('GET', '/workspaces/default/locales', token)).status).toBe(401);
+    const events = (await db.auth.listSecurityEvents()).filter(
+      event => event.type === 'api_token_revoked'
     );
+    expect(events).toMatchObject([
+      {
+        actor_user_id: viewerId,
+        user_id: account.id,
+        username: account.username,
+        target_token_id: id
+      }
+    ]);
+    expect(JSON.stringify(events)).not.toContain(token);
+    expect(JSON.stringify(events)).not.toContain((await db.apiTokens.getToken(id))!.token_hash);
+  });
 
-    expect(revoked.status).toBe(200);
+  it('rolls back the revocation when its security event cannot be saved', async () => {
+    const account = await createAccount();
+    const { id, token } = await tokenOf(account.id);
+    const path = `/workspaces/default/service-accounts/${account.id}/tokens/${id}`;
+    using writeEvent = vi.spyOn(db.auth, 'createSecurityEvent');
+    writeEvent.mockRejectedValueOnce(new Error('Security event write failed'));
+
+    expect((await call('DELETE', path)).status).toBe(500);
+    expect((await withToken('GET', '/workspaces/default/locales', token)).status).toBe(200);
+    expect((await call('DELETE', path)).status).toBe(200);
     expect((await withToken('GET', '/workspaces/default/locales', token)).status).toBe(401);
   });
 

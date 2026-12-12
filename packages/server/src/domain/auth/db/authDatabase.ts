@@ -67,9 +67,15 @@ export type SecurityEventDb = {
   occurred_at: Date;
   type: SecurityEventType;
   username: string;
+  /** The subject of the event, such as the account whose token was revoked. */
   user_id: string | null;
   client_ip: string | null;
+  actor_user_id: string | null;
+  target_token_id: string | null;
 };
+
+export type SecurityEventCreateDb = Omit<SecurityEventDb, 'actor_user_id' | 'target_token_id'> &
+  Partial<Pick<SecurityEventDb, 'actor_user_id' | 'target_token_id'>>;
 
 export type AuthDatabase = {
   countUsers(): Promise<number>;
@@ -105,7 +111,7 @@ export type AuthDatabase = {
   /** Deletes counters with no attempt or lock since the given time. */
   deleteStaleThrottles(before: Date): Promise<void>;
 
-  createSecurityEvent(event: SecurityEventDb): Promise<void>;
+  createSecurityEvent(event: SecurityEventCreateDb): Promise<void>;
   /** Oldest first. */
   listSecurityEvents(): Promise<SecurityEventDb[]>;
   deleteSecurityEventsBefore(before: Date): Promise<void>;

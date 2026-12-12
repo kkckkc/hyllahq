@@ -125,6 +125,7 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
                   {relativeTime(version.created_at)} · {version.change_count}{' '}
                   {version.change_count === 1 ? 'change' : 'changes'}
                   {version.message ? ` · ${version.message}` : ''}
+                  {version.token === null ? '' : ` · API token ${version.token}`}
                 </span>
               </button>
             </li>
