@@ -15,7 +15,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
-import { api } from '../lib/apiClient';
+import { api, markSessionChanged, withSessionLock } from '../lib/apiClient';
 import { devKeyHeaders } from './devQueries';
 import { notifyDevUserSwitch } from './devUserSwitchEvents';
 
@@ -50,8 +50,14 @@ export const DevUserSwitcher = ({
   });
   const switchUser = useMutation({
     mutationFn: (selectedUser: string) =>
-      api.dev.switchUser({ headers: devKeyHeaders(key ?? ''), body: { userId: selectedUser } }),
-    onSuccess: notifyDevUserSwitch
+      withSessionLock(async () => {
+        await api.dev.switchUser({
+          headers: devKeyHeaders(key ?? ''),
+          body: { userId: selectedUser }
+        });
+        markSessionChanged();
+        notifyDevUserSwitch();
+      })
   });
 
   const unlocked = key !== undefined && users.isSuccess;
