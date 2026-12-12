@@ -14,9 +14,9 @@ export class SqliteNotificationsDatabase
   async createNotification(notification: NotificationDb) {
     return (
       this.run(
-        `INSERT INTO notification (id, workspace_id, user_id, kind, asset_id, title, body,
-           dedupe_key, read_at, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO notification (id, workspace_id, user_id, kind, asset_id,
+           change_request_id, title, body, dedupe_key, read_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
         [
           notification.id,
@@ -24,6 +24,7 @@ export class SqliteNotificationsDatabase
           notification.user_id,
           notification.kind,
           notification.asset_id,
+          notification.change_request_id,
           notification.title,
           notification.body,
           notification.dedupe_key,

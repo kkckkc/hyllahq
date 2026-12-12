@@ -97,6 +97,8 @@ export type RecordWriter = {
   actor: string;
   token?: string | null;
   source?: string;
+  /** The message of the version the writes make */
+  message?: string | null;
 };
 
 /** A new record as the API describes it; locales and channels of values use `*`. */

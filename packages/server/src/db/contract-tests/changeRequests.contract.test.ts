@@ -1,0 +1,187 @@
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type {
+  ChangeRequestDb,
+  ChangeRequestItemDb
+} from '../../domain/changeRequests/db/changeRequestsDatabase';
+import type { EntityDb } from '../../domain/entities/db/entitiesDatabase';
+import type { DatabaseAdapter } from '../database';
+import { databases } from './databases';
+
+const now = new Date('2026-01-01T12:00:00.000Z');
+const later = new Date('2026-01-02T12:00:00.000Z');
+
+for (const { driver, create, skip } of databases) {
+  describe.skipIf(skip)(`change requests (${driver})`, () => {
+    let db: DatabaseAdapter;
+    let dispose: () => Promise<void>;
+
+    beforeEach(async () => {
+      ({ db, dispose } = await create());
+    });
+
+    afterEach(() => dispose());
+
+    const entity = async () => {
+      const entityTypeId = randomUUID();
+      const familyId = randomUUID();
+      await db.entities.createEntityType({
+        id: entityTypeId,
+        workspace_id: 'default',
+        code: `type_${entityTypeId.slice(0, 8)}`,
+        label: 'Product',
+        plugin: null,
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+      await db.entities.createFamily({
+        id: familyId,
+        workspace_id: 'default',
+        entity_type_id: entityTypeId,
+        code: 'default',
+        label: 'Default',
+        is_default: true,
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+      const created: EntityDb = {
+        id: randomUUID(),
+        workspace_id: 'default',
+        entity_type_id: entityTypeId,
+        family_id: familyId,
+        parent_id: null,
+        variant_definition_id: null,
+        axis_key: null,
+        status: 'draft',
+        created_at: now,
+        updated_at: now
+      };
+      await db.entities.createEntity(created);
+      return created.id;
+    };
+
+    const user = async (username: string) =>
+      (
+        await db.auth.createUser({
+          id: randomUUID(),
+          username,
+          email: null,
+          display_name: username,
+          auth_provider: 'local',
+          password_hash: 'x',
+          is_active: true,
+          is_admin: false,
+          created_at: now,
+          updated_at: now
+        })
+      ).id;
+
+    const request = (
+      entityId: string,
+      author: string | null,
+      overrides: Partial<ChangeRequestDb> = {}
+    ): ChangeRequestDb => ({
+      id: randomUUID(),
+      workspace_id: 'default',
+      entity_id: entityId,
+      title: 'New name',
+      status: 'draft',
+      author,
+      submitted_at: null,
+      decided_by: null,
+      decided_at: null,
+      decision_comment: null,
+      created_at: now,
+      updated_at: now,
+      ...overrides
+    });
+
+    const item = (
+      requestId: string,
+      overrides: Partial<ChangeRequestItemDb> = {}
+    ): ChangeRequestItemDb => ({
+      request_id: requestId,
+      attribute_id: 'a1',
+      locale: 'en',
+      channel: '',
+      value: { text: 'New' },
+      base_value: null,
+      ...overrides
+    });
+
+    it('stores a request with its items and reads them back', async () => {
+      const entityId = await entity();
+      const author = await user('ann');
+      const saved = request(entityId, author);
+      await db.changeRequests.insertRequest(saved, [
+        item(saved.id),
+        item(saved.id, { attribute_id: 'a2', locale: '', value: null, base_value: 'Old' })
+      ]);
+
+      expect(await db.changeRequests.getRequest('default', saved.id)).toEqual(saved);
+      expect(await db.changeRequests.getRequest('other', saved.id)).toBeNull();
+      expect(await db.changeRequests.listItems(saved.id)).toEqual([
+        item(saved.id),
+        item(saved.id, { attribute_id: 'a2', locale: '', value: null, base_value: 'Old' })
+      ]);
+    });
+
+    it('updates the request and replaces its items', async () => {
+      const entityId = await entity();
+      const author = await user('ann');
+      const approver = await user('bo');
+      const saved = request(entityId, author);
+      await db.changeRequests.insertRequest(saved, [item(saved.id)]);
+
+      const decided: ChangeRequestDb = {
+        ...saved,
+        title: 'Renamed',
+        status: 'rejected',
+        submitted_at: now,
+        decided_by: approver,
+        decided_at: later,
+        decision_comment: 'No',
+        updated_at: later
+      };
+      await db.changeRequests.updateRequest(decided);
+      await db.changeRequests.replaceItems(saved.id, [item(saved.id, { attribute_id: 'a9' })]);
+
+      expect(await db.changeRequests.getRequest('default', saved.id)).toEqual(decided);
+      expect((await db.changeRequests.listItems(saved.id)).map(row => row.attribute_id)).toEqual([
+        'a9'
+      ]);
+    });
+
+    it('lists the newest first, filtered, and shows drafts to their author only', async () => {
+      const entityId = await entity();
+      const ann = await user('ann');
+      const bo = await user('bo');
+      const draft = request(entityId, ann);
+      const pending = request(entityId, bo, { status: 'pending', updated_at: later });
+      for (const saved of [draft, pending]) await db.changeRequests.insertRequest(saved, []);
+
+      const ids = async (filter: Partial<Parameters<typeof db.changeRequests.listRequests>[1]>) =>
+        (await db.changeRequests.listRequests('default', { viewer: ann, ...filter })).map(
+          row => row.id
+        );
+      expect(await ids({})).toEqual([pending.id, draft.id]);
+      expect(await ids({ viewer: bo })).toEqual([pending.id]);
+      expect(await ids({ status: 'draft' })).toEqual([draft.id]);
+      expect(await ids({ author: bo })).toEqual([pending.id]);
+      expect(await ids({ entity_id: randomUUID() })).toEqual([]);
+    });
+
+    it('is removed with its record', async () => {
+      const entityId = await entity();
+      const author = await user('ann');
+      const saved = request(entityId, author);
+      await db.changeRequests.insertRequest(saved, [item(saved.id)]);
+
+      await db.entities.deleteEntity('default', entityId);
+      expect(await db.changeRequests.getRequest('default', saved.id)).toBeNull();
+      expect(await db.changeRequests.listItems(saved.id)).toEqual([]);
+    });
+  });
+}

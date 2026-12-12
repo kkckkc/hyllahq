@@ -106,6 +106,7 @@ const updateRecord = async (
       actor: writer.actor,
       token: writer.token ?? null,
       ...(writer.source === undefined ? {} : { changeSource: writer.source }),
+      ...(writer.message === undefined ? {} : { message: writer.message }),
       lazyChangeSet
     };
     const fieldErrors: Record<string, string> = {};
@@ -266,6 +267,48 @@ const writeRecord = async (
     return outcome;
   }
   throw notFound('No record matches');
+};
+
+/**
+ * Sets values on a record that exists, as one version, without checking what the writer may do:
+ * the caller has done that. A dry run rolls everything back and returns the changes it would make.
+ * Values that are refused fail the call with 400 and `field_errors` (keyed
+ * `attribute_id:locale:channel`), and nothing is written.
+ */
+export const writeValues = async (
+  db: DatabaseAdapter,
+  writer: RecordWriter,
+  entityId: string,
+  values: BulkRecord['values'],
+  dryRun: boolean
+): Promise<Outcome> => {
+  const apply = async (inner: DatabaseAdapter, rehearsal: boolean) => {
+    const current = await inner.entities.getEntity(writer.workspaceId, entityId);
+    if (current === null) throw notFound('No record matches');
+    const outcome = await updateRecord(
+      inner,
+      writer,
+      current,
+      { match: { id: entityId }, values },
+      rehearsal
+    );
+    if (!rehearsal && outcome.status === 'updated') {
+      await refreshCompleteness(inner, writer.workspaceId, entityId);
+    }
+    return outcome;
+  };
+  if (!dryRun) return db.core.transaction(tx => apply(tx, false));
+  // In a savepoint, so that this can run inside the transaction of a caller that goes on
+  return db.core.transaction(async tx => {
+    try {
+      return await tx.core.savepoint(async inner => {
+        throw new DryRunRollback(await apply(inner, true));
+      });
+    } catch (error) {
+      if (error instanceof DryRunRollback) return error.outcome;
+      throw error;
+    }
+  });
 };
 
 /**

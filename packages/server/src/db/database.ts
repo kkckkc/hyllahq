@@ -18,6 +18,7 @@ import type { LocalesDatabase } from '../domain/locales/db/localesDatabase';
 import type { JobsDatabase } from '../domain/jobs/db/jobsDatabase';
 import type { JobFilesDatabase } from '../domain/jobFiles/db/jobFilesDatabase';
 import type { ImportSourcesDatabase } from '../domain/importSources/db/importSourcesDatabase';
+import type { ChangeRequestsDatabase } from '../domain/changeRequests/db/changeRequestsDatabase';
 import type { ConflictsDatabase } from '../domain/conflicts/db/conflictsDatabase';
 import type { VariantsDatabase } from '../domain/variants/db/variantsDatabase';
 import type { ValuesDatabase } from '../domain/values/db/valuesDatabase';
@@ -64,4 +65,5 @@ export type DatabaseAdapter = {
   assetLinks: AssetLinksDatabase;
   assetDelivery: AssetDeliveryDatabase;
   notifications: NotificationsDatabase;
+  changeRequests: ChangeRequestsDatabase;
 };

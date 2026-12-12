@@ -1,0 +1,83 @@
+import type postgres from 'postgres';
+import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
+import type {
+  ChangeRequestDb,
+  ChangeRequestFilter,
+  ChangeRequestItemDb,
+  ChangeRequestsDatabase
+} from './changeRequestsDatabase';
+
+export class PostgresChangeRequestsDatabase
+  extends PostgresDatabaseBase
+  implements ChangeRequestsDatabase
+{
+  private json(value: unknown) {
+    return this.sql.json((value ?? null) as postgres.JSONValue);
+  }
+
+  private async insertItems(requestId: string, items: ChangeRequestItemDb[]) {
+    for (const item of items) {
+      await this.sql`
+        INSERT INTO change_request_item (request_id, attribute_id, locale, channel, value,
+          base_value)
+        VALUES (${requestId}, ${item.attribute_id}, ${item.locale}, ${item.channel},
+          ${this.json(item.value)}, ${this.json(item.base_value)})
+      `.catch(normalizePostgresError);
+    }
+  }
+
+  async insertRequest(request: ChangeRequestDb, items: ChangeRequestItemDb[]) {
+    await this.sql`
+      INSERT INTO change_request ${this.sql(request)}
+    `.catch(normalizePostgresError);
+    await this.insertItems(request.id, items);
+  }
+
+  async getRequest(workspaceId: string, id: string) {
+    const rows = await this.sql<ChangeRequestDb[]>`
+      SELECT * FROM change_request WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async listItems(requestId: string) {
+    return [
+      ...(await this.sql<ChangeRequestItemDb[]>`
+        SELECT * FROM change_request_item WHERE request_id = ${requestId}
+        ORDER BY attribute_id, locale, channel
+      `.catch(normalizePostgresError))
+    ];
+  }
+
+  async listRequests(workspaceId: string, filter: ChangeRequestFilter) {
+    const optional = (column: string, value: string | undefined) =>
+      value === undefined ? this.sql`` : this.sql`AND ${this.sql(column)} = ${value}`;
+    return [
+      ...(await this.sql<ChangeRequestDb[]>`
+        SELECT * FROM change_request
+        WHERE workspace_id = ${workspaceId} AND (status <> 'draft' OR author = ${filter.viewer})
+          ${optional('status', filter.status)}
+          ${optional('entity_id', filter.entity_id)}
+          ${optional('author', filter.author)}
+        ORDER BY updated_at DESC, id
+      `.catch(normalizePostgresError))
+    ];
+  }
+
+  async updateRequest(request: ChangeRequestDb) {
+    await this.sql`
+      UPDATE change_request SET title = ${request.title}, status = ${request.status},
+        submitted_at = ${request.submitted_at}, decided_by = ${request.decided_by},
+        decided_at = ${request.decided_at}, decision_comment = ${request.decision_comment},
+        updated_at = ${request.updated_at}
+      WHERE workspace_id = ${request.workspace_id} AND id = ${request.id}
+    `.catch(normalizePostgresError);
+  }
+
+  async replaceItems(requestId: string, items: ChangeRequestItemDb[]) {
+    await this.sql`DELETE FROM change_request_item WHERE request_id = ${requestId}`.catch(
+      normalizePostgresError
+    );
+    await this.insertItems(requestId, items);
+  }
+}

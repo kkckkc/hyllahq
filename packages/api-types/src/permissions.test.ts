@@ -76,6 +76,19 @@ describe('authorizeSomewhere and scopeOf', () => {
     expect(authorizeSomewhere(access(grantsOf(['viewer'])), 'data.edit')).toBe(false);
   });
 
+  it('limits approving to the catalogs of its grant, like editing', () => {
+    const approver = access([
+      {
+        capabilities: ['workspace.view', 'data.view', 'data.approve'],
+        scope: { catalogs: ['web'] }
+      }
+    ]);
+    expect(authorize(approver, 'data.approve', { catalogs: ['web'] })).toBe(true);
+    expect(authorize(approver, 'data.approve', { catalogs: ['print'] })).toBe(false);
+    expect(authorize(access(grantsOf(['editor'])), 'data.approve')).toBe(false);
+    expect(authorize(access(grantsOf(['workspace_admin'])), 'data.approve')).toBe(true);
+  });
+
   it('lists the catalogs a capability reaches', () => {
     expect(scopeOf(access(grantsOf(['editor'])), 'data.edit')).toBe('all');
     expect(scopeOf(access([scoped('web', 'print'), scoped('web')]), 'data.edit')).toEqual([
@@ -106,6 +119,8 @@ describe('capabilityProblem', () => {
     expect(capabilityProblem(['data.view'])).toMatch(/Enter the workspace/);
     expect(capabilityProblem([])).toMatch(/Enter the workspace/);
     expect(capabilityProblem(['workspace.view', 'data.edit'])).toMatch(/View records/);
+    expect(capabilityProblem(['workspace.view', 'data.approve'])).toMatch(/View records/);
+    expect(capabilityProblem(['workspace.view', 'data.view', 'data.approve'])).toBeNull();
   });
 });
 

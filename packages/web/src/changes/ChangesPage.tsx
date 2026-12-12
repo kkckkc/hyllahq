@@ -1,0 +1,337 @@
+import type { ChangeRequest, ChangeRequestItem } from '@hyllahq/api-types/changeRequestsContract';
+import { Button } from '@hyllahq/components/Button';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@hyllahq/components/Table';
+import { useToast } from '@hyllahq/components/Toast';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
+import { errorMessage } from '../attributes/attributeQueries';
+import { useCanSomewhere } from '../auth/workspaceAccess';
+import { currentUserQuery } from '../auth/session';
+import { displayValue } from '../catalog/levelAttributes';
+import { PageHeader } from '../routes/PageHeader';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { itemScope, reviewState, statusLabels, viewLabels } from './changeFormat';
+import {
+  CHANGE_PAGE_SIZE,
+  CHANGE_VIEWS,
+  type ChangesSearch,
+  changeRequestQuery,
+  changeRequestsQuery,
+  useChangeRequestAction
+} from './changeRequestQueries';
+import styles from './ChangesPage.module.css';
+
+const ItemRow = ({ item }: { item: ChangeRequestItem }) => {
+  const scope = itemScope(item);
+  return (
+    <TableRow>
+      <TableCell>
+        {item.attribute.label}
+        {scope && <span className={styles.muted}> · {scope}</span>}
+      </TableCell>
+      <TableCell className={styles.value}>
+        {displayValue(item.current_value) || <span className={styles.muted}>No value</span>}
+        {item.stale && <span className={styles.flag}>Changed since it was proposed</span>}
+      </TableCell>
+      <TableCell className={styles.value}>
+        {item.value === null ? (
+          <span className={styles.muted}>Remove the value</span>
+        ) : (
+          displayValue(item.value)
+        )}
+        {item.error && <span className={styles.flag}>{item.error}</span>}
+      </TableCell>
+    </TableRow>
+  );
+};
+
+/** What a request changes, and what its author and the approvers may do with it. */
+const RequestReview = ({
+  id,
+  canApprove,
+  isAuthor
+}: {
+  id: string;
+  canApprove: boolean;
+  isAuthor: boolean;
+}) => {
+  const workspace = useWorkspaceId();
+  const toasts = useToast();
+  const request = useQuery(changeRequestQuery(workspace, id));
+  const act = useChangeRequestAction();
+  const [comment, setComment] = useState('');
+
+  if (request.error) return <p role="alert">{errorMessage(request.error)}</p>;
+  if (!request.data) return null;
+  const { status, items = [] } = request.data;
+  const state = reviewState(request.data);
+
+  const run = (input: Parameters<typeof act.mutate>[0], done: string) =>
+    act.mutate(input, {
+      onSuccess: () => {
+        setComment('');
+        toasts.add({ title: done });
+      },
+      onError: error =>
+        toasts.add({
+          title: 'Could not update the request',
+          description: errorMessage(error),
+          type: 'danger'
+        })
+    });
+
+  return (
+    <div className={styles.review}>
+      <Table aria-label="Proposed changes">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Attribute</TableHead>
+            <TableHead>{status === 'approved' ? 'Before' : 'Now'}</TableHead>
+            <TableHead>Proposed</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map(item => (
+            <ItemRow key={`${item.attribute_id}:${item.locale}:${item.channel}`} item={item} />
+          ))}
+        </TableBody>
+      </Table>
+      {request.data.decision_comment && (
+        <p className={styles.decision}>
+          {request.data.decided_by?.name ?? 'An approver'}: {request.data.decision_comment}
+        </p>
+      )}
+      {status === 'pending' && canApprove && (
+        <>
+          <textarea
+            className={styles.comment}
+            aria-label="Comment"
+            placeholder="Comment (needed to reject)"
+            value={comment}
+            maxLength={2000}
+            onChange={event => setComment(event.target.value)}
+          />
+          <div className={styles.actions}>
+            <Button
+              variant="outline"
+              tone="neutral"
+              disabled={act.isPending || comment.trim() === ''}
+              onClick={() => run({ id, action: 'reject', comment: comment.trim() }, 'Rejected')}
+            >
+              Reject
+            </Button>
+            <Button
+              disabled={act.isPending || state.refused > 0}
+              onClick={() =>
+                run(
+                  {
+                    id,
+                    action: 'approve',
+                    ...(comment.trim() === '' ? {} : { comment: comment.trim() }),
+                    overwrite_stale: state.stale > 0
+                  },
+                  'Approved and applied'
+                )
+              }
+            >
+              {state.stale > 0 ? 'Approve and overwrite' : 'Approve'}
+            </Button>
+          </div>
+        </>
+      )}
+      {isAuthor && (
+        <div className={styles.actions}>
+          {status === 'draft' && (
+            <Button
+              disabled={act.isPending}
+              onClick={() => run({ id, action: 'submit' }, 'Sent for approval')}
+            >
+              Submit for approval
+            </Button>
+          )}
+          {(status === 'draft' || status === 'pending') && (
+            <Button
+              variant="ghost"
+              tone="neutral"
+              disabled={act.isPending}
+              onClick={() => run({ id, action: 'withdraw' }, 'Withdrawn')}
+            >
+              Withdraw
+            </Button>
+          )}
+          {(status === 'rejected' || status === 'withdrawn') && (
+            <Button
+              variant="outline"
+              tone="neutral"
+              disabled={act.isPending}
+              onClick={() => run({ id, action: 'reopen' }, 'Back to a draft')}
+            >
+              Reopen as a draft
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const RequestCard = ({
+  request,
+  canApprove,
+  userId
+}: {
+  request: ChangeRequest;
+  canApprove: boolean;
+  userId: string | undefined;
+}) => {
+  const workspace = useWorkspaceId();
+  const [open, setOpen] = useState(false);
+  return (
+    <li className={styles.request}>
+      <div className={styles.summary}>
+        <span className={styles.title}>{request.title}</span>
+        <Link
+          to="/$workspace/catalog/$entityTypeId/$entityId"
+          params={{
+            workspace,
+            entityTypeId: request.entity.entity_type_id,
+            entityId: request.entity.id
+          }}
+        >
+          {request.entity.title}
+        </Link>
+        <span className={styles.status}>
+          {statusLabels[request.status]}
+          {request.author && ` · ${request.author.name}`}
+          {' · '}
+          {new Date(request.updated_at).toLocaleString(undefined, {
+            dateStyle: 'medium',
+            timeStyle: 'short'
+          })}
+        </span>
+        <span className={styles.spacer} />
+        <Button
+          size="sm"
+          variant="ghost"
+          tone="neutral"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Hide' : 'Review'}
+        </Button>
+      </div>
+      {open && (
+        <RequestReview
+          id={request.id}
+          canApprove={canApprove}
+          isAuthor={userId !== undefined && request.author?.id === userId}
+        />
+      )}
+    </li>
+  );
+};
+
+/**
+ * Proposed changes to values, across all records. They go live only when someone allowed to
+ * approve accepts them, with a comment if they like; a rejection always says why.
+ */
+export const ChangesPage = ({
+  search,
+  onSearchChange
+}: {
+  search: ChangesSearch;
+  onSearchChange: (search: ChangesSearch) => void;
+}) => {
+  const workspace = useWorkspaceId();
+  const canApprove = useCanSomewhere('data.approve');
+  const user = useQuery(currentUserQuery).data;
+  const view = search.view ?? 'awaiting';
+  const changes = useQuery(changeRequestsQuery(workspace, search));
+  const page = search.page ?? 1;
+  const total = changes.data?.total ?? 0;
+  const first = total === 0 ? 0 : (page - 1) * CHANGE_PAGE_SIZE + 1;
+  const last = Math.min(page * CHANGE_PAGE_SIZE, total);
+  const goTo = (next: number) => onSearchChange({ ...search, page: next <= 1 ? undefined : next });
+
+  return (
+    <div className={styles.page}>
+      <PageHeader
+        eyebrow="Data"
+        title="Changes"
+        subtitle="Proposed changes to values. They go live when an approver accepts them."
+      />
+      {changes.error && <p role="alert">{errorMessage(changes.error)}</p>}
+      <div className={styles.filters}>
+        <Select
+          items={CHANGE_VIEWS.map(value => ({ value, label: viewLabels[value] }))}
+          value={view}
+          onValueChange={value =>
+            onSearchChange({
+              view: value === 'awaiting' ? undefined : (value as ChangesSearch['view'])
+            })
+          }
+        >
+          <SelectTrigger aria-label="Show" size="sm" />
+          <SelectContent>
+            {CHANGE_VIEWS.map(value => (
+              <SelectItem key={value} value={value}>
+                {viewLabels[value]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {changes.data &&
+        (total === 0 ? (
+          <p className={styles.muted}>
+            {view === 'awaiting' ? 'Nothing waits for your approval.' : 'No requests match.'}
+          </p>
+        ) : (
+          <ul className={styles.list} aria-label="Change requests">
+            {changes.data.items.map(request => (
+              <RequestCard
+                key={request.id}
+                request={request}
+                canApprove={canApprove}
+                userId={user?.id}
+              />
+            ))}
+          </ul>
+        ))}
+      {total > CHANGE_PAGE_SIZE && (
+        <div className={styles.pager}>
+          <span className={styles.muted}>
+            {first}-{last} of {total}
+          </span>
+          <Button
+            variant="ghost"
+            tone="neutral"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => goTo(page - 1)}
+          >
+            Previous
+          </Button>
+          <Button
+            variant="ghost"
+            tone="neutral"
+            size="sm"
+            disabled={last >= total}
+            onClick={() => goTo(page + 1)}
+          >
+            Next
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+};

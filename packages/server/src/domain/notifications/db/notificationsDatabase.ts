@@ -7,6 +7,8 @@ export type NotificationDb = {
   kind: NotificationKind;
   /** The asset it is about; null once the asset is deleted. */
   asset_id: string | null;
+  /** The change request it is about; null once it is deleted. */
+  change_request_id: string | null;
   title: string;
   body: string;
   /** What the notification is about, so that it is made once for a user. */

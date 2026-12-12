@@ -28,6 +28,7 @@ import { createJobsHandler } from './domain/jobs/jobsOrpc';
 import { createCompletenessHandler } from './domain/completeness/completenessOrpc';
 import { createValidationHandler } from './domain/validation/validationOrpc';
 import { createValuesHandler } from './domain/values/valuesOrpc';
+import { createChangeRequestsHandler } from './domain/changeRequests/changeRequestsOrpc';
 import { createConflictsHandler } from './domain/conflicts/conflictsOrpc';
 import { createMembersHandler } from './domain/workspace/membersOrpc';
 import { createRolesHandler } from './domain/workspace/rolesOrpc';
@@ -116,6 +117,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createEntitiesHandler(deps.db));
   app.use(createRecordsHandler(deps.db));
   app.use(createValuesHandler(deps.db));
+  app.use(createChangeRequestsHandler(deps.db));
   app.use(createConflictsHandler(deps.db));
   app.use(createValidationHandler(deps.db));
   app.use(createCompletenessHandler(deps.db));

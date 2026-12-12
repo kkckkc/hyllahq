@@ -2,7 +2,13 @@ import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
 
-export const NOTIFICATION_KINDS = ['asset.rights_expiring', 'asset.rights_expired'] as const;
+export const NOTIFICATION_KINDS = [
+  'asset.rights_expiring',
+  'asset.rights_expired',
+  'change.submitted',
+  'change.approved',
+  'change.rejected'
+] as const;
 export const notificationKindSchema = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof notificationKindSchema>;
 
@@ -12,6 +18,10 @@ export const notificationSchema = z.object({
   title: z.string(),
   body: z.string(),
   asset_id: z.string().nullable().describe('The asset it is about, while it exists'),
+  change_request_id: z
+    .string()
+    .nullable()
+    .describe('The change request it is about, while it exists'),
   read_at: z.string().nullable(),
   created_at: z.string()
 });

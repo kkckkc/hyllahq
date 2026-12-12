@@ -1,0 +1,51 @@
+import type { ChangeRequestStatus } from '@hyllahq/api-types/changeRequestsContract';
+
+export type ChangeRequestDb = {
+  id: string;
+  workspace_id: string;
+  entity_id: string;
+  title: string;
+  status: ChangeRequestStatus;
+  /** Null once the author's account is deleted. */
+  author: string | null;
+  submitted_at: Date | null;
+  decided_by: string | null;
+  decided_at: Date | null;
+  decision_comment: string | null;
+  created_at: Date;
+  updated_at: Date;
+};
+
+export type ChangeRequestItemDb = {
+  request_id: string;
+  attribute_id: string;
+  /** `''` when not localised */
+  locale: string;
+  /** `''` when not channel specific */
+  channel: string;
+  /** The proposed value; null removes the value set by hand. */
+  value: unknown;
+  /** The value set by hand when it was proposed; null when there was none. */
+  base_value: unknown;
+};
+
+export type ChangeRequestFilter = {
+  status?: ChangeRequestStatus;
+  entity_id?: string;
+  author?: string;
+  /** Drafts of anyone else are left out. */
+  viewer: string;
+};
+
+/** Proposed changes to values. No method opens a transaction. */
+export type ChangeRequestsDatabase = {
+  insertRequest(request: ChangeRequestDb, items: ChangeRequestItemDb[]): Promise<void>;
+  getRequest(workspaceId: string, id: string): Promise<ChangeRequestDb | null>;
+  listItems(requestId: string): Promise<ChangeRequestItemDb[]>;
+  /** Most recently changed first. */
+  listRequests(workspaceId: string, filter: ChangeRequestFilter): Promise<ChangeRequestDb[]>;
+  /** Saves the title, status, submission and decision of the request. */
+  updateRequest(request: ChangeRequestDb): Promise<void>;
+  /** Replaces the items of a request. */
+  replaceItems(requestId: string, items: ChangeRequestItemDb[]): Promise<void>;
+};

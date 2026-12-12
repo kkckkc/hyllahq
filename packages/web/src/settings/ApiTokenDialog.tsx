@@ -50,6 +50,7 @@ export const ApiTokenDialog = ({
     'workspace.view': useCan('workspace.view'),
     'data.view': useCan('data.view'),
     'data.edit': useCan('data.edit'),
+    'data.approve': useCan('data.approve'),
     'schema.edit': useCan('schema.edit'),
     'members.manage': useCan('members.manage'),
     'audit.view': useCan('audit.view')
@@ -105,7 +106,9 @@ export const ApiTokenDialog = ({
     setCapabilities(current => {
       const next = on ? [...current, capability] : current.filter(c => c !== capability);
       // Editing records needs seeing them
-      return capability === 'data.view' && !on ? next.filter(c => c !== 'data.edit') : next;
+      return capability === 'data.view' && !on
+        ? next.filter(c => c !== 'data.edit' && c !== 'data.approve')
+        : next;
     });
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -174,7 +177,8 @@ export const ApiTokenDialog = ({
                   disabled={
                     !mayHold(capability) ||
                     capability === 'workspace.view' ||
-                    (capability === 'data.edit' && !capabilities.includes('data.view'))
+                    ((capability === 'data.edit' || capability === 'data.approve') &&
+                      !capabilities.includes('data.view'))
                   }
                   onCheckedChange={on => toggle(capability, on)}
                 >
