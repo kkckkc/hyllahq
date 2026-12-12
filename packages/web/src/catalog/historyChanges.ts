@@ -15,10 +15,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** A candidate as stored in a version: its value, with the state when it is not active. */
-const shownValue = (value: unknown): string | undefined => {
+const shownValue = (value: unknown, quoteText: boolean): string | undefined => {
   if (value == null) return undefined;
   if (!isRecord(value)) return formatValue(value);
-  const text = formatValue(value['value']);
+  const stored = value['value'];
+  const text =
+    quoteText && typeof stored === 'string' ? JSON.stringify(stored) : formatValue(stored);
   return value['state'] === 'active' ? text : `${text} (${String(value['state'])})`;
 };
 
@@ -52,11 +54,13 @@ export const describeChange = (change: HistoryChange, names: Names): ChangeLine 
     case 'value': {
       const [attribute = '', locale = '', channel = '', source = ''] = key.split('|');
       const scope = [locale, channel, source !== 'ui' ? source : ''].filter(Boolean).join(', ');
+      const typeChanged =
+        isRecord(old) && isRecord(next) && typeof old['value'] !== typeof next['value'];
       return {
         kind,
         label: scope ? `${names.attribute(attribute)} (${scope})` : names.attribute(attribute),
-        before: shownValue(old),
-        after: shownValue(next)
+        before: shownValue(old, typeChanged),
+        after: shownValue(next, typeChanged)
       };
     }
     case 'field':

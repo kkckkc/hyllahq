@@ -23,6 +23,20 @@ describe('describeChange', () => {
     });
   });
 
+  it('distinguishes text from numbers when a value changes type', () => {
+    expect(
+      describeChange(
+        {
+          kind: 'value',
+          target_key: 'a1|||ui',
+          old_value: { state: 'active', value: '12' },
+          new_value: { state: 'active', value: 12 }
+        },
+        names
+      )
+    ).toMatchObject({ before: '"12"', after: '12' });
+  });
+
   it('has no before for a created value and no after for a removed one', () => {
     const created = describeChange(
       {
