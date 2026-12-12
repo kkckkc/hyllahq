@@ -1,5 +1,6 @@
 import type { SavedView } from '@hyllahq/api-types/savedViewsContract';
 import { describe, expect, it } from 'vitest';
+import { filterOf } from '../searchFilter';
 import { differsFromView, viewSearch } from './viewState';
 
 const view: SavedView = {
@@ -33,5 +34,11 @@ describe('a saved view in the list URL', () => {
     const search = viewSearch(view);
     expect(differsFromView({ ...search, q: 'shirt' }, view)).toBe(true);
     expect(differsFromView({ ...search, columns: undefined }, view)).toBe(true);
+  });
+
+  it('leaves out a saved search that is too short, and says the view differs', () => {
+    const short = { ...view, query: { q: 'ab' } };
+    expect(filterOf(viewSearch(short))).toEqual({});
+    expect(differsFromView(viewSearch(short), short)).toBe(true);
   });
 });

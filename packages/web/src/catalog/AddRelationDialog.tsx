@@ -1,3 +1,4 @@
+import { isSearchable } from '@hyllahq/api-types/entitiesContract';
 import type { RelationType } from '@hyllahq/api-types/relationsContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -73,7 +74,7 @@ export const AddRelationDialog = ({
       api.entities.search({
         workspace,
         entity_type_id: otherType!.id,
-        ...(q.trim() === '' ? {} : { q: q.trim() }),
+        ...(isSearchable(q.trim()) ? { q: q.trim() } : {}),
         limit: 20,
         offset: 0
       }),

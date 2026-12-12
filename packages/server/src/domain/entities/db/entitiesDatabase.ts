@@ -131,7 +131,7 @@ export const numericBound = (bound: string) => {
   return bound.trim() !== '' && Number.isFinite(number) ? number : null;
 };
 
-/** The shortest search the trigram index can answer. */
+/** The shortest search the trigram index can answer; only old saved views hold shorter ones. */
 export const MIN_INDEXED_QUERY = 3;
 
 /** Escapes `%`, `_` and the escape character itself, for `LIKE ... ESCAPE '\'`. */

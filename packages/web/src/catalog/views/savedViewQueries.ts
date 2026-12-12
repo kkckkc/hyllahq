@@ -2,6 +2,7 @@ import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContrac
 import type { SavedView, SavedViewVisibility } from '@hyllahq/api-types/savedViewsContract';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/apiClient';
+import { searchableFilter } from '../searchFilter';
 
 /** The user's own views of a record type, and those shared with the workspace. */
 export const savedViewsQuery = (workspace: string, entityTypeId: string) =>
@@ -25,7 +26,7 @@ export const viewCountQuery = (workspace: string, view: SavedView) =>
       api.entities.search({
         workspace,
         entity_type_id: view.entity_type_id,
-        ...view.query,
+        ...searchableFilter(view.query),
         limit: 1
       }),
     select: page => page.total,

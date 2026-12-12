@@ -33,7 +33,8 @@ export const savedViewSchema = z.object({
   name: z.string(),
   entity_type_id: z.string(),
   visibility: savedViewVisibilitySchema,
-  query: querySchema,
+  // A view saved before searches had a minimum length may hold a shorter one
+  query: querySchema.extend({ q: z.string().optional() }),
   columns: columnsSchema,
   owned: z.boolean().describe('Whether the caller made it'),
   owner_name: z.string(),
