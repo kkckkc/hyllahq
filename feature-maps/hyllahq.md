@@ -231,7 +231,9 @@
   - @id:hh.catalog
     Users browse, create and edit product records.
     - @id:hh.catalog.list
-      Users can list, search and filter records, including by catalog and family.
+      Users can list, search and filter records, including by catalog and family. Values in key attribute columns
+      disappear when a change to attribute group membership puts the attribute outside the record's family, and
+      return if the family includes the attribute again.
 
     - @id:hh.catalog.create
       Users with edit rights can create records of any entity type and family, and add them to catalogs as they are
