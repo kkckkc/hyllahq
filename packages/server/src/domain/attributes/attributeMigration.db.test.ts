@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { ChangeEvent } from '@hyllahq/api-types/eventsContract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
@@ -8,6 +9,7 @@ import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { createDatabase } from '../../db/factory';
 import { createAdminUser } from '../auth/createAdminUser';
+import { setValue } from '../values/valueService';
 import { convertValue } from './attributeMigration';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
@@ -101,6 +103,12 @@ const migrate = async (id: string, action: 'preview' | 'apply', body: Record<str
   return (await response.json()) as Report;
 };
 
+const eventsAfter = async (after: number) => {
+  const response = await call('GET', `${base}/events?after=${after}`);
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { events: ChangeEvent[] }).events;
+};
+
 const setup = async (attribute: Record<string, unknown>) => {
   const group = await post('/attribute-groups', {
     code: 'general',
@@ -185,8 +193,15 @@ describe('attribute migration API', () => {
   it('converts values to a new type, and discards only what the caller allows', async () => {
     const { id, entity, set, read } = await setup({ type: 'text', config: {} });
     const [first, second] = [await entity(), await entity()];
-    await set(first, '12');
+    const source = 'import:erp';
+    await setValue(
+      db,
+      { workspaceId: 'default', job: 'run-1', rawRef: 'erp.csv row 2' },
+      { entityId: first, attributeId: id, source },
+      '12'
+    );
     await set(second, 'twelve');
+    const after = await db.events.headSequence('default');
 
     const request = { type: 'number', config: { decimals: 0 } };
     const preview = await migrate(id, 'preview', request);
@@ -197,10 +212,12 @@ describe('attribute migration API', () => {
     });
     expect(preview.problems).toMatchObject([{ kind: 'incompatible_value', entity_id: second }]);
     expect((await read()).type).toBe('text');
+    expect(await db.events.headSequence('default')).toBe(after);
 
     const refused = await migrate(id, 'apply', request);
     expect(refused.applied).toBe(false);
     expect((await read()).type).toBe('text');
+    expect(await db.events.headSequence('default')).toBe(after);
 
     const applied = await migrate(id, 'apply', {
       ...request,
@@ -216,6 +233,47 @@ describe('attribute migration API', () => {
     expect(
       await (await call('GET', `${base}/entities/${second}/values?locale=*&channel=*`)).json()
     ).toEqual([]);
+    expect(await db.values.listCandidates('default', [first])).toMatchObject([
+      { source, state: 'active', value: 12, actor: null, job: 'run-1', raw_ref: 'erp.csv row 2' }
+    ]);
+
+    const events = await eventsAfter(after);
+    const conversions = events.filter(
+      event => event.type === 'record.values_changed' && event.subject.id === first
+    );
+    const change = {
+      kind: 'value',
+      target_key: `${id}|||${source}`,
+      old_value: { state: 'active', value: '12' },
+      new_value: { state: 'active', value: 12 }
+    };
+    expect(conversions).toMatchObject([
+      {
+        message: 'Attribute migration',
+        changes: [{ ...change, attribute: id, locale: '*', channel: '*', value_source: source }]
+      }
+    ]);
+    const sequence = conversions[0]!.sequence;
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'attribute.migrated', sequence })
+    );
+    const history = await call('GET', `${base}/entities/${first}/history/${sequence}`);
+    expect(history.status).toBe(200);
+    expect(await history.json()).toMatchObject({
+      version: { sequence, message: 'Attribute migration', change_count: 1 },
+      changes: [change]
+    });
+    expect(await db.values.listChanges('default', sequence - 1, sequence)).toMatchObject([
+      {
+        entity_id: first,
+        attribute_id: id,
+        source,
+        old_state: 'active',
+        new_state: 'active',
+        old_value: '12',
+        new_value: 12
+      }
+    ]);
 
     const log = (await (
       await call('GET', `${base}/audit?target_id=${id}&action=migrate`)
@@ -239,6 +297,54 @@ describe('attribute migration API', () => {
       new_value: { type: 'number', converted_values: 1, discarded_values: 1 }
     });
     expect(log.items[0]!.actor).not.toBeNull();
+  });
+
+  it('rolls back a conversion and its events if recording history fails', async () => {
+    const { id, entity, set, read } = await setup({ type: 'text', config: {} });
+    const record = await entity();
+    await set(record, '12');
+    const after = await db.events.headSequence('default');
+    const historyPath = `${base}/entities/${record}/history`;
+    const before = await (await call('GET', historyPath)).json();
+    const insertChanges = db.history.insertChanges.bind(db.history);
+    using historyWrite = vi
+      .spyOn(db.history, 'insertChanges')
+      .mockImplementationOnce(async rows => {
+        await insertChanges(rows);
+        throw new Error('History write failed');
+      });
+
+    const request = { type: 'number', config: { decimals: 0 } };
+    const failed = await call('POST', `${base}/attributes/${id}/apply-migration`, request);
+    expect(failed.status).toBe(500);
+    expect(historyWrite).toHaveBeenCalledOnce();
+    expect((await read()).type).toBe('text');
+    expect(await db.values.listCandidates('default', [record])).toMatchObject([{ value: '12' }]);
+    expect(await db.values.getResolved('default', record)).toEqual({ [id]: { '|': '12' } });
+    expect(await (await call('GET', historyPath)).json()).toEqual(before);
+    expect(await db.events.headSequence('default')).toBe(after);
+    expect(await eventsAfter(after)).toEqual([]);
+    expect(await db.values.listChanges('default', after, after + 1)).toEqual([]);
+
+    expect(await migrate(id, 'apply', request)).toMatchObject({ applied: true });
+    expect((await eventsAfter(after)).map(event => event.type)).toEqual([
+      'attribute.migrated',
+      'record.values_changed'
+    ]);
+  });
+
+  it('publishes the schema migration when converted values keep the same representation', async () => {
+    const { id, entity, set } = await setup({ type: 'text', config: {} });
+    const record = await entity();
+    await set(record, 'same text');
+    const after = await db.events.headSequence('default');
+
+    expect(await migrate(id, 'apply', { type: 'rich_text', config: {} })).toMatchObject({
+      applied: true,
+      convert_count: 1
+    });
+    expect((await eventsAfter(after)).map(event => event.type)).toEqual(['attribute.migrated']);
+    expect(await db.values.listChanges('default', after, after + 1)).toEqual([]);
   });
 
   it('blocks a type change without the settings of the new type, and a change that is none', async () => {

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   type AttributeMigrationReport,
   attributeConfigSchemas,
@@ -5,8 +6,9 @@ import {
 } from '@hyllahq/api-types/attributesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { recordAudit, snapshot } from '../audit/auditService';
+import { openChangeSet } from '../history/historyService';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
-import { rebuildProjection, removeValue, subtree } from '../values/valueService';
+import { rebuildProjection, recordValueChange, removeValue, subtree } from '../values/valueService';
 import {
   type AttributeDefinition,
   AttributeValueError,
@@ -179,7 +181,7 @@ export const previewAttributeMigration = async (
 ) => (await plan(db, workspaceId, attribute, change)).report;
 
 /**
- * Applies the change in the caller's transaction, including value changes, projections and audit.
+ * Applies the change in the caller's transaction, including values, projections, history and audit.
  * Nothing changes when the plan is blocking or requires permission to discard values.
  */
 export const applyAttributeMigration = async (
@@ -243,7 +245,8 @@ export const applyAttributeMigration = async (
   }
   for (const id of affected) await rebuildProjection(tx, workspaceId, id);
 
-  await recordAudit(tx, { workspaceId, actor, message }, [
+  const changeSet = await openChangeSet(tx, { workspaceId, actor, message });
+  await recordAudit(tx, { workspaceId, actor, message, changeSet }, [
     {
       kind: 'attribute',
       targetId: attribute.id,
@@ -277,5 +280,9 @@ export const applyAttributeMigration = async (
       }
     }))
   ]);
+  for (const { candidate, value } of convert) {
+    if (isDeepStrictEqual(candidate.value, value)) continue;
+    await recordValueChange(tx, changeSet, candidate, candidate, { state: candidate.state, value });
+  }
   return { ...report, applied: true };
 };

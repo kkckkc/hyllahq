@@ -353,6 +353,48 @@ const syncConflicts = async (
   });
 };
 
+type CandidateSnapshot = Pick<ValueCandidateDb, 'state' | 'value'>;
+
+/** Records a candidate change for value consumers and record history in the caller's transaction. */
+export const recordValueChange = async (
+  tx: DatabaseAdapter,
+  changeSet: ChangeSetHandle,
+  key: CandidateKey,
+  previous: CandidateSnapshot | null,
+  updated: CandidateSnapshot | null
+) => {
+  const change: ValueChangeDb = {
+    change_set_id: changeSet.id,
+    ordinal: changeSet.nextOrdinal(),
+    entity_id: key.entity_id,
+    attribute_id: key.attribute_id,
+    locale: key.locale,
+    channel: key.channel,
+    source: key.source,
+    old_state: previous?.state ?? null,
+    new_state: updated?.state ?? null,
+    old_value: previous?.value ?? null,
+    new_value: updated?.value ?? null
+  };
+  await tx.values.insertValueChanges([change]);
+  const snapshot = (candidate: CandidateSnapshot | null) =>
+    candidate && { state: candidate.state, value: candidate.value };
+  await recordHistory(tx, changeSet, [
+    {
+      entityId: key.entity_id,
+      kind: 'value',
+      targetKey: valueTargetKey({
+        attributeId: key.attribute_id,
+        locale: key.locale,
+        channel: key.channel,
+        source: key.source
+      }),
+      old: snapshot(previous),
+      new: snapshot(updated)
+    }
+  ]);
+};
+
 /**
  * Applies one change to a candidate: records it in a change set, in the same transaction, and
  * refreshes the projection of the entity and of everything that inherits from it.
@@ -387,36 +429,7 @@ const applyChange = async (
         message: context.message ?? null
       }));
 
-    const change: ValueChangeDb = {
-      change_set_id: changeSet.id,
-      ordinal: changeSet.nextOrdinal(),
-      entity_id: key.entity_id,
-      attribute_id: key.attribute_id,
-      locale: key.locale,
-      channel: key.channel,
-      source: key.source,
-      old_state: previous?.state ?? null,
-      new_state: updated?.state ?? null,
-      old_value: previous?.value ?? null,
-      new_value: updated?.value ?? null
-    };
-    await tx.values.insertValueChanges([change]);
-    const snapshot = (candidate: ValueCandidateDb | null) =>
-      candidate && { state: candidate.state, value: candidate.value };
-    await recordHistory(tx, changeSet, [
-      {
-        entityId: key.entity_id,
-        kind: 'value',
-        targetKey: valueTargetKey({
-          attributeId: key.attribute_id,
-          locale: key.locale,
-          channel: key.channel,
-          source: key.source
-        }),
-        old: snapshot(previous),
-        new: snapshot(updated)
-      }
-    ]);
+    await recordValueChange(tx, changeSet, key, previous, updated);
 
     const attribute = await tx.attributes.getAttribute(context.workspaceId, key.attribute_id);
     const describe = (candidate: ValueCandidateDb | null) =>
