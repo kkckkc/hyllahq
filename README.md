@@ -437,7 +437,9 @@ with the buckets `hyllahq` and `hyllahq-test`.
 ```bash
 pnpm lint           # Biome and TypeScript
 pnpm format
-pnpm test
+pnpm test               # unit tests
+pnpm test:db            # tests that set up a database (*.db.test.ts)
+pnpm test:all           # both
 pnpm test:db-contract   # set TEST_DATABASE_URL to also cover PostgreSQL
 pnpm build
 ```

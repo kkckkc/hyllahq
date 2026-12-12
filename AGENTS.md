@@ -24,7 +24,8 @@ See `README.md` for commands and architecture. Use `pnpm` for everything.
 - Prefer arrow functions over function declarations
 - Use `??`, not `||`, for fallback values
 - Never create barrel `index.ts` files; import from the specific file
-- Tests are co-located with sources (`.test.ts`)
+- Tests are co-located with sources (`.test.ts`); tests that need a database are named `.db.test.ts` and run
+  with `pnpm test:db` (`pnpm test` runs the unit tests only)
 
 ## Conventions
 
@@ -36,7 +37,7 @@ See `README.md` for commands and architecture. Use `pnpm` for everything.
 
 ## Before committing
 
-`pnpm openapi && pnpm format && pnpm lint && pnpm test`
+`pnpm openapi && pnpm format && pnpm lint && pnpm test && pnpm test:db`
 
 ## Git
 

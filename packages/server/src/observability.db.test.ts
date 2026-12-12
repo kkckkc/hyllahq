@@ -34,7 +34,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  configureLogger({ level: 'info', format: 'text' });
+  configureLogger({ level: 'silent', format: 'text' });
   return db.core.close();
 });
 

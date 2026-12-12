@@ -1,4 +1,4 @@
-name: Coverage
+name: Test & coverage
 
 on:
   pull_request:
@@ -89,7 +89,7 @@ jobs:
               '|--------|------|----|--------|',
               ...rows,
               '',
-              '_Unit tests only; DB contract and e2e tests are not included._'
+              '_Unit and database tests; DB contract and e2e tests are not included._'
             ].join('\n');
 
             const { owner, repo } = context.repo;
