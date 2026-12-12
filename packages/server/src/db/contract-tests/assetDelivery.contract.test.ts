@@ -176,6 +176,24 @@ for (const { driver, create, skip } of databases) {
         expect(await db.assetDelivery.listLinkChannels('default', [])).toEqual([]);
       });
 
+      it('list the links limited to a channel with all their channels', async () => {
+        const both = await link((await asset()).id);
+        const web = await link((await asset()).id);
+        await link((await asset()).id);
+        await db.assetDelivery.setLinkChannels('default', both.id, ['web', 'amazon']);
+        await db.assetDelivery.setLinkChannels('default', web.id, ['web']);
+
+        expect(await db.assetDelivery.listLinksOfChannel('default', 'amazon')).toEqual([
+          { link_id: both.id, channels: ['amazon', 'web'] }
+        ]);
+        expect(await db.assetDelivery.listLinksOfChannel('default', 'web')).toEqual(
+          [
+            { link_id: both.id, channels: ['amazon', 'web'] },
+            { link_id: web.id, channels: ['web'] }
+          ].toSorted((a, b) => a.link_id.localeCompare(b.link_id))
+        );
+      });
+
       it('refuse an unknown channel and go with the link', async () => {
         const row = await link((await asset()).id);
         expect(await codeOf(db.assetDelivery.setLinkChannels('default', row.id, ['nope']))).toBe(

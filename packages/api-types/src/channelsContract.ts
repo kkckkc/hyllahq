@@ -100,7 +100,7 @@ export const channelsContract = {
         method: 'DELETE',
         path: '/workspaces/{workspace}/channels/{channel}',
         description:
-          'Only a channel that no requirement or value uses can be deleted. Its category tree links go with it'
+          'Only a channel that no requirement or value uses, and that is not the only channel of an asset link, can be deleted. Its category tree links go with it, and asset links limited to it and others keep the others'
       })
       .input(channelParams)
       .output(ok),

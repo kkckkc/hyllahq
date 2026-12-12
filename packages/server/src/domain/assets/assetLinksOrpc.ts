@@ -25,6 +25,7 @@ import {
   type LinkContext
 } from './assetLinkService';
 import type { AssetLinkDb, AssetRoleDb } from './db/assetLinksDatabase';
+import type { AssetKind } from './db/assetsDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -64,6 +65,54 @@ const validateRole = async (
   }
 };
 
+const conflict = (message: string) => new ORPCError('CONFLICT', { message });
+
+/**
+ * A changed role must still fit what depends on it: the links in it, and the roles that demote to
+ * it. Only what the change takes away is checked, so that other changes are never held back.
+ */
+const validateRoleChange = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  before: AssetRoleDb,
+  after: AssetRoleDb
+) => {
+  const removed = before.kinds.filter(kind => !after.kinds.includes(kind));
+  const becomesSingle = after.single && !before.single;
+  if (removed.length === 0 && !becomesSingle) return;
+
+  const incoming = (await db.assetLinks.listRoles(workspace)).filter(
+    role => role.demote_to === after.code
+  );
+  const demoting = incoming[0];
+  if (becomesSingle && demoting !== undefined) {
+    throw badRequest(
+      `Role '${demoting.code}' demotes to this role, which then cannot have one link per level`
+    );
+  }
+  const needing = incoming.find(role => role.kinds.some(kind => removed.includes(kind)));
+  if (needing !== undefined) {
+    throw badRequest(
+      `Role '${needing.code}' demotes to this role, which must take every kind it takes`
+    );
+  }
+  const linked = (await db.assetLinks.listKindsInRole(workspace, after.code)).find(kind =>
+    removed.includes(kind)
+  );
+  if (linked !== undefined) {
+    throw conflict(`The role has links to a ${linked}. Unlink or move them first`);
+  }
+  if (becomesSingle && (await db.assetLinks.hasCrowdedLevel(workspace, after.code))) {
+    throw conflict('A record has more than one link in the role. Unlink or move them first');
+  }
+};
+
+const requireKind = (role: AssetRoleDb, kind: AssetKind) => {
+  if (!role.kinds.includes(kind)) {
+    throw badRequest(`The role '${role.code}' does not take a ${kind}`);
+  }
+};
+
 const requireRole = async (db: DatabaseAdapter, workspace: string, code: string) => {
   await requireWorkspace(db, workspace);
   return found(await db.assetLinks.getRole(workspace, code), 'Asset role not found');
@@ -93,42 +142,47 @@ const router = base.router({
     create: base.assetRoles.create.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const kinds = [...new Set(input.kinds)];
-      await validateRole(context.db, input.workspace, { ...input, kinds });
-      const role: AssetRoleDb = {
-        workspace_id: input.workspace,
-        code: input.code,
-        label: input.label,
-        kinds,
-        single: input.single,
-        demote_to: input.demote_to,
-        alt_required: input.alt_required,
-        sort_order: (await context.db.assetLinks.listRoles(input.workspace)).length,
-        created_at: new Date()
-      };
-      await orConflict(context.db.assetLinks.createRole(role), 'Asset role');
-      return toRole(role);
+      return writing(context, input.workspace, async tx => {
+        await validateRole(tx, input.workspace, { ...input, kinds });
+        const role: AssetRoleDb = {
+          workspace_id: input.workspace,
+          code: input.code,
+          label: input.label,
+          kinds,
+          single: input.single,
+          demote_to: input.demote_to,
+          alt_required: input.alt_required,
+          sort_order: (await tx.assetLinks.listRoles(input.workspace)).length,
+          created_at: new Date()
+        };
+        await orConflict(tx.assetLinks.createRole(role), 'Asset role');
+        return toRole(role);
+      });
     }),
 
     update: base.assetRoles.update.handler(async ({ input, context }) => {
-      const existing = await requireRole(context.db, input.workspace, input.role);
-      const updated: AssetRoleDb = {
-        ...existing,
-        label: input.label ?? existing.label,
-        kinds: input.kinds === undefined ? existing.kinds : [...new Set(input.kinds)],
-        single: input.single ?? existing.single,
-        alt_required: input.alt_required ?? existing.alt_required,
-        demote_to: input.demote_to === undefined ? existing.demote_to : input.demote_to,
-        sort_order: input.sort_order ?? existing.sort_order
-      };
-      if (!updated.single) updated.demote_to = null;
-      await validateRole(context.db, input.workspace, updated);
-      await context.db.core.transaction(async tx => {
+      await requireWorkspace(context.db, input.workspace);
+      return writing(context, input.workspace, async tx => {
+        const existing = await requireRole(tx, input.workspace, input.role);
+        const updated: AssetRoleDb = {
+          ...existing,
+          label: input.label ?? existing.label,
+          kinds: input.kinds === undefined ? existing.kinds : [...new Set(input.kinds)],
+          single: input.single ?? existing.single,
+          alt_required: input.alt_required ?? existing.alt_required,
+          demote_to: input.demote_to === undefined ? existing.demote_to : input.demote_to,
+          sort_order: input.sort_order ?? existing.sort_order
+        };
+        if (!updated.single) updated.demote_to = null;
+        await validateRole(tx, input.workspace, updated);
+        await validateRoleChange(tx, input.workspace, existing, updated);
         await tx.assetLinks.updateRole(updated);
-        if (updated.alt_required !== existing.alt_required) {
+        // Which inherited links are effective depends on `single`
+        if (updated.single !== existing.single || updated.alt_required !== existing.alt_required) {
           await refreshAllCompleteness(tx, input.workspace);
         }
+        return toRole(updated);
       });
-      return toRole(updated);
     }),
 
     delete: base.assetRoles.delete.handler(async ({ input, context }) => {
@@ -155,23 +209,21 @@ const router = base.router({
 
     link: base.entityAssets.link.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
-      const role = found(
-        await context.db.assetLinks.getRole(input.workspace, input.role),
-        'Asset role not found'
-      );
-      const asset = found(
-        await context.db.assets.getAsset(input.workspace, input.asset_id),
-        'Asset not found'
-      );
-      if (!role.kinds.includes(asset.kind)) {
-        throw badRequest(`The role '${role.code}' does not take a ${asset.kind}`);
-      }
       return writing(
         context,
         input.workspace,
         async (tx, link) => {
-          const created = await linkAsset(tx, link, input.id, asset.id, role);
-          return toLink(created);
+          // Read under the write lock, so that the role and the file cannot change meanwhile
+          const role = found(
+            await tx.assetLinks.getRole(input.workspace, input.role),
+            'Asset role not found'
+          );
+          const asset = found(
+            await tx.assets.getAsset(input.workspace, input.asset_id),
+            'Asset not found'
+          );
+          requireKind(role, asset.kind);
+          return toLink(await linkAsset(tx, link, input.id, asset.id, role));
         },
         input.id
       );
@@ -179,23 +231,23 @@ const router = base.router({
 
     update: base.entityAssets.update.handler(async ({ input, context }) => {
       await requireEntity(context.db, input.workspace, input.id);
-      const existing = await requireOwnLink(context.db, input.workspace, input.id, input.link);
-      const role = found(
-        await context.db.assetLinks.getRole(input.workspace, input.role),
-        'Asset role not found'
-      );
-      if (role.code === existing.role_code) return toLink(existing);
-      const asset = found(
-        await context.db.assets.getAsset(input.workspace, existing.asset_id),
-        'Asset not found'
-      );
-      if (!role.kinds.includes(asset.kind)) {
-        throw badRequest(`The role '${role.code}' does not take a ${asset.kind}`);
-      }
       return writing(
         context,
         input.workspace,
-        async (tx, link) => toLink(await moveLink(tx, link, existing, role)),
+        async (tx, link) => {
+          const existing = await requireOwnLink(tx, input.workspace, input.id, input.link);
+          const role = found(
+            await tx.assetLinks.getRole(input.workspace, input.role),
+            'Asset role not found'
+          );
+          if (role.code === existing.role_code) return toLink(existing);
+          const asset = found(
+            await tx.assets.getAsset(input.workspace, existing.asset_id),
+            'Asset not found'
+          );
+          requireKind(role, asset.kind);
+          return toLink(await moveLink(tx, link, existing, role));
+        },
         input.id
       );
     }),

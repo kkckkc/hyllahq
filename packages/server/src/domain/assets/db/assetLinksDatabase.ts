@@ -63,6 +63,10 @@ export type AssetLinksDatabase = {
   ): Promise<void>;
   /** Whether the role existed. Roles that demote to it stop doing so. */
   deleteRole(workspaceId: string, code: string): Promise<boolean>;
+  /** The kinds of the assets linked in the role, each once. */
+  listKindsInRole(workspaceId: string, code: string): Promise<AssetKind[]>;
+  /** Whether any record has more than one link of its own in the role. */
+  hasCrowdedLevel(workspaceId: string, code: string): Promise<boolean>;
 
   getLink(workspaceId: string, id: string): Promise<AssetLinkDb | null>;
   createLink(link: AssetLinkDb): Promise<void>;

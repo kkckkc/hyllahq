@@ -15,6 +15,7 @@ import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
+import { invalidateAssetData } from '../assets/assetCache';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
@@ -47,7 +48,7 @@ export const MoveVariantDialog = ({
       api.entities.move({ workspace, id: entityId, parent_id: target }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['entities'] });
-      await queryClient.invalidateQueries({ queryKey: ['values', workspace] });
+      await invalidateAssetData(queryClient, workspace);
       onClose();
     },
     onError: setError

@@ -12,13 +12,24 @@ type Context = {
 const nameOf = async (tx: DatabaseAdapter, link: AssetLinkDb) =>
   (await tx.assets.getAsset(link.workspace_id, link.asset_id))?.name ?? null;
 
+/** The channels a link is limited to, sorted; none when it goes to every channel. */
+export const channelsOf = async (tx: DatabaseAdapter, link: AssetLinkDb) =>
+  (await tx.assetDelivery.listLinkChannels(link.workspace_id, [link.id])).map(
+    row => row.channel_code
+  );
+
 /** A link as a version of its record holds it. */
-export const linkState = (link: AssetLinkDb | undefined, name: string | null) =>
+export const linkState = (
+  link: AssetLinkDb | undefined,
+  name: string | null,
+  channels: readonly string[]
+) =>
   link && {
     asset_id: link.asset_id,
     asset_name: name,
     role: link.role_code,
-    sort_order: link.sort_order
+    sort_order: link.sort_order,
+    channels: channels.toSorted()
   };
 
 /** A hide as a version of the record that hides holds it: which link, and where that is. */
@@ -30,7 +41,10 @@ export const hiddenState = (link: AssetLinkDb | undefined, name: string | null) 
     linked_on: link.entity_id
   };
 
-/** Linking, moving, ordering and unlinking are changes to the record the asset is linked on. */
+/**
+ * Linking, moving, ordering and unlinking are changes to the record the asset is linked on. None of
+ * them changes the channels of a link, so run it while the link is stored: unlinking drops them.
+ */
 export const recordLinkChange = async (
   tx: DatabaseAdapter,
   context: Context,
@@ -39,13 +53,34 @@ export const recordLinkChange = async (
 ) => {
   const link = (after ?? before)!;
   const name = await nameOf(tx, link);
+  const channels = await channelsOf(tx, link);
   await recordChanges(tx, context, [
     {
       entityId: link.entity_id,
       kind: 'asset',
       targetKey: link.id,
-      old: linkState(before, name) ?? null,
-      new: linkState(after, name) ?? null
+      old: linkState(before, name, channels) ?? null,
+      new: linkState(after, name, channels) ?? null
+    }
+  ]);
+};
+
+/** Limiting a link to other channels is a change to the record the asset is linked on. */
+export const recordChannelChange = async (
+  tx: DatabaseAdapter,
+  context: Context,
+  link: AssetLinkDb,
+  before: readonly string[],
+  after: readonly string[]
+) => {
+  const name = await nameOf(tx, link);
+  await recordChanges(tx, context, [
+    {
+      entityId: link.entity_id,
+      kind: 'asset',
+      targetKey: link.id,
+      old: linkState(link, name, before),
+      new: linkState(link, name, after)
     }
   ]);
 };
