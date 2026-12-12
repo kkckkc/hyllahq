@@ -26120,7 +26120,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Matches id, external identifiers and text values"
+              "description": "Matches id, external identifiers and text values; at least 3 characters"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -26495,7 +26495,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Matches id, external identifiers and text values"
+              "description": "Matches id, external identifiers and text values; at least 3 characters"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -27234,7 +27234,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "description": "Matches id, external identifiers and text values"
+              "description": "Matches id, external identifiers and text values; at least 3 characters"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -42627,7 +42627,7 @@
                         "properties": {
                           "q": {
                             "type": "string",
-                            "description": "Matches id, external identifiers and text values"
+                            "description": "Matches id, external identifiers and text values; at least 3 characters"
                           },
                           "status": {
                             "enum": [
@@ -43075,7 +43075,7 @@
                         "properties": {
                           "q": {
                             "type": "string",
-                            "description": "Matches id, external identifiers and text values"
+                            "description": "Matches id, external identifiers and text values; at least 3 characters"
                           },
                           "status": {
                             "enum": [
@@ -52179,8 +52179,7 @@
                         "type": "object",
                         "properties": {
                           "q": {
-                            "type": "string",
-                            "description": "Matches id, external identifiers and text values"
+                            "type": "string"
                           },
                           "status": {
                             "enum": [
@@ -52260,8 +52259,7 @@
                             "maximum": 99,
                             "description": "99 keeps only incomplete records, which is all a view can ask of completeness"
                           }
-                        },
-                        "description": "What narrows the list, as in the record search"
+                        }
                       },
                       "columns": {
                         "anyOf": [
@@ -52357,7 +52355,7 @@
                     "properties": {
                       "q": {
                         "type": "string",
-                        "description": "Matches id, external identifiers and text values"
+                        "description": "Matches id, external identifiers and text values; at least 3 characters"
                       },
                       "status": {
                         "enum": [
@@ -52494,8 +52492,7 @@
                       "type": "object",
                       "properties": {
                         "q": {
-                          "type": "string",
-                          "description": "Matches id, external identifiers and text values"
+                          "type": "string"
                         },
                         "status": {
                           "enum": [
@@ -52575,8 +52572,7 @@
                           "maximum": 99,
                           "description": "99 keeps only incomplete records, which is all a view can ask of completeness"
                         }
-                      },
-                      "description": "What narrows the list, as in the record search"
+                      }
                     },
                     "columns": {
                       "anyOf": [
@@ -52681,8 +52677,7 @@
                       "type": "object",
                       "properties": {
                         "q": {
-                          "type": "string",
-                          "description": "Matches id, external identifiers and text values"
+                          "type": "string"
                         },
                         "status": {
                           "enum": [
@@ -52762,8 +52757,7 @@
                           "maximum": 99,
                           "description": "99 keeps only incomplete records, which is all a view can ask of completeness"
                         }
-                      },
-                      "description": "What narrows the list, as in the record search"
+                      }
                     },
                     "columns": {
                       "anyOf": [
@@ -52862,7 +52856,7 @@
                     "properties": {
                       "q": {
                         "type": "string",
-                        "description": "Matches id, external identifiers and text values"
+                        "description": "Matches id, external identifiers and text values; at least 3 characters"
                       },
                       "status": {
                         "enum": [
@@ -52993,8 +52987,7 @@
                       "type": "object",
                       "properties": {
                         "q": {
-                          "type": "string",
-                          "description": "Matches id, external identifiers and text values"
+                          "type": "string"
                         },
                         "status": {
                           "enum": [
@@ -53074,8 +53067,7 @@
                           "maximum": 99,
                           "description": "99 keeps only incomplete records, which is all a view can ask of completeness"
                         }
-                      },
-                      "description": "What narrows the list, as in the record search"
+                      }
                     },
                     "columns": {
                       "anyOf": [
@@ -53222,8 +53214,7 @@
                       "type": "object",
                       "properties": {
                         "q": {
-                          "type": "string",
-                          "description": "Matches id, external identifiers and text values"
+                          "type": "string"
                         },
                         "status": {
                           "enum": [
@@ -53303,8 +53294,7 @@
                           "maximum": 99,
                           "description": "99 keeps only incomplete records, which is all a view can ask of completeness"
                         }
-                      },
-                      "description": "What narrows the list, as in the record search"
+                      }
                     },
                     "columns": {
                       "anyOf": [
@@ -53407,8 +53397,7 @@
                       "type": "object",
                       "properties": {
                         "q": {
-                          "type": "string",
-                          "description": "Matches id, external identifiers and text values"
+                          "type": "string"
                         },
                         "status": {
                           "enum": [
@@ -53488,8 +53477,7 @@
                           "maximum": 99,
                           "description": "99 keeps only incomplete records, which is all a view can ask of completeness"
                         }
-                      },
-                      "description": "What narrows the list, as in the record search"
+                      }
                     },
                     "columns": {
                       "anyOf": [
