@@ -4,11 +4,11 @@ import {
   authorize,
   type Capability,
   type Grant,
+  narrowToOwner,
   scopeOf
 } from '@hyllahq/api-types/permissions';
 import type { ImportPayload } from '@hyllahq/api-types/transfersContract';
 import type { DatabaseAdapter } from '../../db/database';
-import { narrowToOwner } from '../apiTokens/apiTokens';
 import type { JobFileDb, JobFileKind } from '../jobFiles/db/jobFilesDatabase';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { capabilitiesOf, toAccess } from '../workspace/access';

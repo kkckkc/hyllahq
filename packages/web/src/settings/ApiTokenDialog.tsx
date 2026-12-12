@@ -19,12 +19,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
-import { useCan } from '../auth/workspaceAccess';
+import { useAccess } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
+import { LimitFields } from '../members/LimitFields';
+import { isLimited, type Limit, noLimit } from '../members/limits';
 import { rolesQuery } from '../members/roleQueries';
 import { apiTokensQuery } from './apiTokenQueries';
 import { serviceAccountsQuery, serviceAccountTokensQuery } from './serviceAccountQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import styles from './ApiTokensPage.module.css';
+import { accountAccess, mayHold, reachOf } from './tokenScope';
 
 /**
  * Makes a token, for the user or for a service account of the workspace. The secret is shown
@@ -41,42 +45,36 @@ export const ApiTokenDialog = ({
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [capabilities, setCapabilities] = useState<Capability[]>(['workspace.view']);
+  const [limit, setLimit] = useState<Limit>(noLimit);
   const [expires, setExpires] = useState('');
   const [created, setCreated] = useState<CreatedApiToken | null>(null);
   const [error, setError] = useState<unknown>(null);
 
   // A token can hold only what its owner holds: the user, or the roles of the account
-  const userHolds = {
-    'workspace.view': useCan('workspace.view'),
-    'data.view': useCan('data.view'),
-    'data.edit': useCan('data.edit'),
-    'data.approve': useCan('data.approve'),
-    'schema.edit': useCan('schema.edit'),
-    'members.manage': useCan('members.manage'),
-    'audit.view': useCan('audit.view')
-  } satisfies Record<Capability, boolean>;
+  const userAccess = useAccess();
   const roles = useQuery({
     ...rolesQuery(workspace),
     enabled: account !== undefined
   });
-  const accountHolds = new Set(
-    (roles.data ?? [])
-      .filter(
-        role =>
-          account?.roles.includes(role.id) ||
-          account?.scoped_roles.some(grant => grant.role === role.id)
-      )
-      .flatMap(role => role.capabilities)
-  );
-  const mayHold = (capability: Capability) =>
-    account === undefined ? userHolds[capability] : accountHolds.has(capability);
+  const owner =
+    account === undefined ? userAccess : roles.data && accountAccess(account, roles.data);
+  const allowed = (capability: Capability) =>
+    owner !== undefined && mayHold(owner, capability, limit);
+  const permitted = capabilities.filter(allowed);
+  // Editing records needs seeing them
+  const selected = permitted.includes('data.view')
+    ? permitted
+    : permitted.filter(c => c !== 'data.edit' && c !== 'data.approve');
+  // Every token needs to enter the workspace, for all that it is limited to
+  const uncovered = owner !== undefined && !allowed('workspace.view');
 
   const create = useMutation({
     mutationFn: () => {
       const request = {
         name,
         workspace,
-        capabilities,
+        capabilities: selected,
+        ...limit,
         // The date picker gives a day; the token works through the end of it
         expires_at: expires === '' ? null : new Date(`${expires}T23:59:59`).toISOString()
       };
@@ -103,13 +101,9 @@ export const ApiTokenDialog = ({
   });
 
   const toggle = (capability: Capability, on: boolean) =>
-    setCapabilities(current => {
-      const next = on ? [...current, capability] : current.filter(c => c !== capability);
-      // Editing records needs seeing them
-      return capability === 'data.view' && !on
-        ? next.filter(c => c !== 'data.edit' && c !== 'data.approve')
-        : next;
-    });
+    setCapabilities(current =>
+      on ? [...current, capability] : current.filter(c => c !== capability)
+    );
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -170,15 +164,31 @@ export const ApiTokenDialog = ({
                   onChange={event => setName(event.target.value)}
                 />
               </Field>
+              <fieldset className={styles.limitTo}>
+                <legend>Limit to</legend>
+                <LimitFields
+                  limit={limit}
+                  reach={owner && reachOf(owner)}
+                  onChange={changed => setLimit(current => ({ ...current, ...changed }))}
+                />
+                <p className={styles.muted}>Only access to records can be limited.</p>
+              </fieldset>
+              {uncovered && (
+                <p className={dialogStyles.error} role="alert">
+                  {isLimited(limit)
+                    ? 'No role covers this combination of limits.'
+                    : 'Choose what to limit the token to: it cannot cover the whole workspace.'}
+                </p>
+              )}
               {CAPABILITIES.map(capability => (
                 <Checkbox
                   key={capability}
-                  checked={capabilities.includes(capability)}
+                  checked={selected.includes(capability)}
                   disabled={
-                    !mayHold(capability) ||
+                    !allowed(capability) ||
                     capability === 'workspace.view' ||
                     ((capability === 'data.edit' || capability === 'data.approve') &&
-                      !capabilities.includes('data.view'))
+                      !selected.includes('data.view'))
                   }
                   onCheckedChange={on => toggle(capability, on)}
                 >
@@ -204,7 +214,10 @@ export const ApiTokenDialog = ({
               <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={create.isPending || name.trim() === ''}>
+              <Button
+                type="submit"
+                disabled={create.isPending || name.trim() === '' || !allowed('workspace.view')}
+              >
                 Create token
               </Button>
             </DialogActions>

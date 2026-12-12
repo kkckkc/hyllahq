@@ -44,3 +44,15 @@
   justify-content: flex-end;
   gap: 0.25rem;
 }
+
+.limitTo {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.limit {
+  display: block;
+  color: var(--color-foreground-muted);
+  font-size: 0.71875rem;
+}

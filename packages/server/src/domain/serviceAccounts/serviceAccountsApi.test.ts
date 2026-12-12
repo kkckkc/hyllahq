@@ -191,6 +191,31 @@ describe('service accounts', () => {
     expect(beyond.status).toBe(403);
   });
 
+  it('issues tokens for the part of the workspace a scoped role covers', async () => {
+    for (const code of ['sweden', 'denmark']) {
+      await db.catalogs.createCatalog({
+        workspace_id: 'default',
+        code,
+        label: code,
+        created_at: new Date()
+      });
+    }
+    const account = await createAccount(['viewer']);
+    await db.workspaces.setMemberGrants(
+      'default',
+      account.id,
+      [{ role_id: 'editor', catalogs: ['sweden'], locales: [], attribute_groups: [] }],
+      new Date()
+    );
+    const capabilities = ['workspace.view', 'data.view', 'data.edit'];
+
+    expect((await issueToken(account.id, { capabilities, catalogs: ['sweden'] })).status).toBe(201);
+    expect((await issueToken(account.id, { capabilities, catalogs: ['denmark'] })).status).toBe(
+      403
+    );
+    expect((await issueToken(account.id, { capabilities })).status).toBe(403);
+  });
+
   it('stops the tokens of a deactivated account until it is reactivated', async () => {
     const account = await createAccount();
     const { token } = await tokenOf(account.id);

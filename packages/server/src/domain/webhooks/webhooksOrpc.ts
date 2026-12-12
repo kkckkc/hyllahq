@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { authorize } from '@hyllahq/api-types/permissions';
+import { authorize, beyondOwner, narrowToOwner } from '@hyllahq/api-types/permissions';
 import { webhooksContract } from '@hyllahq/api-types/webhooksContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { AppDependencies } from '../../app';
@@ -8,7 +8,6 @@ import { enforceAccess } from '../../utils/access';
 import { createClientIpResolver } from '../../utils/clientIp';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { requireWorkspace } from '../../utils/orpcHelpers';
-import { beyondOwner, narrowToOwner } from '../apiTokens/apiTokens';
 import type { SecurityEventType } from '../auth/db/authDatabase';
 import { recordSecurityEvent } from '../auth/securityEvents';
 import { toAccess } from '../workspace/access';

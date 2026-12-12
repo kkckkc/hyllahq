@@ -1,10 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { ChangeEvent, EventPage } from '@hyllahq/api-types/eventsContract';
 import type { Webhook } from '@hyllahq/api-types/webhooksContract';
-import { type Access, authorize } from '@hyllahq/api-types/permissions';
+import { type Access, authorize, narrowToOwner } from '@hyllahq/api-types/permissions';
 import type { WebhookConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
-import { narrowToOwner } from '../apiTokens/apiTokens';
 import { readEvents } from '../events/eventFeed';
 import { scopeOf, toAccess } from '../workspace/access';
 import type { WebhookDb, WebhookOutcome } from './db/webhooksDatabase';

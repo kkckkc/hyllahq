@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   authorize,
   attributeGroupsAnywhere,
+  beyondOwner,
+  narrowToOwner,
   attributeGroupsOf,
   authorizeSomewhere,
   isAttributeReached,
@@ -289,5 +291,36 @@ describe('attribute group scope', () => {
     expect(isAttributeReached('all', [])).toBe(true);
     expect(isAttributeReached(['copy'], ['tech', 'copy'])).toBe(true);
     expect(isAttributeReached(['copy'], [])).toBe(false);
+  });
+});
+
+describe('narrowToOwner and beyondOwner', () => {
+  const excess = (requested: Grant, owner: Access) =>
+    beyondOwner(requested, narrowToOwner(requested, owner));
+  const view = (scope?: Grant['scope']): Grant => ({ capabilities: ['data.view'], scope });
+
+  it('gives an administrator what is asked, without making the token one', () => {
+    const narrowed = narrowToOwner(view({ catalogs: ['a'] }), access([], true));
+    expect(narrowed).toEqual({ isAdmin: false, grants: [view({ catalogs: ['a'] })] });
+  });
+
+  it('keeps only what the limits have in common', () => {
+    const owner = access([view({ catalogs: ['a', 'b'] })]);
+    expect(narrowToOwner(view({ catalogs: ['b', 'c'] }), owner).grants).toEqual([
+      view({ catalogs: ['b'] })
+    ]);
+    expect(narrowToOwner(view({ catalogs: ['c'] }), owner).grants).toEqual([]);
+  });
+
+  it('wants every combination asked for reached by some grant', () => {
+    const owner = access([
+      view({ catalogs: ['a'], locales: ['sv-SE'] }),
+      view({ catalogs: ['b'], locales: ['da-DK'] })
+    ]);
+    expect(excess(view({ catalogs: ['a'], locales: ['sv-SE'] }), owner)).toEqual([]);
+    expect(excess(view({ catalogs: ['a', 'b'], locales: ['sv-SE'] }), owner)).toEqual([
+      'data.view'
+    ]);
+    expect(excess(view({ catalogs: ['a'] }), owner)).toEqual(['data.view']);
   });
 });

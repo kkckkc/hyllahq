@@ -2,11 +2,11 @@ import {
   type Access,
   authorize,
   authorizeSomewhere,
+  beyondOwner,
   type Capability,
   type Grant
 } from '@hyllahq/api-types/permissions';
 import type { ImportPayload, TransferKind } from '@hyllahq/api-types/transfersContract';
-import { beyondOwner } from '../apiTokens/apiTokens';
 import { type StoredGrant, toRunGrant } from './transferSupport';
 
 /** The capability a run of the kind uses on the data, which controlling it therefore takes. */

@@ -8,6 +8,7 @@ import {
 import type { Workspace } from '@hyllahq/api-types/workspacesContract';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
+import { grantOf } from './grantOf';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** The workspaces the signed in user can use, with what they may do in each. */
@@ -21,23 +22,7 @@ export const workspacesQuery = queryOptions({
  * has already folded platform administrators into one grant that holds everything.
  */
 export const accessOf = (workspace: Workspace | undefined): Access | undefined =>
-  workspace && {
-    isAdmin: false,
-    grants: workspace.grants.map(grant => ({
-      capabilities: grant.capabilities,
-      ...(grant.catalogs.length > 0 || grant.locales.length > 0 || grant.attribute_groups.length > 0
-        ? {
-            scope: {
-              ...(grant.catalogs.length > 0 ? { catalogs: grant.catalogs } : {}),
-              ...(grant.locales.length > 0 ? { locales: grant.locales } : {}),
-              ...(grant.attribute_groups.length > 0
-                ? { attributeGroups: grant.attribute_groups }
-                : {})
-            }
-          }
-        : {})
-    }))
-  };
+  workspace && { isAdmin: false, grants: workspace.grants.map(grantOf) };
 
 /** The workspace in the URL, as the signed in user sees it; undefined while it loads. */
 export const useCurrentWorkspace = (): Workspace | undefined => {
