@@ -12,12 +12,12 @@ import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { devKeyHeaders } from './devQueries';
+import { notifyDevUserSwitch } from './devUserSwitchEvents';
 
 const usersQueryKey = ['dev', 'users'];
 let tabKey: string | undefined;
@@ -33,7 +33,6 @@ export const DevUserSwitcher = ({
   const [enteredKey, setEnteredKey] = useState('');
   const [userId, setUserId] = useState<string | null>(null);
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const users = useQuery({
     queryKey: usersQueryKey,
     queryFn: () => api.dev.listUsers({ headers: devKeyHeaders(key ?? '') }),
@@ -52,11 +51,7 @@ export const DevUserSwitcher = ({
   const switchUser = useMutation({
     mutationFn: (selectedUser: string) =>
       api.dev.switchUser({ headers: devKeyHeaders(key ?? ''), body: { userId: selectedUser } }),
-    onSuccess: async () => {
-      onClose();
-      queryClient.clear();
-      await navigate({ to: '/' });
-    }
+    onSuccess: notifyDevUserSwitch
   });
 
   const unlocked = key !== undefined && users.isSuccess;
