@@ -46,6 +46,7 @@ const Tile = ({
   items,
   roles,
   canEdit,
+  readableLocales,
   levelName,
   entityId
 }: {
@@ -53,6 +54,7 @@ const Tile = ({
   items: readonly EntityAsset[];
   roles: readonly AssetRole[];
   canEdit: boolean;
+  readableLocales: 'all' | readonly string[];
   levelName: (id: string) => string;
   entityId: string;
 }) => {
@@ -91,7 +93,12 @@ const Tile = ({
       {item.inherited && <span className={styles.from}>↓ from {levelName(item.entity_id)}</span>}
       {STATE_NOTES[state] && <span className={styles.note}>{STATE_NOTES[state]}</span>}
       <LinkChannels item={item} entityId={entityId} canEdit={canEdit} />
-      <LocalisedMetadata item={item} canEdit={canEdit} entityId={entityId} />
+      <LocalisedMetadata
+        item={item}
+        canEdit={canEdit}
+        entityId={entityId}
+        readableLocales={readableLocales}
+      />
       {canEdit && (
         <div className={styles.actions}>
           {item.inherited ? (
@@ -252,12 +259,14 @@ export const EntityAssetsPanel = ({
   entityId,
   treeItems,
   attributes,
-  canEdit
+  canEdit,
+  readableLocales
 }: {
   entityId: string;
   treeItems: readonly EntityTreeItem[];
   attributes: readonly Attribute[];
   canEdit: boolean;
+  readableLocales: 'all' | readonly string[];
 }) => {
   const workspace = useWorkspaceId();
   const links = useQuery(entityAssetsQuery(workspace, entityId));
@@ -333,6 +342,7 @@ export const EntityAssetsPanel = ({
                     items={items}
                     roles={roleList}
                     canEdit={canEdit}
+                    readableLocales={readableLocales}
                     levelName={levelName}
                     entityId={entityId}
                   />
@@ -346,6 +356,7 @@ export const EntityAssetsPanel = ({
         <Effective items={items} title={here} />
         <ChannelPreview
           entityId={entityId}
+          readableLocales={readableLocales}
           roleLabel={code => roleList.find(role => role.code === code)?.label ?? code}
         />
       </div>

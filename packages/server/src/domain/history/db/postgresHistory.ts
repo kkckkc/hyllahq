@@ -7,6 +7,12 @@ export class PostgresHistoryDatabase extends PostgresDatabaseBase implements His
     return value == null ? null : this.sql.json(value as postgres.JSONValue);
   }
 
+  private altVisibility(locales: 'all' | readonly string[]) {
+    if (locales === 'all') return this.sql``;
+    return this.sql`AND (e.kind <> 'asset_alt' OR (strpos(e.target_key, '|') > 1
+      AND substr(e.target_key, strpos(e.target_key, '|') + 1) = ANY(${[...locales]}::text[])))`;
+  }
+
   async insertChanges(changes: EntityChangeDb[]) {
     for (const change of changes) {
       await this.sql`
@@ -19,43 +25,67 @@ export class PostgresHistoryDatabase extends PostgresDatabaseBase implements His
     }
   }
 
-  async listVersions(workspaceId: string, entityId: string, limit: number, offset: number) {
+  async listVersions(
+    workspaceId: string,
+    entityId: string,
+    limit: number,
+    offset: number,
+    altLocales: 'all' | readonly string[] = 'all'
+  ) {
+    const visible = this.altVisibility(altLocales);
     const counts = await this.sql<{ total: number }[]>`
-      SELECT COUNT(DISTINCT change_set_id)::int AS total FROM entity_change
-      WHERE workspace_id = ${workspaceId} AND entity_id = ${entityId}
+      SELECT COUNT(DISTINCT e.change_set_id)::int AS total FROM entity_change e
+      WHERE e.workspace_id = ${workspaceId} AND e.entity_id = ${entityId} ${visible}
     `.catch(normalizePostgresError);
     const items = await this.sql<HistoryVersionDb[]>`
       SELECT c.sequence, c.actor, c.token, c.job, c.source, c.message, c.created_at, COUNT(*)::int AS change_count
       FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
-      WHERE e.workspace_id = ${workspaceId} AND e.entity_id = ${entityId}
+      WHERE e.workspace_id = ${workspaceId} AND e.entity_id = ${entityId} ${visible}
       GROUP BY c.id ORDER BY c.sequence DESC LIMIT ${limit} OFFSET ${offset}
     `.catch(normalizePostgresError);
     return { items: [...items], total: counts[0]!.total };
   }
 
-  async listChangesAt(workspaceId: string, entityId: string, sequence: number) {
+  async listChangesAt(
+    workspaceId: string,
+    entityId: string,
+    sequence: number,
+    altLocales: 'all' | readonly string[] = 'all'
+  ) {
     const versions = await this.sql<HistoryVersionDb[]>`
       SELECT c.sequence, c.actor, c.token, c.job, c.source, c.message, c.created_at, COUNT(*)::int AS change_count
       FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
       WHERE e.workspace_id = ${workspaceId} AND e.entity_id = ${entityId}
-        AND c.sequence = ${sequence}
+        AND c.sequence = ${sequence} ${this.altVisibility(altLocales)}
       GROUP BY c.id
     `.catch(normalizePostgresError);
     const version = versions[0];
     if (!version) return null;
-    const changes = await this.listChangesBetween(workspaceId, entityId, sequence - 1, sequence);
+    const changes = await this.listChangesBetween(
+      workspaceId,
+      entityId,
+      sequence - 1,
+      sequence,
+      altLocales
+    );
     return {
       version,
       changes: changes.map(({ sequence: _sequence, ...change }) => change)
     };
   }
 
-  async listChangesBetween(workspaceId: string, entityId: string, after: number, upTo: number) {
+  async listChangesBetween(
+    workspaceId: string,
+    entityId: string,
+    after: number,
+    upTo: number,
+    altLocales: 'all' | readonly string[] = 'all'
+  ) {
     const rows = await this.sql<(EntityChangeDb & { sequence: number })[]>`
       SELECT e.*, c.sequence
       FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
       WHERE e.workspace_id = ${workspaceId} AND e.entity_id = ${entityId}
-        AND c.sequence > ${after} AND c.sequence <= ${upTo}
+        AND c.sequence > ${after} AND c.sequence <= ${upTo} ${this.altVisibility(altLocales)}
       ORDER BY c.sequence, e.ordinal
     `.catch(normalizePostgresError);
     return [...rows];

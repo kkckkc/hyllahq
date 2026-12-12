@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import type { AssetPreview } from '@hyllahq/api-types/assetDeliveryContract';
 import type { EntityAsset } from '@hyllahq/api-types/assetLinksContract';
 import type { Asset } from '@hyllahq/api-types/assetsContract';
+import type { EventPage } from '@hyllahq/api-types/eventsContract';
+import type { HistoryChange, HistoryVersion } from '@hyllahq/api-types/historyContract';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
@@ -26,6 +29,7 @@ let storage: FileStorage;
 let app: ReturnType<typeof createApp>;
 let admin: string;
 let swedishEditor: string;
+let swedishUserId: string;
 let entityId: string;
 
 const login = async (username: string) => {
@@ -203,6 +207,7 @@ beforeEach(async () => {
     created_at: now,
     updated_at: now
   });
+  swedishUserId = user.id;
   await db.workspaces.setMemberGrants(
     'default',
     user.id,
@@ -249,6 +254,92 @@ describe('alt text', () => {
     expect((await setAlt(link, 'en', 'A jacket', swedishEditor)).status).toBe(403);
   });
 
+  it('applies the record’s locale grants to inherited assets and preview fallbacks', async () => {
+    for (const code of ['nordic', 'export']) {
+      await db.catalogs.createCatalog({
+        workspace_id: 'default',
+        code,
+        label: code,
+        created_at: now
+      });
+    }
+    await db.catalogs.addToCatalog('default', entityId, 'nordic', now);
+    await db.locales.createLocale({
+      workspace_id: 'default',
+      code: 'fr',
+      label: 'French',
+      fallback_code: null,
+      enabled: true,
+      created_at: now
+    });
+    await db.locales.updateLocale('default', 'en', {
+      label: 'English',
+      fallback_code: 'fr',
+      enabled: true
+    });
+    await db.workspaces.setMemberGrants(
+      'default',
+      swedishUserId,
+      [
+        { role_id: 'editor', catalogs: ['nordic'], locales: ['sv-SE', 'fr'], attribute_groups: [] },
+        { role_id: 'viewer', catalogs: ['export'], locales: ['en'], attribute_groups: [] }
+      ],
+      now
+    );
+    const root = (await db.entities.getEntity('default', entityId))!;
+    const child = randomUUID();
+    await db.entities.createEntity({ ...root, id: child, parent_id: entityId });
+    const other = randomUUID();
+    await db.entities.createEntity({ ...root, id: other });
+    await db.catalogs.addToCatalog('default', other, 'export', now);
+
+    const image = await assetOf('image');
+    const link = await linked(image.id);
+    const bare = await assetOf('image', 'Bare');
+    for (const [id, assetId] of [
+      [child, bare.id],
+      [other, image.id]
+    ] as const) {
+      const response = await call('POST', `${base}/entities/${id}/assets`, {
+        asset_id: assetId,
+        role: 'gallery'
+      });
+      expect(response.status).toBe(201);
+    }
+    expect((await setAlt(link, 'en', 'A jacket')).status).toBe(200);
+    expect((await setAlt(link, 'fr', 'Une veste')).status).toBe(200);
+
+    const get = (path: string) => call('GET', `${base}${path}`, undefined, swedishEditor);
+    for (const id of [entityId, child]) {
+      const response = await get(`/entities/${id}/assets`);
+      expect(response.status, await response.clone().text()).toBe(200);
+      const items = (await response.json()) as EntityAsset[];
+      const item = items.find(item => item.id === link);
+      expect(item?.inherited).toBe(id === child);
+      expect(item?.alt).toEqual({ fr: 'Une veste' });
+    }
+    const preview = (locale: string) =>
+      get(`/entities/${child}/assets/preview?channel=web&locale=${locale}`);
+    expect((await preview('en')).status).toBe(403);
+    const swedish = await preview('sv-SE');
+    expect(swedish.status).toBe(200);
+    expect(
+      ((await swedish.json()) as AssetPreview).items.find(item => item.link_id === link)
+    ).toMatchObject({ alt: 'Une veste', alt_locale: 'fr' });
+    expect((await setAlt(link, 'fr', null)).status).toBe(200);
+    const noFallback = (await (await preview('sv-SE')).json()) as AssetPreview;
+    expect(noFallback.items.find(item => item.link_id === link)).toMatchObject({
+      alt: null,
+      alt_locale: null
+    });
+
+    const english = await get('/assets?missing_alt_locale=en');
+    expect(english.status).toBe(200);
+    expect(await english.json()).toMatchObject({ total: 1, items: [{ id: image.id }] });
+    const unavailable = await get('/assets?missing_alt_locale=de');
+    expect(await unavailable.json()).toMatchObject({ total: 0, items: [] });
+  });
+
   const historyPath = () => `${base}/entities/${entityId}/history`;
 
   const versions = async () =>
@@ -277,6 +368,69 @@ describe('alt text', () => {
     }
     return found.map(change => [change.old_value, change.new_value]);
   };
+
+  it('hides restricted alt-text versions and feed changes while keeping mixed changes', async () => {
+    const link = await linked((await assetOf('image')).id);
+    const [before] = await versions();
+    expect((await setAlt(link, 'en', 'A jacket')).status).toBe(200);
+    const [restricted] = await versions();
+    expect((await setAlt(link, 'sv-SE', 'En jacka')).status).toBe(200);
+    const [allowed] = await versions();
+    expect((await unlink(link)).status).toBe(200);
+    const [mixed] = await versions();
+    const get = (path: string) => call('GET', path, undefined, swedishEditor);
+
+    const list = await get(`${historyPath()}?limit=1&offset=1`);
+    expect(await list.json()).toMatchObject({
+      total: 3,
+      items: [{ sequence: allowed!.sequence, change_count: 1 }]
+    });
+    expect((await get(`${historyPath()}/${restricted!.sequence}`)).status).toBe(404);
+    const detail = await get(`${historyPath()}/${mixed!.sequence}`);
+    const { version, changes } = (await detail.json()) as {
+      version: HistoryVersion;
+      changes: HistoryChange[];
+    };
+    expect(version.change_count).toBe(2);
+    expect(changes).toMatchObject([
+      {
+        kind: 'asset_alt',
+        target_key: `${link}|sv-SE`,
+        old_value: { text: 'En jacka' },
+        new_value: null
+      },
+      { kind: 'asset', target_key: link, new_value: null }
+    ]);
+    const compare = await get(
+      `${historyPath()}-compare?from=${before!.sequence}&to=${allowed!.sequence}`
+    );
+    expect(await compare.json()).toMatchObject({
+      changes: [{ kind: 'asset_alt', target_key: `${link}|sv-SE`, new_value: { text: 'En jacka' } }]
+    });
+
+    const feed = await get(`${base}/events?after=${before!.sequence}&limit=1`);
+    expect(await feed.json()).toMatchObject({ events: [], position: restricted!.sequence });
+    const issued = await call('POST', '/auth/tokens', {
+      name: 'Swedish feed',
+      workspace: 'default',
+      capabilities: ['workspace.view', 'data.view'],
+      locales: ['sv-SE']
+    });
+    expect(issued.status, await issued.clone().text()).toBe(201);
+    const { token } = (await issued.json()) as { token: string };
+    const next = await app.request(`/api${base}/events?after=${restricted!.sequence}`, {
+      headers: { authorization: `Bearer ${token}` }
+    });
+    expect(next.status).toBe(200);
+    const page = (await next.json()) as EventPage;
+    expect(
+      page.events.map(event => [event.sequence, event.changes.map(change => change.target_key)])
+    ).toEqual([
+      [allowed!.sequence, [`${link}|sv-SE`]],
+      [mixed!.sequence, [`${link}|sv-SE`, link]]
+    ]);
+    expect(page.position).toBe(mixed!.sequence);
+  });
 
   it('is recorded in the history of the record, and goes with an unlinked link', async () => {
     const link = await linked((await assetOf('image', 'front.jpg')).id);

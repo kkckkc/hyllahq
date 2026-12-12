@@ -158,7 +158,9 @@ export const assetsContract = {
           missing_alt_locale: z
             .string()
             .optional()
-            .describe('Images with a link that has no alt text in this locale'),
+            .describe(
+              'Images with a link that has no alt text in this locale, for records the caller can read in that locale'
+            ),
           usage: z.enum(['unused']).optional().describe('Assets with no link to a record'),
           duplicates: z
             .enum(['possible'])

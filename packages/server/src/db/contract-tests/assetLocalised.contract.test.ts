@@ -109,11 +109,11 @@ for (const { driver, create, skip } of databases) {
       return row;
     };
 
-    const link = async (assetId: string) => {
+    const link = async (assetId: string, recordId = entityId) => {
       const row: AssetLinkDb = {
         workspace_id: 'default',
         id: randomUUID(),
-        entity_id: entityId,
+        entity_id: recordId,
         asset_id: assetId,
         role_code: 'gallery',
         sort_order: 0,
@@ -204,6 +204,43 @@ for (const { driver, create, skip } of databases) {
       expect(await missing('en')).toEqual([]);
       // Neither a document nor an image that is not linked has anything to describe
       expect(await missing('de')).toEqual([complete.id, partial.id].sort());
+    });
+
+    it('uses the root catalog of each asset link when filtering for missing alt text', async () => {
+      const root = (await db.entities.getEntity('default', entityId))!;
+      const child = randomUUID();
+      const other = randomUUID();
+      await db.entities.createEntity({ ...root, id: child, parent_id: entityId });
+      await db.entities.createEntity({ ...root, id: other });
+      await db.catalogs.createCatalog({
+        workspace_id: 'default',
+        code: 'visible',
+        label: 'Visible',
+        created_at: now
+      });
+      await db.catalogs.addToCatalog('default', entityId, 'visible', now);
+      const complete = await asset();
+      const partial = await asset();
+      const completeLink = await link(complete.id, child);
+      await link(complete.id, other);
+      await link(partial.id, child);
+      await db.assetLinks.setAlt(alt(completeLink.id, 'en', 'A jacket'));
+
+      const filter = {
+        workspaceId: 'default',
+        missingAltLocale: 'en',
+        sort: 'recent',
+        limit: 1,
+        offset: 0
+      } as const;
+      expect(
+        await db.assets.listAssets({ ...filter, missingAltCatalogs: ['visible'] })
+      ).toMatchObject({ total: 1, items: [{ id: partial.id }] });
+      expect(await db.assets.listAssets({ ...filter, missingAltCatalogs: [] })).toEqual({
+        total: 0,
+        items: []
+      });
+      expect((await db.assets.listAssets(filter)).total).toBe(2);
     });
 
     it('keeps one file per asset, purpose and locale, and returns the one it replaces', async () => {

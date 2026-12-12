@@ -173,7 +173,7 @@ export const assetDeliveryContract = {
         description:
           'What a channel receives of the record’s assets in a locale: those delivered, with their ' +
           'renditions and the locale fallbacks used, those held back and why, and the result of the ' +
-          'channel’s rules'
+          'channel’s rules. The requested locale must be readable on the record, and alt text uses only readable locales.'
       })
       .input(
         entityParams.extend({

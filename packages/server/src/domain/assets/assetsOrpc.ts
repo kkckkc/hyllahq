@@ -1,6 +1,7 @@
 import { assetsContract } from '@hyllahq/api-types/assetsContract';
 import { addDays, dateOf } from '@hyllahq/api-types/assetRights';
 import { ASSET_EXPIRY_WARNING_DAYS } from '@hyllahq/api-types/assetsContract';
+import { scopeOf } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
@@ -33,13 +34,29 @@ export const createAssetsRouter = (storage: FileStorage) =>
     assets: {
       list: base.assets.list.handler(async ({ input, context }) => {
         await requireWorkspace(context.db, input.workspace);
+        const access = context.event.context.access!;
+        const locale = input.missing_alt_locale;
+        const catalogs =
+          locale === undefined
+            ? 'all'
+            : scopeOf(
+                {
+                  ...access,
+                  grants: access.grants.filter(
+                    grant =>
+                      grant.scope?.locales === undefined || grant.scope.locales.includes(locale)
+                  )
+                },
+                'data.view'
+              );
         const [{ items, total }, counts] = await Promise.all([
           context.db.assets.listAssets({
             workspaceId: input.workspace,
             kind: input.kind,
             tags: input.tags,
             search: input.q?.trim(),
-            missingAltLocale: input.missing_alt_locale,
+            missingAltLocale: locale,
+            missingAltCatalogs: catalogs === 'all' ? undefined : catalogs,
             rights:
               input.rights === undefined
                 ? undefined

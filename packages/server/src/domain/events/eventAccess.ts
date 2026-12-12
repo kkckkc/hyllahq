@@ -1,12 +1,13 @@
 import type { ChangeEvent } from '@hyllahq/api-types/eventsContract';
 import { type Access, authorize, authorizeSomewhere } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
+import { assetAltLocale } from '../history/historyService';
 import { groupsByAttribute, recordCatalogs } from '../workspace/recordAccess';
 import type { BuiltEvent } from './changeEvents';
 
 /**
- * Leaves out the events the access may not see, and narrows value events to the locales and
- * attributes it may read. Configuration needs `workspace.view`; records and values need `data.view`
+ * Leaves out the events the access may not see, and narrows value and alt-text changes to what
+ * it may read. Configuration needs `workspace.view`; records and values need `data.view`
  * for the record, judged by the catalogs it is in now, or for a record that is gone, by those it
  * was logged in.
  */
@@ -50,7 +51,14 @@ export const filterForAccess = async (
     const catalogs = await reachOf(built);
     if (catalogs === null) continue;
     if (event.topic === 'records') {
-      visible.push(event);
+      const changes = event.changes.filter(change => {
+        if (change.kind !== 'asset_alt') return true;
+        const locale = assetAltLocale(change.target_key);
+        return locale !== null && authorize(access, 'data.view', { catalogs, locale });
+      });
+      if (changes.length > 0 || event.type !== 'record.updated') {
+        visible.push({ ...event, changes });
+      }
       continue;
     }
     groups ??= await groupsByAttribute(db, workspace);
