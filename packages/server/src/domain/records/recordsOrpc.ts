@@ -31,7 +31,7 @@ const recordFilter = async (
 ): Promise<EntityFilter> => {
   const reach = catalogReach(access);
   if (root_matches !== 'true') {
-    const { q, outdated_locale, completeness_channel, ...rest } = search;
+    const { catalog, q, outdated_locale, completeness_channel, ...rest } = search;
     const { completeness_locale, completeness_max, ...plain } = rest;
     const searchOnly = [
       q,
@@ -45,7 +45,7 @@ const recordFilter = async (
         message: 'These filters need root_matches=true'
       });
     }
-    return { ...plain, entity_type_id, parent_id, ...reach };
+    return { ...plain, entity_type_id, parent_id, root_catalog: catalog, ...reach };
   }
   if (entity_type_id === undefined) {
     throw new ORPCError('BAD_REQUEST', { message: 'root_matches needs an entity_type_id' });
