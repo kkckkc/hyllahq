@@ -1,6 +1,9 @@
 export type TokenType = 'access' | 'refresh';
 
-export type TokenClaims = { sub: string; type: TokenType };
+export type TokenClaims = { sub: string } & (
+  | { type: 'access'; devSwitcherFamilyId?: string }
+  | { type: 'refresh' }
+);
 
 export type TokenService = {
   sign(claims: TokenClaims): string;

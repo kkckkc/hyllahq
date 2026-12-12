@@ -19,6 +19,8 @@
       In local development, the user menu and workspace chooser let a developer unlock the switcher with a developer
       key and sign in as any active person without their password, even when the current user has no workspace access.
       Open tabs hide the previous user's actions and reload as the new user, even if a session refresh was pending.
+      Disabling the switcher ends sessions it issued. Developers can sign in normally or start a new switcher
+      session after re-enabling the feature.
       Production startup rejects the switcher settings.
 
     - @id:hh.access.workspace-switcher

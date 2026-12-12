@@ -85,6 +85,13 @@ export class PostgresAuthDatabase extends PostgresDatabaseBase implements AuthDa
     `.catch(normalizePostgresError);
   }
 
+  async getRefreshSessionById(id: string) {
+    const rows = await this.sql<RefreshSessionDb[]>`
+      SELECT * FROM auth_refresh_session WHERE id = ${id}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
   async getRefreshSessionByTokenHash(tokenHash: string) {
     const rows = await this.sql<RefreshSessionDb[]>`
       SELECT * FROM auth_refresh_session WHERE token_hash = ${tokenHash}
@@ -104,6 +111,13 @@ export class PostgresAuthDatabase extends PostgresDatabaseBase implements AuthDa
     await this.sql`
       UPDATE auth_refresh_session SET revoked_at = ${at}
       WHERE family_id = ${familyId} AND revoked_at IS NULL
+    `.catch(normalizePostgresError);
+  }
+
+  async revokeDevSwitcherRefreshSessions(at: Date) {
+    await this.sql`
+      UPDATE auth_refresh_session SET revoked_at = ${at}
+      WHERE origin = 'dev-switcher' AND revoked_at IS NULL
     `.catch(normalizePostgresError);
   }
 

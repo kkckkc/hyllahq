@@ -2,7 +2,7 @@ import { H3, HTTPError } from 'h3';
 import type { AuthProvider } from './auth/authProvider';
 import type { PasswordHasher } from './auth/passwordHasher';
 import type { TokenService } from './auth/tokenService';
-import type { ServerConfig } from './config';
+import { isDevUserSwitcherEnabled, type ServerConfig } from './config';
 import type { DatabaseAdapter } from './db/database';
 import { createAttributesHandler } from './domain/attributes/attributesOrpc';
 import { createEntitiesHandler } from './domain/entities/entitiesOrpc';
@@ -103,7 +103,8 @@ export const createApp = (deps: AppDependencies) => {
     createAuthMiddleware(
       deps.db,
       deps.tokenService,
-      createClientIpResolver(deps.config.trustedProxies)
+      createClientIpResolver(deps.config.trustedProxies),
+      isDevUserSwitcherEnabled(deps.config)
     )
   );
   app.use(createProtectedAuthHandler(deps));

@@ -114,13 +114,14 @@ export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDataba
 
   async createRefreshSession(session: RefreshSessionDb) {
     this.run(
-      `INSERT INTO auth_refresh_session (id, family_id, user_id, token_hash, issued_at,
+      `INSERT INTO auth_refresh_session (id, family_id, user_id, origin, token_hash, issued_at,
          expires_at, consumed_at, replaced_by, revoked_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         session.id,
         session.family_id,
         session.user_id,
+        session.origin,
         session.token_hash,
         session.issued_at.toISOString(),
         session.expires_at.toISOString(),
@@ -129,6 +130,10 @@ export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDataba
         session.revoked_at?.toISOString() ?? null
       ]
     );
+  }
+
+  async getRefreshSessionById(id: string) {
+    return this.get('SELECT * FROM auth_refresh_session WHERE id = ?', [id], mapSession);
   }
 
   async getRefreshSessionByTokenHash(tokenHash: string) {
@@ -152,6 +157,14 @@ export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDataba
     this.run(
       'UPDATE auth_refresh_session SET revoked_at = ? WHERE family_id = ? AND revoked_at IS NULL',
       [at.toISOString(), familyId]
+    );
+  }
+
+  async revokeDevSwitcherRefreshSessions(at: Date) {
+    this.run(
+      `UPDATE auth_refresh_session SET revoked_at = ?
+       WHERE origin = 'dev-switcher' AND revoked_at IS NULL`,
+      [at.toISOString()]
     );
   }
 
