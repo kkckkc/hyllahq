@@ -139,7 +139,8 @@ const Editor = ({
         workspace,
         id: attribute.id,
         localizable: draft.localizable,
-        scopable: draft.scopable
+        scopable: draft.scopable,
+        config: configFrom(draft)
       };
       if (
         !confirmed &&
@@ -163,7 +164,6 @@ const Editor = ({
         overridable: draft.overridable,
         sources: draft.sources,
         archived: draft.archived,
-        config: configFrom(draft),
         migration: confirmed
           ? {
               discard_incompatible: confirmed.problems.some(

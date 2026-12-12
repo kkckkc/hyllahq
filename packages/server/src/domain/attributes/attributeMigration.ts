@@ -9,6 +9,7 @@ import { recordAudit, snapshot } from '../audit/auditService';
 import { openChangeSet } from '../history/historyService';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import { rebuildProjection, recordValueChange, removeValue, subtree } from '../values/valueService';
+import { attributeConfigChangeProblem } from './attributeConfig';
 import {
   type AttributeDefinition,
   AttributeValueError,
@@ -98,8 +99,15 @@ const plan = async (
   }
   if (change.config !== undefined) {
     const parsed = attributeConfigSchemas[type].safeParse(change.config);
-    if (parsed.success) config = parsed.data as Record<string, unknown>;
-    else blocked(parsed.error.issues.map(issue => issue.message).join('; '));
+    if (parsed.success) {
+      config = parsed.data as Record<string, unknown>;
+      if (!typeChanges) {
+        const message = await attributeConfigChangeProblem(db, workspaceId, attribute, config);
+        if (message) blocked(message);
+      }
+    } else {
+      blocked(parsed.error.issues.map(issue => issue.message).join('; '));
+    }
   }
   if (!typeChanges && localizable === attribute.localizable && scopable === attribute.scopable) {
     blocked('Nothing to migrate: the type and the locale and channel settings are unchanged');
