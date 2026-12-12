@@ -11,7 +11,7 @@ import { createAuthProvider } from '../../auth/authProviderRegistry';
 import { createJwtTokenService } from '../../auth/jwtTokenService';
 import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
-import { createDatabase } from '../../db/factory';
+import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { createMemoryStorage } from '../../storage/memoryStorage';
 import type { FileStorage } from '../../storage/fileStorage';
 import { bytesOf } from '../../storage/fileStorage';
@@ -116,7 +116,7 @@ const VTT = 'WEBVTT\n\n00:00.000 --> 00:02.000\nHello\n';
 const PDF = '%PDF-1.4\n%care instructions\n';
 
 beforeEach(async () => {
-  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  db = await createTestDatabase();
   storage = createMemoryStorage();
   await createAdminUser(db, argon2PasswordHasher, {
     username: 'admin',

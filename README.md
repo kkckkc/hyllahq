@@ -26,7 +26,7 @@ The web app runs on http://localhost:5180 and proxies `/api` to the server on po
 ## E2E tests
 
 `pnpm test:e2e:api` starts the real server on a freshly seeded database, on SQLite and, when
-`TEST_DATABASE_URL` is set, PostgreSQL (the tables of that database are dropped, so use a scratch database). `pnpm test:e2e:ui`
+`TEST_DATABASE_URL` is set, PostgreSQL (the tables of that database are dropped, so use the test database described under [PostgreSQL tests](#postgresql-tests)). `pnpm test:e2e:ui`
 runs Playwright against the seeded demo data; it starts the server (port 3190, own SQLite file) and
 web app (port 5190) itself. Run `pnpm --filter @hyllahq/e2e exec playwright install chromium` once.
 The UI tests are not part of CI yet.
@@ -40,7 +40,8 @@ review; Dependabot opens weekly update PRs for npm packages, GitHub Actions and 
 ## Database
 
 SQLite is the default and needs no setup. For PostgreSQL, run `docker compose up -d` and set
-`DB_DRIVER=postgres` and `DATABASE_URL` in `packages/server/.env`.
+`DB_DRIVER=postgres` and `DATABASE_URL` in `packages/server/.env`. See [PostgreSQL tests](#postgresql-tests)
+for the contract suite.
 
 Migrations are applied when the server (or bootstrap) starts. To change the schema, add both
 `NNN_name.sqlite.sql` and `NNN_name.postgres.sql` in `packages/server/src/db/migrations`. Never
@@ -151,7 +152,8 @@ Set these in `packages/server/.env`. The server refuses to start with any of the
 For `pnpm dev`, set `DEV_USER_SWITCHER_TRUSTED_PROXIES=127.0.0.1` for the Vite proxy. Open
 `http://localhost:5180`, sign in, and open **Switch user (dev)** from the user menu or the workspace
 chooser. Enter the developer key to switch to any active person without their password. The browser
-keeps the key in memory for the current tab, so you can switch back from a user with no workspace access.
+keeps the key in memory until the tab reloads. A successful switch reloads open HyllaHQ tabs. To
+switch again, open the switcher and re-enter the developer key.
 
 For direct API access, connect from loopback and send the key in `X-Dev-Switcher-Key` on the user list
 and switch requests. A connection from an address listed as a trusted proxy must supply a valid
@@ -458,9 +460,24 @@ pnpm test:db-contract   # set TEST_DATABASE_URL to also cover PostgreSQL
 pnpm build
 ```
 
-With the compose database, `TEST_DATABASE_URL=postgresql://hyllahq:hyllahq@localhost:5433/hyllahq`.
-
 ### PostgreSQL tests
+
+Use a database that is only for tests, with its own role that has `CREATEDB`, so that the tests
+never touch development data. With the local PostgreSQL on port 5432:
+
+```bash
+TEST_DATABASE_URL=postgresql://hyllahq_test:hyllahq_test@localhost:5432/hyllahq_test pnpm test:db-contract
+```
+
+Append a file name such as `variants.contract.test.ts` to run one file. The suite uses SQLite alone
+when `TEST_DATABASE_URL` is unset. To create the role and database once:
+
+```sql
+CREATE ROLE hyllahq_test LOGIN PASSWORD 'hyllahq_test' CREATEDB;
+CREATE DATABASE hyllahq_test OWNER hyllahq_test;
+```
+
+With the compose database instead, use `postgresql://hyllahq:hyllahq@localhost:5433/hyllahq`.
 
 The database contract tests (`packages/server/src/db/contract-tests/*.contract.test.ts`) run every
 repository against SQLite (in memory) and, when `TEST_DATABASE_URL` is set, PostgreSQL. CI requires

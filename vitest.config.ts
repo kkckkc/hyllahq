@@ -35,6 +35,7 @@ export default defineConfig({
           name: 'db',
           environment: 'node',
           setupFiles: ['./vitest.setup.ts'],
+          globalSetup: ['./packages/server/src/db/contract-tests/dbTestsGlobalSetup.ts'],
           include: ['packages/*/src/**/*.db.test.ts'],
           exclude
         }

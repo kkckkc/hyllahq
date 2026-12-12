@@ -14090,7 +14090,7 @@
       },
       "patch": {
         "operationId": "attributes.update",
-        "description": "Updates the definition. When a locale or channel migration is confirmed, applies it in the same transaction as the definition changes\n\nAccess: `schema.edit` in the workspace.",
+        "description": "Updates the definition. Successful concurrent patches to different fields preserve both edits. When a locale or channel migration is confirmed, applies it in the same transaction as the definition changes\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -35696,7 +35696,7 @@
     "/workspaces/{workspace}/channels/{channel}/export": {
       "get": {
         "operationId": "channels.export",
-        "description": "One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, and prices are limited to the channel currencies\n\nAccess: `data.view` in the workspace.",
+        "description": "Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Variants follow the catalog membership of their root record. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, and prices are limited to the channel currencies\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",

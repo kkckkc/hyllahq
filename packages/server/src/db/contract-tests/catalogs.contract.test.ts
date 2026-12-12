@@ -141,8 +141,8 @@ for (const { driver, create, skip } of databases) {
         const first = await makeEntity();
         const second = await makeEntity();
 
-        await db.catalogs.addToCatalog('default', first, 'sweden', now);
-        await db.catalogs.addToCatalog('default', first, 'sweden', now);
+        expect(await db.catalogs.addToCatalog('default', first, 'sweden', now)).toBe(true);
+        expect(await db.catalogs.addToCatalog('default', first, 'sweden', now)).toBe(false);
         await db.catalogs.addToCatalog('default', first, 'norway', now);
         await db.catalogs.addToCatalog('default', second, 'sweden', now);
 

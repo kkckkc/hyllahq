@@ -142,35 +142,43 @@ const router = base.router({
       return (await context.db.catalogs.listForEntity(input.workspace, root.id)).map(toCatalog);
     }),
 
-    add: assortment.add.handler(async ({ input, context }) => {
-      const entity = await requireEntity(context.db, input.workspace, input.id);
-      if (entity.parent_id !== null) {
-        throw new ORPCError('BAD_REQUEST', {
-          message: 'A variant is in the catalogs of its root, so it cannot be added to a catalog'
-        });
-      }
-      const catalog = await requireCatalog(context.db, input.workspace, input.catalog_code);
-      requireCatalogReach(context.event.context.access!, catalog.code);
-      await context.db.core.transaction(async tx => {
+    add: assortment.add.handler(({ input, context }) =>
+      context.db.core.transaction(async tx => {
+        await tx.catalogs.lockAssortment(input.workspace, input.id);
+        const entity = await requireEntity(tx, input.workspace, input.id);
+        if (entity.parent_id !== null) {
+          throw new ORPCError('BAD_REQUEST', {
+            message: 'A variant is in the catalogs of its root, so it cannot be added to a catalog'
+          });
+        }
+        const catalog = await requireCatalog(tx, input.workspace, input.catalog_code);
+        requireCatalogReach(context.event.context.access!, catalog.code);
         const before = await codesOf(tx, input.workspace, entity.id);
-        if (before.includes(catalog.code)) return;
-        await tx.catalogs.addToCatalog(input.workspace, entity.id, catalog.code, new Date());
-        await recordEntityEvent(
-          tx,
-          auditContextOf(context.event, input.workspace),
-          'update',
-          entity,
-          entity,
-          { before, after: [...before, catalog.code] }
+        const added = await tx.catalogs.addToCatalog(
+          input.workspace,
+          entity.id,
+          catalog.code,
+          new Date()
         );
-      });
-      return toCatalog(catalog);
-    }),
+        if (added) {
+          await recordEntityEvent(
+            tx,
+            auditContextOf(context.event, input.workspace),
+            'update',
+            entity,
+            entity,
+            { before, after: [...before, catalog.code] }
+          );
+        }
+        return toCatalog(catalog);
+      })
+    ),
 
     remove: assortment.remove.handler(async ({ input, context }) => {
-      const entity = await requireEntity(context.db, input.workspace, input.id);
-      requireCatalogReach(context.event.context.access!, input.catalog);
       await context.db.core.transaction(async tx => {
+        await tx.catalogs.lockAssortment(input.workspace, input.id);
+        const entity = await requireEntity(tx, input.workspace, input.id);
+        requireCatalogReach(context.event.context.access!, input.catalog);
         const before = await codesOf(tx, input.workspace, entity.id);
         const removed = await tx.catalogs.removeFromCatalog(
           input.workspace,

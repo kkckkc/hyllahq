@@ -5,7 +5,7 @@ import { createAuthProvider } from '@hyllahq/server/auth/authProviderRegistry';
 import { createJwtTokenService } from '@hyllahq/server/auth/jwtTokenService';
 import { loadServerConfig } from '@hyllahq/server/config';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
-import { createDatabase } from '@hyllahq/server/db/factory';
+import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { parseCsv } from '@hyllahq/server/domain/transfers/csv';
 import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
@@ -76,7 +76,7 @@ const value = async (entity: string, attribute: string, locale = '*') =>
   )?.value;
 
 beforeEach(async () => {
-  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  db = await createTestDatabase();
   await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
   app = createApp({
     passwordHasher: argon2PasswordHasher,

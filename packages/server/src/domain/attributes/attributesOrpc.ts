@@ -394,7 +394,7 @@ const router = base.router({
     update: attributes.update.handler(({ input, context }) =>
       context.db.core.transaction(async tx => {
         const current = found(
-          await tx.attributes.getAttribute(input.workspace, input.id),
+          await tx.attributes.getAttributeForUpdate(input.workspace, input.id),
           'Attribute not found'
         );
 
@@ -515,7 +515,7 @@ const router = base.router({
     applyMigration: attributes.applyMigration.handler(({ input, context }) =>
       context.db.core.transaction(async tx => {
         const current = found(
-          await tx.attributes.getAttribute(input.workspace, input.id),
+          await tx.attributes.getAttributeForUpdate(input.workspace, input.id),
           'Attribute not found'
         );
         const type = input.type ?? current.type;

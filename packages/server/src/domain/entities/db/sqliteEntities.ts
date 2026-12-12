@@ -247,17 +247,25 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
           AND ce.catalog_code = ?)`);
       params.push(filter.catalog);
     }
+    const rootConditions: string[] = [];
+    if (filter.root_catalog !== undefined) {
+      rootConditions.push(`EXISTS (SELECT 1 FROM catalog_entity ce
+        WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = a.id
+          AND ce.catalog_code = ?)`);
+      params.push(filter.root_catalog);
+    }
     if (filter.in_catalogs !== undefined) {
-      conditions.push(`EXISTS (SELECT 1 FROM catalog_entity ce
-        WHERE ce.workspace_id = entity.workspace_id
-          AND ce.catalog_code IN (SELECT value FROM json_each(?))
-          AND ce.entity_id IN (WITH RECURSIVE a(id, parent_id) AS (
-            SELECT x.id, x.parent_id FROM entity x
-              WHERE x.workspace_id = entity.workspace_id AND x.id = entity.id
-            UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
-              WHERE p.workspace_id = entity.workspace_id)
-            SELECT id FROM a WHERE parent_id IS NULL))`);
+      rootConditions.push(`EXISTS (SELECT 1 FROM catalog_entity ce
+        WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = a.id
+          AND ce.catalog_code IN (SELECT value FROM json_each(?)))`);
       params.push(JSON.stringify(filter.in_catalogs));
+    }
+    if (rootConditions.length > 0) {
+      conditions.push(`EXISTS (WITH RECURSIVE a(id, parent_id) AS (
+        SELECT entity.id, entity.parent_id
+        UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
+          WHERE p.workspace_id = entity.workspace_id)
+        SELECT 1 FROM a WHERE a.parent_id IS NULL AND ${rootConditions.join(' AND ')})`);
     }
     if (filter.matching_roots !== undefined) {
       const search = this.searchConditions(workspaceId, filter.matching_roots);

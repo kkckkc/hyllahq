@@ -6,7 +6,7 @@ import { createAuthProvider } from '../../auth/authProviderRegistry';
 import { createJwtTokenService } from '../../auth/jwtTokenService';
 import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
-import { createDatabase } from '../../db/factory';
+import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { createAdminUser } from '../auth/createAdminUser';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
@@ -86,7 +86,7 @@ const make = async (catalog_codes: string[]) => {
 const ids = (items: { id: string }[]) => items.map(item => item.id).sort();
 
 beforeEach(async () => {
-  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  db = await createTestDatabase();
   await createAdminUser(db, argon2PasswordHasher, {
     username: 'admin',
     password
@@ -286,17 +286,34 @@ describe('a user limited to a catalog', () => {
     expect(ids(inSweden)).toEqual([swe]);
   });
 
-  it('is held to its catalogs in a channel export', async () => {
-    await call('POST', `${base}/channels`, {
+  it('applies the channel assortment and record access to an export', async () => {
+    const shared = await make(['sweden', 'norway']);
+    const channel = await call('POST', `${base}/channels`, {
       code: 'web',
       label: 'Web',
       catalog_code: 'sweden'
     });
-    const { cookie } = await userWith('sv', [{ role: 'editor', catalogs: ['sweden'] }]);
-    const exported = (await (
-      await call('GET', `${base}/channels/web/export`, undefined, cookie)
-    ).json()) as { entity_id: string }[];
-    expect(exported.map(entry => entry.entity_id)).toEqual([swe]);
+    expect(channel.status).toBe(201);
+    const workspaceAdmin = await userWith('workspace-admin', [
+      { role: 'workspace_admin', catalogs: [] }
+    ]);
+    const norwayReader = await userWith('norway-reader', [
+      { role: 'viewer', catalogs: ['norway'] }
+    ]);
+    const exportedIds = async (cookie: string) => {
+      const response = await call('GET', `${base}/channels/web/export`, undefined, cookie);
+      expect(response.status).toBe(200);
+      const exported = (await response.json()) as { entity_id: string }[];
+      return exported.map(entry => entry.entity_id).sort();
+    };
+
+    expect(await exportedIds(workspaceAdmin.cookie)).toEqual([swe, shared].sort());
+    expect(await exportedIds(norwayReader.cookie)).toEqual([shared]);
+
+    const update = await call('PATCH', `${base}/channels/web`, { catalog_code: null });
+    expect(update.status).toBe(200);
+    expect(await exportedIds(workspaceAdmin.cookie)).toEqual([swe, nor, loose, shared].sort());
+    expect(await exportedIds(norwayReader.cookie)).toEqual([nor, shared].sort());
   });
 });
 

@@ -49,6 +49,13 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
     return result.count === 1;
   }
 
+  async lockAssortment(workspaceId: string, entityId: string) {
+    const key = JSON.stringify(['hyllahq.assortment', workspaceId, entityId]);
+    await this.sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`.catch(
+      normalizePostgresError
+    );
+  }
+
   async listForEntity(workspaceId: string, entityId: string) {
     return await this.sql<CatalogDb[]>`
       SELECT c.* FROM catalog c
@@ -75,11 +82,12 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
   }
 
   async addToCatalog(workspaceId: string, entityId: string, code: string, createdAt: Date) {
-    await this.sql`
+    const result = await this.sql`
       INSERT INTO catalog_entity (workspace_id, catalog_code, entity_id, created_at)
       VALUES (${workspaceId}, ${code}, ${entityId}, ${createdAt})
       ON CONFLICT (workspace_id, entity_id, catalog_code) DO NOTHING
     `.catch(normalizePostgresError);
+    return result.count === 1;
   }
 
   async removeFromCatalog(workspaceId: string, entityId: string, code: string) {

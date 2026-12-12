@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { WebhookConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
-import { createDatabase } from '../../db/factory';
+import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { recordAudit } from '../audit/auditService';
 import { recordChanges } from '../history/historyService';
 import type { WebhookDb } from './db/webhooksDatabase';
@@ -45,7 +45,7 @@ const config: WebhookConfig = {
 };
 
 beforeEach(async () => {
-  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  db = await createTestDatabase();
   clock = new Date('2026-06-01T12:00:00.000Z');
   received = [];
   answers = [];

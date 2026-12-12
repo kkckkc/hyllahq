@@ -5,7 +5,7 @@ import { createAuthProvider } from './auth/authProviderRegistry';
 import { createJwtTokenService } from './auth/jwtTokenService';
 import { loadServerConfig } from './config';
 import type { DatabaseAdapter } from './db/database';
-import { createDatabase } from './db/factory';
+import { createTestDatabase } from './db/contract-tests/createTestDatabase';
 import { createAdminUser } from './domain/auth/createAdminUser';
 import { ensureSystemSchedules } from './domain/jobs/scheduling';
 
@@ -16,7 +16,7 @@ let db: DatabaseAdapter;
 let app: ReturnType<typeof createApp>;
 
 beforeEach(async () => {
-  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  db = await createTestDatabase();
   await createAdminUser(db, argon2PasswordHasher, {
     ...credentials,
     email: 'admin@example.com'

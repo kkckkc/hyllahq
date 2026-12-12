@@ -18,6 +18,7 @@
     - @id:hh.access.dev-user-switch @experimental
       In local development, the user menu and workspace chooser let a developer unlock the switcher with a developer
       key and sign in as any active person without their password, even when the current user has no workspace access.
+      Open tabs hide the previous user's actions and reload as the new user.
       Production startup rejects the switcher settings.
 
     - @id:hh.access.workspace-switcher
@@ -107,7 +108,8 @@
     - @id:hh.model.attributes
       Administrators can define attributes of many types (text, rich text, number, measurement, select, multi-select,
       boolean, date, price, asset reference, table, entity reference), archive them rather than delete them, and
-      organize them into attribute groups.
+      organize them into attribute groups. Successful concurrent API updates to different fields of the same
+      attribute preserve both edits.
 
     - @id:hh.model.attribute-scope
       Attributes and groups can be global or local to an entity type or family, and can be promoted or demoted
@@ -448,7 +450,8 @@
     - @id:hh.catalogs.assortment
       Users with edit rights can add a record to any number of catalogs and remove it again; its variants follow the
       record. A record shows its catalogs, the record list can be filtered by catalog, and a catalog that still has
-      records cannot be deleted.
+      records cannot be deleted. Repeated adds succeed, and only actual membership changes appear in the audit log
+      and record history.
 
     - @id:hh.catalogs.scoped-content @status:planned
       A catalog can carry catalog-scoped content that differs from the workspace's.
@@ -477,7 +480,9 @@
       check and reports each value before and after but saves nothing.
 
     - @id:hh.integration.channel-export
-      A channel's records can be exported flattened to its syndication level.
+      A channel exports records the caller can see in its assigned catalog, or across the workspace if it has no
+      catalog. Variants follow their root record's catalog membership, and the export is flattened to the channel's
+      syndication level.
 
     - @id:hh.integration.external-identifiers
       Records can carry identifiers from external systems (ERP, GTIN, supplier SKU) that are unique per system.

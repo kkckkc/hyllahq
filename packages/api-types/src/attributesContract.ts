@@ -519,7 +519,7 @@ export const attributesContract = {
         method: 'PATCH',
         path: '/workspaces/{workspace}/attributes/{id}',
         description:
-          'Updates the definition. When a locale or channel migration is confirmed, applies it in the same transaction as the definition changes'
+          'Updates the definition. Successful concurrent patches to different fields preserve both edits. When a locale or channel migration is confirmed, applies it in the same transaction as the definition changes'
       })
       .input(
         attributeParams.extend({

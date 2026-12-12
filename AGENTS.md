@@ -32,13 +32,21 @@ See `README.md` for commands and architecture. Use `pnpm` for everything.
 - API changes start with the contract in `packages/api-types`; afterwards run `pnpm openapi` to regenerate the
   checked-in `docs/openapi.json` (CI fails when it is out of date)
 - Database access goes through a repository interface with SQLite and PostgreSQL
-  implementations under `server/src/domain/<area>/db/`, covered by the contract tests (`pnpm test:db-contract`; set
-  `TEST_DATABASE_URL` to include PostgreSQL, see the README section "PostgreSQL tests")
+  implementations under `server/src/domain/<area>/db/`, covered by the contract tests (`pnpm test:db-contract`; PostgreSQL runs in CI, see "CI-only checks")
 - Configuration is read from the environment only in `server/src/config.ts`
 
 ## Before committing
 
 `pnpm openapi && pnpm format && pnpm lint && pnpm test && pnpm test:db`
+
+## CI-only checks
+
+Keep local runs lean. CI runs the PostgreSQL tests (`pnpm test:db-contract`, `pnpm test:db` with
+`TEST_DB_DRIVER=postgres`, `pnpm test:e2e:api`), so agents do not need to run them locally; the default
+`pnpm test` and `pnpm test:db` run on SQLite. Likewise do not run the whole Playwright suite
+(`pnpm test:e2e:ui`); run only the specs that cover what you changed. Use a focused PostgreSQL run
+only to debug a failure CI reported or a PostgreSQL-specific change; see the README section
+"PostgreSQL tests".
 
 ## Git
 
