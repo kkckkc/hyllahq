@@ -78,6 +78,11 @@ const serverEnvSchema = z.object({
   DEV_API_DELAY_MS: z.coerce.number().int().min(0).default(0),
   DEV_API_DELAY_VARIANCE_MS: z.coerce.number().int().min(0).default(0),
   DEV_USER_SWITCHER_ENABLED: z.enum(['true', 'false']).default('false'),
+  DEV_USER_SWITCHER_KEY: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/, 'Expected 64 lowercase hexadecimal characters')
+    .optional(),
+  DEV_USER_SWITCHER_TRUSTED_PROXIES: proxyListSchema.prefault(''),
   IMPORT_MAX_FILE_BYTES: z.coerce
     .number()
     .int()
@@ -91,7 +96,13 @@ const serverEnvSchema = z.object({
 });
 
 // Local development conveniences; they must never be switched on in production
-const devEnvKeys = ['DEV_API_DELAY_MS', 'DEV_API_DELAY_VARIANCE_MS', 'DEV_USER_SWITCHER_ENABLED'];
+const devEnvKeys = [
+  'DEV_API_DELAY_MS',
+  'DEV_API_DELAY_VARIANCE_MS',
+  'DEV_USER_SWITCHER_ENABLED',
+  'DEV_USER_SWITCHER_KEY',
+  'DEV_USER_SWITCHER_TRUSTED_PROXIES'
+];
 
 const positiveInt = (fallback: number) => z.coerce.number().int().positive().default(fallback);
 
@@ -165,6 +176,8 @@ export type ServerConfig = {
     apiDelayMs: number;
     apiDelayVarianceMs: number;
     userSwitcherEnabled: boolean;
+    userSwitcherKey?: string;
+    userSwitcherTrustedProxies: string[];
   };
   jwt: {
     secret: string;
@@ -290,6 +303,12 @@ export const loadServerConfig = (env: Env): ServerConfig => {
       `Invalid configuration:\nDevelopment options are not allowed in production: ${usedDevKeys.join(', ')}`
     );
   }
+  const userSwitcherEnabled = values.DEV_USER_SWITCHER_ENABLED === 'true';
+  if (userSwitcherEnabled && !values.DEV_USER_SWITCHER_KEY) {
+    throw new Error(
+      'Invalid configuration:\nDEV_USER_SWITCHER_KEY is required when the dev user switcher is enabled'
+    );
+  }
   return {
     port: values.PORT,
     isProduction,
@@ -309,7 +328,9 @@ export const loadServerConfig = (env: Env): ServerConfig => {
     dev: {
       apiDelayMs: values.DEV_API_DELAY_MS,
       apiDelayVarianceMs: values.DEV_API_DELAY_VARIANCE_MS,
-      userSwitcherEnabled: values.DEV_USER_SWITCHER_ENABLED === 'true'
+      userSwitcherEnabled,
+      userSwitcherKey: values.DEV_USER_SWITCHER_KEY,
+      userSwitcherTrustedProxies: values.DEV_USER_SWITCHER_TRUSTED_PROXIES
     },
     jwt: {
       secret: values.JWT_SECRET,

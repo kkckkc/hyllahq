@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { adminUsername } from '../support/env';
+import { adminUsername, devSwitcherKey } from '../support/env';
 
 test('opens the workspace in the URL and keeps it in links', async ({ page }) => {
   await page.goto('/');
@@ -36,7 +36,12 @@ test('switches back from a user with no workspace access in both tabs', async ({
   await page.goto('/default');
   await page.getByText('Admin', { exact: true }).click();
   await page.getByRole('menuitem', { name: 'Switch user (dev)' }).click();
-  await page.getByRole('menuitemradio', { name: `${displayName} (${username})` }).click();
+  const switcher = page.getByRole('dialog', { name: 'Switch user (dev)' });
+  await switcher.getByLabel('Developer key').fill(devSwitcherKey);
+  await switcher.getByRole('button', { name: 'Unlock' }).click();
+  await switcher.getByRole('combobox', { name: 'User' }).click();
+  await page.getByRole('option', { name: `${displayName} (${username})` }).click();
+  await switcher.getByRole('button', { name: 'Switch user', exact: true }).click();
 
   await expect(page).toHaveURL(/\/workspaces$/);
   await expect(page.getByText(`Signed in as ${displayName}`)).toBeVisible();
@@ -48,7 +53,11 @@ test('switches back from a user with no workspace access in both tabs', async ({
   await expect(otherTab.getByRole('link', { name: /Default/ })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Switch user (dev)' }).click();
-  await page.getByRole('menuitemradio', { name: `(${adminUsername})` }).click();
+  await switcher.getByLabel('Developer key').fill(devSwitcherKey);
+  await switcher.getByRole('button', { name: 'Unlock' }).click();
+  await switcher.getByRole('combobox', { name: 'User' }).click();
+  await page.getByRole('option', { name: `(${adminUsername})` }).click();
+  await switcher.getByRole('button', { name: 'Switch user', exact: true }).click();
   await expect(page).toHaveURL(/\/default$/);
   await expect(page.getByText('Admin', { exact: true })).toBeVisible();
   await expect(otherTab).toHaveURL(/\/workspaces$/);
@@ -79,15 +88,29 @@ test('hides the previous user and actions in another tab while reloading', async
   await expect(otherTab.getByRole('cell', { name: new RegExp(username) })).toBeVisible();
 
   await page.goto('/workspaces');
-  const viewerOption = page.getByRole('menuitemradio', { name: `${displayName} (${username})` });
+  await page.getByRole('button', { name: 'Switch user (dev)' }).click();
+  const switcher = page.getByRole('dialog', { name: 'Switch user (dev)' });
+  await switcher.getByLabel('Developer key').fill(devSwitcherKey);
+  await switcher.getByRole('button', { name: 'Unlock' }).click();
+  await switcher.getByRole('combobox', { name: 'User' }).click();
+  await page.getByRole('option', { name: `${displayName} (${username})` }).click();
+  const submitSwitch = switcher.getByRole('button', { name: 'Switch user', exact: true });
   await page.route(
     '**/api/dev/switch-user',
-    route => route.fulfill({ status: 403, json: { message: 'User account is inactive' } }),
+    route =>
+      route.fulfill({
+        status: 403,
+        json: {
+          defined: false,
+          code: 'FORBIDDEN',
+          status: 403,
+          message: 'User account is inactive'
+        }
+      }),
     { times: 1 }
   );
-  await page.getByRole('button', { name: 'Switch user (dev)' }).click();
-  await viewerOption.click();
-  await expect(page.getByText('Could not switch user')).toBeVisible();
+  await submitSwitch.click();
+  await expect(switcher.getByRole('alert')).toHaveText('User account is inactive');
   await expect(page.getByText(`Signed in as ${adminUsername}`)).toBeVisible();
   await expect(otherTab).toHaveURL(new RegExp(`${membersPath}$`));
   await expect(addMember).toBeVisible();
@@ -109,7 +132,7 @@ test('hides the previous user and actions in another tab while reloading', async
     await route.continue();
   });
   try {
-    await Promise.all([otherTab.waitForRequest('**/api/auth/me'), viewerOption.click()]);
+    await Promise.all([otherTab.waitForRequest('**/api/auth/me'), submitSwitch.click()]);
     expect(await otherTab.evaluate(() => sessionStorage.getItem('workspace-switch-status'))).toBe(
       'Switching user…'
     );

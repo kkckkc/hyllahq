@@ -16,9 +16,10 @@
       password.
 
     - @id:hh.access.dev-user-switch @experimental
-      In development, the user menu and workspace chooser let a developer sign in as any active person without a
-      password, even when the current user has no workspace access. Open tabs reload as the new user and hide the
-      previous user's actions while updating. The switcher cannot be enabled in production.
+      In local development, the user menu and workspace chooser let a developer unlock the switcher with a developer
+      key and sign in as any active person without their password, even when the current user has no workspace access.
+      Open tabs hide the previous user's actions and reload as the new user.
+      Production startup rejects the switcher settings.
 
     - @id:hh.access.workspace-switcher
       Every page of the app belongs to a workspace whose identifier is the first segment of its URL. A switcher at the
@@ -231,7 +232,9 @@
   - @id:hh.catalog
     Users browse, create and edit product records.
     - @id:hh.catalog.list
-      Users can list, search and filter records, including by catalog and family.
+      Users can list, search and filter records, including by catalog and family. Values in key attribute columns
+      disappear when a change to attribute group membership puts the attribute outside the record's family, and
+      return if the family includes the attribute again.
 
     - @id:hh.catalog.create
       Users with edit rights can create records of any entity type and family, and add them to catalogs as they are

@@ -22,7 +22,8 @@ describe('loadServerConfig', () => {
     expect(config.dev).toEqual({
       apiDelayMs: 0,
       apiDelayVarianceMs: 0,
-      userSwitcherEnabled: false
+      userSwitcherEnabled: false,
+      userSwitcherTrustedProxies: []
     });
     expect(config.assets.maxFileBytes).toBe(200 * 1024 * 1024);
   });
@@ -41,13 +42,17 @@ describe('loadServerConfig', () => {
       JWT_SECRET: secret,
       DEV_API_DELAY_MS: '500',
       DEV_API_DELAY_VARIANCE_MS: '200',
-      DEV_USER_SWITCHER_ENABLED: 'true'
+      DEV_USER_SWITCHER_ENABLED: 'true',
+      DEV_USER_SWITCHER_KEY: 'a'.repeat(64),
+      DEV_USER_SWITCHER_TRUSTED_PROXIES: '127.0.0.1, ::1'
     });
 
     expect(config.dev).toEqual({
       apiDelayMs: 500,
       apiDelayVarianceMs: 200,
-      userSwitcherEnabled: true
+      userSwitcherEnabled: true,
+      userSwitcherKey: 'a'.repeat(64),
+      userSwitcherTrustedProxies: ['127.0.0.1', '::1']
     });
   });
 
@@ -64,13 +69,32 @@ describe('loadServerConfig', () => {
   });
 
   it.each([
+    ['DEV_USER_SWITCHER_ENABLED', 'true'],
+    ['DEV_USER_SWITCHER_KEY', 'a'.repeat(64)],
+    ['DEV_USER_SWITCHER_TRUSTED_PROXIES', '127.0.0.1']
+  ])('refuses %s in production', (name, value) => {
+    expect(() =>
+      loadServerConfig({ JWT_SECRET: secret, NODE_ENV: 'production', [name]: value })
+    ).toThrow(`not allowed in production: ${name}`);
+  });
+
+  it.each([
     [{}, 'JWT_SECRET is required'],
     [{ JWT_SECRET: 'short' }, 'at least 32 characters'],
     [{ JWT_SECRET: secret, AUTH_MODE: 'oidc' }, 'AUTH_MODE'],
     [{ JWT_SECRET: secret, JWT_ACCESS_TOKEN_EXPIRY: 'soon' }, 'Expected a duration'],
     [{ JWT_SECRET: secret, TRUSTED_PROXIES: 'nginx' }, 'Not an IP address'],
     [{ JWT_SECRET: secret, DEV_API_DELAY_MS: '-5' }, 'DEV_API_DELAY_MS'],
-    [{ JWT_SECRET: secret, DEV_USER_SWITCHER_ENABLED: 'yes' }, 'DEV_USER_SWITCHER_ENABLED']
+    [{ JWT_SECRET: secret, DEV_USER_SWITCHER_ENABLED: 'yes' }, 'DEV_USER_SWITCHER_ENABLED'],
+    [
+      { JWT_SECRET: secret, DEV_USER_SWITCHER_ENABLED: 'true' },
+      'DEV_USER_SWITCHER_KEY is required'
+    ],
+    [{ JWT_SECRET: secret, DEV_USER_SWITCHER_KEY: 'short' }, 'DEV_USER_SWITCHER_KEY'],
+    [
+      { JWT_SECRET: secret, DEV_USER_SWITCHER_TRUSTED_PROXIES: 'nginx' },
+      'DEV_USER_SWITCHER_TRUSTED_PROXIES'
+    ]
   ])('rejects %o', (env, message) => {
     expect(() => loadServerConfig(env)).toThrow(message);
   });

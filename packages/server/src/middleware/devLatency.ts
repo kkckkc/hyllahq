@@ -7,7 +7,7 @@ const logger = createLogger('dev-latency');
 export const createDevLatencyMiddleware = ({
   apiDelayMs,
   apiDelayVarianceMs
-}: ServerConfig['dev']) => {
+}: Pick<ServerConfig['dev'], 'apiDelayMs' | 'apiDelayVarianceMs'>) => {
   if (apiDelayMs === 0) return defineHandler(() => undefined);
 
   logger.info(`Simulating API latency: ${apiDelayMs}ms ±${apiDelayVarianceMs}ms`);

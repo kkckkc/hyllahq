@@ -41,6 +41,41 @@ export const createClientIpResolver = (trustedProxies: string[]) => {
   };
 };
 
+const loopback = parseProxyList(['127.0.0.0/8', '::1']);
+const forwardingHeaders = [
+  'x-forwarded-for',
+  'forwarded',
+  'x-real-ip',
+  'x-forwarded-host',
+  'x-forwarded-proto',
+  'x-forwarded-port'
+];
+
+/** Configured proxy peers must supply a valid chain. Direct peers may not claim forwarding. */
+export const createLoopbackAccessCheck = (trustedProxies: string[]) => {
+  const trusted = parseProxyList(trustedProxies);
+
+  return (peer: string | undefined, headers: Headers) => {
+    if (!peer || !isIP(peer)) return false;
+    if (!trusted.check(peer, family(peer))) {
+      return (
+        loopback.check(peer, family(peer)) && !forwardingHeaders.some(name => headers.has(name))
+      );
+    }
+
+    const chain = headers
+      .get('x-forwarded-for')
+      ?.split(',')
+      .map(hop => hop.trim());
+    if (!chain) return false;
+    const first = chain[0];
+    if (!first || chain.some(hop => !isIP(hop))) return false;
+
+    const client = chain.findLast(hop => !trusted.check(hop, family(hop))) ?? first;
+    return loopback.check(client, family(client));
+  };
+};
+
 /** What to count attempts by. An IPv6 client usually controls a whole /64. */
 export const ipThrottleKey = (ip: string | null) => {
   if (!ip) return 'unknown';
