@@ -26,7 +26,7 @@ The web app runs on http://localhost:5180 and proxies `/api` to the server on po
 ## E2E tests
 
 `pnpm test:e2e:api` starts the real server on a freshly seeded database, on SQLite and, when
-`TEST_DATABASE_URL` is set, PostgreSQL (the tables of that database are dropped). `pnpm test:e2e:ui`
+`TEST_DATABASE_URL` is set, PostgreSQL (the tables of that database are dropped, so use a scratch database). `pnpm test:e2e:ui`
 runs Playwright against the seeded demo data; it starts the server (port 3190, own SQLite file) and
 web app (port 5190) itself. Run `pnpm --filter @hyllahq/e2e exec playwright install chromium` once.
 The UI tests are not part of CI yet.
@@ -460,10 +460,34 @@ pnpm build
 
 With the compose database, `TEST_DATABASE_URL=postgresql://hyllahq:hyllahq@localhost:5433/hyllahq`.
 
-The PostgreSQL contract tests migrate a template database once per run (`hh_tpl_*`) and give each
-test its own clone (`CREATE DATABASE ... TEMPLATE`), so the role needs `CREATEDB` and PostgreSQL 13+
-is required. A killed run can leave `hh_tpl_*` or `test_*` databases behind; templates are swept on
-the next run.
+### PostgreSQL tests
+
+The database contract tests (`packages/server/src/db/contract-tests/*.contract.test.ts`) run every
+repository against SQLite (in memory) and, when `TEST_DATABASE_URL` is set, PostgreSQL. CI requires
+it to be set.
+
+To keep them fast, migrations are not run per test:
+
+1. A vitest global setup (`contract-tests/globalSetup.ts`) creates a template database, `hh_tpl_<id>`,
+   and applies all migrations to it once per run. It is dropped when the run ends.
+2. Each test clones the template with `CREATE DATABASE test_<id> TEMPLATE hh_tpl_<id>`
+   (`contract-tests/databases.ts`), which is a file copy, and drops the clone afterwards.
+
+Requirements and behaviour:
+
+- The role in `TEST_DATABASE_URL` needs `CREATEDB` (or superuser), and PostgreSQL 13+ is required.
+  The global setup fails with a clear message if the role lacks it. The compose and CI users are
+  fine as they are.
+- The tests only create and drop their own `hh_tpl_*` and `test_*` databases; existing data in the
+  database named in the URL is left alone.
+- A killed run can leave `hh_tpl_*` or `test_*` databases behind. Stale templates are swept at the
+  start of the next run; remove leftover `test_*` databases by hand (`DROP DATABASE ... WITH (FORCE)`).
+- If a test file runs without the global setup, it falls back to creating a schema per test and
+  migrating it (slower, but it works).
+- Adding a migration needs no test changes: the template is rebuilt on every run.
+
+The e2e API tests (`pnpm test:e2e:api`) do not use the template; they start the real server against
+the database in `TEST_DATABASE_URL`.
 
 The file storage contract tests also cover S3 when `TEST_S3_ENDPOINT` is set; with the compose
 MinIO, `TEST_S3_ENDPOINT=http://localhost:9000 pnpm test`.

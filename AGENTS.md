@@ -32,7 +32,8 @@ See `README.md` for commands and architecture. Use `pnpm` for everything.
 - API changes start with the contract in `packages/api-types`; afterwards run `pnpm openapi` to regenerate the
   checked-in `docs/openapi.json` (CI fails when it is out of date)
 - Database access goes through a repository interface with SQLite and PostgreSQL
-  implementations under `server/src/domain/<area>/db/`, covered by the contract tests
+  implementations under `server/src/domain/<area>/db/`, covered by the contract tests (`pnpm test:db-contract`; set
+  `TEST_DATABASE_URL` to include PostgreSQL, see the README section "PostgreSQL tests")
 - Configuration is read from the environment only in `server/src/config.ts`
 
 ## Before committing
