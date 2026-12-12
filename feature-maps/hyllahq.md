@@ -87,7 +87,8 @@
       their part of the workspace; token lists show the limits. Tokens can expire and be revoked, only a hash of the secret is stored and the secret
       is shown once, and their last use is shown. Tokens cannot use account operations (password, user and token
       management); creating and revoking tokens is recorded as security events and changes made with a token are
-      marked in the audit log. Tokens can also belong to a service account (see hh.access.service-accounts).
+      marked in the audit log. When creating a personal token, users receive scope validation details only for
+      workspaces they can access. Tokens can also belong to a service account (see hh.access.service-accounts).
 
     - @id:hh.access.service-accounts
       Workspace administrators can create service accounts for systems such as an ERP or a webshop: members of the
