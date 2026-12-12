@@ -1,5 +1,9 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
-import type { ApiTokenDb, ApiTokensDatabase } from './apiTokensDatabase';
+import {
+  type ApiTokenDb,
+  type ApiTokensDatabase,
+  USE_RECORD_INTERVAL_MS
+} from './apiTokensDatabase';
 
 type Row = Omit<ApiTokenDb, 'capabilities' | 'catalogs' | 'locales' | 'attribute_groups'> & {
   capabilities: string;
@@ -58,8 +62,11 @@ export class PostgresApiTokensDatabase extends PostgresDatabaseBase implements A
   }
 
   async recordUse(id: string, at: Date, ip: string | null) {
-    await this.sql`
-      UPDATE api_token SET last_used_at = ${at}, last_used_ip = ${ip} WHERE id = ${id}
+    const cutoff = new Date(at.getTime() - USE_RECORD_INTERVAL_MS);
+    const result = await this.sql`
+      UPDATE api_token SET last_used_at = ${at}, last_used_ip = ${ip}
+      WHERE id = ${id} AND (last_used_at IS NULL OR last_used_at <= ${cutoff})
     `.catch(normalizePostgresError);
+    return result.count === 1;
   }
 }

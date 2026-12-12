@@ -150,5 +150,57 @@ for (const { driver, create, skip } of databases) {
         last_used_ip: '203.0.113.7'
       });
     });
+
+    it('records another use only once a minute has elapsed', async () => {
+      const input = token(userId, { last_used_at: now, last_used_ip: '203.0.113.7' });
+      await db.apiTokens.createToken(input);
+      const tooSoon = new Date(now.getTime() + 59_999);
+      const next = new Date(now.getTime() + 60_000);
+
+      await db.apiTokens.recordUse(input.id, tooSoon, '203.0.113.8');
+      expect(await db.apiTokens.getToken(input.id)).toMatchObject({
+        last_used_at: now,
+        last_used_ip: '203.0.113.7'
+      });
+
+      await db.apiTokens.recordUse(input.id, next, null);
+      expect(await db.apiTokens.getToken(input.id)).toMatchObject({
+        last_used_at: next,
+        last_used_ip: null
+      });
+    });
+
+    it('preserves the recorded use when an equal or older use arrives later', async () => {
+      const input = token(userId);
+      await db.apiTokens.createToken(input);
+      const newer = new Date(now.getTime() + 120_000);
+      await db.apiTokens.recordUse(input.id, newer, '203.0.113.7');
+
+      await db.apiTokens.recordUse(input.id, newer, '203.0.113.8');
+      await db.apiTokens.recordUse(input.id, now, '203.0.113.9');
+      expect(await db.apiTokens.getToken(input.id)).toMatchObject({
+        last_used_at: newer,
+        last_used_ip: '203.0.113.7'
+      });
+    });
+
+    it('records only one of two competing uses within the interval', async () => {
+      const input = token(userId, { last_used_at: now });
+      await db.apiTokens.createToken(input);
+      const first = { last_used_at: new Date(now.getTime() + 60_000), last_used_ip: '203.0.113.7' };
+      const second = {
+        last_used_at: new Date(now.getTime() + 60_001),
+        last_used_ip: '203.0.113.8'
+      };
+
+      const [firstRecorded, secondRecorded] = await Promise.all([
+        db.apiTokens.recordUse(input.id, first.last_used_at, first.last_used_ip),
+        db.apiTokens.recordUse(input.id, second.last_used_at, second.last_used_ip)
+      ]);
+
+      expect([firstRecorded, secondRecorded]).toContain(true);
+      expect([firstRecorded, secondRecorded]).toContain(false);
+      expect(await db.apiTokens.getToken(input.id)).toMatchObject(firstRecorded ? first : second);
+    });
   });
 }

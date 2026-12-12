@@ -1,5 +1,9 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
-import type { ApiTokenDb, ApiTokensDatabase } from './apiTokensDatabase';
+import {
+  type ApiTokenDb,
+  type ApiTokensDatabase,
+  USE_RECORD_INTERVAL_MS
+} from './apiTokensDatabase';
 
 const toDate = (value: unknown) => (value === null ? null : new Date(value as string));
 
@@ -68,10 +72,12 @@ export class SqliteApiTokensDatabase extends SqliteDatabaseBase implements ApiTo
   }
 
   async recordUse(id: string, at: Date, ip: string | null) {
-    this.run('UPDATE api_token SET last_used_at = ?, last_used_ip = ? WHERE id = ?', [
-      at.toISOString(),
-      ip,
-      id
-    ]);
+    const cutoff = new Date(at.getTime() - USE_RECORD_INTERVAL_MS);
+    const result = this.run(
+      `UPDATE api_token SET last_used_at = ?, last_used_ip = ?
+       WHERE id = ? AND (last_used_at IS NULL OR last_used_at <= ?)`,
+      [at.toISOString(), ip, id, cutoff.toISOString()]
+    );
+    return result.changes === 1;
   }
 }

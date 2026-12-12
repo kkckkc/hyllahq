@@ -85,11 +85,12 @@
       if the owner loses access. The token dialogs in Settings, for users and for service accounts, offer these limits
       and the permissions the owner's roles cover within them, so someone whose roles are limited can issue a token for
       their part of the workspace; token lists show the limits. Tokens can expire and be revoked, only a hash of the secret is stored and the secret
-      is shown once, and their last use is shown. Tokens cannot use account operations (password, user and token
-      management). Creating a personal or service-account token succeeds only if its security event is saved with it.
-      Revoking a token also records a security event, and changes made with a token are marked in the audit log. When
-      creating a personal token, users receive scope validation details only for workspaces they can access.
-      Tokens can also belong to a service account (see hh.access.service-accounts).
+      is shown once. Settings shows the last recorded use, and its timestamp only moves forward even when requests
+      overlap. Tokens cannot use account operations (password, user and token management). Creating a personal or
+      service-account token succeeds only if its security event is saved with it. Revoking a token also records a
+      security event, and changes made with a token are marked in the audit log. When creating a personal token, users
+      receive scope validation details only for workspaces they can access. Tokens can also belong to a service
+      account (see hh.access.service-accounts).
 
     - @id:hh.access.service-accounts
       Workspace administrators can create service accounts for systems such as an ERP or a webshop: members of the

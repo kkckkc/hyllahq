@@ -3,6 +3,7 @@ import { defineHandler, getCookie, type H3Event, HTTPError } from 'h3';
 import type { TokenService } from '../auth/tokenService';
 import type { DatabaseAdapter } from '../db/database';
 import { hashApiToken, isApiToken } from '../domain/apiTokens/apiTokens';
+import { USE_RECORD_INTERVAL_MS } from '../domain/apiTokens/db/apiTokensDatabase';
 import type { UserDbResult } from '../domain/auth/db/authDatabase';
 import { recordSecurityEvent } from '../domain/auth/securityEvents';
 import { capabilitiesOf, scopeOf } from '../domain/workspace/access';
@@ -44,9 +45,6 @@ export const auditContextOf = (event: AuthenticatedEvent, workspaceId: string) =
   token: tokenIdOf(event),
   source: auditSourceOf(event)
 });
-
-/** How often a token's last use is written, so a busy client does not write on every request. */
-const USE_RECORD_INTERVAL_MS = 60_000;
 
 const extractToken = (event: H3Event) => {
   const header = event.req.headers.get('authorization');
