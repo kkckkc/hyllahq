@@ -7,7 +7,7 @@ import { createAuthProvider } from '../../auth/authProviderRegistry';
 import { createJwtTokenService } from '../../auth/jwtTokenService';
 import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
-import { createDatabase } from '../../db/factory';
+import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { bytesOf, streamOf } from '../../storage/fileStorage';
 import { createMemoryStorage } from '../../storage/memoryStorage';
 import { createAdminUser } from '../auth/createAdminUser';
@@ -148,7 +148,7 @@ const has = async (entityId: string) =>
   (await list(entityId)).filter(a => a.effective).map(a => `${a.role}:${a.asset.name}`);
 
 beforeEach(async () => {
-  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  db = await createTestDatabase();
   await createAdminUser(db, argon2PasswordHasher, {
     username: 'admin',
     password

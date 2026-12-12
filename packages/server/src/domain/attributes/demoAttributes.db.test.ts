@@ -1,7 +1,7 @@
 import { attributeConfigSchemas } from '@hyllahq/api-types/attributesContract';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DatabaseAdapter } from '../../db/database';
-import { createDatabase } from '../../db/factory';
+import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { demoGroups, seedDemoAttributes } from './demoAttributes';
 
 const all = demoGroups.flatMap(group => group.attributes);
@@ -10,7 +10,7 @@ describe('demo attributes', () => {
   let db: DatabaseAdapter;
 
   beforeEach(async () => {
-    db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+    db = await createTestDatabase();
   });
 
   afterEach(() => db.core.close());

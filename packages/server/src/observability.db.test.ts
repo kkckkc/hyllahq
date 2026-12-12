@@ -5,7 +5,7 @@ import { createAuthProvider } from './auth/authProviderRegistry';
 import { createJwtTokenService } from './auth/jwtTokenService';
 import { loadServerConfig } from './config';
 import type { DatabaseAdapter } from './db/database';
-import { createDatabase } from './db/factory';
+import { createTestDatabase } from './db/contract-tests/createTestDatabase';
 import { configureLogger } from './utils/logger';
 import { routeLabel } from './utils/metrics';
 
@@ -29,7 +29,7 @@ const build = (env: Record<string, string> = {}, readiness = { shuttingDown: fal
 };
 
 beforeEach(async () => {
-  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  db = await createTestDatabase();
 });
 
 afterEach(() => {

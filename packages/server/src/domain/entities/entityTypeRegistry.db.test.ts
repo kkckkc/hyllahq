@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DatabaseAdapter } from '../../db/database';
-import { createDatabase } from '../../db/factory';
+import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { seedDemoAttributes } from '../attributes/demoAttributes';
 import { seedDemoEntityTypes } from './demoEntityTypes';
 import { createEntityTypeRegistry } from './entityTypeRegistry';
@@ -9,7 +9,7 @@ describe('entity type registry', () => {
   let db: DatabaseAdapter;
 
   beforeEach(async () => {
-    db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+    db = await createTestDatabase();
   });
 
   afterEach(() => db.core.close());
@@ -85,7 +85,7 @@ describe('entity type registry', () => {
 
 describe('demo entity types', () => {
   it('adds the product type once, with the general group as base group', async () => {
-    const db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+    const db = await createTestDatabase();
     await seedDemoAttributes(db);
 
     expect(await seedDemoEntityTypes(db)).toBe(true);

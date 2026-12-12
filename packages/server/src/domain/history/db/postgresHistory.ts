@@ -106,7 +106,7 @@ export class PostgresHistoryDatabase extends PostgresDatabaseBase implements His
       SELECT e.*, c.sequence
       FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
       WHERE e.workspace_id = ${workspaceId} AND e.entity_id = ${entityId}
-        AND c.sequence > ${after} AND c.sequence <= ${upTo} ${this.altVisibility(altLocales)}
+        AND c.sequence > ${after} AND c.sequence <= ${upTo}::bigint ${this.altVisibility(altLocales)}
       ORDER BY c.sequence, e.ordinal
     `.catch(normalizePostgresError);
     return [...rows];

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DatabaseAdapter } from '../../db/database';
-import { createDatabase } from '../../db/factory';
+import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { seedDemoAttributes } from '../attributes/demoAttributes';
 import { seedDemoEntities } from '../entities/demoEntities';
 import { seedDemoEntityTypes } from '../entities/demoEntityTypes';
@@ -10,7 +10,7 @@ import { seedDemoCategories } from './demoCategories';
 let db: DatabaseAdapter;
 
 beforeEach(async () => {
-  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  db = await createTestDatabase();
   await seedDemoLocales(db);
   await seedDemoAttributes(db);
   await seedDemoEntityTypes(db);

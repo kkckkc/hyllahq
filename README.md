@@ -26,7 +26,7 @@ The web app runs on http://localhost:5180 and proxies `/api` to the server on po
 ## E2E tests
 
 `pnpm test:e2e:api` starts the real server on a freshly seeded database, on SQLite and, when
-`TEST_DATABASE_URL` is set, PostgreSQL (the tables of that database are dropped). `pnpm test:e2e:ui`
+`TEST_DATABASE_URL` is set, PostgreSQL (the tables of that database are dropped, so use the test database described under [PostgreSQL tests](#postgresql-tests)). `pnpm test:e2e:ui`
 runs Playwright against the seeded demo data; it starts the server (port 3190, own SQLite file) and
 web app (port 5190) itself. Run `pnpm --filter @hyllahq/e2e exec playwright install chromium` once.
 The UI tests are not part of CI yet.
@@ -40,7 +40,7 @@ review; Dependabot opens weekly update PRs for npm packages, GitHub Actions and 
 ## Database
 
 SQLite is the default and needs no setup. For PostgreSQL, run `docker compose up -d` and set
-`DB_DRIVER=postgres` and `DATABASE_URL` in `packages/server/.env`. See [Test with PostgreSQL](#test-with-postgresql)
+`DB_DRIVER=postgres` and `DATABASE_URL` in `packages/server/.env`. See [PostgreSQL tests](#postgresql-tests)
 for the contract suite.
 
 Migrations are applied when the server (or bootstrap) starts. To change the schema, add both
@@ -460,23 +460,52 @@ pnpm test:db-contract   # set TEST_DATABASE_URL to also cover PostgreSQL
 pnpm build
 ```
 
-### Test with PostgreSQL
+### PostgreSQL tests
 
-Run the database contract suite from the repo root against your running local PostgreSQL instance.
-This example uses the current OS username as the PostgreSQL role and the default local port.
+Use a database that is only for tests, with its own role that has `CREATEDB`, so that the tests
+never touch development data. With the local PostgreSQL on port 5432:
 
 ```bash
-pg_isready -h 127.0.0.1 -p 5432
-TEST_DATABASE_URL="postgresql://$(id -un)@127.0.0.1:5432/postgres" pnpm test:db-contract
+TEST_DATABASE_URL=postgresql://hyllahq_test:hyllahq_test@localhost:5432/hyllahq_test pnpm test:db-contract
 ```
 
-Adjust the URL if your local role, port, or authentication differs. Append a file name such as
-`variants.contract.test.ts` to run a single contract test file on both databases. The suite uses
-SQLite alone when `TEST_DATABASE_URL` is unset.
+Append a file name such as `variants.contract.test.ts` to run one file. The suite uses SQLite alone
+when `TEST_DATABASE_URL` is unset. PostgreSQL runs take one test file at a time, to keep the load
+down. To create the role and database once:
 
-The contract suite requires PostgreSQL 13+ and a role with `CREATEDB`. It migrates a template
-database once per run (`hh_tpl_*`) and clones it for each test (`test_*`). An interrupted run can
-leave those databases behind. The next run sweeps old templates.
+```sql
+CREATE ROLE hyllahq_test LOGIN PASSWORD 'hyllahq_test' CREATEDB;
+CREATE DATABASE hyllahq_test OWNER hyllahq_test;
+```
+
+With the compose database instead, use `postgresql://hyllahq:hyllahq@localhost:5433/hyllahq`.
+
+The database contract tests (`packages/server/src/db/contract-tests/*.contract.test.ts`) run every
+repository against SQLite (in memory) and, when `TEST_DATABASE_URL` is set, PostgreSQL. CI requires
+it to be set.
+
+To keep them fast, migrations are not run per test:
+
+1. A vitest global setup (`contract-tests/globalSetup.ts`) creates a template database, `hh_tpl_<id>`,
+   and applies all migrations to it once per run. It is dropped when the run ends.
+2. Each test clones the template with `CREATE DATABASE test_<id> TEMPLATE hh_tpl_<id>`
+   (`contract-tests/databases.ts`), which is a file copy, and drops the clone afterwards.
+
+Requirements and behaviour:
+
+- The role in `TEST_DATABASE_URL` needs `CREATEDB` (or superuser), and PostgreSQL 13+ is required.
+  The global setup fails with a clear message if the role lacks it. The compose and CI users are
+  fine as they are.
+- The tests only create and drop their own `hh_tpl_*` and `test_*` databases; existing data in the
+  database named in the URL is left alone.
+- A killed run can leave `hh_tpl_*` or `test_*` databases behind. Stale templates are swept at the
+  start of the next run; remove leftover `test_*` databases by hand (`DROP DATABASE ... WITH (FORCE)`).
+- If a test file runs without the global setup, it falls back to creating a schema per test and
+  migrating it (slower, but it works).
+- Adding a migration needs no test changes: the template is rebuilt on every run.
+
+The e2e API tests (`pnpm test:e2e:api`) do not use the template; they start the real server against
+the database in `TEST_DATABASE_URL`.
 
 The file storage contract tests also cover S3 when `TEST_S3_ENDPOINT` is set; with the compose
 MinIO, `TEST_S3_ENDPOINT=http://localhost:9000 pnpm test`.

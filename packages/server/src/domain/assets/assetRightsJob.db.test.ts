@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
 import type { DatabaseAdapter } from '../../db/database';
-import { createDatabase } from '../../db/factory';
+import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { createAdminUser } from '../auth/createAdminUser';
 import { notifyAssetRights } from './assetRightsJob';
 import type { AssetDb } from './db/assetsDatabase';
@@ -78,7 +78,7 @@ const inbox = async (userId: string) =>
   ).items;
 
 beforeEach(async () => {
-  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  db = await createTestDatabase();
   await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password: 'correct horse' });
   editor = await user('editor', 'editor');
   viewer = await user('viewer', 'viewer');

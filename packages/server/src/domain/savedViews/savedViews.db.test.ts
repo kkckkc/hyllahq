@@ -6,7 +6,7 @@ import { createAuthProvider } from '../../auth/authProviderRegistry';
 import { createJwtTokenService } from '../../auth/jwtTokenService';
 import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
-import { createDatabase } from '../../db/factory';
+import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { createAdminUser } from '../auth/createAdminUser';
 import { checkViewWatches } from './viewWatchJob';
 
@@ -104,7 +104,7 @@ const views = (cookie: string) => ok<View[]>('GET', `${base}/saved-views`, cooki
 const inbox = (cookie: string) => ok<Inbox>('GET', `${base}/notifications`, cookie);
 
 beforeEach(async () => {
-  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  db = await createTestDatabase();
   await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
   app = createApp({
     passwordHasher: argon2PasswordHasher,

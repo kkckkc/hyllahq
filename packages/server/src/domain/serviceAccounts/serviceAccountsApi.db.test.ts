@@ -6,7 +6,8 @@ import { createAuthProvider } from '../../auth/authProviderRegistry';
 import { createJwtTokenService } from '../../auth/jwtTokenService';
 import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
-import { createDatabase } from '../../db/factory';
+import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
+import { repositoryPrototype } from '../../db/contract-tests/repositoryPrototype';
 import { createAdminUser } from '../auth/createAdminUser';
 import { serviceUsername } from './serviceAccountsOrpc';
 
@@ -75,7 +76,7 @@ const tokenOf = async (id: string) => {
 };
 
 beforeEach(async () => {
-  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  db = await createTestDatabase();
   await createAdminUser(db, argon2PasswordHasher, {
     username: 'admin',
     password
@@ -203,7 +204,8 @@ describe('service accounts', () => {
 
   it('rolls back a service-account token when the security event write fails', async () => {
     const account = await createAccount(['viewer']);
-    vi.spyOn(db.auth, 'createSecurityEvent').mockRejectedValueOnce(new Error('Event write failed'));
+    using writeEvent = vi.spyOn(repositoryPrototype(db.auth), 'createSecurityEvent');
+    writeEvent.mockRejectedValueOnce(new Error('Event write failed'));
 
     const response = await issueToken(account.id);
 
@@ -280,7 +282,7 @@ describe('service accounts', () => {
     const account = await createAccount();
     const { id, token } = await tokenOf(account.id);
     const path = `/workspaces/default/service-accounts/${account.id}/tokens/${id}`;
-    using writeEvent = vi.spyOn(db.auth, 'createSecurityEvent');
+    using writeEvent = vi.spyOn(repositoryPrototype(db.auth), 'createSecurityEvent');
     writeEvent.mockRejectedValueOnce(new Error('Security event write failed'));
 
     expect((await call('DELETE', path)).status).toBe(500);

@@ -124,7 +124,7 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
       SELECT value_change.*, change_set.sequence FROM value_change
       JOIN change_set ON change_set.id = value_change.change_set_id
       WHERE change_set.workspace_id = ${workspaceId} AND change_set.sequence > ${after}
-        AND change_set.sequence <= ${upTo}
+        AND change_set.sequence <= ${upTo}::bigint
       ORDER BY change_set.sequence, value_change.ordinal
     `.catch(normalizePostgresError);
   }

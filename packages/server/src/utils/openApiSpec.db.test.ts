@@ -6,7 +6,7 @@ import { createAuthProvider } from '../auth/authProviderRegistry';
 import { createJwtTokenService } from '../auth/jwtTokenService';
 import { loadServerConfig } from '../config';
 import type { DatabaseAdapter } from '../db/database';
-import { createDatabase } from '../db/factory';
+import { createTestDatabase } from '../db/contract-tests/createTestDatabase';
 import { describeAccess, generateOpenApiSpec } from './openApiSpec';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
@@ -33,7 +33,7 @@ let db: DatabaseAdapter;
 let app: ReturnType<typeof createApp>;
 
 beforeEach(async () => {
-  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  db = await createTestDatabase();
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,

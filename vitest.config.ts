@@ -1,5 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
+// Running the PostgreSQL test files in parallel puts too much load on the machine
+const sequential = process.env['TEST_DB_DRIVER'] === 'postgres';
+
 const include = ['packages/*/src/**/*.test.ts'];
 const exclude = ['**/node_modules/**', '**/contract-tests/**', 'packages/e2e/**'];
 
@@ -33,8 +36,10 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'db',
+          fileParallelism: !sequential,
           environment: 'node',
           setupFiles: ['./vitest.setup.ts'],
+          globalSetup: ['./packages/server/src/db/contract-tests/dbTestsGlobalSetup.ts'],
           include: ['packages/*/src/**/*.db.test.ts'],
           exclude
         }

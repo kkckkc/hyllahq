@@ -1,5 +1,5 @@
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
-import { createDatabase } from '@hyllahq/server/db/factory';
+import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
 import { enqueueJob } from '@hyllahq/server/domain/jobs/enqueueJob';
 import type { JobDefinition } from '@hyllahq/server/domain/jobs/jobDefinition';
 import { PermanentJobError } from '@hyllahq/server/domain/jobs/jobRetry';
@@ -10,7 +10,7 @@ import { createJobServer, type JobServerOptions } from './worker';
 let db: DatabaseAdapter;
 
 beforeEach(async () => {
-  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  db = await createTestDatabase();
 });
 
 afterEach(() => db.core.close());

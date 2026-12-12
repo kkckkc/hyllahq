@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { DatabaseAdapter } from '../../db/database';
-import { createDatabase } from '../../db/factory';
+import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { bytesOf, streamOf } from '../../storage/fileStorage';
 import { createMemoryStorage } from '../../storage/memoryStorage';
 import { hashExistingImages } from './assetPhashJob';
@@ -52,7 +52,7 @@ const stored = async (name: string, content: Buffer, created: number, sha: strin
 };
 
 beforeEach(async () => {
-  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  db = await createTestDatabase();
 });
 
 describe('hashExistingImages', () => {

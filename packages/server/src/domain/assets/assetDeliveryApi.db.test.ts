@@ -12,7 +12,7 @@ import { createAuthProvider } from '../../auth/authProviderRegistry';
 import { createJwtTokenService } from '../../auth/jwtTokenService';
 import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
-import { createDatabase } from '../../db/factory';
+import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { createMemoryStorage } from '../../storage/memoryStorage';
 import type { FileStorage } from '../../storage/fileStorage';
 import { createAdminUser } from '../auth/createAdminUser';
@@ -94,7 +94,7 @@ const linked = async (assetId: string, role = 'gallery') => {
 };
 
 beforeEach(async () => {
-  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  db = await createTestDatabase();
   storage = createMemoryStorage();
   await createAdminUser(db, argon2PasswordHasher, {
     username: 'admin',

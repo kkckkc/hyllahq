@@ -27,12 +27,35 @@ export const createPostgresDatabase = (adminUrl: string, name: string, template?
     sql.unsafe(`CREATE DATABASE ${quote(name)}${template ? ` TEMPLATE ${quote(template)}` : ''}`)
   );
 
-export const dropPostgresDatabase = (adminUrl: string, name: string) =>
-  withAdmin(adminUrl, sql => sql.unsafe(`DROP DATABASE IF EXISTS ${quote(name)} WITH (FORCE)`));
+/**
+ * WITH (FORCE) cannot end a session that belongs to another role, such as an autovacuum worker
+ * that happens to be attached, so the drop is retried.
+ */
+export const dropPostgresDatabase = async (adminUrl: string, name: string) => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await withAdmin(adminUrl, sql =>
+        sql.unsafe(`DROP DATABASE IF EXISTS ${quote(name)} WITH (FORCE)`)
+      );
+      return;
+    } catch (error) {
+      if (attempt >= 5) throw error;
+      await new Promise(resolve => setTimeout(resolve, 200 * attempt));
+    }
+  }
+};
+
+/** Templates older than this belong to a killed run; younger ones may be in use by a parallel run. */
+const STALE_AFTER_MS = 60 * 60 * 1000;
+
+const isStale = (name: string) => {
+  const created = Number(name.split('_')[2]);
+  return Number.isFinite(created) && Date.now() - created > STALE_AFTER_MS;
+};
 
 /**
  * Creates a database with all migrations applied, to be cloned with `CREATE DATABASE ... TEMPLATE`.
- * Leftover templates from killed runs are removed first.
+ * Leftover templates from killed runs are removed first. Names are `hh_tpl_<epoch ms>_<id>`.
  */
 export const buildTemplate = async (adminUrl: string) => {
   const stale = await withAdmin(
@@ -40,7 +63,8 @@ export const buildTemplate = async (adminUrl: string) => {
     sql => sql<{ datname: string }[]>`
       SELECT datname FROM pg_database WHERE datname LIKE ${`${TEMPLATE_PREFIX}%`}`
   );
-  for (const { datname } of stale) await dropPostgresDatabase(adminUrl, datname);
+  for (const { datname } of stale.filter(({ datname }) => isStale(datname)))
+    await dropPostgresDatabase(adminUrl, datname);
 
   const canCreate = await withAdmin(
     adminUrl,
@@ -53,7 +77,7 @@ export const buildTemplate = async (adminUrl: string) => {
     );
   }
 
-  const name = `${TEMPLATE_PREFIX}${randomBytes(4).toString('hex')}`;
+  const name = `${TEMPLATE_PREFIX}${Date.now()}_${randomBytes(4).toString('hex')}`;
   await createPostgresDatabase(adminUrl, name);
   // Applies the migrations; the connections must be closed before the database can be a template
   const db = await createDatabase({ driver: 'postgres', url: withDatabaseName(adminUrl, name) });
