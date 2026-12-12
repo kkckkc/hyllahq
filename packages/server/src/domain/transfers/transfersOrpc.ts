@@ -1,4 +1,4 @@
-import { authorize } from '@hyllahq/api-types/permissions';
+import { authorize, authorizeSomewhere } from '@hyllahq/api-types/permissions';
 import {
   EXPORT_JOB_TYPE,
   IMPORT_JOB_TYPE,
@@ -24,6 +24,7 @@ import { createExportJob } from './exportJob';
 import { createImportJob } from './importJob';
 import { checkMapping, MappingProblem, mappingHash } from './importMapping';
 import { toJsonLines } from './importRecords';
+import { coversRun, reachAtStart, requiredReach, runCapability } from './runAuthority';
 import { createProblem, readFileBytes, storeFile } from './transferSupport';
 
 type ImportSpecInput = z.infer<typeof importSpecSchema>;
@@ -39,20 +40,29 @@ const kindOf = (run: JobRunDb): TransferKind | null =>
   run.job_type === IMPORT_JOB_TYPE ? 'import' : run.job_type === EXPORT_JOB_TYPE ? 'export' : null;
 
 /**
- * Who may stop, resume and look into a run: the user who started it, and those who manage the
- * workspace. The files and errors of a run can hold values out of other members' reach.
+ * What the caller may do with a run. Looking into it and controlling it are for the user who
+ * started it and those who manage the workspace. Its files and errors can hold any of the data it
+ * reached, so the caller, whether a session or an API token, must also have all of that access:
+ * to view it for the files and errors, and as the run uses it to stop or resume it.
  */
-const mayManage = (context: Context, run: JobRunDb) => {
+const authorityOver = (context: Context, run: JobRunDb) => {
   const { user, access } = context.event.context;
-  return (
-    run.created_by === user.id ||
-    user.is_admin ||
-    (access !== undefined && authorize(access, 'members.manage'))
-  );
+  const manager =
+    access !== undefined && (run.created_by === user.id || authorize(access, 'members.manage'));
+  if (!manager) return { manager, read: false, control: false };
+  const reach = requiredReach(run.payload);
+  return {
+    manager,
+    read: coversRun(access, reach, 'data.view'),
+    // The routes that control runs take data.edit whatever the kind of run
+    control:
+      authorizeSomewhere(access, 'data.edit') &&
+      coversRun(access, reach, runCapability(kindOf(run) as TransferKind))
+  };
 };
 
 const toRun = (context: Context, run: JobRunDb, file: JobFileDb | null): TransferRun => {
-  const managed = mayManage(context, run);
+  const { read, control } = authorityOver(context, run);
   return {
     id: run.id,
     kind: kindOf(run) as TransferKind,
@@ -73,11 +83,11 @@ const toRun = (context: Context, run: JobRunDb, file: JobFileDb | null): Transfe
     error: run.error,
     file: file && { id: file.id, name: file.name, size: file.size },
     cancel_requested: run.cancel_requested_at !== null,
-    can_manage: managed,
+    can_manage: read,
     can_cancel:
-      managed &&
+      control &&
       (run.status === 'queued' || (run.status === 'running' && run.cancel_requested_at === null)),
-    can_resume: managed && (run.status === 'failed' || run.status === 'cancelled')
+    can_resume: control && (run.status === 'failed' || run.status === 'cancelled')
   };
 };
 
@@ -97,41 +107,26 @@ const requireRun = async (context: Context, workspace: string, id: string) => {
   return run;
 };
 
-const requireManaged = async (context: Context, workspace: string, id: string) => {
+const requireAuthority = async (
+  context: Context,
+  workspace: string,
+  id: string,
+  to: 'read' | 'control'
+) => {
   const run = await requireRun(context, workspace, id);
-  if (!mayManage(context, run)) {
+  const authority = authorityOver(context, run);
+  if (!authority.manager) {
     throw new ORPCError('FORBIDDEN', {
       message: 'Only the user who started it or a workspace administrator can do this'
     });
+  }
+  if (!authority[to]) {
+    throw new ORPCError('FORBIDDEN', { message: 'The run covers data outside your access' });
   }
   return run;
 };
 
 const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
-
-/** The grant of the API token that makes the call, which the run is then held to. */
-const tokenGrant = (context: Context) => {
-  const { principal } = context.event.context;
-  if (principal?.kind !== 'token') return null;
-  return {
-    capabilities: [...principal.grant.capabilities],
-    ...(principal.grant.scope === undefined
-      ? {}
-      : {
-          scope: {
-            ...(principal.grant.scope.catalogs && {
-              catalogs: [...principal.grant.scope.catalogs]
-            }),
-            ...(principal.grant.scope.locales && {
-              locales: [...principal.grant.scope.locales]
-            }),
-            ...(principal.grant.scope.attributeGroups && {
-              attributeGroups: [...principal.grant.scope.attributeGroups]
-            })
-          }
-        })
-  };
-};
 
 /**
  * The mapping an import uses: that of the saved source it names, whose values are its own, or
@@ -267,7 +262,8 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
             format: 'csv',
             reapply: spec.reapply ?? false,
             mapping_hash: mappingHash(mapping),
-            token_grant: tokenGrant(context),
+            reach: reachAtStart(context.event.context.access!, 'import'),
+            token_grant: null,
             token_id: tokenIdOf(context.event)
           };
 
@@ -302,7 +298,8 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
             format: 'json',
             reapply,
             mapping_hash: mappingHash(mapping),
-            token_grant: tokenGrant(context),
+            reach: reachAtStart(context.event.context.access!, 'import'),
+            token_grant: null,
             token_id: tokenIdOf(context.event)
           };
           const code = mapping.source.slice(mapping.source.indexOf(':') + 1);
@@ -346,7 +343,11 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
           const run = await enqueueJob(
             context.db,
             exportJob,
-            { ...spec, token_grant: tokenGrant(context) },
+            {
+              ...spec,
+              reach: reachAtStart(context.event.context.access!, 'export'),
+              token_grant: null
+            },
             {
               workspaceId: workspace,
               createdBy: context.event.context.user.id
@@ -379,7 +380,7 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
         ),
 
         errors: transfers.runs.errors.handler(async ({ input, context }) => {
-          const run = await requireManaged(context, input.workspace, input.id);
+          const run = await requireAuthority(context, input.workspace, input.id, 'read');
           const rows = await context.db.jobs.listRecordErrors(run.id, input.after, input.limit + 1);
           const items = rows
             .slice(0, input.limit)
@@ -391,7 +392,7 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
         }),
 
         errorReport: transfers.runs.errorReport.handler(async ({ input, context }) => {
-          const run = await requireManaged(context, input.workspace, input.id);
+          const run = await requireAuthority(context, input.workspace, input.id, 'read');
           let text =
             UTF8_BOM + formatCsvRecord(['row', 'identifier', 'entity', 'field', 'code', 'message']);
           for (let after = 0; ; ) {
@@ -415,7 +416,7 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
         }),
 
         download: transfers.runs.download.handler(async ({ input, context }) => {
-          const run = await requireManaged(context, input.workspace, input.id);
+          const run = await requireAuthority(context, input.workspace, input.id, 'read');
           const file = found(await fileOf(context.db, run), 'The run has no file');
           return new File([await readFileBytes(context.db, file.id)], file.name, {
             type: file.content_type
@@ -423,7 +424,7 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
         }),
 
         cancel: transfers.runs.cancel.handler(async ({ input, context }) => {
-          const run = await requireManaged(context, input.workspace, input.id);
+          const run = await requireAuthority(context, input.workspace, input.id, 'control');
           const cancelled = await context.db.core.transaction(tx =>
             tx.jobs.requestCancel(run.id, new Date())
           );
@@ -435,7 +436,7 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
         }),
 
         resume: transfers.runs.resume.handler(async ({ input, context }) => {
-          const run = await requireManaged(context, input.workspace, input.id);
+          const run = await requireAuthority(context, input.workspace, input.id, 'control');
           const resumed = await context.db.core.transaction(tx =>
             tx.jobs.resumeRun(run.id, new Date())
           );

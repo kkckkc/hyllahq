@@ -68,7 +68,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       db,
       context.workspaceId,
       context.createdBy,
-      payload.token_grant
+      payload
     );
     const file = await db.jobFiles.getFile(workspaceId, payload.file_id);
     if (file === null) throw new PermanentJobError('The file to import is gone');

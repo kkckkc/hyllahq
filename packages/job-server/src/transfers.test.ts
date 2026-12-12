@@ -875,3 +875,186 @@ describe('exports', () => {
     ]);
   });
 });
+
+describe('authority over runs', () => {
+  type Auth = Record<string, string>;
+  type Authority = { can_manage: boolean; can_cancel: boolean; can_resume: boolean };
+
+  const as = (auth: Auth, method: string, path: string, body?: unknown) =>
+    app.request(`/api${base}/transfers${path}`, {
+      method,
+      headers: { 'content-type': 'application/json', ...auth },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+
+  const tokenFor = async (body: Record<string, unknown> = {}): Promise<Auth> => {
+    const { token } = await json<{ token: string }>(
+      call('POST', '/auth/tokens', {
+        name: 'Client',
+        workspace: 'default',
+        capabilities: ['workspace.view', 'data.view', 'data.edit'],
+        ...body
+      })
+    );
+    return { authorization: `Bearer ${token}` };
+  };
+
+  const member = async (username: string, role: string) => {
+    const user = await db.auth.createUser({
+      id: randomUUID(),
+      username,
+      email: null,
+      display_name: username,
+      auth_provider: 'local',
+      password_hash: await argon2PasswordHasher.hash(password),
+      is_active: true,
+      is_admin: false,
+      created_at: now,
+      updated_at: now
+    });
+    await db.workspaces.setMemberRoles('default', user.id, [role], now);
+    const login = await app.request('/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const session: Auth = {
+      cookie: login.headers
+        .getSetCookie()
+        .map(c => c.split(';')[0])
+        .join('; ')
+    };
+    return { id: user.id, session };
+  };
+
+  const limitToWeb = (userId: string) =>
+    db.workspaces.setMemberGrants(
+      'default',
+      userId,
+      [{ role_id: 'editor', catalogs: ['web'], locales: [], attribute_groups: [] }],
+      now
+    );
+
+  const startExport = async (auth: Auth) => {
+    const response = await as(auth, 'POST', '/exports', {
+      attribute_ids: [name],
+      locales: ['en'],
+      identifier_system: 'erp'
+    });
+    expect(response.status).toBe(200);
+    return (await json<{ id: string }>(response)).id;
+  };
+
+  const exportedIdentifiers = async (auth: Auth, run: string) =>
+    parseCsv(await (await as(auth, 'GET', `/runs/${run}/file`)).text())
+      .slice(1)
+      .map(row => row[1])
+      .sort();
+
+  /** The statuses of every way into a run, and what the run says the caller may do. */
+  const access = async (auth: Auth, run: string) => {
+    const flags = await json<Authority>(as(auth, 'GET', `/runs/${run}`));
+    const statuses = [];
+    for (const [method, path] of [
+      ['GET', 'errors'],
+      ['GET', 'errors.csv'],
+      ['GET', 'file'],
+      ['POST', 'cancel'],
+      ['POST', 'resume']
+    ] as const) {
+      statuses.push((await as(auth, method, `/runs/${run}/${path}`)).status);
+    }
+    return {
+      can_manage: flags.can_manage,
+      can_cancel: flags.can_cancel,
+      can_resume: flags.can_resume,
+      statuses
+    };
+  };
+
+  const refused = {
+    can_manage: false,
+    can_cancel: false,
+    can_resume: false,
+    statuses: [403, 403, 403, 403, 403]
+  };
+
+  const session = () => ({ cookie });
+
+  beforeEach(async () => {
+    await call('POST', `${base}/catalogs`, { code: 'web', label: 'Web' });
+    await call('POST', `${base}/entities/${chair}/catalogs`, { catalog_code: 'web' });
+  });
+
+  it('refuses a token narrower than the run of its owner', async () => {
+    const run = await startExport(session());
+    await runJobs();
+    const { group_ids } = await json<{ group_ids: string[] }>(
+      call('GET', `${base}/attributes/${name}`)
+    );
+
+    for (const limits of [
+      { catalogs: ['web'] },
+      { locales: ['en'] },
+      { attribute_groups: group_ids }
+    ]) {
+      expect(await access(await tokenFor(limits), run)).toEqual(refused);
+    }
+    // Reading is not enough to control an import
+    const file = await json<{ id: string }>(upload('ERP,Name,Weight\nE-1,Chair,1\n'));
+    const imported = await json<{ id: string }>(
+      call('POST', `${base}/transfers/imports`, mapping(file.id))
+    );
+    const reader = await tokenFor({ capabilities: ['workspace.view', 'data.view'] });
+    expect((await as(reader, 'GET', `/runs/${imported.id}/file`)).status).toBe(200);
+    expect((await as(reader, 'POST', `/runs/${imported.id}/cancel`)).status).toBe(403);
+  });
+
+  it('lets a limited token use its own runs, as can the session of its owner', async () => {
+    const limited = await tokenFor({ catalogs: ['web'] });
+    const run = await startExport(limited);
+    await runJobs();
+
+    expect(await exportedIdentifiers(limited, run)).toEqual(['E-1']);
+    expect(await exportedIdentifiers(session(), run)).toEqual(['E-1']);
+    expect((await as(limited, 'GET', `/runs/${run}/errors.csv`)).status).toBe(200);
+  });
+
+  it('leaves the runs of others to workspace administrators', async () => {
+    const editor = await member('editor', 'editor');
+    const run = await startExport(editor.session);
+    await runJobs();
+
+    // Owned by a platform administrator, but a token is not one
+    expect(await access(await tokenFor(), run)).toEqual(refused);
+    const manager = await tokenFor({
+      capabilities: ['workspace.view', 'data.view', 'data.edit', 'members.manage']
+    });
+    expect((await as(manager, 'GET', `/runs/${run}/file`)).status).toBe(200);
+    expect((await as(session(), 'GET', `/runs/${run}/file`)).status).toBe(200);
+    const workspaceAdmin = await member('boss', 'workspace_admin');
+    expect((await as(workspaceAdmin.session, 'GET', `/runs/${run}/file`)).status).toBe(200);
+    const other = await member('other', 'editor');
+    expect(await access(other.session, run)).toEqual(refused);
+  });
+
+  it('refuses a user who no longer has access to what a run covers', async () => {
+    const editor = await member('editor', 'editor');
+    const run = await startExport(editor.session);
+    await runJobs();
+    expect((await as(editor.session, 'GET', `/runs/${run}/file`)).status).toBe(200);
+
+    await limitToWeb(editor.id);
+    expect(await access(editor.session, run)).toEqual(refused);
+  });
+
+  it('holds a run to the access its user had when starting it', async () => {
+    const editor = await member('editor', 'editor');
+    await limitToWeb(editor.id);
+    const run = await startExport(editor.session);
+    await db.workspaces.setMemberRoles('default', editor.id, ['editor'], now);
+    await runJobs();
+
+    expect(await exportedIdentifiers(editor.session, run)).toEqual(['E-1']);
+  });
+});

@@ -511,7 +511,8 @@
     - @id:hh.operations.workspace-jobs
       A Jobs page lists the workspace's imports and exports with their status and progress. The user who started a job,
       and workspace administrators, can cancel it while it runs, resume it from where it stopped after it failed or was
-      cancelled, see its errors per record and download the error report or the exported file.
+      cancelled, see its errors per record and download the error report or the exported file. This takes access to all
+      the data the job was started with, so a narrower API token, or a user who has since lost access, cannot.
 
     - @id:hh.operations.logging
       The server writes structured JSON logs with a request id on every response and log line, and one access log line
