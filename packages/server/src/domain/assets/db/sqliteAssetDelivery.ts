@@ -28,6 +28,21 @@ export class SqliteAssetDeliveryDatabase
     );
   }
 
+  async listLinksOfChannel(workspaceId: string, channel: string) {
+    const rows = this.all(
+      `SELECT link_id, channel_code FROM asset_link_channel
+       WHERE workspace_id = ? AND link_id IN (
+         SELECT link_id FROM asset_link_channel WHERE workspace_id = ? AND channel_code = ?)
+       ORDER BY link_id, channel_code`,
+      [workspaceId, workspaceId, channel],
+      row => ({ link_id: row['link_id'] as string, channel_code: row['channel_code'] as string })
+    );
+    return [...Map.groupBy(rows, row => row.link_id)].map(([link_id, links]) => ({
+      link_id,
+      channels: links.map(row => row.channel_code)
+    }));
+  }
+
   async setLinkChannels(workspaceId: string, linkId: string, channels: readonly string[]) {
     this.run('DELETE FROM asset_link_channel WHERE workspace_id = ? AND link_id = ?', [
       workspaceId,

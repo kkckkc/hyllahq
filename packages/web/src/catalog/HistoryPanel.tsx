@@ -2,6 +2,7 @@ import { Button } from '@hyllahq/components/Button';
 import { useToast } from '@hyllahq/components/Toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { invalidateAssetData } from '../assets/assetCache';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
@@ -79,13 +80,8 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
       toasts.add({
         title: result.sequence === null ? 'Already as it was' : 'Version restored'
       });
-      await queryClient.invalidateQueries({
-        queryKey: ['history', workspace, entityId]
-      });
       await queryClient.invalidateQueries({ queryKey: ['entities'] });
-      await queryClient.invalidateQueries({
-        queryKey: ['values', workspace, entityId]
-      });
+      await invalidateAssetData(queryClient, workspace);
     }
   });
 

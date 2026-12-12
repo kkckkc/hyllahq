@@ -29,8 +29,9 @@ export const removeLink = async (tx: DatabaseAdapter, context: LinkContext, link
   for (const alt of await tx.assetLinks.listAlt(link.workspace_id, [link.id])) {
     await recordAltChange(tx, context, link, alt.locale, alt.text, undefined);
   }
-  await tx.assetLinks.deleteLink(link.workspace_id, link.id);
+  // Before the delete, which takes the channels of the link with it
   await recordLinkChange(tx, context, link, undefined);
+  await tx.assetLinks.deleteLink(link.workspace_id, link.id);
 };
 
 /** Sets the alt text of a link in a locale; an empty text clears it. Nothing changes if it is the same. */

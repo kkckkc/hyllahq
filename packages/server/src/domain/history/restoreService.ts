@@ -1,6 +1,12 @@
 import type { DatabaseAdapter } from '../../db/database';
+import { refreshCompletenessBelow } from '../completeness/completenessService';
 import { removeLink, setAlt } from '../assets/assetLinkService';
-import { recordHiddenChange, recordLinkChange } from '../assets/assetLinkHistory';
+import {
+  channelsOf,
+  recordChannelChange,
+  recordHiddenChange,
+  recordLinkChange
+} from '../assets/assetLinkHistory';
 import type { AssetLinkDb } from '../assets/db/assetLinksDatabase';
 import { recordEntityEvent } from '../entities/entityAudit';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
@@ -111,9 +117,16 @@ const restoreOther = async (
         asset_id: string;
         role: string;
         sort_order: number;
+        /** Missing from versions written before channels were part of history. */
+        channels?: string[];
       };
       if (!(await tx.assetLinks.getRole(workspaceId, state.role))) {
         throw new RestoreError(`The asset role '${state.role}' no longer exists`);
+      }
+      for (const code of state.channels ?? []) {
+        if (!(await tx.locales.getChannel(workspaceId, code))) {
+          throw new RestoreError(`Channel '${code}' no longer exists`);
+        }
       }
       if (current) {
         const updated = {
@@ -123,7 +136,18 @@ const restoreOther = async (
         };
         await tx.assetLinks.updateLink(updated);
         await recordLinkChange(tx, context, current, updated);
+        if (state.channels) {
+          const before = await channelsOf(tx, updated);
+          await tx.assetDelivery.setLinkChannels(workspaceId, updated.id, state.channels);
+          await recordChannelChange(tx, context, updated, before, state.channels);
+        }
         return;
+      }
+      // Recreating it as if it had no limit could send the asset to channels it was kept from
+      if (!state.channels) {
+        throw new RestoreError(
+          'The version is from before channel limits were kept in history, so which channels a removed asset link went to is unknown'
+        );
       }
       if (!(await tx.assets.getAsset(workspaceId, state.asset_id))) {
         throw new RestoreError('An asset the record was linked to no longer exists');
@@ -139,6 +163,7 @@ const restoreOther = async (
         created_at: new Date()
       };
       await tx.assetLinks.createLink(recreated);
+      await tx.assetDelivery.setLinkChannels(workspaceId, recreated.id, state.channels);
       await recordLinkChange(tx, context, undefined, recreated);
       return;
     }
@@ -303,6 +328,10 @@ export const restoreEntity = async (
     if (change.kind !== 'field' && change.kind !== 'catalog') {
       await restoreOther(tx, scoped, entityId, change);
     }
+  }
+  // What a channel is delivered counts towards its rules, for the record and below it
+  if (net.some(change => ['asset', 'asset_hidden', 'asset_alt'].includes(change.kind))) {
+    await refreshCompletenessBelow(tx, workspaceId, entityId);
   }
   return changeSet.sequence;
 };

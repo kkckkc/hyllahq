@@ -12,7 +12,9 @@ import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { recordAudit, snapshot } from '../audit/auditService';
 import type { ChannelDb, ChannelTreeLink } from '../locales/db/localesDatabase';
 import type { FileStorage } from '../../storage/fileStorage';
+import { recordChannelChange } from '../assets/assetLinkHistory';
 import { removeRenditionFiles } from '../assets/assetRenditionStore';
+import { openChangeSet } from '../history/historyService';
 import { flattenToLevel } from '../variants/flattenExport';
 import { orVariantError } from '../variants/variantTree';
 
@@ -70,6 +72,57 @@ const requireTrees = async (
         message: `Category tree ${tree_code} belongs to another catalog than the channel`
       });
     }
+  }
+};
+
+/**
+ * Takes a channel about to be deleted off the asset links limited to it, writing that to the history
+ * of their records. A link limited to nothing else would go to every channel instead, so it keeps
+ * the channel from being deleted. Run in the transaction that deletes the channel.
+ */
+const releaseAssetLinks = async (
+  tx: DatabaseAdapter,
+  workspace: string,
+  actor: string,
+  channel: string
+) => {
+  // Take the workspace write lock before reading the links to check and change
+  const changeSet = await openChangeSet(tx, {
+    workspaceId: workspace,
+    actor,
+    message: `Deleted channel ${channel}`
+  });
+  const links = [];
+  for (const { link_id, channels } of await tx.assetDelivery.listLinksOfChannel(
+    workspace,
+    channel
+  )) {
+    const link = await tx.assetLinks.getLink(workspace, link_id);
+    if (link !== null) links.push({ link, channels });
+  }
+
+  const only = links.filter(({ channels }) => channels.length === 1);
+  if (only.length > 0) {
+    const names = new Set<string>();
+    for (const assetId of new Set(only.map(({ link }) => link.asset_id))) {
+      if (names.size === 5) break;
+      const asset = await tx.assets.getAsset(workspace, assetId);
+      if (asset !== null) names.add(asset.name);
+    }
+    const counted = only.length === 1 ? '1 asset link is' : `${only.length} asset links are`;
+    throw new ORPCError('CONFLICT', {
+      message: `${counted} limited to only this channel (${[...names].join(', ')}). Change the channels of the links or unlink them first`
+    });
+  }
+
+  for (const { link, channels } of links) {
+    await recordChannelChange(
+      tx,
+      { workspaceId: workspace, actor, changeSet },
+      link,
+      channels,
+      channels.filter(code => code !== channel)
+    );
   }
 };
 
@@ -191,6 +244,7 @@ const router = base.router({
         channel: input.channel
       });
       await context.db.core.transaction(async tx => {
+        await releaseAssetLinks(tx, input.workspace, context.event.context.user.id, input.channel);
         for (const rendition of renditions) {
           await tx.assetDelivery.deleteRendition(
             input.workspace,

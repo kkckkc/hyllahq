@@ -179,7 +179,8 @@ export const ChannelsPage = () => {
         <AlertDialogContent>
           <AlertDialogTitle>Delete {deleting?.label}?</AlertDialogTitle>
           <AlertDialogDescription>
-            A channel that a requirement or a value still uses cannot be deleted.
+            A channel that a requirement or a value still uses, or that is the only channel of an
+            asset link, cannot be deleted.
           </AlertDialogDescription>
           <AlertDialogActions>
             <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>

@@ -129,7 +129,11 @@ export const assetLinksContract = {
       .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'PATCH',
-        path: '/workspaces/{workspace}/asset-roles/{role}'
+        path: '/workspaces/{workspace}/asset-roles/{role}',
+        description:
+          'Changes a role. A change that its links or the roles demoting to it do not fit is ' +
+          'refused: removing a kind they use, or allowing only one link per level when a record ' +
+          'has several or a role demotes to it'
       })
       .input(
         roleParams.extend({

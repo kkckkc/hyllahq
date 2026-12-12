@@ -10,7 +10,9 @@ import {
   refreshAllCompleteness,
   refreshCompletenessBelow
 } from '../completeness/completenessService';
+import { openChangeSet } from '../history/historyService';
 import { isViewable, viewableLocales } from '../workspace/recordAccess';
+import { channelsOf, recordChannelChange } from './assetLinkHistory';
 import { enqueueRenditions } from './assetRenditionStore';
 import { loadChannelDelivery, toRule } from './channelAssetService';
 import type { ChannelAssetConfigDb } from './db/assetDeliveryDatabase';
@@ -162,10 +164,6 @@ const router = base.router({
       const { workspace, id, link: linkId } = input;
       await requireWorkspace(context.db, workspace);
       found(await context.db.entities.getEntity(workspace, id), 'Entity not found');
-      const link = await context.db.assetLinks.getLink(workspace, linkId);
-      if (link === null || link.entity_id !== id) {
-        throw new ORPCError('NOT_FOUND', { message: 'Asset link not found' });
-      }
       const known = new Set(
         (await context.db.locales.listChannels(workspace)).map(channel => channel.code)
       );
@@ -173,8 +171,23 @@ const router = base.router({
       for (const code of channels) {
         if (!known.has(code)) throw badRequest(`Channel '${code}' not found`);
       }
+      const actor = context.event.context.user.id;
       await context.db.core.transaction(async tx => {
+        // Take the workspace write lock before reading the channels the history starts from
+        const changeSet = await openChangeSet(tx, { workspaceId: workspace, actor });
+        const link = await tx.assetLinks.getLink(workspace, linkId);
+        if (link === null || link.entity_id !== id) {
+          throw new ORPCError('NOT_FOUND', { message: 'Asset link not found' });
+        }
+        const before = await channelsOf(tx, link);
         await tx.assetDelivery.setLinkChannels(workspace, linkId, channels);
+        await recordChannelChange(
+          tx,
+          { workspaceId: workspace, actor, changeSet },
+          link,
+          before,
+          channels
+        );
         // What a channel is delivered counts towards its rules, for the record and below it
         await refreshCompletenessBelow(tx, workspace, id);
       });
