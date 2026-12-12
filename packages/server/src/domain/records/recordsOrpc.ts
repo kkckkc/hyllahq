@@ -64,7 +64,8 @@ const router = base.router({
         context.db,
         auditContextOf(context.event, input.workspace),
         context.event.context.access!,
-        input.records
+        input.records,
+        input.dry_run
       );
     })
   }

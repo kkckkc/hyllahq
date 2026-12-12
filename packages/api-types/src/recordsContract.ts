@@ -106,6 +106,16 @@ const bulkRecordSchema = z.object({
 
 export type BulkRecord = z.infer<typeof bulkRecordSchema>;
 
+const bulkChangeSchema = z.object({
+  attribute_id: z.string(),
+  locale: scopeSchema,
+  channel: scopeSchema,
+  before: z.unknown().describe('The value before; null when there was none'),
+  after: z.unknown().describe('The value after; null when it is removed')
+});
+
+export type BulkChange = z.infer<typeof bulkChangeSchema>;
+
 export const BULK_RESULT_STATUSES = ['created', 'updated', 'unchanged', 'error'] as const;
 
 const bulkResultSchema = z.object({
@@ -122,7 +132,11 @@ const bulkResultSchema = z.object({
         .optional()
         .describe('The message per value, keyed `attribute_id:locale:channel`')
     })
+    .optional(),
+  changes: z
+    .array(bulkChangeSchema)
     .optional()
+    .describe('The values that would change; only for a dry run')
 });
 
 export type BulkResult = z.infer<typeof bulkResultSchema>;
@@ -198,6 +212,13 @@ export const recordsContract = {
       })
       .input(
         workspaceParam.extend({
+          dry_run: z
+            .boolean()
+            .default(false)
+            .describe(
+              'Runs every check and reports what would change, with the values before and after, ' +
+                'but saves nothing'
+            ),
           records: z
             .array(bulkRecordSchema)
             .min(1)

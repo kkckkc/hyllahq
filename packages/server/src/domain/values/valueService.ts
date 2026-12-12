@@ -89,7 +89,7 @@ export type ValueAddress = {
   source: string;
 };
 
-const keyOf = (workspaceId: string, address: ValueAddress): CandidateKey => ({
+export const keyOf = (workspaceId: string, address: ValueAddress): CandidateKey => ({
   workspace_id: workspaceId,
   entity_id: address.entityId,
   attribute_id: address.attributeId,

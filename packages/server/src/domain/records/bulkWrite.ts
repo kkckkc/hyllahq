@@ -1,6 +1,7 @@
 import type { Access } from '@hyllahq/api-types/permissions';
 import {
   BULK_RESULT_STATUSES,
+  type BulkChange,
   type BulkRecord,
   type BulkResult
 } from '@hyllahq/api-types/recordsContract';
@@ -15,11 +16,24 @@ import { recordEntityEvent } from '../entities/entityAudit';
 import { identifierChange } from '../externalIdentifiers/identifierHistory';
 import { type ChangeSetHandle, openChangeSet, recordHistory } from '../history/historyService';
 import { toStored } from '../values/valuesOrpc';
-import { removeValue, setValue, ValueError, type WriteContext } from '../values/valueService';
+import {
+  keyOf as candidateKey,
+  removeValue,
+  setValue,
+  ValueError,
+  type WriteContext
+} from '../values/valueService';
 import { groupsByAttribute, requireRecordRight, rightOnRecord } from '../workspace/recordAccess';
 import { findRecord } from './bulkRead';
 
-type Outcome = Pick<BulkResult, 'status' | 'id'>;
+type Outcome = Pick<BulkResult, 'status' | 'id' | 'changes'>;
+
+/** Thrown to roll back what a dry run wrote; carries the outcome out of the transaction. */
+class DryRunRollback extends Error {
+  constructor(readonly outcome: Outcome) {
+    super('dry run');
+  }
+}
 
 const notFound = (message: string) => new ORPCError('NOT_FOUND', { message });
 
@@ -60,8 +74,10 @@ const updateRecord = async (
   db: DatabaseAdapter,
   writer: RecordWriter,
   current: EntityDb,
-  record: BulkRecord
+  record: BulkRecord,
+  dryRun: boolean
 ): Promise<Outcome> => {
+  const changes: BulkChange[] = [];
   const changed = await db.core.transaction(async tx => {
     let changeSet: ChangeSetHandle | undefined;
     const lazyChangeSet = async (inner: DatabaseAdapter) => {
@@ -102,11 +118,23 @@ const updateRecord = async (
         source: 'ui'
       };
       try {
-        if (value.value === null) await removeValue(tx, context, address);
-        else
-          await setValue(tx, context, address, value.value, {
-            skipUnchanged: true
+        const before = dryRun
+          ? ((await tx.values.getCandidate(candidateKey(writer.workspaceId, address)))?.value ??
+            null)
+          : null;
+        const didChange =
+          value.value === null
+            ? await removeValue(tx, context, address)
+            : await setValue(tx, context, address, value.value, { skipUnchanged: true });
+        if (dryRun && didChange !== false) {
+          changes.push({
+            attribute_id: value.attribute_id,
+            locale: value.locale,
+            channel: value.channel,
+            before,
+            after: value.value
           });
+        }
       } catch (error) {
         if (!(error instanceof ValueError || error instanceof AttributeValueError)) throw error;
         fieldErrors[keyOf(value)] = error.message;
@@ -121,7 +149,11 @@ const updateRecord = async (
     }
     return changeSet !== undefined;
   });
-  return { status: changed ? 'updated' : 'unchanged', id: current.id };
+  return {
+    status: changed ? 'updated' : 'unchanged',
+    id: current.id,
+    ...(dryRun ? { changes } : {})
+  };
 };
 
 /** Creates the record a match names, attaching the identifier it was matched by. */
@@ -130,7 +162,8 @@ const createMatched = async (
   writer: RecordWriter,
   access: Access,
   record: BulkRecord,
-  create: NonNullable<BulkRecord['create']>
+  create: NonNullable<BulkRecord['create']>,
+  dryRun: boolean
 ): Promise<Outcome> => {
   const { match } = record;
   if ('id' in match) {
@@ -184,7 +217,23 @@ const createMatched = async (
       await recordHistory(tx, changeSet, [identifierChange(entity.id, system, id, false)]);
     }
   );
-  return { status: 'created', id: created.id };
+  return {
+    status: 'created',
+    id: created.id,
+    ...(dryRun
+      ? {
+          changes: record.values
+            .filter(value => value.value !== null)
+            .map(value => ({
+              attribute_id: value.attribute_id,
+              locale: value.locale,
+              channel: value.channel,
+              before: null,
+              after: value.value
+            }))
+        }
+      : {})
+  };
 };
 
 const writeRecord = async (
@@ -192,7 +241,8 @@ const writeRecord = async (
   writer: RecordWriter,
   access: Access,
   record: BulkRecord,
-  groups: Map<string, string[]>
+  groups: Map<string, string[]>,
+  dryRun: boolean
 ): Promise<Outcome> => {
   const workspace = writer.workspaceId;
   const current = await findRecord(db, workspace, record.match);
@@ -206,16 +256,40 @@ const writeRecord = async (
       await requireRecordRight(db, access, workspace, current.id, 'data.edit', true);
     }
     await requireValueRights(db, access, workspace, current.id, record.values, groups);
-    const outcome = await updateRecord(db, writer, current, record);
+    const outcome = await updateRecord(db, writer, current, record, dryRun);
     if (outcome.status === 'updated') await refreshCompleteness(db, workspace, current.id);
     return outcome;
   }
   if (current === null && record.create !== undefined) {
-    const outcome = await createMatched(db, writer, access, record, record.create);
+    const outcome = await createMatched(db, writer, access, record, record.create, dryRun);
     await refreshCompleteness(db, workspace, outcome.id!);
     return outcome;
   }
   throw notFound('No record matches');
+};
+
+/**
+ * Runs the write of one record and, for a dry run, rolls everything it did back, so the checks
+ * are the real ones and nothing is saved. Inner transactions join the outer one.
+ */
+const writeOrRehearse = async (
+  db: DatabaseAdapter,
+  writer: RecordWriter,
+  access: Access,
+  record: BulkRecord,
+  groups: Map<string, string[]>,
+  dryRun: boolean
+): Promise<Outcome> => {
+  if (!dryRun) return writeRecord(db, writer, access, record, groups, false);
+  try {
+    await db.core.transaction(async tx => {
+      throw new DryRunRollback(await writeRecord(tx, writer, access, record, groups, true));
+    });
+  } catch (error) {
+    if (error instanceof DryRunRollback) return error.outcome;
+    throw error;
+  }
+  throw new Error('unreachable');
 };
 
 /**
@@ -228,7 +302,8 @@ export const writeRecords = async (
   db: DatabaseAdapter,
   writer: RecordWriter,
   access: Access,
-  records: readonly BulkRecord[]
+  records: readonly BulkRecord[],
+  dryRun = false
 ) => {
   const groups = await groupsByAttribute(db, writer.workspaceId);
   const results: BulkResult[] = [];
@@ -238,7 +313,7 @@ export const writeRecords = async (
       results.push({
         index,
         ...ref,
-        ...(await writeRecord(db, writer, access, record, groups))
+        ...(await writeOrRehearse(db, writer, access, record, groups, dryRun))
       });
     } catch (error) {
       if (!(error instanceof ORPCError)) throw error;

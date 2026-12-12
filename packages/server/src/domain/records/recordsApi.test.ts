@@ -49,6 +49,13 @@ type BulkResponse = {
     ref?: string;
     status: string;
     id?: string;
+    changes?: {
+      attribute_id: string;
+      locale: string;
+      channel: string;
+      before: unknown;
+      after: unknown;
+    }[];
     error?: {
       code: string;
       message: string;
@@ -84,8 +91,13 @@ const create = async (path: string, body: unknown) => {
   return (await response.json()) as Json;
 };
 
-const bulk = async (records: unknown[], cookie = admin) => {
-  const response = await call('POST', `${base}/records/bulk`, { records }, cookie);
+const bulk = async (records: unknown[], cookie = admin, dryRun = false) => {
+  const response = await call(
+    'POST',
+    `${base}/records/bulk`,
+    dryRun ? { records, dry_run: true } : { records },
+    cookie
+  );
   expect(response.status).toBe(200);
   return (await response.json()) as BulkResponse;
 };
@@ -208,6 +220,56 @@ beforeEach(async () => {
 });
 
 afterEach(() => db.core.close());
+
+describe('bulk write dry run', () => {
+  it('reports what would change and saves nothing', async () => {
+    await bulk([upsert('1001', [{ attribute_id: price, value: 120 }])]);
+    const [before] = (await list()).items;
+
+    const response = await bulk(
+      [
+        upsert('1001', [{ attribute_id: price, value: 130 }]),
+        upsert('1002', [{ attribute_id: price, value: 80 }])
+      ],
+      admin,
+      true
+    );
+
+    expect(response.results.map(result => result.status)).toEqual(['updated', 'created']);
+    expect(response.results[0]?.changes).toEqual([
+      { attribute_id: price, locale: '*', channel: '*', before: 120, after: 130 }
+    ]);
+    expect(response.results[1]?.changes).toMatchObject([{ before: null, after: 80 }]);
+
+    expect(await db.externalIdentifiers.findEntityId('default', 'erp', '1002')).toBeNull();
+    const after = await list();
+    expect(after.items).toHaveLength(1);
+    expect(after.items[0]?.values).toEqual(before?.values);
+    const history = (await (
+      await call('GET', `${base}/entities/${before!.id}/history`)
+    ).json()) as { items: unknown[] };
+    expect(history.items).toHaveLength(1);
+  });
+
+  it('reports the errors a real write would, and what is unchanged', async () => {
+    await bulk([upsert('1001', [{ attribute_id: price, value: 120 }])]);
+
+    const response = await bulk(
+      [
+        upsert('1001', [{ attribute_id: price, value: 120 }]),
+        upsert('1001', [{ attribute_id: price, value: 'expensive' }])
+      ],
+      admin,
+      true
+    );
+
+    expect(response.results[0]).toMatchObject({ status: 'unchanged', changes: [] });
+    expect(response.results[1]).toMatchObject({
+      status: 'error',
+      error: { code: 'invalid', field_errors: { [`${price}:*:*`]: expect.any(String) } }
+    });
+  });
+});
 
 describe('bulk write', () => {
   it('creates records by identifier with their values, as one version each', async () => {
