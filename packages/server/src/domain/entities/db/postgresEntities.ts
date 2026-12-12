@@ -152,6 +152,22 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
   }
 
   private entityConditions(workspaceId: string, filter: EntityFilter) {
+    const rootConditions =
+      filter.root_catalog === undefined && filter.in_catalogs === undefined
+        ? this.sql``
+        : this.sql`AND EXISTS (WITH RECURSIVE a(id, parent_id) AS (
+          SELECT entity.id, entity.parent_id
+          UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
+            WHERE p.workspace_id = entity.workspace_id)
+          SELECT 1 FROM a WHERE a.parent_id IS NULL
+            AND (${filter.root_catalog ?? null}::text IS NULL OR EXISTS (
+              SELECT 1 FROM catalog_entity ce
+              WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = a.id
+                AND ce.catalog_code = ${filter.root_catalog ?? null}))
+            AND (${filter.in_catalogs === undefined} OR EXISTS (
+              SELECT 1 FROM catalog_entity ce
+              WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = a.id
+                AND ce.catalog_code = ANY(${[...(filter.in_catalogs ?? [])]}::text[]))))`;
     return this.sql`
       workspace_id = ${workspaceId}
         AND (${filter.entity_type_id ?? null}::text IS NULL
@@ -163,16 +179,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           SELECT 1 FROM catalog_entity ce
           WHERE ce.workspace_id = entity.workspace_id AND ce.entity_id = entity.id
             AND ce.catalog_code = ${filter.catalog ?? null}))
-        AND (${filter.in_catalogs === undefined} OR EXISTS (
-          SELECT 1 FROM catalog_entity ce
-          WHERE ce.workspace_id = entity.workspace_id
-            AND ce.catalog_code = ANY(${[...(filter.in_catalogs ?? [])]}::text[])
-            AND ce.entity_id IN (WITH RECURSIVE a(id, parent_id) AS (
-              SELECT x.id, x.parent_id FROM entity x
-                WHERE x.workspace_id = entity.workspace_id AND x.id = entity.id
-              UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
-                WHERE p.workspace_id = entity.workspace_id)
-              SELECT id FROM a WHERE parent_id IS NULL)))
+        ${rootConditions}
     `;
   }
 

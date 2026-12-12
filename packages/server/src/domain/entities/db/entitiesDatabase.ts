@@ -47,6 +47,8 @@ export type EntityFilter = {
   status?: EntityStatus;
   /** Only entities in this catalog. */
   catalog?: string;
+  /** Only entities whose root is in this catalog. Can be combined with in_catalogs. */
+  root_catalog?: string;
   /** Only entities, and variants below them, whose root is in one of these catalogs. */
   in_catalogs?: readonly string[];
 };

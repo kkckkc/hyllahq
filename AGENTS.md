@@ -39,6 +39,16 @@ See `README.md` for commands and architecture. Use `pnpm` for everything.
 
 `pnpm openapi && pnpm format && pnpm lint && pnpm test && pnpm test:db`
 
+Run the database contract suite on both adapters when changing repository queries. Use the running
+local PostgreSQL instance and a role with `CREATEDB`. The example assumes the local PostgreSQL role
+matches your OS username.
+
+```bash
+TEST_DATABASE_URL="postgresql://$(id -un)@127.0.0.1:5432/postgres" pnpm test:db-contract
+```
+
+Append a contract test file name to run a focused check. See [Test with PostgreSQL](README.md#test-with-postgresql).
+
 ## Git
 
 - Simple, descriptive commit messages without `feat:`/`fix:` prefixes and without AI references (and see Scope: agents never commit)

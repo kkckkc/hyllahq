@@ -464,7 +464,9 @@
       check and reports each value before and after but saves nothing.
 
     - @id:hh.integration.channel-export
-      A channel's records can be exported flattened to its syndication level.
+      A channel exports records the caller can see in its assigned catalog, or across the workspace if it has no
+      catalog. Variants follow their root record's catalog membership, and the export is flattened to the channel's
+      syndication level.
 
     - @id:hh.integration.external-identifiers
       Records can carry identifiers from external systems (ERP, GTIN, supplier SKU) that are unique per system.

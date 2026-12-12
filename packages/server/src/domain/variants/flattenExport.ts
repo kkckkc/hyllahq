@@ -53,10 +53,10 @@ export const flattenToLevel = async (
   const workspaceId = channel.workspace_id;
   const level = channel.syndication_level ?? 0;
   const reach = access === undefined ? 'all' : scopeOf(access, 'data.view');
-  const entities = await db.entities.listEntities(
-    workspaceId,
-    reach === 'all' ? {} : { in_catalogs: reach }
-  );
+  const entities = await db.entities.listEntities(workspaceId, {
+    root_catalog: channel.catalog_code ?? undefined,
+    in_catalogs: reach === 'all' ? undefined : reach
+  });
 
   const byId = new Map(entities.map(entity => [entity.id, entity]));
   const parents = new Set(entities.flatMap(entity => (entity.parent_id ? [entity.parent_id] : [])));
