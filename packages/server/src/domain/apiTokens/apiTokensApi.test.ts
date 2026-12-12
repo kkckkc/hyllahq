@@ -205,6 +205,50 @@ describe('API tokens', () => {
     expect(response.status).toBe(400);
   });
 
+  it('returns the same response for missing and inaccessible workspaces before validating scopes', async () => {
+    await db.workspaces.createWorkspace({
+      id: 'restricted',
+      name: 'Restricted',
+      created_at: new Date()
+    });
+    await db.locales.createLocale({
+      workspace_id: 'restricted',
+      code: 'sv-SE',
+      label: 'Swedish',
+      fallback_code: null,
+      enabled: true,
+      created_at: new Date()
+    });
+
+    for (const workspace of ['restricted', 'missing']) {
+      for (const scopes of [
+        {},
+        { locales: ['sv-SE'] },
+        { locales: ['xx-XX'] },
+        { locales: 'invalid' }
+      ]) {
+        const { response } = await createToken({ workspace, ...scopes }, editor);
+        expect(response.status).toBe(404);
+        expect(await response.json()).toEqual({
+          defined: false,
+          code: 'NOT_FOUND',
+          status: 404,
+          message: 'Workspace not found'
+        });
+      }
+    }
+  });
+
+  it.each([
+    [{ catalogs: ['missing'] }, "Catalog 'missing' not found"],
+    [{ locales: ['xx-XX'] }, "Locale 'xx-XX' not found"],
+    [{ attribute_groups: ['missing'] }, "Attribute group 'missing' not found"]
+  ])('reports an invalid scope to a workspace member (%j)', async (scopes, message) => {
+    const { response } = await createToken(scopes, editor);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: 'BAD_REQUEST', message });
+  });
+
   it('does not give a token more than its owner may do', async () => {
     const { response } = await createToken(
       { capabilities: ['workspace.view', 'schema.edit'] },

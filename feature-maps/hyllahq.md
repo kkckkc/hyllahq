@@ -88,7 +88,8 @@
       is shown once. Settings shows the last recorded use, and its timestamp only moves forward even when requests
       overlap. Tokens cannot use account operations (password, user and token management). Creating a personal or
       service-account token succeeds only if its security event is saved with it. Revoking a token also records a
-      security event, and changes made with a token are marked in the audit log. Tokens can also belong to a service
+      security event, and changes made with a token are marked in the audit log. When creating a personal token, users
+      receive scope validation details only for workspaces they can access. Tokens can also belong to a service
       account (see hh.access.service-accounts).
 
     - @id:hh.access.service-accounts
