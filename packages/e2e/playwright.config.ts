@@ -43,7 +43,12 @@ export default defineConfig({
       url: `http://localhost:${serverPort}/api/health`,
       reuseExistingServer: false,
       timeout: 120_000,
-      env: { ...e2eEnv, ADMIN_USERNAME: adminUsername, ADMIN_PASSWORD: adminPassword }
+      env: {
+        ...e2eEnv,
+        ADMIN_USERNAME: adminUsername,
+        ADMIN_PASSWORD: adminPassword,
+        DEV_USER_SWITCHER_ENABLED: 'true'
+      }
     },
     {
       command: 'pnpm --filter @hyllahq/web dev --bypass-lock',

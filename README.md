@@ -144,7 +144,7 @@ Set these in `packages/server/.env`. The server refuses to start with any of the
 | -------------------------------- | ---------------------------------------------------------------------------------------- |
 | `DEV_API_DELAY_MS`               | Adds this delay to every API request, to expose loading states and races                 |
 | `DEV_API_DELAY_VARIANCE_MS`      | Random ± variation applied to the delay                                                  |
-| `DEV_USER_SWITCHER_ENABLED=true` | Adds "Switch user (dev)" to the user menu: sign in as any active user without a password |
+| `DEV_USER_SWITCHER_ENABLED=true` | Adds "Switch user (dev)" to the user menu and workspace chooser for passwordless switching between active users |
 
 ## Background jobs
 

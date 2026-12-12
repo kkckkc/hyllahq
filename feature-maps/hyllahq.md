@@ -16,8 +16,8 @@
       password.
 
     - @id:hh.access.dev-user-switch @experimental
-      In development only, a menu in the user menu lets a developer sign in as any user without a password; it cannot
-      be enabled in production.
+      In development, the user menu and workspace chooser let a developer sign in as any active person without a
+      password, even when the current user has no workspace access. The switcher cannot be enabled in production.
 
     - @id:hh.access.workspace-switcher
       Every page of the app belongs to a workspace whose identifier is the first segment of its URL. A switcher at the
