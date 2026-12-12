@@ -32,11 +32,18 @@ const shownCategory = (value: unknown): string | undefined =>
 
 const present = (value: unknown, text: string | undefined) => (value == null ? undefined : text);
 
-/** A linked asset as a version holds it: its name when it was written, and the role it is in. */
-const shownAsset = (value: unknown): string | undefined =>
-  isRecord(value)
-    ? `${String(value['asset_name'] ?? value['asset_id'])} as ${String(value['role']).replaceAll('_', ' ')}`
-    : undefined;
+/**
+ * A linked asset as a version holds it: its name when it was written, the role it is in and the
+ * channels it is limited to, if any.
+ */
+const shownAsset = (value: unknown): string | undefined => {
+  if (!isRecord(value)) return undefined;
+  const name = String(value['asset_name'] ?? value['asset_id']);
+  const role = String(value['role']).replaceAll('_', ' ');
+  const channels = Array.isArray(value['channels']) ? value['channels'] : [];
+  const limit = channels.length === 0 ? '' : `, only ${channels.join(', ')}`;
+  return `${name} as ${role}${limit}`;
+};
 
 /** One change as a line of text. A created or removed target has no before or no after. */
 export const describeChange = (change: HistoryChange, names: Names): ChangeLine => {

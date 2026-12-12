@@ -348,7 +348,10 @@
       Assets are delivered per channel.
       - @id:hh.assets.channels.limits
         Users with edit rights can limit a link to some channels, such as a safety sheet for Amazon only or a 360° spin
-        for the web shop only. A link without a limit goes to every channel.
+        for the web shop only. A link without a limit goes to every channel. Changes to the limit are part of the
+        record's history, and restoring a link brings back the channels it had. A removed link cannot be restored from a
+        version written before limits were kept in history. A channel cannot be deleted while it is the only channel of
+        a link.
       - @id:hh.assets.channels.renditions
         Administrators define for each channel the renditions it takes of every image, such as WebP at 2000 px or JPG at
         1200 × 1200 (fitted inside the size or cropped to fill it), and whether videos and documents are sent as files or

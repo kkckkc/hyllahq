@@ -29,6 +29,20 @@ export class PostgresAssetDeliveryDatabase
     return rows.map(row => ({ link_id: row.link_id, channel_code: row.channel_code }));
   }
 
+  async listLinksOfChannel(workspaceId: string, channel: string) {
+    const rows = await this.sql<{ link_id: string; channel_code: string }[]>`
+      SELECT link_id, channel_code FROM asset_link_channel
+      WHERE workspace_id = ${workspaceId} AND link_id IN (
+        SELECT link_id FROM asset_link_channel
+        WHERE workspace_id = ${workspaceId} AND channel_code = ${channel})
+      ORDER BY link_id, channel_code
+    `.catch(normalizePostgresError);
+    return [...Map.groupBy(rows, row => row.link_id)].map(([link_id, links]) => ({
+      link_id,
+      channels: links.map(row => row.channel_code)
+    }));
+  }
+
   async setLinkChannels(workspaceId: string, linkId: string, channels: readonly string[]) {
     await this.sql`
       DELETE FROM asset_link_channel WHERE workspace_id = ${workspaceId} AND link_id = ${linkId}
