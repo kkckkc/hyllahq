@@ -86,16 +86,19 @@
       and the permissions the owner's roles cover within them, so someone whose roles are limited can issue a token for
       their part of the workspace; token lists show the limits. Tokens can expire and be revoked, only a hash of the secret is stored and the secret
       is shown once, and their last use is shown. Tokens cannot use account operations (password, user and token
-      management); creating and revoking tokens is recorded as security events and changes made with a token are
-      marked in the audit log. Tokens can also belong to a service account (see hh.access.service-accounts).
+      management). Creating a personal or service-account token succeeds only if its security event is saved with it.
+      Revoking a token also records a security event, and changes made with a token are marked in the audit log. When
+      creating a personal token, users receive scope validation details only for workspaces they can access.
+      Tokens can also belong to a service account (see hh.access.service-accounts).
 
     - @id:hh.access.service-accounts
       Workspace administrators can create service accounts for systems such as an ERP or a webshop: members of the
       workspace that are not people, hold roles like any member, have no password and cannot sign in. Administrators
       issue and revoke their API tokens on a Service accounts page under Settings, so an integration does not depend
-      on the person who set it up. Deactivating an account stops its tokens at once; accounts are never deleted, so
-      history keeps them. They are marked in the members list, are not offered to other workspaces, and cannot be
-      managed with a token.
+      on the person who set it up. Each token revocation records the administrator, service account and token ID
+      in the security log. Deactivating an account stops its tokens at once; accounts are never deleted, so history
+      keeps them. They are marked in the members list, are not offered to other workspaces, and cannot be managed
+      with a token.
 
   - @id:hh.model
     Administrators define what can be recorded about products and how records are structured.
@@ -266,9 +269,10 @@
     - @id:hh.catalog.change-approval
       Users who may approve changes for a record, a locale and an attribute group (see hh.access.approve) review a
       submitted request as before and after per value and approve or reject it, with a comment that a rejection
-      requires. An approved request is applied as one version of the record, with the author as writer and the
-      approver named in the version, and a value set by hand that changed since it was proposed is flagged and
-      needs an explicit overwrite. Approvers are told of submitted requests and authors of decisions in the inbox.
+      requires. Applied values retain the proposal author's attribution. The record version and audit log identify
+      the approver and any API token used. The request keeps the approval attribution even when no values change.
+      A value set by hand that changed since it was proposed is flagged and needs an explicit overwrite. Approvers
+      are told of submitted requests and authors of decisions in the inbox.
       Only values can be proposed; relations, categories, catalogs, identifiers and assets are changed directly.
 
     - @id:hh.catalog.change-history
@@ -277,8 +281,9 @@
     - @id:hh.catalog.version-history
       A record's History tab lists its versions, one per change made in one go (for example a create with its first
       values, or a restore). A version shows what it changed in fields, values, catalogs, relations, categories,
-      identifiers and linked assets; two versions can be compared, and an earlier version can be restored, which is
-      saved as a new version. Reading history needs access to the record; restoring needs permission to edit it.
+      identifiers, asset links and localized alt text. Two versions can be compared, and restoring an earlier version
+      saves the changes as a new version. Reading history needs access to the record. Restoring needs permission to
+      edit it.
 
     - @id:hh.catalog.audit-log
       Workspace administrators can search and filter a log of who changed what and when, with the old and new value,
@@ -315,7 +320,8 @@
       shows which assets a record has once inheritance and hiding are applied.
 
     - @id:hh.assets.usage
-      The asset library shows where each asset is used (record, level and role), and an asset that is still linked
+      The asset library shows where each asset is used (record, level and role). Each visible record is labeled
+      with a title the user can read or with its record ID if no title is readable. An asset that is still linked
       cannot be deleted. Unused assets can be listed and deleted in bulk.
 
     - @id:hh.assets.localized

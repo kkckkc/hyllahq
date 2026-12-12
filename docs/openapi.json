@@ -30140,6 +30140,17 @@
                               }
                             ]
                           },
+                          "decision_token": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The API token ID used to approve the request"
+                          },
                           "decided_at": {
                             "anyOf": [
                               {
@@ -30250,6 +30261,7 @@
                           "author",
                           "submitted_at",
                           "decided_by",
+                          "decision_token",
                           "decided_at",
                           "decision_comment",
                           "created_at",
@@ -30448,6 +30460,17 @@
                         }
                       ]
                     },
+                    "decision_token": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The API token ID used to approve the request"
+                    },
                     "decided_at": {
                       "anyOf": [
                         {
@@ -30558,6 +30581,7 @@
                     "author",
                     "submitted_at",
                     "decided_by",
+                    "decision_token",
                     "decided_at",
                     "decision_comment",
                     "created_at",
@@ -30736,6 +30760,17 @@
                         }
                       ]
                     },
+                    "decision_token": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The API token ID used to approve the request"
+                    },
                     "decided_at": {
                       "anyOf": [
                         {
@@ -30846,6 +30881,7 @@
                     "author",
                     "submitted_at",
                     "decided_by",
+                    "decision_token",
                     "decided_at",
                     "decision_comment",
                     "created_at",
@@ -31028,6 +31064,17 @@
                         }
                       ]
                     },
+                    "decision_token": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The API token ID used to approve the request"
+                    },
                     "decided_at": {
                       "anyOf": [
                         {
@@ -31138,6 +31185,7 @@
                     "author",
                     "submitted_at",
                     "decided_by",
+                    "decision_token",
                     "decided_at",
                     "decision_comment",
                     "created_at",
@@ -31272,6 +31320,17 @@
                         }
                       ]
                     },
+                    "decision_token": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The API token ID used to approve the request"
+                    },
                     "decided_at": {
                       "anyOf": [
                         {
@@ -31382,6 +31441,7 @@
                     "author",
                     "submitted_at",
                     "decided_by",
+                    "decision_token",
                     "decided_at",
                     "decision_comment",
                     "created_at",
@@ -31516,6 +31576,17 @@
                         }
                       ]
                     },
+                    "decision_token": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The API token ID used to approve the request"
+                    },
                     "decided_at": {
                       "anyOf": [
                         {
@@ -31626,6 +31697,7 @@
                     "author",
                     "submitted_at",
                     "decided_by",
+                    "decision_token",
                     "decided_at",
                     "decision_comment",
                     "created_at",
@@ -31760,6 +31832,17 @@
                         }
                       ]
                     },
+                    "decision_token": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The API token ID used to approve the request"
+                    },
                     "decided_at": {
                       "anyOf": [
                         {
@@ -31870,6 +31953,7 @@
                     "author",
                     "submitted_at",
                     "decided_by",
+                    "decision_token",
                     "decided_at",
                     "decision_comment",
                     "created_at",
@@ -32024,6 +32108,17 @@
                         }
                       ]
                     },
+                    "decision_token": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The API token ID used to approve the request"
+                    },
                     "decided_at": {
                       "anyOf": [
                         {
@@ -32134,6 +32229,7 @@
                     "author",
                     "submitted_at",
                     "decided_by",
+                    "decision_token",
                     "decided_at",
                     "decision_comment",
                     "created_at",
@@ -32288,6 +32384,17 @@
                         }
                       ]
                     },
+                    "decision_token": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The API token ID used to approve the request"
+                    },
                     "decided_at": {
                       "anyOf": [
                         {
@@ -32398,6 +32505,7 @@
                     "author",
                     "submitted_at",
                     "decided_by",
+                    "decision_token",
                     "decided_at",
                     "decision_comment",
                     "created_at",

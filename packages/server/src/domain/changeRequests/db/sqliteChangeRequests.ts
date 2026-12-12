@@ -47,8 +47,8 @@ export class SqliteChangeRequestsDatabase
   async insertRequest(request: ChangeRequestDb, items: ChangeRequestItemDb[]) {
     this.run(
       `INSERT INTO change_request (id, workspace_id, entity_id, title, status, author,
-         submitted_at, decided_by, decided_at, decision_comment, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         submitted_at, decided_by, decision_token, decided_at, decision_comment, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         request.id,
         request.workspace_id,
@@ -58,6 +58,7 @@ export class SqliteChangeRequestsDatabase
         request.author,
         request.submitted_at?.toISOString() ?? null,
         request.decided_by,
+        request.decision_token,
         request.decided_at?.toISOString() ?? null,
         request.decision_comment,
         request.created_at.toISOString(),
@@ -109,23 +110,26 @@ export class SqliteChangeRequestsDatabase
     );
   }
 
-  async updateRequest(request: ChangeRequestDb) {
-    this.run(
+  async updateRequest(request: ChangeRequestDb, previousStatus: ChangeRequestDb['status']) {
+    const result = this.run(
       `UPDATE change_request SET title = ?, status = ?, submitted_at = ?, decided_by = ?,
-         decided_at = ?, decision_comment = ?, updated_at = ?
-       WHERE workspace_id = ? AND id = ?`,
+         decision_token = ?, decided_at = ?, decision_comment = ?, updated_at = ?
+       WHERE workspace_id = ? AND id = ? AND status = ?`,
       [
         request.title,
         request.status,
         request.submitted_at?.toISOString() ?? null,
         request.decided_by,
+        request.decision_token,
         request.decided_at?.toISOString() ?? null,
         request.decision_comment,
         request.updated_at.toISOString(),
         request.workspace_id,
-        request.id
+        request.id,
+        previousStatus
       ]
     );
+    return result.changes === 1;
   }
 
   async replaceItems(requestId: string, items: ChangeRequestItemDb[]) {

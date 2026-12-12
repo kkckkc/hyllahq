@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { EntityAsset } from '@hyllahq/api-types/assetLinksContract';
+import type { AssetUsage, EntityAsset } from '@hyllahq/api-types/assetLinksContract';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
@@ -39,12 +39,9 @@ const login = async (username: string) => {
     .join('; ');
 };
 
-const userWith = async (
-  username: string,
-  role: string,
-  catalogs: string[] = [],
-  extraRoles: string[] = []
-) => {
+type Held = { role: string; catalogs?: string[]; locales?: string[]; attribute_groups?: string[] };
+
+const userWith = async (username: string, grants: Held[]) => {
   const user = await db.auth.createUser({
     id: randomUUID(),
     username,
@@ -60,10 +57,12 @@ const userWith = async (
   await db.workspaces.setMemberGrants(
     'default',
     user.id,
-    [
-      { role_id: role, catalogs, locales: [], attribute_groups: [] },
-      ...extraRoles.map(role_id => ({ role_id, catalogs: [], locales: [], attribute_groups: [] }))
-    ],
+    grants.map(({ role, catalogs = [], locales = [], attribute_groups = [] }) => ({
+      role_id: role,
+      catalogs,
+      locales,
+      attribute_groups
+    })),
     now
   );
   return login(username);
@@ -294,7 +293,7 @@ describe('asset roles', () => {
   });
 
   it('lets only those who edit the schema change roles', async () => {
-    const editor = await userWith('editor', 'editor');
+    const editor = await userWith('editor', [{ role: 'editor' }]);
     expect((await call('GET', `${base}/asset-roles`, undefined, editor)).status).toBe(200);
     expect(
       (
@@ -589,13 +588,106 @@ describe('where an asset is used', () => {
         })
       ).status
     ).toBe(201);
-    const limited = await userWith('limited', 'editor', ['sweden']);
+    const limited = await userWith('limited', [{ role: 'editor', catalogs: ['sweden'] }]);
     const front = await assetNamed('front.jpg');
     await linked(model.id, front.id, 'gallery');
     const usage = (await (
       await call('GET', `${base}/assets/${front.id}/usage`, undefined, limited)
     ).json()) as { items: unknown[]; restricted: number };
     expect(usage).toEqual({ items: [], restricted: 1 });
+  });
+
+  it('chooses titles covered by one grant for each record, with its ID as a fallback', async () => {
+    await create(`${base}/catalogs`, { code: 'sweden', label: 'Sweden' });
+    await create(`${base}/catalogs`, { code: 'norway', label: 'Norway' });
+    await create(`${base}/locales`, { code: 'en', label: 'English' });
+    await create(`${base}/locales`, { code: 'sv', label: 'Swedish' });
+    const copy = await create(`${base}/attribute-groups`, { code: 'copy', label: 'Copy' });
+    const tech = await create(`${base}/attribute-groups`, { code: 'tech', label: 'Technical' });
+    const type = await create(`${base}/entity-types`, {
+      code: 'equipment',
+      label: 'Equipment',
+      base_group_ids: [copy.id, tech.id]
+    });
+    const textAttribute = (code: string, group: string, key_attribute: boolean) =>
+      create(`${base}/attributes`, {
+        code,
+        label: code,
+        type: 'text',
+        config: {},
+        group_ids: [group],
+        localizable: true,
+        key_attribute
+      });
+    const name = await textAttribute('name', copy.id, true);
+    const designation = await textAttribute('designation', tech.id, true);
+    const shortName = await textAttribute('short_name', copy.id, false);
+
+    const chart = await assetNamed('specifications.pdf', 'document');
+    const recordIn = async (
+      catalog: string,
+      values: { attribute_id: string; locale: string; value: string }[]
+    ) => {
+      const { id } = await create(`${base}/entities`, {
+        entity_type_id: type.id,
+        catalog_codes: [catalog],
+        values
+      });
+      await linked(id, chart.id, 'certificate');
+      return id;
+    };
+    const withShortName = await recordIn('sweden', [
+      { attribute_id: name.id, locale: 'en', value: 'Flight jacket' },
+      { attribute_id: shortName.id, locale: 'sv', value: 'Jacka' }
+    ]);
+    const swedishDesignation = await recordIn('sweden', [
+      { attribute_id: designation.id, locale: 'sv', value: 'Modell A' }
+    ]);
+    const englishDesignation = await recordIn('sweden', [
+      { attribute_id: designation.id, locale: 'en', value: 'Model B' }
+    ]);
+    const inNorway = await recordIn('norway', [
+      { attribute_id: designation.id, locale: 'en', value: 'Model C' },
+      { attribute_id: shortName.id, locale: 'sv', value: 'Byxa' }
+    ]);
+    await linked(model.id, chart.id, 'certificate');
+
+    const reader = await userWith('scoped-reader', [
+      { role: 'viewer', catalogs: ['sweden'], locales: ['sv'], attribute_groups: [copy.id] },
+      { role: 'editor', catalogs: ['norway'], locales: ['en'], attribute_groups: [tech.id] }
+    ]);
+    const otherReader = await userWith('other-reader', [
+      { role: 'viewer', catalogs: ['sweden'], locales: ['en'], attribute_groups: [tech.id] },
+      { role: 'editor', catalogs: ['norway'], locales: ['sv'], attribute_groups: [copy.id] }
+    ]);
+    const titles = async (cookie: string, restricted: number) => {
+      const response = await call('GET', `${base}/assets/${chart.id}/usage`, undefined, cookie);
+      expect(response.status).toBe(200);
+      const usage = (await response.json()) as { items: AssetUsage[]; restricted: number };
+      expect(usage.restricted).toBe(restricted);
+      return Object.fromEntries(usage.items.map(item => [item.entity_id, item.title]));
+    };
+
+    // The three key titles in Sweden fail this reader's locale, group, and catalog checks, respectively.
+    expect(await titles(reader, 1)).toEqual({
+      [withShortName]: 'Jacka',
+      [swedishDesignation]: swedishDesignation,
+      [englishDesignation]: englishDesignation,
+      [inNorway]: 'Model C'
+    });
+    expect(await titles(otherReader, 1)).toEqual({
+      [withShortName]: withShortName,
+      [swedishDesignation]: swedishDesignation,
+      [englishDesignation]: 'Model B',
+      [inNorway]: 'Byxa'
+    });
+    expect(await titles(admin, 0)).toEqual({
+      [withShortName]: 'Flight jacket',
+      [swedishDesignation]: 'Modell A',
+      [englishDesignation]: 'Model B',
+      [inNorway]: 'Model C',
+      [model.id]: model.id
+    });
   });
 });
 
@@ -609,8 +701,8 @@ describe('access', () => {
         })
       ).status
     ).toBe(201);
-    const viewer = await userWith('viewer', 'viewer');
-    const limited = await userWith('limited', 'editor', ['sweden']);
+    const viewer = await userWith('viewer', [{ role: 'viewer' }]);
+    const limited = await userWith('limited', [{ role: 'editor', catalogs: ['sweden'] }]);
     const front = await assetNamed('front.jpg');
     const created = await linked(model.id, front.id, 'gallery');
 
@@ -829,9 +921,12 @@ describe('merging duplicate assets', () => {
 
       const headers: Record<string, string> = {};
       if (caller === 'scoped session') {
-        headers['cookie'] = await userWith('limited', 'editor', ['sweden'], ['viewer']);
+        headers['cookie'] = await userWith('limited', [
+          { role: 'editor', catalogs: ['sweden'] },
+          { role: 'viewer' }
+        ]);
       } else {
-        const owner = await userWith('owner', 'editor');
+        const owner = await userWith('owner', [{ role: 'editor' }]);
         const tokenResponse = await call(
           'POST',
           '/auth/tokens',
@@ -892,7 +987,7 @@ describe('merging duplicate assets', () => {
   it('checks a variant whose hide setting would be removed after it moved outside the edit scope', async () => {
     await create(`${base}/catalogs`, { code: 'sweden', label: 'Sweden' });
     await addToCatalog(model.id, 'sweden');
-    const limited = await userWith('limited', 'editor', ['sweden']);
+    const limited = await userWith('limited', [{ role: 'editor', catalogs: ['sweden'] }]);
     const outside = await create(`${base}/entities`, {
       entity_type_id: typeId,
       variant_definition_id: model['variant_definition_id']

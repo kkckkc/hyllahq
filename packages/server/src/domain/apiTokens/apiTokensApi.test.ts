@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
 import { createAuthProvider } from '../../auth/authProviderRegistry';
@@ -100,10 +100,13 @@ beforeEach(async () => {
   editor = await login('editor');
 });
 
-afterEach(() => db.core.close());
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await db.core.close();
+});
 
 describe('API tokens', () => {
-  it('creates a token, shows the secret once and lists it without the secret', async () => {
+  it('creates a token with a security event and shows the secret once', async () => {
     const { response, created } = await createToken();
     expect(response.status).toBe(201);
     expect(created.token).toMatch(/^hqt_/);
@@ -117,6 +120,23 @@ describe('API tokens', () => {
       revoked_at: null
     });
     expect(JSON.stringify(listed)).not.toContain(created.token);
+
+    const owner = await db.auth.getUserByUsername('admin');
+    const events = await db.auth.listSecurityEvents();
+    expect(events.filter(event => event.type === 'api_token_created')).toEqual([
+      expect.objectContaining({ username: 'admin', user_id: owner?.id })
+    ]);
+  });
+
+  it('rolls back token creation when the security event write fails', async () => {
+    vi.spyOn(db.auth, 'createSecurityEvent').mockRejectedValueOnce(new Error('Event write failed'));
+
+    const { response } = await createToken();
+
+    expect(response.status).toBe(500);
+    const listed = await call('GET', '/auth/tokens');
+    expect(listed.status).toBe(200);
+    expect(await listed.json()).toEqual([]);
   });
 
   it('stores only a hash of the secret', async () => {
@@ -183,6 +203,50 @@ describe('API tokens', () => {
       expires_at: '2020-01-01T00:00:00.000Z'
     });
     expect(response.status).toBe(400);
+  });
+
+  it('returns the same response for missing and inaccessible workspaces before validating scopes', async () => {
+    await db.workspaces.createWorkspace({
+      id: 'restricted',
+      name: 'Restricted',
+      created_at: new Date()
+    });
+    await db.locales.createLocale({
+      workspace_id: 'restricted',
+      code: 'sv-SE',
+      label: 'Swedish',
+      fallback_code: null,
+      enabled: true,
+      created_at: new Date()
+    });
+
+    for (const workspace of ['restricted', 'missing']) {
+      for (const scopes of [
+        {},
+        { locales: ['sv-SE'] },
+        { locales: ['xx-XX'] },
+        { locales: 'invalid' }
+      ]) {
+        const { response } = await createToken({ workspace, ...scopes }, editor);
+        expect(response.status).toBe(404);
+        expect(await response.json()).toEqual({
+          defined: false,
+          code: 'NOT_FOUND',
+          status: 404,
+          message: 'Workspace not found'
+        });
+      }
+    }
+  });
+
+  it.each([
+    [{ catalogs: ['missing'] }, "Catalog 'missing' not found"],
+    [{ locales: ['xx-XX'] }, "Locale 'xx-XX' not found"],
+    [{ attribute_groups: ['missing'] }, "Attribute group 'missing' not found"]
+  ])('reports an invalid scope to a workspace member (%j)', async (scopes, message) => {
+    const { response } = await createToken(scopes, editor);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: 'BAD_REQUEST', message });
   });
 
   it('does not give a token more than its owner may do', async () => {

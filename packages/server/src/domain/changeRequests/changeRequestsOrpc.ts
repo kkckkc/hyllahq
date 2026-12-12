@@ -134,6 +134,7 @@ const toApiRequests = async (
       author: await person(request.author),
       submitted_at: request.submitted_at?.toISOString() ?? null,
       decided_by: await person(request.decided_by),
+      decision_token: request.decision_token,
       decided_at: request.decided_at?.toISOString() ?? null,
       decision_comment: request.decision_comment,
       created_at: request.created_at.toISOString(),

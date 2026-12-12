@@ -10,6 +10,7 @@ export type ChangeRequestDb = {
   author: string | null;
   submitted_at: Date | null;
   decided_by: string | null;
+  decision_token: string | null;
   decided_at: Date | null;
   decision_comment: string | null;
   created_at: Date;
@@ -44,8 +45,8 @@ export type ChangeRequestsDatabase = {
   listItems(requestId: string): Promise<ChangeRequestItemDb[]>;
   /** Most recently changed first. */
   listRequests(workspaceId: string, filter: ChangeRequestFilter): Promise<ChangeRequestDb[]>;
-  /** Saves the title, status, submission and decision of the request. */
-  updateRequest(request: ChangeRequestDb): Promise<void>;
+  /** Saves the request if its status still matches what the caller read. */
+  updateRequest(request: ChangeRequestDb, previousStatus: ChangeRequestStatus): Promise<boolean>;
   /** Replaces the items of a request. */
   replaceItems(requestId: string, items: ChangeRequestItemDb[]): Promise<void>;
 };
