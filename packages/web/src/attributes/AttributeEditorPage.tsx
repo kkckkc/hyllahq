@@ -109,11 +109,12 @@ const Editor = ({
   );
   const [codeEdited, setCodeEdited] = useState(editing);
   // A change of the locale or channel settings of an attribute with values is previewed first
-  const [migration, setMigration] = useState<AttributeMigrationReport | null>(null);
+  const [preview, setPreview] = useState<{ draft: Draft; report: AttributeMigrationReport } | null>(
+    null
+  );
+  const migration = preview?.draft === draft ? preview.report : null;
 
-  // Changing anything after a preview makes it stale
   const change = (changes: Partial<Draft>) => {
-    setMigration(null);
     setDraft(current => ({ ...current, ...changes }));
   };
 
@@ -128,48 +129,52 @@ const Editor = ({
     );
 
   const save = useMutation({
-    mutationFn: async (confirmed: boolean) => {
-      const flagsChanged =
-        attribute !== null &&
-        (draft.localizable !== attribute.localizable || draft.scopable !== attribute.scopable);
-      if (attribute && flagsChanged) {
-        const target = {
-          workspace,
-          id: attribute.id,
-          localizable: draft.localizable,
-          scopable: draft.scopable
-        };
-        if (!confirmed) {
-          const report = await api.attributes.previewMigration(target);
-          if (report.value_count > 0) {
-            setMigration(report);
-            return 'review' as const;
-          }
-        } else {
-          await api.attributes.applyMigration({
-            ...target,
-            discard_incompatible: true
-          });
+    mutationFn: async (confirmed: AttributeMigrationReport | null) => {
+      if (!attribute) {
+        await api.attributes.create({ workspace, ...createPayload(draft) });
+        return 'saved' as const;
+      }
+
+      const target = {
+        workspace,
+        id: attribute.id,
+        localizable: draft.localizable,
+        scopable: draft.scopable
+      };
+      if (
+        !confirmed &&
+        (draft.localizable !== attribute.localizable || draft.scopable !== attribute.scopable)
+      ) {
+        const report = await api.attributes.previewMigration(target);
+        const blocked = report.problems.find(problem => problem.kind === 'blocked');
+        if (blocked) throw new Error(blocked.message);
+        if (report.value_count > 0) {
+          setPreview({ draft, report });
+          return 'review' as const;
         }
       }
-      await (attribute
-        ? api.attributes.update({
-            workspace,
-            id: attribute.id,
-            label: draft.label,
-            description: draft.description,
-            group_ids: draft.groupIds,
-            localizable: draft.localizable,
-            scopable: draft.scopable,
-            key_attribute: draft.keyAttribute,
-            overridable: draft.overridable,
-            sources: draft.sources,
-            archived: draft.archived,
-            config: configFrom(draft)
-          })
-        : api.attributes.create({ workspace, ...createPayload(draft) }));
+
+      await api.attributes.update({
+        ...target,
+        label: draft.label,
+        description: draft.description,
+        group_ids: draft.groupIds,
+        key_attribute: draft.keyAttribute,
+        overridable: draft.overridable,
+        sources: draft.sources,
+        archived: draft.archived,
+        config: configFrom(draft),
+        migration: confirmed
+          ? {
+              discard_incompatible: confirmed.problems.some(
+                problem => problem.kind === 'misplaced_value'
+              )
+            }
+          : undefined
+      });
       return 'saved' as const;
     },
+    onError: () => setPreview(null),
     onSuccess: async result => {
       if (result === 'review') return;
       await queryClient.invalidateQueries({ queryKey: ['attributes'] });
@@ -194,7 +199,7 @@ const Editor = ({
       className={styles.page}
       onSubmit={event => {
         event.preventDefault();
-        save.mutate(migration !== null);
+        save.mutate(migration);
       }}
     >
       <header className={styles.head}>

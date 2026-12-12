@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
 import { createAuthProvider } from '../../auth/authProviderRegistry';
@@ -137,6 +137,26 @@ const setup = async (attribute: Record<string, unknown>) => {
   return { id: created.id, entity, set, read };
 };
 
+const setupLocalized = async () => {
+  await db.locales.createLocale({
+    workspace_id: 'default',
+    code: 'sv',
+    label: 'Swedish',
+    fallback_code: null,
+    enabled: true,
+    created_at: new Date()
+  });
+  const { id, entity, set, read } = await setup({
+    type: 'text',
+    config: {},
+    localizable: true
+  });
+  const record = await entity();
+  await set(record, 'Shoes');
+  await set(record, 'Skor', 'sv');
+  return { id, record, read };
+};
+
 describe('convertValue', () => {
   it('converts between compatible types and refuses the rest', () => {
     expect(convertValue('text', 'number', '12.5')).toBe(12.5);
@@ -235,22 +255,7 @@ describe('attribute migration API', () => {
   });
 
   it('guards turning off locale settings, and lets localisation on without losing values', async () => {
-    await db.locales.createLocale({
-      workspace_id: 'default',
-      code: 'sv',
-      label: 'Swedish',
-      fallback_code: null,
-      enabled: true,
-      created_at: new Date()
-    });
-    const { id, entity, set, read } = await setup({
-      type: 'text',
-      config: {},
-      localizable: true
-    });
-    const record = await entity();
-    await set(record, 'Skor');
-    await set(record, 'Shoes', 'sv');
+    const { id, record, read } = await setupLocalized();
 
     const preview = await migrate(id, 'preview', { localizable: false });
     expect(preview.problems).toMatchObject([{ kind: 'misplaced_value', locale: 'sv' }]);
@@ -274,5 +279,74 @@ describe('attribute migration API', () => {
     const widen = await migrate(id, 'apply', { localizable: true });
     expect(widen).toMatchObject({ applied: true, problems: [] });
     expect((await read()).localizable).toBe(true);
+  });
+
+  it('keeps the original definition and values when a confirmed save fails validation', async () => {
+    const { id, record, read } = await setupLocalized();
+    const target = { localizable: false };
+    const confirm = { migration: { discard_incompatible: true } };
+    const patch = (body: unknown) => call('PATCH', `${base}/attributes/${id}`, body);
+    const candidates = () => db.values.listCandidates('default', [record]);
+
+    expect(await migrate(id, 'preview', target)).toMatchObject({
+      blocking: false,
+      problems: [{ kind: 'misplaced_value', locale: 'sv' }]
+    });
+    expect((await patch({ ...target, label: 'Product name' })).status).toBe(400);
+    expect(
+      (
+        await patch({
+          ...target,
+          label: 'Product name',
+          migration: { discard_incompatible: false }
+        })
+      ).status
+    ).toBe(409);
+    expect((await patch({ ...target, ...confirm, label: 'a'.repeat(201) })).status).toBe(400);
+
+    expect(await read()).toMatchObject({ label: 'Size', localizable: true });
+    expect(await candidates()).toEqual(
+      expect.arrayContaining([expect.objectContaining({ locale: 'sv', value: 'Skor' })])
+    );
+
+    const saved = await patch({ ...target, ...confirm, label: 'Product name' });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ label: 'Product name', localizable: false });
+    expect(await read()).toMatchObject({ label: 'Product name', localizable: false });
+    expect(await candidates()).toMatchObject([{ locale: '', value: 'Shoes' }]);
+  });
+
+  it('rolls back migration writes when saving the rest of the definition fails', async () => {
+    const { id, record, read } = await setupLocalized();
+    const target = { localizable: false };
+    expect(await migrate(id, 'preview', target)).toMatchObject({
+      problems: [{ kind: 'misplaced_value', locale: 'sv' }]
+    });
+    const state = async () => ({
+      definition: await read(),
+      candidates: await db.values.listCandidates('default', [record]),
+      projection: await db.values.getResolved('default', record),
+      audit: await db.audit.listEntries({
+        workspaceId: 'default',
+        targetId: id,
+        limit: 50,
+        offset: 0
+      })
+    });
+    const before = await state();
+
+    using setGroups = vi
+      .spyOn(db.attributes, 'setAttributeGroups')
+      .mockRejectedValueOnce(new Error('Group membership write failed'));
+    const response = await call('PATCH', `${base}/attributes/${id}`, {
+      ...target,
+      migration: { discard_incompatible: true },
+      label: 'Product name',
+      group_ids: []
+    });
+
+    expect(response.status).toBe(500);
+    expect(setGroups).toHaveBeenCalledWith('default', id, []);
+    expect(await state()).toEqual(before);
   });
 });
