@@ -14090,7 +14090,7 @@
       },
       "patch": {
         "operationId": "attributes.update",
-        "description": "Access: `schema.edit` in the workspace.",
+        "description": "Updates the definition. When a locale or channel migration is confirmed, applies it in the same transaction as the definition changes\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -14176,6 +14176,19 @@
                     },
                     "additionalProperties": {},
                     "description": "Replaces the settings; validated against the attribute type"
+                  },
+                  "migration": {
+                    "type": "object",
+                    "properties": {
+                      "discard_incompatible": {
+                        "type": "boolean",
+                        "description": "Remove values that have a locale or channel the attribute will no longer have"
+                      }
+                    },
+                    "required": [
+                      "discard_incompatible"
+                    ],
+                    "description": "Confirms the previewed change to the locale or channel settings"
                   }
                 }
               }
