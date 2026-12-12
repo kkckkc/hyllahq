@@ -339,6 +339,51 @@ describe('roles limited to attribute groups', () => {
     expect(targets).not.toContain(title);
   });
 
+  it('matches search only on values one grant covers in full', async () => {
+    const { cookie } = await userWith('mixed', [
+      { role: 'editor', locales: ['sv-SE'], attribute_groups: [tech] },
+      { role: 'viewer', locales: ['en'], attribute_groups: [copy] }
+    ]);
+    const search = async (q: string) =>
+      (
+        (await (
+          await call(
+            'GET',
+            `${base}/entities/search?entity_type_id=${typeId}&q=${encodeURIComponent(q)}&limit=50&offset=0`,
+            undefined,
+            cookie
+          )
+        ).json()) as { items: { entity: { id: string } }[] }
+      ).items.map(item => item.entity.id);
+
+    expect(await search('Chair')).toEqual([swe]);
+    // The Swedish title is at a locale of one grant and in a group of the other
+    expect(await search('Chair sv')).toEqual([]);
+  });
+
+  it('holds each catalog to the groups of its own grant in search', async () => {
+    const { cookie } = await userWith('split', [
+      { role: 'editor', catalogs: ['sweden'], attribute_groups: [tech] },
+      { role: 'viewer', catalogs: ['norway'], attribute_groups: [copy] }
+    ]);
+    const search = async (q: string) =>
+      (
+        (await (
+          await call(
+            'GET',
+            `${base}/entities/search?entity_type_id=${typeId}&q=${q}&limit=50&offset=0`,
+            undefined,
+            cookie
+          )
+        ).json()) as { items: { entity: { id: string } }[] }
+      ).items.map(item => item.entity.id);
+
+    expect(await search('weight-swe')).toEqual([swe]);
+    expect(await search('weight-nor')).toEqual([]);
+    expect(await search('Table')).toEqual([nor]);
+    expect(await search('Chair')).toEqual([]);
+  });
+
   it('leaves other attributes out of an export', async () => {
     const { cookie } = await userWith('technical', [{ role: 'editor', attribute_groups: [tech] }]);
     const response = await call('GET', `${base}/channels/web/export?locale=en`, undefined, cookie);
@@ -420,5 +465,129 @@ describe('giving members attribute group limited roles', () => {
       scoped_roles: [{ role: 'editor', attribute_groups: [tech] }]
     });
     expect((await call('DELETE', `${base}/attribute-groups/${tech}`)).status).toBe(409);
+  });
+});
+
+describe('grants combining locales and attribute groups', () => {
+  /** In the tech group and localizable, the counterpart of title in the copy group */
+  let note: string;
+  let cookie: string;
+
+  const read = async <T>(url: string, as = cookie) => {
+    const response = await call('GET', `${base}${url}`, undefined, as);
+    expect(response.status).toBe(200);
+    return (await response.json()) as T;
+  };
+
+  type Value = {
+    attribute_id: string;
+    value: string;
+    fallback: { locale: string } | null;
+    precedence: { candidates: { locale: string }[] };
+  };
+  const valuesAt = async (locale: string, entity = swe) =>
+    new Map(
+      (await read<Value[]>(`/entities/${entity}/values?locale=${locale}&channel=*`)).map(value => [
+        value.attribute_id,
+        value
+      ])
+    );
+
+  /** Title at en and note at sv-SE are covered; title at sv-SE and note at en are not */
+  const expectCovered = (addresses: string[]) => {
+    expect(addresses).toContain(`${title}@en`);
+    expect(addresses).toContain(`${note}@sv-SE`);
+    expect(addresses).not.toContain(`${title}@sv-SE`);
+    expect(addresses).not.toContain(`${note}@en`);
+  };
+
+  beforeEach(async () => {
+    const response = await call('POST', `${base}/attributes`, {
+      code: 'note',
+      label: 'Note',
+      type: 'text',
+      config: {},
+      localizable: true,
+      group_ids: [tech]
+    });
+    note = ((await response.json()) as { id: string }).id;
+    for (const locale of ['en', 'sv-SE']) {
+      await call('PUT', path(swe, note, locale), { value: `Note ${locale}` });
+    }
+    ({ cookie } = await userWith('mixed', [
+      { role: 'editor', locales: ['sv-SE'], attribute_groups: [tech] },
+      { role: 'viewer', locales: ['en'], attribute_groups: [copy] }
+    ]));
+  });
+
+  it('lists only the candidates one grant covers', async () => {
+    const candidates = await read<{ attribute_id: string; locale: string }[]>(
+      `/entities/${swe}/value-candidates`
+    );
+    expectCovered(candidates.map(c => `${c.attribute_id}@${c.locale}`));
+  });
+
+  it('resolves from covered values only, falling back to those that are', async () => {
+    const swedish = await valuesAt('sv-SE');
+    expect(swedish.get(title)).toMatchObject({ value: 'Chair', fallback: { locale: 'en' } });
+    expect(swedish.get(title)?.precedence.candidates.map(c => c.locale)).not.toContain('sv-SE');
+    expect(swedish.get(note)).toMatchObject({ value: 'Note sv-SE', fallback: null });
+
+    const english = await valuesAt('en');
+    expect(english.get(title)?.value).toBe('Chair');
+    expect(english.has(note)).toBe(false);
+  });
+
+  it('refuses a single value no one grant covers', async () => {
+    const get = (attribute: string, locale: string) =>
+      call('GET', path(swe, attribute, locale), undefined, cookie);
+    expect((await get(title, 'en')).status).toBe(200);
+    expect((await get(title, 'sv-SE')).status).toBe(403);
+    expect((await get(note, 'sv-SE')).status).toBe(200);
+    expect((await get(note, 'en')).status).toBe(403);
+  });
+
+  it('exports a channel with covered values only', async () => {
+    const exported = async (locale: string) =>
+      (await call('GET', `${base}/channels/web/export?locale=${locale}`, undefined, cookie)).text();
+    const swedish = await exported('sv-SE');
+    expect(swedish).toContain('"Chair"');
+    expect(swedish).not.toContain('Chair sv');
+    expect(swedish).toContain('Note sv-SE');
+    expect(await exported('en')).not.toContain('Note en');
+  });
+
+  it('returns covered values in bulk reads and history', async () => {
+    const { items } = await read<{
+      items: { id: string; values: { attribute_id: string; locale: string }[] }[];
+    }>('/records');
+    expectCovered(
+      items.find(item => item.id === swe)!.values.map(v => `${v.attribute_id}@${v.locale}`)
+    );
+
+    const versions = await read<{ items: { sequence: number }[] }>(`/entities/${swe}/history`);
+    const targets: string[] = [];
+    for (const { sequence } of versions.items) {
+      const version = await read<{ changes: { kind: string; target_key: string }[] }>(
+        `/entities/${swe}/history/${sequence}`
+      );
+      for (const change of version.changes.filter(c => c.kind === 'value')) {
+        const [attribute, locale] = change.target_key.split('|');
+        targets.push(`${attribute}@${locale}`);
+      }
+    }
+    expectCovered(targets);
+  });
+
+  it('keeps the grants of different catalogs apart', async () => {
+    const split = await userWith('split', [
+      { role: 'editor', catalogs: ['sweden'], attribute_groups: [tech] },
+      { role: 'viewer', catalogs: ['norway'], attribute_groups: [copy] }
+    ]);
+    cookie = split.cookie;
+    const inSweden = await valuesAt('en', swe);
+    expect([inSweden.has(weight), inSweden.has(title)]).toEqual([true, false]);
+    const inNorway = await valuesAt('en', nor);
+    expect([inNorway.has(weight), inNorway.has(title)]).toEqual([false, true]);
   });
 });

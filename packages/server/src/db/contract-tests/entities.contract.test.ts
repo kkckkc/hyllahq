@@ -434,6 +434,27 @@ for (const { driver, create, skip } of databases) {
       expect(await ids({ q: '0% w' })).toEqual([trousers.id]);
       expect(await ids({ q: 'r_d' })).toEqual([]);
 
+      // Reach: a value counts only when one entry covers all of it
+      expect(await ids({ q: 'chinos', value_reach: [{ attributes: [key.id] }] })).toEqual([
+        trousers.id
+      ]);
+      expect(await ids({ q: 'chinos', value_reach: [{ attributes: [attribute.id] }] })).toEqual([]);
+      expect(
+        await ids({
+          q: 'chinos',
+          value_reach: [{ attributes: [attribute.id] }, { attributes: [key.id] }]
+        })
+      ).toEqual([trousers.id]);
+      expect(
+        await ids({
+          q: 'chinos',
+          value_reach: [{ attributes: [attribute.id] }, { attributes: [key.id], catalogs: ['no'] }]
+        })
+      ).toEqual([]);
+      expect(await ids({ q: 'chinos', value_reach: [] })).toEqual([]);
+      const reached = await search({ value_reach: [{ attributes: [attribute.id] }] });
+      expect(reached.items.map(item => item.title)).toEqual(['Red Shirt', '100% wool_blend', null]);
+
       // Another workspace sees nothing
       expect(
         (

@@ -9,7 +9,7 @@ import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { AttributeValueError } from '../attributes/attributeValues';
 import { ValueError } from '../values/valueService';
 import type { EntityChangeDb, HistoryVersionDb } from './db/historyDatabase';
-import { isViewable, viewableAttributes, viewableLocales } from '../workspace/recordAccess';
+import { viewableValues } from '../workspace/recordAccess';
 import { netChanges, parseValueTargetKey } from './historyService';
 import { RestoreError, restoreEntity } from './restoreService';
 
@@ -48,12 +48,11 @@ const readable = async <T extends { kind: string; target_key: string }>(
   changes: T[]
 ): Promise<T[]> => {
   const { db, event } = context;
-  const reach = await viewableLocales(db, event.context.access!, workspace, id);
-  const attributeReach = await viewableAttributes(db, event.context.access!, workspace, id);
+  const reach = await viewableValues(db, event.context.access!, workspace, id);
   return changes.filter(change => {
     if (change.kind !== 'value') return true;
     const target = parseValueTargetKey(change.target_key);
-    return isViewable(reach, target.locale) && attributeReach(target.attributeId);
+    return reach(target.attributeId, target.locale);
   });
 };
 

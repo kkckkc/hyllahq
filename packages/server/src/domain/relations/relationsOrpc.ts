@@ -6,11 +6,10 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
-import { viewableAttributesAnywhere, visibleTo } from '../workspace/recordAccess';
+import { valueReachesOf, visibleTo } from '../workspace/recordAccess';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
-import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { readTitles } from '../variants/variantTree';
 import type { RelationDb, RelationTypeDb } from './db/relationsDatabase';
 import {
@@ -156,12 +155,12 @@ const router = base.router({
       );
       const present = loaded.flatMap(entity => (entity ? [entity] : []));
       const seen = new Set((await visibleTo(context.db, access!, present)).map(e => e.id));
+      const titled = otherIds.filter(id => seen.has(id));
       const titles = await readTitles(
         context.db,
         input.workspace,
-        otherIds.filter(id => seen.has(id)),
-        localesAnywhere(access!, 'data.view'),
-        await viewableAttributesAnywhere(context.db, access!, input.workspace)
+        titled,
+        await valueReachesOf(context.db, access!, input.workspace, titled)
       );
       const result = [];
       for (const relation of relations) {

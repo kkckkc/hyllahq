@@ -17,7 +17,7 @@ import {
   groupsByAttribute,
   requireRecordRight,
   rightOnRecord,
-  viewableValues
+  valueReachesOf
 } from '../workspace/recordAccess';
 import type { ChangeRequestDb, ChangeRequestItemDb } from './db/changeRequestsDatabase';
 
@@ -208,16 +208,10 @@ const save = async (
   return updated;
 };
 
-/** What the reader may call the record: a title from the values they can read, else its id. */
-const recordName = async (
-  db: DatabaseAdapter,
-  access: Access,
-  workspace: string,
-  entityId: string
-) => {
-  const readable = await viewableValues(db, access, workspace, [entityId]);
-  const titles = await readTitles(db, workspace, [entityId], 'all', readable);
-  return titles.get(entityId) ?? entityId;
+/** What to call a record when telling someone about it: a title they may read, or else its id. */
+const recordName = async (db: DatabaseAdapter, access: Access, workspace: string, id: string) => {
+  const reaches = await valueReachesOf(db, access, workspace, [id]);
+  return (await readTitles(db, workspace, [id], reaches)).get(id) ?? id;
 };
 
 /** Tells the people who may approve the request that it waits for them. */
@@ -273,7 +267,7 @@ const notifyAuthor = async (
 ) => {
   if (request.author === null || request.author === request.decided_by) return;
   const author = await db.auth.getUser(request.author);
-  if (author === null) return;
+  if (!author) return;
   const access = toAccess(
     author,
     await db.workspaces.listUserGrants(author.id, request.workspace_id)

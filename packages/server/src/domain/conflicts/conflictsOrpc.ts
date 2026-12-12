@@ -1,5 +1,6 @@
 import { conflictsContract } from '@hyllahq/api-types/conflictsContract';
 import { UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
+import type { Access } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { type AuthenticatedEvent, auditSourceOf, tokenIdOf } from '../../middleware/auth';
@@ -9,7 +10,12 @@ import { requireWorkspace } from '../../utils/orpcHelpers';
 import { readTitles } from '../variants/variantTree';
 import { provenanceOf } from '../values/valueService';
 import { namesFor, toApi, toApiProvenance } from '../values/valuesOrpc';
-import { groupsByAttribute, requireRecordRight, rightOnRecord } from '../workspace/recordAccess';
+import {
+  groupsByAttribute,
+  requireRecordRight,
+  rightOnRecord,
+  valueReachesOf
+} from '../workspace/recordAccess';
 import { ConflictNotFoundError, ConflictStaleError, resolveConflict } from './conflictService';
 import type { ConflictDb } from './db/conflictsDatabase';
 
@@ -41,10 +47,16 @@ const readable = async (context: Context, workspace: string, conflicts: Conflict
 };
 
 /** Conflicts as the API returns them, with the current provenance of both values. */
-const toApiConflicts = async (db: DatabaseAdapter, workspace: string, conflicts: ConflictDb[]) => {
+const toApiConflicts = async (
+  db: DatabaseAdapter,
+  access: Access,
+  workspace: string,
+  conflicts: ConflictDb[]
+) => {
   const entityIds = [...new Set(conflicts.map(conflict => conflict.entity_id))];
+  const reaches = await valueReachesOf(db, access, workspace, entityIds);
   const [titles, attributes, candidates, entities] = await Promise.all([
-    readTitles(db, workspace, entityIds),
+    readTitles(db, workspace, entityIds, reaches),
     db.attributes.listAttributes(workspace, true),
     db.values.listCandidates(workspace, entityIds),
     Promise.all(entityIds.map(id => db.entities.getEntity(workspace, id)))
@@ -136,7 +148,12 @@ const router = base.router({
         await context.db.conflicts.listConflicts(workspace, filter)
       );
       return {
-        items: await toApiConflicts(context.db, workspace, visible.slice(offset, offset + limit)),
+        items: await toApiConflicts(
+          context.db,
+          accessOf(context),
+          workspace,
+          visible.slice(offset, offset + limit)
+        ),
         total: visible.length
       };
     }),
@@ -179,7 +196,9 @@ const router = base.router({
           input.id,
           input.resolution
         );
-        const [result] = await toApiConflicts(context.db, input.workspace, [resolved]);
+        const [result] = await toApiConflicts(context.db, accessOf(context), input.workspace, [
+          resolved
+        ]);
         return result!;
       } catch (error) {
         if (error instanceof ConflictNotFoundError) {

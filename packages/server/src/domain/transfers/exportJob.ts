@@ -118,10 +118,15 @@ export const createExportJob = (db: DatabaseAdapter): JobDefinition<ExportPayloa
           if (!rights.record || entity === null) continue;
           const values = new Map<string, unknown>();
           for (const locale of locales) {
-            for (const value of await readValues(tx, workspaceId, id, {
-              locale,
-              channel
-            })) {
+            for (const value of await readValues(
+              tx,
+              workspaceId,
+              id,
+              { locale, channel },
+              {
+                readable: (attributeId, at) => rights.value(at, groups.get(attributeId) ?? [])
+              }
+            )) {
               values.set(`${value.attribute_id}@${locale}`, value.value);
             }
           }
@@ -134,9 +139,7 @@ export const createExportJob = (db: DatabaseAdapter): JobDefinition<ExportPayloa
                   )?.id ?? ''
                 ];
           const cells = columns.map(({ attribute, locale }) =>
-            rights.value(locale, groups.get(attribute.id) ?? [])
-              ? valueToCell(attribute, values.get(`${attribute.id}@${locale}`))
-              : ''
+            valueToCell(attribute, values.get(`${attribute.id}@${locale}`))
           );
           text += formatCsvRecord([id, ...identifier, entity.status, ...cells]);
           written++;

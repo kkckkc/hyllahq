@@ -289,19 +289,36 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
   }
 
   async searchEntities(workspaceId: string, filter: EntitySearchFilter) {
-    // Values at locales out of reach are left out of matching and titles
-    const localeCondition = (alias: string) =>
-      filter.value_locales === undefined
-        ? ''
-        : `AND (${alias}.locale = '' OR ${alias}.locale IN (SELECT value FROM json_each(?)))`;
-    const localeParams =
-      filter.value_locales === undefined ? [] : [JSON.stringify(filter.value_locales)];
-    const attributeCondition = (alias: string) =>
-      filter.value_attributes === undefined
-        ? ''
-        : `AND ${alias}.attribute_id IN (SELECT value FROM json_each(?))`;
-    const attributeParams =
-      filter.value_attributes === undefined ? [] : [JSON.stringify(filter.value_attributes)];
+    // Values out of reach are left out of matching and titles. `record` is the column with the id
+    // of the root record, whose catalogs the value is in.
+    const reachCondition = (alias: string, record: string) => {
+      if (filter.value_reach === undefined) return { sql: '', params: [] as string[] };
+      const params: string[] = [];
+      const covers = filter.value_reach.map(grant => {
+        const parts = ['1 = 1'];
+        if (grant.locales !== undefined) {
+          parts.push(
+            `(${alias}.locale = '' OR ${alias}.locale IN (SELECT value FROM json_each(?)))`
+          );
+          params.push(JSON.stringify(grant.locales));
+        }
+        if (grant.attributes !== undefined) {
+          parts.push(`${alias}.attribute_id IN (SELECT value FROM json_each(?))`);
+          params.push(JSON.stringify(grant.attributes));
+        }
+        if (grant.catalogs !== undefined) {
+          parts.push(`EXISTS (SELECT 1 FROM catalog_entity rc
+            WHERE rc.workspace_id = ${alias}.workspace_id AND rc.entity_id = ${record}
+              AND rc.catalog_code IN (SELECT value FROM json_each(?)))`);
+          params.push(JSON.stringify(grant.catalogs));
+        }
+        return `(${parts.join(' AND ')})`;
+      });
+      return { sql: `AND (${['1 = 0', ...covers].join(' OR ')})`, params };
+    };
+    const matched = reachCondition('v', 'e.id');
+    // The records listed are roots, so a title is in the catalogs of the entity that holds it
+    const titled = reachCondition('v', 'v.entity_id');
     const conditions = ['e.workspace_id = ?', 'e.entity_type_id = ?', 'e.parent_id IS NULL'];
     const params: unknown[] = [workspaceId, filter.entity_type_id];
     if (filter.status !== undefined) {
@@ -332,9 +349,9 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         OR EXISTS (SELECT 1 FROM value_candidate v
           WHERE v.workspace_id = e.workspace_id AND v.entity_id = e.id AND v.state = 'active'
             AND json_type(v.value) = 'text' AND json_extract(v.value, '$') LIKE ? ESCAPE '\\'
-            ${localeCondition('v')} ${attributeCondition('v')})
+            ${matched.sql})
       )`);
-      params.push(pattern, pattern, pattern, ...localeParams, ...attributeParams);
+      params.push(pattern, pattern, pattern, ...matched.params);
     }
     // No row means nothing is required for the channel and locale, so the record is complete
     const scored =
@@ -351,7 +368,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     if (filter.outdated_locale !== undefined) {
       conditions.push(`EXISTS (SELECT 1 FROM value_candidate v
           WHERE v.workspace_id = e.workspace_id AND v.state = 'active' AND v.locale = ?
-            ${attributeCondition('v')}
+            ${matched.sql}
             AND v.source_locale IS NOT NULL AND v.source_sequence IS NOT NULL
             AND v.entity_id IN (WITH RECURSIVE d(id) AS (
               SELECT e.id UNION SELECT c.id FROM entity c JOIN d ON c.parent_id = d.id
@@ -365,7 +382,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
                   SELECT id, parent_id FROM entity WHERE workspace_id = v.workspace_id AND id = v.entity_id
                   UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
                     WHERE p.workspace_id = v.workspace_id) SELECT id FROM a)), 0))`);
-      params.push(filter.outdated_locale, ...attributeParams);
+      params.push(filter.outdated_locale, ...matched.params);
     }
     const where = conditions.join(' AND ');
 
@@ -390,10 +407,10 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
          JOIN attribute a ON a.workspace_id = v.workspace_id AND a.id = v.attribute_id
          WHERE v.workspace_id = ? AND v.state = 'active' AND json_type(v.value) = 'text'
            AND v.entity_id IN (${marks})
-           ${localeCondition('v')} ${attributeCondition('v')}
+           ${titled.sql}
          ORDER BY a.key_attribute ASC, a.sort_order DESC, a.code DESC,
            v.locale DESC, v.channel DESC, v.source DESC`,
-        [workspaceId, ...rows.map(row => row['id']), ...localeParams, ...attributeParams],
+        [workspaceId, ...rows.map(row => row['id']), ...titled.params],
         row => row
       );
       // Rows come in reverse order, so the first by key order is written last and wins
