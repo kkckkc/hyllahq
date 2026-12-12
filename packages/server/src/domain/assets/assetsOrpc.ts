@@ -11,6 +11,7 @@ import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { refreshCompletenessBelow } from '../completeness/completenessService';
 import { openChangeSet } from '../history/historyService';
+import { requireRecordRight } from '../workspace/recordAccess';
 import { recordLinkChange } from './assetLinkHistory';
 import { cleanFileName } from './assetFileNames';
 import { removeLocaleFiles } from './assetLocaleFiles';
@@ -133,8 +134,11 @@ export const createAssetsRouter = (storage: FileStorage) =>
             message: 'An asset cannot be merged into itself'
           });
         }
-        const actor = context.event.context.user.id;
+        const { user, access } = context.event.context;
+        const actor = user.id;
         const merged = await context.db.core.transaction(async tx => {
+          // Take the workspace write lock before reading the links to authorize and change.
+          const changeSet = await openChangeSet(tx, { workspaceId: workspace, actor });
           const duplicate = found(await tx.assets.getAsset(workspace, id), NOT_FOUND);
           const original = found(await tx.assets.getAsset(workspace, into), 'Original not found');
           if (duplicate.kind !== original.kind) {
@@ -142,19 +146,29 @@ export const createAssetsRouter = (storage: FileStorage) =>
               message: 'Only assets of the same kind can be merged'
             });
           }
-          const changeSet = await openChangeSet(tx, {
-            workspaceId: workspace,
-            actor
-          });
-          const ctx = { workspaceId: workspace, actor, changeSet };
           const existing = await tx.assetLinks.listLinksOfAsset(workspace, into);
-          const moved: string[] = [];
-          for (const link of await tx.assetLinks.listLinksOfAsset(workspace, id)) {
-            await recordLinkChange(tx, ctx, link, undefined);
-            const taken = existing.some(
+          const links = (await tx.assetLinks.listLinksOfAsset(workspace, id)).map(link => ({
+            link,
+            drop: existing.some(
               other => other.entity_id === link.entity_id && other.role_code === link.role_code
-            );
-            if (taken) {
+            )
+          }));
+          const affected = new Set(links.map(({ link }) => link.entity_id));
+          for (const { link, drop } of links) {
+            if (!drop) continue;
+            for (const hidden of await tx.assetLinks.listHiddenOfLink(workspace, link.id)) {
+              affected.add(hidden.entity_id);
+            }
+          }
+          for (const entityId of affected) {
+            await requireRecordRight(tx, access!, workspace, entityId, 'data.edit', true);
+          }
+
+          const ctx = { workspaceId: workspace, actor, changeSet };
+          const moved = new Set<string>();
+          for (const { link, drop } of links) {
+            await recordLinkChange(tx, ctx, link, undefined);
+            if (drop) {
               // The original is linked there in the same role already
               await tx.assetLinks.deleteLink(workspace, link.id);
             } else {
@@ -163,10 +177,10 @@ export const createAssetsRouter = (storage: FileStorage) =>
                 ...link,
                 asset_id: into
               });
-              moved.push(link.entity_id);
+              moved.add(link.entity_id);
             }
           }
-          for (const entityId of new Set(moved)) {
+          for (const entityId of moved) {
             await refreshCompletenessBelow(tx, workspace, entityId);
           }
           const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...row } = original;
