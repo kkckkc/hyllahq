@@ -65,6 +65,11 @@ const assetOf = async (kind: AssetDb['kind'], name = `file-${kind}`) => {
     duration_ms: null,
     has_thumbnail: false,
     tags: [],
+    source: 'uploaded',
+    licence: 'unknown',
+    licence_holder: null,
+    licence_note: null,
+    expires_at: null,
     created_by: null,
     updated_by: null,
     created_at: now,
@@ -429,6 +434,23 @@ describe('the preview', () => {
     expect(item?.renditions).toMatchObject([
       { code: 'web', format: 'webp', width: 200, height: 150, ready: true }
     ]);
+  });
+
+  it('holds an asset back when its rights have expired and delivers it again once extended', async () => {
+    const asset = await assetOf('document', 'certificate.pdf');
+    await linked(asset.id, 'safety_information');
+    const expire = (expires_at: string | null) =>
+      call('PATCH', `/workspaces/default/assets/${asset.id}`, { expires_at });
+
+    expect((await preview()).items[0]).toMatchObject({ delivered: true, reason: null });
+    expect((await expire('2020-01-01')).status).toBe(200);
+    expect((await preview()).items[0]).toMatchObject({
+      delivered: false,
+      reason: 'rights_expired',
+      asset: { expires_at: '2020-01-01', rights_status: 'expired' }
+    });
+    expect((await expire(null)).status).toBe(200);
+    expect((await preview()).items[0]).toMatchObject({ delivered: true, reason: null });
   });
 
   it('shows alt text with the locale it fell back to, and what is held back', async () => {

@@ -41757,6 +41757,21 @@
             "allowReserved": true
           },
           {
+            "name": "rights",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "expiring",
+                "expired",
+                "unknown"
+              ],
+              "type": "string",
+              "description": "Assets whose rights expire within 30 days, have expired, or have an unknown licence"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
             "name": "missing_alt_locale",
             "in": "query",
             "schema": {
@@ -41892,6 +41907,68 @@
                               "type": "string"
                             }
                           },
+                          "source": {
+                            "enum": [
+                              "uploaded",
+                              "external_dam",
+                              "migrated"
+                            ],
+                            "type": "string",
+                            "description": "Where the asset comes from"
+                          },
+                          "licence": {
+                            "enum": [
+                              "owned",
+                              "licensed",
+                              "unknown"
+                            ],
+                            "type": "string",
+                            "description": "Whether the workspace owns the asset or has a licence"
+                          },
+                          "licence_holder": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Who owns the rights, when not the workspace"
+                          },
+                          "licence_note": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Terms or a reference to the agreement"
+                          },
+                          "expires_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The last day the asset may be used; for a document, when it is valid until"
+                          },
+                          "rights_status": {
+                            "enum": [
+                              "ok",
+                              "expiring",
+                              "expired",
+                              "unknown"
+                            ],
+                            "type": "string",
+                            "description": "`expired` after `expires_at`, `expiring` within 30 days of it, `unknown` when the licence is unknown, otherwise `ok`"
+                          },
                           "locale_files": {
                             "type": "array",
                             "items": {
@@ -41974,6 +42051,12 @@
                           "duration_ms",
                           "has_thumbnail",
                           "tags",
+                          "source",
+                          "licence",
+                          "licence_holder",
+                          "licence_note",
+                          "expires_at",
+                          "rights_status",
                           "locale_files",
                           "usage_count",
                           "created_by",
@@ -42119,6 +42202,68 @@
                         "type": "string"
                       }
                     },
+                    "source": {
+                      "enum": [
+                        "uploaded",
+                        "external_dam",
+                        "migrated"
+                      ],
+                      "type": "string",
+                      "description": "Where the asset comes from"
+                    },
+                    "licence": {
+                      "enum": [
+                        "owned",
+                        "licensed",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "Whether the workspace owns the asset or has a licence"
+                    },
+                    "licence_holder": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Who owns the rights, when not the workspace"
+                    },
+                    "licence_note": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Terms or a reference to the agreement"
+                    },
+                    "expires_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The last day the asset may be used; for a document, when it is valid until"
+                    },
+                    "rights_status": {
+                      "enum": [
+                        "ok",
+                        "expiring",
+                        "expired",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "`expired` after `expires_at`, `expiring` within 30 days of it, `unknown` when the licence is unknown, otherwise `ok`"
+                    },
                     "locale_files": {
                       "type": "array",
                       "items": {
@@ -42201,6 +42346,12 @@
                     "duration_ms",
                     "has_thumbnail",
                     "tags",
+                    "source",
+                    "licence",
+                    "licence_holder",
+                    "licence_note",
+                    "expires_at",
+                    "rights_status",
                     "locale_files",
                     "usage_count",
                     "created_by",
@@ -42317,6 +42468,68 @@
                         "type": "string"
                       }
                     },
+                    "source": {
+                      "enum": [
+                        "uploaded",
+                        "external_dam",
+                        "migrated"
+                      ],
+                      "type": "string",
+                      "description": "Where the asset comes from"
+                    },
+                    "licence": {
+                      "enum": [
+                        "owned",
+                        "licensed",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "Whether the workspace owns the asset or has a licence"
+                    },
+                    "licence_holder": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Who owns the rights, when not the workspace"
+                    },
+                    "licence_note": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Terms or a reference to the agreement"
+                    },
+                    "expires_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The last day the asset may be used; for a document, when it is valid until"
+                    },
+                    "rights_status": {
+                      "enum": [
+                        "ok",
+                        "expiring",
+                        "expired",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "`expired` after `expires_at`, `expiring` within 30 days of it, `unknown` when the licence is unknown, otherwise `ok`"
+                    },
                     "locale_files": {
                       "type": "array",
                       "items": {
@@ -42399,6 +42612,12 @@
                     "duration_ms",
                     "has_thumbnail",
                     "tags",
+                    "source",
+                    "licence",
+                    "licence_holder",
+                    "licence_note",
+                    "expires_at",
+                    "rights_status",
                     "locale_files",
                     "usage_count",
                     "created_by",
@@ -42413,7 +42632,7 @@
       },
       "patch": {
         "operationId": "assets.update",
-        "description": "Renames an asset or sets its tags; the file is replaced with PUT …/file\n\nAccess: `data.edit` in the workspace.",
+        "description": "Renames an asset, sets its tags, or records its source, licence and expiry; the file is replaced with PUT …/file\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -42452,6 +42671,56 @@
                       "minLength": 1,
                       "maxLength": 50
                     }
+                  },
+                  "source": {
+                    "enum": [
+                      "uploaded",
+                      "external_dam",
+                      "migrated"
+                    ],
+                    "type": "string"
+                  },
+                  "licence": {
+                    "enum": [
+                      "owned",
+                      "licensed",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "licence_holder": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "licence_note": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "expires_at": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Null removes the expiry"
                   }
                 }
               }
@@ -42539,6 +42808,68 @@
                         "type": "string"
                       }
                     },
+                    "source": {
+                      "enum": [
+                        "uploaded",
+                        "external_dam",
+                        "migrated"
+                      ],
+                      "type": "string",
+                      "description": "Where the asset comes from"
+                    },
+                    "licence": {
+                      "enum": [
+                        "owned",
+                        "licensed",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "Whether the workspace owns the asset or has a licence"
+                    },
+                    "licence_holder": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Who owns the rights, when not the workspace"
+                    },
+                    "licence_note": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Terms or a reference to the agreement"
+                    },
+                    "expires_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The last day the asset may be used; for a document, when it is valid until"
+                    },
+                    "rights_status": {
+                      "enum": [
+                        "ok",
+                        "expiring",
+                        "expired",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "`expired` after `expires_at`, `expiring` within 30 days of it, `unknown` when the licence is unknown, otherwise `ok`"
+                    },
                     "locale_files": {
                       "type": "array",
                       "items": {
@@ -42621,6 +42952,12 @@
                     "duration_ms",
                     "has_thumbnail",
                     "tags",
+                    "source",
+                    "licence",
+                    "licence_holder",
+                    "licence_note",
+                    "expires_at",
+                    "rights_status",
                     "locale_files",
                     "usage_count",
                     "created_by",
@@ -43284,6 +43621,68 @@
                               "type": "string"
                             }
                           },
+                          "source": {
+                            "enum": [
+                              "uploaded",
+                              "external_dam",
+                              "migrated"
+                            ],
+                            "type": "string",
+                            "description": "Where the asset comes from"
+                          },
+                          "licence": {
+                            "enum": [
+                              "owned",
+                              "licensed",
+                              "unknown"
+                            ],
+                            "type": "string",
+                            "description": "Whether the workspace owns the asset or has a licence"
+                          },
+                          "licence_holder": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Who owns the rights, when not the workspace"
+                          },
+                          "licence_note": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Terms or a reference to the agreement"
+                          },
+                          "expires_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The last day the asset may be used; for a document, when it is valid until"
+                          },
+                          "rights_status": {
+                            "enum": [
+                              "ok",
+                              "expiring",
+                              "expired",
+                              "unknown"
+                            ],
+                            "type": "string",
+                            "description": "`expired` after `expires_at`, `expiring` within 30 days of it, `unknown` when the licence is unknown, otherwise `ok`"
+                          },
                           "locale_files": {
                             "type": "array",
                             "items": {
@@ -43366,6 +43765,12 @@
                           "duration_ms",
                           "has_thumbnail",
                           "tags",
+                          "source",
+                          "licence",
+                          "licence_holder",
+                          "licence_note",
+                          "expires_at",
+                          "rights_status",
                           "locale_files",
                           "usage_count",
                           "created_by",
@@ -44666,6 +45071,68 @@
                                   "type": "string"
                                 }
                               },
+                              "source": {
+                                "enum": [
+                                  "uploaded",
+                                  "external_dam",
+                                  "migrated"
+                                ],
+                                "type": "string",
+                                "description": "Where the asset comes from"
+                              },
+                              "licence": {
+                                "enum": [
+                                  "owned",
+                                  "licensed",
+                                  "unknown"
+                                ],
+                                "type": "string",
+                                "description": "Whether the workspace owns the asset or has a licence"
+                              },
+                              "licence_holder": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Who owns the rights, when not the workspace"
+                              },
+                              "licence_note": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Terms or a reference to the agreement"
+                              },
+                              "expires_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The last day the asset may be used; for a document, when it is valid until"
+                              },
+                              "rights_status": {
+                                "enum": [
+                                  "ok",
+                                  "expiring",
+                                  "expired",
+                                  "unknown"
+                                ],
+                                "type": "string",
+                                "description": "`expired` after `expires_at`, `expiring` within 30 days of it, `unknown` when the licence is unknown, otherwise `ok`"
+                              },
                               "locale_files": {
                                 "type": "array",
                                 "items": {
@@ -44748,6 +45215,12 @@
                               "duration_ms",
                               "has_thumbnail",
                               "tags",
+                              "source",
+                              "licence",
+                              "licence_holder",
+                              "licence_note",
+                              "expires_at",
+                              "rights_status",
                               "locale_files",
                               "usage_count",
                               "created_by",
@@ -44775,6 +45248,7 @@
                                   "not_in_channel",
                                   "hidden",
                                   "outranked",
+                                  "rights_expired",
                                   "rendition_pending"
                                 ],
                                 "type": "string"
@@ -45210,6 +45684,68 @@
                         "type": "string"
                       }
                     },
+                    "source": {
+                      "enum": [
+                        "uploaded",
+                        "external_dam",
+                        "migrated"
+                      ],
+                      "type": "string",
+                      "description": "Where the asset comes from"
+                    },
+                    "licence": {
+                      "enum": [
+                        "owned",
+                        "licensed",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "Whether the workspace owns the asset or has a licence"
+                    },
+                    "licence_holder": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Who owns the rights, when not the workspace"
+                    },
+                    "licence_note": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Terms or a reference to the agreement"
+                    },
+                    "expires_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The last day the asset may be used; for a document, when it is valid until"
+                    },
+                    "rights_status": {
+                      "enum": [
+                        "ok",
+                        "expiring",
+                        "expired",
+                        "unknown"
+                      ],
+                      "type": "string",
+                      "description": "`expired` after `expires_at`, `expiring` within 30 days of it, `unknown` when the licence is unknown, otherwise `ok`"
+                    },
                     "locale_files": {
                       "type": "array",
                       "items": {
@@ -45292,6 +45828,12 @@
                     "duration_ms",
                     "has_thumbnail",
                     "tags",
+                    "source",
+                    "licence",
+                    "licence_holder",
+                    "licence_note",
+                    "expires_at",
+                    "rights_status",
                     "locale_files",
                     "usage_count",
                     "created_by",
@@ -45581,6 +46123,203 @@
                   },
                   "required": [
                     "deleted"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/notifications": {
+      "get": {
+        "operationId": "notifications.list",
+        "description": "Access: `data.view` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "unread_only",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string",
+              "default": "false"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "default": 0
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "asset.rights_expiring",
+                              "asset.rights_expired"
+                            ],
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "asset_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The asset it is about, while it exists"
+                          },
+                          "read_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "title",
+                          "body",
+                          "asset_id",
+                          "read_at",
+                          "created_at"
+                        ]
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "unread": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "unread"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/notifications/read": {
+      "post": {
+        "operationId": "notifications.markRead",
+        "description": "Marks the given notifications as read, or every one when no ids are given\n\nAccess: `data.view` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "updated": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "updated"
                   ]
                 }
               }

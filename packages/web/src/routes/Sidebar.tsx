@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useCanSomewhere } from '../auth/workspaceAccess';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
+import { unreadNotificationsQuery } from '../notifications/notificationQueries';
 import { openConflictCountQuery } from '../conflicts/conflictQueries';
 import type { ReactNode } from 'react';
 import styles from './Sidebar.module.css';
@@ -132,6 +133,13 @@ const JobsIcon = () => (
   </Icon>
 );
 
+const InboxIcon = () => (
+  <Icon>
+    <path d="M22 12h-6l-2 3h-4l-2-3H2" />
+    <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+  </Icon>
+);
+
 const SettingsIcon = () => (
   <Icon>
     <circle cx="12" cy="12" r="3" />
@@ -150,6 +158,7 @@ export const Sidebar = () => {
   const workspace = useWorkspaceId();
   const entityTypes = useQuery(entityTypesQuery(workspace));
   const canImport = useCanSomewhere('data.edit');
+  const unreadNotifications = useQuery(unreadNotificationsQuery(workspace)).data ?? 0;
   const openConflicts = useQuery(openConflictCountQuery(workspace)).data?.open ?? 0;
   return (
     <div className={styles.sidebar}>
@@ -164,6 +173,16 @@ export const Sidebar = () => {
           >
             <HomeIcon />
             Home
+          </Link>
+          <Link to="/$workspace/inbox" params={{ workspace }} className={styles.link}>
+            <InboxIcon />
+            Inbox
+            {unreadNotifications > 0 && (
+              <span className={styles.count}>
+                {unreadNotifications}
+                <span className={styles.visuallyHidden}> unread</span>
+              </span>
+            )}
           </Link>
         </div>
         <Section label="Products">

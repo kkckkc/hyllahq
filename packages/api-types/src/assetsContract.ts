@@ -17,6 +17,30 @@ export const ASSET_CONTENT_TYPES = {
 
 export const ASSET_MAX_TAGS = 50;
 
+export const ASSET_SOURCES = ['uploaded', 'external_dam', 'migrated'] as const;
+export const ASSET_LICENCES = ['owned', 'licensed', 'unknown'] as const;
+export const ASSET_RIGHTS_FILTERS = ['expiring', 'expired', 'unknown'] as const;
+export const ASSET_RIGHTS_STATUSES = ['ok', 'expiring', 'expired', 'unknown'] as const;
+
+/** How many days before the end of its rights an asset counts as expiring. */
+export const ASSET_EXPIRY_WARNING_DAYS = 30;
+
+export const assetSourceSchema = z.enum(ASSET_SOURCES);
+export const assetLicenceSchema = z.enum(ASSET_LICENCES);
+export const assetRightsStatusSchema = z.enum(ASSET_RIGHTS_STATUSES);
+export type AssetSource = z.infer<typeof assetSourceSchema>;
+export type AssetLicence = z.infer<typeof assetLicenceSchema>;
+export type AssetRightsStatus = z.infer<typeof assetRightsStatusSchema>;
+export type AssetRightsFilter = (typeof ASSET_RIGHTS_FILTERS)[number];
+
+export const assetExpirySchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'A date as YYYY-MM-DD')
+  .refine(value => {
+    const time = Date.parse(`${value}T00:00:00Z`);
+    return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
+  }, 'Not a valid date');
+
 export const assetKindSchema = z.enum(ASSET_KINDS);
 export type AssetKind = z.infer<typeof assetKindSchema>;
 export type AssetSort = (typeof ASSET_SORTS)[number];
@@ -61,6 +85,17 @@ export const assetSchema = z.object({
   duration_ms: z.number().int().nullable().describe('Of a video'),
   has_thumbnail: z.boolean().describe('Whether the thumbnail endpoint has an image'),
   tags: z.array(z.string()),
+  source: assetSourceSchema.describe('Where the asset comes from'),
+  licence: assetLicenceSchema.describe('Whether the workspace owns the asset or has a licence'),
+  licence_holder: z.string().nullable().describe('Who owns the rights, when not the workspace'),
+  licence_note: z.string().nullable().describe('Terms or a reference to the agreement'),
+  expires_at: assetExpirySchema
+    .nullable()
+    .describe('The last day the asset may be used; for a document, when it is valid until'),
+  rights_status: assetRightsStatusSchema.describe(
+    '`expired` after `expires_at`, `expiring` within 30 days of it, `unknown` when the licence ' +
+      'is unknown, otherwise `ok`'
+  ),
   locale_files: z
     .array(localeFileSchema)
     .describe('The captions of a video and the language versions of a document'),
@@ -100,6 +135,12 @@ export const assetsContract = {
             .optional()
             .describe('Comma separated; assets with every one of them'),
           q: z.string().optional().describe('Part of the file name'),
+          rights: z
+            .enum(ASSET_RIGHTS_FILTERS)
+            .optional()
+            .describe(
+              'Assets whose rights expire within 30 days, have expired, or have an unknown licence'
+            ),
           missing_alt_locale: z
             .string()
             .optional()
@@ -120,12 +161,19 @@ export const assetsContract = {
       .route({
         method: 'PATCH',
         path: '/workspaces/{workspace}/assets/{id}',
-        description: 'Renames an asset or sets its tags; the file is replaced with PUT …/file'
+        description:
+          'Renames an asset, sets its tags, or records its source, licence and expiry; the file ' +
+          'is replaced with PUT …/file'
       })
       .input(
         assetParams.extend({
           name: z.string().trim().min(1).max(255).optional(),
-          tags: z.array(assetTagSchema).max(ASSET_MAX_TAGS).optional()
+          tags: z.array(assetTagSchema).max(ASSET_MAX_TAGS).optional(),
+          source: assetSourceSchema.optional(),
+          licence: assetLicenceSchema.optional(),
+          licence_holder: z.string().trim().max(200).nullable().optional(),
+          licence_note: z.string().trim().max(2000).nullable().optional(),
+          expires_at: assetExpirySchema.nullable().optional().describe('Null removes the expiry')
         })
       )
       .output(assetSchema),

@@ -437,3 +437,78 @@ describe('asset files', () => {
     expect((await call('GET', `${assets}/${asset.id}/file`)).status).toBe(404);
   });
 });
+
+describe('usage rights', () => {
+  const day = (offset: number) =>
+    new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const patch = (id: string, body: unknown, cookie = editor) =>
+    call('PATCH', `${assets}/${id}`, body, cookie);
+  const names = async (query: string) =>
+    ((await (await call('GET', `${assets}?${query}`)).json()) as { items: Asset[] }).items.map(
+      item => item.name
+    );
+
+  it('starts with an unknown licence and no expiry', async () => {
+    const asset = await upload(files['png']!, 'front.png');
+    expect(asset).toMatchObject({
+      source: 'uploaded',
+      licence: 'unknown',
+      licence_holder: null,
+      licence_note: null,
+      expires_at: null,
+      rights_status: 'unknown'
+    });
+  });
+
+  it('records source, licence and expiry, and clears the expiry again', async () => {
+    const asset = await upload(files['png']!, 'front.png');
+    const response = await patch(asset.id, {
+      source: 'external_dam',
+      licence: 'licensed',
+      licence_holder: 'Studio Nord',
+      licence_note: 'Web and print',
+      expires_at: day(200)
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      source: 'external_dam',
+      licence: 'licensed',
+      licence_holder: 'Studio Nord',
+      licence_note: 'Web and print',
+      expires_at: day(200),
+      rights_status: 'ok'
+    });
+    const cleared = await patch(asset.id, { expires_at: null, licence_holder: '' });
+    expect(await cleared.json()).toMatchObject({
+      expires_at: null,
+      licence_holder: null,
+      licence: 'licensed'
+    });
+  });
+
+  it('rejects a malformed date, an unknown licence and a viewer', async () => {
+    const asset = await upload(files['png']!, 'front.png');
+    expect((await patch(asset.id, { expires_at: '12/12/2026' })).status).toBe(400);
+    expect((await patch(asset.id, { expires_at: '2026-02-31' })).status).toBe(400);
+    expect((await patch(asset.id, { licence: 'free' })).status).toBe(400);
+    expect((await patch(asset.id, { licence: 'owned' }, viewer)).status).toBe(403);
+  });
+
+  it('filters on expiring, expired and unknown rights', async () => {
+    const mark = async (name: string, fields: object) =>
+      patch((await upload(files['png']!, name)).id, fields);
+    await mark('soon.png', { licence: 'owned', expires_at: day(10) });
+    await mark('today.png', { licence: 'owned', expires_at: day(0) });
+    await mark('gone.png', { licence: 'owned', expires_at: day(-1) });
+    await mark('later.png', { licence: 'licensed', expires_at: day(90) });
+    await mark('unclear.png', { licence: 'unknown' });
+    await mark('unclear-soon.png', { licence: 'unknown', expires_at: day(5) });
+
+    expect((await names('rights=expiring')).sort()).toEqual(
+      ['today.png', 'soon.png', 'unclear-soon.png'].sort()
+    );
+    expect(await names('rights=expired')).toEqual(['gone.png']);
+    expect(await names('rights=unknown')).toEqual(['unclear.png']);
+    expect((await call('GET', `${assets}?rights=nope`)).status).toBe(400);
+  });
+});

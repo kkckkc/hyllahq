@@ -3,11 +3,19 @@ import type { ResolvedLink, ResolvableLink } from './resolveAssets';
 import type { AssetRenditionDb, ChannelAssetConfigDb } from './db/assetDeliveryDatabase';
 import type { AssetLocaleFileDb } from './db/assetsDatabase';
 
-export type ChannelAsset = { id: string; kind: 'image' | 'video' | 'document'; sha256: string };
+export type ChannelAsset = {
+  id: string;
+  kind: 'image' | 'video' | 'document';
+  sha256: string;
+  /** The last day of use, as YYYY-MM-DD; null when there is no end to the rights. */
+  expires_at: string | null;
+};
 
 export type ChannelAssetsRequest<A extends ChannelAsset, L extends ResolvableLink> = {
   channel: string;
   locale: string;
+  /** The date now, as YYYY-MM-DD, which an asset past its last day of use is held back from. */
+  today: string;
   /** The locales after it that are tried in turn, from its fallback chain. */
   fallbacks: readonly string[];
   /** Every link of the record's chain with its state, from `resolveAssets`. */
@@ -58,7 +66,7 @@ export const renditionSpec = (rendition: ChannelAssetConfigDb['renditions'][numb
 /**
  * What a channel receives of the assets a record has, in a locale. A link is held back when the
  * record hides it, when another link takes its place in a single role, when it is limited to other
- * channels, and, for an image, until every rendition of the channel is generated from its current
+ * channels, when the rights to the asset have expired, and, for an image, until every rendition of the channel is generated from its current
  * file. Alt text, captions and language versions follow the locale's fallback chain.
  */
 export const resolveChannelAssets = <A extends ChannelAsset, L extends ResolvableLink>(
@@ -90,6 +98,8 @@ export const resolveChannelAssets = <A extends ChannelAsset, L extends Resolvabl
     else if (!entry.effective) reason = 'outranked';
     else if (limited !== undefined && limited.size > 0 && !limited.has(channel)) {
       reason = 'not_in_channel';
+    } else if (asset.expires_at !== null && asset.expires_at < request.today) {
+      reason = 'rights_expired';
     }
 
     const renditions: ChannelRenditionState[] =

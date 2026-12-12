@@ -19,6 +19,7 @@ import { PostgresAuditDatabase } from '../domain/audit/db/postgresAudit';
 import { PostgresValuesDatabase } from '../domain/values/db/postgresValues';
 import { PostgresVariantsDatabase } from '../domain/variants/db/postgresVariants';
 import { PostgresEventsDatabase } from '../domain/events/db/postgresEvents';
+import { PostgresNotificationsDatabase } from '../domain/notifications/db/postgresNotifications';
 import { PostgresAssetDeliveryDatabase } from '../domain/assets/db/postgresAssetDelivery';
 import { PostgresAssetLinksDatabase } from '../domain/assets/db/postgresAssetLinks';
 import { PostgresAssetsDatabase } from '../domain/assets/db/postgresAssets';
@@ -53,6 +54,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   assets: new PostgresAssetsDatabase(sql),
   assetLinks: new PostgresAssetLinksDatabase(sql),
   assetDelivery: new PostgresAssetDeliveryDatabase(sql),
+  notifications: new PostgresNotificationsDatabase(sql),
   core: {
     driver: 'postgres',
     close: async () => {
@@ -112,6 +114,7 @@ export const createPostgresDatabase = async (
     assets: new PostgresAssetsDatabase(sql),
     assetLinks: new PostgresAssetLinksDatabase(sql),
     assetDelivery: new PostgresAssetDeliveryDatabase(sql),
+    notifications: new PostgresNotificationsDatabase(sql),
     core: {
       driver: 'postgres',
       close: () => sql.end(),

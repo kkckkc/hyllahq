@@ -46,7 +46,11 @@ const Item = ({ item, shown }: { item: PreviewItem; shown: string }) => {
         <span className={styles.meta}>{item.role.replaceAll('_', ' ')}</span>
         {item.delivered && <span className={styles.meta}>{deliveryText(item)}</span>}
         {item.reason !== null && (
-          <span className={styles.reason}>{HELD_BACK_LABELS[item.reason]}</span>
+          <span className={styles.reason}>
+            {item.reason === 'rights_expired' && item.asset.expires_at !== null
+              ? `Rights expired after ${item.asset.expires_at}`
+              : HELD_BACK_LABELS[item.reason]}
+          </span>
         )}
         {item.delivered &&
           notes.map(note => (

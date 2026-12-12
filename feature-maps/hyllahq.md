@@ -304,11 +304,34 @@
       - @id:hh.assets.channels.preview
         The Assets tab previews what shoppers see for a record, channel and locale: the assets delivered with their
         renditions, alt text, captions and language versions (with the fallback locale used), and those held back with
-        the reason, such as hidden, limited to other channels or renditions not generated yet.
+        the reason, such as hidden, limited to other channels, expired rights or renditions not generated yet.
       - @id:hh.assets.channels.rules
         Administrators set rules on the assets a record delivers to a channel: no images, at least or at most some number
         of assets in a role, or a white background on images in a role. Results are shown in the preview and count towards
         the record's completeness for the channel.
+
+    - @id:hh.assets.rights
+      Assets record who may use them and until when.
+      - @id:hh.assets.rights.source-licence
+        Users with edit rights record an asset's source (uploaded, external DAM, migrated) and licence (owned, licensed,
+        unknown), with an optional licence holder and note. New uploads start with an unknown licence.
+      - @id:hh.assets.rights.expiry
+        An asset can have a last day of use; for a document such as a certificate it is the date it is valid until. An
+        asset counts as expiring within 30 days of that day and as expired after it.
+      - @id:hh.assets.rights.filter
+        The asset library flags assets with expiring, expired or unknown rights and can be limited to each of them.
+      - @id:hh.assets.rights.delivery-hold
+        An asset whose rights have expired is held back from channel delivery, with the reason shown in the record's
+        channel preview, and does not count towards channel asset rules or completeness.
+      - @id:hh.assets.rights.notifications
+        A daily background job tells users with edit rights in their inbox about assets whose rights expire within 30
+        days and about those that expired in the past week, once for each asset and expiry date.
+
+  - @id:hh.notifications
+    Users are told about things that need their attention.
+    - @id:hh.notifications.inbox
+      Each user has an inbox per workspace with an unread count in the sidebar. Notifications can be marked read one at
+      a time or all at once, and link to what they are about.
 
   - @id:hh.catalogs
     Catalogs group channels and category trees within a workspace.

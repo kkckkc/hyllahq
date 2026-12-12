@@ -1,0 +1,65 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.5rem;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.item {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.75rem 1rem;
+
+  & + & {
+    border-top: var(--border-width) solid var(--color-border-subtle);
+  }
+
+  &[data-unread="true"] {
+    background: color-mix(in oklab, var(--color-primary-bg) 18%, var(--color-surface));
+  }
+}
+
+.title {
+  color: var(--color-foreground-strong);
+  font-weight: 500;
+}
+
+.title[data-unread="true"]::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-end: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-primary-solid);
+}
+
+.meta {
+  color: var(--color-foreground-muted);
+  font-size: 0.8rem;
+}
+
+.actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 0.25rem;
+}
+
+.empty {
+  margin: 0;
+  padding: 2rem 0;
+  color: var(--color-foreground-muted);
+  text-align: center;
+}

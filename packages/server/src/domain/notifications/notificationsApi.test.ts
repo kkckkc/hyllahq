@@ -1,0 +1,141 @@
+import { randomUUID } from 'node:crypto';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../../app';
+import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
+import { createAuthProvider } from '../../auth/authProviderRegistry';
+import { createJwtTokenService } from '../../auth/jwtTokenService';
+import { loadServerConfig } from '../../config';
+import type { DatabaseAdapter } from '../../db/database';
+import { createDatabase } from '../../db/factory';
+import { createMemoryStorage } from '../../storage/memoryStorage';
+import { createAdminUser } from '../auth/createAdminUser';
+
+const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
+const password = 'correct horse';
+const now = new Date();
+
+let db: DatabaseAdapter;
+let app: ReturnType<typeof createApp>;
+let admin: string;
+let editor: string;
+let editorId: string;
+
+const login = async (username: string) => {
+  const response = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+  expect(response.status).toBe(200);
+  return response.headers
+    .getSetCookie()
+    .map(cookie => cookie.split(';')[0])
+    .join('; ');
+};
+
+const call = (method: string, path: string, body?: unknown, cookie = editor) =>
+  app.request(`/api${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', cookie },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+
+const notify = (userId: string, title: string) => {
+  const id = randomUUID();
+  return db.notifications
+    .createNotification({
+      id,
+      workspace_id: 'default',
+      user_id: userId,
+      kind: 'asset.rights_expiring',
+      asset_id: null,
+      title,
+      body: 'Soon',
+      dedupe_key: id,
+      read_at: null,
+      created_at: now
+    })
+    .then(() => id);
+};
+
+type Inbox = { items: { id: string; title: string; read_at: string | null }[]; unread: number };
+
+const inbox = async (query = '', cookie = editor) =>
+  (await (
+    await call('GET', `/workspaces/default/notifications${query}`, undefined, cookie)
+  ).json()) as Inbox;
+
+beforeEach(async () => {
+  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  app = createApp({
+    passwordHasher: argon2PasswordHasher,
+    db,
+    config,
+    storage: createMemoryStorage(),
+    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    tokenService: createJwtTokenService(config.jwt)
+  });
+  admin = await login('admin');
+  const user = await db.auth.createUser({
+    id: randomUUID(),
+    username: 'editor',
+    email: null,
+    display_name: 'editor',
+    auth_provider: 'local',
+    password_hash: await argon2PasswordHasher.hash(password),
+    is_active: true,
+    is_admin: false,
+    created_at: now,
+    updated_at: now
+  });
+  editorId = user.id;
+  await db.workspaces.setMemberGrants(
+    'default',
+    user.id,
+    [{ role_id: 'editor', catalogs: [], locales: [], attribute_groups: [] }],
+    now
+  );
+  editor = await login('editor');
+});
+
+describe('the inbox', () => {
+  it("lists only the signed in user's notifications, with the unread count", async () => {
+    await notify(editorId, 'mine');
+    const adminId = (await db.auth.getUserByUsername('admin'))!.id;
+    await notify(adminId, 'theirs');
+
+    const mine = await inbox();
+    expect(mine.items.map(item => item.title)).toEqual(['mine']);
+    expect(mine.unread).toBe(1);
+    expect((await inbox('', admin)).items.map(item => item.title)).toEqual(['theirs']);
+  });
+
+  it('marks some or all notifications read, and can list only the unread', async () => {
+    const first = await notify(editorId, 'first');
+    await notify(editorId, 'second');
+
+    const one = await call('POST', '/workspaces/default/notifications/read', { ids: [first] });
+    expect(await one.json()).toEqual({ updated: 1 });
+    expect((await inbox('?unread_only=true')).items.map(item => item.title)).toEqual(['second']);
+
+    const all = await call('POST', '/workspaces/default/notifications/read', {});
+    expect(await all.json()).toEqual({ updated: 1 });
+    expect((await inbox()).unread).toBe(0);
+  });
+
+  it("does not mark another user's notification read", async () => {
+    const adminId = (await db.auth.getUserByUsername('admin'))!.id;
+    const theirs = await notify(adminId, 'theirs');
+    const response = await call('POST', '/workspaces/default/notifications/read', {
+      ids: [theirs]
+    });
+    expect(await response.json()).toEqual({ updated: 0 });
+    expect((await inbox('', admin)).unread).toBe(1);
+  });
+
+  it('is refused without signing in', async () => {
+    const response = await app.request('/api/workspaces/default/notifications');
+    expect(response.status).toBe(401);
+  });
+});
