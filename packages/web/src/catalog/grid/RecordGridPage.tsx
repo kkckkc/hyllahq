@@ -32,6 +32,8 @@ import { localesQuery } from '../../locales/localeQueries';
 import { PageHeader } from '../../routes/PageHeader';
 import { useWorkspaceId } from '../../workspaces/currentWorkspace';
 import type { CatalogSearch } from '../CatalogPage';
+import { ColumnChooser } from '../ColumnChooser';
+import { filterOf } from '../searchFilter';
 import { draftFromValue, editKey, valueCell } from '../valueDraft';
 import {
   bulkRecords,
@@ -93,16 +95,15 @@ export const RecordGridPage = ({
   const records = useQuery(
     gridRecordsQuery(workspace, {
       entityTypeId,
-      ...(search.status ? { status: search.status } : {}),
-      ...(search.family ? { familyId: search.family } : {}),
-      ...(search.catalog ? { catalog: search.catalog } : {})
+      filter: filterOf(search)
     })
   );
 
   const [channel, setChannel] = useState(ALL_CHANNELS);
   const [locale, setLocale] = useState<string | null>(null);
   const [showVariants, setShowVariants] = useState(true);
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  // The columns the user chose here; until then, those of the list or else the first few
+  const [chosen, setChosen] = useState<string[] | null>(null);
   const [staged, setStaged] = useState<Staged>({});
   const [errors, setErrors] = useState<Record<string, Record<string, string>>>({});
   const [anchor, setAnchor] = useState<Cell>({ row: 0, col: 0 });
@@ -137,13 +138,13 @@ export const RecordGridPage = ({
     () => (attributesResult.data ?? []).filter(isGridEditable),
     [attributesResult.data]
   );
-  const columns = useMemo(
-    () =>
-      editableAttributes.filter((attribute, index) =>
-        hidden.size === 0 && index >= DEFAULT_COLUMNS ? false : !hidden.has(attribute.id)
-      ),
-    [editableAttributes, hidden]
-  );
+  const columns = useMemo(() => {
+    const ids = chosen ?? search.columns ?? [];
+    const picked = editableAttributes.filter(attribute => ids.includes(attribute.id));
+    return chosen === null && picked.length === 0
+      ? editableAttributes.slice(0, DEFAULT_COLUMNS)
+      : picked;
+  }, [editableAttributes, chosen, search.columns]);
 
   const items = records.data ?? [];
   const byId = useMemo(() => new Map(items.map(item => [item.id, item])), [items]);
@@ -446,21 +447,11 @@ export const RecordGridPage = ({
         </Checkbox>
         <ColumnChooser
           attributes={editableAttributes}
-          visible={columns}
-          onToggle={id =>
-            setHidden(current => {
-              // The first choice fixes the default columns, so the rest can be toggled on
-              const base =
-                current.size === 0
-                  ? new Set(
-                      editableAttributes.slice(DEFAULT_COLUMNS).map(attribute => attribute.id)
-                    )
-                  : new Set(current);
-              if (base.has(id)) base.delete(id);
-              else base.add(id);
-              return base;
-            })
-          }
+          visible={columns.map(attribute => attribute.id)}
+          onToggle={id => {
+            const shown = columns.map(attribute => attribute.id);
+            setChosen(shown.includes(id) ? shown.filter(other => other !== id) : [...shown, id]);
+          }}
         />
         <div className={styles.spacer} />
         {canEdit && (
@@ -768,48 +759,6 @@ const CellEditor = ({
       onBlur={() => finish(text)}
       onKeyDown={event => keys(event, text)}
     />
-  );
-};
-
-const ColumnChooser = ({
-  attributes,
-  visible,
-  onToggle
-}: {
-  attributes: Attribute[];
-  visible: Attribute[];
-  onToggle: (id: string) => void;
-}) => {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-        Columns ({visible.length})
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Columns</DialogTitle>
-          </DialogHeader>
-          <DialogBody>
-            <div className={styles.chooser}>
-              {attributes.map(attribute => (
-                <Checkbox
-                  key={attribute.id}
-                  checked={visible.some(candidate => candidate.id === attribute.id)}
-                  onCheckedChange={() => onToggle(attribute.id)}
-                >
-                  {attribute.label}
-                </Checkbox>
-              ))}
-            </div>
-          </DialogBody>
-          <DialogActions>
-            <Button onClick={() => setOpen(false)}>Done</Button>
-          </DialogActions>
-        </DialogContent>
-      </Dialog>
-    </>
   );
 };
 

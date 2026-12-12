@@ -50,6 +50,7 @@ const notify = (userId: string, title: string) => {
       kind: 'asset.rights_expiring',
       asset_id: null,
       change_request_id: null,
+      view_id: null,
       title,
       body: 'Soon',
       dedupe_key: id,

@@ -1,0 +1,35 @@
+import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
+import type { CatalogSearch } from './CatalogPage';
+
+const withoutUnset = <T extends object>(values: T) =>
+  Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)) as T;
+
+/** The API's filter for what the list's URL narrows it to; a saved view keeps the same. */
+export const filterOf = (search: CatalogSearch): EntitySearchFilterInput =>
+  withoutUnset({
+    q: search.q,
+    status: search.status,
+    family_id: search.family,
+    catalog: search.catalog,
+    outdated_locale: search.outdated,
+    completeness_channel: search.completenessChannel,
+    completeness_locale: search.completenessLocale,
+    completeness_max: search.incomplete ? 99 : undefined
+  });
+
+/** The list's URL for a saved filter and columns. */
+export const searchOf = (
+  filter: EntitySearchFilterInput,
+  columns: string[] | null
+): CatalogSearch =>
+  withoutUnset({
+    q: filter.q,
+    status: filter.status,
+    family: filter.family_id,
+    catalog: filter.catalog,
+    outdated: filter.outdated_locale,
+    completenessChannel: filter.completeness_channel,
+    completenessLocale: filter.completeness_locale,
+    incomplete: filter.completeness_max === undefined ? undefined : true,
+    columns: columns ?? undefined
+  });

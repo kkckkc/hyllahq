@@ -1,7 +1,12 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
-import { entitySchema, entityStatusSchema } from './entitiesContract';
+import {
+  entitySchema,
+  entitySearchFilterShape,
+  entityStatusSchema,
+  splitList
+} from './entitiesContract';
 import { scopeSchema, unscoped } from './valuesContract';
 
 /** The most records one bulk call reads or writes; more are sent in several calls. */
@@ -41,12 +46,6 @@ export const recordItemSchema = entitySchema.extend({
 });
 
 export type RecordItem = z.infer<typeof recordItemSchema>;
-
-const splitList = (text: string) =>
-  text
-    .split(',')
-    .map(part => part.trim())
-    .filter(part => part !== '');
 
 const readOptions = {
   include: z
@@ -160,10 +159,15 @@ export const recordsContract = {
       .input(
         workspaceParam.extend({
           entity_type_id: z.string().optional(),
-          family_id: z.string().optional(),
+          ...entitySearchFilterShape,
           parent_id: z.string().optional(),
-          status: entityStatusSchema.optional(),
-          catalog: z.string().optional().describe('Only records in this catalog'),
+          root_matches: z
+            .enum(['true', 'false'])
+            .optional()
+            .describe(
+              'Filters pick root records as the record search does, and every variant of a match ' +
+                'comes with it. Needs entity_type_id; q, outdated_locale and completeness need this'
+            ),
           after: z.string().optional().describe('The `next` of the previous page'),
           limit: z.coerce.number().int().min(1).max(BULK_MAX_RECORDS).default(100),
           ...readOptions

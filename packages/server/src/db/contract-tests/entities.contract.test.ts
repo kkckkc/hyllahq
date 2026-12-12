@@ -455,6 +455,26 @@ for (const { driver, create, skip } of databases) {
       const reached = await search({ value_reach: [{ attributes: [attribute.id] }] });
       expect(reached.items.map(item => item.title)).toEqual(['Red Shirt', '100% wool_blend', null]);
 
+      // Every match at once, in id order
+      const match = { entity_type_id: entityType.id };
+      expect(await db.entities.searchEntityIds('default', match)).toEqual(
+        [shirt.id, trousers.id, bare.id].sort()
+      );
+      expect(await db.entities.searchEntityIds('default', { ...match, q: 'red shirt' })).toEqual([
+        shirt.id
+      ]);
+
+      // Matching roots bring their variants, whatever the variants themselves match
+      const under = (q: string) =>
+        db.entities.listEntityIdsAfter(
+          'default',
+          { matching_roots: { ...match, q, status: 'draft' } },
+          null,
+          10
+        );
+      expect(await under('red shirt')).toEqual([shirt.id, variant.id].sort());
+      expect(await under('size M')).toEqual([]);
+
       // Another workspace sees nothing
       expect(
         (

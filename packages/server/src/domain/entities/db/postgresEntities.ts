@@ -4,6 +4,7 @@ import type {
   EntitiesDatabase,
   EntityDb,
   EntityFilter,
+  EntityMatchFilter,
   EntitySearchFilter,
   EntityTypeDb,
   FamilyDb,
@@ -173,6 +174,16 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
               UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
                 WHERE p.workspace_id = entity.workspace_id)
               SELECT id FROM a WHERE parent_id IS NULL)))
+      ${
+        filter.matching_roots === undefined
+          ? this.sql``
+          : this.sql`AND id IN (WITH RECURSIVE m(id) AS (
+        SELECT e.id FROM entity e
+          WHERE ${this.searchConditions(workspaceId, filter.matching_roots).where}
+        UNION SELECT c.id FROM entity c JOIN m ON c.parent_id = m.id
+          WHERE c.workspace_id = ${workspaceId})
+        SELECT id FROM m)`
+      }
     `;
   }
 
@@ -197,7 +208,8 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     return rows.map(row => row.id);
   }
 
-  async searchEntities(workspaceId: string, filter: EntitySearchFilter) {
+  /** The conditions of a search over root entities, aliased `e`. */
+  private searchConditions(workspaceId: string, filter: EntityMatchFilter) {
     // Values out of reach are left out of matching and titles. `record` is the column with the id
     // of the root record, whose catalogs the value is in.
     const reachFilter = (record: ReturnType<typeof this.sql>) => {
@@ -298,6 +310,19 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
                     WHERE p.workspace_id = v.workspace_id) SELECT id FROM a)), 0))`
       }
     `;
+    return { where, score, titled };
+  }
+
+  async searchEntityIds(workspaceId: string, filter: EntityMatchFilter) {
+    const { where } = this.searchConditions(workspaceId, filter);
+    const rows = await this.sql<{ id: string }[]>`
+      SELECT e.id FROM entity e WHERE ${where} ORDER BY e.id
+    `.catch(normalizePostgresError);
+    return rows.map(row => row.id);
+  }
+
+  async searchEntities(workspaceId: string, filter: EntitySearchFilter) {
+    const { where, score, titled } = this.searchConditions(workspaceId, filter);
     const counts = await this.sql<{ total: number }[]>`
       SELECT COUNT(*)::int AS total FROM entity e WHERE ${where}
     `.catch(normalizePostgresError);

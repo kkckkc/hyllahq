@@ -22,6 +22,8 @@ import { channelsQuery } from '../channels/channelQueries';
 import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import styles from './CatalogPage.module.css';
+import { attributesQuery } from '../attributes/attributeQueries';
+import { ColumnChooser } from './ColumnChooser';
 import { PAGE_SIZE, entitySearchQuery } from './entitySearchQueries';
 import { relativeTime } from './relativeTime';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -40,10 +42,22 @@ export type CatalogSearch = {
   completenessLocale?: string;
   /** Only records that are not fully complete */
   incomplete?: boolean;
+  /** Attribute ids shown as columns; the key attributes when left out */
+  columns?: string[];
   page?: number;
 };
 
 const ALL = 'all';
+/** The attribute types whose values have a short text form, as the list shows them. */
+const listColumnTypes: readonly string[] = [
+  'text',
+  'rich_text',
+  'date',
+  'number',
+  'boolean',
+  'select',
+  'multi_select'
+];
 const SEARCH_DELAY_MS = 300;
 
 const statusLabel = (status: EntityStatus) => status.charAt(0).toUpperCase() + status.slice(1);
@@ -77,6 +91,7 @@ export const CatalogPage = ({
   const catalogs = useQuery(catalogsQuery(workspace));
   const families = useQuery(familiesQuery(workspace, entityTypeId));
   const channels = useQuery(channelsQuery(workspace));
+  const attributes = useQuery(attributesQuery(workspace));
   // Each locale a channel serves is scored on its own; a channel without one is scored as a whole
   const scorings = (channels.data ?? []).flatMap(channel =>
     (channel.locale_codes.length === 0 ? [''] : channel.locale_codes)
@@ -101,6 +116,7 @@ export const CatalogPage = ({
       completenessChannel: search.completenessChannel,
       completenessLocale: search.completenessLocale,
       incomplete: search.incomplete,
+      attributeIds: search.columns,
       page
     })
   );
@@ -123,6 +139,21 @@ export const CatalogPage = ({
   }, [typed, q, search, onSearchChange]);
 
   if (!entityType) return null;
+
+  const columnChoices = (attributes.data ?? []).filter(
+    attribute =>
+      !attribute.archived &&
+      listColumnTypes.includes(attribute.type) &&
+      (attribute.scope.kind !== 'entity_type' || attribute.scope.id === entityTypeId)
+  );
+  const shownColumns = (records.data?.columns ?? []).map(column => column.attribute_id);
+  const toggleColumn = (id: string) => {
+    const shown = search.columns ?? shownColumns;
+    onSearchChange({
+      ...search,
+      columns: shown.includes(id) ? shown.filter(other => other !== id) : [...shown, id]
+    });
+  };
 
   const total = records.data?.total ?? 0;
   const first = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
@@ -325,6 +356,11 @@ export const CatalogPage = ({
               Incomplete only
             </Button>
           )}
+          <ColumnChooser
+            attributes={columnChoices}
+            visible={search.columns ?? shownColumns}
+            onToggle={toggleColumn}
+          />
         </div>
         {records.error && <p role="alert">{errorMessage(records.error)}</p>}
         {records.data && (

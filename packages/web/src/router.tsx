@@ -165,6 +165,9 @@ const catalogRoute = createRoute({
       ...(search['incomplete'] === true || search['incomplete'] === 'true'
         ? { incomplete: true }
         : {}),
+      ...(Array.isArray(search['columns'])
+        ? { columns: search['columns'].filter(column => typeof column === 'string') }
+        : {}),
       ...(Number.isInteger(page) && page > 1 ? { page } : {})
     };
   },
