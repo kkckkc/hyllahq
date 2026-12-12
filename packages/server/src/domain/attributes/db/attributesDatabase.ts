@@ -68,6 +68,8 @@ export type AttributeMembershipDb = { attribute_id: string; group_id: string };
 export type AttributesDatabase = {
   listAttributes(workspaceId: string, includeArchived: boolean): Promise<AttributeDb[]>;
   getAttribute(workspaceId: string, id: string): Promise<AttributeDb | null>;
+  /** Call inside a transaction. Reads the current definition and locks it until the transaction ends. */
+  getAttributeForUpdate(workspaceId: string, id: string): Promise<AttributeDb | null>;
   nextAttributeSortOrder(workspaceId: string): Promise<number>;
   /** Throws a DatabaseError with code `unique` when the code is taken. */
   createAttribute(attribute: AttributeDb): Promise<void>;

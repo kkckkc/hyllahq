@@ -4,7 +4,11 @@ import type { DatabaseAdapter } from '../database';
 import { createDatabase } from '../factory';
 import { createPostgresDatabase, dropPostgresDatabase, withDatabaseName } from './postgresTemplate';
 
-type TestDatabase = { db: DatabaseAdapter; dispose: () => Promise<void> };
+type TestDatabase = {
+  db: DatabaseAdapter;
+  dispose: () => Promise<void>;
+  postgresConnection?: { url: string; schema?: string };
+};
 
 const postgresUrl = process.env['TEST_DATABASE_URL'];
 
@@ -27,9 +31,11 @@ const createPostgres = async (): Promise<TestDatabase> => {
 
   if (template) {
     await createPostgresDatabase(url, name, template);
-    const db = await createDatabase({ driver: 'postgres', url: withDatabaseName(url, name) });
+    const postgresConnection = { url: withDatabaseName(url, name) };
+    const db = await createDatabase({ driver: 'postgres', url: postgresConnection.url });
     return {
       db,
+      postgresConnection,
       dispose: async () => {
         await db.core.close();
         await dropPostgresDatabase(url, name);
@@ -39,10 +45,12 @@ const createPostgres = async (): Promise<TestDatabase> => {
 
   const admin = postgres(url, { onnotice: () => {} });
   await admin`CREATE SCHEMA ${admin(name)}`;
-  const db = await createDatabase({ driver: 'postgres', url, schema: name });
+  const postgresConnection = { url, schema: name };
+  const db = await createDatabase({ driver: 'postgres', ...postgresConnection });
 
   return {
     db,
+    postgresConnection,
     dispose: async () => {
       await db.core.close();
       await admin`DROP SCHEMA ${admin(name)} CASCADE`;

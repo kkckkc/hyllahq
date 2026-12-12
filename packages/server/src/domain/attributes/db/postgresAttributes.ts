@@ -33,6 +33,14 @@ export class PostgresAttributesDatabase extends PostgresDatabaseBase implements 
     return rows[0] ?? null;
   }
 
+  async getAttributeForUpdate(workspaceId: string, id: string) {
+    const rows = await this.sql<AttributeDb[]>`
+      SELECT * FROM attribute WHERE workspace_id = ${workspaceId} AND id = ${id}
+      FOR NO KEY UPDATE
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
   async nextAttributeSortOrder(workspaceId: string) {
     const rows = await this.sql<{ next: number }[]>`
       SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM attribute
