@@ -1,6 +1,7 @@
 import type { ChannelAssetConfig } from '@hyllahq/api-types/assetDeliveryContract';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
+import { invalidateAssetData } from './assetCache';
 
 export const channelAssetsQuery = (workspace: string, channel: string) =>
   queryOptions({
@@ -39,11 +40,6 @@ export const useSetLinkChannels = (workspace: string, entityId: string) => {
   return useMutation({
     mutationFn: (change: { link: string; channels: string[] }) =>
       api.assetLinkChannels.set({ workspace, id: entityId, ...change }),
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['entityAssets', workspace] }),
-        queryClient.invalidateQueries({ queryKey: ['assetPreview', workspace] }),
-        queryClient.invalidateQueries({ queryKey: ['completeness'] })
-      ])
+    onSettled: () => invalidateAssetData(queryClient, workspace)
   });
 };
