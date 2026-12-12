@@ -315,7 +315,8 @@
       shows which assets a record has once inheritance and hiding are applied.
 
     - @id:hh.assets.usage
-      The asset library shows where each asset is used (record, level and role), and an asset that is still linked
+      The asset library shows where each asset is used (record, level and role). Each visible record is labeled
+      with a title the user can read or with its record ID if no title is readable. An asset that is still linked
       cannot be deleted. Unused assets can be listed and deleted in bulk.
 
     - @id:hh.assets.localized
