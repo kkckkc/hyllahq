@@ -6,6 +6,7 @@ import { currentUserQuery } from '../auth/session';
 import { useState } from 'react';
 import { PasswordDialog } from '../users/PasswordDialog';
 import { DevUserSwitcher } from '../dev/DevUserSwitcher';
+import { devConfigQuery } from '../dev/devQueries';
 import { api } from '../lib/apiClient';
 import styles from './UserSection.module.css';
 
@@ -23,6 +24,8 @@ export const UserSection = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [changingPassword, setChangingPassword] = useState(false);
+  const [switchingUser, setSwitchingUser] = useState(false);
+  const { data: devConfig } = useQuery(devConfigQuery);
 
   const signOut = async () => {
     await api.auth.logout();
@@ -44,7 +47,9 @@ export const UserSection = () => {
         </MenuTrigger>
         <MenuContent side="top">
           <ThemeSubmenu />
-          <DevUserSwitcher />
+          {devConfig?.userSwitcherEnabled && (
+            <MenuItem onClick={() => setSwitchingUser(true)}>Switch user (dev)</MenuItem>
+          )}
           <MenuSeparator />
           {user.can_change_password && (
             <MenuItem onClick={() => setChangingPassword(true)}>Change password</MenuItem>
@@ -54,6 +59,9 @@ export const UserSection = () => {
       </Menu>
       {changingPassword && (
         <PasswordDialog name={user.display_name} onClose={() => setChangingPassword(false)} />
+      )}
+      {switchingUser && devConfig?.userSwitcherEnabled && (
+        <DevUserSwitcher currentUserId={user.id} onClose={() => setSwitchingUser(false)} />
       )}
     </div>
   );

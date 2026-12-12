@@ -4,7 +4,7 @@ import { createDevLatencyMiddleware } from './devLatency';
 
 const appWith = (dev: { apiDelayMs: number; apiDelayVarianceMs: number }) => {
   const app = new H3();
-  app.use(createDevLatencyMiddleware({ ...dev, userSwitcherEnabled: false }));
+  app.use(createDevLatencyMiddleware(dev));
   app.get('/ping', () => 'pong');
   return app;
 };

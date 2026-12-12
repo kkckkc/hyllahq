@@ -1,3 +1,4 @@
+import { DEV_USER_SWITCHER_KEY_HEADER } from '@hyllahq/api-types/devContract';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
@@ -10,6 +11,8 @@ import { createAdminUser } from '../auth/createAdminUser';
 
 const password = 'correct horse';
 const env = { JWT_SECRET: 'x'.repeat(32) };
+const developerKey = 'a'.repeat(64);
+const enabledEnv = { DEV_USER_SWITCHER_ENABLED: 'true', DEV_USER_SWITCHER_KEY: developerKey };
 
 let db: DatabaseAdapter;
 
@@ -27,12 +30,30 @@ const createTestApp = (extraEnv: Record<string, string> = {}) => {
   });
 };
 
-const call = (app: ReturnType<typeof createApp>, method: string, path: string, body?: unknown) =>
-  app.request(`/api${path}`, {
+type RequestOptions = {
+  peer?: string | null;
+  key?: string | null;
+  headers?: Record<string, string>;
+};
+
+const call = (
+  app: ReturnType<typeof createApp>,
+  method: string,
+  path: string,
+  body?: unknown,
+  { peer = '127.0.0.1', key = developerKey, headers = {} }: RequestOptions = {}
+) => {
+  const request = new Request(`http://localhost/api${path}`, {
     method,
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      ...(key === null ? {} : { [DEV_USER_SWITCHER_KEY_HEADER]: key }),
+      ...headers
+    },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
+  return app.request(peer === null ? request : Object.assign(request, { ip: peer }));
+};
 
 const cookieOf = (response: Response) =>
   response.headers
@@ -65,13 +86,18 @@ describe('dev user switcher', () => {
     let app: ReturnType<typeof createApp>;
 
     beforeEach(() => {
-      app = createTestApp({ DEV_USER_SWITCHER_ENABLED: 'true' });
+      app = createTestApp(enabledEnv);
     });
 
-    it('reports it is enabled', async () => {
-      const response = await call(app, 'GET', '/dev/config');
-      expect(await response.json()).toEqual({ userSwitcherEnabled: true });
-    });
+    it.each(['127.0.0.1', '127.0.0.2', '::1', '::ffff:127.0.0.1', '::ffff:7f00:1'])(
+      'allows direct loopback from %s',
+      async peer => {
+        const response = await call(app, 'GET', '/dev/config', undefined, { peer, key: null });
+        expect(await response.json()).toEqual({ userSwitcherEnabled: true });
+        expect(response.headers.get('cache-control')).toBe('no-store');
+        expect((await call(app, 'GET', '/dev/users', undefined, { peer })).status).toBe(200);
+      }
+    );
 
     it('lists users without being signed in', async () => {
       const response = await call(app, 'GET', '/dev/users');
@@ -106,5 +132,72 @@ describe('dev user switcher', () => {
       await db.auth.updateUser(id, { is_active: false }, new Date());
       expect((await call(app, 'POST', '/dev/switch-user', { userId: id })).status).toBe(403);
     });
+
+    it.each<[string, RequestOptions]>([
+      ['a LAN peer', { peer: '192.168.1.25' }],
+      ['a missing peer', { peer: null }],
+      [
+        'a LAN peer claiming loopback',
+        { peer: '192.168.1.25', headers: { 'x-forwarded-for': '127.0.0.1' } }
+      ],
+      ['an unconfigured loopback proxy', { headers: { 'x-forwarded-for': '127.0.0.1' } }],
+      ['unsupported forwarding metadata', { headers: { forwarded: 'for=127.0.0.1' } }]
+    ])('denies %s even with the developer key', async (_label, options) => {
+      const config = await call(app, 'GET', '/dev/config', undefined, options);
+      expect(await config.json()).toEqual({ userSwitcherEnabled: false });
+      await expectSwitcherDenied(app, options);
+    });
+
+    it.each([null, 'b'.repeat(64)])(
+      'requires the correct developer key on a loopback connection (%s)',
+      async key => {
+        await expectSwitcherDenied(app, { key });
+      }
+    );
+  });
+
+  describe('behind configured proxies', () => {
+    let app: ReturnType<typeof createApp>;
+
+    beforeEach(() => {
+      app = createTestApp({
+        ...enabledEnv,
+        DEV_USER_SWITCHER_TRUSTED_PROXIES: '127.0.0.1,10.0.0.2'
+      });
+    });
+
+    it.each(['::1', '127.0.0.1', '::1, 10.0.0.2'])(
+      'accepts a forwarded loopback client (%s)',
+      async forwardedFor => {
+        const id = (await db.auth.getUserByUsername('admin'))!.id;
+        const options = { peer: '::ffff:127.0.0.1', headers: { 'x-forwarded-for': forwardedFor } };
+        const config = await call(app, 'GET', '/dev/config', undefined, options);
+        expect(await config.json()).toEqual({ userSwitcherEnabled: true });
+        expect((await call(app, 'GET', '/dev/users', undefined, options)).status).toBe(200);
+        const switched = await call(app, 'POST', '/dev/switch-user', { userId: id }, options);
+        expect(switched.status).toBe(200);
+        expect(cookieOf(switched)).toContain('hq_access_token=');
+      }
+    );
+
+    it.each([null, '', '::1, invalid', '192.168.1.25', '::1, 192.168.1.25, 10.0.0.2'])(
+      'denies a proxy with remote or unverifiable forwarding information (%j)',
+      async forwardedFor => {
+        const headers = forwardedFor === null ? undefined : { 'x-forwarded-for': forwardedFor };
+        const config = await call(app, 'GET', '/dev/config', undefined, { headers });
+        expect(await config.json()).toEqual({ userSwitcherEnabled: false });
+        await expectSwitcherDenied(app, { headers });
+      }
+    );
   });
 });
+
+const expectSwitcherDenied = async (app: ReturnType<typeof createApp>, options: RequestOptions) => {
+  const id = (await db.auth.getUserByUsername('admin'))!.id;
+  const listed = await call(app, 'GET', '/dev/users', undefined, options);
+  expect(listed.status).toBe(403);
+  expect(await listed.json()).toMatchObject({ code: 'FORBIDDEN' });
+  const switched = await call(app, 'POST', '/dev/switch-user', { userId: id }, options);
+  expect(switched.status).toBe(403);
+  expect(switched.headers.getSetCookie()).toEqual([]);
+};

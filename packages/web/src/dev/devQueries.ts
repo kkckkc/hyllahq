@@ -1,3 +1,4 @@
+import { DEV_USER_SWITCHER_KEY_HEADER } from '@hyllahq/api-types/devContract';
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
 
@@ -14,7 +15,4 @@ export const devConfigQuery = queryOptions({
   retry: false
 });
 
-export const devUsersQuery = queryOptions({
-  queryKey: ['dev', 'users'],
-  queryFn: () => api.dev.listUsers()
-});
+export const devKeyHeaders = (key: string) => ({ [DEV_USER_SWITCHER_KEY_HEADER]: key });

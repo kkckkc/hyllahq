@@ -5,6 +5,7 @@ export const serverPort = 3190;
 export const webPort = 5190;
 export const adminUsername = 'e2e-admin';
 export const adminPassword = 'e2e-password-123';
+export const devSwitcherKey = 'a'.repeat(64);
 
 export const authFile = resolve(import.meta.dirname, '../../.auth/admin.json');
 
@@ -13,5 +14,8 @@ export const e2eEnv: Record<string, string> = {
   DB_DRIVER: 'sqlite',
   SQLITE_PATH: resolve(import.meta.dirname, '../../data/e2e.db'),
   JWT_SECRET: 'e2e-only-secret-that-is-at-least-32-characters',
+  DEV_USER_SWITCHER_ENABLED: 'true',
+  DEV_USER_SWITCHER_KEY: devSwitcherKey,
+  DEV_USER_SWITCHER_TRUSTED_PROXIES: '127.0.0.1',
   PORT: String(serverPort)
 };

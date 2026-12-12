@@ -140,11 +140,24 @@ after `SECURITY_EVENT_RETENTION_DAYS` (default 90) by a job, so only while a job
 Set these in `packages/server/.env`. The server refuses to start with any of them set when
 `NODE_ENV=production`.
 
-| Variable                         | Effect                                                                                   |
-| -------------------------------- | ---------------------------------------------------------------------------------------- |
-| `DEV_API_DELAY_MS`               | Adds this delay to every API request, to expose loading states and races                 |
-| `DEV_API_DELAY_VARIANCE_MS`      | Random ± variation applied to the delay                                                  |
-| `DEV_USER_SWITCHER_ENABLED=true` | Adds "Switch user (dev)" to the user menu: sign in as any active user without a password |
+| Variable                            | Effect                                                                            |
+| ----------------------------------- | --------------------------------------------------------------------------------- |
+| `DEV_API_DELAY_MS`                  | Adds this delay to every API request, to expose loading states and races          |
+| `DEV_API_DELAY_VARIANCE_MS`         | Random ± variation applied to the delay                                           |
+| `DEV_USER_SWITCHER_ENABLED=true`    | Enables "Switch user (dev)" for local developers                                  |
+| `DEV_USER_SWITCHER_KEY`             | Required when the switcher is enabled. Generate one with `openssl rand -hex 32`   |
+| `DEV_USER_SWITCHER_TRUSTED_PROXIES` | Comma-separated IPs or CIDRs of proxies the switcher trusts for `X-Forwarded-For` |
+
+For `pnpm dev`, set `DEV_USER_SWITCHER_TRUSTED_PROXIES=127.0.0.1` for the Vite proxy. Open
+`http://localhost:5180`, sign in, and enter the developer key in **Switch user (dev)**. The browser
+keeps it in memory for the current tab. You can then switch to any active person without their password.
+
+For direct API access, connect from loopback and send the key in `X-Dev-Switcher-Key` on the user list
+and switch requests. A connection from an address listed as a trusted proxy must supply a valid
+`X-Forwarded-For` chain ending at a loopback client when resolved from the server outward. Configure
+the first proxy to replace incoming `X-Forwarded-For` with the address it observes. Vite does this
+for `pnpm dev`. Leave the proxy list empty for direct-only development. This setting is independent
+of `TRUSTED_PROXIES`, which is used by normal authentication.
 
 ## Background jobs
 
