@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import type { Access } from '@hyllahq/api-types/permissions';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EntityDb } from '../../domain/entities/db/entitiesDatabase';
+import type { ChannelDb } from '../../domain/locales/db/localesDatabase';
 import type { VariantDefinitionDb } from '../../domain/variants/db/variantsDatabase';
+import { flattenToLevel } from '../../domain/variants/flattenExport';
 import type { DatabaseAdapter } from '../database';
 import { DatabaseError } from '../databaseError';
 import { databases } from './databases';
@@ -262,6 +265,78 @@ for (const { driver, create, skip } of databases) {
       expect(await codeOf(db.entities.updateEntity({ ...child, parent_id: randomUUID() }))).toBe(
         'foreign'
       );
+    });
+
+    it('exports visible variant trees in the channel assortment', async () => {
+      const workspace = 'default';
+      for (const code of ['web', 'print']) {
+        await db.catalogs.createCatalog({
+          workspace_id: workspace,
+          code,
+          label: code,
+          created_at: now
+        });
+      }
+      const created = definition();
+      await db.variants.createDefinition(created);
+      const webOnly = entity();
+      const printOnly = entity();
+      const shared = entity({ variant_definition_id: created.id });
+      const unassigned = entity();
+      const child = entity({
+        parent_id: shared.id,
+        variant_definition_id: created.id,
+        axis_key: '[["colour","red"]]'
+      });
+      const grandchild = entity({
+        parent_id: child.id,
+        variant_definition_id: created.id,
+        axis_key: '[["size","m"]]'
+      });
+      for (const item of [webOnly, printOnly, shared, unassigned, child, grandchild]) {
+        await db.entities.createEntity(item);
+      }
+      await db.catalogs.addToCatalog(workspace, webOnly.id, 'web', now);
+      await db.catalogs.addToCatalog(workspace, printOnly.id, 'print', now);
+      await db.catalogs.addToCatalog(workspace, shared.id, 'web', now);
+      await db.catalogs.addToCatalog(workspace, shared.id, 'print', now);
+
+      const channel: ChannelDb = {
+        workspace_id: workspace,
+        code: 'shop',
+        label: 'Shop',
+        locale_codes: [],
+        catalog_code: 'web',
+        category_trees: [],
+        syndication_level: 2,
+        currency_codes: [],
+        attribute_mappings: [],
+        created_at: now
+      };
+      const admin: Access = { isAdmin: true, grants: [] };
+      const printReader: Access = {
+        isAdmin: false,
+        grants: [{ capabilities: ['data.view'], scope: { catalogs: ['print'] } }]
+      };
+      const levels = async (target: ChannelDb, access: Access) =>
+        Object.fromEntries(
+          (await flattenToLevel(db, target, '', access)).map(row => [row.entity_id, row.level])
+        );
+
+      expect(await levels(channel, admin)).toEqual({ [webOnly.id]: 0, [grandchild.id]: 2 });
+      expect(await levels(channel, printReader)).toEqual({ [grandchild.id]: 2 });
+
+      const workspaceChannel = { ...channel, catalog_code: null };
+      expect(await levels(workspaceChannel, admin)).toEqual({
+        [webOnly.id]: 0,
+        [printOnly.id]: 0,
+        [unassigned.id]: 0,
+        [grandchild.id]: 2
+      });
+      expect(await levels(workspaceChannel, printReader)).toEqual({
+        [printOnly.id]: 0,
+        [grandchild.id]: 2
+      });
     });
 
     it('stores the level a channel syndicates', async () => {

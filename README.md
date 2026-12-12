@@ -40,7 +40,8 @@ review; Dependabot opens weekly update PRs for npm packages, GitHub Actions and 
 ## Database
 
 SQLite is the default and needs no setup. For PostgreSQL, run `docker compose up -d` and set
-`DB_DRIVER=postgres` and `DATABASE_URL` in `packages/server/.env`.
+`DB_DRIVER=postgres` and `DATABASE_URL` in `packages/server/.env`. See [Test with PostgreSQL](#test-with-postgresql)
+for the contract suite.
 
 Migrations are applied when the server (or bootstrap) starts. To change the schema, add both
 `NNN_name.sqlite.sql` and `NNN_name.postgres.sql` in `packages/server/src/db/migrations`. Never
@@ -459,12 +460,23 @@ pnpm test:db-contract   # set TEST_DATABASE_URL to also cover PostgreSQL
 pnpm build
 ```
 
-With the compose database, `TEST_DATABASE_URL=postgresql://hyllahq:hyllahq@localhost:5433/hyllahq`.
+### Test with PostgreSQL
 
-The PostgreSQL contract tests migrate a template database once per run (`hh_tpl_*`) and give each
-test its own clone (`CREATE DATABASE ... TEMPLATE`), so the role needs `CREATEDB` and PostgreSQL 13+
-is required. A killed run can leave `hh_tpl_*` or `test_*` databases behind; templates are swept on
-the next run.
+Run the database contract suite from the repo root against your running local PostgreSQL instance.
+This example uses the current OS username as the PostgreSQL role and the default local port.
+
+```bash
+pg_isready -h 127.0.0.1 -p 5432
+TEST_DATABASE_URL="postgresql://$(id -un)@127.0.0.1:5432/postgres" pnpm test:db-contract
+```
+
+Adjust the URL if your local role, port, or authentication differs. Append a file name such as
+`variants.contract.test.ts` to run a single contract test file on both databases. The suite uses
+SQLite alone when `TEST_DATABASE_URL` is unset.
+
+The contract suite requires PostgreSQL 13+ and a role with `CREATEDB`. It migrates a template
+database once per run (`hh_tpl_*`) and clones it for each test (`test_*`). An interrupted run can
+leave those databases behind. The next run sweeps old templates.
 
 The file storage contract tests also cover S3 when `TEST_S3_ENDPOINT` is set; with the compose
 MinIO, `TEST_S3_ENDPOINT=http://localhost:9000 pnpm test`.
