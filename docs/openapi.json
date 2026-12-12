@@ -45112,7 +45112,7 @@
     "/workspaces/{workspace}/assets/{id}/merge": {
       "post": {
         "operationId": "assets.merge",
-        "description": "Merges a duplicate into the original: its links move to the original (dropped where the original already has the same link), its tags are added, and it is deleted\n\nAccess: `data.edit` in the workspace.",
+        "description": "Merges a duplicate into the original: its links move to the original (dropped where the original already has the same link), its tags are added, and it is deleted. The caller must be able to edit every affected record or the entire merge is refused.\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",

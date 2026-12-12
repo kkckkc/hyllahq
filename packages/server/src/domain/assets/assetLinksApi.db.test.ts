@@ -8,7 +8,10 @@ import { createJwtTokenService } from '../../auth/jwtTokenService';
 import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { createDatabase } from '../../db/factory';
+import { bytesOf, streamOf } from '../../storage/fileStorage';
+import { createMemoryStorage } from '../../storage/memoryStorage';
 import { createAdminUser } from '../auth/createAdminUser';
+import { ASSET_SCOPE } from './assetService';
 import type { AssetDb } from './db/assetsDatabase';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
@@ -19,6 +22,7 @@ const now = new Date();
 let db: DatabaseAdapter;
 let app: ReturnType<typeof createApp>;
 let admin: string;
+let storage: ReturnType<typeof createMemoryStorage>;
 
 type Json = Record<string, unknown> & { id: string };
 
@@ -64,12 +68,15 @@ const userWith = async (username: string, grants: Held[]) => {
   return login(username);
 };
 
-const call = (method: string, path: string, body?: unknown, cookie = admin) =>
+const request = (method: string, path: string, headers: Record<string, string>, body?: unknown) =>
   app.request(`/api${path}`, {
     method,
-    headers: { 'content-type': 'application/json', cookie },
+    headers: { 'content-type': 'application/json', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
+
+const call = (method: string, path: string, body?: unknown, cookie = admin) =>
+  request(method, path, { cookie }, body);
 
 const create = async (path: string, body: Record<string, unknown>) => {
   const response = await call('POST', path, body);
@@ -146,10 +153,12 @@ beforeEach(async () => {
     username: 'admin',
     password
   });
+  storage = createMemoryStorage();
   app = createApp({
     passwordHasher: argon2PasswordHasher,
     db,
     config,
+    storage,
     authProvider: createAuthProvider('local', {
       db,
       passwordHasher: argon2PasswordHasher
@@ -841,7 +850,15 @@ describe('deleting a record', () => {
 });
 
 describe('merging duplicate assets', () => {
-  const merge = (id: string, into: string) => call('POST', `${base}/assets/${id}/merge`, { into });
+  const merge = (id: string, into: string, headers: Record<string, string> = { cookie: admin }) =>
+    request('POST', `${base}/assets/${id}/merge`, headers, { into });
+
+  const addToCatalog = async (entityId: string, catalog: string) => {
+    const response = await call('POST', `${entityAssets}/${entityId}/catalogs`, {
+      catalog_code: catalog
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+  };
 
   it('moves the links of the duplicate to the original, dropping those it has already', async () => {
     const original = await assetNamed('front.jpg');
@@ -849,6 +866,9 @@ describe('merging duplicate assets', () => {
     await db.assets.updateAsset({ ...(await rowOf(copy.id)), tags: ['moss'] });
     await linked(model.id, original.id, 'gallery');
     const duplicateOnModel = await linked(model.id, copy.id, 'gallery');
+    expect(
+      (await call('PUT', `${entityAssets}/${moss.id}/assets/${duplicateOnModel.id}/hidden`)).status
+    ).toBe(200);
     const onMoss = await linked(moss.id, copy.id, 'detail');
     await db.locales.createLocale({
       workspace_id: 'default',
@@ -878,11 +898,119 @@ describe('merging duplicate assets', () => {
     expect(await db.assets.getAsset('default', copy.id)).toBeNull();
     expect(await has(model.id)).toEqual(['gallery:front.jpg']);
     expect(await db.assetLinks.getLink('default', duplicateOnModel.id)).toBeNull();
+    expect(await db.assetLinks.listHidden('default', [moss.id])).toEqual([]);
     // The link keeps its identity, so its alt text stays with it
     expect(await db.assetLinks.getLink('default', onMoss.id)).toMatchObject({
       asset_id: original.id
     });
     expect(await db.assetLinks.listAlt('default', [onMoss.id])).toHaveLength(1);
+  });
+
+  it.each([
+    { caller: 'scoped session', deniedStatus: 403 },
+    { caller: 'scoped token', deniedStatus: 404 }
+  ])(
+    'merges with a $caller only when every affected record is editable',
+    async ({ caller, deniedStatus }) => {
+      const workspace = 'default';
+      await create(`${base}/catalogs`, { code: 'sweden', label: 'Sweden' });
+      await create(`${base}/catalogs`, { code: 'norway', label: 'Norway' });
+      const outside = await create(`${base}/entities`, { entity_type_id: typeId });
+      await addToCatalog(model.id, 'sweden');
+      await addToCatalog(outside.id, 'norway');
+
+      const headers: Record<string, string> = {};
+      if (caller === 'scoped session') {
+        headers['cookie'] = await userWith('limited', [
+          { role: 'editor', catalogs: ['sweden'] },
+          { role: 'viewer' }
+        ]);
+      } else {
+        const owner = await userWith('owner', [{ role: 'editor' }]);
+        const tokenResponse = await call(
+          'POST',
+          '/auth/tokens',
+          {
+            name: 'Sweden editor',
+            workspace,
+            capabilities: ['workspace.view', 'data.view', 'data.edit'],
+            catalogs: ['sweden']
+          },
+          owner
+        );
+        expect(tokenResponse.status, await tokenResponse.clone().text()).toBe(201);
+        const { token } = (await tokenResponse.json()) as { token: string };
+        headers['authorization'] = `Bearer ${token}`;
+      }
+
+      const original = await assetNamed('front.jpg');
+      const copy = await assetNamed('front copy.jpg');
+      await db.assets.updateAsset({ ...copy, tags: ['copy'] });
+      const originalBytes = new Uint8Array([1]);
+      const copyBytes = new Uint8Array([2]);
+      await storage.write(workspace, ASSET_SCOPE, original.file_key, streamOf(originalBytes));
+      await storage.write(workspace, ASSET_SCOPE, copy.file_key, streamOf(copyBytes));
+      const movedLink = await linked(moss.id, copy.id, 'detail');
+      await linked(outside.id, original.id, 'gallery');
+      const droppedLink = await linked(outside.id, copy.id, 'gallery');
+
+      const snapshot = async () => ({
+        original: await db.assets.getAsset(workspace, original.id),
+        copy: await db.assets.getAsset(workspace, copy.id),
+        links: await db.assetLinks.listLinks(workspace, [moss.id, outside.id]),
+        head: await db.events.headSequence(workspace),
+        originalFile: await bytesOf(await storage.read(workspace, ASSET_SCOPE, original.file_key)),
+        copyFile: await bytesOf(await storage.read(workspace, ASSET_SCOPE, copy.file_key))
+      });
+      const before = await snapshot();
+      const denied = await merge(copy.id, original.id, headers);
+      expect(denied.status, await denied.clone().text()).toBe(deniedStatus);
+      expect(await snapshot()).toEqual(before);
+
+      await addToCatalog(outside.id, 'sweden');
+      const allowed = await merge(copy.id, original.id, headers);
+      expect(allowed.status, await allowed.clone().text()).toBe(200);
+      expect(await allowed.json()).toMatchObject({
+        id: original.id,
+        tags: ['copy'],
+        usage_count: 2
+      });
+      expect(await db.assetLinks.getLink(workspace, movedLink.id)).toMatchObject({
+        asset_id: original.id
+      });
+      expect(await db.assetLinks.getLink(workspace, droppedLink.id)).toBeNull();
+      expect(await db.assets.getAsset(workspace, copy.id)).toBeNull();
+      expect(await storage.exists(workspace, ASSET_SCOPE, copy.file_key)).toBe(false);
+    }
+  );
+
+  it('checks a variant whose hide setting would be removed after it moved outside the edit scope', async () => {
+    await create(`${base}/catalogs`, { code: 'sweden', label: 'Sweden' });
+    await addToCatalog(model.id, 'sweden');
+    const limited = await userWith('limited', [{ role: 'editor', catalogs: ['sweden'] }]);
+    const outside = await create(`${base}/entities`, {
+      entity_type_id: typeId,
+      variant_definition_id: model['variant_definition_id']
+    });
+
+    const original = await assetNamed('front.jpg');
+    const copy = await assetNamed('front copy.jpg');
+    await linked(model.id, original.id, 'gallery');
+    const droppedLink = await linked(model.id, copy.id, 'gallery');
+    expect(
+      (await call('PUT', `${entityAssets}/${black.id}/assets/${droppedLink.id}/hidden`)).status
+    ).toBe(200);
+    const moved = await call('POST', `${entityAssets}/${black.id}/move`, { parent_id: outside.id });
+    expect(moved.status, await moved.clone().text()).toBe(200);
+
+    const denied = await merge(copy.id, original.id, { cookie: limited });
+    expect(denied.status, await denied.clone().text()).toBe(404);
+    expect(await db.assetLinks.listHiddenOfLink('default', droppedLink.id)).toMatchObject([
+      { entity_id: black.id }
+    ]);
+    expect(await db.assetLinks.getLink('default', droppedLink.id)).toMatchObject({
+      asset_id: copy.id
+    });
   });
 
   it('refuses to merge an asset into itself or into another kind, or an unknown asset', async () => {
