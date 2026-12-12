@@ -43,6 +43,7 @@ export const useSetLinkChannels = (workspace: string, entityId: string) => {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['entityAssets', workspace] }),
         queryClient.invalidateQueries({ queryKey: ['assetPreview', workspace] }),
+        queryClient.invalidateQueries({ queryKey: ['history', workspace] }),
         queryClient.invalidateQueries({ queryKey: ['completeness'] })
       ])
   });

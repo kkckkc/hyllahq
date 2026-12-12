@@ -16,6 +16,7 @@ import { createDatabase } from '../../db/factory';
 import { createMemoryStorage } from '../../storage/memoryStorage';
 import type { FileStorage } from '../../storage/fileStorage';
 import { createAdminUser } from '../auth/createAdminUser';
+import { openChangeSet, recordHistory } from '../history/historyService';
 import type { AssetDb } from './db/assetsDatabase';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
@@ -419,6 +420,149 @@ describe('limiting a link to channels', () => {
       call('PUT', `${base}/entities/${id}/assets/${sheet}/channels`, { channels });
     expect((await put(entityId, ['nope'])).status).toBe(400);
     expect((await put(randomUUID(), [])).status).toBe(404);
+  });
+
+  const history = () => `${base}/entities/${entityId}/history`;
+
+  const latest = async () =>
+    ((await (await call('GET', history())).json()) as { items: { sequence: number }[] }).items[0]!
+      .sequence;
+
+  const changesOf = async (sequence: number) =>
+    (
+      (await (await call('GET', `${history()}/${sequence}`)).json()) as {
+        changes: { kind: string; old_value: unknown; new_value: unknown }[];
+      }
+    ).changes;
+
+  const restore = (sequence: number) => call('POST', `${history()}/${sequence}/restore`);
+
+  const setChannels = async (link: string, channels: string[]) => {
+    const response = await call('PUT', `${base}/entities/${entityId}/assets/${link}/channels`, {
+      channels
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+  };
+
+  const channelsOfLinks = async () =>
+    (
+      (await (await call('GET', `${base}/entities/${entityId}/assets`)).json()) as EntityAsset[]
+    ).map(item => [item.id, item.channels]);
+
+  const unlink = (link: string) => call('DELETE', `${base}/entities/${entityId}/assets/${link}`);
+
+  /** A version as written before channels were part of history. */
+  const legacyVersion = async (
+    link: string,
+    before: Record<string, unknown> | null,
+    after: Record<string, unknown> | null
+  ) => {
+    const changeSet = await openChangeSet(db, { workspaceId: 'default' });
+    await recordHistory(db, changeSet, [
+      { entityId, kind: 'asset', targetKey: link, old: before, new: after }
+    ]);
+  };
+
+  it('writes a version when the channels of a link change', async () => {
+    const link = await linked((await assetOf('document')).id, 'safety_information');
+    await setChannels(link, ['web', 'amazon']);
+    const version = await latest();
+    expect(await changesOf(version)).toEqual([
+      expect.objectContaining({
+        kind: 'asset',
+        old_value: expect.objectContaining({ channels: [] }),
+        new_value: expect.objectContaining({ channels: ['amazon', 'web'] })
+      })
+    ]);
+    await setChannels(link, ['amazon', 'web']);
+    expect(await latest()).toBe(version);
+  });
+
+  it('restores the channels of a link, whether it was changed or removed since', async () => {
+    const link = await linked((await assetOf('document')).id, 'safety_information');
+    await setChannels(link, ['amazon']);
+    const limited = await latest();
+
+    await setChannels(link, ['web']);
+    expect((await restore(limited)).status).toBe(200);
+    expect(await channelsOfLinks()).toEqual([[link, ['amazon']]]);
+
+    await unlink(link);
+    expect(await changesOf(await latest())).toEqual([
+      expect.objectContaining({ old_value: expect.objectContaining({ channels: ['amazon'] }) })
+    ]);
+    expect((await restore(limited)).status).toBe(200);
+    expect(await channelsOfLinks()).toEqual([[link, ['amazon']]]);
+  });
+
+  it('keeps the channels of a link when the old version does not say which they were', async () => {
+    const asset = await assetOf('document');
+    const link = await linked(asset.id, 'safety_information');
+    await setChannels(link, ['amazon']);
+    const before = await latest();
+    const state = { asset_id: asset.id, asset_name: asset.name, role: 'safety_information' };
+    await legacyVersion(link, { ...state, sort_order: 1 }, { ...state, sort_order: 0 });
+
+    expect((await restore(before)).status).toBe(200);
+    expect(await channelsOfLinks()).toEqual([[link, ['amazon']]]);
+  });
+
+  it('refuses to recreate a link from a version that does not say which channels it had', async () => {
+    const asset = await assetOf('document');
+    const link = await linked(asset.id, 'safety_information');
+    const before = await latest();
+    await db.assetLinks.deleteLink('default', link);
+    await legacyVersion(
+      link,
+      { asset_id: asset.id, asset_name: asset.name, role: 'safety_information', sort_order: 0 },
+      null
+    );
+
+    const response = await restore(before);
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { message: string }).message).toContain(
+      'channel limits were kept in history'
+    );
+    expect(await channelsOfLinks()).toEqual([]);
+  });
+
+  it('refuses to restore a channel that no longer exists', async () => {
+    const link = await linked((await assetOf('document')).id, 'safety_information');
+    await setChannels(link, ['amazon', 'web']);
+    const both = await latest();
+    await setChannels(link, ['web']);
+    expect((await call('DELETE', `${base}/channels/amazon`)).status).toBe(200);
+
+    const response = await restore(both);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ message: "Channel 'amazon' no longer exists" });
+  });
+
+  it('keeps a channel that is the only one of a link from being deleted', async () => {
+    const link = await linked((await assetOf('document', 'safety.pdf')).id, 'safety_information');
+    await setChannels(link, ['amazon']);
+
+    const response = await call('DELETE', `${base}/channels/amazon`);
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as { message: string }).message).toContain('safety.pdf');
+    expect(await channelsOfLinks()).toEqual([[link, ['amazon']]]);
+  });
+
+  it('records the channel a link loses when the channel is deleted', async () => {
+    const link = await linked((await assetOf('document')).id, 'safety_information');
+    await setChannels(link, ['amazon', 'web']);
+    const before = await latest();
+
+    expect((await call('DELETE', `${base}/channels/amazon`)).status).toBe(200);
+    expect(await channelsOfLinks()).toEqual([[link, ['web']]]);
+    const version = await latest();
+    expect(version).toBeGreaterThan(before);
+    expect(await changesOf(version)).toEqual([
+      expect.objectContaining({
+        old_value: expect.objectContaining({ channels: ['amazon', 'web'] }),
+        new_value: expect.objectContaining({ channels: ['web'] })
+      })
+    ]);
   });
 });
 

@@ -748,7 +748,8 @@ describe('history and events', () => {
           asset_id: lifestyle.id,
           asset_name: 'campfire.jpg',
           role: 'lifestyle',
-          sort_order: 0
+          sort_order: 0,
+          channels: []
         }
       })
     ]);
