@@ -2,6 +2,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { removeLink, setAlt } from '../assets/assetLinkService';
 import { recordHiddenChange, recordLinkChange } from '../assets/assetLinkHistory';
 import type { AssetLinkDb } from '../assets/db/assetLinksDatabase';
+import { refreshCompletenessBelow } from '../completeness/completenessService';
 import { recordEntityEvent } from '../entities/entityAudit';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import type { RelationDb } from '../relations/db/relationsDatabase';
@@ -303,6 +304,10 @@ export const restoreEntity = async (
     if (change.kind !== 'field' && change.kind !== 'catalog') {
       await restoreOther(tx, scoped, entityId, change);
     }
+  }
+  // Restoring values rescores the record; restoring its assets does not
+  if (net.some(change => ['asset', 'asset_hidden', 'asset_alt'].includes(change.kind))) {
+    await refreshCompletenessBelow(tx, workspaceId, [entityId]);
   }
   return changeSet.sequence;
 };

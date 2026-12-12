@@ -164,7 +164,7 @@ const router = base.router({
       await context.db.core.transaction(async tx => {
         await tx.assetDelivery.setLinkChannels(workspace, linkId, channels);
         // What a channel is delivered counts towards its rules, for the record and below it
-        await refreshCompletenessBelow(tx, workspace, id);
+        await refreshCompletenessBelow(tx, workspace, [id]);
       });
       return { ok: true };
     })

@@ -361,7 +361,7 @@ const writing = <T>(
         actor: context.event.context.user.id,
         changeSet
       });
-      if (entityId !== undefined) await refreshCompletenessBelow(tx, workspaceId, entityId);
+      if (entityId !== undefined) await refreshCompletenessBelow(tx, workspaceId, [entityId]);
       return result;
     })
     .catch(error => {
