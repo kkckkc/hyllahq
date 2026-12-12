@@ -1,3 +1,6 @@
+/** Minimum time between recorded uses of a token. */
+export const USE_RECORD_INTERVAL_MS = 60_000;
+
 export type ApiTokenDb = {
   id: string;
   user_id: string;
@@ -32,5 +35,6 @@ export type ApiTokensDatabase = {
   listUserTokens(userId: string): Promise<ApiTokenDb[]>;
   /** False when the token is unknown or already revoked. */
   revokeToken(id: string, at: Date): Promise<boolean>;
-  recordUse(id: string, at: Date, ip: string | null): Promise<void>;
+  /** Atomically records the first use or a use at least one interval later. Returns whether it wrote. */
+  recordUse(id: string, at: Date, ip: string | null): Promise<boolean>;
 };
