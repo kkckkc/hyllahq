@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { adminUsername } from '../support/env';
+import { adminUsername, devSwitcherKey } from '../support/env';
 
 test('opens the workspace in the URL and keeps it in links', async ({ page }) => {
   await page.goto('/');
@@ -29,7 +29,12 @@ test('switches back from a user with no workspace access', async ({ page }) => {
   await page.goto('/default');
   await page.getByText('Admin', { exact: true }).click();
   await page.getByRole('menuitem', { name: 'Switch user (dev)' }).click();
-  await page.getByRole('menuitemradio', { name: `${displayName} (${username})` }).click();
+  const switcher = page.getByRole('dialog', { name: 'Switch user (dev)' });
+  await switcher.getByLabel('Developer key').fill(devSwitcherKey);
+  await switcher.getByRole('button', { name: 'Unlock' }).click();
+  await switcher.getByRole('combobox', { name: 'User' }).click();
+  await page.getByRole('option', { name: `${displayName} (${username})` }).click();
+  await switcher.getByRole('button', { name: 'Switch user', exact: true }).click();
 
   await expect(page).toHaveURL(/\/workspaces$/);
   await expect(page.getByText(`Signed in as ${displayName}`)).toBeVisible();
@@ -37,7 +42,9 @@ test('switches back from a user with no workspace access', async ({ page }) => {
     page.getByText("You don't have access to any workspace yet.", { exact: false })
   ).toBeVisible();
   await page.getByRole('button', { name: 'Switch user (dev)' }).click();
-  await page.getByRole('menuitemradio', { name: `(${adminUsername})` }).click();
+  await switcher.getByRole('combobox', { name: 'User' }).click();
+  await page.getByRole('option', { name: `(${adminUsername})` }).click();
+  await switcher.getByRole('button', { name: 'Switch user', exact: true }).click();
   await expect(page).toHaveURL(/\/default$/);
   await expect(page.getByText('Admin', { exact: true })).toBeVisible();
 });

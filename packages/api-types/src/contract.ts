@@ -86,8 +86,7 @@ export const protectedContract = {
   ...notificationsContract
 };
 
-// Dev routes are public, so the user switcher works from the login screen, but each handler
-// refuses unless the server enables it
+// Dev routes use their own local-access and developer-key checks instead of normal user sessions.
 export const contract = {
   ...publicContract,
   ...devContract,

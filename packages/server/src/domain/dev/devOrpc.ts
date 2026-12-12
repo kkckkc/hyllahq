@@ -1,31 +1,50 @@
-import { devContract } from '@hyllahq/api-types/devContract';
+import { timingSafeEqual } from 'node:crypto';
+import { devContract, DEV_USER_SWITCHER_KEY_HEADER } from '@hyllahq/api-types/devContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { H3Event } from 'h3';
 import type { AppDependencies } from '../../app';
+import { createLoopbackAccessCheck } from '../../utils/clientIp';
 import { setAuthCookies } from '../../utils/cookies';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { issueTokenPair } from '../auth/refreshSessions';
 
-type DevContext = AppDependencies & { event: H3Event };
+type DevContext = AppDependencies & { event: H3Event; hasLocalAccess: (event: H3Event) => boolean };
 
 const router = implement(devContract).$context<DevContext>();
+const routes = router.use(({ context, next }) => {
+  context.event.res.headers.set('cache-control', 'no-store');
+  return next();
+});
 
-const requireUserSwitcher = ({ config }: DevContext) => {
-  if (!config.dev.userSwitcherEnabled) {
-    throw new ORPCError('FORBIDDEN', {
-      message: 'The dev user switcher is disabled'
-    });
-  }
+const matchesKey = (expected: string | undefined, supplied: string | null) => {
+  if (!expected || !supplied) return false;
+  const expectedBytes = Buffer.from(expected);
+  const suppliedBytes = Buffer.from(supplied);
+  return (
+    expectedBytes.length === suppliedBytes.length && timingSafeEqual(expectedBytes, suppliedBytes)
+  );
 };
 
-const devRouter = router.router({
+const requireUserSwitcher = router.middleware(({ context, next }) => {
+  const { config, event, hasLocalAccess } = context;
+  if (
+    !hasLocalAccess(event) ||
+    !matchesKey(config.dev.userSwitcherKey, event.req.headers.get(DEV_USER_SWITCHER_KEY_HEADER))
+  ) {
+    throw new ORPCError('FORBIDDEN', {
+      message: 'The dev user switcher requires local access and a valid developer key'
+    });
+  }
+  return next();
+});
+
+const devRouter = routes.router({
   dev: {
-    config: router.dev.config.handler(({ context }) => ({
-      userSwitcherEnabled: context.config.dev.userSwitcherEnabled
+    config: routes.dev.config.handler(({ context }) => ({
+      userSwitcherEnabled: context.hasLocalAccess(context.event)
     })),
 
-    listUsers: router.dev.listUsers.handler(async ({ context }) => {
-      requireUserSwitcher(context);
+    listUsers: routes.dev.listUsers.use(requireUserSwitcher).handler(async ({ context }) => {
       const users = await context.db.auth.listUsers();
       // Service accounts cannot sign in, not even here
       return users
@@ -40,31 +59,38 @@ const devRouter = router.router({
         }));
     }),
 
-    switchUser: router.dev.switchUser.handler(async ({ input, context }) => {
-      requireUserSwitcher(context);
-      const { db, config, tokenService, event } = context;
+    switchUser: routes.dev.switchUser
+      .use(requireUserSwitcher)
+      .handler(async ({ input, context }) => {
+        const { db, config, tokenService, event } = context;
 
-      const user = await db.auth.getUser(input.userId);
-      if (user?.kind !== 'person') throw new ORPCError('NOT_FOUND', { message: 'User not found' });
-      if (!user.is_active)
-        throw new ORPCError('FORBIDDEN', {
-          message: 'User account is inactive'
-        });
+        const user = await db.auth.getUser(input.body.userId);
+        if (user?.kind !== 'person')
+          throw new ORPCError('NOT_FOUND', { message: 'User not found' });
+        if (!user.is_active)
+          throw new ORPCError('FORBIDDEN', {
+            message: 'User account is inactive'
+          });
 
-      const tokens = await issueTokenPair(db, tokenService, user.id);
-      setAuthCookies(
-        event,
-        config.isProduction,
-        { token: tokens.access_token, maxAge: tokens.expires_in },
-        {
-          token: tokens.refresh_token,
-          maxAge: tokenService.expirySeconds('refresh')
-        }
-      );
-      return { ok: true };
-    })
+        const tokens = await issueTokenPair(db, tokenService, user.id);
+        setAuthCookies(
+          event,
+          config.isProduction,
+          { token: tokens.access_token, maxAge: tokens.expires_in },
+          {
+            token: tokens.refresh_token,
+            maxAge: tokenService.expirySeconds('refresh')
+          }
+        );
+        return { ok: true };
+      })
   }
 });
 
-export const createDevHandler = (deps: AppDependencies) =>
-  createOrpcHandler(devRouter, event => ({ ...deps, event }));
+export const createDevHandler = (deps: AppDependencies) => {
+  const { isProduction, dev } = deps.config;
+  const permitsLoopback = createLoopbackAccessCheck(dev.userSwitcherTrustedProxies);
+  const hasLocalAccess = (event: H3Event) =>
+    !isProduction && dev.userSwitcherEnabled && permitsLoopback(event.req.ip, event.req.headers);
+  return createOrpcHandler(devRouter, event => ({ ...deps, event, hasLocalAccess }));
+};

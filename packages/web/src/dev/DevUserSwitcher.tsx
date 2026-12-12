@@ -1,64 +1,136 @@
+import { Button } from '@hyllahq/components/Button';
 import {
-  Menu,
-  MenuContent,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuTrigger,
-  Submenu,
-  SubmenuTrigger
-} from '@hyllahq/components/Menu';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogContent,
+  DialogForm,
+  DialogHeader,
+  DialogTitle
+} from '@hyllahq/components/Dialog';
+import { Field, FieldLabel } from '@hyllahq/components/Field';
+import { Input } from '@hyllahq/components/Input';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { currentUserQuery } from '../auth/session';
+import { type FormEvent, useState } from 'react';
+import dialogStyles from '../attributes/AttributeDialog.module.css';
+import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
-import { devConfigQuery, devUsersQuery } from './devQueries';
+import { devKeyHeaders } from './devQueries';
 
-/** Renders only when the server enables development user switching. */
+const usersQueryKey = ['dev', 'users'];
+let tabKey: string | undefined;
+
 export const DevUserSwitcher = ({
-  standalone = false,
-  triggerClassName
+  currentUserId,
+  onClose
 }: {
-  standalone?: boolean;
-  triggerClassName?: string;
+  currentUserId: string;
+  onClose: () => void;
 }) => {
-  const { data: config } = useQuery(devConfigQuery);
-  const enabled = config?.userSwitcherEnabled ?? false;
-  const { data: users } = useQuery({ ...devUsersQuery, enabled });
-  const { data: current } = useQuery(currentUserQuery);
+  const [key, setKey] = useState(tabKey);
+  const [enteredKey, setEnteredKey] = useState('');
+  const [userId, setUserId] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const users = useQuery({
+    queryKey: usersQueryKey,
+    queryFn: () => api.dev.listUsers({ headers: devKeyHeaders(key ?? '') }),
+    enabled: key !== undefined,
+    retry: false
+  });
+  const unlock = useMutation({
+    mutationFn: (candidate: string) => api.dev.listUsers({ headers: devKeyHeaders(candidate) }),
+    onSuccess: (availableUsers, candidate) => {
+      tabKey = candidate;
+      queryClient.setQueryData(usersQueryKey, availableUsers);
+      setKey(candidate);
+      setEnteredKey('');
+    }
+  });
+  const switchUser = useMutation({
+    mutationFn: (selectedUser: string) =>
+      api.dev.switchUser({ headers: devKeyHeaders(key ?? ''), body: { userId: selectedUser } }),
+    onSuccess: async () => {
+      onClose();
+      queryClient.clear();
+      await navigate({ to: '/' });
+    }
+  });
 
-  if (!enabled) return null;
-
-  const switchTo = async (userId: string) => {
-    if (userId === current?.id) return;
-    await api.dev.switchUser({ userId });
-    queryClient.clear();
-    await navigate({ to: '/' });
+  const unlocked = key !== undefined && users.isSuccess;
+  const checkingKey = key !== undefined && users.isPending;
+  const error = unlock.error ?? switchUser.error ?? users.error;
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (unlocked && userId) switchUser.mutate(userId);
+    else if (!checkingKey && enteredKey.trim()) unlock.mutate(enteredKey.trim());
   };
 
-  const label = 'Switch user (dev)';
-  const options = (
-    <MenuRadioGroup value={current?.id ?? ''} onValueChange={value => switchTo(String(value))}>
-      {(users ?? []).map(user => (
-        <MenuRadioItem key={user.id} value={user.id} disabled={!user.is_active}>
-          {user.display_name} ({user.username})
-        </MenuRadioItem>
-      ))}
-    </MenuRadioGroup>
-  );
-
-  return standalone ? (
-    <Menu>
-      <MenuTrigger className={triggerClassName}>{label}</MenuTrigger>
-      <MenuContent size="sm">{options}</MenuContent>
-    </Menu>
-  ) : (
-    <Submenu>
-      <SubmenuTrigger>{label}</SubmenuTrigger>
-      <MenuContent size="sm" side="right">
-        {options}
-      </MenuContent>
-    </Submenu>
+  return (
+    <Dialog open onOpenChange={open => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Switch user (dev)</DialogTitle>
+        </DialogHeader>
+        <DialogForm onSubmit={submit}>
+          <DialogBody>
+            {unlocked ? (
+              <Field>
+                <FieldLabel>User</FieldLabel>
+                <Select value={userId} onValueChange={setUserId}>
+                  <SelectTrigger placeholder="Choose a user" />
+                  <SelectContent>
+                    {users.data.map(user => (
+                      <SelectItem
+                        key={user.id}
+                        value={user.id}
+                        disabled={!user.is_active || user.id === currentUserId}
+                      >
+                        {user.display_name} ({user.username})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            ) : checkingKey ? (
+              <p role="status">Checking developer key…</p>
+            ) : (
+              <Field>
+                <FieldLabel>Developer key</FieldLabel>
+                <Input
+                  required
+                  type="password"
+                  autoComplete="off"
+                  value={enteredKey}
+                  onChange={event => setEnteredKey(event.target.value)}
+                />
+              </Field>
+            )}
+            {error && (
+              <p className={dialogStyles.error} role="alert">
+                {errorMessage(error)}
+              </p>
+            )}
+          </DialogBody>
+          <DialogActions>
+            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={
+                unlocked
+                  ? !userId || switchUser.isPending
+                  : checkingKey || !enteredKey.trim() || unlock.isPending
+              }
+            >
+              {unlocked ? 'Switch user' : 'Unlock'}
+            </Button>
+          </DialogActions>
+        </DialogForm>
+      </DialogContent>
+    </Dialog>
   );
 };

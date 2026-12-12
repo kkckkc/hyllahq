@@ -13,7 +13,16 @@ const devUserSchema = z.object({
 
 export type DevUser = z.infer<typeof devUserSchema>;
 
-/** Development-only tooling. Everything except `config` is forbidden unless the server enables it. */
+export const DEV_USER_SWITCHER_KEY_HEADER = 'x-dev-switcher-key';
+
+const switcherHeaders = z.object({
+  [DEV_USER_SWITCHER_KEY_HEADER]: z
+    .string()
+    .describe('Required developer key configured on the server')
+    .optional()
+});
+
+/** Development-only tooling. The server verifies local access and the developer key. */
 export const devContract = {
   dev: {
     config: oc
@@ -22,12 +31,18 @@ export const devContract = {
       .output(z.object({ userSwitcherEnabled: z.boolean() })),
     listUsers: oc
       .meta(access('public'))
-      .route({ method: 'GET', path: '/dev/users' })
+      .route({ method: 'GET', path: '/dev/users', inputStructure: 'detailed' })
+      .input(z.object({ headers: switcherHeaders.optional() }))
       .output(z.array(devUserSchema)),
     switchUser: oc
       .meta(access('public'))
-      .route({ method: 'POST', path: '/dev/switch-user' })
-      .input(z.object({ userId: z.string().min(1) }))
+      .route({ method: 'POST', path: '/dev/switch-user', inputStructure: 'detailed' })
+      .input(
+        z.object({
+          headers: switcherHeaders.optional(),
+          body: z.object({ userId: z.string().min(1) })
+        })
+      )
       .output(z.object({ ok: z.boolean() }))
   }
 };

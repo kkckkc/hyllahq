@@ -7,6 +7,17 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: Number(process.env['PORT'] ?? 5180),
-    proxy: { '/api': `http://localhost:${serverPort}` }
+    proxy: {
+      '/api': {
+        target: `http://127.0.0.1:${serverPort}`,
+        bypass: request => {
+          // Vite is the ingress for local development. Replace incoming forwarding information
+          // before the proxy copies the headers, including for requests with Expect headers.
+          delete request.headers.forwarded;
+          delete request.headers['x-real-ip'];
+          request.headers['x-forwarded-for'] = request.socket.remoteAddress;
+        }
+      }
+    }
   }
 });
