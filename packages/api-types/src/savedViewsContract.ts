@@ -16,9 +16,11 @@ const columnsSchema = z
   .max(SAVED_VIEW_MAX_COLUMNS)
   .nullable()
   .describe('Attribute ids shown as columns; null for the key attributes');
-const querySchema = entitySearchFilterSchema.describe(
-  'What narrows the list, as in the record search'
-);
+const querySchema = entitySearchFilterSchema
+  .extend({
+    completeness_max: z.literal(99).optional().describe('99 keeps only incomplete records')
+  })
+  .describe('What narrows the list, as in the record search');
 
 export const savedViewSchema = z.object({
   id: z.string(),
