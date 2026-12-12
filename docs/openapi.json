@@ -50268,9 +50268,9 @@
                           },
                           "completeness_max": {
                             "type": "integer",
-                            "minimum": 0,
-                            "maximum": 100,
-                            "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                            "minimum": 99,
+                            "maximum": 99,
+                            "description": "99 keeps only incomplete records, which is all a view can ask of completeness"
                           }
                         },
                         "description": "What narrows the list, as in the record search"
@@ -50400,9 +50400,9 @@
                       },
                       "completeness_max": {
                         "type": "integer",
-                        "minimum": 0,
-                        "maximum": 100,
-                        "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                        "minimum": 99,
+                        "maximum": 99,
+                        "description": "99 keeps only incomplete records, which is all a view can ask of completeness"
                       }
                     },
                     "description": "What narrows the list, as in the record search"
@@ -50493,9 +50493,9 @@
                         },
                         "completeness_max": {
                           "type": "integer",
-                          "minimum": 0,
-                          "maximum": 100,
-                          "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                          "minimum": 99,
+                          "maximum": 99,
+                          "description": "99 keeps only incomplete records, which is all a view can ask of completeness"
                         }
                       },
                       "description": "What narrows the list, as in the record search"
@@ -50635,9 +50635,9 @@
                         },
                         "completeness_max": {
                           "type": "integer",
-                          "minimum": 0,
-                          "maximum": 100,
-                          "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                          "minimum": 99,
+                          "maximum": 99,
+                          "description": "99 keeps only incomplete records, which is all a view can ask of completeness"
                         }
                       },
                       "description": "What narrows the list, as in the record search"
@@ -50770,9 +50770,9 @@
                       },
                       "completeness_max": {
                         "type": "integer",
-                        "minimum": 0,
-                        "maximum": 100,
-                        "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                        "minimum": 99,
+                        "maximum": 99,
+                        "description": "99 keeps only incomplete records, which is all a view can ask of completeness"
                       }
                     },
                     "description": "What narrows the list, as in the record search"
@@ -50857,9 +50857,9 @@
                         },
                         "completeness_max": {
                           "type": "integer",
-                          "minimum": 0,
-                          "maximum": 100,
-                          "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                          "minimum": 99,
+                          "maximum": 99,
+                          "description": "99 keeps only incomplete records, which is all a view can ask of completeness"
                         }
                       },
                       "description": "What narrows the list, as in the record search"
@@ -51041,9 +51041,9 @@
                         },
                         "completeness_max": {
                           "type": "integer",
-                          "minimum": 0,
-                          "maximum": 100,
-                          "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                          "minimum": 99,
+                          "maximum": 99,
+                          "description": "99 keeps only incomplete records, which is all a view can ask of completeness"
                         }
                       },
                       "description": "What narrows the list, as in the record search"
@@ -51181,9 +51181,9 @@
                         },
                         "completeness_max": {
                           "type": "integer",
-                          "minimum": 0,
-                          "maximum": 100,
-                          "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                          "minimum": 99,
+                          "maximum": 99,
+                          "description": "99 keeps only incomplete records, which is all a view can ask of completeness"
                         }
                       },
                       "description": "What narrows the list, as in the record search"

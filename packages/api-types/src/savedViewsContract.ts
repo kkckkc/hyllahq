@@ -18,7 +18,13 @@ const columnsSchema = z
   .describe('Attribute ids shown as columns; null for the key attributes');
 const querySchema = entitySearchFilterSchema
   .extend({
-    completeness_max: z.literal(99).optional().describe('99 keeps only incomplete records')
+    completeness_max: z
+      .number()
+      .int()
+      .min(99)
+      .max(99)
+      .optional()
+      .describe('99 keeps only incomplete records, which is all a view can ask of completeness')
   })
   .describe('What narrows the list, as in the record search');
 
