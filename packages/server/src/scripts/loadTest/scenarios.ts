@@ -138,7 +138,6 @@ export const scenariosOf = (client: Client, catalog: SeededCatalog): Scenario[] 
     searching('search: outdated translations', { outdated_locale: 'sv' }),
     searching('text search: common word', { q: 'linen' }, 'text_search'),
     searching('text search: one product', { q: skuOf(5) }, 'text_search'),
-    searching('text search: two characters', { q: 'ak' }, 'text_search'),
     { name: 'facets: no filter', target: 'facets', users: readers, run: facets({}) },
     { name: 'facets: filtered', target: 'facets', users: readers, run: facets(optionFilter) },
     {
@@ -182,11 +181,7 @@ const timed = async (run: () => Promise<unknown>) => {
   return performance.now() - start;
 };
 
-export const measure = async (
-  scenario: Scenario,
-  user: User,
-  rounds: number
-): Promise<Result> => {
+export const measure = async (scenario: Scenario, user: User, rounds: number): Promise<Result> => {
   // Warm up caches and prepared statements
   await scenario.run(user, 0);
   const times: number[] = [];

@@ -85,11 +85,11 @@ const derived = async (ids: string[]) => {
         ).items.map(item => item.entity.id)
       )
     ),
-    facets: await db.entities.countFacets(
-      WORKSPACE,
-      { entity_type_id: idOf('type', 'product') },
-      ['status', idOf('attribute', 'select_1'), idOf('attribute', 'tags')]
-    )
+    facets: await db.entities.countFacets(WORKSPACE, { entity_type_id: idOf('type', 'product') }, [
+      'status',
+      idOf('attribute', 'select_1'),
+      idOf('attribute', 'tags')
+    ])
   };
 };
 

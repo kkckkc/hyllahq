@@ -1,7 +1,9 @@
 import {
   type AttributeFilter,
   type EntityStatus,
-  entityStatuses
+  entityStatuses,
+  isSearchable,
+  MIN_SEARCH_LENGTH
 } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
@@ -247,6 +249,11 @@ export const CatalogPage = ({
           value={typed}
           onChange={event => setTyped(event.target.value)}
         />
+        {typed !== '' && !isSearchable(typed) && (
+          <span className={styles.muted} role="status">
+            Type at least {MIN_SEARCH_LENGTH} characters to search
+          </span>
+        )}
       </div>
       <div className={styles.columns}>
         <div className={styles.side}>

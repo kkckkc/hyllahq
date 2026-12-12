@@ -93,6 +93,8 @@ attribute_filters[0][attribute_id]=…&attribute_filters[0][values][0]=red
 attribute_filters[1][attribute_id]=…&attribute_filters[1][min]=2
 ```
 
+`q` takes at least 3 characters; a shorter one is refused with 400.
+
 `locale` and `channel` decide which values `attribute_filters` read: the value at that locale and
 channel, or else one without them. Without `locale` a localised value in any locale matches.
 Values from a fallback locale do not.

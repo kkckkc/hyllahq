@@ -90,9 +90,23 @@ export const attributeFilterSchema = z
 
 export type AttributeFilter = z.infer<typeof attributeFilterSchema>;
 
+/** The shortest free text search: the text index cannot answer anything shorter. */
+export const MIN_SEARCH_LENGTH = 3;
+
+/** Whether the text is long enough to search for. */
+export const isSearchable = (q: string) => [...q].length >= MIN_SEARCH_LENGTH;
+
 /** What narrows a record list, besides the entity type. A saved view keeps these. */
 export const entitySearchFilterShape = {
-  q: z.string().optional().describe('Matches id, external identifiers and text values'),
+  q: z
+    .string()
+    .refine(q => q === '' || isSearchable(q), {
+      message: `Search for at least ${MIN_SEARCH_LENGTH} characters`
+    })
+    .optional()
+    .describe(
+      `Matches id, external identifiers and text values; at least ${MIN_SEARCH_LENGTH} characters`
+    ),
   status: entityStatusSchema.optional(),
   family_id: z.string().optional(),
   catalog: z.string().optional().describe('Only records in this catalog'),

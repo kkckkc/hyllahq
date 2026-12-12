@@ -1,25 +1,34 @@
-import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
+import { type EntitySearchFilterInput, isSearchable } from '@hyllahq/api-types/entitiesContract';
 import type { CatalogSearch } from './CatalogPage';
 
 const withoutUnset = <T extends object>(values: T) =>
   Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)) as T;
 
+/** The filter without a search text that is too short to be searched for. */
+export const searchableFilter = ({
+  q,
+  ...filter
+}: EntitySearchFilterInput): EntitySearchFilterInput =>
+  q !== undefined && isSearchable(q) ? { q, ...filter } : filter;
+
 /** The API's filter for what the list's URL narrows it to; a saved view keeps the same. */
 export const filterOf = (search: CatalogSearch): EntitySearchFilterInput =>
-  withoutUnset({
-    q: search.q,
-    status: search.status,
-    family_id: search.family,
-    catalog: search.catalog,
-    category_id: search.category,
-    channel: search.channel,
-    locale: search.locale,
-    attribute_filters: search.attributes,
-    outdated_locale: search.outdated,
-    completeness_channel: search.completenessChannel,
-    completeness_locale: search.completenessLocale,
-    completeness_max: search.incomplete ? 99 : undefined
-  });
+  searchableFilter(
+    withoutUnset({
+      q: search.q,
+      status: search.status,
+      family_id: search.family,
+      catalog: search.catalog,
+      category_id: search.category,
+      channel: search.channel,
+      locale: search.locale,
+      attribute_filters: search.attributes,
+      outdated_locale: search.outdated,
+      completeness_channel: search.completenessChannel,
+      completeness_locale: search.completenessLocale,
+      completeness_max: search.incomplete ? 99 : undefined
+    })
+  );
 
 /** The list's URL for a saved filter and columns. */
 export const searchOf = (

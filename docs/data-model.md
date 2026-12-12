@@ -375,7 +375,8 @@ inherited or fallen back to is stored, so a row never shows a value from another
 lists roots and matches anything in the tree, which covers inheritance. Values of attributes
 outside the family stay indexed and are left out when searching, so a change of family or group
 membership needs no rebuild. Text is indexed by trigrams (FTS5 on SQLite, `pg_trgm` on
-PostgreSQL); queries shorter than three characters read every row.
+PostgreSQL). The API takes no search shorter than three characters, which trigrams cannot answer;
+only a view saved before that rule may still hold one, and watching it reads every row.
 
 ## Variants (#4)
 

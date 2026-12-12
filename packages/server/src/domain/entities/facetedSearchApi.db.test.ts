@@ -275,9 +275,16 @@ describe('record search filters', () => {
     expect(await search({ locale: 'en', ...only('name', 'Ekstol') })).toEqual([]);
   });
 
-  it('searches text in the index, and short queries without it', async () => {
+  it('searches text of at least three characters', async () => {
     expect(await search({ q: 'OAK CH' })).toEqual([chair]);
-    expect(await search({ q: 'ta' })).toEqual([table]);
+    expect(await search({ q: 'tab' })).toEqual([table]);
+    for (const path of [
+      `/entities/search?entity_type_id=${typeId}&q=ta`,
+      `/entities/facets?entity_type_id=${typeId}&facet_ids=status&q=ta`,
+      `/records?root_matches=true&entity_type_id=${typeId}&q=ta`
+    ]) {
+      expect((await call('GET', `${base}${path}`)).status, path).toBe(400);
+    }
     expect(await search({ q: 'no "such" AND thing*' })).toEqual([]);
   });
 

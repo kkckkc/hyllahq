@@ -315,9 +315,7 @@ export const seedCatalog = async (
     'change_set',
     Array.from({ length: lastSequence }, (_, index) => changeSet(index + 1))
   );
-  await writer.insert('change_counter', [
-    { workspace_id: WORKSPACE, last_sequence: lastSequence }
-  ]);
+  await writer.insert('change_counter', [{ workspace_id: WORKSPACE, last_sequence: lastSequence }]);
 
   for (let batch = 0; batch < batches; batch++) {
     const sequence = batch + 1;
