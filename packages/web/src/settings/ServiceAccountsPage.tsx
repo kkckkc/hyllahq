@@ -25,8 +25,9 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage } from '../attributes/attributeQueries';
+import { attributeGroupsQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
+import { limitText } from '../members/limitText';
 import { membersQuery } from '../members/memberQueries';
 import { rolesQuery } from '../members/roleQueries';
 import { PageHeader } from '../routes/PageHeader';
@@ -138,6 +139,9 @@ const TokensDialog = ({ account, onClose }: { account: ServiceAccount; onClose: 
   const queryClient = useQueryClient();
   const tokens = useQuery(serviceAccountTokensQuery(workspace, account.id));
   const [issuing, setIssuing] = useState(false);
+  const groupCodes = new Map(
+    (useQuery(attributeGroupsQuery(workspace)).data ?? []).map(group => [group.id, group.code])
+  );
 
   const revoke = useMutation({
     mutationFn: (tokenId: string) =>
@@ -179,6 +183,11 @@ const TokensDialog = ({ account, onClose }: { account: ServiceAccount; onClose: 
                   {token.prefix}… · {token.capabilities.join(', ')}
                   {token.expires_at !== null && ` · expires ${day(token.expires_at)}`}
                 </code>
+                {limitText(token) !== '' && (
+                  <span className={styles.limit}>
+                    Limited to {limitText(token, id => groupCodes.get(id) ?? id)}
+                  </span>
+                )}
               </span>
               {isLive(token) ? (
                 <Button

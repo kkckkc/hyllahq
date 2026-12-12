@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { type Access, authorize, type Capability, scopeOf } from '@hyllahq/api-types/permissions';
+import {
+  type Access,
+  authorize,
+  type Capability,
+  scopeOf,
+  narrowToOwner
+} from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
-import { narrowToOwner } from '../apiTokens/apiTokens';
 import type { JobFileDb, JobFileKind } from '../jobFiles/db/jobFilesDatabase';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { capabilitiesOf, toAccess } from '../workspace/access';

@@ -294,6 +294,28 @@ describe('API tokens', () => {
     expect((await createToken({}, editor)).response.status).toBe(403);
   });
 
+  it('limits a token to catalogs, never beyond those of its owner', async () => {
+    for (const code of ['sweden', 'denmark']) {
+      await db.catalogs.createCatalog({
+        workspace_id: 'default',
+        code,
+        label: code,
+        created_at: new Date()
+      });
+    }
+    const owner = await db.auth.getUserByUsername('editor');
+    await db.workspaces.setMemberGrants(
+      'default',
+      owner!.id,
+      [{ role_id: 'viewer', catalogs: ['sweden'], locales: [], attribute_groups: [] }],
+      new Date()
+    );
+
+    expect((await createToken({ catalogs: ['sweden'] }, editor)).response.status).toBe(201);
+    expect((await createToken({ catalogs: ['denmark'] }, editor)).response.status).toBe(403);
+    expect((await createToken({}, editor)).response.status).toBe(403);
+  });
+
   it('does not reach another workspace', async () => {
     const { created } = await createToken();
     expect((await withToken('GET', '/workspaces/other/locales', created.token)).status).toBe(403);

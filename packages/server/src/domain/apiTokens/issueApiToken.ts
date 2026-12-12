@@ -1,12 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import type { ApiToken } from '@hyllahq/api-types/apiTokensContract';
-import { capabilityProblem, type Grant, scopeProblem } from '@hyllahq/api-types/permissions';
+import {
+  capabilityProblem,
+  type Grant,
+  scopeProblem,
+  beyondOwner,
+  narrowToOwner
+} from '@hyllahq/api-types/permissions';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { UserDbResult } from '../auth/db/authDatabase';
 import { capabilitiesOf, scopeOf, toAccess } from '../workspace/access';
 import { unknownLimit } from '../workspace/grantLimits';
-import { beyondOwner, generateApiToken, narrowToOwner } from './apiTokens';
+import { generateApiToken } from './apiTokens';
 import type { ApiTokenDb } from './db/apiTokensDatabase';
 
 export type ApiTokenRequest = {

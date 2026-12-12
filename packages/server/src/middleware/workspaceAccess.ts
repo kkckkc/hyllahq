@@ -1,7 +1,6 @@
-import { authorize } from '@hyllahq/api-types/permissions';
+import { authorize, narrowToOwner } from '@hyllahq/api-types/permissions';
 import { defineHandler, HTTPError } from 'h3';
 import type { DatabaseAdapter } from '../db/database';
-import { narrowToOwner } from '../domain/apiTokens/apiTokens';
 import { toAccess } from '../domain/workspace/access';
 import type { AuthenticatedEvent } from './auth';
 

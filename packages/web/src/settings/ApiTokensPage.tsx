@@ -10,8 +10,10 @@ import {
 } from '@hyllahq/components/Table';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { errorMessage } from '../attributes/attributeQueries';
+import { attributeGroupsQuery, errorMessage } from '../attributes/attributeQueries';
+import { limitText } from '../members/limitText';
 import { PageHeader } from '../routes/PageHeader';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ApiTokensPage.module.css';
 import { ApiTokenDialog } from './ApiTokenDialog';
 import { apiTokensQuery } from './apiTokenQueries';
@@ -44,6 +46,11 @@ export const ApiTokensPage = () => {
   const queryClient = useQueryClient();
   const tokens = useQuery(apiTokensQuery);
   const [creating, setCreating] = useState(false);
+  const workspace = useWorkspaceId();
+  // Names the groups of this workspace; those of tokens for other workspaces show as ids
+  const groupCodes = new Map(
+    (useQuery(attributeGroupsQuery(workspace)).data ?? []).map(group => [group.id, group.code])
+  );
 
   const revoke = useMutation({
     mutationFn: (id: string) => api.apiTokens.revoke({ id }),
@@ -78,6 +85,7 @@ export const ApiTokensPage = () => {
           <TableBody>
             {tokens.data.map(token => {
               const status = statusOf(token);
+              const limits = limitText(token, id => groupCodes.get(id) ?? id);
               return (
                 <TableRow key={token.id}>
                   <TableCell>
@@ -97,6 +105,7 @@ export const ApiTokensPage = () => {
                         </code>
                       ))}
                     </span>
+                    {limits !== '' && <span className={styles.limit}>Limited to {limits}</span>}
                   </TableCell>
                   <TableCell>
                     {token.last_used_at === null ? (
