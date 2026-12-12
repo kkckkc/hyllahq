@@ -1,6 +1,7 @@
 import type { LocaleFilePurpose } from '@hyllahq/api-types/assetsContract';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
+import { invalidateAssetData } from './assetCache';
 import { deleteLocaleFile, setLocaleFile } from './assetFiles';
 
 export const assetRolesQuery = (workspace: string) =>
@@ -23,19 +24,12 @@ export const assetUsageQuery = (workspace: string, assetId: string) =>
   });
 
 /**
- * Links and their alt text change what every record below has, what the library says about use,
- * history, and the completeness of the records.
+ * Links and their alt text change what every record below has and what channels receive, what the
+ * library says about use, history, and the completeness of the records.
  */
 const useRefreshAfterLinks = (workspace: string) => {
   const queryClient = useQueryClient();
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['entityAssets', workspace] }),
-      queryClient.invalidateQueries({ queryKey: ['assets', workspace] }),
-      queryClient.invalidateQueries({ queryKey: ['history', workspace] }),
-      queryClient.invalidateQueries({ queryKey: ['values', workspace] }),
-      queryClient.invalidateQueries({ queryKey: ['completeness'] })
-    ]);
+  return () => invalidateAssetData(queryClient, workspace);
 };
 
 export const useLinkAsset = (workspace: string) => {
