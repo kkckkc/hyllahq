@@ -196,9 +196,10 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
   ) {
     if (entityIds.length === 0) return 0;
     const marks = entityIds.map(() => '?').join(', ');
+    // CROSS JOIN finds the changes of the records first; SQLite would otherwise read every change
     const row = this.get<{ latest: number | null }>(
       `SELECT MAX(change_set.sequence) AS latest FROM value_change
-       JOIN change_set ON change_set.id = value_change.change_set_id
+       CROSS JOIN change_set ON change_set.id = value_change.change_set_id
        WHERE change_set.workspace_id = ? AND value_change.attribute_id = ?
          AND value_change.locale = ? AND value_change.channel IN (?, ?)
          AND value_change.entity_id IN (${marks})`,

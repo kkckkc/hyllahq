@@ -272,7 +272,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       const search = this.searchConditions(workspaceId, filter.matching_roots);
       conditions.push(`id IN (WITH RECURSIVE m(id) AS (
         SELECT e.id FROM entity e WHERE ${search.where}
-        UNION SELECT c.id FROM entity c JOIN m ON c.parent_id = m.id WHERE c.workspace_id = ?)
+        UNION SELECT c.id FROM m CROSS JOIN entity c WHERE c.parent_id = m.id AND c.workspace_id = ?)
         SELECT id FROM m)`);
       params.push(...search.params, workspaceId);
     }
@@ -507,16 +507,18 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       params.push(...scoreParams, filter.completeness_max);
     }
     if (filter.outdated_locale !== undefined) {
+      // CROSS JOIN fixes the order of the joins: the variants of one record, and the changes of
+      // that record. SQLite would otherwise read every record and every change for each of them.
       conditions.push(`EXISTS (SELECT 1 FROM value_candidate v
           WHERE v.workspace_id = e.workspace_id AND v.state = 'active' AND v.locale = ?
             ${matched.sql}
             AND v.source_locale IS NOT NULL AND v.source_sequence IS NOT NULL
             AND v.entity_id IN (WITH RECURSIVE d(id) AS (
-              SELECT e.id UNION SELECT c.id FROM entity c JOIN d ON c.parent_id = d.id
-                WHERE c.workspace_id = e.workspace_id) SELECT id FROM d)
+              SELECT e.id UNION SELECT c.id FROM d CROSS JOIN entity c
+                WHERE c.parent_id = d.id AND c.workspace_id = e.workspace_id) SELECT id FROM d)
             AND v.source_sequence < COALESCE((
               SELECT MAX(cs.sequence) FROM value_change vc
-              JOIN change_set cs ON cs.id = vc.change_set_id
+              CROSS JOIN change_set cs ON cs.id = vc.change_set_id
               WHERE cs.workspace_id = v.workspace_id AND vc.attribute_id = v.attribute_id
                 AND vc.locale = v.source_locale AND vc.channel IN (v.channel, '')
                 AND vc.entity_id IN (WITH RECURSIVE a(id, parent_id) AS (

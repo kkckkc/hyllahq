@@ -17,7 +17,11 @@ const CONCURRENT_READERS = 10;
 
 /** Calls the whole application, so authentication, validation and serialization are timed too. */
 export const createClient = async (db: DatabaseAdapter) => {
-  const config = loadServerConfig({ JWT_SECRET: 'load-test-secret-of-at-least-32-characters' });
+  const config = loadServerConfig({
+    JWT_SECRET: 'load-test-secret-of-at-least-32-characters',
+    // A run over a large catalog outlasts the default hour
+    JWT_ACCESS_TOKEN_EXPIRY: '7d'
+  });
   const app = createApp({
     db,
     config,
