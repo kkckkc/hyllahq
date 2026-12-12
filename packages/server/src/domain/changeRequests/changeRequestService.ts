@@ -204,7 +204,9 @@ const save = async (
   patch: Partial<ChangeRequestDb>
 ) => {
   const updated = { ...request, ...patch, updated_at: new Date() };
-  await db.changeRequests.updateRequest(updated);
+  if (!(await db.changeRequests.updateRequest(updated, request.status))) {
+    throw wrongState('The change request status changed. Reload the request and try again.');
+  }
   return updated;
 };
 
@@ -315,6 +317,7 @@ export const createRequest = async (
       author: actor.userId,
       submitted_at: input.submit ? now : null,
       decided_by: null,
+      decision_token: null,
       decided_at: null,
       decision_comment: null,
       created_at: now,
@@ -381,6 +384,7 @@ export const reopenRequest = async (
         status: 'draft',
         submitted_at: null,
         decided_by: null,
+        decision_token: null,
         decided_at: null,
         decision_comment: null
       }),
@@ -429,13 +433,15 @@ export const approveRequest = async (
     }
     const approver = await tx.auth.getUser(actor.userId);
     const note = input.comment === undefined || input.comment === '' ? '' : `: ${input.comment}`;
-    // The values are the author's, so they are written as theirs; the version names the approver
+    const token = actor.token ?? null;
     await writeValues(
       tx,
       {
         workspaceId: actor.workspaceId,
-        actor: request.author ?? actor.userId,
-        source: 'ui',
+        actor: actor.userId,
+        token,
+        source: actor.source ?? 'ui',
+        valueProvenance: { actor: request.author ?? actor.userId, token: null },
         message: `Approved by ${approver?.display_name ?? actor.userId} — ${request.title}${note}`
       },
       request.entity_id,
@@ -445,6 +451,7 @@ export const approveRequest = async (
     const updated = await save(tx, request, {
       status: 'approved',
       decided_by: actor.userId,
+      decision_token: token,
       decided_at: new Date(),
       decision_comment: input.comment === '' ? null : (input.comment ?? null)
     });

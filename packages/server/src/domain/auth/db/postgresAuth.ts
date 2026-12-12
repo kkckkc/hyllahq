@@ -2,6 +2,7 @@ import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgr
 import type {
   AuthDatabase,
   RefreshSessionDb,
+  SecurityEventCreateDb,
   SecurityEventDb,
   ThrottleDb,
   UserDbCreate,
@@ -148,9 +149,14 @@ export class PostgresAuthDatabase extends PostgresDatabaseBase implements AuthDa
     `.catch(normalizePostgresError);
   }
 
-  async createSecurityEvent(event: SecurityEventDb) {
+  async createSecurityEvent(event: SecurityEventCreateDb) {
+    const row = {
+      ...event,
+      actor_user_id: event.actor_user_id ?? null,
+      target_token_id: event.target_token_id ?? null
+    };
     await this.sql`
-      INSERT INTO auth_security_event ${this.sql(event)}
+      INSERT INTO auth_security_event ${this.sql(row)}
     `.catch(normalizePostgresError);
   }
 

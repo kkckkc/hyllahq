@@ -2,6 +2,7 @@ import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
   AuthDatabase,
   RefreshSessionDb,
+  SecurityEventCreateDb,
   SecurityEventDb,
   ThrottleDb,
   UserDbCreate,
@@ -202,17 +203,20 @@ export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDataba
     );
   }
 
-  async createSecurityEvent(event: SecurityEventDb) {
+  async createSecurityEvent(event: SecurityEventCreateDb) {
     this.run(
-      `INSERT INTO auth_security_event (id, occurred_at, type, username, user_id, client_ip)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO auth_security_event (id, occurred_at, type, username, user_id, client_ip,
+         actor_user_id, target_token_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         event.id,
         event.occurred_at.toISOString(),
         event.type,
         event.username,
         event.user_id,
-        event.client_ip
+        event.client_ip,
+        event.actor_user_id ?? null,
+        event.target_token_id ?? null
       ]
     );
   }

@@ -232,9 +232,26 @@ for (const { driver, create, skip } of databases) {
       await purgeExpiredLoginData(db, 90, now);
 
       expect(await db.auth.listSecurityEvents()).toEqual([
-        { ...event, id: 'new', occurred_at: now }
+        { ...event, id: 'new', occurred_at: now, actor_user_id: null, target_token_id: null }
       ]);
       expect((await db.auth.lockThrottle('stale', now)).failures).toBe(0);
+    });
+
+    it('records the administrator and token on a service-account revocation event', async () => {
+      const event = {
+        id: randomUUID(),
+        occurred_at: now,
+        type: 'api_token_revoked',
+        username: 'svc-erp',
+        user_id: 'service-account',
+        client_ip: null,
+        actor_user_id: 'administrator',
+        target_token_id: 'revoked-token'
+      } as const;
+
+      await db.auth.createSecurityEvent(event);
+
+      expect(await db.auth.listSecurityEvents()).toEqual([event]);
     });
 
     it('rolls back a failed transaction', async () => {
