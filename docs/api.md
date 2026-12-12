@@ -69,6 +69,39 @@ value, keyed `attribute_id:locale:channel`.
 - Older list endpoints are not paged yet (`entities.list`) or use `limit`/`offset`
   (`entities.search`). Use `records` to read the whole catalogue.
 
+## Search and facets
+
+`GET /api/workspaces/{workspace}/entities/search` pages through the root records of one
+`entity_type_id`. All filters given must match:
+
+| Parameter                                 | Keeps records                                                      |
+| ----------------------------------------- | ------------------------------------------------------------------ |
+| `q`                                       | whose id, external identifiers or own text values contain the text |
+| `status`, `family_id`, `catalog`          | with that status, family or catalog                                |
+| `category_id`                             | that, or whose variants, are in the category or one below it       |
+| `channel`                                 | in the channel's catalog; all of them when the channel has none    |
+| `attribute_filters`                       | where the record or a variant below it holds a matching value      |
+| `outdated_locale`                         | with an outdated translation into the locale                       |
+| `completeness_channel`, `_locale`, `_max` | at most that complete for the channel and locale                   |
+
+Each entry of `attribute_filters` has an `attribute_id` and `values` (any of them), or `min` and
+`max`. Numbers are compared as numbers, measurements in the base unit of their family, and dates as
+`YYYY-MM-DD`. In a query string they are written in brackets:
+
+```
+attribute_filters[0][attribute_id]=…&attribute_filters[0][values][0]=red
+attribute_filters[1][attribute_id]=…&attribute_filters[1][min]=2
+```
+
+`locale` and `channel` decide which values `attribute_filters` read: the value at that locale and
+channel, or else one without them. Without `locale` a localised value in any locale matches.
+Values from a fallback locale do not.
+
+`GET …/entities/facets` takes the same filters and `facet_ids`, comma separated: `status`,
+`family`, `category`, and ids of select, multi-select and yes/no attributes. Each facet lists its
+values with the number of root records, counted with every filter but its own. Only ask for the
+facets you show, as each is counted separately.
+
 ## Bulk endpoints
 
 At most 500 records per call, and at most 10 000 values per write. Send more in several calls.
@@ -78,9 +111,9 @@ At most 500 records per call, and at most 10 000 values per write. Send more in 
 - `GET /api/workspaces/{workspace}/records` pages through records, roots and variants, in id order.
   It filters by `entity_type_id`, `family_id`, `parent_id`, `status` and `catalog`. The `catalog`
   filter matches the root's membership, so it includes the root and its variants at any depth.
-- With `root_matches=true` and an `entity_type_id`, the filters of the record search (`q`, `status`,
-  `family_id`, `catalog`, `outdated_locale`, completeness) pick root records, and every variant of a match
-  comes with it.
+- With `root_matches=true` and an `entity_type_id`, the filters of the record search (see
+  [Search and facets](#search-and-facets)) pick root records, and every variant of a match comes
+  with it.
 - `POST …/records/lookup` reads records by `{ "id": … }` or `{ "identifier": { "system", "id" } }`.
   What matches nothing, or nothing the caller can see, is listed under `missing`.
 

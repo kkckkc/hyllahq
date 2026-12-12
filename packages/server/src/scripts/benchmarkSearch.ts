@@ -91,7 +91,18 @@ const insertEntity = raw.prepare(`INSERT INTO entity (id, workspace_id, entity_t
 const insertValue = raw.prepare(`INSERT INTO search_value (workspace_id, entity_id, root_id,
   attribute_id, locale, channel, value_key, text, number)
   VALUES ('default', ?, ?, ?, '', '', ?, ?, ?)`);
-const words = ['oak', 'pine', 'steel', 'linen', 'wool', 'glass', 'stone', 'cotton', 'brass', 'cork'];
+const words = [
+  'oak',
+  'pine',
+  'steel',
+  'linen',
+  'wool',
+  'glass',
+  'stone',
+  'cotton',
+  'brass',
+  'cork'
+];
 const statuses = ['draft', 'active', 'archived'];
 const started = performance.now();
 raw.transaction(() => {

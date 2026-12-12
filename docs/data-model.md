@@ -363,6 +363,20 @@ newer change; nothing is stored for that, so it cannot go stale. Saving the tran
 confirming it with `mark-current`, takes the current source sequence. `entities.search` filters on
 `outdated_locale`, matching a record when it or a variant below it has an outdated translation.
 
+### Search index (#25)
+
+`search_value` (`049_search_index.*.sql`) has one row per value a record holds itself and that
+wins at its address: `attribute_id`, `locale`, `channel`, the root of the record's variant tree,
+and the value as an exact key, searchable text or number. A multi-select has a row per option.
+Prices, tables and asset references are not filtered on.
+
+It is derived like `entity_resolved` and rewritten with it, in the same transaction. Nothing
+inherited or fallen back to is stored, so a row never shows a value from another locale: a search
+lists roots and matches anything in the tree, which covers inheritance. Values of attributes
+outside the family stay indexed and are left out when searching, so a change of family or group
+membership needs no rebuild. Text is indexed by trigrams (FTS5 on SQLite, `pg_trgm` on
+PostgreSQL); queries shorter than three characters read every row.
+
 ## Variants (#4)
 
 A variant is an entity of the same type and family as its parent, linked by `parent_id`. There is no
@@ -590,7 +604,8 @@ Hybrid, and it must work on both SQLite and PostgreSQL:
 - `entity.resolved` is a JSON projection rebuilt when candidates change, shaped
   `{ attribute: { "locale|channel": value } }`. The API and grid read it. On PostgreSQL it can get a
   GIN index. It is derived and never a source of truth.
-- A search index for faceted grids over large catalogues, fed from the projection (#25, #27).
+- `search_value`, the search index behind filters, facets and free-text search (see
+  [Search index](#search-index-25)).
 - Completeness materialised per (entity, channel, locale), recalculated when values or
   requirements change (#17).
 
