@@ -77,6 +77,9 @@ At most 500 records per call, and at most 10 000 values per write. Send more in 
 
 - `GET /api/workspaces/{workspace}/records` pages through records, roots and variants, in id order.
   It filters by `entity_type_id`, `family_id`, `parent_id`, `status` and `catalog`.
+- With `root_matches=true` and an `entity_type_id`, the filters of the record search (`q`, `status`,
+  `family_id`, `catalog`, `outdated_locale`, completeness) pick root records, and every variant of a match
+  comes with it.
 - `POST …/records/lookup` reads records by `{ "id": … }` or `{ "identifier": { "system", "id" } }`.
   What matches nothing, or nothing the caller can see, is listed under `missing`.
 
