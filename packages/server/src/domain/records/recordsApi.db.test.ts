@@ -560,3 +560,45 @@ describe('bulk read', () => {
     expect((await call('GET', `${base}/records`, undefined, '')).status).toBe(401);
   });
 });
+
+describe('records matching the roots of a search', () => {
+  it('brings each match with its variants, and takes search filters only then', async () => {
+    const created = await bulk([
+      upsert('A', [{ attribute_id: name, locale: 'en', value: 'Red Shirt' }], {
+        create: { entity_type_id: typeId, variant_definition_id: definitionId }
+      }),
+      upsert('B', [{ attribute_id: name, locale: 'en', value: 'Chinos' }]),
+      {
+        match: erp('A-L'),
+        create: { entity_type_id: typeId, parent: erp('A'), axis_values: { [size]: 'L' } },
+        values: []
+      }
+    ]);
+    expect(created.counts.created).toBe(3);
+    const parent = created.results[0]!;
+
+    const found = await list(`?entity_type_id=${typeId}&root_matches=true&q=shirt`);
+    expect(found.items.map(item => item.parent_id)).toContain(parent.id);
+    expect(found.items).toHaveLength(2);
+
+    const refused = await call('GET', `${base}/records?entity_type_id=${typeId}&q=shirt`);
+    expect(refused.status).toBe(400);
+    const untyped = await call('GET', `${base}/records?root_matches=true&q=shirt`);
+    expect(untyped.status).toBe(400);
+  });
+
+  it('returns the columns the search asks for instead of the key attributes', async () => {
+    await bulk([upsert('A', [{ attribute_id: price, value: 12 }])]);
+    const response = await call(
+      'GET',
+      `${base}/entities/search?entity_type_id=${typeId}&attribute_ids=${price}`
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      columns: { attribute_id: string }[];
+      items: { values: Record<string, string> }[];
+    };
+    expect(body.columns.map(column => column.attribute_id)).toEqual([price]);
+    expect(body.items[0]?.values).toEqual({ [price]: '12' });
+  });
+});

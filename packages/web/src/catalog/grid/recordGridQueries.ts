@@ -1,4 +1,4 @@
-import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
+import type { EntitySearchFilterInput } from '@hyllahq/api-types/entitiesContract';
 import { BULK_MAX_RECORDS, type RecordItem } from '@hyllahq/api-types/recordsContract';
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '../../lib/apiClient';
@@ -6,9 +6,8 @@ import { chunkRecords, type BulkRecordInput, type RowResult } from './recordGrid
 
 export type GridFilter = {
   entityTypeId: string;
-  status?: EntityStatus;
-  familyId?: string;
-  catalog?: string;
+  /** What the list is narrowed to; it picks root records, and their variants come with them. */
+  filter: EntitySearchFilterInput;
 };
 
 /** Every record of the type, roots and variants, with the values each sets itself. */
@@ -22,9 +21,8 @@ export const gridRecordsQuery = (workspace: string, filter: GridFilter) =>
         const page = await api.records.list({
           workspace,
           entity_type_id: filter.entityTypeId,
-          ...(filter.status ? { status: filter.status } : {}),
-          ...(filter.familyId ? { family_id: filter.familyId } : {}),
-          ...(filter.catalog ? { catalog: filter.catalog } : {}),
+          ...filter.filter,
+          ...(Object.keys(filter.filter).length > 0 ? { root_matches: 'true' as const } : {}),
           include: 'values,identifiers',
           limit: BULK_MAX_RECORDS,
           ...(after ? { after } : {})

@@ -4,6 +4,7 @@ import type {
   EntitiesDatabase,
   EntityDb,
   EntityFilter,
+  EntityMatchFilter,
   EntitySearchFilter,
   EntityTypeDb,
   FamilyDb,
@@ -258,6 +259,14 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
             SELECT id FROM a WHERE parent_id IS NULL))`);
       params.push(JSON.stringify(filter.in_catalogs));
     }
+    if (filter.matching_roots !== undefined) {
+      const search = this.searchConditions(workspaceId, filter.matching_roots);
+      conditions.push(`id IN (WITH RECURSIVE m(id) AS (
+        SELECT e.id FROM entity e WHERE ${search.where}
+        UNION SELECT c.id FROM entity c JOIN m ON c.parent_id = m.id WHERE c.workspace_id = ?)
+        SELECT id FROM m)`);
+      params.push(...search.params, workspaceId);
+    }
     return { conditions, params };
   }
 
@@ -288,7 +297,8 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     );
   }
 
-  async searchEntities(workspaceId: string, filter: EntitySearchFilter) {
+  /** The conditions of a search over root entities, aliased `e`. */
+  private searchConditions(workspaceId: string, filter: EntityMatchFilter) {
     // Values out of reach are left out of matching and titles. `record` is the column with the id
     // of the root record, whose catalogs the value is in.
     const reachCondition = (alias: string, record: string) => {
@@ -385,7 +395,23 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       params.push(filter.outdated_locale, ...matched.params);
     }
     const where = conditions.join(' AND ');
+    return { where, params, titled, scored, scoreSql, scoreParams };
+  }
 
+  async searchEntityIds(workspaceId: string, filter: EntityMatchFilter) {
+    const { where, params } = this.searchConditions(workspaceId, filter);
+    return this.all(
+      `SELECT e.id FROM entity e WHERE ${where} ORDER BY e.id`,
+      params,
+      row => row['id'] as string
+    );
+  }
+
+  async searchEntities(workspaceId: string, filter: EntitySearchFilter) {
+    const { where, params, titled, scored, scoreSql, scoreParams } = this.searchConditions(
+      workspaceId,
+      filter
+    );
     const { total } = this.get<{ total: number }>(
       `SELECT COUNT(*) AS total FROM entity e WHERE ${where}`,
       params

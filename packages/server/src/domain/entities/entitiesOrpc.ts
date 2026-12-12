@@ -1,12 +1,6 @@
 import { refreshCompleteness } from '../completeness/completenessService';
 import { randomUUID } from 'node:crypto';
-import {
-  type Access,
-  authorize,
-  isAttributeReached,
-  localesAnywhere,
-  scopeOf
-} from '@hyllahq/api-types/permissions';
+import { authorize } from '@hyllahq/api-types/permissions';
 import { type Entity, entitiesContract } from '@hyllahq/api-types/entitiesContract';
 import {
   type EntityType,
@@ -29,13 +23,12 @@ import { moveVariant, orVariantError, readTree } from '../variants/variantTree';
 import { checkScopeUse, toScope, type ScopeUser } from '../attributes/scopeRules';
 import { attributeUsers, groupUsers } from '../attributes/scopeUsage';
 import {
-  groupsByAttribute,
-  isViewable,
   valueReachOf,
   viewableAttributesAnywhere,
   viewableValues
 } from '../workspace/recordAccess';
 import { appliesToType, listDisplayValue } from './entityListValues';
+import { asksUnreadableLocale, catalogReach, reachedSearch } from './searchReach';
 import { createEntityTypeWithDefaultFamily } from './entityTypeService';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -176,45 +169,6 @@ const auditContext = (context: Context, workspaceId: string) =>
 const entityTypes = base.entityTypes;
 const families = base.families;
 const entities = base.entities;
-
-/** The catalogs a user who may only see some of them is held to; nothing for the rest. */
-export const catalogReach = (access: Access) => {
-  const reach = scopeOf(access, 'data.view');
-  return reach === 'all' ? {} : { in_catalogs: reach };
-};
-
-/** What search may match and title with: each grant's values apart, so that grants never mix. */
-const valueReachFilter = async (
-  db: DatabaseAdapter,
-  access: Access,
-  workspace: string,
-  attributes: readonly { id: string }[]
-) => {
-  if (authorize(access, 'data.view')) return {};
-  const groups = await groupsByAttribute(db, workspace);
-  return {
-    value_reach: access.grants
-      .filter(grant => grant.capabilities.includes('data.view'))
-      .map(({ scope }) => {
-        const allowed = scope?.attributeGroups;
-        return {
-          ...(scope?.catalogs === undefined ? {} : { catalogs: scope.catalogs }),
-          ...(scope?.locales === undefined ? {} : { locales: scope.locales }),
-          ...(allowed === undefined
-            ? {}
-            : {
-                // An attribute in no group can be read by anyone who can read the record
-                attributes: attributes
-                  .map(attribute => attribute.id)
-                  .filter(id => {
-                    const held = groups.get(id) ?? [];
-                    return held.length === 0 || isAttributeReached(allowed, held);
-                  })
-              })
-        };
-      })
-  };
-};
 
 const router = base.router({
   entityTypes: {
@@ -534,19 +488,10 @@ const router = base.router({
 
     search: entities.search.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      const { workspace, ...filter } = input;
+      const { workspace, attribute_ids, ...filter } = input;
       const { db } = context;
       const access = context.event.context.access!;
-      const readable = localesAnywhere(access, 'data.view');
-      if (filter.outdated_locale !== undefined && !isViewable(readable, filter.outdated_locale)) {
-        throw new ORPCError('FORBIDDEN', {
-          message: 'You do not have access to this locale'
-        });
-      }
-      if (
-        filter.completeness_locale !== undefined &&
-        !isViewable(readable, filter.completeness_locale)
-      ) {
+      if (asksUnreadableLocale(access, filter)) {
         throw new ORPCError('FORBIDDEN', {
           message: 'You do not have access to this locale'
         });
@@ -554,16 +499,16 @@ const router = base.router({
       // Attributes out of reach are left out of matching, titles and the key columns
       const attributeReach = await viewableAttributesAnywhere(db, access, workspace);
       const everyAttribute = await db.attributes.listAttributes(workspace, true);
-      const { items, total } = await db.entities.searchEntities(workspace, {
-        ...filter,
-        ...catalogReach(access),
-        ...(await valueReachFilter(db, access, workspace, everyAttribute))
-      });
-      const keyAttributes = everyAttribute.filter(
+      const { items, total } = await db.entities.searchEntities(
+        workspace,
+        await reachedSearch(db, access, workspace, filter)
+      );
+      const asked = attribute_ids === undefined ? undefined : new Set(attribute_ids);
+      const columnAttributes = everyAttribute.filter(
         attribute =>
           !attribute.archived &&
-          attribute.key_attribute &&
-          appliesToType(attribute, filter.entity_type_id) &&
+          (asked?.has(attribute.id) ??
+            (attribute.key_attribute && appliesToType(attribute, filter.entity_type_id))) &&
           attributeReach(attribute.id)
       );
       const reachFor = authorize(access, 'data.view')
@@ -571,7 +516,7 @@ const router = base.router({
         : await valueReachOf(db, access, workspace);
       const resolved = await Promise.all(
         items.map(async ({ entity }) => {
-          if (keyAttributes.length === 0) return null;
+          if (columnAttributes.length === 0) return null;
           if (reachFor === undefined) return db.values.getResolved(workspace, entity.id);
           // The stored projection may hold a fallback from a locale out of reach
           return projectValues(db, workspace, entity.id, {
@@ -581,7 +526,7 @@ const router = base.router({
       );
       return {
         total,
-        columns: keyAttributes.map(({ id, label }) => ({
+        columns: columnAttributes.map(({ id, label }) => ({
           attribute_id: id,
           label
         })),
@@ -591,7 +536,7 @@ const router = base.router({
           title: title ?? entity.id,
           ...(completeness === null ? {} : { completeness }),
           values: Object.fromEntries(
-            keyAttributes.flatMap(attribute => {
+            columnAttributes.flatMap(attribute => {
               const text = listDisplayValue(attribute, resolved[index]?.[attribute.id]);
               return text === null ? [] : [[attribute.id, text]];
             })

@@ -73,6 +73,18 @@ export const NotificationsPage = () => {
                     Show in Changes
                   </Link>
                 )}
+                {item.view_id !== null && (
+                  <Link
+                    to="/$workspace/views/$viewId"
+                    params={{ workspace, viewId: item.view_id }}
+                    onClick={() => item.read_at === null && markRead.mutate([item.id])}
+                  >
+                    Open view
+                  </Link>
+                )}
+                {item.kind === 'view.changed' && item.view_id === null && (
+                  <span className={styles.meta}>This view is no longer available.</span>
+                )}
                 {item.read_at === null && (
                   <Button
                     size="sm"

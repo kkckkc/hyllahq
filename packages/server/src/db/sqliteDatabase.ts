@@ -22,6 +22,7 @@ import { SqliteVariantsDatabase } from '../domain/variants/db/sqliteVariants';
 import { SqliteEventsDatabase } from '../domain/events/db/sqliteEvents';
 import { SqliteWebhooksDatabase } from '../domain/webhooks/db/sqliteWebhooks';
 import { SqliteNotificationsDatabase } from '../domain/notifications/db/sqliteNotifications';
+import { SqliteSavedViewsDatabase } from '../domain/savedViews/db/sqliteSavedViews';
 import { SqliteAssetDeliveryDatabase } from '../domain/assets/db/sqliteAssetDelivery';
 import { SqliteAssetLinksDatabase } from '../domain/assets/db/sqliteAssetLinks';
 import { SqliteAssetsDatabase } from '../domain/assets/db/sqliteAssets';
@@ -62,6 +63,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   const assetLinks = new SqliteAssetLinksDatabase(db);
   const assetDelivery = new SqliteAssetDeliveryDatabase(db);
   const notifications = new SqliteNotificationsDatabase(db);
+  const savedViews = new SqliteSavedViewsDatabase(db);
   const changeRequests = new SqliteChangeRequestsDatabase(db);
 
   // There is a single connection, so transactions are queued rather than interleaved. Statements
@@ -96,6 +98,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     assetLinks,
     assetDelivery,
     notifications,
+    savedViews,
     changeRequests,
     core: {
       driver: 'sqlite',
@@ -148,6 +151,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     assetLinks,
     assetDelivery,
     notifications,
+    savedViews,
     changeRequests,
     core: {
       driver: 'sqlite',
