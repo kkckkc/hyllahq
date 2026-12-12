@@ -39328,7 +39328,7 @@
     "/workspaces/{workspace}/entities/{id}/history": {
       "get": {
         "operationId": "history.list",
-        "description": "The versions of a record, newest first.\n\nAccess: `data.view` in the workspace.",
+        "description": "The versions of a record, newest first. Alt-text changes outside the caller’s locale access are excluded before counting versions and changes.\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -39476,7 +39476,7 @@
     "/workspaces/{workspace}/entities/{id}/history/{sequence}": {
       "get": {
         "operationId": "history.get",
-        "description": "What one version changed on the record.\n\nAccess: `data.view` in the workspace.",
+        "description": "What one version changed on the record, with alt text limited to readable locales.\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -39638,7 +39638,7 @@
     "/workspaces/{workspace}/entities/{id}/history-compare": {
       "get": {
         "operationId": "history.compare",
-        "description": "The net change between two versions: the value before `from` against the value as of `to`. Equal values are left out.\n\nAccess: `data.view` in the workspace.",
+        "description": "The net change between two versions: the value before `from` against the value as of `to`. Equal values are left out. Alt text is limited to readable locales.\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -42833,7 +42833,7 @@
     "/workspaces/{workspace}/events": {
       "get": {
         "operationId": "events.list",
-        "description": "Events after a position, oldest first. A page holds whole change sets, so a position is never in the middle of one. Record and value events need data.view.\n\nAccess: `workspace.view` in the workspace.",
+        "description": "Events after a position, oldest first. A page holds whole change sets, so a position is never in the middle of one. Record and value events need data.view. Alt-text changes are limited to locales the caller can read on the record.\n\nAccess: `workspace.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -44561,7 +44561,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "description": "Images with a link that has no alt text in this locale"
+              "description": "Images with a link that has no alt text in this locale, for records the caller can read in that locale"
             },
             "allowEmptyValue": true,
             "allowReserved": true
@@ -47158,7 +47158,7 @@
     "/workspaces/{workspace}/entities/{id}/assets": {
       "get": {
         "operationId": "entityAssets.list",
-        "description": "The links of the record and of every record above it, each with whether it is hidden and whether the record has the asset. Own links come first, then those of each ancestor in turn, in the order they are shown\n\nAccess: `data.view` in the workspace.",
+        "description": "The links of the record and of every record above it, each with whether it is hidden and whether the record has the asset. Own links come first, then those of each ancestor in turn, in the order they are shown. Alt text is limited to locales the caller can read on the record.\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -48619,7 +48619,7 @@
     "/workspaces/{workspace}/entities/{id}/assets/preview": {
       "get": {
         "operationId": "assetPreview.get",
-        "description": "What a channel receives of the record’s assets in a locale: those delivered, with their renditions and the locale fallbacks used, those held back and why, and the result of the channel’s rules\n\nAccess: `data.view` in the workspace.",
+        "description": "What a channel receives of the record’s assets in a locale: those delivered, with their renditions and the locale fallbacks used, those held back and why, and the result of the channel’s rules. The requested locale must be readable on the record, and alt text uses only readable locales.\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",

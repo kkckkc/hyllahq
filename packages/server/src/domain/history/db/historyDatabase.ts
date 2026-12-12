@@ -39,24 +39,27 @@ export type HistoryVersionDb = {
 export type HistoryDatabase = {
   /** Appends changes to an existing change set. */
   insertChanges(changes: EntityChangeDb[]): Promise<void>;
-  /** The versions of one record, newest first. */
+  /** The versions of one record, newest first, after applying any alt-text locale limit. */
   listVersions(
     workspaceId: string,
     entityId: string,
     limit: number,
-    offset: number
+    offset: number,
+    altLocales?: 'all' | readonly string[]
   ): Promise<{ items: HistoryVersionDb[]; total: number }>;
   /** The changes a record had at `sequence`, in order; empty when it had none then. */
   listChangesAt(
     workspaceId: string,
     entityId: string,
-    sequence: number
+    sequence: number,
+    altLocales?: 'all' | readonly string[]
   ): Promise<{ version: HistoryVersionDb; changes: EntityChangeDb[] } | null>;
   /** Changes to the record with `after < sequence <= upTo`, in sequence order. */
   listChangesBetween(
     workspaceId: string,
     entityId: string,
     after: number,
-    upTo: number
+    upTo: number,
+    altLocales?: 'all' | readonly string[]
   ): Promise<(EntityChangeDb & { sequence: number })[]>;
 };

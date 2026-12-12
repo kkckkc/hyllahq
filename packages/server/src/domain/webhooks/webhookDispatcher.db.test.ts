@@ -6,6 +6,7 @@ import type { WebhookConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { createDatabase } from '../../db/factory';
 import { recordAudit } from '../audit/auditService';
+import { recordChanges } from '../history/historyService';
 import type { WebhookDb } from './db/webhooksDatabase';
 import { retryDelayMs } from './webhookDelivery';
 import { createWebhookDispatcher } from './webhookDispatcher';
@@ -242,6 +243,100 @@ describe('webhook dispatcher', () => {
     await dispatcher().tick();
     expect(received).toEqual([]);
     expect((await reload(hook.id)).position).toBe(last);
+  });
+
+  it('applies both the owner and webhook locale limits to alt-text events', async () => {
+    const workspaceId = 'default';
+    const entityId = randomUUID();
+    const typeId = randomUUID();
+    const familyId = randomUUID();
+    await db.entities.createEntityType({
+      id: typeId,
+      workspace_id: workspaceId,
+      code: 'product',
+      label: 'Product',
+      plugin: null,
+      sort_order: 0,
+      created_at: clock,
+      updated_at: clock
+    });
+    await db.entities.createFamily({
+      id: familyId,
+      workspace_id: workspaceId,
+      entity_type_id: typeId,
+      code: 'default',
+      label: 'Default',
+      is_default: true,
+      sort_order: 0,
+      created_at: clock,
+      updated_at: clock
+    });
+    await db.entities.createEntity({
+      id: entityId,
+      workspace_id: workspaceId,
+      entity_type_id: typeId,
+      family_id: familyId,
+      parent_id: null,
+      variant_definition_id: null,
+      axis_key: null,
+      status: 'draft',
+      created_at: clock,
+      updated_at: clock
+    });
+    for (const code of ['en', 'fr', 'sv-SE']) {
+      await db.locales.createLocale({
+        workspace_id: workspaceId,
+        code,
+        label: code,
+        fallback_code: null,
+        enabled: true,
+        created_at: clock
+      });
+    }
+    await db.workspaces.setMemberGrants(
+      workspaceId,
+      ownerId,
+      [{ role_id: 'viewer', catalogs: [], locales: ['sv-SE', 'fr'], attribute_groups: [] }],
+      clock
+    );
+    const hook = await webhook({ topics: ['records'], locales: ['sv-SE', 'en'] });
+    const edit = (locales: string[]) =>
+      db.core.transaction(tx =>
+        recordChanges(
+          tx,
+          { workspaceId, actor: ownerId },
+          locales.map(locale => ({
+            entityId,
+            kind: 'asset_alt',
+            targetKey: `link|${locale}`,
+            old: null,
+            new: { locale, text: `Description in ${locale}` }
+          }))
+        )
+      );
+
+    await edit(['en', 'fr']);
+    const first = await db.events.headSequence(workspaceId);
+    await dispatcher().tick();
+    expect(received).toEqual([]);
+    expect((await reload(hook.id)).position).toBe(first);
+
+    await edit(['en', 'sv-SE', 'fr']);
+    const second = await db.events.headSequence(workspaceId);
+    await dispatcher().tick();
+    expect(received.map(delivery => delivery.json)).toMatchObject([
+      {
+        position: second,
+        events: [
+          {
+            topic: 'records',
+            type: 'record.updated',
+            changes: [{ kind: 'asset_alt', target_key: 'link|sv-SE' }]
+          }
+        ]
+      }
+    ]);
+    expect((await reload(hook.id)).position).toBe(second);
   });
 
   it('pauses a webhook whose owner can no longer see the workspace', async () => {

@@ -168,18 +168,24 @@ const AltRow = ({
 export const LocalisedMetadata = ({
   item,
   canEdit,
-  entityId
+  entityId,
+  readableLocales
 }: {
   item: EntityAsset;
   canEdit: boolean;
   entityId: string;
+  readableLocales: 'all' | readonly string[];
 }) => {
   const workspace = useWorkspaceId();
   const locales = useQuery(localesQuery(workspace));
   const enabled = (locales.data ?? []).filter(locale => locale.enabled);
-  if (enabled.length === 0) return null;
-
-  const codes = enabled.map(locale => locale.code);
+  const codes = enabled
+    .map(locale => locale.code)
+    .filter(
+      code =>
+        item.asset.kind !== 'image' || readableLocales === 'all' || readableLocales.includes(code)
+    );
+  if (codes.length === 0) return null;
   const missing = missingLocalesOf(item, codes);
   const noun = LOCALISED_NOUN[item.asset.kind];
   // Alt text is the link's own, so only the level that holds the link can change it
@@ -204,7 +210,7 @@ export const LocalisedMetadata = ({
               key={code}
               item={item}
               locale={code}
-              chain={fallbackChainOf(enabled, code)}
+              chain={fallbackChainOf(enabled, code).filter(fallback => codes.includes(fallback))}
               canEdit={editable}
               entityId={entityId}
             />

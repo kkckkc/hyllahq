@@ -1,5 +1,4 @@
 import { assetDeliveryContract } from '@hyllahq/api-types/assetDeliveryContract';
-import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
@@ -12,7 +11,7 @@ import {
   refreshCompletenessBelow
 } from '../completeness/completenessService';
 import { openChangeSet } from '../history/historyService';
-import { isViewable } from '../workspace/recordAccess';
+import { isViewable, viewableLocales } from '../workspace/recordAccess';
 import { channelsOf, recordChannelChange } from './assetLinkHistory';
 import { enqueueRenditions } from './assetRenditionStore';
 import { loadChannelDelivery, toRule } from './channelAssetService';
@@ -113,10 +112,23 @@ const router = base.router({
       found(await context.db.entities.getEntity(workspace, id), 'Entity not found');
       found(await context.db.locales.getChannel(workspace, channel), 'Channel not found');
       found(await context.db.locales.getLocale(workspace, locale), 'Locale not found');
-      if (!isViewable(localesAnywhere(context.event.context.access!, 'data.view'), locale)) {
+      const locales = await viewableLocales(
+        context.db,
+        context.event.context.access!,
+        workspace,
+        id
+      );
+      if (!isViewable(locales, locale)) {
         throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
       }
-      const delivery = await loadChannelDelivery(context.db, workspace, id, channel, locale);
+      const delivery = await loadChannelDelivery(
+        context.db,
+        workspace,
+        id,
+        channel,
+        locale,
+        locales
+      );
       const assets = new Map(
         (
           await toAssets(

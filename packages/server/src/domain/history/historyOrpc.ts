@@ -9,7 +9,7 @@ import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { AttributeValueError } from '../attributes/attributeValues';
 import { ValueError } from '../values/valueService';
 import type { EntityChangeDb, HistoryVersionDb } from './db/historyDatabase';
-import { viewableValues } from '../workspace/recordAccess';
+import { viewableLocales, viewableValues } from '../workspace/recordAccess';
 import { netChanges, parseValueTargetKey } from './historyService';
 import { RestoreError, restoreEntity } from './restoreService';
 
@@ -36,6 +36,11 @@ const toChange = (
   old_value: change.old_value,
   new_value: change.new_value
 });
+
+const readableLocales = (
+  { db, event }: Context,
+  { workspace, id }: { workspace: string; id: string }
+) => viewableLocales(db, event.context.access!, workspace, id);
 
 /**
  * Value changes at locales or of attributes the user cannot read are left out; other changes are
@@ -64,7 +69,8 @@ const router = base.router({
         input.workspace,
         input.id,
         input.limit,
-        input.offset
+        input.offset,
+        await readableLocales(context, input)
       );
       return { items: items.map(toVersion), total };
     }),
@@ -72,7 +78,12 @@ const router = base.router({
     get: base.history.get.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const result = found(
-        await context.db.history.listChangesAt(input.workspace, input.id, input.sequence),
+        await context.db.history.listChangesAt(
+          input.workspace,
+          input.id,
+          input.sequence,
+          await readableLocales(context, input)
+        ),
         'Version not found'
       );
       const changes = await readable(context, input.workspace, input.id, result.changes);
@@ -93,7 +104,8 @@ const router = base.router({
         input.workspace,
         input.id,
         input.from,
-        input.to
+        input.to,
+        await readableLocales(context, input)
       );
       return {
         changes: (await readable(context, input.workspace, input.id, netChanges(changes))).map(

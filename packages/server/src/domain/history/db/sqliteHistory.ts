@@ -20,6 +20,15 @@ const mapVersion = (row: Record<string, unknown>) =>
 const versionColumns = `c.sequence, c.actor, c.token, c.job, c.source, c.message, c.created_at,
   COUNT(*) AS change_count`;
 
+const altVisibility = (locales: 'all' | readonly string[]) =>
+  locales === 'all'
+    ? { clause: '', params: [] }
+    : {
+        clause: `AND (e.kind <> 'asset_alt' OR (instr(e.target_key, '|') > 1
+          AND substr(e.target_key, instr(e.target_key, '|') + 1) IN (SELECT value FROM json_each(?))))`,
+        params: [JSON.stringify(locales)]
+      };
+
 export class SqliteHistoryDatabase extends SqliteDatabaseBase implements HistoryDatabase {
   async insertChanges(changes: EntityChangeDb[]) {
     for (const change of changes) {
@@ -41,51 +50,71 @@ export class SqliteHistoryDatabase extends SqliteDatabaseBase implements History
     }
   }
 
-  async listVersions(workspaceId: string, entityId: string, limit: number, offset: number) {
+  async listVersions(
+    workspaceId: string,
+    entityId: string,
+    limit: number,
+    offset: number,
+    altLocales: 'all' | readonly string[] = 'all'
+  ) {
+    const { clause, params } = altVisibility(altLocales);
     const { total } = this.get<{ total: number }>(
-      `SELECT COUNT(DISTINCT change_set_id) AS total FROM entity_change
-       WHERE workspace_id = ? AND entity_id = ?`,
-      [workspaceId, entityId]
+      `SELECT COUNT(DISTINCT e.change_set_id) AS total FROM entity_change e
+       WHERE e.workspace_id = ? AND e.entity_id = ? ${clause}`,
+      [workspaceId, entityId, ...params]
     )!;
     const items = this.all(
       `SELECT ${versionColumns}
        FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
-       WHERE e.workspace_id = ? AND e.entity_id = ?
+       WHERE e.workspace_id = ? AND e.entity_id = ? ${clause}
        GROUP BY c.id ORDER BY c.sequence DESC LIMIT ? OFFSET ?`,
-      [workspaceId, entityId, limit, offset],
+      [workspaceId, entityId, ...params, limit, offset],
       mapVersion
     );
     return { items, total };
   }
 
-  async listChangesAt(workspaceId: string, entityId: string, sequence: number) {
+  async listChangesAt(
+    workspaceId: string,
+    entityId: string,
+    sequence: number,
+    altLocales: 'all' | readonly string[] = 'all'
+  ) {
+    const { clause, params } = altVisibility(altLocales);
     const version = this.all(
       `SELECT ${versionColumns}
        FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
-       WHERE e.workspace_id = ? AND e.entity_id = ? AND c.sequence = ?
+       WHERE e.workspace_id = ? AND e.entity_id = ? AND c.sequence = ? ${clause}
        GROUP BY c.id`,
-      [workspaceId, entityId, sequence],
+      [workspaceId, entityId, sequence, ...params],
       mapVersion
     )[0];
     if (!version) return null;
     const changes = this.all(
       `SELECT e.*, c.sequence
        FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
-       WHERE e.workspace_id = ? AND e.entity_id = ? AND c.sequence = ?
+       WHERE e.workspace_id = ? AND e.entity_id = ? AND c.sequence = ? ${clause}
        ORDER BY e.ordinal`,
-      [workspaceId, entityId, sequence],
+      [workspaceId, entityId, sequence, ...params],
       mapChange
     );
     return { version, changes };
   }
 
-  async listChangesBetween(workspaceId: string, entityId: string, after: number, upTo: number) {
+  async listChangesBetween(
+    workspaceId: string,
+    entityId: string,
+    after: number,
+    upTo: number,
+    altLocales: 'all' | readonly string[] = 'all'
+  ) {
+    const { clause, params } = altVisibility(altLocales);
     return this.all(
       `SELECT e.*, c.sequence
        FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
-       WHERE e.workspace_id = ? AND e.entity_id = ? AND c.sequence > ? AND c.sequence <= ?
+       WHERE e.workspace_id = ? AND e.entity_id = ? AND c.sequence > ? AND c.sequence <= ? ${clause}
        ORDER BY c.sequence, e.ordinal`,
-      [workspaceId, entityId, after, upTo],
+      [workspaceId, entityId, after, upTo, ...params],
       mapChange
     );
   }

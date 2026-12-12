@@ -753,6 +753,7 @@ export const EntityDetailPage = ({
           treeItems={inTree ? treeItems : []}
           attributes={attributes.data ?? []}
           canEdit={canEdit}
+          readableLocales={readableLocales}
         />
       ) : tab === 'classification' ? (
         <ClassificationPanel

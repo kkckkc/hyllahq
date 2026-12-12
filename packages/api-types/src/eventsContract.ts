@@ -82,7 +82,7 @@ export const eventsContract = {
         method: 'GET',
         path: '/workspaces/{workspace}/events',
         description:
-          'Events after a position, oldest first. A page holds whole change sets, so a position is never in the middle of one. Record and value events need data.view.'
+          'Events after a position, oldest first. A page holds whole change sets, so a position is never in the middle of one. Record and value events need data.view. Alt-text changes are limited to locales the caller can read on the record.'
       })
       .input(
         workspaceParam.extend({
