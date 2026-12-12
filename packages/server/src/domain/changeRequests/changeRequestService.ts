@@ -169,6 +169,30 @@ const requireStatus = (request: ChangeRequestDb, ...allowed: ChangeRequestStatus
   }
 };
 
+/**
+ * A request its author is about to change. They must still be allowed to edit every value it
+ * holds, as their access may have narrowed since, or they may be calling with a narrower token.
+ */
+const loadOwnRequest = async (
+  db: DatabaseAdapter,
+  actor: Actor,
+  id: string,
+  ...allowed: ChangeRequestStatus[]
+): Promise<RequestRow> => {
+  const row = await loadRequest(db, actor, id);
+  requireAuthor(row.request, actor);
+  requireStatus(row.request, ...allowed);
+  await requireValueRights(
+    db,
+    actor.access,
+    actor.workspaceId,
+    row.request.entity_id,
+    row.items,
+    'data.edit'
+  );
+  return row;
+};
+
 const save = async (
   db: DatabaseAdapter,
   request: ChangeRequestDb,
@@ -293,9 +317,7 @@ export const updateDraft = async (
   input: { title?: string | undefined; items?: readonly ChangeRequestItemInput[] | undefined }
 ): Promise<RequestRow> =>
   db.core.transaction(async tx => {
-    const { request, items } = await loadRequest(tx, actor, id);
-    requireAuthor(request, actor);
-    requireStatus(request, 'draft');
+    const { request, items } = await loadOwnRequest(tx, actor, id, 'draft');
     let held = items;
     if (input.items !== undefined) {
       held = await stage(tx, actor, request.entity_id, input.items, id);
@@ -315,17 +337,7 @@ export const submitRequest = async (
   id: string
 ): Promise<RequestRow> =>
   db.core.transaction(async tx => {
-    const { request, items } = await loadRequest(tx, actor, id);
-    requireAuthor(request, actor);
-    requireStatus(request, 'draft');
-    await requireValueRights(
-      tx,
-      actor.access,
-      actor.workspaceId,
-      request.entity_id,
-      items,
-      'data.edit'
-    );
+    const { request, items } = await loadOwnRequest(tx, actor, id, 'draft');
     const now = new Date();
     const updated = await save(tx, request, { status: 'pending', submitted_at: now });
     await notifyApprovers(tx, updated, items);
@@ -338,9 +350,7 @@ export const withdrawRequest = async (
   id: string
 ): Promise<RequestRow> =>
   db.core.transaction(async tx => {
-    const { request, items } = await loadRequest(tx, actor, id);
-    requireAuthor(request, actor);
-    requireStatus(request, 'draft', 'pending');
+    const { request, items } = await loadOwnRequest(tx, actor, id, 'draft', 'pending');
     return { request: await save(tx, request, { status: 'withdrawn' }), items };
   });
 
@@ -350,9 +360,7 @@ export const reopenRequest = async (
   id: string
 ): Promise<RequestRow> =>
   db.core.transaction(async tx => {
-    const { request, items } = await loadRequest(tx, actor, id);
-    requireAuthor(request, actor);
-    requireStatus(request, 'rejected', 'withdrawn');
+    const { request, items } = await loadOwnRequest(tx, actor, id, 'rejected', 'withdrawn');
     return {
       request: await save(tx, request, {
         status: 'draft',
