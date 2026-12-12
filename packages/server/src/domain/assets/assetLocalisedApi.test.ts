@@ -98,6 +98,8 @@ const linked = async (assetId: string, role = 'gallery') => {
   return ((await response.json()) as { id: string }).id;
 };
 
+const unlink = (linkId: string) => call('DELETE', `${base}/entities/${entityId}/assets/${linkId}`);
+
 const setAlt = (linkId: string, locale: string, text: string | null, cookie = admin) =>
   call('PUT', `${base}/entities/${entityId}/assets/${linkId}/alt/${locale}`, { text }, cookie);
 
@@ -247,21 +249,30 @@ describe('alt text', () => {
     expect((await setAlt(link, 'en', 'A jacket', swedishEditor)).status).toBe(403);
   });
 
+  const historyPath = () => `${base}/entities/${entityId}/history`;
+
   const versions = async () =>
     (
-      (await (await call('GET', `${base}/entities/${entityId}/history`)).json()) as {
-        items: { sequence: number }[];
+      (await (await call('GET', historyPath())).json()) as {
+        items: { sequence: number; message: string | null }[];
       }
     ).items;
+
+  const changesOf = async (sequence: number) => {
+    const response = await call('GET', `${historyPath()}/${sequence}`);
+    expect(response.status).toBe(200);
+    const { changes } = (await response.json()) as {
+      changes: { kind: string; target_key: string; old_value: unknown; new_value: unknown }[];
+    };
+    return changes;
+  };
+
+  const restore = (sequence: number) => call('POST', `${historyPath()}/${sequence}/restore`);
 
   const altChanges = async () => {
     const found: { old_value: unknown; new_value: unknown }[] = [];
     for (const { sequence } of (await versions()).toReversed()) {
-      const { changes } = (await (
-        await call('GET', `${base}/entities/${entityId}/history/${sequence}`)
-      ).json()) as {
-        changes: { kind: string; old_value: unknown; new_value: unknown }[];
-      };
+      const changes = await changesOf(sequence);
       found.push(...changes.filter(change => change.kind === 'asset_alt'));
     }
     return found.map(change => [change.old_value, change.new_value]);
@@ -272,7 +283,7 @@ describe('alt text', () => {
     await setAlt(link, 'en', 'A jacket');
     await setAlt(link, 'en', 'A jacket'); // the same text is not a change
     await setAlt(link, 'en', 'A green jacket');
-    await call('DELETE', `${base}/entities/${entityId}/assets/${link}`);
+    await unlink(link);
 
     const state = (text: string) => ({
       asset_name: 'front.jpg',
@@ -293,12 +304,91 @@ describe('alt text', () => {
     await setAlt(link, 'en', 'A green jacket');
     await setAlt(link, 'sv-SE', 'En jacka');
 
-    const restored = await call(
-      'POST',
-      `${base}/entities/${entityId}/history/${earlier!.sequence}/restore`
-    );
+    const restored = await restore(earlier!.sequence);
     expect(restored.status, await restored.clone().text()).toBe(200);
     expect(await altOf()).toEqual([{ en: 'A jacket' }]);
+  });
+
+  it('recreates an unlinked image with its historical alt text in one version', async () => {
+    const image = await assetOf('image');
+    const link = await linked(image.id);
+    expect((await setAlt(link, 'en', 'A jacket')).status).toBe(200);
+    expect((await setAlt(link, 'sv-SE', 'En jacka')).status).toBe(200);
+    const [target] = await versions();
+    expect((await setAlt(link, 'en', 'A green jacket')).status).toBe(200);
+    expect((await unlink(link)).status).toBe(200);
+    const replacement = await linked(image.id);
+    const previousVersions = await versions();
+
+    const restored = await restore(target!.sequence);
+    expect(restored.status, await restored.clone().text()).toBe(200);
+    const { sequence } = (await restored.json()) as { sequence: number };
+    expect(await db.assetLinks.getLink('default', link)).toMatchObject({ asset_id: image.id });
+    expect(await db.assetLinks.getLink('default', replacement)).toBeNull();
+    expect(await altOf()).toEqual([{ en: 'A jacket', 'sv-SE': 'En jacka' }]);
+    expect(await versions()).toEqual([
+      expect.objectContaining({ sequence, message: `Restored version ${target!.sequence}` }),
+      ...previousVersions
+    ]);
+    expect(await changesOf(sequence)).toMatchObject([
+      { kind: 'asset', target_key: replacement, new_value: null },
+      { kind: 'asset', target_key: link, old_value: null, new_value: { asset_id: image.id } },
+      { kind: 'asset_alt', target_key: `${link}|en`, new_value: { text: 'A jacket' } },
+      { kind: 'asset_alt', target_key: `${link}|sv-SE`, new_value: { text: 'En jacka' } }
+    ]);
+  });
+
+  it('removes a later link and records its alt-text removals so they can be restored', async () => {
+    const archived = await call('PATCH', `${base}/entities/${entityId}`, { status: 'archived' });
+    expect(archived.status).toBe(200);
+    const [beforeLink] = await versions();
+    const image = await assetOf('image', 'front.jpg');
+    const link = await linked(image.id);
+    expect((await setAlt(link, 'en', 'A jacket')).status).toBe(200);
+    const previousVersions = await versions();
+
+    const restored = await restore(beforeLink!.sequence);
+    expect(restored.status, await restored.clone().text()).toBe(200);
+    const { sequence } = (await restored.json()) as { sequence: number };
+    expect(await altOf()).toEqual([]);
+    expect(await db.assetLinks.listAlt('default', [link])).toEqual([]);
+    expect(await versions()).toEqual([
+      expect.objectContaining({ sequence, message: `Restored version ${beforeLink!.sequence}` }),
+      ...previousVersions
+    ]);
+    expect(await changesOf(sequence)).toEqual([
+      {
+        kind: 'asset_alt',
+        target_key: `${link}|en`,
+        old_value: { asset_name: 'front.jpg', locale: 'en', text: 'A jacket' },
+        new_value: null
+      },
+      expect.objectContaining({ kind: 'asset', target_key: link, new_value: null })
+    ]);
+
+    const linkedAgain = await restore(previousVersions[0]!.sequence);
+    expect(linkedAgain.status, await linkedAgain.clone().text()).toBe(200);
+    expect(await db.assetLinks.getLink('default', link)).toMatchObject({ asset_id: image.id });
+    expect(await altOf()).toEqual([{ en: 'A jacket' }]);
+  });
+
+  it('rolls back the recreated link and history if a historical locale is gone', async () => {
+    const locale = await call('POST', `${base}/locales`, { code: 'fr', label: 'French' });
+    expect(locale.status, await locale.clone().text()).toBe(201);
+    const link = await linked((await assetOf('image')).id);
+    expect((await setAlt(link, 'en', 'A jacket')).status).toBe(200);
+    expect((await setAlt(link, 'fr', 'Une veste')).status).toBe(200);
+    const [target] = await versions();
+    expect((await unlink(link)).status).toBe(200);
+    expect((await call('DELETE', `${base}/locales/fr`)).status).toBe(200);
+    const previousVersions = await versions();
+
+    const restored = await restore(target!.sequence);
+    expect(restored.status).toBe(400);
+    expect(await restored.json()).toMatchObject({ message: "Locale 'fr' no longer exists" });
+    expect(await db.assetLinks.getLink('default', link)).toBeNull();
+    expect(await db.assetLinks.listAlt('default', [link])).toEqual([]);
+    expect(await versions()).toEqual(previousVersions);
   });
 
   it('filters the library to images with a link that lacks alt text in a locale', async () => {
