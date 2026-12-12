@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import postgres from 'postgres';
 import { createDatabase } from '../factory';
+import { installResetFunction } from './resetFunction';
 
 export const TEMPLATE_PREFIX = 'hh_tpl_';
 
@@ -48,22 +49,45 @@ export const dropPostgresDatabase = async (adminUrl: string, name: string) => {
 /** Templates older than this belong to a killed run; younger ones may be in use by a parallel run. */
 const STALE_AFTER_MS = 60 * 60 * 1000;
 
+/** Matches `hh_tpl_<epoch ms>_<id>` and `test_<epoch ms>_<template id>_<id>`. */
 const isStale = (name: string) => {
-  const created = Number(name.split('_')[2]);
-  return Number.isFinite(created) && Date.now() - created > STALE_AFTER_MS;
+  const created = /^(?:hh_tpl|test)_(\d{13})_/.exec(name)?.[1];
+  return created !== undefined && Date.now() - Number(created) > STALE_AFTER_MS;
+};
+
+const listDatabases = (adminUrl: string, prefix: string) =>
+  withAdmin(
+    adminUrl,
+    sql => sql<{ datname: string }[]>`
+      SELECT datname FROM pg_database WHERE starts_with(datname, ${prefix})`
+  );
+
+/** Names for the clones of `template` start with this. */
+const testDatabasePrefix = (template: string) => `test_${template.slice(TEMPLATE_PREFIX.length)}_`;
+
+export const testDatabaseName = (template: string) =>
+  `${testDatabasePrefix(template)}${randomBytes(8).toString('hex')}`;
+
+export const resetPostgresDatabase = (adminUrl: string, name: string) =>
+  withAdmin(withDatabaseName(adminUrl, name), sql => sql`SELECT test_reset.run()`);
+
+/** Drops the template and the clones made from it. */
+export const dropTemplate = async (adminUrl: string, template: string) => {
+  const clones = await listDatabases(adminUrl, testDatabasePrefix(template));
+  for (const { datname } of clones) await dropPostgresDatabase(adminUrl, datname);
+  await dropPostgresDatabase(adminUrl, template);
 };
 
 /**
  * Creates a database with all migrations applied, to be cloned with `CREATE DATABASE ... TEMPLATE`.
- * Leftover templates from killed runs are removed first. Names are `hh_tpl_<epoch ms>_<id>`.
+ * Leftover databases from killed runs are removed first.
  */
 export const buildTemplate = async (adminUrl: string) => {
-  const stale = await withAdmin(
-    adminUrl,
-    sql => sql<{ datname: string }[]>`
-      SELECT datname FROM pg_database WHERE datname LIKE ${`${TEMPLATE_PREFIX}%`}`
-  );
-  for (const { datname } of stale.filter(({ datname }) => isStale(datname)))
+  const leftovers = [
+    ...(await listDatabases(adminUrl, TEMPLATE_PREFIX)),
+    ...(await listDatabases(adminUrl, 'test_'))
+  ];
+  for (const { datname } of leftovers.filter(({ datname }) => isStale(datname)))
     await dropPostgresDatabase(adminUrl, datname);
 
   const canCreate = await withAdmin(
@@ -82,5 +106,6 @@ export const buildTemplate = async (adminUrl: string) => {
   // Applies the migrations; the connections must be closed before the database can be a template
   const db = await createDatabase({ driver: 'postgres', url: withDatabaseName(adminUrl, name) });
   await db.core.close();
+  await installResetFunction(withDatabaseName(adminUrl, name));
   return name;
 };

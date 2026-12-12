@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import type { DatabaseAdapter } from '../database';
 import { createDatabase } from '../factory';
-import { createPostgresDatabase, dropPostgresDatabase, withDatabaseName } from './postgresTemplate';
+import {
+  createPostgresDatabase,
+  resetPostgresDatabase,
+  testDatabaseName,
+  withDatabaseName
+} from './postgresTemplate';
 
 export type TestDatabase = {
   db: DatabaseAdapter;
@@ -10,16 +15,31 @@ export type TestDatabase = {
   postgresConnection?: { url: string; schema?: string };
 };
 
+/** Clones that no test is using. Vitest isolates modules, so each test file has its own. */
+const idle: string[] = [];
+
+/** An empty database made from the template: a reused clone, reset, or a new one. */
+const acquireClone = async (url: string, template: string) => {
+  const reused = idle.pop();
+  if (reused) {
+    await resetPostgresDatabase(url, reused);
+    return reused;
+  }
+  const name = testDatabaseName(template);
+  await createPostgresDatabase(url, name, template);
+  return name;
+};
+
 /**
- * Each test gets its own database, cloned from the template the global setup migrated once.
- * Without a template (global setup not run) it falls back to a fresh schema.
+ * Tests in a file take turns using one database, cloned from the template the global setup migrated
+ * once, and reset between them. The global setup drops the clones when the run ends.
+ * Without a template (global setup not run) each test falls back to a fresh schema.
  */
 export const createPostgresTestDatabase = async (url: string): Promise<TestDatabase> => {
   const template = process.env['TEST_DATABASE_TEMPLATE'];
-  const name = `test_${randomUUID().replaceAll('-', '')}`;
 
   if (template) {
-    await createPostgresDatabase(url, name, template);
+    const name = await acquireClone(url, template);
     const postgresConnection = { url: withDatabaseName(url, name) };
     const db = await createDatabase({ driver: 'postgres', url: postgresConnection.url });
     return {
@@ -27,11 +47,12 @@ export const createPostgresTestDatabase = async (url: string): Promise<TestDatab
       postgresConnection,
       dispose: async () => {
         await db.core.close();
-        await dropPostgresDatabase(url, name);
+        idle.push(name);
       }
     };
   }
 
+  const name = `test_${randomUUID().replaceAll('-', '')}`;
   const admin = postgres(url, { onnotice: () => {} });
   await admin`CREATE SCHEMA ${admin(name)}`;
   const postgresConnection = { url, schema: name };
@@ -49,8 +70,8 @@ export const createPostgresTestDatabase = async (url: string): Promise<TestDatab
 };
 
 /**
- * A fresh, migrated database for a `*.db.test.ts` file: in-memory SQLite, or a PostgreSQL clone
- * when `TEST_DB_DRIVER=postgres` (needs `TEST_DATABASE_URL`). Closing it also drops the clone.
+ * An empty, migrated database for a `*.db.test.ts` file: in-memory SQLite, or a PostgreSQL clone
+ * when `TEST_DB_DRIVER=postgres` (needs `TEST_DATABASE_URL`). Closing it frees the clone for reuse.
  */
 export const createTestDatabase = async (): Promise<DatabaseAdapter> => {
   if (process.env['TEST_DB_DRIVER'] !== 'postgres') {
