@@ -151,7 +151,9 @@ export const changeRequestsContract = {
       .route({
         method: 'PATCH',
         path: '/workspaces/{workspace}/change-requests/{id}',
-        description: 'Changes the title or replaces the items of a draft; only its author may'
+        description:
+          'Changes the title or replaces the items of a draft; only its author may, with edit ' +
+          'access to every value it holds and every replacement'
       })
       .input(
         requestParam.extend({
@@ -174,7 +176,9 @@ export const changeRequestsContract = {
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/change-requests/{id}/withdraw',
-        description: 'Takes back a draft or pending request; only its author may'
+        description:
+          'Takes back a draft or pending request; only its author may, with edit access to every ' +
+          'value it holds'
       })
       .input(requestParam)
       .output(changeRequestSchema),
@@ -183,7 +187,9 @@ export const changeRequestsContract = {
       .route({
         method: 'POST',
         path: '/workspaces/{workspace}/change-requests/{id}/reopen',
-        description: 'Turns a rejected or withdrawn request back into a draft; only its author may'
+        description:
+          'Turns a rejected or withdrawn request back into a draft; only its author may, with ' +
+          'edit access to every value it holds'
       })
       .input(requestParam)
       .output(changeRequestSchema),

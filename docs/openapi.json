@@ -30860,7 +30860,7 @@
       },
       "patch": {
         "operationId": "changeRequests.update",
-        "description": "Changes the title or replaces the items of a draft; only its author may\n\nAccess: `data.edit` in the workspace.",
+        "description": "Changes the title or replaces the items of a draft; only its author may, with edit access to every value it holds and every replacement\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -31398,7 +31398,7 @@
     "/workspaces/{workspace}/change-requests/{id}/withdraw": {
       "post": {
         "operationId": "changeRequests.withdraw",
-        "description": "Takes back a draft or pending request; only its author may\n\nAccess: `data.edit` in the workspace.",
+        "description": "Takes back a draft or pending request; only its author may, with edit access to every value it holds\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -31642,7 +31642,7 @@
     "/workspaces/{workspace}/change-requests/{id}/reopen": {
       "post": {
         "operationId": "changeRequests.reopen",
-        "description": "Turns a rejected or withdrawn request back into a draft; only its author may\n\nAccess: `data.edit` in the workspace.",
+        "description": "Turns a rejected or withdrawn request back into a draft; only its author may, with edit access to every value it holds\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",

@@ -249,8 +249,9 @@
       Users who may edit a record can propose their edits to its values instead of saving them: the edits are kept
       as a draft that only the author sees, or submitted for approval, and the record stays as it is meanwhile.
       Values are checked as for a real save when proposed. The author can edit a draft, withdraw a request, and
-      reopen a rejected or withdrawn one as a draft. A record shows how many changes are proposed for it, and a
-      Changes page lists requests waiting for the user's approval, the user's own, or all of them.
+      reopen a rejected or withdrawn one as a draft, as long as they may still edit every value on the request. A
+      record shows how many changes are proposed for it, and a Changes page lists requests waiting for the user's
+      approval, the user's own, or all of them.
 
     - @id:hh.catalog.change-approval
       Users who may approve changes for a record, a locale and an attribute group (see hh.access.approve) review a
