@@ -3,6 +3,7 @@ import type {
   CandidateKey,
   ChangeSetDb,
   ResolvedValues,
+  SearchValueDb,
   ValueCandidateDb,
   ValueChangeDb,
   ValuesDatabase
@@ -167,6 +168,27 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
       VALUES (${workspaceId}, ${entityId}, ${this.json(resolved)})
       ON CONFLICT (workspace_id, entity_id) DO UPDATE SET resolved = EXCLUDED.resolved
     `.catch(normalizePostgresError);
+  }
+
+  async replaceSearchValues(
+    workspaceId: string,
+    entityId: string,
+    rootId: string,
+    values: readonly SearchValueDb[]
+  ) {
+    await this.sql`
+      DELETE FROM search_value WHERE workspace_id = ${workspaceId} AND entity_id = ${entityId}
+    `.catch(normalizePostgresError);
+    // In slices, so that one statement stays below the limit on parameters
+    for (let start = 0; start < values.length; start += 1000) {
+      const rows = values.slice(start, start + 1000).map(value => ({
+        workspace_id: workspaceId,
+        entity_id: entityId,
+        root_id: rootId,
+        ...value
+      }));
+      await this.sql`INSERT INTO search_value ${this.sql(rows)}`.catch(normalizePostgresError);
+    }
   }
 
   async deleteAllResolved(workspaceId: string) {

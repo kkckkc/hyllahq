@@ -10,7 +10,8 @@ import type {
   FamilyDb,
   GroupLinkDb
 } from './entitiesDatabase';
-import { likePattern } from './entitiesDatabase';
+import { likePattern, MIN_INDEXED_QUERY, numericBound, withoutFacet } from './entitiesDatabase';
+import type { AttributeFilter, FacetValue } from '@hyllahq/api-types/entitiesContract';
 
 const dates = (row: Record<string, unknown>) => ({
   created_at: new Date(row['created_at'] as string),
@@ -305,38 +306,122 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     );
   }
 
+  /**
+   * The values the user may read, as a condition on `alias`. Values out of reach are left out of
+   * matching, counts and titles. `record` is the column with the id of the root record, whose
+   * catalogs the value is in.
+   */
+  private reachCondition(filter: EntityMatchFilter, alias: string, record: string) {
+    if (filter.value_reach === undefined) return { sql: '', params: [] as string[] };
+    const params: string[] = [];
+    const covers = filter.value_reach.map(grant => {
+      const parts = ['1 = 1'];
+      if (grant.locales !== undefined) {
+        parts.push(`(${alias}.locale = '' OR ${alias}.locale IN (SELECT value FROM json_each(?)))`);
+        params.push(JSON.stringify(grant.locales));
+      }
+      if (grant.attributes !== undefined) {
+        parts.push(`${alias}.attribute_id IN (SELECT value FROM json_each(?))`);
+        params.push(JSON.stringify(grant.attributes));
+      }
+      if (grant.catalogs !== undefined) {
+        parts.push(`EXISTS (SELECT 1 FROM catalog_entity rc
+          WHERE rc.workspace_id = ${alias}.workspace_id AND rc.entity_id = ${record}
+            AND rc.catalog_code IN (SELECT value FROM json_each(?)))`);
+        params.push(JSON.stringify(grant.catalogs));
+      }
+      return `(${parts.join(' AND ')})`;
+    });
+    return { sql: `AND (${['1 = 0', ...covers].join(' OR ')})`, params };
+  }
+
+  /**
+   * That the family of the record `e` has the attribute; values of an attribute it does not have
+   * are dormant and match nothing.
+   */
+  private inFamily(attributeId: string) {
+    return {
+      sql: `EXISTS (SELECT 1 FROM attribute_group_member m
+        WHERE m.workspace_id = e.workspace_id AND m.attribute_id = ? AND (
+          m.group_id IN (SELECT fg.group_id FROM family_group fg
+            WHERE fg.workspace_id = e.workspace_id AND fg.family_id = e.family_id)
+          OR m.group_id IN (SELECT tg.group_id FROM entity_type_group tg
+            WHERE tg.workspace_id = e.workspace_id AND tg.entity_type_id = e.entity_type_id)))`,
+      params: [attributeId]
+    };
+  }
+
+  /**
+   * That the row `s` is what the asked locale and channel read on its entity: its own value at
+   * them, or one without locale or channel that nothing more specific replaces.
+   */
+  private scopeCondition({ locale, channel }: EntityMatchFilter) {
+    if (locale === undefined && channel === undefined) return { sql: '', params: [] as string[] };
+    const params: string[] = [];
+    const parts: string[] = [];
+    if (locale !== undefined) {
+      parts.push(`s.locale IN (?, '')`);
+      params.push(locale);
+    }
+    if (channel !== undefined) {
+      parts.push(`s.channel IN (?, '')`);
+      params.push(channel);
+    }
+    const better: string[] = [];
+    if (locale !== undefined) {
+      better.push(
+        channel === undefined
+          ? `(s.locale = '' AND o.locale = ? AND o.channel = s.channel)`
+          : `(s.locale = '' AND o.locale = ? AND o.channel IN (?, ''))`
+      );
+      params.push(locale, ...(channel === undefined ? [] : [channel]));
+    }
+    if (channel !== undefined) {
+      better.push(`(o.locale = s.locale AND s.channel = '' AND o.channel = ?)`);
+      params.push(channel);
+    }
+    parts.push(`NOT EXISTS (SELECT 1 FROM search_value o
+      WHERE o.workspace_id = s.workspace_id AND o.entity_id = s.entity_id
+        AND o.attribute_id = s.attribute_id AND (${better.join(' OR ')}))`);
+    return { sql: parts.map(part => `AND ${part}`).join(' '), params };
+  }
+
+  /** That the record `e`, or a variant below it, holds a matching value. */
+  private attributeCondition(
+    workspaceId: string,
+    filter: EntityMatchFilter,
+    { attribute_id, values, min, max }: AttributeFilter
+  ) {
+    const parts = ['s.workspace_id = ?', 's.attribute_id = ?'];
+    const params: unknown[] = [workspaceId, attribute_id];
+    if (values !== undefined) {
+      parts.push('s.value_key IN (SELECT value FROM json_each(?))');
+      params.push(JSON.stringify(values));
+    }
+    for (const [bound, operator] of [
+      [min, '>='],
+      [max, '<=']
+    ] as const) {
+      if (bound === undefined) continue;
+      const number = numericBound(bound);
+      parts.push(`s.${number === null ? 'value_key' : 'number'} ${operator} ?`);
+      params.push(number ?? bound);
+    }
+    const scope = this.scopeCondition(filter);
+    const reach = this.reachCondition(filter, 's', 's.root_id');
+    const family = this.inFamily(attribute_id);
+    return {
+      sql: `e.id IN (SELECT s.root_id FROM search_value s
+        WHERE ${parts.join(' AND ')} ${scope.sql} ${reach.sql}) AND ${family.sql}`,
+      params: [...params, ...scope.params, ...reach.params, ...family.params]
+    };
+  }
+
   /** The conditions of a search over root entities, aliased `e`. */
   private searchConditions(workspaceId: string, filter: EntityMatchFilter) {
-    // Values out of reach are left out of matching and titles. `record` is the column with the id
-    // of the root record, whose catalogs the value is in.
-    const reachCondition = (alias: string, record: string) => {
-      if (filter.value_reach === undefined) return { sql: '', params: [] as string[] };
-      const params: string[] = [];
-      const covers = filter.value_reach.map(grant => {
-        const parts = ['1 = 1'];
-        if (grant.locales !== undefined) {
-          parts.push(
-            `(${alias}.locale = '' OR ${alias}.locale IN (SELECT value FROM json_each(?)))`
-          );
-          params.push(JSON.stringify(grant.locales));
-        }
-        if (grant.attributes !== undefined) {
-          parts.push(`${alias}.attribute_id IN (SELECT value FROM json_each(?))`);
-          params.push(JSON.stringify(grant.attributes));
-        }
-        if (grant.catalogs !== undefined) {
-          parts.push(`EXISTS (SELECT 1 FROM catalog_entity rc
-            WHERE rc.workspace_id = ${alias}.workspace_id AND rc.entity_id = ${record}
-              AND rc.catalog_code IN (SELECT value FROM json_each(?)))`);
-          params.push(JSON.stringify(grant.catalogs));
-        }
-        return `(${parts.join(' AND ')})`;
-      });
-      return { sql: `AND (${['1 = 0', ...covers].join(' OR ')})`, params };
-    };
-    const matched = reachCondition('v', 'e.id');
+    const matched = this.reachCondition(filter, 'v', 'e.id');
     // The records listed are roots, so a title is in the catalogs of the entity that holds it
-    const titled = reachCondition('v', 'v.entity_id');
+    const titled = this.reachCondition(filter, 'v', 'v.entity_id');
     const conditions = ['e.workspace_id = ?', 'e.entity_type_id = ?', 'e.parent_id IS NULL'];
     const params: unknown[] = [workspaceId, filter.entity_type_id];
     if (filter.status !== undefined) {
@@ -358,18 +443,54 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
           AND ce.catalog_code IN (SELECT value FROM json_each(?)))`);
       params.push(JSON.stringify(filter.in_catalogs));
     }
+    if (filter.channel !== undefined) {
+      conditions.push(`EXISTS (SELECT 1 FROM channel h
+        WHERE h.workspace_id = e.workspace_id AND h.code = ? AND (h.catalog_code IS NULL
+          OR EXISTS (SELECT 1 FROM catalog_entity ce WHERE ce.workspace_id = e.workspace_id
+            AND ce.entity_id = e.id AND ce.catalog_code = h.catalog_code)))`);
+      params.push(filter.channel);
+    }
+    if (filter.category_id !== undefined) {
+      conditions.push(`e.id IN (WITH RECURSIVE
+        c(id) AS (SELECT ? UNION SELECT k.id FROM category k JOIN c ON k.parent_id = c.id
+          WHERE k.workspace_id = ?),
+        placed(id, parent_id) AS (
+          SELECT en.id, en.parent_id FROM entity_category ec
+            JOIN entity en ON en.workspace_id = ec.workspace_id AND en.id = ec.entity_id
+            WHERE ec.workspace_id = ? AND ec.category_id IN (SELECT id FROM c)
+          UNION SELECT p.id, p.parent_id FROM entity p JOIN placed ON p.id = placed.parent_id
+            WHERE p.workspace_id = ?)
+        SELECT id FROM placed WHERE parent_id IS NULL)`);
+      params.push(filter.category_id, workspaceId, workspaceId, workspaceId);
+    }
+    for (const attributeFilter of filter.attribute_filters ?? []) {
+      const condition = this.attributeCondition(workspaceId, filter, attributeFilter);
+      conditions.push(condition.sql);
+      params.push(...condition.params);
+    }
     if (filter.q !== undefined && filter.q !== '') {
       const pattern = likePattern(filter.q);
+      // Only the record's own values, so the root id is also the id of the entity that holds it
+      const reach = this.reachCondition(filter, 's', 's.entity_id');
+      const indexed = [...filter.q].length >= MIN_INDEXED_QUERY;
+      const text = indexed
+        ? 's.id IN (SELECT rowid FROM search_text WHERE search_text MATCH ?)'
+        : "s.text LIKE ? ESCAPE '\\'";
       conditions.push(`(
         e.id LIKE ? ESCAPE '\\'
         OR EXISTS (SELECT 1 FROM external_identifier x
           WHERE x.workspace_id = e.workspace_id AND x.entity_id = e.id AND x.id LIKE ? ESCAPE '\\')
-        OR EXISTS (SELECT 1 FROM value_candidate v
-          WHERE v.workspace_id = e.workspace_id AND v.entity_id = e.id AND v.state = 'active'
-            AND json_type(v.value) = 'text' AND json_extract(v.value, '$') LIKE ? ESCAPE '\\'
-            ${matched.sql})
+        OR e.id IN (SELECT s.entity_id FROM search_value s
+          WHERE ${text} AND s.workspace_id = ? AND s.entity_id = s.root_id ${reach.sql})
       )`);
-      params.push(pattern, pattern, pattern, ...matched.params);
+      params.push(
+        pattern,
+        pattern,
+        // The whole query as one phrase, so that nothing in it is read as search syntax
+        indexed ? `"${filter.q.replaceAll('"', '""')}"` : pattern,
+        workspaceId,
+        ...reach.params
+      );
     }
     // No row means nothing is required for the channel and locale, so the record is complete
     const scored =
@@ -404,6 +525,67 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     }
     const where = conditions.join(' AND ');
     return { where, params, titled, scored, scoreSql, scoreParams };
+  }
+
+  async countFacets(workspaceId: string, filter: EntityMatchFilter, facetIds: readonly string[]) {
+    const facets: Record<string, FacetValue[]> = {};
+    for (const facetId of facetIds) {
+      const counted = withoutFacet(filter, facetId);
+      const { where, params } = this.searchConditions(workspaceId, counted);
+      facets[facetId] = this.facetRows(workspaceId, counted, facetId, where, params);
+    }
+    return facets;
+  }
+
+  private facetRows(
+    workspaceId: string,
+    filter: EntityMatchFilter,
+    facetId: string,
+    where: string,
+    params: unknown[]
+  ) {
+    const count = (sql: string, all: unknown[]) =>
+      this.all(sql, all, row => ({
+        value: row['value'] as string,
+        count: row['count'] as number
+      }));
+    if (facetId === 'status' || facetId === 'family') {
+      const column = facetId === 'status' ? 'e.status' : 'e.family_id';
+      return count(
+        `SELECT ${column} AS value, COUNT(*) AS count FROM entity e WHERE ${where}
+         GROUP BY ${column} ORDER BY count DESC, value`,
+        params
+      );
+    }
+    if (facetId === 'category') {
+      return count(
+        `WITH RECURSIVE
+           tree(root_id, id) AS (
+             SELECT e.id, e.id FROM entity e WHERE ${where}
+             UNION ALL SELECT t.root_id, c.id FROM entity c JOIN tree t ON c.parent_id = t.id
+               WHERE c.workspace_id = ?),
+           placed(root_id, category_id) AS (
+             SELECT t.root_id, ec.category_id FROM tree t
+               JOIN entity_category ec ON ec.workspace_id = ? AND ec.entity_id = t.id
+             UNION SELECT p.root_id, k.parent_id FROM placed p
+               JOIN category k ON k.workspace_id = ? AND k.id = p.category_id
+               WHERE k.parent_id IS NOT NULL)
+         SELECT category_id AS value, COUNT(*) AS count FROM placed
+         GROUP BY category_id ORDER BY count DESC, value`,
+        [...params, workspaceId, workspaceId, workspaceId]
+      );
+    }
+    const scope = this.scopeCondition(filter);
+    const reach = this.reachCondition(filter, 's', 's.root_id');
+    const family = this.inFamily(facetId);
+    return count(
+      `SELECT s.value_key AS value, COUNT(DISTINCT s.root_id) AS count FROM search_value s
+       WHERE s.workspace_id = ? AND s.attribute_id = ? AND s.value_key IS NOT NULL
+         ${scope.sql} ${reach.sql}
+         AND s.root_id IN (SELECT e.id FROM entity e WHERE ${where} AND ${family.sql})
+       GROUP BY s.value_key ORDER BY count DESC, value`,
+      [workspaceId, facetId, ...scope.params, ...reach.params, ...params, ...family.params]
+    );
   }
 
   async searchEntityIds(workspaceId: string, filter: EntityMatchFilter) {
@@ -535,6 +717,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     const where = 'workspace_id = ? AND entity_id = ?';
     for (const table of [
       'entity_resolved',
+      'search_value',
       'completeness',
       'value_candidate',
       'external_identifier',

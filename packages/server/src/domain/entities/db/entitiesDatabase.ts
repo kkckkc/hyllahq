@@ -1,4 +1,8 @@
-import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
+import type {
+  AttributeFilter,
+  EntityStatus,
+  FacetValue
+} from '@hyllahq/api-types/entitiesContract';
 
 export type EntityTypeDb = {
   id: string;
@@ -75,6 +79,14 @@ export type EntityMatchFilter = {
   catalog?: string;
   /** Only entities that are in one of these catalogs. */
   in_catalogs?: readonly string[];
+  /** Only entities that, or whose variants, are in this category or one below it. */
+  category_id?: string;
+  /** Only entities in the channel's catalog; also the channel `attribute_filters` read. */
+  channel?: string;
+  /** The locale `attribute_filters` read localised values in. */
+  locale?: string;
+  /** Each must be matched by a value the entity or a variant below it holds. */
+  attribute_filters?: readonly AttributeFilter[];
   /** Only entities, or variants below them, with a translation into this locale that is outdated. */
   outdated_locale?: string;
   /** With `completeness_locale`: scores each record, and keeps those at or below the maximum. */
@@ -101,6 +113,26 @@ export type EntitySearchRow = {
   /** Percentage for the requested completeness channel and locale; null when none was requested. */
   completeness: number | null;
 };
+
+/** The filter a facet is counted with: every one but its own. */
+export const withoutFacet = (filter: EntityMatchFilter, facetId: string): EntityMatchFilter => {
+  if (facetId === 'status') return { ...filter, status: undefined };
+  if (facetId === 'family') return { ...filter, family_id: undefined };
+  if (facetId === 'category') return { ...filter, category_id: undefined };
+  return {
+    ...filter,
+    attribute_filters: filter.attribute_filters?.filter(one => one.attribute_id !== facetId)
+  };
+};
+
+/** A range bound as a number, or null when it is compared as text, such as a date. */
+export const numericBound = (bound: string) => {
+  const number = Number(bound);
+  return bound.trim() !== '' && Number.isFinite(number) ? number : null;
+};
+
+/** The shortest search the trigram index can answer. */
+export const MIN_INDEXED_QUERY = 3;
 
 /** Escapes `%`, `_` and the escape character itself, for `LIKE ... ESCAPE '\'`. */
 export const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, '\\$&')}%`;
@@ -152,6 +184,15 @@ export type EntitiesDatabase = {
   ): Promise<{ items: EntitySearchRow[]; total: number }>;
   /** The ids of every root entity the search matches, in id order. */
   searchEntityIds(workspaceId: string, filter: EntityMatchFilter): Promise<string[]>;
+  /**
+   * Counts the matching root entities per value of each facet: `status`, `family`, `category`
+   * (with those below it) or an attribute id. A facet leaves its own filter out.
+   */
+  countFacets(
+    workspaceId: string,
+    filter: EntityMatchFilter,
+    facetIds: readonly string[]
+  ): Promise<Record<string, FacetValue[]>>;
   getEntity(workspaceId: string, id: string): Promise<EntityDb | null>;
   /** The entities among these ids, in no particular order; unknown ids are left out. */
   getEntities(workspaceId: string, ids: readonly string[]): Promise<EntityDb[]>;

@@ -52,6 +52,18 @@ export type ValueChangeDb = Omit<CandidateKey, 'workspace_id'> & {
   new_value: unknown;
 };
 
+/** One row of the search index: a winning value an entity holds itself. */
+export type SearchValueDb = {
+  attribute_id: string;
+  locale: string;
+  channel: string;
+  /** What filters and facets match exactly; null for long texts, numbers and measurements. */
+  value_key: string | null;
+  /** What free text search reads; null for values that are not a text. */
+  text: string | null;
+  number: number | null;
+};
+
 /** Resolved values by attribute id, then `locale|channel`. */
 export type ResolvedValues = Record<string, Record<string, unknown>>;
 
@@ -104,4 +116,11 @@ export type ValuesDatabase = {
   getResolved(workspaceId: string, entityId: string): Promise<ResolvedValues | null>;
   setResolved(workspaceId: string, entityId: string, resolved: ResolvedValues): Promise<void>;
   deleteAllResolved(workspaceId: string): Promise<void>;
+  /** Replaces the search index rows of an entity. `rootId` is the root of its variant tree. */
+  replaceSearchValues(
+    workspaceId: string,
+    entityId: string,
+    rootId: string,
+    values: readonly SearchValueDb[]
+  ): Promise<void>;
 };

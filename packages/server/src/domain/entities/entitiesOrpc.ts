@@ -1,7 +1,11 @@
 import { refreshCompleteness } from '../completeness/completenessService';
 import { randomUUID } from 'node:crypto';
 import { authorize } from '@hyllahq/api-types/permissions';
-import { type Entity, entitiesContract } from '@hyllahq/api-types/entitiesContract';
+import {
+  BUILT_IN_FACETS,
+  type Entity,
+  entitiesContract
+} from '@hyllahq/api-types/entitiesContract';
 import {
   type EntityType,
   entityTypesContract,
@@ -542,6 +546,27 @@ const router = base.router({
             })
           )
         }))
+      };
+    }),
+
+    facets: entities.facets.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const { workspace, facet_ids, ...filter } = input;
+      const { db } = context;
+      const access = context.event.context.access!;
+      if (asksUnreadableLocale(access, filter)) {
+        throw new ORPCError('FORBIDDEN', {
+          message: 'You do not have access to this locale'
+        });
+      }
+      const attributeReach = await viewableAttributesAnywhere(db, access, workspace);
+      const builtIn: readonly string[] = BUILT_IN_FACETS;
+      return {
+        facets: await db.entities.countFacets(
+          workspace,
+          await reachedSearch(db, access, workspace, filter),
+          [...new Set(facet_ids)].filter(id => builtIn.includes(id) || attributeReach(id))
+        )
       };
     }),
 

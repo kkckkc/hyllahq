@@ -3,6 +3,7 @@ import type {
   CandidateKey,
   ChangeSetDb,
   ResolvedValues,
+  SearchValueDb,
   ValueCandidateDb,
   ValueChangeDb,
   ValuesDatabase
@@ -228,6 +229,36 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
        ON CONFLICT (workspace_id, entity_id) DO UPDATE SET resolved = excluded.resolved`,
       [workspaceId, entityId, JSON.stringify(resolved)]
     );
+  }
+
+  async replaceSearchValues(
+    workspaceId: string,
+    entityId: string,
+    rootId: string,
+    values: readonly SearchValueDb[]
+  ) {
+    this.run('DELETE FROM search_value WHERE workspace_id = ? AND entity_id = ?', [
+      workspaceId,
+      entityId
+    ]);
+    for (const value of values) {
+      this.run(
+        `INSERT INTO search_value (workspace_id, entity_id, root_id, attribute_id, locale, channel,
+           value_key, text, number)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          workspaceId,
+          entityId,
+          rootId,
+          value.attribute_id,
+          value.locale,
+          value.channel,
+          value.value_key,
+          value.text,
+          value.number
+        ]
+      );
+    }
   }
 
   async deleteAllResolved(workspaceId: string) {

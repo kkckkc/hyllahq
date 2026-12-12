@@ -6,6 +6,7 @@ import type {
   EntityTypeDb,
   FamilyDb
 } from '../../domain/entities/db/entitiesDatabase';
+import { searchValuesOf } from '../../domain/values/searchValues';
 import type { DatabaseAdapter } from '../database';
 import { DatabaseError } from '../databaseError';
 import { databases } from './databases';
@@ -383,6 +384,15 @@ for (const { driver, create, skip } of databases) {
       await setText(trousers.id, 'Chinos', 'active', key.id);
       await setText(variant.id, 'Red Shirt, size M');
       await setText(bare.id, 'Proposed only', 'proposed');
+      // What the value service does after a write
+      for (const { id, parent_id } of [shirt, trousers, variant, bare]) {
+        await db.values.replaceSearchValues(
+          'default',
+          id,
+          parent_id ?? id,
+          searchValuesOf(id, await db.values.listCandidates('default', [id]), () => ({}))
+        );
+      }
       await db.externalIdentifiers.add({
         workspace_id: 'default',
         system: 'erp',
