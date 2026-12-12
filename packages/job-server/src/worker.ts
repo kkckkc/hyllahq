@@ -114,6 +114,12 @@ export const createJobServer = (options: JobServerOptions) => {
         planned_at: retry ? new Date(now().getTime() + retryDelayMs(run.attempt_count)) : undefined,
         error: errorMessage(error)
       });
+      if (retry) return;
+      try {
+        await definitions.get(run.job_type)?.onFailed?.(run);
+      } catch (hookError) {
+        logger.error(`Could not report the failure of ${label}`, hookError);
+      }
     };
 
     const requeue = () => settle({ status: 'queued', refundAttempt: true });

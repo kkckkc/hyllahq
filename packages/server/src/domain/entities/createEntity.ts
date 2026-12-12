@@ -96,6 +96,8 @@ export type RecordWriter = {
   workspaceId: string;
   actor: string;
   token?: string | null;
+  /** The job run that writes */
+  job?: string | null;
   source?: string;
   /** The message of the version the writes make */
   message?: string | null;

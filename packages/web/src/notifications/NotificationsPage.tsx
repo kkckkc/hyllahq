@@ -73,6 +73,16 @@ export const NotificationsPage = () => {
                     Show in Changes
                   </Link>
                 )}
+                {item.job_run_id !== null && (
+                  <Link
+                    to="/$workspace/jobs"
+                    params={{ workspace }}
+                    search={{ run: item.job_run_id }}
+                    onClick={() => item.read_at === null && markRead.mutate([item.id])}
+                  >
+                    Show the changes
+                  </Link>
+                )}
                 {item.view_id !== null && (
                   <Link
                     to="/$workspace/views/$viewId"

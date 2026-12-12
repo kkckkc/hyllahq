@@ -109,6 +109,7 @@ const updateRecord = async (
     const context: WriteContext = {
       workspaceId: writer.workspaceId,
       ...(writer.valueProvenance ?? { actor: writer.actor, token: writer.token ?? null }),
+      ...(writer.job === undefined ? {} : { job: writer.job }),
       ...(writer.source === undefined ? {} : { changeSource: writer.source }),
       ...(writer.message === undefined ? {} : { message: writer.message }),
       lazyChangeSet

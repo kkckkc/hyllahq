@@ -11,11 +11,11 @@ import { type StoredGrant, toRunGrant } from './transferSupport';
 
 /** The capability a run of the kind uses on the data, which controlling it therefore takes. */
 export const runCapability = (kind: TransferKind): Capability =>
-  kind === 'import' ? 'data.edit' : 'data.view';
+  kind === 'export' ? 'data.view' : 'data.edit';
 
 /** What a run may reach: the data access of the caller who starts it, to be stored with it. */
 export const reachAtStart = (access: Access, kind: TransferKind): StoredGrant[] => {
-  const used: Capability[] = kind === 'import' ? ['data.view', 'data.edit'] : ['data.view'];
+  const used: Capability[] = kind === 'export' ? ['data.view'] : ['data.view', 'data.edit'];
   if (access.isAdmin) return [{ capabilities: used }];
   return access.grants.flatMap(({ capabilities, scope }) => {
     const held = used.filter(capability => capabilities.includes(capability));

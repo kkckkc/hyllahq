@@ -1,4 +1,5 @@
 import { authorize, authorizeSomewhere } from '@hyllahq/api-types/permissions';
+import { BULK_APPLY_JOB_TYPE, BULK_UNDO_JOB_TYPE } from '@hyllahq/api-types/bulkActionsContract';
 import {
   EXPORT_JOB_TYPE,
   IMPORT_JOB_TYPE,
@@ -34,10 +35,21 @@ type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 const base = implement(transfersContract).$context<Context>().use(enforceAccess);
 
 const SAMPLE_ROWS = 5;
-const KIND_PREFIXES: TransferKind[] = ['import', 'export'];
+const KIND_PREFIXES: TransferKind[] = ['import', 'export', 'bulk'];
 
-const kindOf = (run: JobRunDb): TransferKind | null =>
-  run.job_type === IMPORT_JOB_TYPE ? 'import' : run.job_type === EXPORT_JOB_TYPE ? 'export' : null;
+const kindOf = (run: JobRunDb): TransferKind | null => {
+  if (run.job_type === IMPORT_JOB_TYPE) return 'import';
+  if (run.job_type === EXPORT_JOB_TYPE) return 'export';
+  return run.job_type === BULK_APPLY_JOB_TYPE || run.job_type === BULK_UNDO_JOB_TYPE
+    ? 'bulk'
+    : null;
+};
+
+/** The run that undoes a bulk action, while it is kept. */
+const undoOf = (db: DatabaseAdapter, run: JobRunDb) =>
+  run.job_type === BULK_APPLY_JOB_TYPE
+    ? db.jobs.getRunByDedupeKey(BULK_UNDO_JOB_TYPE, `undo:${run.id}`)
+    : null;
 
 /**
  * What the caller may do with a run. Looking into it and controlling it are for the user who
@@ -61,13 +73,25 @@ const authorityOver = (context: Context, run: JobRunDb) => {
   };
 };
 
-const toRun = (context: Context, run: JobRunDb, file: JobFileDb | null): TransferRun => {
+const toRun = (
+  context: Context,
+  run: JobRunDb,
+  file: JobFileDb | null,
+  undo: JobRunDb | null
+): TransferRun => {
   const { read, control } = authorityOver(context, run);
+  const finished = run.status !== 'queued' && run.status !== 'running';
   return {
     id: run.id,
     kind: kindOf(run) as TransferKind,
     status: run.status,
-    name: file?.name ?? (kindOf(run) === 'export' ? 'Export' : 'Import'),
+    name:
+      file?.name ??
+      (kindOf(run) === 'bulk'
+        ? String(run.payload['label'])
+        : kindOf(run) === 'export'
+          ? 'Export'
+          : 'Import'),
     created_by: run.created_by,
     created_at: run.created_at.toISOString(),
     started_at: run.started_at?.toISOString() ?? null,
@@ -87,17 +111,29 @@ const toRun = (context: Context, run: JobRunDb, file: JobFileDb | null): Transfe
     can_cancel:
       control &&
       (run.status === 'queued' || (run.status === 'running' && run.cancel_requested_at === null)),
-    can_resume: control && (run.status === 'failed' || run.status === 'cancelled')
+    // Once a bulk action is being undone, applying the rest of it would mix the two
+    can_resume: control && undo === null && (run.status === 'failed' || run.status === 'cancelled'),
+    can_undo:
+      control &&
+      run.job_type === BULK_APPLY_JOB_TYPE &&
+      undo === null &&
+      finished &&
+      run.progress_changed > 0,
+    undo_of: run.job_type === BULK_UNDO_JOB_TYPE ? String(run.payload['of']) : null,
+    undo_run_id: undo?.id ?? null
   };
 };
 
-const fileOf = (db: DatabaseAdapter, run: JobRunDb) =>
-  db.jobFiles.getRunFile(run.id, kindOf(run) as TransferKind);
+/** The file a run imported or wrote; a bulk action has none. */
+const fileOf = async (db: DatabaseAdapter, run: JobRunDb) => {
+  const kind = kindOf(run);
+  return kind === 'import' || kind === 'export' ? db.jobFiles.getRunFile(run.id, kind) : null;
+};
 
-const describe = async (context: Context, run: JobRunDb) =>
-  toRun(context, run, await fileOf(context.db, run));
+export const describeRun = async (context: Context, run: JobRunDb) =>
+  toRun(context, run, await fileOf(context.db, run), await undoOf(context.db, run));
 
-/** A run of the workspace that is an import or export; others are not found. */
+/** A run of the workspace that is an import, export or bulk action; others are not found. */
 const requireRun = async (context: Context, workspace: string, id: string) => {
   await requireWorkspace(context.db, workspace);
   const run = await context.db.jobs.getRun(id);
@@ -107,7 +143,7 @@ const requireRun = async (context: Context, workspace: string, id: string) => {
   return run;
 };
 
-const requireAuthority = async (
+export const requireRunAuthority = async (
   context: Context,
   workspace: string,
   id: string,
@@ -277,7 +313,7 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
             }
             return queued;
           });
-          return describe(context, run);
+          return describeRun(context, run);
         }),
 
         push: transfers.imports.push.handler(async ({ input, context }) => {
@@ -327,7 +363,7 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
             await tx.jobFiles.attachToRun(file.id, queued.id);
             return queued;
           });
-          return describe(context, run);
+          return describeRun(context, run);
         })
       },
 
@@ -353,7 +389,7 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
               createdBy: context.event.context.user.id
             }
           );
-          return describe(context, run);
+          return describeRun(context, run);
         })
       },
 
@@ -370,17 +406,17 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
             offset: input.offset
           });
           return {
-            items: await Promise.all(items.map(run => describe(context, run))),
+            items: await Promise.all(items.map(run => describeRun(context, run))),
             total
           };
         }),
 
         get: transfers.runs.get.handler(async ({ input, context }) =>
-          describe(context, await requireRun(context, input.workspace, input.id))
+          describeRun(context, await requireRun(context, input.workspace, input.id))
         ),
 
         errors: transfers.runs.errors.handler(async ({ input, context }) => {
-          const run = await requireAuthority(context, input.workspace, input.id, 'read');
+          const run = await requireRunAuthority(context, input.workspace, input.id, 'read');
           const rows = await context.db.jobs.listRecordErrors(run.id, input.after, input.limit + 1);
           const items = rows
             .slice(0, input.limit)
@@ -392,7 +428,7 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
         }),
 
         errorReport: transfers.runs.errorReport.handler(async ({ input, context }) => {
-          const run = await requireAuthority(context, input.workspace, input.id, 'read');
+          const run = await requireRunAuthority(context, input.workspace, input.id, 'read');
           let text =
             UTF8_BOM + formatCsvRecord(['row', 'identifier', 'entity', 'field', 'code', 'message']);
           for (let after = 0; ; ) {
@@ -416,7 +452,7 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
         }),
 
         download: transfers.runs.download.handler(async ({ input, context }) => {
-          const run = await requireAuthority(context, input.workspace, input.id, 'read');
+          const run = await requireRunAuthority(context, input.workspace, input.id, 'read');
           const file = found(await fileOf(context.db, run), 'The run has no file');
           return new File([await readFileBytes(context.db, file.id)], file.name, {
             type: file.content_type
@@ -424,7 +460,7 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
         }),
 
         cancel: transfers.runs.cancel.handler(async ({ input, context }) => {
-          const run = await requireAuthority(context, input.workspace, input.id, 'control');
+          const run = await requireRunAuthority(context, input.workspace, input.id, 'control');
           const cancelled = await context.db.core.transaction(tx =>
             tx.jobs.requestCancel(run.id, new Date())
           );
@@ -432,20 +468,23 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
             throw new ORPCError('CONFLICT', {
               message: 'The run has finished'
             });
-          return describe(context, found(await context.db.jobs.getRun(run.id), 'Run not found'));
+          return describeRun(context, found(await context.db.jobs.getRun(run.id), 'Run not found'));
         }),
 
         resume: transfers.runs.resume.handler(async ({ input, context }) => {
-          const run = await requireAuthority(context, input.workspace, input.id, 'control');
-          const resumed = await context.db.core.transaction(tx =>
-            tx.jobs.resumeRun(run.id, new Date())
-          );
+          const run = await requireRunAuthority(context, input.workspace, input.id, 'control');
+          const resumed = await context.db.core.transaction(async tx => {
+            if ((await undoOf(tx, run)) !== null) {
+              throw new ORPCError('CONFLICT', { message: 'The action has been undone' });
+            }
+            return tx.jobs.resumeRun(run.id, new Date());
+          });
           if (!resumed) {
             throw new ORPCError('CONFLICT', {
               message: 'Only failed or cancelled runs can be resumed'
             });
           }
-          return describe(context, found(await context.db.jobs.getRun(run.id), 'Run not found'));
+          return describeRun(context, found(await context.db.jobs.getRun(run.id), 'Run not found'));
         })
       }
     }

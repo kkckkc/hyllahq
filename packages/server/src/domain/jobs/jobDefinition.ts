@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { DatabaseAdapter } from '../../db/database';
-import type { JobRecordErrorInput } from './db/jobsDatabase';
+import type { JobRecordErrorInput, JobRunDb } from './db/jobsDatabase';
 
 /** What one chunk of work did, saved in the transaction that did it. */
 export type JobChunk = {
@@ -51,6 +51,8 @@ export type JobDefinition<TPayload = unknown> = {
   /** For one-off runs, default 3. Scheduled runs take theirs from the schedule. */
   maxAttempts?: number;
   handler: (context: JobContext<TPayload>) => Promise<Record<string, unknown> | null | undefined>;
+  /** Called once a run has failed with no attempts left; not for cancelled runs. */
+  onFailed?: (run: JobRunDb) => Promise<void>;
 };
 
 export const DEFAULT_MAX_ATTEMPTS = 3;

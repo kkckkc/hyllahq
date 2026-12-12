@@ -1,5 +1,10 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
-import type { EntityChangeDb, HistoryDatabase, HistoryVersionDb } from './historyDatabase';
+import type {
+  ChangeCursor,
+  EntityChangeDb,
+  HistoryDatabase,
+  HistoryVersionDb
+} from './historyDatabase';
 
 const parse = (json: unknown) => (typeof json === 'string' ? JSON.parse(json) : null);
 const stringify = (value: unknown) => (value == null ? null : JSON.stringify(value));
@@ -99,6 +104,23 @@ export class SqliteHistoryDatabase extends SqliteDatabaseBase implements History
       mapChange
     );
     return { version, changes };
+  }
+
+  async listValueChangesByJob(
+    workspaceId: string,
+    job: string,
+    after: ChangeCursor | null,
+    limit: number
+  ) {
+    return this.all(
+      `SELECT e.*, c.sequence
+       FROM change_set c JOIN entity_change e ON e.change_set_id = c.id
+       WHERE c.workspace_id = ? AND c.job = ? AND e.kind = 'value'
+         AND (c.sequence, e.ordinal) > (?, ?)
+       ORDER BY c.sequence, e.ordinal LIMIT ?`,
+      [workspaceId, job, after?.sequence ?? -1, after?.ordinal ?? -1, limit],
+      mapChange
+    );
   }
 
   async listChangesBetween(

@@ -12,6 +12,7 @@ import {
   createViewWatchJob,
   viewWatchSchedule
 } from '@hyllahq/server/domain/savedViews/viewWatchJob';
+import { createBulkActionJobs } from '@hyllahq/server/domain/bulkActions/bulkJobs';
 import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
 import { createWebhookDispatcher } from '@hyllahq/server/domain/webhooks/webhookDispatcher';
 import { createStorage } from '@hyllahq/server/storage/storageFactory';
@@ -37,6 +38,7 @@ const main = async () => {
     definitions: [
       ...createMaintenanceJobs(db, config),
       ...createTransferJobs(db),
+      ...createBulkActionJobs(db),
       ...createAssetJobs(db, storage),
       createViewWatchJob(db)
     ]

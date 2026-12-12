@@ -8,7 +8,8 @@ export const NOTIFICATION_KINDS = [
   'change.submitted',
   'change.approved',
   'change.rejected',
-  'view.changed'
+  'view.changed',
+  'bulk.finished'
 ] as const;
 export const notificationKindSchema = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof notificationKindSchema>;
@@ -24,6 +25,7 @@ export const notificationSchema = z.object({
     .nullable()
     .describe('The change request it is about, while it exists'),
   view_id: z.string().nullable().describe('The saved view it is about, while it exists'),
+  job_run_id: z.string().nullable().describe('The bulk action or undo it is about'),
   read_at: z.string().nullable(),
   created_at: z.string()
 });

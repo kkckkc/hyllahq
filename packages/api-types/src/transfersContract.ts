@@ -148,7 +148,7 @@ export const exportPayloadSchema = exportSpecSchema.extend({
   token_grant: grantSchema.nullable().default(null)
 });
 
-export const transferKindSchema = z.enum(['import', 'export']);
+export const transferKindSchema = z.enum(['import', 'export', 'bulk']);
 const transferStatusSchema = z.enum(['queued', 'running', 'succeeded', 'failed', 'cancelled']);
 
 const transferFileSchema = z.object({
@@ -163,7 +163,7 @@ const uploadedFileSchema = transferFileSchema.extend({
   row_count: z.number().int()
 });
 
-const transferRunSchema = z.object({
+export const transferRunSchema = z.object({
   id: z.string(),
   kind: transferKindSchema,
   status: transferStatusSchema,
@@ -193,7 +193,10 @@ const transferRunSchema = z.object({
         'view all the data it was started with access to'
     ),
   can_cancel: z.boolean(),
-  can_resume: z.boolean().describe('Failed or cancelled: it continues where it stopped')
+  can_resume: z.boolean().describe('Failed or cancelled: it continues where it stopped'),
+  can_undo: z.boolean().describe('A finished bulk action whose changes have not been undone'),
+  undo_of: z.string().nullable().describe('For an undo: the bulk action it undoes'),
+  undo_run_id: z.string().nullable().describe('For a bulk action: the run that undoes it')
 });
 
 const recordErrorSchema = z.object({
@@ -237,7 +240,10 @@ export const pushSpecSchema = z.object({
 const workspaceParam = z.object({ workspace: z.string() });
 const runParams = workspaceParam.extend({ id: z.string() });
 
-/** Imports and exports run as jobs in the workspace; their progress is visible to its members. */
+/**
+ * Imports, exports and bulk actions run as jobs in the workspace; their progress is visible to its
+ * members.
+ */
 export const transfersContract = {
   transfers: {
     files: {

@@ -1,4 +1,5 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
+import { findReplace } from '@hyllahq/api-types/findReplace';
 import { isUiEditable } from '@hyllahq/api-types/attributeOwnership';
 import type { RecordItem } from '@hyllahq/api-types/recordsContract';
 import { Button } from '@hyllahq/components/Button';
@@ -32,6 +33,9 @@ import { localesQuery } from '../../locales/localeQueries';
 import { PageHeader } from '../../routes/PageHeader';
 import { useWorkspaceId } from '../../workspaces/currentWorkspace';
 import type { CatalogSearch } from '../CatalogPage';
+import { BulkActionDialog } from '../bulk/BulkActionDialog';
+import { selectedText } from '../bulk/bulkText';
+import { selectionOf, useRecordSelection } from '../bulk/recordSelection';
 import { ColumnChooser } from '../ColumnChooser';
 import { filterOf } from '../searchFilter';
 import { draftFromValue, editKey, valueCell } from '../valueDraft';
@@ -39,7 +43,6 @@ import {
   bulkRecords,
   cellErrors,
   countStaged,
-  findReplace,
   isGridEditable,
   parseTsv,
   pasteTargets,
@@ -113,6 +116,8 @@ export const RecordGridPage = ({
   const [findOpen, setFindOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const selection = useRecordSelection(JSON.stringify([entityTypeId, filterOf(search)]));
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   const allLocales = locales.data ?? [];
   const channelList = channels.data ?? [];
@@ -462,6 +467,15 @@ export const RecordGridPage = ({
             <Button variant="outline" size="sm" onClick={() => setFindOpen(true)}>
               Find &amp; replace
             </Button>
+            {/* A bulk action is saved by its job, so cell edits must be saved or discarded first */}
+            <Button
+              size="sm"
+              onClick={() => setBulkOpen(true)}
+              disabled={editCount > 0 || rows.length === 0}
+              title={editCount > 0 ? 'Save or discard the edits in the grid first' : undefined}
+            >
+              {selection.ids.size > 0 ? `Bulk action on ${selection.ids.size}` : 'Bulk action'}
+            </Button>
           </>
         )}
       </div>
@@ -479,7 +493,24 @@ export const RecordGridPage = ({
         <table className={styles.grid}>
           <thead>
             <tr>
-              <th className={styles.nameHead}>Record</th>
+              <th className={styles.nameHead}>
+                <span className={styles.row}>
+                  {canEdit && (
+                    <Checkbox
+                      aria-label="Select all records"
+                      checked={rows.length > 0 && selection.ids.size === rows.length}
+                      indeterminate={selection.ids.size > 0 && selection.ids.size < rows.length}
+                      onCheckedChange={checked =>
+                        selection.set(
+                          rows.map(({ item }) => item.id),
+                          checked === true
+                        )
+                      }
+                    />
+                  )}
+                  Record
+                </span>
+              </th>
               {columns.map(attribute => (
                 <th key={attribute.id}>
                   {attribute.label}{' '}
@@ -492,12 +523,21 @@ export const RecordGridPage = ({
             {rows.map(({ item, depth }, r) => (
               <tr key={item.id}>
                 <td className={styles.name} style={{ paddingLeft: `${0.625 + depth * 1.25}rem` }}>
-                  <Link
-                    to="/$workspace/catalog/$entityTypeId/$entityId"
-                    params={{ workspace, entityTypeId, entityId: item.id }}
-                  >
-                    {labelOf(item)}
-                  </Link>
+                  <span className={styles.row}>
+                    {canEdit && (
+                      <Checkbox
+                        aria-label={`Select ${labelOf(item)}`}
+                        checked={selection.ids.has(item.id)}
+                        onCheckedChange={checked => selection.set([item.id], checked === true)}
+                      />
+                    )}
+                    <Link
+                      to="/$workspace/catalog/$entityTypeId/$entityId"
+                      params={{ workspace, entityTypeId, entityId: item.id }}
+                    >
+                      {labelOf(item)}
+                    </Link>
+                  </span>
                 </td>
                 {columns.map((attribute, c) => {
                   const saved = savedOf(item, attribute);
@@ -661,6 +701,25 @@ export const RecordGridPage = ({
           </DialogActions>
         </DialogContent>
       </Dialog>
+
+      {bulkOpen && (
+        <BulkActionDialog
+          entityTypeId={entityTypeId}
+          selection={selectionOf(
+            entityTypeId,
+            { ids: selection.ids, all: false },
+            filterOf(search)
+          )}
+          selectionLabel={
+            selection.ids.size > 0
+              ? selectedText(selection.ids.size)
+              : 'Every record of the grid and their variants'
+          }
+          locale={locale ?? undefined}
+          channel={channel}
+          onClose={() => setBulkOpen(false)}
+        />
+      )}
 
       <FindReplaceDialog
         open={findOpen}
