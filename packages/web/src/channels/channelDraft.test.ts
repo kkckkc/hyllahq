@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { describeLevel, eligibleTrees, nextTreeLink, parseSyndicationLevel } from './channelDraft';
+import {
+  cleanMappings,
+  describeLevel,
+  eligibleTrees,
+  mappingProblem,
+  nextTreeLink,
+  parseCurrencies,
+  parseSyndicationLevel
+} from './channelDraft';
 
 describe('parseSyndicationLevel', () => {
   it('reads blank as the root', () => {
@@ -64,5 +72,47 @@ describe('nextTreeLink', () => {
         ['shop']
       )
     ).toBeNull();
+  });
+});
+
+describe('parseCurrencies', () => {
+  it('reads blank as any currency', () => {
+    expect(parseCurrencies('  ')).toEqual({ codes: [], problem: null });
+  });
+
+  it('upper cases, sorts and removes duplicates', () => {
+    expect(parseCurrencies('sek, eur sek')).toEqual({ codes: ['EUR', 'SEK'], problem: null });
+  });
+
+  it('explains a bad code', () => {
+    expect(parseCurrencies('SEK, euro').problem).toMatch(/EURO/);
+  });
+});
+
+describe('mappings', () => {
+  it('drops incomplete rows and trims field names', () => {
+    expect(
+      cleanMappings([
+        { attribute_id: 'a', target_field: ' maker ' },
+        { attribute_id: '', target_field: 'x' },
+        { attribute_id: 'b', target_field: ' ' }
+      ])
+    ).toEqual([{ attribute_id: 'a', target_field: 'maker' }]);
+  });
+
+  it('finds an attribute or a field name used twice', () => {
+    expect(mappingProblem([{ attribute_id: 'a', target_field: 'x' }])).toBeNull();
+    expect(
+      mappingProblem([
+        { attribute_id: 'a', target_field: 'x' },
+        { attribute_id: 'a', target_field: 'y' }
+      ])
+    ).toMatch(/only once/);
+    expect(
+      mappingProblem([
+        { attribute_id: 'a', target_field: 'x' },
+        { attribute_id: 'b', target_field: ' x' }
+      ])
+    ).toMatch(/x is used more than once/);
   });
 });

@@ -20,15 +20,18 @@ import {
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
 import { Input } from '@hyllahq/components/Input';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage } from '../attributes/attributeQueries';
+import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
 import {
+  cleanMappings,
   eligibleTrees,
+  mappingProblem,
   nextTreeLink,
+  parseCurrencies,
   parseSyndicationLevel,
   TREE_ROLE_LABELS
 } from './channelDraft';
@@ -64,9 +67,26 @@ export const ChannelDialog = ({
   );
   const links = rows.map(({ tree_code, role }) => ({ tree_code, role }));
   const [levelText, setLevelText] = useState(String(channel?.syndication_level ?? ''));
+  const [currencyText, setCurrencyText] = useState((channel?.currency_codes ?? []).join(', '));
+  const [mappingRows, setMappingRows] = useState(() =>
+    (channel?.attribute_mappings ?? []).map(mapping => ({
+      ...mapping,
+      id: crypto.randomUUID()
+    }))
+  );
+  const attributes = useQuery(attributesQuery(workspace));
   const [error, setError] = useState<unknown>(null);
   const { code, setCode, locked } = useCodeDraft(label, channel?.code);
-  const { level, problem } = parseSyndicationLevel(levelText);
+  const levelResult = parseSyndicationLevel(levelText);
+  const level = levelResult.level;
+  const currencies = parseCurrencies(currencyText);
+  const mappings = cleanMappings(mappingRows);
+  const problem = levelResult.problem ?? currencies.problem ?? mappingProblem(mappingRows);
+  const attributeChoices = (attributes.data ?? []).filter(
+    attribute => !attribute.archived || mappings.some(m => m.attribute_id === attribute.id)
+  );
+  const changeMapping = (id: string, change: Partial<(typeof mappingRows)[number]>) =>
+    setMappingRows(mappingRows.map(row => (row.id === id ? { ...row, ...change } : row)));
   const available = eligibleTrees(trees, catalogCode === '' ? null : catalogCode);
   const nextLink = nextTreeLink(
     links,
@@ -85,7 +105,9 @@ export const ChannelDialog = ({
           catalog_code: catalogCode === '' ? null : catalogCode,
           locale_codes: selected,
           category_trees: links,
-          syndication_level: level
+          syndication_level: level,
+          currency_codes: currencies.codes,
+          attribute_mappings: mappings
         });
         return;
       }
@@ -96,7 +118,9 @@ export const ChannelDialog = ({
         catalog_code: catalogCode === '' ? null : catalogCode,
         locale_codes: selected,
         category_trees: links,
-        syndication_level: level
+        syndication_level: level,
+        currency_codes: currencies.codes,
+        attribute_mappings: mappings
       });
     },
     onSuccess: async () => {
@@ -118,7 +142,7 @@ export const ChannelDialog = ({
           <DialogTitle>{channel ? channel.label : 'New channel'}</DialogTitle>
           <DialogDescription>
             A channel is a place the catalogue is published to, such as a web shop or a print
-            catalogue, with its own locales and its own view of the variants.
+            catalogue, with its own locales, currencies, field names and view of the variants.
           </DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
@@ -239,6 +263,74 @@ export const ChannelDialog = ({
               <FieldLabel>Variant level published (blank for the root, 0 and up)</FieldLabel>
               <Input value={levelText} onChange={event => setLevelText(event.target.value)} />
             </Field>
+            <Field>
+              <FieldLabel>Currencies (three-letter codes, blank for any)</FieldLabel>
+              <Input
+                value={currencyText}
+                placeholder="SEK, EUR"
+                onChange={event => setCurrencyText(event.target.value)}
+              />
+            </Field>
+            <Fieldset>
+              <FieldsetLegend>Attribute mapping</FieldsetLegend>
+              <div className={styles.links}>
+                {mappingRows.length === 0 && (
+                  <span className={styles.muted}>Attributes keep their own ids</span>
+                )}
+                {mappingRows.map(row => (
+                  <div key={row.id} className={styles.link}>
+                    <select
+                      aria-label="Attribute"
+                      className={styles.select}
+                      value={row.attribute_id}
+                      onChange={event =>
+                        changeMapping(row.id, { attribute_id: event.target.value })
+                      }
+                    >
+                      <option value="">Choose attribute</option>
+                      {attributeChoices.map(attribute => (
+                        <option key={attribute.id} value={attribute.id}>
+                          {attribute.label}
+                        </option>
+                      ))}
+                    </select>
+                    <Input
+                      aria-label="Field name in the channel"
+                      placeholder="Field name"
+                      value={row.target_field}
+                      onChange={event =>
+                        changeMapping(row.id, { target_field: event.target.value })
+                      }
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      tone="neutral"
+                      size="sm"
+                      onClick={() => setMappingRows(mappingRows.filter(m => m.id !== row.id))}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                ))}
+                <div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    tone="neutral"
+                    size="sm"
+                    onClick={() =>
+                      setMappingRows([
+                        ...mappingRows,
+                        { attribute_id: '', target_field: '', id: crypto.randomUUID() }
+                      ])
+                    }
+                  >
+                    Add mapping
+                  </Button>
+                </div>
+              </div>
+            </Fieldset>
             {(problem ?? error) !== null && (
               <p className={dialogStyles.error} role="alert">
                 {problem ?? errorMessage(error)}

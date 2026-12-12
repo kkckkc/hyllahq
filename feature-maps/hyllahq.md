@@ -197,8 +197,9 @@
       without touching its values.
 
     - @id:hh.localization.channels
-      Administrators can manage channels, choose which locales and category trees each uses, and set the variant
-      level a channel's export flattens to.
+      Administrators can manage channels, choose which locales, currencies and category trees each uses, name the
+      fields a channel calls its attributes, and set the variant level a channel's export flattens to. A channel's
+      export uses those field names and holds prices in its currencies only.
 
     - @id:hh.localization.value-addressing
       Localizable and scopable attributes hold separate values per locale and channel, with fallback resolution.

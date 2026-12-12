@@ -170,6 +170,8 @@ beforeEach(async () => {
     catalog_code: null,
     category_trees: [],
     syndication_level: null,
+    currency_codes: [],
+    attribute_mappings: [],
     created_at: now
   });
 });
@@ -373,6 +375,8 @@ describe('limiting a link to channels', () => {
       catalog_code: null,
       category_trees: [],
       syndication_level: null,
+      currency_codes: [],
+      attribute_mappings: [],
       created_at: now
     });
   });
@@ -668,6 +672,8 @@ describe('rules on assets', () => {
       catalog_code: null,
       category_trees: [],
       syndication_level: null,
+      currency_codes: [],
+      attribute_mappings: [],
       created_at: now
     });
     await call('PUT', `${base}/entities/${entityId}/assets/${link}/channels`, {

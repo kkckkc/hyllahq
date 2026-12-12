@@ -84,6 +84,8 @@ export const ChannelsPage = () => {
               <TableHead>Catalog</TableHead>
               <TableHead>Locales</TableHead>
               <TableHead>Category trees</TableHead>
+              <TableHead>Currencies</TableHead>
+              <TableHead>Mapped fields</TableHead>
               <TableHead>Publishes</TableHead>
               {canEdit && <TableHead />}
             </TableRow>
@@ -117,6 +119,20 @@ export const ChannelsPage = () => {
                         link => `${treeLabelOf(link.tree_code)} (${TREE_ROLE_LABELS[link.role]})`
                       )
                       .join(', ')
+                  )}
+                </TableCell>
+                <TableCell>
+                  {channel.currency_codes.length === 0 ? (
+                    <span className={styles.muted}>Any</span>
+                  ) : (
+                    channel.currency_codes.join(', ')
+                  )}
+                </TableCell>
+                <TableCell>
+                  {channel.attribute_mappings.length === 0 ? (
+                    <span className={styles.muted}>None</span>
+                  ) : (
+                    channel.attribute_mappings.length
                   )}
                 </TableCell>
                 <TableCell>{describeLevel(channel.syndication_level)}</TableCell>
