@@ -1,0 +1,64 @@
+import postgres from 'postgres';
+
+const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
+
+/** Orders tables so that each one comes after the tables it refers to. */
+export const parentsFirst = (tables: string[], references: { child: string; parent: string }[]) => {
+  const ordered: string[] = [];
+  const remaining = new Set(tables);
+  while (remaining.size > 0) {
+    const ready = [...remaining].filter(table =>
+      references.every(
+        ({ child, parent }) => child !== table || parent === table || !remaining.has(parent)
+      )
+    );
+    if (ready.length === 0) {
+      throw new Error(`Foreign keys form a cycle between: ${[...remaining].join(', ')}`);
+    }
+    for (const table of ready) {
+      ordered.push(table);
+      remaining.delete(table);
+    }
+  }
+  return ordered;
+};
+
+/**
+ * Adds `test_reset.run()` to a freshly migrated database, which puts its tables back the way they
+ * are now: empty, apart from the rows the migrations inserted. Clones of the database inherit it.
+ * It deletes rather than truncates, as TRUNCATE is slow for many small tables.
+ */
+export const installResetFunction = async (url: string) => {
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    const tables = await sql<{ name: string }[]>`
+      SELECT tablename AS name FROM pg_tables
+      WHERE schemaname = 'public' AND tablename <> 'schema_migrations'`;
+    const references = await sql<{ child: string; parent: string }[]>`
+      SELECT child.relname AS child, parent.relname AS parent FROM pg_constraint
+      JOIN pg_class child ON child.oid = conrelid
+      JOIN pg_class parent ON parent.oid = confrelid
+      WHERE contype = 'f'`;
+    const ordered = parentsFirst(
+      tables.map(table => table.name),
+      references
+    );
+
+    await sql`CREATE SCHEMA test_reset`;
+    const inserts: string[] = [];
+    for (const table of ordered) {
+      const name = quote(table);
+      const [seeded] = await sql.unsafe(`SELECT 1 FROM public.${name} LIMIT 1`);
+      if (!seeded) continue;
+      await sql.unsafe(`CREATE TABLE test_reset.${name} AS TABLE public.${name}`);
+      inserts.push(`INSERT INTO public.${name} SELECT * FROM test_reset.${name};`);
+    }
+    const deletes = ordered.toReversed().map(table => `DELETE FROM public.${quote(table)};`);
+    await sql.unsafe(`
+      CREATE FUNCTION test_reset.run() RETURNS void LANGUAGE sql AS $reset$
+        ${[...deletes, ...inserts].join('\n        ')}
+      $reset$`);
+  } finally {
+    await sql.end();
+  }
+};
