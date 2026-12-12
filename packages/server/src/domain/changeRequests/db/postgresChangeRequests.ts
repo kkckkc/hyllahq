@@ -1,4 +1,3 @@
-import type postgres from 'postgres';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
   ChangeRequestDb,
@@ -11,8 +10,9 @@ export class PostgresChangeRequestsDatabase
   extends PostgresDatabaseBase
   implements ChangeRequestsDatabase
 {
+  // sql.json(null) sends SQL NULL; the columns are NOT NULL and expect a JSON null
   private json(value: unknown) {
-    return this.sql.json((value ?? null) as postgres.JSONValue);
+    return this.sql`${JSON.stringify(value ?? null)}::text::jsonb`;
   }
 
   private async insertItems(requestId: string, items: ChangeRequestItemDb[]) {
