@@ -107,5 +107,35 @@ for (const { driver, create, skip } of databases) {
       const between = await db.history.listChangesBetween('default', 'e1', 1, 3);
       expect(between.map(c => c.sequence)).toEqual([2, 3]);
     });
+
+    it('applies alt-text locale limits before counting and paging versions', async () => {
+      await changeSet('c1', day(1));
+      await changeSet('c2', day(2));
+      await changeSet('c3', day(3));
+      const english = { kind: 'asset_alt', target_key: 'link|en' } as const;
+      const swedish = { kind: 'asset_alt', target_key: 'link|sv-SE' } as const;
+      await db.history.insertChanges([
+        change('c1', 0),
+        change('c2', 0, swedish),
+        change('c2', 1, english),
+        change('c3', 0, english)
+      ]);
+
+      const locales = ['sv-SE'];
+      const { items, total } = await db.history.listVersions('default', 'e1', 1, 0, locales);
+      expect(total).toBe(2);
+      expect(items).toMatchObject([{ sequence: 2, change_count: 1 }]);
+      expect(await db.history.listChangesAt('default', 'e1', 2, locales)).toMatchObject({
+        version: { change_count: 1 },
+        changes: [swedish]
+      });
+      expect(await db.history.listChangesAt('default', 'e1', 3, locales)).toBeNull();
+      expect(await db.history.listChangesBetween('default', 'e1', 1, 3, locales)).toMatchObject([
+        swedish
+      ]);
+      expect((await db.history.listVersions('default', 'e1', 10, 0, [])).items).toMatchObject([
+        { sequence: 1, change_count: 1 }
+      ]);
+    });
   });
 }

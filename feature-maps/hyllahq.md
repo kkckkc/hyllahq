@@ -16,8 +16,9 @@
       password.
 
     - @id:hh.access.dev-user-switch @experimental
-      When enabled for local development, a developer can unlock the switcher with a developer key and sign in as any
-      active person without their password. Production startup rejects the switcher settings.
+      In local development, the user menu and workspace chooser let a developer unlock the switcher with a developer
+      key and sign in as any active person without their password, even when the current user has no workspace access.
+      Production startup rejects the switcher settings.
 
     - @id:hh.access.workspace-switcher
       Every page of the app belongs to a workspace whose identifier is the first segment of its URL. A switcher at the
@@ -145,7 +146,8 @@
     - @id:hh.model.guarded-migrations
       Changing the locale or channel settings of an attribute that has values, or its type, is previewed first: the
       report shows which stored values are converted and which cannot be kept, and nothing changes unless the
-      administrator confirms. Changing the type is available through the API only. @status:partial
+      administrator confirms. The editor saves the definition and migration together, so a failed save preserves
+      the original settings and stored values. Changing the type is available through the API only. @status:partial
 
     - @id:hh.model.attribute-ownership
       Each attribute has an ownership policy: the sources that may write it (hand edits, an import source, every
@@ -286,8 +288,10 @@
       A record's History tab lists its versions, one per change made in one go (for example a create with its first
       values, or a restore). A version shows what it changed in fields, values, catalogs, relations, categories,
       identifiers, asset links and localized alt text. Two versions can be compared, and restoring an earlier version
-      saves the changes as a new version. Reading history needs access to the record. Restoring needs permission to
-      edit it.
+      saves the changes as a new version. A restore puts each asset link back on the asset it had in that version. If
+      that asset has since been removed, including by a duplicate merge, the restore fails and changes nothing. Reading
+      history needs access to the record. Alt-text changes are shown and counted only at locales the reader can access
+      on that record. Restoring needs permission to edit the record.
 
     - @id:hh.catalog.audit-log
       Workspace administrators can search and filter a log of who changed what and when, with the old and new value,
@@ -333,7 +337,8 @@
       Assets carry locale-specific text and files.
       - @id:hh.assets.localized.alt-text
         Users with edit rights can write alt text for an image link in each locale, on the level that links the
-        image. A locale without alt text shows the text of the first locale in its fallback chain, as a hint.
+        image. Readers see alt text only at locales they can access on the record, including inherited links. A locale
+        without alt text shows the first readable text in its fallback chain as a hint.
       - @id:hh.assets.localized.captions
         A video can have a WebVTT caption file per locale, which can be uploaded, replaced, downloaded and removed.
       - @id:hh.assets.localized.versions
@@ -343,7 +348,8 @@
         The Assets tab shows, for each image, video and document, which locales lack alt text, captions or language
         versions. Users limited to some locales can only change those.
       - @id:hh.assets.localized.filter
-        The asset library can be limited to images with a link that has no alt text in a chosen locale.
+        The asset library can be limited to images with a link that has no alt text in a chosen locale, on records the
+        reader can access in that locale.
 
     - @id:hh.assets.channels
       Assets are delivered per channel.
@@ -361,7 +367,8 @@
       - @id:hh.assets.channels.preview
         The Assets tab previews what shoppers see for a record, channel and locale: the assets delivered with their
         renditions, alt text, captions and language versions (with the fallback locale used), and those held back with
-        the reason, such as hidden, limited to other channels, expired rights or renditions not generated yet.
+        the reason, such as hidden, limited to other channels, expired rights or renditions not generated yet. The
+        preview is available at readable locales on the record and uses only readable alt-text fallbacks.
       - @id:hh.assets.channels.rules
         Administrators set rules on the assets a record delivers to a channel: no images, at least or at most some number
         of assets in a role, or a white background on images in a role. Results are shown in the preview and count towards
@@ -509,16 +516,17 @@
       remember: created, changed and deleted records, every value change, and every change to the configuration
       (attributes, groups, entity types, families, variant definitions, locales, channels, catalogs, category trees,
       categories and import sources), each with who made it and the old and new value. A reader sees only what it may:
-      records out of its catalogs are left out and value changes are narrowed to its locales and attribute groups, and
-      changes to members and roles are not in the feed. A page holds whole change sets, and the position moves on even
-      past changes the reader may not see.
+      records out of its catalogs are left out, value changes are narrowed to its locales and attribute groups, and
+      alt-text changes are shown only at locales it can read on the record. Changes to members and roles are not in
+      the feed. A page holds whole change sets, and the position moves on even past changes the reader may not see.
 
     - @id:hh.integration.webhooks
       Users can have the change feed posted to a URL as it happens, choosing records, values and configuration, and
-      optionally limiting it to catalogs, locales and attribute groups; a webhook sees no more than its owner and is
-      paused if the owner loses access. Deliveries are signed with a secret that is shown once and can be replaced, are
-      made in order, and are retried with growing delays until the receiver accepts them; after failing for a long time
-      a webhook stops until it is resumed, without losing events. A Webhooks page under Settings shows each webhook's
+      optionally limiting it to catalogs, locales and attribute groups. Alt-text changes follow the same locale limits
+      as the feed. A webhook sees no more than its owner and is paused if the owner loses access. Deliveries are signed
+      with a secret that is shown once and can be replaced, are made in order, and are retried with growing delays
+      until the receiver accepts them; after failing for a long time a webhook stops until it is resumed, without
+      losing events. A Webhooks page under Settings shows each webhook's
       status, how far behind it is, failures and recent deliveries, and lets the owner edit it, send a test, pause and
       resume it, or deliver again from an earlier position. Workspace administrators see every webhook and can pause or
       delete them. Webhooks are managed by people only, not with API tokens.

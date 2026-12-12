@@ -165,7 +165,7 @@ export const assetLinksContract = {
         description:
           'The links of the record and of every record above it, each with whether it is hidden ' +
           'and whether the record has the asset. Own links come first, then those of each ' +
-          'ancestor in turn, in the order they are shown'
+          'ancestor in turn, in the order they are shown. Alt text is limited to locales the caller can read on the record.'
       })
       .input(entityParams)
       .output(z.array(entityAssetSchema)),

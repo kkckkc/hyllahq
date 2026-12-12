@@ -74,6 +74,8 @@ export type AssetFilter = {
   search?: string;
   /** Assets with an image link that has no alt text in this locale. */
   missingAltLocale?: string;
+  /** Only consider missing alt text on records whose root is in one of these catalogs. */
+  missingAltCatalogs?: readonly string[];
   /**
    * Assets expiring within the warning period of `today`, already expired, or with an unknown
    * licence and no expiry that has passed or is near.

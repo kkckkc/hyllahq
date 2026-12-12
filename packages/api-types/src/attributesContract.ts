@@ -517,7 +517,9 @@ export const attributesContract = {
       .meta(access({ capability: 'schema.edit' }))
       .route({
         method: 'PATCH',
-        path: '/workspaces/{workspace}/attributes/{id}'
+        path: '/workspaces/{workspace}/attributes/{id}',
+        description:
+          'Updates the definition. When a locale or channel migration is confirmed, applies it in the same transaction as the definition changes'
       })
       .input(
         attributeParams.extend({
@@ -534,7 +536,17 @@ export const attributesContract = {
           config: z
             .record(z.string(), z.unknown())
             .optional()
-            .describe('Replaces the settings; validated against the attribute type')
+            .describe('Replaces the settings; validated against the attribute type'),
+          migration: z
+            .object({
+              discard_incompatible: z
+                .boolean()
+                .describe(
+                  'Remove values that have a locale or channel the attribute will no longer have'
+                )
+            })
+            .optional()
+            .describe('Confirms the previewed change to the locale or channel settings')
         })
       )
       .output(attributeSchema),

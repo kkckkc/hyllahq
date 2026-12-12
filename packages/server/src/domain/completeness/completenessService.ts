@@ -301,19 +301,19 @@ export const refreshCompleteness = async (
   await db.completeness.replaceForEntity(workspaceId, entityId, rows);
 };
 
-/** Rescores the entity and every one below it, which inherit its assets. */
+/** Rescores the entities and every one below them, which inherit their assets, each once. */
 export const refreshCompletenessBelow = async (
   db: DatabaseAdapter,
   workspaceId: string,
-  entityId: string
+  entityIds: readonly string[]
 ) => {
+  if (entityIds.length === 0) return;
   const context = await loadCompletenessContext(db, workspaceId);
-  const ids = [entityId];
-  for (let index = 0; index < ids.length; index++) {
-    const children = await db.entities.listEntities(workspaceId, {
-      parent_id: ids[index]
-    });
-    ids.push(...children.map(child => child.id));
+  // A set also visits what is added to it while it is iterated
+  const ids = new Set(entityIds);
+  for (const id of ids) {
+    const children = await db.entities.listEntities(workspaceId, { parent_id: id });
+    for (const child of children) ids.add(child.id);
   }
   for (const id of ids) await refreshCompleteness(db, workspaceId, id, context);
 };

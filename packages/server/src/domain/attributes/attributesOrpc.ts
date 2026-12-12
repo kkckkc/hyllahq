@@ -391,75 +391,96 @@ const router = base.router({
       return toAttribute(attribute, [...new Set(input.group_ids)], groups);
     }),
 
-    update: attributes.update.handler(async ({ input, context }) => {
-      const current = found(
-        await context.db.attributes.getAttribute(input.workspace, input.id),
-        'Attribute not found'
-      );
+    update: attributes.update.handler(({ input, context }) =>
+      context.db.core.transaction(async tx => {
+        const current = found(
+          await tx.attributes.getAttribute(input.workspace, input.id),
+          'Attribute not found'
+        );
 
-      let config = current.config;
-      if (input.config !== undefined) {
-        const parsed = attributeConfigSchemas[current.type].safeParse(input.config);
-        if (!parsed.success) {
+        let config = current.config;
+        if (input.config !== undefined) {
+          const parsed = attributeConfigSchemas[current.type].safeParse(input.config);
+          if (!parsed.success) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: parsed.error.issues.map(issue => issue.message).join('; ')
+            });
+          }
+          config = parsed.data as Record<string, unknown>;
+          checkConfigChange(current, config);
+          await requireEntityTypes(tx, input.workspace, current.type, config);
+        }
+        if (input.group_ids !== undefined) {
+          await requireGroups(tx, input.workspace, input.group_ids);
+        }
+
+        const localizable = input.localizable ?? current.localizable;
+        const scopable = input.scopable ?? current.scopable;
+        let beforeUpdate = current;
+        if (input.migration !== undefined) {
+          const report = await applyAttributeMigration(
+            tx,
+            input.workspace,
+            current,
+            { localizable, scopable },
+            { discardIncompatible: input.migration.discard_incompatible },
+            context.event.context.user.id
+          );
+          if (!report.applied) {
+            throw new ORPCError('CONFLICT', {
+              message:
+                report.problems.find(problem => problem.kind === 'blocked')?.message ??
+                'The migration would remove stored values. Review and confirm their removal.'
+            });
+          }
+          beforeUpdate = found(
+            await tx.attributes.getAttribute(input.workspace, input.id),
+            'Attribute not found'
+          );
+        } else if (
+          (localizable !== current.localizable || scopable !== current.scopable) &&
+          (await tx.values.attributeHasValues(input.workspace, current.id))
+        ) {
           throw new ORPCError('BAD_REQUEST', {
-            message: parsed.error.issues.map(issue => issue.message).join('; ')
+            message:
+              'Locale and channel settings cannot change once the attribute has values; preview and apply a migration instead'
           });
         }
-        config = parsed.data as Record<string, unknown>;
-        checkConfigChange(current, config);
-        await requireEntityTypes(context.db, input.workspace, current.type, config);
-      }
-      if (input.group_ids !== undefined) {
-        await requireGroups(context.db, input.workspace, input.group_ids);
-      }
 
-      const localizable = input.localizable ?? current.localizable;
-      const scopable = input.scopable ?? current.scopable;
-      if (
-        (localizable !== current.localizable || scopable !== current.scopable) &&
-        (await context.db.values.attributeHasValues(input.workspace, current.id))
-      ) {
-        throw new ORPCError('BAD_REQUEST', {
-          message:
-            'Locale and channel settings cannot change once the attribute has values; preview and apply a migration instead'
-        });
-      }
+        const overridable = input.overridable ?? current.overridable;
+        if (
+          current.overridable &&
+          !overridable &&
+          (await attributeHasOverrides(tx, input.workspace, current.id))
+        ) {
+          throw new ORPCError('BAD_REQUEST', {
+            message: 'Overriding cannot be turned off while variants hold their own values'
+          });
+        }
 
-      const overridable = input.overridable ?? current.overridable;
-      if (
-        current.overridable &&
-        !overridable &&
-        (await attributeHasOverrides(context.db, input.workspace, current.id))
-      ) {
-        throw new ORPCError('BAD_REQUEST', {
-          message: 'Overriding cannot be turned off while variants hold their own values'
-        });
-      }
+        // Null inherits, so an explicit null is a change and only a missing field keeps the policy
+        const sources = input.sources === undefined ? current.sources : input.sources;
+        const nextGroups = await policyGroupsFor(
+          tx,
+          input.workspace,
+          input.group_ids ?? (await groupIdsOf(tx, input.workspace, input.id))
+        );
+        requireNoOverlap(current.code, sources, nextGroups);
 
-      // Null inherits, so an explicit null is a change and only a missing field keeps the policy
-      const sources = input.sources === undefined ? current.sources : input.sources;
-      const nextGroups = await policyGroupsFor(
-        context.db,
-        input.workspace,
-        input.group_ids ?? (await groupIdsOf(context.db, input.workspace, input.id))
-      );
-      requireNoOverlap(current.code, sources, nextGroups);
-
-      const updated: AttributeDb = {
-        ...current,
-        overridable,
-        sources,
-        label: input.label ?? current.label,
-        description: input.description ?? current.description,
-        config,
-        localizable,
-        scopable,
-        key_attribute: input.key_attribute ?? current.key_attribute,
-        sort_order: input.sort_order ?? current.sort_order,
-        archived: input.archived ?? current.archived,
-        updated_at: new Date()
-      };
-      const groupIds = await context.db.core.transaction(async tx => {
+        const updated: AttributeDb = {
+          ...beforeUpdate,
+          overridable,
+          sources,
+          label: input.label ?? current.label,
+          description: input.description ?? current.description,
+          config,
+          localizable,
+          scopable,
+          key_attribute: input.key_attribute ?? current.key_attribute,
+          sort_order: input.sort_order ?? current.sort_order,
+          archived: input.archived ?? current.archived,
+          updated_at: new Date()
+        };
         const before = await groupIdsOf(tx, input.workspace, input.id);
         const policies = await policiesBefore(tx, input.workspace, new Set([current.id]));
         await tx.attributes.updateAttribute(updated);
@@ -474,14 +495,13 @@ const router = base.router({
             targetId: current.id,
             label: current.code,
             action: 'update',
-            old: snapshot(current, { group_ids: before }),
+            old: snapshot(beforeUpdate, { group_ids: before }),
             new: snapshot(updated, { group_ids: after })
           }
         ]);
-        return after;
-      });
-      return toAttribute(updated, groupIds, nextGroups);
-    }),
+        return toAttribute(updated, after, nextGroups);
+      })
+    ),
 
     previewMigration: attributes.previewMigration.handler(async ({ input, context }) => {
       const current = found(
@@ -491,24 +511,26 @@ const router = base.router({
       return previewAttributeMigration(context.db, input.workspace, current, input);
     }),
 
-    applyMigration: attributes.applyMigration.handler(async ({ input, context }) => {
-      const current = found(
-        await context.db.attributes.getAttribute(input.workspace, input.id),
-        'Attribute not found'
-      );
-      const type = input.type ?? current.type;
-      if (input.config !== undefined) {
-        await requireEntityTypes(context.db, input.workspace, type, input.config);
-      }
-      return applyAttributeMigration(
-        context.db,
-        input.workspace,
-        current,
-        input,
-        { discardIncompatible: input.discard_incompatible },
-        context.event.context.user.id
-      );
-    }),
+    applyMigration: attributes.applyMigration.handler(({ input, context }) =>
+      context.db.core.transaction(async tx => {
+        const current = found(
+          await tx.attributes.getAttribute(input.workspace, input.id),
+          'Attribute not found'
+        );
+        const type = input.type ?? current.type;
+        if (input.config !== undefined) {
+          await requireEntityTypes(tx, input.workspace, type, input.config);
+        }
+        return applyAttributeMigration(
+          tx,
+          input.workspace,
+          current,
+          input,
+          { discardIncompatible: input.discard_incompatible },
+          context.event.context.user.id
+        );
+      })
+    ),
 
     promote: attributes.promote.handler(async ({ input, context }) => {
       const current = found(

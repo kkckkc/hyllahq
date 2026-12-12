@@ -96,6 +96,12 @@ export const parseValueTargetKey = (key: string) => {
   return { attributeId, locale, channel, source };
 };
 
+/** The locale in an asset alt-text target of the form `link|locale`. */
+export const assetAltLocale = (key: string): string | null => {
+  const separator = key.indexOf('|');
+  return separator > 0 && separator < key.length - 1 ? key.slice(separator + 1) : null;
+};
+
 /** Net changes between versions: the first old and the last new per target; unchanged ones drop. */
 export const netChanges = <
   T extends {

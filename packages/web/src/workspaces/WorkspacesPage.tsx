@@ -1,7 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
 import { currentUserQuery } from '../auth/session';
 import { workspacesQuery } from '../auth/workspaceAccess';
+import { DevUserSwitcher } from '../dev/DevUserSwitcher';
+import { devConfigQuery } from '../dev/devQueries';
 import { api } from '../lib/apiClient';
 import { Brand } from '../routes/Brand';
 import { roleSummary, WorkspaceAvatar } from './WorkspaceAvatar';
@@ -28,6 +31,9 @@ export const WorkspacesPage = () => {
   const workspaces = useQuery(workspacesQuery);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const [switchingUser, setSwitchingUser] = useState(false);
+  const { data: devConfig } = useQuery(devConfigQuery);
+  const canSwitchUser = user && devConfig?.userSwitcherEnabled;
 
   const signOut = async () => {
     await api.auth.logout();
@@ -78,9 +84,19 @@ export const WorkspacesPage = () => {
           ))}
         </ul>
       </div>
-      <button type="button" className={styles.signOut} onClick={signOut}>
-        Sign out
-      </button>
+      <div className={styles.actions}>
+        {canSwitchUser && (
+          <button type="button" className={styles.action} onClick={() => setSwitchingUser(true)}>
+            Switch user (dev)
+          </button>
+        )}
+        <button type="button" className={styles.action} onClick={signOut}>
+          Sign out
+        </button>
+      </div>
+      {canSwitchUser && switchingUser && (
+        <DevUserSwitcher currentUserId={user.id} onClose={() => setSwitchingUser(false)} />
+      )}
     </main>
   );
 };

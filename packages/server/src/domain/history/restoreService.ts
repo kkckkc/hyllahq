@@ -129,11 +129,20 @@ const restoreOther = async (
         }
       }
       if (current) {
+        // A duplicate merge may have moved the link to another asset since the version
+        const reattached = current.asset_id !== state.asset_id;
+        if (reattached && !(await tx.assets.getAsset(workspaceId, state.asset_id))) {
+          throw new RestoreError('An asset the record was linked to no longer exists');
+        }
         const updated = {
           ...current,
+          asset_id: state.asset_id,
           role_code: state.role,
           sort_order: state.sort_order
         };
+        if (reattached) {
+          await tx.assetLinks.setLinkAsset(workspaceId, current.id, state.asset_id);
+        }
         await tx.assetLinks.updateLink(updated);
         await recordLinkChange(tx, context, current, updated);
         if (state.channels) {
@@ -331,7 +340,7 @@ export const restoreEntity = async (
   }
   // What a channel is delivered counts towards its rules, for the record and below it
   if (net.some(change => ['asset', 'asset_hidden', 'asset_alt'].includes(change.kind))) {
-    await refreshCompletenessBelow(tx, workspaceId, entityId);
+    await refreshCompletenessBelow(tx, workspaceId, [entityId]);
   }
   return changeSet.sequence;
 };

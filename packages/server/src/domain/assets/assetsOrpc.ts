@@ -1,6 +1,7 @@
 import { assetsContract } from '@hyllahq/api-types/assetsContract';
 import { addDays, dateOf } from '@hyllahq/api-types/assetRights';
 import { ASSET_EXPIRY_WARNING_DAYS } from '@hyllahq/api-types/assetsContract';
+import { scopeOf } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
@@ -33,13 +34,29 @@ export const createAssetsRouter = (storage: FileStorage) =>
     assets: {
       list: base.assets.list.handler(async ({ input, context }) => {
         await requireWorkspace(context.db, input.workspace);
+        const access = context.event.context.access!;
+        const locale = input.missing_alt_locale;
+        const catalogs =
+          locale === undefined
+            ? 'all'
+            : scopeOf(
+                {
+                  ...access,
+                  grants: access.grants.filter(
+                    grant =>
+                      grant.scope?.locales === undefined || grant.scope.locales.includes(locale)
+                  )
+                },
+                'data.view'
+              );
         const [{ items, total }, counts] = await Promise.all([
           context.db.assets.listAssets({
             workspaceId: input.workspace,
             kind: input.kind,
             tags: input.tags,
             search: input.q?.trim(),
-            missingAltLocale: input.missing_alt_locale,
+            missingAltLocale: locale,
+            missingAltCatalogs: catalogs === 'all' ? undefined : catalogs,
             rights:
               input.rights === undefined
                 ? undefined
@@ -83,6 +100,7 @@ export const createAssetsRouter = (storage: FileStorage) =>
             duplicate_of_name: ___,
             ...asset
           } = found(await tx.assets.getAsset(workspace, id), NOT_FOUND);
+          const expiresAt = nullable(input.expires_at, asset.expires_at);
           await tx.assets.updateAsset({
             ...asset,
             name: name ?? asset.name,
@@ -91,10 +109,19 @@ export const createAssetsRouter = (storage: FileStorage) =>
             licence: input.licence ?? asset.licence,
             licence_holder: nullable(input.licence_holder, asset.licence_holder),
             licence_note: nullable(input.licence_note, asset.licence_note),
-            expires_at: nullable(input.expires_at, asset.expires_at),
+            expires_at: expiresAt,
             updated_by: context.event.context.user.id,
             updated_at: new Date()
           });
+          // An expired asset is not delivered, which the rules of a channel see
+          if (expiresAt !== asset.expires_at) {
+            const links = await tx.assetLinks.listLinksOfAsset(workspace, id);
+            await refreshCompletenessBelow(
+              tx,
+              workspace,
+              links.map(link => link.entity_id)
+            );
+          }
         });
         const row = found(await context.db.assets.getAsset(workspace, id), NOT_FOUND);
         return (await toAssets(context.db, workspace, [row]))[0]!;
@@ -165,7 +192,6 @@ export const createAssetsRouter = (storage: FileStorage) =>
           }
 
           const ctx = { workspaceId: workspace, actor, changeSet };
-          const moved = new Set<string>();
           for (const { link, drop } of links) {
             await recordLinkChange(tx, ctx, link, undefined);
             if (drop) {
@@ -177,12 +203,14 @@ export const createAssetsRouter = (storage: FileStorage) =>
                 ...link,
                 asset_id: into
               });
-              moved.add(link.entity_id);
             }
           }
-          for (const entityId of moved) {
-            await refreshCompletenessBelow(tx, workspace, entityId);
-          }
+          // A dropped link changes what its record delivers as much as a moved one does
+          await refreshCompletenessBelow(
+            tx,
+            workspace,
+            links.map(({ link }) => link.entity_id)
+          );
           const { created_by_name: _, usage_count: __, duplicate_of_name: ___, ...row } = original;
           await tx.assets.updateAsset({
             ...row,

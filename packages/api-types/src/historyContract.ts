@@ -49,7 +49,8 @@ export const historyContract = {
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/history',
-        description: 'The versions of a record, newest first.'
+        description:
+          'The versions of a record, newest first. Alt-text changes outside the caller’s locale access are excluded before counting versions and changes.'
       })
       .input(
         entityParam.extend({
@@ -69,7 +70,8 @@ export const historyContract = {
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/history/{sequence}',
-        description: 'What one version changed on the record.'
+        description:
+          'What one version changed on the record, with alt text limited to readable locales.'
       })
       .input(entityParam.extend({ sequence: z.coerce.number().int().min(1) }))
       .output(
@@ -85,7 +87,7 @@ export const historyContract = {
         method: 'GET',
         path: '/workspaces/{workspace}/entities/{id}/history-compare',
         description:
-          'The net change between two versions: the value before `from` against the value as of `to`. Equal values are left out.'
+          'The net change between two versions: the value before `from` against the value as of `to`. Equal values are left out. Alt text is limited to readable locales.'
       })
       .input(
         entityParam.extend({

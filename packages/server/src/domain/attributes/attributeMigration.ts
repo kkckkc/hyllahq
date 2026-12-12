@@ -179,105 +179,103 @@ export const previewAttributeMigration = async (
 ) => (await plan(db, workspaceId, attribute, change)).report;
 
 /**
- * Applies the change in one transaction: the values that cannot stay are removed, which needs the
- * caller to ask for it, the others are converted, and the migration is recorded in the audit log.
- * Nothing changes when the preview is blocking.
+ * Applies the change in the caller's transaction, including value changes, projections and audit.
+ * Nothing changes when the plan is blocking or requires permission to discard values.
  */
 export const applyAttributeMigration = async (
-  db: DatabaseAdapter,
+  tx: DatabaseAdapter,
   workspaceId: string,
   attribute: AttributeDb,
   change: AttributeMigrationChange,
   { discardIncompatible }: { discardIncompatible: boolean },
   actor: string | null
-): Promise<AttributeMigrationReport & { applied: boolean }> =>
-  db.core.transaction(async tx => {
-    const { report, discard, convert, type, config, localizable, scopable } = await plan(
+): Promise<AttributeMigrationReport & { applied: boolean }> => {
+  const { report, discard, convert, type, config, localizable, scopable } = await plan(
+    tx,
+    workspaceId,
+    attribute,
+    change
+  );
+  if (report.blocking || (discard.length > 0 && !discardIncompatible)) {
+    return { ...report, applied: false };
+  }
+
+  const message = 'Attribute migration';
+  for (const candidate of discard) {
+    await removeValue(
       tx,
-      workspaceId,
-      attribute,
-      change
-    );
-    if (report.blocking || (discard.length > 0 && !discardIncompatible)) {
-      return { ...report, applied: false };
-    }
-
-    const message = 'Attribute migration';
-    for (const candidate of discard) {
-      await removeValue(
-        tx,
-        { workspaceId, actor, message },
-        {
-          entityId: candidate.entity_id,
-          attributeId: attribute.id,
-          locale: candidate.locale,
-          channel: candidate.channel,
-          source: candidate.source
-        }
-      );
-    }
-
-    const now = new Date();
-    // A converted value keeps its provenance: it is the same value, written by the same source
-    for (const { candidate, value, number } of convert) {
-      await tx.values.upsertCandidate({
-        ...candidate,
-        value,
-        number,
-        updated_at: now
-      });
-    }
-    const updated: AttributeDb = {
-      ...attribute,
-      type,
-      config,
-      localizable,
-      scopable
-    };
-    if (type !== attribute.type) {
-      await tx.attributes.setAttributeType(workspaceId, attribute.id, type, config, now);
-    }
-    await tx.attributes.updateAttribute({ ...updated, updated_at: now });
-
-    const affected = new Set<string>();
-    for (const candidate of [...discard, ...convert.map(item => item.candidate)]) {
-      for (const id of await subtree(tx, workspaceId, candidate.entity_id)) affected.add(id);
-    }
-    for (const id of affected) await rebuildProjection(tx, workspaceId, id);
-
-    await recordAudit(tx, { workspaceId, actor, message }, [
+      { workspaceId, actor, message },
       {
-        kind: 'attribute',
-        targetId: attribute.id,
-        label: attribute.code,
-        action: 'migrate',
-        old: snapshot(attribute),
-        new: snapshot(updated, {
-          converted_values: convert.length,
-          discarded_values: discard.length
-        })
-      },
-      ...convert.map(({ candidate, value }) => ({
-        kind: 'value' as const,
-        targetId: attribute.id,
-        label: attribute.code,
-        action: 'update' as const,
         entityId: candidate.entity_id,
-        old: {
-          locale: candidate.locale,
-          channel: candidate.channel,
-          source: candidate.source,
-          state: candidate.state,
-          value: candidate.value
-        },
-        new: {
-          locale: candidate.locale,
-          channel: candidate.channel,
-          source: candidate.source,
-          state: candidate.state,
-          value
-        }
-      }))
-    ]);
-    return { ...report, applied: true };
-  });
+        attributeId: attribute.id,
+        locale: candidate.locale,
+        channel: candidate.channel,
+        source: candidate.source
+      }
+    );
+  }
+
+  const now = new Date();
+  // A converted value keeps its provenance: it is the same value, written by the same source
+  for (const { candidate, value, number } of convert) {
+    await tx.values.upsertCandidate({
+      ...candidate,
+      value,
+      number,
+      updated_at: now
+    });
+  }
+  const updated: AttributeDb = {
+    ...attribute,
+    type,
+    config,
+    localizable,
+    scopable
+  };
+  if (type !== attribute.type) {
+    await tx.attributes.setAttributeType(workspaceId, attribute.id, type, config, now);
+  }
+  await tx.attributes.updateAttribute({ ...updated, updated_at: now });
+
+  const affected = new Set<string>();
+  for (const candidate of [...discard, ...convert.map(item => item.candidate)]) {
+    for (const id of await subtree(tx, workspaceId, candidate.entity_id)) affected.add(id);
+  }
+  for (const id of affected) await rebuildProjection(tx, workspaceId, id);
+
+  await recordAudit(tx, { workspaceId, actor, message }, [
+    {
+      kind: 'attribute',
+      targetId: attribute.id,
+      label: attribute.code,
+      action: 'migrate',
+      old: snapshot(attribute),
+      new: snapshot(updated, {
+        converted_values: convert.length,
+        discarded_values: discard.length
+      })
+    },
+    ...convert.map(({ candidate, value }) => ({
+      kind: 'value' as const,
+      targetId: attribute.id,
+      label: attribute.code,
+      action: 'update' as const,
+      entityId: candidate.entity_id,
+      old: {
+        locale: candidate.locale,
+        channel: candidate.channel,
+        source: candidate.source,
+        state: candidate.state,
+        value: candidate.value
+      },
+      new: {
+        locale: candidate.locale,
+        channel: candidate.channel,
+        source: candidate.source,
+        state: candidate.state,
+        value
+      }
+    }))
+  ]);
+  return { ...report, applied: true };
+};

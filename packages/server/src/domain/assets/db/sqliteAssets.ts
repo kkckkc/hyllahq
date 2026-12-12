@@ -47,12 +47,29 @@ const conditions = (filter: AssetFilter) => {
     params.push(like(filter.search));
   }
   if (filter.missingAltLocale !== undefined) {
+    const catalogs = filter.missingAltCatalogs;
+    const visible =
+      catalogs === undefined
+        ? ''
+        : `AND l.entity_id IN (
+          WITH RECURSIVE visible(id) AS (
+            SELECT e.id FROM catalog_entity ce JOIN entity e
+              ON e.workspace_id = ce.workspace_id AND e.id = ce.entity_id
+            WHERE ce.workspace_id = ? AND e.parent_id IS NULL
+              AND ce.catalog_code IN (SELECT value FROM json_each(?))
+            UNION
+            SELECT e.id FROM entity e JOIN visible v ON e.parent_id = v.id
+            WHERE e.workspace_id = ?
+          ) SELECT id FROM visible)`;
     clauses.push(
       `EXISTS (SELECT 1 FROM asset_link l WHERE l.asset_id = a.id AND a.kind = 'image'
          AND NOT EXISTS (SELECT 1 FROM asset_link_alt t WHERE t.workspace_id = l.workspace_id
-           AND t.link_id = l.id AND t.locale = ?))`
+           AND t.link_id = l.id AND t.locale = ?) ${visible})`
     );
     params.push(filter.missingAltLocale);
+    if (catalogs !== undefined) {
+      params.push(filter.workspaceId, JSON.stringify(catalogs), filter.workspaceId);
+    }
   }
   if (filter.rights !== undefined) {
     const { filter: rights, today, warnUntil } = filter.rights;

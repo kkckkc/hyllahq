@@ -149,8 +149,9 @@ Set these in `packages/server/.env`. The server refuses to start with any of the
 | `DEV_USER_SWITCHER_TRUSTED_PROXIES` | Comma-separated IPs or CIDRs of proxies the switcher trusts for `X-Forwarded-For` |
 
 For `pnpm dev`, set `DEV_USER_SWITCHER_TRUSTED_PROXIES=127.0.0.1` for the Vite proxy. Open
-`http://localhost:5180`, sign in, and enter the developer key in **Switch user (dev)**. The browser
-keeps it in memory for the current tab. You can then switch to any active person without their password.
+`http://localhost:5180`, sign in, and open **Switch user (dev)** from the user menu or the workspace
+chooser. Enter the developer key to switch to any active person without their password. The browser
+keeps the key in memory for the current tab, so you can switch back from a user with no workspace access.
 
 For direct API access, connect from loopback and send the key in `X-Dev-Switcher-Key` on the user list
 and switch requests. A connection from an address listed as a trusted proxy must supply a valid
@@ -458,6 +459,11 @@ pnpm build
 ```
 
 With the compose database, `TEST_DATABASE_URL=postgresql://hyllahq:hyllahq@localhost:5433/hyllahq`.
+
+The PostgreSQL contract tests migrate a template database once per run (`hh_tpl_*`) and give each
+test its own clone (`CREATE DATABASE ... TEMPLATE`), so the role needs `CREATEDB` and PostgreSQL 13+
+is required. A killed run can leave `hh_tpl_*` or `test_*` databases behind; templates are swept on
+the next run.
 
 The file storage contract tests also cover S3 when `TEST_S3_ENDPOINT` is set; with the compose
 MinIO, `TEST_S3_ENDPOINT=http://localhost:9000 pnpm test`.

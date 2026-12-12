@@ -284,9 +284,7 @@ export const replaceAssetFile = async (
         await enqueueRenditions(tx, workspaceId, id);
       }
       // Alt text and the asset rules of channels depend on the kind
-      for (const entityId of relinked) {
-        await refreshCompletenessBelow(tx, workspaceId, entityId);
-      }
+      await refreshCompletenessBelow(tx, workspaceId, relinked);
       return current;
     })
   );

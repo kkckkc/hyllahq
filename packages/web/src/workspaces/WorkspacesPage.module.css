@@ -104,7 +104,14 @@
   color: var(--color-foreground-muted);
 }
 
-.signOut {
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.125rem;
+}
+
+.action {
   padding: 0;
   border: 0;
   background: none;
@@ -113,7 +120,8 @@
   font-size: 0.75rem;
   cursor: pointer;
 
-  &:hover {
+  &:hover,
+  &[data-popup-open] {
     color: var(--color-foreground-strong);
   }
 }
