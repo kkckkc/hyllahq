@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { currentUserQuery } from '../auth/session';
 import { workspacesQuery } from '../auth/workspaceAccess';
+import { DevUserSwitcher } from '../dev/DevUserSwitcher';
 import { api } from '../lib/apiClient';
 import { Brand } from '../routes/Brand';
 import { roleSummary, WorkspaceAvatar } from './WorkspaceAvatar';
@@ -78,9 +79,12 @@ export const WorkspacesPage = () => {
           ))}
         </ul>
       </div>
-      <button type="button" className={styles.signOut} onClick={signOut}>
-        Sign out
-      </button>
+      <div className={styles.actions}>
+        <DevUserSwitcher standalone triggerClassName={styles.action} />
+        <button type="button" className={styles.action} onClick={signOut}>
+          Sign out
+        </button>
+      </div>
     </main>
   );
 };

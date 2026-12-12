@@ -1,7 +1,9 @@
 import {
+  Menu,
   MenuContent,
   MenuRadioGroup,
   MenuRadioItem,
+  MenuTrigger,
   Submenu,
   SubmenuTrigger
 } from '@hyllahq/components/Menu';
@@ -11,8 +13,14 @@ import { currentUserQuery } from '../auth/session';
 import { api } from '../lib/apiClient';
 import { devConfigQuery, devUsersQuery } from './devQueries';
 
-/** A "Switch user" entry for the user menu. Renders only when the server enables the switcher. */
-export const DevUserSwitcher = () => {
+/** Renders only when the server enables development user switching. */
+export const DevUserSwitcher = ({
+  standalone = false,
+  triggerClassName
+}: {
+  standalone?: boolean;
+  triggerClassName?: string;
+}) => {
   const { data: config } = useQuery(devConfigQuery);
   const enabled = config?.userSwitcherEnabled ?? false;
   const { data: users } = useQuery({ ...devUsersQuery, enabled });
@@ -29,17 +37,27 @@ export const DevUserSwitcher = () => {
     await navigate({ to: '/' });
   };
 
-  return (
+  const label = 'Switch user (dev)';
+  const options = (
+    <MenuRadioGroup value={current?.id ?? ''} onValueChange={value => switchTo(String(value))}>
+      {(users ?? []).map(user => (
+        <MenuRadioItem key={user.id} value={user.id} disabled={!user.is_active}>
+          {user.display_name} ({user.username})
+        </MenuRadioItem>
+      ))}
+    </MenuRadioGroup>
+  );
+
+  return standalone ? (
+    <Menu>
+      <MenuTrigger className={triggerClassName}>{label}</MenuTrigger>
+      <MenuContent size="sm">{options}</MenuContent>
+    </Menu>
+  ) : (
     <Submenu>
-      <SubmenuTrigger>Switch user (dev)</SubmenuTrigger>
+      <SubmenuTrigger>{label}</SubmenuTrigger>
       <MenuContent size="sm" side="right">
-        <MenuRadioGroup value={current?.id ?? ''} onValueChange={value => switchTo(String(value))}>
-          {(users ?? []).map(user => (
-            <MenuRadioItem key={user.id} value={user.id} disabled={!user.is_active}>
-              {user.display_name} ({user.username})
-            </MenuRadioItem>
-          ))}
-        </MenuRadioGroup>
+        {options}
       </MenuContent>
     </Submenu>
   );
