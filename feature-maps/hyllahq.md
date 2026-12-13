@@ -166,6 +166,15 @@
       changes a value, its old and new values appear in record history and the change feed. Changing the type is
       available through the API only. @status:partial
 
+    - @id:hh.model.copy-between-workspaces
+      Administrators can export a workspace's data model and settings to a file and import it into another
+      workspace, to try a change in a test workspace and move it to production. The file holds attributes, groups,
+      entity types, families with their required attributes, variant levels, locales, catalogs, channels, category
+      trees, relation types, asset roles, quality criteria, ignored words, import sources and custom roles; records,
+      members and secrets are not included. Before anything is applied, a preview shows what is added, changed and
+      only in the target, what cannot be done and which stored values would be lost. Removing what is only in the
+      target is opt-in, losing values has to be confirmed, and the import is applied as a whole or not at all.
+
     - @id:hh.model.attribute-ownership
       Each attribute has an ownership policy: the sources that may write it (hand edits, an import source, every
       import, rules or any source), in order of precedence. The first source owns the attribute. An attribute owned by
