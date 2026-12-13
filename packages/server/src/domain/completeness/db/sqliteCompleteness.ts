@@ -67,15 +67,14 @@ export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements Co
       params.push(filter.family_id);
     }
     if (filter.in_catalogs !== undefined) {
-      conditions.push(`EXISTS (SELECT 1 FROM catalog_entity ce
-        WHERE ce.workspace_id = e.workspace_id
-          AND ce.catalog_code IN (SELECT value FROM json_each(?))
-          AND ce.entity_id IN (WITH RECURSIVE a(id, parent_id) AS (
-            SELECT x.id, x.parent_id FROM entity x
-              WHERE x.workspace_id = e.workspace_id AND x.id = e.id
-            UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
-              WHERE p.workspace_id = e.workspace_id) SELECT id FROM a))`);
-      params.push(JSON.stringify(filter.in_catalogs));
+      // The records of the catalogs and their variants, worked out once rather than per record.
+      // CROSS JOIN finds the variants by their parent.
+      conditions.push(`e.id IN (WITH RECURSIVE d(id) AS (
+        SELECT ce.entity_id FROM catalog_entity ce
+          WHERE ce.workspace_id = ? AND ce.catalog_code IN (SELECT value FROM json_each(?))
+        UNION SELECT c.id FROM d CROSS JOIN entity c
+          WHERE c.parent_id = d.id AND c.workspace_id = ?) SELECT id FROM d)`);
+      params.push(workspaceId, JSON.stringify(filter.in_catalogs), workspaceId);
     }
     const family = byFamily ? 'e.entity_type_id, e.family_id, ' : '';
     return this.all<CompletenessOverviewRow & Partial<CompletenessFamilyRow>>(

@@ -292,7 +292,14 @@ const variantValuesOf = (index: number, variant: number): [string, string, unkno
 export const seedCatalog = async (
   db: DatabaseAdapter,
   writer: BulkWriter,
-  { records }: { records: number }
+  {
+    records,
+    onProgress
+  }: {
+    records: number;
+    /** Called after each batch with the number of products written so far. */
+    onProgress?: (products: number) => void;
+  }
 ): Promise<SeededCatalog> => {
   const model = await db.core.transaction(seedModel);
   // After the model, since the viewer's grant names a catalog
@@ -515,6 +522,7 @@ export const seedCatalog = async (
     await writer.insert('external_identifier', identifiers);
     await writer.insert('value_change', changes, ['new_value']);
     await writer.insert('value_change', laterChanges, ['new_value']);
+    onProgress?.(Math.min(first + PRODUCTS_PER_BATCH, records));
   }
 
   await writer.analyze();

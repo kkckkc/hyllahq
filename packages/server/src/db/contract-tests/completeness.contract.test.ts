@@ -132,6 +132,43 @@ for (const { driver, create, skip } of databases) {
       expect(await db.completeness.overview('default', { in_catalogs: ['none'] })).toEqual([]);
     });
 
+    it('counts the records of the catalogs and everything below them', async () => {
+      const child = async (parentId: string) => {
+        const id = randomUUID();
+        await db.entities.createEntity({
+          id,
+          workspace_id: 'default',
+          entity_type_id: typeId,
+          family_id: familyId,
+          parent_id: parentId,
+          variant_definition_id: null,
+          axis_key: null,
+          status: 'active',
+          created_at: now,
+          updated_at: now
+        });
+        return id;
+      };
+      const variant = await child(first);
+      const grandchild = await child(variant);
+      await db.catalogs.createCatalog({
+        workspace_id: 'default',
+        code: 'shop',
+        label: 'Shop',
+        created_at: now
+      });
+      await db.catalogs.addToCatalog('default', first, 'shop', now);
+      for (const id of [first, second, variant, grandchild]) {
+        await db.completeness.replaceForEntity('default', id, [
+          { channel: 'web', locale: 'en', required: 1, filled: 1, missing: [] }
+        ]);
+      }
+
+      expect(await db.completeness.overview('default', { in_catalogs: ['shop'] })).toMatchObject([
+        { entities: 3, required: 3 }
+      ]);
+    });
+
     it('splits the totals by family', async () => {
       const otherFamily = randomUUID();
       await db.entities.createFamily({

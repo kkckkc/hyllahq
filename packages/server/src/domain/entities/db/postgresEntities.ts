@@ -322,9 +322,35 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       AND ${this.inFamily(attribute_id)}`;
   }
 
+  /**
+   * That the record `e`, or a variant below it, has a translation into the locale whose source
+   * changed after it was made, on the record that holds it or one it inherits from. The set is
+   * worked out once for the search, not once for each record.
+   */
+  private outdatedCondition(workspaceId: string, filter: EntityMatchFilter, locale: string) {
+    return this.sql`AND e.id IN (WITH RECURSIVE
+      chain(leaf, id, parent_id) AS (
+        SELECT en.id, en.id, en.parent_id FROM entity en
+          WHERE en.workspace_id = ${workspaceId} AND en.id IN (
+            SELECT t.entity_id FROM value_candidate t
+              WHERE t.workspace_id = ${workspaceId} AND t.state = 'active' AND t.locale = ${locale}
+                AND t.source_locale IS NOT NULL AND t.source_sequence IS NOT NULL)
+        UNION SELECT c.leaf, p.id, p.parent_id FROM chain c
+          JOIN entity p ON p.workspace_id = ${workspaceId} AND p.id = c.parent_id)
+      SELECT root.id FROM value_candidate v
+      JOIN chain up ON up.leaf = v.entity_id
+      JOIN value_change vc ON vc.entity_id = up.id AND vc.attribute_id = v.attribute_id
+        AND vc.locale = v.source_locale AND vc.channel IN (v.channel, '')
+      JOIN change_set cs ON cs.id = vc.change_set_id AND cs.workspace_id = v.workspace_id
+      JOIN chain root ON root.leaf = v.entity_id AND root.parent_id IS NULL
+      WHERE v.workspace_id = ${workspaceId} AND v.state = 'active' AND v.locale = ${locale}
+        AND v.source_locale IS NOT NULL AND v.source_sequence IS NOT NULL
+        AND cs.sequence > v.source_sequence
+        ${this.reachFilter(filter, this.sql`v`, this.sql`root.id`)})`;
+  }
+
   /** The conditions of a search over root entities, aliased `e`. */
   private searchConditions(workspaceId: string, filter: EntityMatchFilter) {
-    const matched = this.reachFilter(filter, this.sql`v`, this.sql`e.id`);
     // The records listed are roots, so a title is in the catalogs of the entity that holds it
     const titled = this.reachFilter(filter, this.sql`v`, this.sql`v.entity_id`);
     const pattern = filter.q === undefined || filter.q === '' ? null : likePattern(filter.q);
@@ -405,22 +431,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       ${
         filter.outdated_locale === undefined
           ? this.sql``
-          : this.sql`AND EXISTS (SELECT 1 FROM value_candidate v
-          WHERE v.workspace_id = e.workspace_id AND v.state = 'active' AND v.locale = ${filter.outdated_locale}
-            ${matched}
-            AND v.source_locale IS NOT NULL AND v.source_sequence IS NOT NULL
-            AND v.entity_id IN (WITH RECURSIVE d(id) AS (
-              SELECT e.id UNION SELECT c.id FROM entity c JOIN d ON c.parent_id = d.id
-                WHERE c.workspace_id = e.workspace_id) SELECT id FROM d)
-            AND v.source_sequence < COALESCE((
-              SELECT MAX(cs.sequence) FROM value_change vc
-              JOIN change_set cs ON cs.id = vc.change_set_id
-              WHERE cs.workspace_id = v.workspace_id AND vc.attribute_id = v.attribute_id
-                AND vc.locale = v.source_locale AND vc.channel IN (v.channel, '')
-                AND vc.entity_id IN (WITH RECURSIVE a(id, parent_id) AS (
-                  SELECT id, parent_id FROM entity WHERE workspace_id = v.workspace_id AND id = v.entity_id
-                  UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
-                    WHERE p.workspace_id = v.workspace_id) SELECT id FROM a)), 0))`
+          : this.outdatedCondition(workspaceId, filter, filter.outdated_locale)
       }
     `;
     return { where, score, titled };

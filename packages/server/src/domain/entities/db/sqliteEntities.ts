@@ -417,9 +417,38 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     };
   }
 
+  /**
+   * That the record `e`, or a variant below it, has a translation into the locale whose source
+   * changed after it was made, on the record that holds it or one it inherits from. The set is
+   * worked out once for the search, not once for each record.
+   */
+  private outdatedCondition(workspaceId: string, filter: EntityMatchFilter, locale: string) {
+    const reach = this.reachCondition(filter, 'v', 'root.id');
+    const translation = (alias: string) =>
+      `${alias}.workspace_id = ? AND ${alias}.state = 'active' AND ${alias}.locale = ?
+        AND ${alias}.source_locale IS NOT NULL AND ${alias}.source_sequence IS NOT NULL`;
+    // CROSS JOIN starts from the translations; SQLite would otherwise start from the history
+    return {
+      sql: `e.id IN (WITH RECURSIVE
+        chain(leaf, id, parent_id) AS (
+          SELECT en.id, en.id, en.parent_id FROM entity en
+            WHERE en.workspace_id = ? AND en.id IN (
+              SELECT t.entity_id FROM value_candidate t WHERE ${translation('t')})
+          UNION SELECT c.leaf, p.id, p.parent_id FROM chain c CROSS JOIN entity p
+            WHERE p.workspace_id = ? AND p.id = c.parent_id)
+        SELECT root.id FROM value_candidate v
+        CROSS JOIN chain up ON up.leaf = v.entity_id
+        CROSS JOIN value_change vc ON vc.entity_id = up.id AND vc.attribute_id = v.attribute_id
+          AND vc.locale = v.source_locale AND vc.channel IN (v.channel, '')
+        CROSS JOIN change_set cs ON cs.id = vc.change_set_id AND cs.workspace_id = v.workspace_id
+        CROSS JOIN chain root ON root.leaf = v.entity_id AND root.parent_id IS NULL
+        WHERE ${translation('v')} AND cs.sequence > v.source_sequence ${reach.sql})`,
+      params: [workspaceId, workspaceId, locale, workspaceId, workspaceId, locale, ...reach.params]
+    };
+  }
+
   /** The conditions of a search over root entities, aliased `e`. */
   private searchConditions(workspaceId: string, filter: EntityMatchFilter) {
-    const matched = this.reachCondition(filter, 'v', 'e.id');
     // The records listed are roots, so a title is in the catalogs of the entity that holds it
     const titled = this.reachCondition(filter, 'v', 'v.entity_id');
     const conditions = ['e.workspace_id = ?', 'e.entity_type_id = ?', 'e.parent_id IS NULL'];
@@ -507,25 +536,9 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       params.push(...scoreParams, filter.completeness_max);
     }
     if (filter.outdated_locale !== undefined) {
-      // CROSS JOIN fixes the order of the joins: the variants of one record, and the changes of
-      // that record. SQLite would otherwise read every record and every change for each of them.
-      conditions.push(`EXISTS (SELECT 1 FROM value_candidate v
-          WHERE v.workspace_id = e.workspace_id AND v.state = 'active' AND v.locale = ?
-            ${matched.sql}
-            AND v.source_locale IS NOT NULL AND v.source_sequence IS NOT NULL
-            AND v.entity_id IN (WITH RECURSIVE d(id) AS (
-              SELECT e.id UNION SELECT c.id FROM d CROSS JOIN entity c
-                WHERE c.parent_id = d.id AND c.workspace_id = e.workspace_id) SELECT id FROM d)
-            AND v.source_sequence < COALESCE((
-              SELECT MAX(cs.sequence) FROM value_change vc
-              CROSS JOIN change_set cs ON cs.id = vc.change_set_id
-              WHERE cs.workspace_id = v.workspace_id AND vc.attribute_id = v.attribute_id
-                AND vc.locale = v.source_locale AND vc.channel IN (v.channel, '')
-                AND vc.entity_id IN (WITH RECURSIVE a(id, parent_id) AS (
-                  SELECT id, parent_id FROM entity WHERE workspace_id = v.workspace_id AND id = v.entity_id
-                  UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
-                    WHERE p.workspace_id = v.workspace_id) SELECT id FROM a)), 0))`);
-      params.push(filter.outdated_locale, ...matched.params);
+      const condition = this.outdatedCondition(workspaceId, filter, filter.outdated_locale);
+      conditions.push(condition.sql);
+      params.push(...condition.params);
     }
     const where = conditions.join(' AND ');
     return { where, params, titled, scored, scoreSql, scoreParams };

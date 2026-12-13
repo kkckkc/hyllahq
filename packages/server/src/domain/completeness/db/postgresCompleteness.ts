@@ -63,14 +63,13 @@ export class PostgresCompletenessDatabase
         ${
           filter.in_catalogs === undefined
             ? this.sql``
-            : this.sql`AND EXISTS (SELECT 1 FROM catalog_entity ce
-          WHERE ce.workspace_id = e.workspace_id
-            AND ce.catalog_code = ANY(${[...filter.in_catalogs]}::text[])
-            AND ce.entity_id IN (WITH RECURSIVE a(id, parent_id) AS (
-              SELECT x.id, x.parent_id FROM entity x
-                WHERE x.workspace_id = e.workspace_id AND x.id = e.id
-              UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
-                WHERE p.workspace_id = e.workspace_id) SELECT id FROM a))`
+            : // The records of the catalogs and their variants, worked out once rather than per record
+              this.sql`AND e.id IN (WITH RECURSIVE d(id) AS (
+            SELECT ce.entity_id FROM catalog_entity ce
+              WHERE ce.workspace_id = ${workspaceId}
+                AND ce.catalog_code = ANY(${[...filter.in_catalogs]}::text[])
+            UNION SELECT c.id FROM d JOIN entity c ON c.parent_id = d.id
+              WHERE c.workspace_id = ${workspaceId}) SELECT id FROM d)`
         }
       GROUP BY ${family} c.channel, c.locale ORDER BY ${family} c.channel, c.locale
     `.catch(normalizePostgresError);

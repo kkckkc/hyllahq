@@ -77,9 +77,13 @@ try {
   const writer = createBulkWriter(config);
   console.log(`Seeding ${records} products into ${driver}…`);
   const started = performance.now();
-  const catalog = await seedCatalog(db, writer, { records });
+  const seconds = () => Math.round((performance.now() - started) / 1000);
+  const catalog = await seedCatalog(db, writer, {
+    records,
+    onProgress: products => console.log(`  ${products} of ${records} products, ${seconds()} s`)
+  });
   await writer.close();
-  console.log(`Seeded in ${Math.round((performance.now() - started) / 1000)} s\n`);
+  console.log(`Seeded in ${seconds()} s\n`);
 
   // Measured as a restarted server would find it
   await db.core.close();

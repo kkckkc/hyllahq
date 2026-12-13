@@ -84,6 +84,130 @@ for (const { driver, create, skip } of databases) {
       return { entityType, family };
     };
 
+    it('finds the records with an outdated translation, on them or inherited', async () => {
+      const { entityType, family } = await typeWithFamily();
+      const record = async (parentId: string | null = null) => {
+        const entity = newEntity(entityType.id, family.id, { parent_id: parentId });
+        await db.entities.createEntity(entity);
+        return entity.id;
+      };
+      const attributeId = randomUUID();
+      await db.attributes.createAttribute({
+        id: attributeId,
+        workspace_id: 'default',
+        code: 'name',
+        label: 'Name',
+        description: '',
+        type: 'text',
+        config: {},
+        localizable: true,
+        scopable: false,
+        key_attribute: false,
+        overridable: true,
+        sources: null,
+        scope_kind: 'global',
+        scope_id: null,
+        archived: false,
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+
+      let sequence = 0;
+      const changed = async (entityId: string) => {
+        const id = randomUUID();
+        await db.values.createChangeSet({
+          id,
+          workspace_id: 'default',
+          sequence: ++sequence,
+          actor: null,
+          token: null,
+          job: null,
+          source: 'ui',
+          message: null,
+          created_at: now
+        });
+        await db.values.insertValueChanges([
+          {
+            change_set_id: id,
+            ordinal: 0,
+            entity_id: entityId,
+            attribute_id: attributeId,
+            locale: 'en',
+            channel: '',
+            source: 'ui',
+            old_state: null,
+            new_state: 'active',
+            old_value: null,
+            new_value: 'Chair'
+          }
+        ]);
+      };
+      /** A translation of the source as it was after the latest change so far. */
+      const translated = (entityId: string) =>
+        db.values.upsertCandidate({
+          workspace_id: 'default',
+          entity_id: entityId,
+          attribute_id: attributeId,
+          locale: 'sv',
+          channel: '',
+          source: 'ui',
+          state: 'active',
+          value: 'Stol',
+          number: null,
+          actor: null,
+          token: null,
+          job: null,
+          raw_ref: null,
+          source_locale: 'en',
+          source_sequence: sequence,
+          updated_at: now
+        });
+
+      // Changed on the record itself
+      const own = await record();
+      await changed(own);
+      await translated(own);
+      await changed(own);
+      // Translated on a variant of a variant, changed on the root it inherits from
+      const inherited = await record();
+      const deep = await record(await record(inherited));
+      await changed(inherited);
+      await translated(deep);
+      await changed(inherited);
+      // Changed below the translation, which it does not inherit from, and not changed since
+      const current = await record();
+      const below = await record(current);
+      await translated(current);
+      await changed(below);
+
+      const outdated = async (filter: Partial<EntitySearchFilter> = {}) =>
+        (
+          await db.entities.searchEntities('default', {
+            entity_type_id: entityType.id,
+            outdated_locale: 'sv',
+            limit: 10,
+            offset: 0,
+            ...filter
+          })
+        ).items
+          .map(item => item.entity.id)
+          .toSorted();
+      expect(await outdated()).toEqual([own, inherited].toSorted());
+      expect(await outdated({ outdated_locale: 'de' })).toEqual([]);
+
+      // A reader limited to a catalog sees only the translations of its records
+      await db.catalogs.createCatalog({
+        workspace_id: 'default',
+        code: 'shop',
+        label: 'Shop',
+        created_at: now
+      });
+      await db.catalogs.addToCatalog('default', inherited, 'shop', now);
+      expect(await outdated({ value_reach: [{ catalogs: ['shop'] }] })).toEqual([inherited]);
+      expect(await outdated({ value_reach: [{ locales: ['en'] }] })).toEqual([]);
+    });
+
     it('round-trips entity types and families', async () => {
       const { entityType, family } = await typeWithFamily();
       expect(await db.entities.getEntityType('default', entityType.id)).toEqual(entityType);
