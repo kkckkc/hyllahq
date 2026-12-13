@@ -156,13 +156,15 @@ export const resolveConflict = async (
     if (!holds) throw new ConflictStaleError('The values have changed; review the conflict again');
 
     // Closed first, so the change below does not close it as superseded
-    await tx.conflicts.closeConflict(
+    const claimed = await tx.conflicts.closeConflict(
       context.workspaceId,
       id,
       statusOf[resolution],
       context.actor ?? null,
       new Date()
     );
+    // Another resolution closed it after it was read; only that one may change the values
+    if (!claimed) throw new ConflictStaleError('The conflict has already been resolved');
     const addresses = conflictAddresses(conflict);
     if (resolution === 'accept') {
       await setValueState(
