@@ -6,6 +6,7 @@ import {
 } from '@hyllahq/api-types/attributesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { recordAudit, snapshot } from '../audit/auditService';
+import { reconcileOpenConflicts } from '../conflicts/conflictService';
 import { openChangeSet } from '../history/historyService';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import { rebuildProjection, recordValueChange, removeValue, subtree } from '../values/valueService';
@@ -235,6 +236,7 @@ export const applyAttributeMigration = async (
       updated_at: now
     });
   }
+  await reconcileOpenConflicts(tx, workspaceId, attribute.id, now);
   const updated: AttributeDb = {
     ...attribute,
     type,

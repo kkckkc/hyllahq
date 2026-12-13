@@ -40,6 +40,46 @@ const candidateKey = (conflict: ConflictDb, source: string) => ({
 });
 
 /**
+ * Brings the open conflicts of an attribute up to date after its values were converted in place.
+ * Closes the ones that no longer hold and takes new snapshots for the rest. Never opens one, as a
+ * converted value is not a change from upstream. The caller provides the transaction.
+ */
+export const reconcileOpenConflicts = async (
+  tx: DatabaseAdapter,
+  workspaceId: string,
+  attributeId: string,
+  now: Date
+) => {
+  const open = await tx.conflicts.listConflicts(workspaceId, {
+    status: 'open',
+    attribute_id: attributeId
+  });
+  for (const conflict of open) {
+    const [manual, upstream] = await Promise.all([
+      tx.values.getCandidate(candidateKey(conflict, UI_SOURCE)),
+      tx.values.getCandidate(candidateKey(conflict, conflict.source))
+    ]);
+    if (
+      manual?.state !== 'active' ||
+      upstream?.state !== 'active' ||
+      isDeepStrictEqual(manual.value, upstream.value)
+    ) {
+      await tx.conflicts.closeConflict(workspaceId, conflict.id, 'superseded', null, now);
+    } else if (
+      !isDeepStrictEqual(manual.value, conflict.manual_value) ||
+      !isDeepStrictEqual(upstream.value, conflict.upstream_value)
+    ) {
+      await tx.conflicts.upsertOpen({
+        ...conflict,
+        manual_value: manual.value,
+        upstream_value: upstream.value,
+        updated_at: now
+      });
+    }
+  }
+};
+
+/**
  * Settles an open conflict. `accept` takes the upstream value by setting the value set by hand
  * aside (rejected, kept in history); `reject` keeps the value set by hand and rejects the upstream
  * one, which stays rejected until the source sends another; `dismiss` keeps both and leaves it to
