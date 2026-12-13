@@ -65,13 +65,13 @@ for (const { driver, create, skip } of databases) {
         change('c2', 1, { entity_id: 'other' })
       ]);
 
-      const { items, total } = await db.history.listVersions('default', 'e1', 10, 0);
+      const { items, total } = await db.history.listVersions('default', ['e1'], 10, 0);
       expect(total).toBe(2);
       expect(items.map(item => [item.sequence, item.change_count])).toEqual([
         [2, 1],
         [1, 2]
       ]);
-      expect((await db.history.listVersions('default', 'e1', 1, 1)).items[0]!.sequence).toBe(1);
+      expect((await db.history.listVersions('default', ['e1'], 1, 1)).items[0]!.sequence).toBe(1);
     });
 
     it('stores JSON old and new values and reads one version', async () => {
@@ -85,13 +85,13 @@ for (const { driver, create, skip } of databases) {
         })
       ]);
 
-      const found = await db.history.listChangesAt('default', 'e1', 1);
+      const found = await db.history.listChangesAt('default', ['e1'], 1);
       expect(found!.version.change_count).toBe(2);
       expect(found!.changes.map(c => [c.kind, c.old_value, c.new_value])).toEqual([
         ['value', null, { state: 'active', value: 'Shoe' }],
         ['catalog', null, true]
       ]);
-      expect(await db.history.listChangesAt('default', 'e1', 9)).toBeNull();
+      expect(await db.history.listChangesAt('default', ['e1'], 9)).toBeNull();
     });
 
     it('lists the changes between two sequences in order', async () => {
@@ -157,18 +157,18 @@ for (const { driver, create, skip } of databases) {
       ]);
 
       const locales = ['sv-SE'];
-      const { items, total } = await db.history.listVersions('default', 'e1', 1, 0, locales);
+      const { items, total } = await db.history.listVersions('default', ['e1'], 1, 0, locales);
       expect(total).toBe(2);
       expect(items).toMatchObject([{ sequence: 2, change_count: 1 }]);
-      expect(await db.history.listChangesAt('default', 'e1', 2, locales)).toMatchObject({
+      expect(await db.history.listChangesAt('default', ['e1'], 2, locales)).toMatchObject({
         version: { change_count: 1 },
         changes: [swedish]
       });
-      expect(await db.history.listChangesAt('default', 'e1', 3, locales)).toBeNull();
+      expect(await db.history.listChangesAt('default', ['e1'], 3, locales)).toBeNull();
       expect(await db.history.listChangesBetween('default', 'e1', 1, 3, locales)).toMatchObject([
         swedish
       ]);
-      expect((await db.history.listVersions('default', 'e1', 10, 0, [])).items).toMatchObject([
+      expect((await db.history.listVersions('default', ['e1'], 10, 0, [])).items).toMatchObject([
         { sequence: 1, change_count: 1 }
       ]);
     });

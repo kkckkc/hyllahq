@@ -114,6 +114,13 @@ export class SqliteImportSourcesDatabase
     );
   }
 
+  async moveFingerprints(workspaceId: string, from: string, to: string) {
+    this.run(
+      'UPDATE import_fingerprint SET entity_id = ? WHERE workspace_id = ? AND entity_id = ?',
+      [to, workspaceId, from]
+    );
+  }
+
   async deleteFingerprints(workspaceId: string, source: string) {
     return this.run('DELETE FROM import_fingerprint WHERE workspace_id = ? AND source = ?', [
       workspaceId,

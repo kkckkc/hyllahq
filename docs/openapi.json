@@ -28260,7 +28260,7 @@
     "/workspaces/{workspace}/entities/{id}": {
       "get": {
         "operationId": "entities.get",
-        "description": "Access: `data.view` in the workspace.",
+        "description": "The id of a record that was merged away returns the surviving record, with `merged_from`\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -28334,6 +28334,50 @@
                     },
                     "updated_at": {
                       "type": "string"
+                    },
+                    "merged_from": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "The old id that was asked for"
+                        },
+                        "label": {
+                          "type": "string",
+                          "description": "The title the merged record had"
+                        },
+                        "merged_by": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "User id"
+                        },
+                        "merged_by_name": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "merged_at": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "label",
+                        "merged_by",
+                        "merged_by_name",
+                        "merged_at"
+                      ]
                     }
                   },
                   "required": [
@@ -28667,6 +28711,359 @@
                 },
                 "required": [
                   "parent_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "entity_type_id": {
+                      "type": "string"
+                    },
+                    "family_id": {
+                      "type": "string"
+                    },
+                    "parent_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set for variants"
+                    },
+                    "variant_definition_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The variant definition of the tree; every entity of a tree has the same"
+                    },
+                    "status": {
+                      "enum": [
+                        "draft",
+                        "active",
+                        "archived"
+                      ],
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "workspace",
+                    "entity_type_id",
+                    "family_id",
+                    "parent_id",
+                    "variant_definition_id",
+                    "status",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/merge-preview": {
+      "post": {
+        "operationId": "entities.mergePreview",
+        "description": "What merging the record `id` into `into` would do; changes nothing\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "into": {
+                    "type": "string",
+                    "description": "The record that survives"
+                  }
+                },
+                "required": [
+                  "into"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "revision": {
+                      "type": "string",
+                      "description": "Pass to the merge, which refuses when the records have changed since"
+                    },
+                    "choices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "description": "Names the choice in `choices` of the merge"
+                          },
+                          "kind": {
+                            "enum": [
+                              "value",
+                              "asset"
+                            ],
+                            "type": "string"
+                          },
+                          "entity_id": {
+                            "type": "string",
+                            "description": "The surviving record or variant, which the choice is about"
+                          },
+                          "merged_entity_id": {
+                            "type": "string",
+                            "description": "The record or variant that goes away"
+                          },
+                          "attribute_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Set for a value"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "description": "`*` for a value without a locale, and for assets"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "description": "`*` for a value without a channel, and for assets"
+                          },
+                          "role": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The asset role, set for an asset"
+                          },
+                          "survivor_value": {
+                            "description": "The shown value, or the asset linked in the role"
+                          },
+                          "merged_value": {}
+                        },
+                        "required": [
+                          "key",
+                          "kind",
+                          "entity_id",
+                          "merged_entity_id",
+                          "attribute_id",
+                          "locale",
+                          "channel",
+                          "role"
+                        ]
+                      }
+                    },
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "merged_variants": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Variants merged with one with the same axes"
+                        },
+                        "moved_variants": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Variants moved under the surviving record"
+                        },
+                        "values": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Values only the merged record has"
+                        },
+                        "identifiers": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "relations": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "assets": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "categories": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "catalogs": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "references": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Values of other records that point to it"
+                        }
+                      },
+                      "required": [
+                        "merged_variants",
+                        "moved_variants",
+                        "values",
+                        "identifiers",
+                        "relations",
+                        "assets",
+                        "categories",
+                        "catalogs",
+                        "references"
+                      ]
+                    },
+                    "dropped": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "What the merge leaves behind, in words"
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "revision",
+                    "choices",
+                    "summary",
+                    "dropped",
+                    "warnings"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/merge": {
+      "post": {
+        "operationId": "entities.merge",
+        "description": "Merges the duplicate `id` into the record `into`: variants, values, identifiers, relations, asset links, categories and catalogs move, variants with equal axis values are merged with each other, and `id` is deleted and leads to `into` from then on. Both records must be roots of the same entity type. The caller must be able to edit every affected record or the whole merge is refused.\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "into": {
+                    "type": "string",
+                    "description": "The record that survives"
+                  },
+                  "revision": {
+                    "type": "string",
+                    "description": "From the preview the choices were made against"
+                  },
+                  "choices": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "enum": [
+                        "survivor",
+                        "merged"
+                      ],
+                      "type": "string"
+                    },
+                    "default": {},
+                    "description": "Choice key to the side to keep; the survivor when left out"
+                  }
+                },
+                "required": [
+                  "into",
+                  "revision"
                 ]
               }
             }
@@ -41148,7 +41545,8 @@
                 "update",
                 "delete",
                 "move",
-                "migrate"
+                "migrate",
+                "merge"
               ],
               "type": "string"
             },
@@ -41338,7 +41736,8 @@
                               "update",
                               "delete",
                               "move",
-                              "migrate"
+                              "migrate",
+                              "merge"
                             ],
                             "type": "string"
                           },
@@ -41520,6 +41919,21 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "merged_record": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The id of the merged-away record this version is from; null for the record itself"
+                          },
+                          "restorable": {
+                            "type": "boolean",
+                            "description": "False for versions from before the record had another merged into it"
                           }
                         },
                         "required": [
@@ -41530,7 +41944,9 @@
                           "job",
                           "source",
                           "message",
-                          "change_count"
+                          "change_count",
+                          "merged_record",
+                          "restorable"
                         ]
                       }
                     },
@@ -41652,6 +42068,21 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
+                        },
+                        "merged_record": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The id of the merged-away record this version is from; null for the record itself"
+                        },
+                        "restorable": {
+                          "type": "boolean",
+                          "description": "False for versions from before the record had another merged into it"
                         }
                       },
                       "required": [
@@ -41662,7 +42093,9 @@
                         "job",
                         "source",
                         "message",
-                        "change_count"
+                        "change_count",
+                        "merged_record",
+                        "restorable"
                       ]
                     },
                     "changes": {

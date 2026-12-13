@@ -77,6 +77,13 @@ export class PostgresChangeRequestsDatabase
     return result.count === 1;
   }
 
+  async moveToEntity(workspaceId: string, from: string, to: string) {
+    await this.sql`
+      UPDATE change_request SET entity_id = ${to}
+      WHERE workspace_id = ${workspaceId} AND entity_id = ${from}
+    `.catch(normalizePostgresError);
+  }
+
   async replaceItems(requestId: string, items: ChangeRequestItemDb[]) {
     await this.sql`DELETE FROM change_request_item WHERE request_id = ${requestId}`.catch(
       normalizePostgresError

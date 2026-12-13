@@ -132,6 +132,14 @@ export class SqliteChangeRequestsDatabase
     return result.changes === 1;
   }
 
+  async moveToEntity(workspaceId: string, from: string, to: string) {
+    this.run('UPDATE change_request SET entity_id = ? WHERE workspace_id = ? AND entity_id = ?', [
+      to,
+      workspaceId,
+      from
+    ]);
+  }
+
   async replaceItems(requestId: string, items: ChangeRequestItemDb[]) {
     this.run('DELETE FROM change_request_item WHERE request_id = ?', [requestId]);
     this.insertItems(requestId, items);

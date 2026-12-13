@@ -203,6 +203,59 @@ export const initialValueSchema = z.object({
 /** Sent with a rejected create: the message per value, keyed `attribute_id:locale:channel`. */
 export type CreateFieldErrors = Record<string, string>;
 
+export const mergeSideSchema = z.enum(['survivor', 'merged']);
+export type MergeSide = z.infer<typeof mergeSideSchema>;
+
+export const mergeAssetSchema = z.object({ asset_id: z.string(), name: z.string() });
+
+/** Something the two records disagree about, so that one side has to be picked. */
+export const mergeChoiceSchema = z.object({
+  key: z.string().describe('Names the choice in `choices` of the merge'),
+  kind: z.enum(['value', 'asset']),
+  entity_id: z.string().describe('The surviving record or variant, which the choice is about'),
+  merged_entity_id: z.string().describe('The record or variant that goes away'),
+  attribute_id: z.string().nullable().describe('Set for a value'),
+  locale: z.string().describe('`*` for a value without a locale, and for assets'),
+  channel: z.string().describe('`*` for a value without a channel, and for assets'),
+  role: z.string().nullable().describe('The asset role, set for an asset'),
+  survivor_value: z.unknown().describe('The shown value, or the asset linked in the role'),
+  merged_value: z.unknown()
+});
+
+export type MergeChoice = z.infer<typeof mergeChoiceSchema>;
+
+export const mergePreviewSchema = z.object({
+  revision: z
+    .string()
+    .describe('Pass to the merge, which refuses when the records have changed since'),
+  choices: z.array(mergeChoiceSchema),
+  summary: z.object({
+    merged_variants: z.number().int().describe('Variants merged with one with the same axes'),
+    moved_variants: z.number().int().describe('Variants moved under the surviving record'),
+    values: z.number().int().describe('Values only the merged record has'),
+    identifiers: z.number().int(),
+    relations: z.number().int(),
+    assets: z.number().int(),
+    categories: z.number().int(),
+    catalogs: z.number().int(),
+    references: z.number().int().describe('Values of other records that point to it')
+  }),
+  dropped: z.array(z.string()).describe('What the merge leaves behind, in words'),
+  warnings: z.array(z.string())
+});
+
+export type MergePreview = z.infer<typeof mergePreviewSchema>;
+
+export const mergedFromSchema = z.object({
+  id: z.string().describe('The old id that was asked for'),
+  label: z.string().describe('The title the merged record had'),
+  merged_by: z.string().nullable().describe('User id'),
+  merged_by_name: z.string().nullable(),
+  merged_at: z.string()
+});
+
+export type MergedFrom = z.infer<typeof mergedFromSchema>;
+
 const workspaceParam = z.object({ workspace: z.string() });
 const idParams = workspaceParam.extend({ id: z.string() });
 
@@ -310,9 +363,14 @@ export const entitiesContract = {
       ),
     get: oc
       .meta(access({ capability: 'data.view', entity: ['id'] }))
-      .route({ method: 'GET', path: '/workspaces/{workspace}/entities/{id}' })
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}',
+        description:
+          'The id of a record that was merged away returns the surviving record, with `merged_from`'
+      })
       .input(idParams)
-      .output(entitySchema),
+      .output(entitySchema.extend({ merged_from: mergedFromSchema.optional() })),
     tree: oc
       .meta(access({ capability: 'data.view', entity: ['id'] }))
       .route({
@@ -377,6 +435,38 @@ export const entitiesContract = {
           'Moves a variant, with everything below it, to another parent at the same level of the same tree'
       })
       .input(idParams.extend({ parent_id: z.string() }))
+      .output(entitySchema),
+    mergePreview: oc
+      .meta(access({ capability: 'data.edit', entity: ['id', 'into'] }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/entities/{id}/merge-preview',
+        description: 'What merging the record `id` into `into` would do; changes nothing'
+      })
+      .input(idParams.extend({ into: z.string().describe('The record that survives') }))
+      .output(mergePreviewSchema),
+    merge: oc
+      .meta(access({ capability: 'data.edit', entity: ['id', 'into'] }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/entities/{id}/merge',
+        description:
+          'Merges the duplicate `id` into the record `into`: variants, values, identifiers, ' +
+          'relations, asset links, categories and catalogs move, variants with equal axis ' +
+          'values are merged with each other, and `id` is deleted and leads to `into` from then ' +
+          'on. Both records must be roots of the same entity type. The caller must be able to ' +
+          'edit every affected record or the whole merge is refused.'
+      })
+      .input(
+        idParams.extend({
+          into: z.string().describe('The record that survives'),
+          revision: z.string().describe('From the preview the choices were made against'),
+          choices: z
+            .record(z.string(), mergeSideSchema)
+            .default({})
+            .describe('Choice key to the side to keep; the survivor when left out')
+        })
+      )
       .output(entitySchema),
     delete: oc
       .meta(access({ capability: 'data.edit', entity: ['id'] }))

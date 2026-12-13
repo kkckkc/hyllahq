@@ -664,7 +664,10 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
          SELECT x.entity_id, 'identifier', x.system, '', x.id FROM external_identifier x
            WHERE x.workspace_id = ? AND x.id LIKE ? ESCAPE '\\'
          UNION ALL
-         SELECT i.id, 'id', NULL, '', i.id FROM entity i WHERE i.workspace_id = ? AND i.id = ?),
+         SELECT i.id, 'id', NULL, '', i.id FROM entity i WHERE i.workspace_id = ? AND i.id = ?
+         UNION ALL
+         SELECT m.into_id, 'id', NULL, '', m.merged_id FROM entity_merge m
+           WHERE m.workspace_id = ? AND m.merged_id = ?),
        scored AS (
          SELECT hit.*, CASE WHEN lower(text) = lower(?) THEN 0
              WHEN text LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END AS score
@@ -686,6 +689,8 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         QUICK_SEARCH_CANDIDATES,
         workspaceId,
         pattern,
+        workspaceId,
+        filter.q,
         workspaceId,
         filter.q,
         filter.q,

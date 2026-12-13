@@ -35,6 +35,8 @@ export type HistoryVersionDb = {
   message: string | null;
   created_at: Date;
   change_count: number;
+  /** The id of the other record the version is from; null when it changed the record itself. */
+  merged_record: string | null;
 };
 
 /** A place in the changes of a run, in the order they were made. */
@@ -43,18 +45,25 @@ export type ChangeCursor = { sequence: number; ordinal: number };
 export type HistoryDatabase = {
   /** Appends changes to an existing change set. */
   insertChanges(changes: EntityChangeDb[]): Promise<void>;
-  /** The versions of one record, newest first, after applying any alt-text locale limit. */
+  /**
+   * The versions of one record, newest first, after applying any alt-text locale limit. The first
+   * id is the record; the others are records merged into it, whose versions are listed with it. A
+   * version that changed the record counts only those changes.
+   */
   listVersions(
     workspaceId: string,
-    entityId: string,
+    entityIds: readonly string[],
     limit: number,
     offset: number,
     altLocales?: 'all' | readonly string[]
   ): Promise<{ items: HistoryVersionDb[]; total: number }>;
-  /** The changes a record had at `sequence`, in order; empty when it had none then. */
+  /**
+   * The changes a record had at `sequence`, in order; empty when it had none then. Ids as for
+   * `listVersions`: changes of merged records are returned when the record itself has none.
+   */
   listChangesAt(
     workspaceId: string,
-    entityId: string,
+    entityIds: readonly string[],
     sequence: number,
     altLocales?: 'all' | readonly string[]
   ): Promise<{ version: HistoryVersionDb; changes: EntityChangeDb[] } | null>;

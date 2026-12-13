@@ -53,7 +53,8 @@ const ACTIONS: { value: AuditEntry['action']; label: string }[] = [
   { value: 'update', label: 'Updated' },
   { value: 'delete', label: 'Deleted' },
   { value: 'move', label: 'Moved' },
-  { value: 'migrate', label: 'Migrated' }
+  { value: 'migrate', label: 'Migrated' },
+  { value: 'merge', label: 'Merged' }
 ];
 
 /** The kind of a target as a noun in a sentence, like `attribute group`. */

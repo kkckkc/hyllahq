@@ -20,7 +20,7 @@ export const auditKindSchema = z.enum([
   'category'
 ]);
 
-export const auditActionSchema = z.enum(['create', 'update', 'delete', 'move', 'migrate']);
+export const auditActionSchema = z.enum(['create', 'update', 'delete', 'move', 'migrate', 'merge']);
 
 export const auditEntrySchema = z.object({
   sequence: z.number().int(),

@@ -30,22 +30,32 @@ export class PostgresHistoryDatabase extends PostgresDatabaseBase implements His
     }
   }
 
+  /** The columns of a version of the record. */
+  private versionColumns(entityId: string) {
+    return this.sql`c.sequence, c.actor, c.token, c.job, c.source, c.message, c.created_at,
+      COALESCE(NULLIF(COUNT(*) FILTER (WHERE e.entity_id = ${entityId}), 0), COUNT(*))::int
+        AS change_count,
+      CASE WHEN COUNT(*) FILTER (WHERE e.entity_id = ${entityId}) > 0 THEN NULL
+        ELSE MIN(e.entity_id) END AS merged_record`;
+  }
+
   async listVersions(
     workspaceId: string,
-    entityId: string,
+    entityIds: readonly string[],
     limit: number,
     offset: number,
     altLocales: 'all' | readonly string[] = 'all'
   ) {
     const visible = this.altVisibility(altLocales);
+    const ofEntities = this.sql`e.entity_id = ANY(${[...entityIds]}::text[])`;
     const counts = await this.sql<{ total: number }[]>`
       SELECT COUNT(DISTINCT e.change_set_id)::int AS total FROM entity_change e
-      WHERE e.workspace_id = ${workspaceId} AND e.entity_id = ${entityId} ${visible}
+      WHERE e.workspace_id = ${workspaceId} AND ${ofEntities} ${visible}
     `.catch(normalizePostgresError);
     const items = await this.sql<HistoryVersionDb[]>`
-      SELECT c.sequence, c.actor, c.token, c.job, c.source, c.message, c.created_at, COUNT(*)::int AS change_count
+      SELECT ${this.versionColumns(entityIds[0]!)}
       FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
-      WHERE e.workspace_id = ${workspaceId} AND e.entity_id = ${entityId} ${visible}
+      WHERE e.workspace_id = ${workspaceId} AND ${ofEntities} ${visible}
       GROUP BY c.id ORDER BY c.sequence DESC LIMIT ${limit} OFFSET ${offset}
     `.catch(normalizePostgresError);
     return { items: [...items], total: counts[0]!.total };
@@ -53,29 +63,31 @@ export class PostgresHistoryDatabase extends PostgresDatabaseBase implements His
 
   async listChangesAt(
     workspaceId: string,
-    entityId: string,
+    entityIds: readonly string[],
     sequence: number,
     altLocales: 'all' | readonly string[] = 'all'
   ) {
     const versions = await this.sql<HistoryVersionDb[]>`
-      SELECT c.sequence, c.actor, c.token, c.job, c.source, c.message, c.created_at, COUNT(*)::int AS change_count
+      SELECT ${this.versionColumns(entityIds[0]!)}
       FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
-      WHERE e.workspace_id = ${workspaceId} AND e.entity_id = ${entityId}
+      WHERE e.workspace_id = ${workspaceId} AND e.entity_id = ANY(${[...entityIds]}::text[])
         AND c.sequence = ${sequence} ${this.altVisibility(altLocales)}
       GROUP BY c.id
     `.catch(normalizePostgresError);
     const version = versions[0];
     if (!version) return null;
-    const changes = await this.listChangesBetween(
-      workspaceId,
-      entityId,
-      sequence - 1,
-      sequence,
-      altLocales
-    );
+    const shown = version.merged_record === null ? [entityIds[0]!] : entityIds;
+    const changes = [];
+    for (const id of shown) {
+      changes.push(
+        ...(await this.listChangesBetween(workspaceId, id, sequence - 1, sequence, altLocales))
+      );
+    }
     return {
       version,
-      changes: changes.map(({ sequence: _sequence, ...change }) => change)
+      changes: changes
+        .toSorted((a, b) => a.ordinal - b.ordinal)
+        .map(({ sequence: _sequence, ...change }) => change)
     };
   }
 

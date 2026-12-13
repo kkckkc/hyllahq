@@ -5,6 +5,7 @@ import { SqliteAttributesDatabase } from '../domain/attributes/db/sqliteAttribut
 import { SqliteAuthDatabase } from '../domain/auth/db/sqliteAuth';
 import { SqliteCatalogsDatabase } from '../domain/catalogs/db/sqliteCatalogs';
 import { SqliteCategoriesDatabase } from '../domain/categories/db/sqliteCategories';
+import { SqliteMergesDatabase } from '../domain/merges/db/sqliteMerges';
 import { SqliteRelationsDatabase } from '../domain/relations/db/sqliteRelations';
 import { SqliteEntitiesDatabase } from '../domain/entities/db/sqliteEntities';
 import { SqliteExternalIdentifiersDatabase } from '../domain/externalIdentifiers/db/sqliteExternalIdentifiers';
@@ -53,6 +54,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   const variants = new SqliteVariantsDatabase(db);
   const categories = new SqliteCategoriesDatabase(db);
   const relations = new SqliteRelationsDatabase(db);
+  const merges = new SqliteMergesDatabase(db);
   const requirements = new SqliteRequirementsDatabase(db);
   const completeness = new SqliteCompletenessDatabase(db);
   const audit = new SqliteAuditDatabase(db);
@@ -88,6 +90,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     variants,
     categories,
     relations,
+    merges,
     requirements,
     completeness,
     audit,
@@ -141,6 +144,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     variants,
     categories,
     relations,
+    merges,
     requirements,
     completeness,
     audit,

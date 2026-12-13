@@ -92,6 +92,11 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
         : [...current.slice(-1), sequence]
     );
 
+  // Versions from before a merge, on either record, cannot be restored
+  const canRestore = (sequence: number) =>
+    canEdit &&
+    versions.data?.items.find(version => version.sequence === sequence)?.restorable !== false;
+
   const total = versions.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
 
@@ -122,6 +127,9 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
                   {version.change_count === 1 ? 'change' : 'changes'}
                   {version.message ? ` · ${version.message}` : ''}
                   {version.token === null ? '' : ` · API token ${version.token}`}
+                  {version.merged_record === null
+                    ? ''
+                    : ` · of merged record ${version.merged_record}`}
                 </span>
               </button>
             </li>
@@ -165,7 +173,7 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
           <>
             <div className={styles.detailHead}>
               <h2 className={styles.detailTitle}>Version {single}</h2>
-              {canEdit && (
+              {canRestore(single) && (
                 <Button variant="outline" tone="neutral" onClick={() => setRestoring(single)}>
                   Restore this version
                 </Button>
@@ -180,7 +188,7 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
               <h2 className={styles.detailTitle}>
                 Version {from} compared with version {to}
               </h2>
-              {canEdit && (
+              {canRestore(from) && (
                 <Button variant="outline" tone="neutral" onClick={() => setRestoring(from)}>
                   Restore version {from}
                 </Button>

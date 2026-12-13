@@ -47,6 +47,8 @@ export type ChangeRequestsDatabase = {
   listRequests(workspaceId: string, filter: ChangeRequestFilter): Promise<ChangeRequestDb[]>;
   /** Saves the request if its status still matches what the caller read. */
   updateRequest(request: ChangeRequestDb, previousStatus: ChangeRequestStatus): Promise<boolean>;
+  /** Gives every request of a record to another, for when the two are merged. */
+  moveToEntity(workspaceId: string, from: string, to: string): Promise<void>;
   /** Replaces the items of a request. */
   replaceItems(requestId: string, items: ChangeRequestItemDb[]): Promise<void>;
 };

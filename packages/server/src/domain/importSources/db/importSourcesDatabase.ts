@@ -43,6 +43,8 @@ export type ImportSourcesDatabase = {
     recordKey: string
   ): Promise<ImportFingerprintDb | null>;
   putFingerprint(fingerprint: ImportFingerprintDb): Promise<void>;
+  /** Makes what was applied to a record count for another, for when the two are merged. */
+  moveFingerprints(workspaceId: string, from: string, to: string): Promise<void>;
   /** Forgets what a source applied, so its next import applies every row. */
   deleteFingerprints(workspaceId: string, source: string): Promise<number>;
 };
