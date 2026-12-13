@@ -166,6 +166,28 @@ export const facetValueSchema = z.object({
 
 export type FacetValue = z.infer<typeof facetValueSchema>;
 
+/** How much of a matched text the quick search returns. */
+export const QUICK_SEARCH_TEXT_LENGTH = 200;
+
+export const quickSearchItemSchema = z.object({
+  id: z.string().describe('The record that matched: a root record or a variant'),
+  root_id: z.string().describe('The root of its variant tree'),
+  entity_type_id: z.string(),
+  entity_type_label: z.string(),
+  title: z.string().describe('The title of the root record; its id when it has none'),
+  variant: z.boolean(),
+  match: z
+    .object({
+      kind: z.enum(['value', 'identifier', 'id']),
+      label: z.string().describe('The attribute label or the identifier system'),
+      text: z.string().describe('The matched text, shortened around the match when long'),
+      locale: z.string().optional().describe('For a match in a localised value')
+    })
+    .describe('The best match of the record')
+});
+
+export type QuickSearchItem = z.infer<typeof quickSearchItemSchema>;
+
 export const entityColumnSchema = z.object({
   attribute_id: z.string(),
   label: z.string()
@@ -186,6 +208,33 @@ const idParams = workspaceParam.extend({ id: z.string() });
 
 export const entitiesContract = {
   entities: {
+    quickSearch: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/search',
+        description:
+          'Finds records of every type, variants included, by text values in any locale, ' +
+          'external identifiers or exact id. Exact matches come first, then prefixes'
+      })
+      .input(
+        workspaceParam.extend({
+          q: z
+            .string()
+            .trim()
+            .refine(isSearchable, {
+              message: `Search for at least ${MIN_SEARCH_LENGTH} characters`
+            })
+            .describe(`At least ${MIN_SEARCH_LENGTH} characters`),
+          limit: z.coerce.number().int().min(1).max(20).default(8)
+        })
+      )
+      .output(
+        z.object({
+          items: z.array(quickSearchItemSchema),
+          more: z.boolean().describe('Whether more records match than were returned')
+        })
+      ),
     list: oc
       .meta(access({ capability: 'data.view' }))
       .route({ method: 'GET', path: '/workspaces/{workspace}/entities' })

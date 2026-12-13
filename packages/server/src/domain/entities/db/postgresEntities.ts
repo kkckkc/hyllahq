@@ -8,9 +8,16 @@ import type {
   EntitySearchFilter,
   EntityTypeDb,
   FamilyDb,
-  GroupLinkDb
+  GroupLinkDb,
+  QuickSearchFilter,
+  QuickSearchRow
 } from './entitiesDatabase';
-import { likePattern, numericBound, withoutFacet } from './entitiesDatabase';
+import {
+  likePattern,
+  numericBound,
+  QUICK_SEARCH_CANDIDATES,
+  withoutFacet
+} from './entitiesDatabase';
 import type { AttributeFilter, FacetValue } from '@hyllahq/api-types/entitiesContract';
 
 export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements EntitiesDatabase {
@@ -222,7 +229,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
    * catalogs the value is in.
    */
   private reachFilter(
-    filter: EntityMatchFilter,
+    filter: Pick<EntityMatchFilter, 'value_reach'>,
     alias: ReturnType<typeof this.sql>,
     record: ReturnType<typeof this.sql>
   ) {
@@ -481,6 +488,94 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     return rows.map(row => row.id);
   }
 
+  /** The first active text value of each entity that has one, key attributes first. */
+  private async titlesOf(
+    workspaceId: string,
+    ids: readonly string[],
+    reach: ReturnType<typeof this.reachFilter>
+  ) {
+    const titles = new Map<string, string>();
+    if (ids.length === 0) return titles;
+    const values = await this.sql<{ entity_id: string; value: string }[]>`
+      SELECT DISTINCT ON (v.entity_id) v.entity_id, v.value #>> '{}' AS value
+      FROM value_candidate v
+      JOIN attribute a ON a.workspace_id = v.workspace_id AND a.id = v.attribute_id
+      WHERE v.workspace_id = ${workspaceId} AND v.state = 'active'
+        AND jsonb_typeof(v.value) = 'string'
+        AND v.entity_id IN ${this.sql([...ids])}
+        ${reach}
+      ORDER BY v.entity_id, a.key_attribute DESC, a.sort_order, a.code,
+        v.locale, v.channel, v.source
+    `.catch(normalizePostgresError);
+    for (const row of values) titles.set(row.entity_id, row.value);
+    return titles;
+  }
+
+  async quickSearchEntities(workspaceId: string, filter: QuickSearchFilter) {
+    const pattern = likePattern(filter.q);
+    // From the entity `e` up to its root
+    const ancestors = this.sql`WITH RECURSIVE a(id, parent_id) AS (
+      SELECT e.id, e.parent_id
+      UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
+        WHERE p.workspace_id = e.workspace_id)`;
+    const inCatalogs =
+      filter.in_catalogs === undefined
+        ? this.sql``
+        : this.sql`AND EXISTS (${ancestors}
+            SELECT 1 FROM a JOIN catalog_entity ce ON ce.entity_id = a.id
+            WHERE a.parent_id IS NULL AND ce.workspace_id = e.workspace_id
+              AND ce.catalog_code = ANY(${[...filter.in_catalogs]}::text[]))`;
+    const rows = await this.sql<
+      {
+        id: string;
+        entity_type_id: string;
+        root_id: string;
+        kind: QuickSearchRow['match']['kind'];
+        source: string | null;
+        locale: string;
+        text: string;
+      }[]
+    >`
+      WITH
+      hit(entity_id, kind, source, locale, text) AS (
+        (SELECT s.entity_id, 'value', s.attribute_id, s.locale, s.text FROM search_value s
+          JOIN attribute t ON t.workspace_id = s.workspace_id AND t.id = s.attribute_id
+          WHERE s.workspace_id = ${workspaceId} AND s.text ILIKE ${pattern} AND NOT t.archived
+            ${this.reachFilter(filter, this.sql`s`, this.sql`s.root_id`)}
+          LIMIT ${QUICK_SEARCH_CANDIDATES})
+        UNION ALL
+        SELECT x.entity_id, 'identifier', x.system, '', x.id FROM external_identifier x
+          WHERE x.workspace_id = ${workspaceId} AND x.id ILIKE ${pattern}
+        UNION ALL
+        SELECT i.id, 'id', NULL, '', i.id FROM entity i
+          WHERE i.workspace_id = ${workspaceId} AND i.id = ${filter.q}),
+      scored AS (
+        SELECT hit.*, CASE WHEN lower(text) = lower(${filter.q}) THEN 0
+            WHEN text ILIKE ${pattern.slice(1)} THEN 1 ELSE 2 END AS score
+        FROM hit),
+      best AS (
+        SELECT DISTINCT ON (entity_id) * FROM scored
+        ORDER BY entity_id, score, kind, length(text), locale, source)
+      SELECT e.id, e.entity_type_id, b.kind, b.source, b.locale, b.text,
+        (${ancestors} SELECT id FROM a WHERE parent_id IS NULL) AS root_id
+      FROM best b JOIN entity e ON e.workspace_id = ${workspaceId} AND e.id = b.entity_id
+      WHERE TRUE ${inCatalogs}
+      ORDER BY b.score, e.parent_id IS NOT NULL, e.id LIMIT ${filter.limit}
+    `.catch(normalizePostgresError);
+    const titles = await this.titlesOf(
+      workspaceId,
+      [...new Set(rows.map(row => row.root_id))],
+      this.reachFilter(filter, this.sql`v`, this.sql`v.entity_id`)
+    );
+    return rows.map(({ id, root_id, entity_type_id, kind, source, locale, text }) => ({
+      id,
+      root_id,
+      entity_type_id,
+      title: titles.get(root_id) ?? null,
+      match: { kind, source, locale, text }
+    }));
+  }
+
   async searchEntities(workspaceId: string, filter: EntitySearchFilter) {
     const { where, score, titled } = this.searchConditions(workspaceId, filter);
     const counts = await this.sql<{ total: number }[]>`
@@ -495,21 +590,11 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       ORDER BY e.created_at, e.id LIMIT ${filter.limit} OFFSET ${filter.offset}
     `.catch(normalizePostgresError);
 
-    const titles = new Map<string, string>();
-    if (rows.length > 0) {
-      const values = await this.sql<{ entity_id: string; value: string }[]>`
-        SELECT DISTINCT ON (v.entity_id) v.entity_id, v.value #>> '{}' AS value
-        FROM value_candidate v
-        JOIN attribute a ON a.workspace_id = v.workspace_id AND a.id = v.attribute_id
-        WHERE v.workspace_id = ${workspaceId} AND v.state = 'active'
-          AND jsonb_typeof(v.value) = 'string'
-          AND v.entity_id IN ${this.sql(rows.map(row => row.id))}
-          ${titled}
-        ORDER BY v.entity_id, a.key_attribute DESC, a.sort_order, a.code,
-          v.locale, v.channel, v.source
-      `.catch(normalizePostgresError);
-      for (const row of values) titles.set(row.entity_id, row.value);
-    }
+    const titles = await this.titlesOf(
+      workspaceId,
+      rows.map(row => row.id),
+      titled
+    );
 
     return {
       total: counts[0]!.total,

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useCanSomewhere } from '../auth/workspaceAccess';
+import { type PageId, type PageSection, visiblePages } from '../navigation/pages';
+import { useNavContext } from '../navigation/useNavContext';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
 import { unreadNotificationsQuery } from '../notifications/notificationQueries';
 import { changeCountQuery } from '../changes/changeRequestQueries';
@@ -161,38 +162,69 @@ const Section = ({ label, children }: { label: string; children: ReactNode }) =>
   </div>
 );
 
+const ICONS: Partial<Record<PageId, () => ReactNode>> = {
+  home: HomeIcon,
+  inbox: InboxIcon,
+  categories: CategoryTreesIcon,
+  assets: AssetsIcon,
+  changes: ChangesIcon,
+  attributes: AttributesIcon,
+  'entity-types': EntityTypesIcon,
+  'relation-types': RelationTypesIcon,
+  'asset-roles': AssetsIcon,
+  catalogs: CatalogsIcon,
+  channels: ChannelsIcon,
+  completeness: CompletenessIcon,
+  import: ImportIcon,
+  'import-sources': ImportSourcesIcon,
+  conflicts: ConflictsIcon,
+  jobs: JobsIcon,
+  settings: SettingsIcon
+};
+
 export const Sidebar = () => {
   const workspace = useWorkspaceId();
   const entityTypes = useQuery(entityTypesQuery(workspace));
-  const canImport = useCanSomewhere('data.edit');
+  const pages = visiblePages(useNavContext());
   const unreadNotifications = useQuery(unreadNotificationsQuery(workspace)).data ?? 0;
   const openConflicts = useQuery(openConflictCountQuery(workspace)).data?.open ?? 0;
   const awaitingApproval = useQuery(changeCountQuery(workspace)).data?.awaiting_me ?? 0;
+  const counts: Partial<Record<PageId, { value: number; unit: string }>> = {
+    inbox: { value: unreadNotifications, unit: 'unread' },
+    changes: { value: awaitingApproval, unit: 'to approve' },
+    conflicts: { value: openConflicts, unit: 'to review' }
+  };
+  const links = (section: PageSection) =>
+    pages
+      .filter(page => page.section === section)
+      .map(page => {
+        const PageIcon = ICONS[page.id];
+        const count = counts[page.id];
+        return (
+          <Link
+            key={page.id}
+            to={page.to}
+            params={{ workspace }}
+            search={{}}
+            activeOptions={page.id === 'home' ? { exact: true } : undefined}
+            className={styles.link}
+          >
+            {PageIcon && <PageIcon />}
+            {page.label}
+            {count !== undefined && count.value > 0 && (
+              <span className={styles.count}>
+                {count.value}
+                <span className={styles.visuallyHidden}> {count.unit}</span>
+              </span>
+            )}
+          </Link>
+        );
+      });
   return (
     <div className={styles.sidebar}>
       <WorkspaceSwitcher />
       <nav aria-label="Main" className={styles.menu}>
-        <div className={styles.section}>
-          <Link
-            to="/$workspace"
-            params={{ workspace }}
-            activeOptions={{ exact: true }}
-            className={styles.link}
-          >
-            <HomeIcon />
-            Home
-          </Link>
-          <Link to="/$workspace/inbox" params={{ workspace }} className={styles.link}>
-            <InboxIcon />
-            Inbox
-            {unreadNotifications > 0 && (
-              <span className={styles.count}>
-                {unreadNotifications}
-                <span className={styles.visuallyHidden}> unread</span>
-              </span>
-            )}
-          </Link>
-        </div>
+        <div className={styles.section}>{links('top')}</div>
         <Section label="Products">
           {(entityTypes.data ?? []).map(entityType => (
             <Link
@@ -205,94 +237,12 @@ export const Sidebar = () => {
               {entityType.label}
             </Link>
           ))}
-          <Link to="/$workspace/category-trees" params={{ workspace }} className={styles.link}>
-            <CategoryTreesIcon />
-            Categories
-          </Link>
-          <Link to="/$workspace/assets" params={{ workspace }} className={styles.link}>
-            <AssetsIcon />
-            Assets
-          </Link>
-          <Link to="/$workspace/changes" params={{ workspace }} search={{}} className={styles.link}>
-            <ChangesIcon />
-            Changes
-            {awaitingApproval > 0 && (
-              <span className={styles.count}>
-                {awaitingApproval}
-                <span className={styles.visuallyHidden}> to approve</span>
-              </span>
-            )}
-          </Link>
+          {links('products')}
         </Section>
-        <Section label="Model">
-          <Link to="/$workspace/attributes" params={{ workspace }} className={styles.link}>
-            <AttributesIcon />
-            Attributes
-          </Link>
-          <Link to="/$workspace/entity-types" params={{ workspace }} className={styles.link}>
-            <EntityTypesIcon />
-            Entity types
-          </Link>
-          <Link to="/$workspace/relation-types" params={{ workspace }} className={styles.link}>
-            <RelationTypesIcon />
-            Relation types
-          </Link>
-          <Link to="/$workspace/asset-roles" params={{ workspace }} className={styles.link}>
-            <AssetsIcon />
-            Asset roles
-          </Link>
-        </Section>
-        <Section label="Distribution">
-          <Link to="/$workspace/catalogs" params={{ workspace }} className={styles.link}>
-            <CatalogsIcon />
-            Catalogs
-          </Link>
-          <Link to="/$workspace/channels" params={{ workspace }} className={styles.link}>
-            <ChannelsIcon />
-            Channels
-          </Link>
-          <Link to="/$workspace/completeness" params={{ workspace }} className={styles.link}>
-            <CompletenessIcon />
-            Completeness
-          </Link>
-        </Section>
-        <Section label="Data in & out">
-          {canImport && (
-            <Link to="/$workspace/import" params={{ workspace }} className={styles.link}>
-              <ImportIcon />
-              Import
-            </Link>
-          )}
-          <Link to="/$workspace/import-sources" params={{ workspace }} className={styles.link}>
-            <ImportSourcesIcon />
-            Import sources
-          </Link>
-          <Link
-            to="/$workspace/conflicts"
-            params={{ workspace }}
-            search={{}}
-            className={styles.link}
-          >
-            <ConflictsIcon />
-            Conflicts
-            {openConflicts > 0 && (
-              <span className={styles.count}>
-                {openConflicts}
-                <span className={styles.visuallyHidden}> to review</span>
-              </span>
-            )}
-          </Link>
-          <Link to="/$workspace/jobs" params={{ workspace }} search={{}} className={styles.link}>
-            <JobsIcon />
-            Jobs
-          </Link>
-        </Section>
-        <Section label="System">
-          <Link to="/$workspace/settings" params={{ workspace }} className={styles.link}>
-            <SettingsIcon />
-            Settings
-          </Link>
-        </Section>
+        <Section label="Model">{links('model')}</Section>
+        <Section label="Distribution">{links('distribution')}</Section>
+        <Section label="Data in & out">{links('data')}</Section>
+        <Section label="System">{links('system')}</Section>
       </nav>
       <UserSection />
     </div>

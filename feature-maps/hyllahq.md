@@ -235,6 +235,17 @@
         The home page shows completeness as a heatmap of families by channel and locale for an entity type, with
         each cell opening the incomplete records of that family.
 
+  - @id:hh.search
+    Users find their way around a workspace from anywhere in it.
+    - @id:hh.search.command-palette
+      A search field at the top of every workspace page, also opened with ⌘K (Ctrl+K), lists saved views,
+      records, pages, settings and actions such as creating a record, switching workspace or theme, and signing
+      out. A leading `>` shows actions only. It works from the keyboard and offers each user only what they may
+      open or do.
+    - @id:hh.search.global
+      Products and variants of every type are found by name or any other text value in any language, SKU, GTIN
+      or other external identifier, or id. Only values the user may read are matched. Numbers are not searched.
+
   - @id:hh.catalog
     Users browse, create and edit product records.
     - @id:hh.catalog.list

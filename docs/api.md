@@ -69,6 +69,15 @@ value, keyed `attribute_id:locale:channel`.
 - Older list endpoints are not paged yet (`entities.list`) or use `limit`/`offset`
   (`entities.search`). Use `records` to read the whole catalogue.
 
+## Quick search
+
+`GET /api/workspaces/{workspace}/search?q=` finds records of every type, variants included, for
+jumping to one. `q` (at least three characters) is matched against text values in every locale and
+against external identifiers, ignoring case, and against the exact record id. Each record is listed
+once with its best match: exact matches first, then prefixes. `limit` is at most 20, and `more`
+tells whether there are further matches. Only values the caller may read are matched. A very common
+text is ranked among the first 5000 matching values only.
+
 ## Search and facets
 
 `GET /api/workspaces/{workspace}/entities/search` pages through the root records of one

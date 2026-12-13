@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type {
   EntityDb,
   EntitySearchFilter,
+  QuickSearchFilter,
   EntityTypeDb,
   FamilyDb
 } from '../../domain/entities/db/entitiesDatabase';
@@ -484,6 +485,24 @@ for (const { driver, create, skip } of databases) {
         );
       expect(await under('red shirt')).toEqual([shirt.id, variant.id].sort());
       expect(await under('size M')).toEqual([]);
+
+      // Quick search finds entities of every type and level, roots first among equal matches
+      const quick = async (q: string, filter: Partial<QuickSearchFilter> = {}) =>
+        (await db.entities.quickSearchEntities('default', { q, limit: 10, ...filter })).map(row => [
+          row.id,
+          row.root_id,
+          row.title,
+          row.match.kind
+        ]);
+      expect(await quick('red shirt')).toEqual([
+        [shirt.id, shirt.id, 'Red Shirt', 'value'],
+        [variant.id, shirt.id, 'Red Shirt', 'value']
+      ]);
+      expect(await quick('item-4711')).toEqual([[bare.id, bare.id, null, 'identifier']]);
+      expect(await quick('proposed')).toEqual([]);
+      expect(await quick('red shirt', { limit: 1 })).toHaveLength(1);
+      expect(await quick('red shirt', { in_catalogs: ['no'] })).toEqual([]);
+      expect(await quick('chinos', { value_reach: [] })).toEqual([]);
 
       // Another workspace sees nothing
       expect(
