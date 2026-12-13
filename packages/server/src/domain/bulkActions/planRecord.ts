@@ -66,6 +66,7 @@ export const createPlanner = async (
   }
   const policies = await policiesByAttribute(db, workspace);
   const groups = await groupsByAttribute(db, workspace);
+  const locales = action.type === 'fill_empty' ? await db.locales.listLocales(workspace) : [];
   const definitions = new Map<string, VariantDefinitionDb | null>();
 
   const definitionOf = async (entity: EntityDb) => {
@@ -120,7 +121,7 @@ export const createPlanner = async (
   };
   type Loaded = NonNullable<Awaited<ReturnType<typeof load>>>;
 
-  const planValue = (
+  const planValue = async (
     node: Loaded,
     action: Extract<BulkAction, { type: 'set' | 'fill_empty' }>,
     isRoot: boolean,
@@ -168,15 +169,34 @@ export const createPlanner = async (
 
     if (!node.family.has(attribute.id)) return skip('not_in_family');
     if (!isUiEditable(sourcesOf(attribute))) return skip('owned_upstream');
-    if (!node.rights.value(locale, groups.get(attribute.id) ?? [])) return skip('forbidden');
-    const shown = shownAt(node.chain, node.candidates, attribute, locale, channel);
-    if (action.type === 'fill_empty' && shown !== null) return skip('has_value');
+    const attributeGroups = groups.get(attribute.id) ?? [];
+    if (!node.rights.value(locale, attributeGroups)) return skip('forbidden');
+
+    let before: unknown = null;
+    if (action.type === 'fill_empty') {
+      const view = await recordRights(db, access, workspace, node.entity.id, 'data.view');
+      const shown = resolveValue({
+        chain: node.chain,
+        candidates: node.candidates.filter(
+          candidate =>
+            candidate.attribute_id === attribute.id && view.value(candidate.locale, attributeGroups)
+        ),
+        locale,
+        channel,
+        locales,
+        sources: sourcesOf(attribute)
+      });
+      if (shown !== null) return skip('has_value');
+    } else {
+      before = shownAt(node.chain, node.candidates, attribute, locale, channel)?.value ?? null;
+    }
+
     plan.writes.push({
       attribute_id: attribute.id,
       locale: action.locale,
       channel: action.channel,
       value: action.value,
-      before: shown?.value ?? null
+      before
     });
   };
 
@@ -250,7 +270,7 @@ export const createPlanner = async (
         if (node === null) continue;
         const plan: RecordPlan = { entityId, writes: [], skips: [] };
         if (action.type === 'find_replace') planReplace(node, action, plan);
-        else planValue(node, action, entityId === selectedId, plan);
+        else await planValue(node, action, entityId === selectedId, plan);
         plans.push(plan);
       }
       // "Edited at another level" only stands when nothing below the selected record is edited
