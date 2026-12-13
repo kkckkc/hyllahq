@@ -179,6 +179,9 @@ const router = base.router({
   }
 });
 
+/** For importing a model, which makes the same changes as these procedures. */
+export { router as requirementsRouter };
+
 export const createRequirementsHandler = (db: DatabaseAdapter) =>
   createOrpcHandler(router, event => ({
     db,

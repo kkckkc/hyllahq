@@ -1,0 +1,263 @@
+import {
+  MODEL_FORMAT,
+  MODEL_VERSION,
+  type ModelDocument,
+  type ModelItem
+} from '@hyllahq/api-types/modelTransferContract';
+import type { DatabaseAdapter } from '../../db/database';
+import type { ScopeDb } from '../attributes/db/attributesDatabase';
+import type { FamilyDb, GroupLinkDb } from '../entities/db/entitiesDatabase';
+import type { RequirementDb } from '../requirements/db/requirementsDatabase';
+import { canonicalize, itemKeys } from './diffModel';
+
+const byId = <T extends { id: string }>(rows: readonly T[]) =>
+  new Map(rows.map(row => [row.id, row]));
+
+const groupedByOwner = (links: readonly GroupLinkDb[]) => {
+  const map = new Map<string, string[]>();
+  for (const { owner_id, group_id } of links) {
+    map.set(owner_id, [...(map.get(owner_id) ?? []), group_id]);
+  }
+  return map;
+};
+
+/** The quality criteria as a document names them, in the order the document lists them. */
+export const criterionItems = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  codes: { typeCode: (id: string) => string; attributeCode: (id: string) => string }
+) =>
+  (await db.quality.listCriteria(workspace))
+    .map(criterion => {
+      const { attribute_id, attribute_ids, ...config } = criterion.config as {
+        attribute_id?: string;
+        attribute_ids?: string[];
+      };
+      const item: ModelItem<'quality_criteria'> = {
+        entity_type: codes.typeCode(criterion.entity_type_id),
+        kind: criterion.kind,
+        channel: criterion.channel === '' ? null : criterion.channel,
+        weight: criterion.weight,
+        config: {
+          ...config,
+          ...(attribute_id === undefined ? {} : { attribute: codes.attributeCode(attribute_id) }),
+          ...(attribute_ids === undefined
+            ? {}
+            : { attributes: attribute_ids.map(codes.attributeCode).sort() })
+        }
+      };
+      return { id: criterion.id, item };
+    })
+    // The order the canonical document has, which numbers criteria that judge the same
+    .sort((a, b) => {
+      const [left, right] = [itemKeys.quality_criteria(a.item), itemKeys.quality_criteria(b.item)];
+      return left < right ? -1 : left > right ? 1 : 0;
+    });
+
+/**
+ * The configuration of a workspace with everything named by code, in a canonical order. Roles are
+ * only included when asked for, as reading them takes its own right.
+ */
+export const exportModel = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  { roles }: { roles: boolean }
+): Promise<ModelDocument> => {
+  const catalogs = await db.catalogs.listCatalogs(workspace);
+  const locales = await db.locales.listLocales(workspace);
+  const groups = await db.attributes.listGroups(workspace);
+  const attributes = await db.attributes.listAttributes(workspace, true);
+  const memberships = await db.attributes.listMemberships(workspace);
+  const types = await db.entities.listEntityTypes(workspace);
+  const typeGroups = groupedByOwner(await db.entities.listEntityTypeGroups(workspace));
+  const families: FamilyDb[] = await db.entities.listFamilies(workspace);
+  const familyGroups = groupedByOwner(await db.entities.listFamilyGroups(workspace));
+  const requirements = await db.requirements.listRequirements(workspace);
+  const definitions = await db.variants.listDefinitions(workspace);
+  const trees = await db.categories.listTrees(workspace);
+  const channels = await db.locales.listChannels(workspace);
+
+  const groupById = byId(groups);
+  const attributeById = byId(attributes);
+  const typeById = byId(types);
+  const familyById = byId(families);
+
+  // Codes are what carries over; a reference to something that is gone is left as its id
+  const groupCode = (id: string) => groupById.get(id)?.code ?? id;
+  const attributeCode = (id: string) => attributeById.get(id)?.code ?? id;
+  const typeCode = (id: string) => typeById.get(id)?.code ?? id;
+  const familyRef = (id: string) => {
+    const family = familyById.get(id);
+    return { entity_type: typeCode(family?.entity_type_id ?? ''), code: family?.code ?? id };
+  };
+
+  const scopeOf = ({ scope_kind, scope_id }: ScopeDb): ModelItem<'attributes'>['scope'] => {
+    if (scope_kind === 'global') return { kind: 'global' };
+    if (scope_kind === 'entity_type') return { kind: 'entity_type', code: typeCode(scope_id!) };
+    if (scope_kind === 'family') return { kind: 'family', ...familyRef(scope_id!) };
+    return { kind: 'plugin', code: scope_id! };
+  };
+
+  const requirementsOf = (kind: RequirementDb['owner_kind'], owner: string) =>
+    requirements
+      .filter(row => row.owner_kind === kind && row.owner_id === owner)
+      .map(row => ({ channel: row.channel, attribute: attributeCode(row.attribute_id) }));
+
+  const categories: ModelItem<'categories'>[] = [];
+  for (const tree of trees) {
+    const rows = await db.categories.listCategories(workspace, tree.code);
+    const codes = new Map(rows.map(row => [row.id, row.code]));
+    categories.push(
+      ...rows.map(row => ({
+        tree: tree.code,
+        code: row.code,
+        parent: row.parent_id === null ? null : (codes.get(row.parent_id) ?? null),
+        label: row.label,
+        sort_order: row.sort_order
+      }))
+    );
+  }
+
+  const channelItems: ModelItem<'channels'>[] = [];
+  for (const channel of channels) {
+    const assets = await db.assetDelivery.getChannelConfig(workspace, channel.code);
+    channelItems.push({
+      code: channel.code,
+      label: channel.label,
+      catalog: channel.catalog_code,
+      locales: channel.locale_codes,
+      category_trees: channel.category_trees.map(link => ({
+        tree: link.tree_code,
+        role: link.role
+      })),
+      syndication_level: channel.syndication_level,
+      currencies: channel.currency_codes,
+      mappings: channel.attribute_mappings.map(mapping => ({
+        attribute: attributeCode(mapping.attribute_id),
+        target_field: mapping.target_field
+      })),
+      assets: {
+        video: assets.video,
+        document: assets.document,
+        renditions: assets.renditions,
+        rules: assets.rules.map(rule => ({
+          id: rule.id,
+          type: rule.type,
+          role: rule.role_code,
+          count: rule.count
+        }))
+      }
+    });
+  }
+
+  const importSources = (await db.importSources.listSources(workspace)).map(source => ({
+    code: source.code,
+    name: source.name,
+    match: { column: source.match_column, system: source.match_system },
+    columns: source.columns.map(({ attribute_id, ...column }) => ({
+      ...column,
+      attribute: attributeCode(attribute_id)
+    })),
+    create: source.create_spec && {
+      entity_type: typeCode(source.create_spec.entity_type_id),
+      family: familyRef(source.create_spec.family_id).code,
+      catalogs: source.create_spec.catalog_codes
+    }
+  }));
+
+  return canonicalize({
+    format: MODEL_FORMAT,
+    version: MODEL_VERSION,
+    catalogs: catalogs.map(({ code, label }) => ({ code, label })),
+    locales: locales.map(({ code, label, fallback_code, enabled }) => ({
+      code,
+      label,
+      fallback_code,
+      enabled
+    })),
+    attribute_groups: groups.map(group => ({
+      code: group.code,
+      label: group.label,
+      scope: scopeOf(group),
+      sort_order: group.sort_order,
+      sources: group.sources
+    })),
+    attributes: attributes.map(attribute => ({
+      code: attribute.code,
+      label: attribute.label,
+      description: attribute.description,
+      type: attribute.type,
+      config: attribute.config,
+      scope: scopeOf(attribute),
+      localizable: attribute.localizable,
+      scopable: attribute.scopable,
+      key_attribute: attribute.key_attribute,
+      overridable: attribute.overridable,
+      sources: attribute.sources,
+      sort_order: attribute.sort_order,
+      archived: attribute.archived,
+      groups: memberships
+        .filter(membership => membership.attribute_id === attribute.id)
+        .map(membership => groupCode(membership.group_id))
+    })),
+    entity_types: types.map(type => ({
+      code: type.code,
+      label: type.label,
+      sort_order: type.sort_order,
+      plugin: type.plugin,
+      base_groups: (typeGroups.get(type.id) ?? []).map(groupCode),
+      requirements: requirementsOf('entity_type', type.id)
+    })),
+    families: families.map(family => ({
+      entity_type: typeCode(family.entity_type_id),
+      code: family.code,
+      label: family.label,
+      sort_order: family.sort_order,
+      groups: (familyGroups.get(family.id) ?? []).map(groupCode),
+      requirements: requirementsOf('family', family.id)
+    })),
+    variant_definitions: definitions.map(definition => ({
+      entity_type: familyRef(definition.family_id).entity_type,
+      family: familyRef(definition.family_id).code,
+      code: definition.code,
+      label: definition.label,
+      levels: definition.levels.map(level => ({
+        axes: level.axes.map(attributeCode),
+        attributes: level.attributes.map(attributeCode)
+      }))
+    })),
+    category_trees: trees.map(tree => ({
+      code: tree.code,
+      label: tree.label,
+      kind: tree.kind,
+      catalog: tree.catalog_code
+    })),
+    categories,
+    channels: channelItems,
+    relation_types: (await db.relations.listTypes(workspace)).map(
+      ({ workspace_id: _workspace, created_at: _created, ...type }) => type
+    ),
+    asset_roles: (await db.assetLinks.listRoles(workspace)).map(
+      ({ workspace_id: _workspace, created_at: _created, ...role }) => role
+    ),
+    quality_criteria: (await criterionItems(db, workspace, { typeCode, attributeCode })).map(
+      criterion => criterion.item
+    ),
+    ignored_words: (await db.quality.listIgnoredWords(workspace)).map(({ locale, word }) => ({
+      locale,
+      word
+    })),
+    import_sources: importSources,
+    ...(roles
+      ? {
+          roles: (await db.workspaces.listRoles(workspace))
+            .filter(role => !role.is_system)
+            .map(({ label, description, capabilities }) => ({
+              label,
+              description,
+              capabilities
+            }))
+        }
+      : {})
+  } as ModelDocument);
+};

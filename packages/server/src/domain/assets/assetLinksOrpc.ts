@@ -426,6 +426,9 @@ const writing = <T>(
       throw error;
     });
 
+/** For importing a model, which makes the same changes as these procedures. */
+export { router as assetLinksRouter };
+
 export const createAssetLinksHandler = (db: DatabaseAdapter) =>
   createOrpcHandler(router, event => ({
     db,

@@ -289,6 +289,9 @@ const router = base.router({
   }
 });
 
+/** For importing a model, which makes the same changes as these procedures. */
+export { router as qualityRouter };
+
 export const createQualityHandler = (db: DatabaseAdapter, spellChecker: string) =>
   createOrpcHandler(router, event => ({
     db,

@@ -327,6 +327,9 @@ const router = base.router({
   }
 });
 
+/** For importing a model, which makes the same changes as these procedures. */
+export { router as channelsRouter };
+
 export const createChannelsHandler = (db: DatabaseAdapter, storage: FileStorage) =>
   createOrpcHandler(router, event => ({
     db,

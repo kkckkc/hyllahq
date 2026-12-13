@@ -125,6 +125,14 @@ export const PAGES = [
   },
   { id: 'webhooks', label: 'Webhooks', section: 'settings', to: '/$workspace/settings/webhooks' },
   {
+    id: 'copy-model',
+    label: 'Copy model',
+    section: 'settings',
+    to: '/$workspace/settings/model',
+    visible: ({ access }) => access !== undefined && authorize(access, 'schema.edit'),
+    keywords: 'export import promote workspace configuration'
+  },
+  {
     id: 'audit-log',
     label: 'Audit log',
     section: 'settings',

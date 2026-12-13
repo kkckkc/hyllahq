@@ -16,6 +16,7 @@ import { createCatalogsHandler } from './domain/catalogs/catalogsOrpc';
 import { createBulkActionsHandler } from './domain/bulkActions/bulkActionsOrpc';
 import { createTransfersHandler } from './domain/transfers/transfersOrpc';
 import { createExtensionsHandler } from './domain/extensions/extensionsOrpc';
+import { createModelTransferHandler } from './domain/modelTransfer/modelTransferOrpc';
 import { createEventsHandler } from './domain/events/eventsOrpc';
 import { createWebhooksHandler } from './domain/webhooks/webhooksOrpc';
 import { createImportSourcesHandler } from './domain/importSources/importSourcesOrpc';
@@ -43,6 +44,7 @@ import { createAssetFilesHandler } from './domain/assets/assetFilesHandler';
 import { createAssetDeliveryHandler } from './domain/assets/assetDeliveryOrpc';
 import { createAssetLinksHandler } from './domain/assets/assetLinksOrpc';
 import { createAssetsHandler } from './domain/assets/assetsOrpc';
+
 import { createNotificationsHandler } from './domain/notifications/notificationsOrpc';
 import { createSavedViewsHandler } from './domain/savedViews/savedViewsOrpc';
 import { createAuthMiddleware } from './middleware/auth';
@@ -157,6 +159,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createNotificationsHandler(deps.db));
   app.use(createSavedViewsHandler(deps.db));
   app.use(createExtensionsHandler(deps.db));
+  app.use(createModelTransferHandler(deps.db, storage));
 
   return app;
 };

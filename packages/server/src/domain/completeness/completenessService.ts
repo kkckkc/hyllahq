@@ -1,3 +1,4 @@
+import { isDeferred } from '../../utils/deferredRefresh';
 import type { DatabaseAdapter } from '../../db/database';
 import { loadChannelDelivery } from '../assets/channelAssetService';
 import { resolveAssets } from '../assets/resolveAssets';
@@ -323,6 +324,7 @@ export const refreshCompletenessBelow = async (
 
 /** Rescores every entity, for when requirements, channels or locales change. */
 export const refreshAllCompleteness = async (db: DatabaseAdapter, workspaceId: string) => {
+  if (isDeferred('completeness')) return;
   const context = await loadCompletenessContext(db, workspaceId);
   for (const entity of await db.entities.listEntities(workspaceId, {})) {
     await db.completeness.replaceForEntity(

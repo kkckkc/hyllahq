@@ -210,6 +210,9 @@ const router = base.router({
   }
 });
 
+/** For importing a model, which makes the same changes as these procedures. */
+export { router as catalogsRouter };
+
 export const createCatalogsHandler = (db: DatabaseAdapter) =>
   createOrpcHandler(router, event => ({
     db,

@@ -1,0 +1,430 @@
+import {
+  MODEL_SECTIONS,
+  type ModelChange,
+  type ModelDocument,
+  type ModelItem,
+  type ModelSection
+} from '@hyllahq/api-types/modelTransferContract';
+import { isDeepStrictEqual } from 'node:util';
+import { parseAttributeConfig } from '../attributes/attributeConfig';
+
+export type ModelProblem = { section: ModelSection; key: string; message: string };
+
+export type PlannedChange = ModelChange & {
+  /** Set when an import never does it, such as removing what cannot be removed */
+  skip?: boolean;
+};
+
+type Keys = { [S in ModelSection]: (item: ModelItem<S>) => string };
+
+/** What names an item within its section, the same in every workspace. */
+export const itemKeys: Keys = {
+  catalogs: item => item.code,
+  locales: item => item.code,
+  attribute_groups: item => item.code,
+  attributes: item => item.code,
+  entity_types: item => item.code,
+  families: item => `${item.entity_type}/${item.code}`,
+  variant_definitions: item => `${item.entity_type}/${item.family}/${item.code}`,
+  category_trees: item => item.code,
+  categories: item => `${item.tree}/${item.code}`,
+  channels: item => item.code,
+  relation_types: item => item.code,
+  asset_roles: item => item.code,
+  // Criteria have no code: what they judge tells them apart
+  quality_criteria: item => {
+    const config = item.config as { attribute?: string; role_code?: string };
+    const subject =
+      item.kind === 'text_length'
+        ? config.attribute
+        : item.kind === 'image_count'
+          ? config.role_code
+          : undefined;
+    return `${item.entity_type}/${item.kind}/${item.channel ?? '*'}/${subject ?? '*'}`;
+  },
+  ignored_words: item => `${item.locale || '*'}/${item.word.toLowerCase()}`,
+  import_sources: item => item.code,
+  roles: item => item.label
+};
+
+type AnyItem = Record<string, unknown>;
+
+export const itemsOf = <S extends ModelSection>(document: ModelDocument, section: S) =>
+  (document[section] ?? []) as ModelItem<S>[];
+
+/** The items of a section by key; items that share a key, as criteria can, are numbered. */
+export const keyed = <S extends ModelSection>(document: ModelDocument, section: S) => {
+  const map = new Map<string, ModelItem<S>>();
+  const keyOf = itemKeys[section] as (item: ModelItem<S>) => string;
+  for (const item of itemsOf(document, section)) {
+    const key = keyOf(item);
+    let unique = key;
+    for (let n = 2; map.has(unique); n++) unique = `${key}#${n}`;
+    map.set(unique, item);
+  }
+  return map;
+};
+
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const sorted = (values: readonly string[]) => [...new Set(values)].sort(compare);
+const sortedBy = <T>(values: readonly T[], key: (value: T) => string) =>
+  values.toSorted((a, b) => compare(key(a), key(b)));
+const requirementKey = (r: { channel: string; attribute: string }) => `${r.channel}/${r.attribute}`;
+
+/** Puts what is a set into one order, so that only real differences show. */
+const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S> } = {
+  attributes: item => {
+    const parsed = parseAttributeConfig(item.type, item.config);
+    return {
+      ...item,
+      config: 'config' in parsed ? parsed.config : item.config,
+      groups: sorted(item.groups)
+    };
+  },
+  entity_types: item => ({ ...item, requirements: sortedBy(item.requirements, requirementKey) }),
+  families: item => ({ ...item, requirements: sortedBy(item.requirements, requirementKey) }),
+  channels: item => ({
+    ...item,
+    locales: sorted(item.locales),
+    currencies: sorted(item.currencies),
+    category_trees: sortedBy(item.category_trees, link => `${link.tree}/${link.role}`),
+    mappings: sortedBy(item.mappings, mapping => mapping.attribute)
+  }),
+  relation_types: item => ({
+    ...item,
+    source_entity_types: sorted(item.source_entity_types),
+    target_entity_types: sorted(item.target_entity_types)
+  }),
+  asset_roles: item => ({ ...item, kinds: sorted(item.kinds) as typeof item.kinds }),
+  quality_criteria: item => {
+    const { attributes } = item.config as { attributes?: string[] };
+    return attributes === undefined
+      ? item
+      : { ...item, config: { ...item.config, attributes: sorted(attributes) } };
+  },
+  import_sources: item => ({
+    ...item,
+    columns: item.columns.map(column => ({
+      ...column,
+      locale: column.locale ?? '*',
+      channel: column.channel ?? '*'
+    })),
+    create: item.create && { ...item.create, catalogs: sorted(item.create.catalogs) }
+  }),
+  roles: item => ({ ...item, capabilities: sorted(item.capabilities) as typeof item.capabilities })
+};
+
+/** The document with sets and sections in a fixed order and without absent fields. */
+export const canonicalize = (document: ModelDocument): ModelDocument => {
+  const result: Record<string, unknown> = {
+    format: document.format,
+    version: document.version
+  };
+  for (const section of MODEL_SECTIONS) {
+    if (document[section] === undefined) continue;
+    const canonical = canonicalItem[section] as ((item: unknown) => unknown) | undefined;
+    const keyOf = itemKeys[section] as (item: unknown) => string;
+    result[section] = sortedBy(
+      itemsOf(document, section).map(item => (canonical ? canonical(item) : item)),
+      keyOf
+    );
+  }
+  return JSON.parse(JSON.stringify(result)) as ModelDocument;
+};
+
+/** Items that the document names twice cannot both be imported. */
+export const duplicates = (document: ModelDocument): ModelProblem[] =>
+  MODEL_SECTIONS.filter(section => section !== 'quality_criteria').flatMap(section => {
+    const keyOf = itemKeys[section] as (item: unknown) => string;
+    const seen = new Set<string>();
+    return itemsOf(document, section).flatMap(item => {
+      const key = keyOf(item);
+      if (!seen.has(key)) {
+        seen.add(key);
+        return [];
+      }
+      return [{ section, key, message: 'The document lists it more than once' }];
+    });
+  });
+
+type Option = { code: string; label: string; retired: boolean };
+type Column = { code: string; options?: Option[] };
+type Config = { options?: Option[]; columns?: Column[] };
+
+/**
+ * Options of a select and columns of a table cannot be taken away. Those only in the target stay,
+ * and options are retired when removal is asked for.
+ */
+const keepConfigParts = (current: Config, incoming: Config, remove: boolean) => {
+  const kept: string[] = [];
+  const merge = (before: Option[] = [], after: Option[] = []) => {
+    const codes = new Set(after.map(option => option.code));
+    const extra = before.filter(option => !codes.has(option.code));
+    kept.push(...extra.filter(option => !(remove && option.retired)).map(option => option.code));
+    return [...after, ...(remove ? extra.map(option => ({ ...option, retired: true })) : extra)];
+  };
+  const config: Config = { ...incoming };
+  if (incoming.options) config.options = merge(current.options, incoming.options);
+  if (incoming.columns) {
+    const before = new Map((current.columns ?? []).map(column => [column.code, column]));
+    const codes = new Set(incoming.columns.map(column => column.code));
+    const extra = (current.columns ?? []).filter(column => !codes.has(column.code));
+    kept.push(...extra.map(column => column.code));
+    config.columns = [
+      ...incoming.columns.map(column => {
+        const options = before.get(column.code)?.options;
+        return column.options && options
+          ? { ...column, options: merge(options, column.options) }
+          : column;
+      }),
+      ...extra
+    ];
+  }
+  const note =
+    kept.length === 0
+      ? undefined
+      : `Only in this workspace and ${remove && !incoming.columns ? 'retired' : 'kept'}: ${kept.join(', ')}`;
+  return { config: config as Record<string, unknown>, note };
+};
+
+/**
+ * Turns the incoming document into what the import aims for in this workspace: plugin items stay
+ * as the plugin made them, options and columns are not lost, and unless removal is asked for,
+ * items keep their links to what only this workspace has.
+ */
+export const reconcile = (current: ModelDocument, incoming: ModelDocument, remove: boolean) => {
+  const problems: ModelProblem[] = [];
+  const notes = new Map<string, string>();
+  const result = structuredClone(incoming) as Record<string, unknown> & ModelDocument;
+
+  const existing = {
+    groups: keyed(current, 'attribute_groups'),
+    attributes: keyed(current, 'attributes'),
+    types: keyed(current, 'entity_types'),
+    families: keyed(current, 'families')
+  };
+
+  /** What only this workspace has in a section the document carries. */
+  const onlyHere = (section: ModelSection) => {
+    if (remove || incoming[section] === undefined) return new Set<string>();
+    const theirs = keyed(incoming, section);
+    return new Set([...keyed(current, section).keys()].filter(key => !theirs.has(key)));
+  };
+  const local = {
+    groups: onlyHere('attribute_groups'),
+    attributes: onlyHere('attributes'),
+    channels: onlyHere('channels'),
+    locales: onlyHere('locales'),
+    trees: onlyHere('category_trees'),
+    assetRoles: onlyHere('asset_roles')
+  };
+
+  const needsPlugin = (section: ModelSection, key: string) => {
+    problems.push({
+      section,
+      key,
+      message: 'It comes from a plugin that this workspace does not have'
+    });
+  };
+
+  if (result.attribute_groups) {
+    result.attribute_groups = result.attribute_groups.flatMap(group => {
+      const mine = existing.groups.get(group.code);
+      if (mine?.scope.kind === 'plugin') return [mine];
+      if (group.scope.kind !== 'plugin') return [group];
+      needsPlugin('attribute_groups', group.code);
+      return [];
+    });
+  }
+  const pluginGroups = new Set(
+    [...existing.groups.values()].filter(g => g.scope.kind === 'plugin').map(g => g.code)
+  );
+
+  if (result.attributes) {
+    result.attributes = result.attributes.flatMap(attribute => {
+      const mine = existing.attributes.get(attribute.code);
+      const groups = [
+        ...attribute.groups.filter(code => !pluginGroups.has(code)),
+        ...(mine?.groups.filter(code => pluginGroups.has(code) || local.groups.has(code)) ?? [])
+      ];
+      if (mine?.scope.kind === 'plugin') return [{ ...mine, groups }];
+      if (attribute.scope.kind === 'plugin') {
+        needsPlugin('attributes', attribute.code);
+        return [];
+      }
+      if (!mine || mine.type !== attribute.type) return [{ ...attribute, groups }];
+      const { config, note } = keepConfigParts(
+        mine.config as Config,
+        attribute.config as Config,
+        remove
+      );
+      if (note) notes.set(`attributes/${attribute.code}`, note);
+      return [{ ...attribute, config, groups }];
+    });
+  }
+
+  const localRequirements = (
+    mine: ModelItem<'entity_types'>['requirements'] | undefined,
+    theirs: ModelItem<'entity_types'>['requirements']
+  ) => [
+    ...theirs,
+    ...(mine ?? []).filter(r => local.channels.has(r.channel) || local.attributes.has(r.attribute))
+  ];
+  const withLocal = (theirs: string[], mine: string[] | undefined, only: Set<string>) => [
+    ...theirs,
+    ...(mine ?? []).filter(code => only.has(code))
+  ];
+
+  const pluginTypes = new Set(
+    [...existing.types.values()].filter(type => type.plugin !== null).map(type => type.code)
+  );
+  if (result.entity_types) {
+    result.entity_types = result.entity_types.flatMap(type => {
+      const mine = existing.types.get(type.code);
+      if (mine && mine.plugin !== null) return [mine];
+      if (type.plugin !== null) {
+        needsPlugin('entity_types', type.code);
+        return [];
+      }
+      return [
+        {
+          ...type,
+          base_groups: withLocal(type.base_groups, mine?.base_groups, local.groups),
+          requirements: localRequirements(mine?.requirements, type.requirements)
+        }
+      ];
+    });
+  }
+  if (result.families) {
+    result.families = result.families.flatMap(family => {
+      const key = itemKeys.families(family);
+      const mine = existing.families.get(key);
+      if (pluginTypes.has(family.entity_type)) {
+        if (mine) return [mine];
+        needsPlugin('families', key);
+        return [];
+      }
+      return [
+        {
+          ...family,
+          groups: withLocal(family.groups, mine?.groups, local.groups),
+          requirements: localRequirements(mine?.requirements, family.requirements)
+        }
+      ];
+    });
+  }
+
+  if (result.channels) {
+    const mineByCode = keyed(current, 'channels');
+    result.channels = result.channels.map(channel => {
+      const mine = mineByCode.get(channel.code);
+      if (!mine) return channel;
+      const linked = new Set(channel.category_trees.map(link => `${link.tree}/${link.role}`));
+      return {
+        ...channel,
+        locales: withLocal(channel.locales, mine.locales, local.locales),
+        category_trees: [
+          ...channel.category_trees,
+          ...mine.category_trees.filter(
+            link => local.trees.has(link.tree) && !linked.has(`${link.tree}/${link.role}`)
+          )
+        ],
+        mappings: [
+          ...channel.mappings,
+          ...mine.mappings.filter(mapping => local.attributes.has(mapping.attribute))
+        ],
+        assets: {
+          ...channel.assets,
+          rules: [
+            ...channel.assets.rules,
+            ...mine.assets.rules.filter(
+              rule => rule.role !== null && local.assetRoles.has(rule.role)
+            )
+          ]
+        }
+      };
+    });
+  }
+
+  return { document: canonicalize(result), problems, notes };
+};
+
+const labelOf = (key: string, item: AnyItem) =>
+  (item['label'] ?? item['name'] ?? item['word'] ?? key) as string;
+
+/** Why an item only in the target stays there whatever the import is asked to do, if it does. */
+const removalLimit = (section: ModelSection, item: AnyItem) => {
+  if (section === 'entity_types') return 'Entity types cannot be removed';
+  if (section === 'category_trees' && item['kind'] === 'master') {
+    return 'The master tree cannot be removed';
+  }
+  return undefined;
+};
+
+/** Items only in the target that are not worth listing: they go with something else, or are gone. */
+const isImplied = (section: ModelSection, item: AnyItem, current: ModelDocument) => {
+  if (section === 'attributes') {
+    const attribute = item as ModelItem<'attributes'>;
+    return attribute.archived || attribute.scope.kind === 'plugin';
+  }
+  if (section === 'attribute_groups') {
+    return (item as ModelItem<'attribute_groups'>).scope.kind === 'plugin';
+  }
+  if (section === 'families') {
+    const family = item as ModelItem<'families'>;
+    const type = keyed(current, 'entity_types').get(family.entity_type);
+    // The default family goes with its type, and a plugin's types are the plugin's
+    return family.code === 'default' || (type !== undefined && type.plugin !== null);
+  }
+  return section === 'entity_types' && (item as ModelItem<'entity_types'>).plugin !== null;
+};
+
+/** What differs between the workspace and the document, section by section. */
+export const diffModel = (
+  current: ModelDocument,
+  incoming: ModelDocument,
+  notes: ReadonlyMap<string, string> = new Map()
+): PlannedChange[] => {
+  const changes: PlannedChange[] = [];
+  for (const section of MODEL_SECTIONS) {
+    if (incoming[section] === undefined) continue;
+    const before = keyed(current, section) as Map<string, AnyItem>;
+    const after = keyed(incoming, section) as Map<string, AnyItem>;
+
+    for (const [key, item] of after) {
+      const mine = before.get(key);
+      const fields = mine
+        ? [...new Set([...Object.keys(mine), ...Object.keys(item)])].filter(
+            field => !isDeepStrictEqual(mine[field], item[field])
+          )
+        : [];
+      // A word is ignored in any case
+      if (mine && (fields.length === 0 || section === 'ignored_words')) continue;
+      const note = notes.get(`${section}/${key}`);
+      changes.push({
+        section,
+        key,
+        label: labelOf(key, item),
+        action: mine ? 'change' : 'add',
+        fields: fields.sort(compare),
+        ...(note ? { note } : {})
+      });
+    }
+
+    for (const [key, item] of before) {
+      if (after.has(key) || isImplied(section, item, current)) continue;
+      const limit = removalLimit(section, item);
+      const note = limit ?? (section === 'attributes' ? 'Archived, not deleted' : undefined);
+      changes.push({
+        section,
+        key,
+        label: labelOf(key, item),
+        action: 'remove',
+        fields: [],
+        ...(note ? { note } : {}),
+        ...(limit ? { skip: true } : {})
+      });
+    }
+  }
+  return changes;
+};
