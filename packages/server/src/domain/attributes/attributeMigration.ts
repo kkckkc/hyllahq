@@ -284,12 +284,6 @@ export const applyAttributeMigration = async (
   }
   await tx.attributes.updateAttribute({ ...updated, updated_at: now });
 
-  const affected = new Set<string>();
-  for (const candidate of [...discard, ...convert.map(item => item.candidate)]) {
-    for (const id of await subtree(tx, workspaceId, candidate.entity_id)) affected.add(id);
-  }
-  for (const id of affected) await rebuildProjection(tx, workspaceId, id);
-
   const changeSet = await openChangeSet(tx, { workspaceId, actor, message });
   await recordAudit(tx, { workspaceId, actor, message, changeSet }, [
     {
@@ -329,5 +323,11 @@ export const applyAttributeMigration = async (
     if (isDeepStrictEqual(candidate.value, value)) continue;
     await recordValueChange(tx, changeSet, candidate, candidate, { state: candidate.state, value });
   }
+  // After the value changes, which decide which translations are outdated
+  const affected = new Set<string>();
+  for (const candidate of [...discard, ...convert.map(item => item.candidate)]) {
+    for (const id of await subtree(tx, workspaceId, candidate.entity_id)) affected.add(id);
+  }
+  for (const id of affected) await rebuildProjection(tx, workspaceId, id);
   return { ...report, applied: true };
 };

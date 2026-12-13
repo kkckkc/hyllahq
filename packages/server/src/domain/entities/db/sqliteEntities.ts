@@ -436,27 +436,11 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
    * worked out once for the search, not once for each record.
    */
   private outdatedCondition(workspaceId: string, filter: EntityMatchFilter, locale: string) {
-    const reach = this.reachCondition(filter, 'v', 'root.id');
-    const translation = (alias: string) =>
-      `${alias}.workspace_id = ? AND ${alias}.state = 'active' AND ${alias}.locale = ?
-        AND ${alias}.source_locale IS NOT NULL AND ${alias}.source_sequence IS NOT NULL`;
-    // CROSS JOIN starts from the translations; SQLite would otherwise start from the history
+    const reach = this.reachCondition(filter, 'o', 'o.root_id');
     return {
-      sql: `e.id IN (WITH RECURSIVE
-        chain(leaf, id, parent_id) AS (
-          SELECT en.id, en.id, en.parent_id FROM entity en
-            WHERE en.workspace_id = ? AND en.id IN (
-              SELECT t.entity_id FROM value_candidate t WHERE ${translation('t')})
-          UNION SELECT c.leaf, p.id, p.parent_id FROM chain c CROSS JOIN entity p
-            WHERE p.workspace_id = ? AND p.id = c.parent_id)
-        SELECT root.id FROM value_candidate v
-        CROSS JOIN chain up ON up.leaf = v.entity_id
-        CROSS JOIN value_change vc ON vc.entity_id = up.id AND vc.attribute_id = v.attribute_id
-          AND vc.locale = v.source_locale AND vc.channel IN (v.channel, '')
-        CROSS JOIN change_set cs ON cs.id = vc.change_set_id AND cs.workspace_id = v.workspace_id
-        CROSS JOIN chain root ON root.leaf = v.entity_id AND root.parent_id IS NULL
-        WHERE ${translation('v')} AND cs.sequence > v.source_sequence ${reach.sql})`,
-      params: [workspaceId, workspaceId, locale, workspaceId, workspaceId, locale, ...reach.params]
+      sql: `e.id IN (SELECT o.root_id FROM outdated_translation o
+        WHERE o.workspace_id = ? AND o.locale = ? ${reach.sql})`,
+      params: [workspaceId, locale, ...reach.params]
     };
   }
 
@@ -850,6 +834,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     for (const table of [
       'entity_resolved',
       'search_value',
+      'outdated_translation',
       'completeness',
       'value_candidate',
       'external_identifier',

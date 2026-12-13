@@ -288,6 +288,7 @@ export const rebuildProjection = async (
       type: input.policies.get(attribute)?.type
     }))
   );
+  await db.values.refreshOutdatedTranslations(workspaceId, input.chain);
   await refreshCompleteness(db, workspaceId, entityId);
   return resolved;
 };
@@ -730,10 +731,14 @@ export const markCurrent = async (
   if (attribute) {
     checkOwnership(attribute, await policyOf(db, context.workspaceId, attribute), address.source);
   }
-  const mark = await sourceMark(db, context.workspaceId, address, existing.source_locale);
-  await db.values.upsertCandidate({
-    ...existing,
-    source_sequence: mark?.source_sequence ?? existing.source_sequence
+  await db.core.transaction(async tx => {
+    const mark = await sourceMark(tx, context.workspaceId, address, existing.source_locale!);
+    await tx.values.upsertCandidate({
+      ...existing,
+      source_sequence: mark?.source_sequence ?? existing.source_sequence
+    });
+    const chain = await entityChain(tx, context.workspaceId, address.entityId);
+    await tx.values.refreshOutdatedTranslations(context.workspaceId, chain);
   });
 };
 

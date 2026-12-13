@@ -232,6 +232,28 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
     );
   }
 
+  async refreshOutdatedTranslations(workspaceId: string, chain: readonly string[]) {
+    const [entityId, rootId] = [chain[0]!, chain.at(-1)!];
+    this.run('DELETE FROM outdated_translation WHERE workspace_id = ? AND entity_id = ?', [
+      workspaceId,
+      entityId
+    ]);
+    this.run(
+      `INSERT INTO outdated_translation
+         (workspace_id, entity_id, root_id, attribute_id, locale, channel)
+       SELECT DISTINCT v.workspace_id, v.entity_id, ?, v.attribute_id, v.locale, v.channel
+       FROM value_candidate v
+       WHERE v.workspace_id = ? AND v.entity_id = ? AND v.state = 'active'
+         AND v.source_locale IS NOT NULL AND v.source_sequence IS NOT NULL
+         AND EXISTS (SELECT 1 FROM value_change c CROSS JOIN change_set s
+           WHERE c.entity_id IN (SELECT value FROM json_each(?))
+             AND c.attribute_id = v.attribute_id AND c.locale = v.source_locale
+             AND c.channel IN (v.channel, '') AND s.id = c.change_set_id
+             AND s.workspace_id = v.workspace_id AND s.sequence > v.source_sequence)`,
+      [rootId, workspaceId, entityId, JSON.stringify(chain)]
+    );
+  }
+
   async replaceSearchValues(
     workspaceId: string,
     entityId: string,

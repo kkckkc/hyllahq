@@ -170,6 +170,28 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
     `.catch(normalizePostgresError);
   }
 
+  async refreshOutdatedTranslations(workspaceId: string, chain: readonly string[]) {
+    const [entityId, rootId] = [chain[0]!, chain.at(-1)!];
+    await this.sql`
+      DELETE FROM outdated_translation
+      WHERE workspace_id = ${workspaceId} AND entity_id = ${entityId}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      INSERT INTO outdated_translation
+        (workspace_id, entity_id, root_id, attribute_id, locale, channel)
+      SELECT DISTINCT v.workspace_id, v.entity_id, ${rootId}::text, v.attribute_id, v.locale,
+        v.channel
+      FROM value_candidate v
+      WHERE v.workspace_id = ${workspaceId} AND v.entity_id = ${entityId} AND v.state = 'active'
+        AND v.source_locale IS NOT NULL AND v.source_sequence IS NOT NULL
+        AND EXISTS (SELECT 1 FROM value_change c
+          JOIN change_set s ON s.id = c.change_set_id AND s.workspace_id = v.workspace_id
+          WHERE c.entity_id IN ${this.sql([...chain])} AND c.attribute_id = v.attribute_id
+            AND c.locale = v.source_locale AND c.channel IN (v.channel, '')
+            AND s.sequence > v.source_sequence)
+    `.catch(normalizePostgresError);
+  }
+
   async replaceSearchValues(
     workspaceId: string,
     entityId: string,

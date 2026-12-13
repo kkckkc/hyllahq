@@ -336,25 +336,9 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
    * worked out once for the search, not once for each record.
    */
   private outdatedCondition(workspaceId: string, filter: EntityMatchFilter, locale: string) {
-    return this.sql`AND e.id IN (WITH RECURSIVE
-      chain(leaf, id, parent_id) AS (
-        SELECT en.id, en.id, en.parent_id FROM entity en
-          WHERE en.workspace_id = ${workspaceId} AND en.id IN (
-            SELECT t.entity_id FROM value_candidate t
-              WHERE t.workspace_id = ${workspaceId} AND t.state = 'active' AND t.locale = ${locale}
-                AND t.source_locale IS NOT NULL AND t.source_sequence IS NOT NULL)
-        UNION SELECT c.leaf, p.id, p.parent_id FROM chain c
-          JOIN entity p ON p.workspace_id = ${workspaceId} AND p.id = c.parent_id)
-      SELECT root.id FROM value_candidate v
-      JOIN chain up ON up.leaf = v.entity_id
-      JOIN value_change vc ON vc.entity_id = up.id AND vc.attribute_id = v.attribute_id
-        AND vc.locale = v.source_locale AND vc.channel IN (v.channel, '')
-      JOIN change_set cs ON cs.id = vc.change_set_id AND cs.workspace_id = v.workspace_id
-      JOIN chain root ON root.leaf = v.entity_id AND root.parent_id IS NULL
-      WHERE v.workspace_id = ${workspaceId} AND v.state = 'active' AND v.locale = ${locale}
-        AND v.source_locale IS NOT NULL AND v.source_sequence IS NOT NULL
-        AND cs.sequence > v.source_sequence
-        ${this.reachFilter(filter, this.sql`v`, this.sql`root.id`)})`;
+    return this.sql`AND e.id IN (SELECT o.root_id FROM outdated_translation o
+      WHERE o.workspace_id = ${workspaceId} AND o.locale = ${locale}
+        ${this.reachFilter(filter, this.sql`o`, this.sql`o.root_id`)})`;
   }
 
   /** The conditions of a search over root entities, aliased `e`. */
@@ -683,6 +667,9 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     `.catch(normalizePostgresError);
     await this.sql`
       DELETE FROM search_value WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM outdated_translation WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
     `.catch(normalizePostgresError);
     await this.sql`
       DELETE FROM completeness WHERE workspace_id = ${workspaceId} AND entity_id = ${id}

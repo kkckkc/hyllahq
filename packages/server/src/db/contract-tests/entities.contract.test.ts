@@ -87,9 +87,12 @@ for (const { driver, create, skip } of databases) {
 
     it('finds the records with an outdated translation, on them or inherited', async () => {
       const { entityType, family } = await typeWithFamily();
+      // Each record with its ancestors, the record first
+      const chains = new Map<string, string[]>();
       const record = async (parentId: string | null = null) => {
         const entity = newEntity(entityType.id, family.id, { parent_id: parentId });
         await db.entities.createEntity(entity);
+        chains.set(entity.id, [entity.id, ...(parentId === null ? [] : chains.get(parentId)!)]);
         return entity.id;
       };
       const attributeId = randomUUID();
@@ -181,6 +184,10 @@ for (const { driver, create, skip } of databases) {
       const below = await record(current);
       await translated(current);
       await changed(below);
+      // What the value service does after a write
+      for (const chain of chains.values()) {
+        await db.values.refreshOutdatedTranslations('default', chain);
+      }
 
       const outdated = async (filter: Partial<EntitySearchFilter> = {}) =>
         (

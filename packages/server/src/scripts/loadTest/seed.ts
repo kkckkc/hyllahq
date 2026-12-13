@@ -336,6 +336,9 @@ export const seedCatalog = async (
     const identifiers: Row[] = [];
     const changes: Row[] = [];
     const laterChanges: Row[] = [];
+    const outdated: Row[] = [];
+    /** The products whose English name changes again, which outdates the translations of it. */
+    const renamed = new Set<string>();
 
     const change = (into: Row[], candidate: ValueCandidateDb, ordinal: number, set: number) => {
       into.push({
@@ -382,6 +385,20 @@ export const seedCatalog = async (
       candidates.push(...own);
 
       const chain = entity.parent_id === null ? [entity.id] : [entity.id, entity.parent_id];
+      if (renamed.has(chain.at(-1)!)) {
+        outdated.push(
+          ...own
+            .filter(one => one.locale === 'sv' && one.attribute_id === attributes['name'])
+            .map(({ attribute_id, locale, channel }) => ({
+              workspace_id: WORKSPACE,
+              entity_id: entity.id,
+              root_id: chain.at(-1),
+              attribute_id,
+              locale,
+              channel
+            }))
+        );
+      }
       const all = [...own, ...chainCandidates];
       const projection: Record<string, Record<string, unknown>> = {};
       for (const { attribute_id, locale, channel } of all) {
@@ -456,10 +473,11 @@ export const seedCatalog = async (
         created_at: at,
         updated_at: at
       };
+      if (index % 20 === 0) renamed.add(root.id);
       const own = addEntity(root, valuesOf(index), []);
       for (const candidate of own.filter(c => c.locale === 'en')) {
         change(changes, candidate, changes.length, sequence);
-        if (index % 20 === 0 && candidate.attribute_id === attributes['name']) {
+        if (renamed.has(root.id) && candidate.attribute_id === attributes['name']) {
           change(laterChanges, candidate, batch * PRODUCTS_PER_BATCH + index, lastSequence);
         }
       }
@@ -516,6 +534,7 @@ export const seedCatalog = async (
     );
     await writer.insert('entity_resolved', resolved, ['resolved']);
     await writer.insert('search_value', searchValues);
+    await writer.insert('outdated_translation', outdated);
     await writer.insert('completeness', completeness);
     await writer.insert('catalog_entity', catalogEntities);
     await writer.insert('entity_category', categoryEntities);
