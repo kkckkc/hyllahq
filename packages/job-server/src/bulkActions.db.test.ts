@@ -4,8 +4,8 @@ import { argon2PasswordHasher } from '@hyllahq/server/auth/argon2PasswordHasher'
 import { createAuthProvider } from '@hyllahq/server/auth/authProviderRegistry';
 import { createJwtTokenService } from '@hyllahq/server/auth/jwtTokenService';
 import { loadServerConfig } from '@hyllahq/server/config';
+import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
-import { createDatabase } from '@hyllahq/server/db/factory';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { createBulkActionJobs } from '@hyllahq/server/domain/bulkActions/bulkJobs';
 import type { AnyJobDefinition } from '@hyllahq/server/domain/jobs/jobDefinition';
@@ -165,7 +165,7 @@ const setValue = (entity: string, attribute: string, value: unknown, locale = '*
   );
 
 beforeEach(async () => {
-  db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
+  db = await createTestDatabase();
   await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
   app = createApp({
     passwordHasher: argon2PasswordHasher,
@@ -646,4 +646,128 @@ describe('review and undo', () => {
     expect(await own(hat, season)).toBeUndefined();
     expect(await errors(undone.id)).toEqual([`${hat}:changed_since`]);
   });
+});
+
+const reachCheckpoint = (checkpoint: Promise<void>, request: Promise<Response>) =>
+  Promise.race([
+    checkpoint,
+    request.then(response => {
+      throw new Error(
+        `Request returned ${response.status} before reaching its transaction checkpoint`
+      );
+    })
+  ]);
+
+describe('concurrent resume and undo', () => {
+  it.each([
+    { winner: 'resume', stopped: 'cancelled' },
+    { winner: 'undo', stopped: 'failed' }
+  ] as const)(
+    'lets $winner win for a partially applied $stopped run',
+    async ({ winner, stopped }) => {
+      const { id } = await json<Run>(
+        call('POST', `${base}/bulk-actions`, {
+          selection: selection([boot, hat]),
+          action: setSeason('SS27')
+        })
+      );
+      const at = new Date();
+      const leaseToken = randomUUID();
+      await db.core.transaction(async tx => {
+        await tx.jobs.claimRun({
+          jobTypes: ['bulk.apply'],
+          workerId: 'worker',
+          leaseToken,
+          now: at,
+          leaseExpiresAt: new Date(at.getTime() + 60_000)
+        });
+        await tx.jobs.saveProgress(
+          id,
+          leaseToken,
+          at,
+          { total: 2, done: 1, changed: 1, failed: 0, unchanged: 0, checkpoint: { index: 1 } },
+          []
+        );
+        await tx.jobs.settleRun(id, leaseToken, at, { status: stopped });
+      });
+      expect(await run(id)).toMatchObject({ status: stopped, can_resume: true, can_undo: true });
+
+      const firstChecked = Promise.withResolvers<void>();
+      const secondChecking = Promise.withResolvers<void>();
+      const releaseFirst = Promise.withResolvers<void>();
+      const transaction = db.core.transaction;
+      let first = true;
+      db.core.transaction = callback => {
+        const isFirst = first;
+        first = false;
+        if (!isFirst && db.core.driver === 'sqlite') {
+          // SQLite queues the second transaction before it can enter the callback.
+          secondChecking.resolve();
+          return transaction(callback);
+        }
+        return transaction(async tx => {
+          const { getRunForUpdate, getRunByDedupeKey } = tx.jobs;
+          if (!isFirst) {
+            tx.jobs.getRunForUpdate = runId => {
+              secondChecking.resolve();
+              return getRunForUpdate.call(tx.jobs, runId);
+            };
+          }
+          tx.jobs.getRunByDedupeKey = async (...args) => {
+            const existing = await getRunByDedupeKey.apply(tx.jobs, args);
+            if (isFirst) {
+              // Hold the first request between checking for an Undo job and writing its result.
+              firstChecked.resolve();
+              await releaseFirst.promise;
+            } else {
+              // Without the lock, the second request reads the old state and both can succeed.
+              secondChecking.resolve();
+            }
+            return existing;
+          };
+          try {
+            return await callback(tx);
+          } finally {
+            tx.jobs.getRunForUpdate = getRunForUpdate;
+            tx.jobs.getRunByDedupeKey = getRunByDedupeKey;
+          }
+        });
+      };
+
+      const resume = async () => call('POST', `${base}/transfers/runs/${id}/resume`);
+      const undo = async () => call('POST', `${base}/bulk-actions/${id}/undo`);
+      const firstRequest = winner === 'resume' ? resume() : undo();
+      let secondRequest: Promise<Response> | undefined;
+      try {
+        await reachCheckpoint(firstChecked.promise, firstRequest);
+        secondRequest = winner === 'resume' ? undo() : resume();
+        await reachCheckpoint(secondChecking.promise, secondRequest);
+        releaseFirst.resolve();
+        const [success, conflict] = await Promise.all([firstRequest, secondRequest]);
+        expect(success.status).toBe(200);
+        expect(conflict.status).toBe(409);
+
+        const original = await run(id);
+        const undoRuns = await db.jobs.listRuns({
+          workspaceId: 'default',
+          jobTypePrefixes: ['bulk.undo'],
+          limit: 10,
+          offset: 0
+        });
+        if (winner === 'resume') {
+          expect(original).toMatchObject({ status: 'queued', undo_run_id: null });
+          expect(undoRuns.total).toBe(0);
+        } else {
+          const queuedUndo = (await success.json()) as Run;
+          expect(original).toMatchObject({ status: stopped, undo_run_id: queuedUndo.id });
+          expect(undoRuns.total).toBe(1);
+          expect(undoRuns.items).toMatchObject([{ id: queuedUndo.id, status: 'queued' }]);
+        }
+      } finally {
+        releaseFirst.resolve();
+        await Promise.allSettled([firstRequest, secondRequest]);
+        db.core.transaction = transaction;
+      }
+    }
+  );
 });

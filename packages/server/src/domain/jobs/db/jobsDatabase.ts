@@ -153,6 +153,8 @@ export type JobsDatabase = {
    */
   createRun(run: JobRunDbCreate): Promise<boolean>;
   getRun(id: string): Promise<JobRunDb | null>;
+  /** Reads a run and locks it until the calling transaction ends. */
+  getRunForUpdate(id: string): Promise<JobRunDb | null>;
   getRunByDedupeKey(jobType: string, dedupeKey: string): Promise<JobRunDb | null>;
   getActiveScheduleRun(scheduleId: string): Promise<JobRunDb | null>;
   /** Newest first. */

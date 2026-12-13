@@ -113,6 +113,13 @@ export class PostgresJobsDatabase extends PostgresDatabaseBase implements JobsDa
     return rows[0] ?? null;
   }
 
+  async getRunForUpdate(id: string) {
+    const rows = await this.sql<JobRunDb[]>`
+      SELECT * FROM job_run WHERE id = ${id} FOR UPDATE
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
   async getRunByDedupeKey(jobType: string, dedupeKey: string) {
     const rows = await this.sql<JobRunDb[]>`
       SELECT * FROM job_run WHERE job_type = ${jobType} AND dedupe_key = ${dedupeKey}

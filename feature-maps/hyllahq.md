@@ -351,6 +351,8 @@
       - @id:hh.catalog.bulk-actions.undo
         All changes of one bulk action can be reviewed together and undone for as long as the job is retained.
         Undo keeps later edits to each value, even when an edit returns it to what the bulk action wrote.
+        When Resume and Undo are requested together for a failed or cancelled run, one request succeeds and the
+        other reports a conflict.
 
     - @id:hh.catalog.change-requests
       Users who may edit a record can propose their edits to its values instead of saving them: the edits are kept
