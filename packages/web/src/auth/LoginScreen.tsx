@@ -93,7 +93,14 @@ export const PasswordForm = ({
   );
 };
 
-export const LoginScreen = ({ redirectTo }: { redirectTo: string }) => {
+/** Why the identity provider's sign-in did not end in a session, by the `error` in the URL. */
+const signInErrors: Record<string, string> = {
+  inactive: 'User account is inactive',
+  account_exists:
+    'There is already an account with this email address. Ask an administrator for help.'
+};
+
+export const LoginScreen = ({ redirectTo, error }: { redirectTo: string; error?: string }) => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const config = useQuery(authConfigQuery);
@@ -105,7 +112,24 @@ export const LoginScreen = ({ redirectTo }: { redirectTo: string }) => {
 
   return (
     <AuthCard title="Sign in" status={status}>
+      {error && (
+        <p className={styles.error} role="alert">
+          {signInErrors[error] ?? 'Could not sign in. Try again.'}
+        </p>
+      )}
       {config.data?.kind === 'password' && <PasswordForm onSignedIn={signedIn} />}
+      {config.data?.kind === 'redirect' && (
+        <Button
+          size="lg"
+          onClick={() =>
+            window.location.assign(
+              `/api/auth/oidc/login?redirect=${encodeURIComponent(redirectTo)}`
+            )
+          }
+        >
+          Sign in with {config.data.provider_name ?? 'SSO'}
+        </Button>
+      )}
       {config.data?.email_enabled && (
         <Link className={styles.link} to="/forgot-password">
           Forgot password?

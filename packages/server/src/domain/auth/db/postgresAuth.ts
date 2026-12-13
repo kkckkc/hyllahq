@@ -1,6 +1,7 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
   AuthDatabase,
+  IdentityDb,
   InviteDb,
   InviteDbUpdate,
   InviteStatus,
@@ -92,6 +93,26 @@ export class PostgresAuthDatabase extends PostgresDatabaseBase implements AuthDa
       WHERE id = ${id} RETURNING *
     `.catch(normalizePostgresError);
     return rows[0] ?? null;
+  }
+
+  async getIdentity(issuer: string, subject: string) {
+    const rows = await this.sql<IdentityDb[]>`
+      SELECT * FROM auth_identity WHERE issuer = ${issuer} AND subject = ${subject}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async createIdentity(identity: IdentityDb) {
+    await this.sql`
+      INSERT INTO auth_identity ${this.sql(identity)}
+    `.catch(normalizePostgresError);
+  }
+
+  async listUserIdentities(userId: string) {
+    const rows = await this.sql<IdentityDb[]>`
+      SELECT * FROM auth_identity WHERE user_id = ${userId} ORDER BY issuer
+    `.catch(normalizePostgresError);
+    return [...rows];
   }
 
   async createRefreshSession(session: RefreshSessionDb) {

@@ -28,7 +28,7 @@ import { AcceptInvitePage } from './auth/AcceptInvitePage';
 import { ForgotPasswordPage } from './auth/ForgotPasswordPage';
 import { LoginScreen } from './auth/LoginScreen';
 import { ResetPasswordPage } from './auth/ResetPasswordPage';
-import { safeRedirect } from './auth/safeRedirect';
+import { safeRedirect } from '@hyllahq/api-types/safeRedirect';
 import { requireCan } from './auth/routeGuards';
 import { currentUserQuery } from './auth/session';
 import { queryClient } from './lib/queryClient';
@@ -65,14 +65,19 @@ const rootRoute = createRootRoute();
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
-  validateSearch: (search: Record<string, unknown>): { redirect?: string } =>
-    typeof search['redirect'] === 'string' ? { redirect: search['redirect'] } : {},
+  validateSearch: (search: Record<string, unknown>): { redirect?: string; error?: string } => ({
+    ...(typeof search['redirect'] === 'string' ? { redirect: search['redirect'] } : {}),
+    ...(typeof search['error'] === 'string' ? { error: search['error'] } : {})
+  }),
   beforeLoad: async ({ search }) => {
     if (await queryClient.ensureQueryData(currentUserQuery)) {
       throw redirect({ href: safeRedirect(search.redirect) });
     }
   },
-  component: () => <LoginScreen redirectTo={safeRedirect(loginRoute.useSearch().redirect)} />
+  component: () => {
+    const search = loginRoute.useSearch();
+    return <LoginScreen redirectTo={safeRedirect(search.redirect)} error={search.error} />;
+  }
 });
 
 // Reached from emailed links, signed in or not

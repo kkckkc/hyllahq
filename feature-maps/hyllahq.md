@@ -7,6 +7,11 @@
     - @id:hh.access.login
       Users can sign in with a username and password and keep a session; the authentication provider is pluggable.
 
+    - @id:hh.access.sso
+      A deployment can use single sign-on with an OpenID Connect provider instead of passwords. On first sign-in
+      a person is linked to the account with the same verified email address, or gets a new account without access
+      to any workspace.
+
     - @id:hh.access.invitations
       When email is set up, whoever manages a workspace's members can invite people by email with the roles they get.
       An invite works once and expires after 7 days; it can be accepted, declined, resent or revoked. Someone new

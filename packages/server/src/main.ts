@@ -36,7 +36,8 @@ const main = async () => {
     storage,
     authProvider: createAuthProvider(config.authMode, {
       db,
-      passwordHasher: argon2PasswordHasher
+      passwordHasher: argon2PasswordHasher,
+      oidc: config.oidc
     }),
     passwordHasher: argon2PasswordHasher,
     tokenService: createJwtTokenService(config.jwt)

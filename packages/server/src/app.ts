@@ -12,6 +12,7 @@ import { createProtectedAuthHandler, createPublicHandler } from './domain/auth/a
 import { createDevHandler } from './domain/dev/devOrpc';
 import { createUsersHandler } from './domain/auth/usersOrpc';
 import { createInvitesHandler } from './domain/auth/invitesOrpc';
+import { createOidcHandler } from './domain/auth/oidcRoutes';
 import { createCatalogsHandler } from './domain/catalogs/catalogsOrpc';
 import { createBulkActionsHandler } from './domain/bulkActions/bulkActionsOrpc';
 import { createTransfersHandler } from './domain/transfers/transfersOrpc';
@@ -101,6 +102,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createDevLatencyMiddleware(deps.config.dev));
   app.use(createOpenApiHandler());
   app.use(createPublicHandler(deps));
+  app.use(createOidcHandler(deps));
   app.use(createDevHandler(deps));
   app.use(
     createAuthMiddleware(

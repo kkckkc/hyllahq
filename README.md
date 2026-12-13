@@ -78,8 +78,9 @@ does not say what it does.
 
 ## Authentication
 
-`AUTH_MODE` selects the provider; only `local` (username and password) exists so far. Providers
-implement `AuthProvider` and are registered in `packages/server/src/auth/authProviderRegistry.ts`.
+`AUTH_MODE` selects the provider: `local` (username and password, the default) or `oidc` (single
+sign-on, see below). Providers implement `AuthProvider` and are registered in
+`packages/server/src/auth/authProviderRegistry.ts`.
 Sessions are JWTs in httpOnly cookies, with single-use refresh tokens.
 
 With `AUTH_MODE=local`, administrators create, edit and deactivate users under Settings > Users,
@@ -114,6 +115,37 @@ API server and the job server:
 In development, `EMAIL_PROVIDER=log` shows the links in the job server's output. To see real
 messages, run `docker compose up -d mailpit`, use `EMAIL_PROVIDER=smtp`, `SMTP_HOST=localhost`
 and `SMTP_PORT=1025`, and open http://localhost:8025.
+
+### Single sign-on (OIDC)
+
+With `AUTH_MODE=oidc` the sign-in screen sends people to an OpenID Connect provider, using the
+authorization code flow with PKCE, state and nonce. Register a confidential client there with the
+redirect URI `<PUBLIC_APP_URL>/api/auth/oidc/callback`.
+
+| Variable             | Notes                                                                 |
+| -------------------- | --------------------------------------------------------------------- |
+| `OIDC_ISSUER`        | Issuer URL, where discovery starts; https in production               |
+| `OIDC_CLIENT_ID`     | Required                                                              |
+| `OIDC_CLIENT_SECRET` | Required; sent as `client_secret_basic`                               |
+| `PUBLIC_APP_URL`     | Where people open the web app; https in production                    |
+| `OIDC_SCOPES`        | `openid profile email` by default                                     |
+| `OIDC_PROVIDER_NAME` | Names the button: "Sign in with …"                                    |
+| `OIDC_TRUST_EMAIL`   | `true` treats emails as verified, for providers such as Entra ID that |
+|                      | do not send `email_verified`; only if nobody can choose their address |
+
+On first sign-in an identity is linked to the person who has the same verified email address.
+Otherwise a user is created without access to any workspace; add them under Settings > Members.
+An unverified address is neither linked nor stored. To get the first administrator, run
+`pnpm --filter @hyllahq/server create-admin --email you@example.com …` before they sign in.
+
+Signing out ends the HyllaHQ session, not the session at the provider. Claims and groups are not
+mapped to roles. Users cannot be deactivated here: removing someone at the provider stops them
+signing in, but their API tokens keep working.
+
+For a local provider run `docker compose --profile sso up -d dex` and set
+`AUTH_MODE=oidc`, `OIDC_ISSUER=http://localhost:5556/dex`, `OIDC_CLIENT_ID=hyllahq`,
+`OIDC_CLIENT_SECRET=hyllahq-secret` and `PUBLIC_APP_URL=http://localhost:5180`; sign in as
+`admin@example.com` with the password `password`.
 
 Systems sign in with API tokens (`hqt_…`, sent as `Authorization: Bearer`). Users create their own
 under Settings > API tokens. Workspace administrators create service accounts under Settings >

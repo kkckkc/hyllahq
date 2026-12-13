@@ -39,6 +39,16 @@ services:
       /bin/sh -c "mc alias set local http://minio:9000 hyllahq hyllahq-secret &&
       mc mb --ignore-existing local/hyllahq local/hyllahq-test"
 
+  # An OpenID Connect provider for AUTH_MODE=oidc; sign in as admin@example.com / password
+  dex:
+    profiles: [sso]
+    image: ghcr.io/dexidp/dex:v2.44.0
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+    ports:
+      - "5556:5556"
+    volumes:
+      - ./docker/dex.yaml:/etc/dex/config.yaml:ro
+
   # Spell checking for SPELLCHECK_PROVIDER=languagetool
   languagetool:
     profiles: [spellcheck]
