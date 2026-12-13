@@ -3,7 +3,7 @@ import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
 import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
-import { AttributeValueError } from '../attributes/attributeValues';
+import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { type ChangeSetHandle, openChangeSet } from '../history/historyService';
 import { toStored } from '../values/valuesOrpc';
 import { setValue, ValueError } from '../values/valueService';

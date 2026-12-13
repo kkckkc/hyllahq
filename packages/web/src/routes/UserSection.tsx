@@ -1,13 +1,12 @@
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@hyllahq/components/Menu';
 import { ThemeSubmenu } from '@hyllahq/components/theme/ThemeSubmenu';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
 import { currentUserQuery } from '../auth/session';
+import { useSignOut } from '../auth/useSignOut';
 import { useState } from 'react';
 import { PasswordDialog } from '../users/PasswordDialog';
 import { DevUserSwitcher } from '../dev/DevUserSwitcher';
 import { devConfigQuery } from '../dev/devQueries';
-import { api } from '../lib/apiClient';
 import styles from './UserSection.module.css';
 
 const initials = (name: string) =>
@@ -21,17 +20,11 @@ const initials = (name: string) =>
 
 export const UserSection = () => {
   const { data: user } = useQuery(currentUserQuery);
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const [changingPassword, setChangingPassword] = useState(false);
   const [switchingUser, setSwitchingUser] = useState(false);
   const { data: devConfig } = useQuery(devConfigQuery);
 
-  const signOut = async () => {
-    await api.auth.logout();
-    queryClient.clear();
-    await navigate({ to: '/login' });
-  };
+  const signOut = useSignOut();
 
   if (!user) return null;
 

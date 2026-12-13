@@ -235,6 +235,17 @@
         The home page shows completeness as a heatmap of families by channel and locale for an entity type, with
         each cell opening the incomplete records of that family.
 
+  - @id:hh.search
+    Users find their way around a workspace from anywhere in it.
+    - @id:hh.search.command-palette
+      A search field at the top of every workspace page, also opened with ⌘K (Ctrl+K), lists saved views,
+      records, pages, settings and actions such as creating a record, switching workspace or theme, and signing
+      out. A leading `>` shows actions only. It works from the keyboard and offers each user only what they may
+      open or do.
+    - @id:hh.search.global
+      Products and variants of every type are found by name or any other text value in any language, SKU, GTIN
+      or other external identifier, or id. Only values the user may read are matched. Numbers are not searched.
+
   - @id:hh.catalog
     Users browse, create and edit product records.
     - @id:hh.catalog.list
@@ -531,8 +542,11 @@
       shown. Users review open conflicts on a Conflicts page, counted in the sidebar and linked from the import that
       raised them, or from the value in the record editor. For each they can use the upstream value (the value set by
       hand is set aside), keep their own (the upstream value is rejected until the source sends a different one), or
-      dismiss it and let precedence decide. Further changes update an open conflict, one that no longer holds closes by
-      itself, and each decision is recorded in the record's history. Reviewing requires the right to edit the value.
+      dismiss it and let precedence decide. Using the upstream value is refused, with the reason and nothing
+      changed, when source precedence would then show a different value. Further changes update an open conflict, one
+      that no longer holds closes by itself, and each decision, including a dismissal, is recorded in the record's
+      history and the audit log. A decision on values that have changed since they were shown is refused, to be reviewed
+      again. Reviewing requires the right to edit the value.
 
     - @id:hh.integration.delta-sync
       An import skips each row that is unchanged since its source last applied it, and applies only the values that
@@ -613,4 +627,8 @@
   - @id:hh.extensibility
     Plugins can extend the data model.
     - @id:hh.extensibility.plugin-types @status:partial
-      Plugins can register entity types, attributes and groups under a namespaced code.
+      Plugins built into the server can add entity types, attributes and groups under a namespaced code, which only the
+      plugin changes.
+    - @id:hh.extensibility.plugin-attribute-types @status:partial
+      Plugins built into the server and web app can add attribute types with their own validation, search, CSV cells and
+      input. Core types use the same contract.

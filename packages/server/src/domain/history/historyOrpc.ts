@@ -6,7 +6,7 @@ import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
-import { AttributeValueError } from '../attributes/attributeValues';
+import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { ValueError } from '../values/valueService';
 import type { EntityChangeDb, HistoryVersionDb } from './db/historyDatabase';
 import { viewableLocales, viewableValues } from '../workspace/recordAccess';
@@ -43,8 +43,8 @@ const readableLocales = (
 ) => viewableLocales(db, event.context.access!, workspace, id);
 
 /**
- * Value changes at locales or of attributes the user cannot read are left out; other changes are
- * kept.
+ * Value changes and conflict decisions at locales or of attributes the user cannot read are left
+ * out; other changes are kept.
  */
 const readable = async <T extends { kind: string; target_key: string }>(
   context: Context,
@@ -55,7 +55,7 @@ const readable = async <T extends { kind: string; target_key: string }>(
   const { db, event } = context;
   const reach = await viewableValues(db, event.context.access!, workspace, id);
   return changes.filter(change => {
-    if (change.kind !== 'value') return true;
+    if (change.kind !== 'value' && change.kind !== 'conflict') return true;
     const target = parseValueTargetKey(change.target_key);
     return reach(target.attributeId, target.locale);
   });

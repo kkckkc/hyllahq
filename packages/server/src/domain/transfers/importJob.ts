@@ -7,7 +7,7 @@ import {
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
-import { AttributeValueError } from '../attributes/attributeValues';
+import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { refreshCompleteness } from '../completeness/completenessService';
 import { insertRootEntity, newRootEntity } from '../entities/createEntity';
 import { identifierChange } from '../externalIdentifiers/identifierHistory';
@@ -23,7 +23,7 @@ import {
   type WriteContext
 } from '../values/valueService';
 import { groupsByAttribute } from '../workspace/recordAccess';
-import { CellError } from './csvValues';
+import { CellError } from '@hyllahq/api-types/attributeTypes/definition';
 import { isEmptyJsonValue, MappingError, mapCell, mapJsonValue, rowHash } from './importMapping';
 import { cellFingerprint, type InputRecord, openRecords } from './importRecords';
 import { createProblem, recordRights, runAccess, toStoredScope } from './transferSupport';

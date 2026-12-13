@@ -11,7 +11,8 @@ export const historyKindSchema = z.enum([
   'identifier',
   'asset',
   'asset_hidden',
-  'asset_alt'
+  'asset_alt',
+  'conflict'
 ]);
 
 export type HistoryKind = z.infer<typeof historyKindSchema>;

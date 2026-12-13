@@ -16,7 +16,13 @@ import {
   rightOnRecord,
   valueReachesOf
 } from '../workspace/recordAccess';
-import { ConflictNotFoundError, ConflictStaleError, resolveConflict } from './conflictService';
+import { conflictRevision } from './conflictRevision';
+import {
+  ConflictBlockedError,
+  ConflictNotFoundError,
+  ConflictStaleError,
+  resolveConflict
+} from './conflictService';
 import type { ConflictDb } from './db/conflictsDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -117,6 +123,7 @@ const toApiConflicts = async (
       source: conflict.source,
       manual_value: conflict.manual_value,
       upstream_value: conflict.upstream_value,
+      revision: conflictRevision(conflict.manual_value, conflict.upstream_value),
       manual_provenance: manual && toApiProvenance(provenanceOf(manual), names),
       upstream_provenance: upstream && toApiProvenance(provenanceOf(upstream), names),
       job: conflict.job,
@@ -194,7 +201,8 @@ const router = base.router({
             changeSource: auditSourceOf(context.event)
           },
           input.id,
-          input.resolution
+          input.resolution,
+          input.revision
         );
         const [result] = await toApiConflicts(context.db, accessOf(context), input.workspace, [
           resolved
@@ -204,7 +212,7 @@ const router = base.router({
         if (error instanceof ConflictNotFoundError) {
           throw new ORPCError('NOT_FOUND', { message: error.message });
         }
-        if (error instanceof ConflictStaleError) {
+        if (error instanceof ConflictStaleError || error instanceof ConflictBlockedError) {
           throw new ORPCError('CONFLICT', { message: error.message });
         }
         throw error;

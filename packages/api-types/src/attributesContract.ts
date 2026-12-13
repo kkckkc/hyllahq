@@ -14,6 +14,25 @@ const codeSchema = z
     'Use lower case letters, digits and underscores, starting with a letter'
   );
 
+const dotted = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
+
+/** The code of an attribute or group, which is `<plugin>.<code>` when a plugin added it. */
+const namespacedCodeSchema = z
+  .string()
+  .max(129)
+  .regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$/);
+
+/** A type that a plugin provides. `abort` keeps its errors out of those of the core types. */
+const pluginTypeSchema = z
+  .string()
+  .regex(dotted, { abort: true, error: 'Not an attribute type' }) as unknown as z.ZodType<
+  `${string}.${string}`,
+  `${string}.${string}`
+>;
+
+/** The settings of a plugin's type are checked against its own schema by the server. */
+const pluginConfigSchema = z.record(z.string(), z.unknown());
+
 const optionSchema = z.object({
   code: codeSchema,
   label: z.string().min(1).max(200),
@@ -269,7 +288,7 @@ const tableConfigSchema = z.object({
 
 const entityReferenceConfigSchema = z.object({
   entity_types: z
-    .array(codeSchema.or(z.string().regex(/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/)))
+    .array(codeSchema.or(z.string().regex(dotted)))
     .min(1)
     .refine(list => new Set(list).size === list.length, 'Entity types must be unique')
     .describe('Codes of the entity types a value may point to'),
@@ -291,7 +310,10 @@ export const attributeTypes = [
   'entity_reference'
 ] as const;
 
-export const attributeTypeSchema = z.enum(attributeTypes);
+export type CoreAttributeType = (typeof attributeTypes)[number];
+
+/** A core type, or `<plugin>.<code>` for one a plugin provides. */
+export const attributeTypeSchema = z.union([z.enum(attributeTypes), pluginTypeSchema]);
 
 export type AttributeType = z.infer<typeof attributeTypeSchema>;
 
@@ -309,9 +331,9 @@ export const attributeConfigSchemas = {
   asset_reference: emptyConfigSchema,
   table: tableConfigSchema,
   entity_reference: entityReferenceConfigSchema
-} as const satisfies Record<AttributeType, z.ZodType>;
+} as const satisfies Record<CoreAttributeType, z.ZodType>;
 
-const variants = <T extends z.ZodRawShape>(base: T) =>
+const coreVariants = <T extends z.ZodRawShape>(base: T) =>
   z.discriminatedUnion('type', [
     z.object({ ...base, type: z.literal('text'), config: textConfigSchema }),
     z.object({
@@ -359,6 +381,12 @@ const variants = <T extends z.ZodRawShape>(base: T) =>
     })
   ]);
 
+const variants = <T extends z.ZodRawShape>(base: T) =>
+  z.union([
+    coreVariants(base),
+    z.object({ ...base, type: pluginTypeSchema, config: pluginConfigSchema })
+  ]);
+
 const descriptionSchema = z.string().max(2000);
 
 /** An attribute's own policy; null to inherit its group's, or the default. */
@@ -389,7 +417,7 @@ export const scopeSchema = z.discriminatedUnion('kind', [
 const attributeSchema = variants({
   id: z.string(),
   workspace: z.string(),
-  code: codeSchema,
+  code: namespacedCodeSchema,
   label: z.string(),
   description: z.string(),
   group_ids: z.array(z.string()),
@@ -460,7 +488,7 @@ export const attributeMigrationReportSchema = z.object({
 const attributeGroupSchema = z.object({
   id: z.string(),
   workspace: z.string(),
-  code: codeSchema,
+  code: namespacedCodeSchema,
   label: z.string(),
   scope: scopeSchema,
   sort_order: z.number().int(),

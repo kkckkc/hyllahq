@@ -12,6 +12,8 @@ import { repositoryPrototype } from '../../db/contract-tests/repositoryPrototype
 import { createAdminUser } from '../auth/createAdminUser';
 import { setValue } from '../values/valueService';
 import { convertValue } from './attributeMigration';
+import { conflictRevision } from '../conflicts/conflictRevision';
+import type { ConflictDb } from '../conflicts/db/conflictsDatabase';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 const password = 'correct horse';
@@ -348,6 +350,76 @@ describe('attribute migration API', () => {
     });
     expect((await eventsAfter(after)).map(event => event.type)).toEqual(['attribute.migrated']);
     expect(await db.values.listChanges('default', after, after + 1)).toEqual([]);
+  });
+
+  describe('open value conflicts', () => {
+    const raise = async (manual: string, upstream: string) => {
+      const { id, entity, set } = await setup({ type: 'text', config: {} });
+      const record = await entity();
+      await set(record, manual);
+      await setValue(
+        db,
+        { workspaceId: 'default', job: 'run-1' },
+        { entityId: record, attributeId: id, source: 'import:erp' },
+        upstream
+      );
+      const [conflict] = await db.conflicts.listConflicts('default', { status: 'open' });
+      return { id, conflict: conflict! };
+    };
+    const toNumber = async (id: string) =>
+      expect(
+        await migrate(id, 'apply', {
+          type: 'number',
+          config: { decimals: 0 },
+          discard_incompatible: true
+        })
+      ).toMatchObject({ applied: true });
+    const resolve = (conflict: ConflictDb, resolution: string) =>
+      call('POST', `${base}/conflicts/${conflict.id}/resolve`, {
+        resolution,
+        revision: conflictRevision(conflict.manual_value, conflict.upstream_value)
+      });
+    const statusOf = async (id: string) => (await db.conflicts.getConflict('default', id))?.status;
+    const openConflicts = () => db.conflicts.listConflicts('default', { status: 'open' });
+
+    it('keeps a conflict that still holds reviewable, in the new type', async () => {
+      const { id, conflict } = await raise('10', '20');
+      await toNumber(id);
+
+      expect(await openConflicts()).toMatchObject([
+        {
+          id: conflict.id,
+          manual_value: 10,
+          upstream_value: 20,
+          job: 'run-1',
+          created_at: conflict.created_at
+        }
+      ]);
+      // The values were converted, so what was shown before is no longer what would be accepted
+      expect((await resolve(conflict, 'accept')).status).toBe(409);
+      expect((await resolve((await openConflicts())[0]!, 'accept')).status).toBe(200);
+    });
+
+    it.each([
+      { reason: 'the converted values are equal', manual: '10', upstream: '10.0' },
+      { reason: 'the value set by hand is discarded', manual: 'ten', upstream: '20' },
+      { reason: 'the upstream value is discarded', manual: '10', upstream: 'twenty' }
+    ])('supersedes a conflict when $reason', async ({ manual, upstream }) => {
+      const { id, conflict } = await raise(manual, upstream);
+      await toNumber(id);
+
+      expect(await openConflicts()).toEqual([]);
+      expect(await statusOf(conflict.id)).toBe('superseded');
+    });
+
+    it('does not reopen a dismissed conflict', async () => {
+      const { id, conflict } = await raise('10', '20');
+      expect((await resolve(conflict, 'dismiss')).status).toBe(200);
+      await toNumber(id);
+
+      expect(await openConflicts()).toEqual([]);
+      expect(await statusOf(conflict.id)).toBe('dismissed');
+    });
   });
 
   it('blocks a type change without the settings of the new type, and a change that is none', async () => {

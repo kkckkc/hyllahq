@@ -104,6 +104,20 @@ export const scenariosOf = (client: Client, catalog: SeededCatalog): Scenario[] 
     target: LatencyTarget = 'search'
   ): Scenario => ({ name, target, users: readers, run: user => search(user, fields) });
 
+  const quickSearching = (name: string, q: string): Scenario => ({
+    name,
+    target: 'text_search',
+    users: readers,
+    run: async user => {
+      const result = await client<{ items: unknown[] }>(
+        user,
+        'GET',
+        `/search?${new URLSearchParams({ q, limit: '8' })}`
+      );
+      if (result.items.length === 0) throw new Error(`Nothing matched ${q}`);
+    }
+  });
+
   const optionFilter = {
     'attribute_filters[0][attribute_id]': attributes['select_0']!,
     'attribute_filters[0][values][0]': 'option_0',
@@ -142,6 +156,8 @@ export const scenariosOf = (client: Client, catalog: SeededCatalog): Scenario[] 
     searching('search: outdated translations', { outdated_locale: 'sv' }),
     searching('text search: common word', { q: 'linen' }, 'text_search'),
     searching('text search: one product', { q: skuOf(5) }, 'text_search'),
+    quickSearching('quick search: common word', 'linen'),
+    quickSearching('quick search: one product', skuOf(5)),
     { name: 'facets: no filter', target: 'facets', users: readers, run: facets({}) },
     { name: 'facets: filtered', target: 'facets', users: readers, run: facets(optionFilter) },
     {

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AttributeType } from '@hyllahq/api-types/attributesContract';
+import type { CoreAttributeType } from '@hyllahq/api-types/attributesContract';
 import type { DatabaseAdapter } from '../../db/database';
 
 type Option = [code: string, label: string];
@@ -7,7 +7,7 @@ type Option = [code: string, label: string];
 type DemoAttribute = {
   code: string;
   label: string;
-  type: AttributeType;
+  type: CoreAttributeType;
   config?: Record<string, unknown>;
   description?: string;
   localizable?: boolean;

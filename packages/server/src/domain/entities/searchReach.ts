@@ -56,7 +56,7 @@ export const asksUnreadableLocale = (
 };
 
 /** The search as this user may run it: held to the records and values they can read. */
-export const reachedSearch = async <F extends EntityMatchFilter>(
+export const reachedSearch = async <F extends object>(
   db: DatabaseAdapter,
   access: Access,
   workspace: string,

@@ -114,6 +114,34 @@ export type EntitySearchRow = {
   completeness: number | null;
 };
 
+/**
+ * The most matching text values the quick search ranks. A word that matches more is too broad to
+ * rank them all while someone types; identifiers and ids are never capped.
+ */
+export const QUICK_SEARCH_CANDIDATES = 5000;
+
+/** `q` has at least `MIN_INDEXED_QUERY` characters. */
+export type QuickSearchFilter = Pick<EntityMatchFilter, 'in_catalogs' | 'value_reach'> & {
+  q: string;
+  limit: number;
+};
+
+export type QuickSearchRow = {
+  id: string;
+  root_id: string;
+  entity_type_id: string;
+  /** The title of the root entity; null when it has none. */
+  title: string | null;
+  match: {
+    kind: 'value' | 'identifier' | 'id';
+    /** The attribute id or the identifier system; null for an id match. */
+    source: string | null;
+    /** `''` when the match is not in a localised value. */
+    locale: string;
+    text: string;
+  };
+};
+
 /** The filter a facet is counted with: every one but its own. */
 export const withoutFacet = (filter: EntityMatchFilter, facetId: string): EntityMatchFilter => {
   if (facetId === 'status') return { ...filter, status: undefined };
@@ -123,6 +151,23 @@ export const withoutFacet = (filter: EntityMatchFilter, facetId: string): Entity
     ...filter,
     attribute_filters: filter.attribute_filters?.filter(one => one.attribute_id !== facetId)
   };
+};
+
+/**
+ * The filter without the catalog checks on values that its records already satisfy: when the
+ * records are held to catalogs a grant covers, every value of theirs is in the reach of that
+ * grant. Checking it again for each value leads PostgreSQL to very slow plans.
+ */
+export const withoutImpliedReach = (filter: EntityMatchFilter): EntityMatchFilter => {
+  const { in_catalogs: held, value_reach: reach } = filter;
+  if (held === undefined || reach === undefined) return filter;
+  const narrowed = reach.map(grant => {
+    const { catalogs, ...rest } = grant;
+    return catalogs !== undefined && held.every(code => catalogs.includes(code)) ? rest : grant;
+  });
+  // A grant without any limit left covers every value
+  const unlimited = narrowed.some(grant => Object.keys(grant).length === 0);
+  return { ...filter, value_reach: unlimited ? undefined : narrowed };
 };
 
 /** A range bound as a number, or null when it is compared as text, such as a date. */
@@ -182,6 +227,12 @@ export type EntitiesDatabase = {
     workspaceId: string,
     filter: EntitySearchFilter
   ): Promise<{ items: EntitySearchRow[]; total: number }>;
+  /**
+   * The entities of any type and variant level that hold a matching text value or external
+   * identifier, or have the id, each once with its best match: exact matches first, then
+   * prefixes, then the rest, root entities before variants. `in_catalogs` is about the root.
+   */
+  quickSearchEntities(workspaceId: string, filter: QuickSearchFilter): Promise<QuickSearchRow[]>;
   /** The ids of every root entity the search matches, in id order. */
   searchEntityIds(workspaceId: string, filter: EntityMatchFilter): Promise<string[]>;
   /**

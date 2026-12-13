@@ -4,7 +4,8 @@ import { authorize } from '@hyllahq/api-types/permissions';
 import {
   BUILT_IN_FACETS,
   type Entity,
-  entitiesContract
+  entitiesContract,
+  QUICK_SEARCH_TEXT_LENGTH
 } from '@hyllahq/api-types/entitiesContract';
 import {
   type EntityType,
@@ -165,6 +166,15 @@ const settleLocalItems = async (tx: DatabaseAdapter, workspace: string, familyId
     }
   }
   return unused;
+};
+
+/** The part of a long text around the match, so that the match is in what is shown. */
+const excerpt = (text: string, q: string) => {
+  if (text.length <= QUICK_SEARCH_TEXT_LENGTH) return text;
+  const lead = QUICK_SEARCH_TEXT_LENGTH / 4;
+  const start = Math.max(0, text.toLowerCase().indexOf(q.toLowerCase()) - lead);
+  const end = start + QUICK_SEARCH_TEXT_LENGTH - 2;
+  return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
 };
 
 const auditContext = (context: Context, workspaceId: string) =>
@@ -479,6 +489,44 @@ const router = base.router({
   },
 
   entities: {
+    quickSearch: entities.quickSearch.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const { workspace, q, limit } = input;
+      const { db } = context;
+      const rows = await db.entities.quickSearchEntities(
+        workspace,
+        // One more than asked, to tell whether there is more
+        await reachedSearch(db, context.event.context.access!, workspace, {
+          q,
+          limit: limit + 1
+        })
+      );
+      const [types, attributes] = await Promise.all([
+        db.entities.listEntityTypes(workspace),
+        db.attributes.listAttributes(workspace, true)
+      ]);
+      const typeLabels = new Map(types.map(type => [type.id, type.label]));
+      const attributeLabels = new Map(attributes.map(({ id, label }) => [id, label]));
+      return {
+        more: rows.length > limit,
+        items: rows.slice(0, limit).map(({ title, match, ...row }) => ({
+          ...row,
+          entity_type_label: typeLabels.get(row.entity_type_id) ?? '',
+          title: title ?? row.root_id,
+          variant: row.id !== row.root_id,
+          match: {
+            kind: match.kind,
+            label:
+              match.kind === 'value'
+                ? (attributeLabels.get(match.source!) ?? '')
+                : (match.source ?? 'Id'),
+            text: excerpt(match.text, q),
+            ...(match.locale === '' ? {} : { locale: match.locale })
+          }
+        }))
+      };
+    }),
+
     list: entities.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const { workspace, ...filter } = input;

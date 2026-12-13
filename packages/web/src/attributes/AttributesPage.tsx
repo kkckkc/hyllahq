@@ -15,7 +15,7 @@ import { useState } from 'react';
 import { useCan } from '../auth/workspaceAccess';
 import { PageHeader } from '../routes/PageHeader';
 import styles from './AttributesPage.module.css';
-import { typeLabels } from './attributeDraft';
+import { typeLabel } from '../attributeTypes/registry';
 import { scopeLabel } from './scopeLabel';
 import { attributeGroupsQuery, attributesQuery, errorMessage } from './attributeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -67,7 +67,7 @@ const AttributeTable = ({
               <code className={styles.code}>{attribute.code}</code>
             </span>
           </TableCell>
-          <TableCell>{typeLabels[attribute.type]}</TableCell>
+          <TableCell>{typeLabel(attribute.type)}</TableCell>
           <TableCell className={styles.muted}>
             {attribute.group_ids.length > 0
               ? attribute.group_ids.map(id => groupLabels.get(id) ?? '').join(', ')
@@ -137,7 +137,7 @@ export const AttributesPage = ({ groupId }: { groupId?: string }) => {
           value={filter}
           onChange={event => setFilter(event.target.value)}
         />
-        {canEdit && (
+        {canEdit && group?.scope.kind !== 'plugin' && (
           <Button
             onClick={() =>
               navigate({

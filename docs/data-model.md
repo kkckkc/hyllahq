@@ -90,9 +90,9 @@ and not be archived, but a link that already exists stays valid when its target 
 is checked in `setValue`, since `parseAttributeValue` has no database. Values keep no foreign key to
 the target, so finding what links to an entity is not supported yet.
 
-Each type is a unit with a validator, a normaliser, a storage codec and export serialisers, so that core and
-plugin types are built the same way. In code this is `parseAttributeValue` today. A plugin contract
-is decided before #2 is closed for good, but not built now.
+Each type is a unit with a validator, a normaliser, a storage codec, a UI widget and export
+serialisers, so that core and plugin types are built the same way (#87). The contract, plugin types
+(`<plugin>.<code>`) and namespacing are described in [attribute types and plugins](attribute-types.md).
 
 ### Attribute groups
 
@@ -209,8 +209,9 @@ Implementation (#84), in `005_entities.*.sql`:
 - The default family (`default`, named after the type) is created with the type and cannot be
   deleted. A family cannot be deleted while entities belong to it, and a group used as a base or
   family group cannot be deleted.
-- Plugins register types with `createEntityTypeRegistry().register(plugin, {...})`, and `sync`
-  creates the missing ones. Plugin types cannot be edited through the API.
+- Plugins declare entity types, attribute groups and attributes in their manifest, and the server
+  creates the missing ones at startup (see [attribute types and plugins](attribute-types.md)). What a
+  plugin added cannot be edited through the API.
 - A variant omits `family_id` to share its parent's family.
 - Changing the family is allowed. Values for attributes outside the new family stay as dormant
   candidates and are not deleted, so the change can be undone. Base attribute values never go
@@ -308,9 +309,10 @@ standalone workspace is the same as one where the UI owns everything.
 - Precedence is unchanged: an owning upstream source still shows at once, but the conflict is
   raised all the same.
 - Resolving: `accept` rejects the `ui` candidate, `reject` rejects the upstream one, `dismiss`
-  changes no value. Each is a normal change with history and audit. A rejected upstream value
-  stays rejected when the source sends the same value again; a different one activates it and
-  raises a new conflict.
+  changes no value. Each is recorded in history and audit: a dismissal as a `conflict` history
+  change holding both values, which makes no change-feed event and which a restore leaves alone.
+  A rejected upstream value stays rejected when the source sends the same value again; a different
+  one activates it and raises a new conflict.
 - A resolved value lists `conflict_id` on each entry of `conflicts` that has an open conflict.
 
 ### Precedence per group (#12)
@@ -772,8 +774,6 @@ backend.
 
 ## Open questions
 
-- **Attribute type plugin contract.** The shape of validator, codec, widget and export serialiser
-  registration, and whether plugins ship server and web code together.
 - **Workspace and catalog roles.** Define the permissions for each role and which roles can
   delegate access.
 

@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  type AttributeDefinition,
-  AttributeValueError,
-  parseAttributeValue
-} from './attributeValues';
+import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
+import { type AttributeDefinition, parseAttributeValue } from './attributeValues';
 
 const parse = (attribute: AttributeDefinition, raw: unknown, previous?: unknown) =>
   parseAttributeValue(attribute, raw, { previous });

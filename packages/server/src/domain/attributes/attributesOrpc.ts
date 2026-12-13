@@ -4,20 +4,28 @@ import {
   type Attribute,
   type Scope,
   type AttributeGroup,
-  attributeConfigSchemas,
   attributesContract
 } from '@hyllahq/api-types/attributesContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
-import { attributeConfigChangeProblem, unknownEntityTypeProblem } from './attributeConfig';
+import {
+  attributeConfigChangeProblem,
+  attributeConfigProblem,
+  parseAttributeConfig
+} from './attributeConfig';
 import { applyAttributeMigration, previewAttributeMigration } from './attributeMigration';
 import { recordAudit, snapshot } from '../audit/auditService';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
-import type { AttributeDb, AttributeGroupDb, AttributeMembershipDb } from './db/attributesDatabase';
+import type {
+  AttributeDb,
+  AttributeGroupDb,
+  AttributeMembershipDb,
+  ScopeDb
+} from './db/attributesDatabase';
 import {
   checkDemotion,
   checkPromotion,
@@ -186,14 +194,45 @@ const membersOf = async (db: DatabaseAdapter, workspace: string, groupId: string
   return (await db.attributes.listAttributes(workspace, true)).filter(a => ids.has(a.id));
 };
 
-const requireEntityTypes = async (
+/** The settings as the type reads them, referring only to things that exist. */
+const requireConfig = async (
   db: DatabaseAdapter,
   workspace: string,
   type: string,
-  config: Record<string, unknown>
+  config: unknown
 ) => {
-  const message = await unknownEntityTypeProblem(db, workspace, type, config);
+  const parsed = parseAttributeConfig(type, config);
+  if ('problem' in parsed) throw new ORPCError('BAD_REQUEST', { message: parsed.problem });
+  const message = await attributeConfigProblem(db, workspace, type, parsed.config);
   if (message) throw new ORPCError('BAD_REQUEST', { message });
+  return parsed.config;
+};
+
+/** What a plugin added is changed by the plugin only. */
+const requireNotFromPlugin = (item: ScopeDb) => {
+  if (item.scope_kind === 'plugin') {
+    throw new ORPCError('BAD_REQUEST', { message: 'Only the plugin can change this' });
+  }
+};
+
+/** Which groups hold what a plugin put in them; only the plugin adds to or takes from them. */
+const requireSamePluginGroups = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  before: string[],
+  after: string[]
+) => {
+  const fromPlugins = new Set(
+    (await db.attributes.listGroups(workspace))
+      .filter(group => group.scope_kind === 'plugin')
+      .map(group => group.id)
+  );
+  const pluginIds = (ids: string[]) => new Set(ids.filter(id => fromPlugins.has(id)));
+  if (!isDeepStrictEqual(pluginIds(before), pluginIds(after))) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'Only the plugin can change which attributes its groups hold'
+    });
+  }
 };
 
 const changeAttributeScope = async (
@@ -291,7 +330,8 @@ const router = base.router({
       await requireWorkspace(context.db, input.workspace);
       await requireGroups(context.db, input.workspace, input.group_ids);
       await requireScope(context.db, input.workspace, input.scope);
-      await requireEntityTypes(context.db, input.workspace, input.type, input.config);
+      const config = await requireConfig(context.db, input.workspace, input.type, input.config);
+      await requireSamePluginGroups(context.db, input.workspace, [], input.group_ids);
       const groups = await policyGroupsFor(context.db, input.workspace, input.group_ids);
       requireNoOverlap(input.code, input.sources, groups);
       const now = new Date();
@@ -305,7 +345,7 @@ const router = base.router({
             label: input.label,
             description: input.description,
             type: input.type,
-            config: input.config,
+            config,
             ...toScopeDb(input.scope),
             sort_order:
               input.sort_order ?? (await tx.attributes.nextAttributeSortOrder(input.workspace)),
@@ -345,15 +385,19 @@ const router = base.router({
           'Attribute not found'
         );
 
+        // Its own groups are the only thing an admin decides about a plugin's attribute
+        const { workspace: _workspace, id: _id, group_ids: _groups, ...changes } = input;
+        if (Object.values(changes).some(value => value !== undefined)) {
+          requireNotFromPlugin(current);
+        }
+
         let config = current.config;
         if (input.config !== undefined) {
-          const parsed = attributeConfigSchemas[current.type].safeParse(input.config);
-          if (!parsed.success) {
-            throw new ORPCError('BAD_REQUEST', {
-              message: parsed.error.issues.map(issue => issue.message).join('; ')
-            });
+          const parsed = parseAttributeConfig(current.type, input.config);
+          if ('problem' in parsed) {
+            throw new ORPCError('BAD_REQUEST', { message: parsed.problem });
           }
-          config = parsed.data as Record<string, unknown>;
+          config = parsed.config;
           const message = await attributeConfigChangeProblem(tx, input.workspace, current, config);
           if (message) throw new ORPCError('BAD_REQUEST', { message });
         }
@@ -408,6 +452,9 @@ const router = base.router({
         // Null inherits, so an explicit null is a change and only a missing field keeps the policy
         const sources = input.sources === undefined ? current.sources : input.sources;
         const before = await groupIdsOf(tx, input.workspace, input.id);
+        if (input.group_ids !== undefined) {
+          await requireSamePluginGroups(tx, input.workspace, before, input.group_ids);
+        }
         const nextGroups = await policyGroupsFor(tx, input.workspace, input.group_ids ?? before);
         requireNoOverlap(current.code, sources, nextGroups);
 
@@ -465,9 +512,10 @@ const router = base.router({
           await tx.attributes.getAttributeForUpdate(input.workspace, input.id),
           'Attribute not found'
         );
+        requireNotFromPlugin(current);
         const type = input.type ?? current.type;
         if (type !== current.type && input.config !== undefined) {
-          await requireEntityTypes(tx, input.workspace, type, input.config);
+          await requireConfig(tx, input.workspace, type, input.config);
         }
         return applyAttributeMigration(
           tx,
@@ -485,6 +533,7 @@ const router = base.router({
         await context.db.attributes.getAttribute(input.workspace, input.id),
         'Attribute not found'
       );
+      requireNotFromPlugin(current);
       const from = toScope(current);
       await requireScope(context.db, input.workspace, input.to);
       const problem = checkPromotion(
@@ -507,6 +556,7 @@ const router = base.router({
         await context.db.attributes.getAttribute(input.workspace, input.id),
         'Attribute not found'
       );
+      requireNotFromPlugin(current);
       await requireScope(context.db, input.workspace, input.to);
       const problem = checkDemotion(
         toScope(current),
@@ -575,6 +625,7 @@ const router = base.router({
         await context.db.attributes.getGroup(input.workspace, input.id),
         'Group not found'
       );
+      requireNotFromPlugin(current);
       const updated: AttributeGroupDb = {
         ...current,
         label: input.label ?? current.label,
@@ -619,6 +670,7 @@ const router = base.router({
         await context.db.attributes.getGroup(input.workspace, input.id),
         'Group not found'
       );
+      requireNotFromPlugin(current);
       const from = toScope(current);
       await requireScope(context.db, input.workspace, input.to);
       const problem = checkPromotion(
@@ -641,6 +693,7 @@ const router = base.router({
         await context.db.attributes.getGroup(input.workspace, input.id),
         'Group not found'
       );
+      requireNotFromPlugin(current);
       await requireScope(context.db, input.workspace, input.to);
       const users: ScopeUser[] = await groupUsers(context.db, input.workspace, current.id);
       const problem = checkDemotion(
@@ -672,6 +725,7 @@ const router = base.router({
       const deleted = await context.db.core
         .transaction(async tx => {
           const current = await tx.attributes.getGroup(input.workspace, input.id);
+          if (current) requireNotFromPlugin(current);
           const members = await membersOf(tx, input.workspace, input.id);
           const policies = await policiesBefore(
             tx,

@@ -127,13 +127,23 @@ export class SqliteConflictsDatabase extends SqliteDatabaseBase implements Confl
     id: string,
     status: Exclude<ConflictDb['status'], 'open'>,
     resolvedBy: string | null,
-    at: Date
+    at: Date,
+    expectedUpdatedAt?: Date
   ) {
     return (
       this.run(
         `UPDATE value_conflict SET status = ?, resolved_by = ?, resolved_at = ?, updated_at = ?
-         WHERE workspace_id = ? AND id = ? AND status = 'open'`,
-        [status, resolvedBy, at.toISOString(), at.toISOString(), workspaceId, id]
+         WHERE workspace_id = ? AND id = ? AND status = 'open'
+         ${expectedUpdatedAt ? 'AND updated_at = ?' : ''}`,
+        [
+          status,
+          resolvedBy,
+          at.toISOString(),
+          at.toISOString(),
+          workspaceId,
+          id,
+          ...(expectedUpdatedAt ? [expectedUpdatedAt.toISOString()] : [])
+        ]
       ).changes === 1
     );
   }

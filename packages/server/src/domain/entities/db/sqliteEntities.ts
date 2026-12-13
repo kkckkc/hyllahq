@@ -8,9 +8,18 @@ import type {
   EntitySearchFilter,
   EntityTypeDb,
   FamilyDb,
-  GroupLinkDb
+  GroupLinkDb,
+  QuickSearchFilter,
+  QuickSearchRow
 } from './entitiesDatabase';
-import { likePattern, MIN_INDEXED_QUERY, numericBound, withoutFacet } from './entitiesDatabase';
+import {
+  likePattern,
+  MIN_INDEXED_QUERY,
+  numericBound,
+  withoutImpliedReach,
+  QUICK_SEARCH_CANDIDATES,
+  withoutFacet
+} from './entitiesDatabase';
 import type { AttributeFilter, FacetValue } from '@hyllahq/api-types/entitiesContract';
 
 const dates = (row: Record<string, unknown>) => ({
@@ -311,7 +320,11 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
    * matching, counts and titles. `record` is the column with the id of the root record, whose
    * catalogs the value is in.
    */
-  private reachCondition(filter: EntityMatchFilter, alias: string, record: string) {
+  private reachCondition(
+    filter: Pick<EntityMatchFilter, 'value_reach'>,
+    alias: string,
+    record: string
+  ) {
     if (filter.value_reach === undefined) return { sql: '', params: [] as string[] };
     const params: string[] = [];
     const covers = filter.value_reach.map(grant => {
@@ -448,7 +461,8 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
   }
 
   /** The conditions of a search over root entities, aliased `e`. */
-  private searchConditions(workspaceId: string, filter: EntityMatchFilter) {
+  private searchConditions(workspaceId: string, asked: EntityMatchFilter) {
+    const filter = withoutImpliedReach(asked);
     // The records listed are roots, so a title is in the catalogs of the entity that holds it
     const titled = this.reachCondition(filter, 'v', 'v.entity_id');
     const conditions = ['e.workspace_id = ?', 'e.entity_type_id = ?', 'e.parent_id IS NULL'];
@@ -544,7 +558,8 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     return { where, params, titled, scored, scoreSql, scoreParams };
   }
 
-  async countFacets(workspaceId: string, filter: EntityMatchFilter, facetIds: readonly string[]) {
+  async countFacets(workspaceId: string, asked: EntityMatchFilter, facetIds: readonly string[]) {
+    const filter = withoutImpliedReach(asked);
     const facets: Record<string, FacetValue[]> = {};
     for (const facetId of facetIds) {
       const counted = withoutFacet(filter, facetId);
@@ -614,41 +629,141 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     );
   }
 
+  /** The first active text value of each entity that has one, key attributes first. */
+  private titlesOf(
+    workspaceId: string,
+    ids: readonly string[],
+    reach: { sql: string; params: string[] }
+  ) {
+    const titles = new Map<string, string>();
+    if (ids.length === 0) return titles;
+    const values = this.all(
+      `SELECT v.entity_id, json_extract(v.value, '$') AS value FROM value_candidate v
+       JOIN attribute a ON a.workspace_id = v.workspace_id AND a.id = v.attribute_id
+       WHERE v.workspace_id = ? AND v.state = 'active' AND json_type(v.value) = 'text'
+         AND v.entity_id IN (SELECT value FROM json_each(?))
+         ${reach.sql}
+       ORDER BY a.key_attribute ASC, a.sort_order DESC, a.code DESC,
+         v.locale DESC, v.channel DESC, v.source DESC`,
+      [workspaceId, JSON.stringify(ids), ...reach.params],
+      row => row
+    );
+    // Rows come in reverse order, so the first by key order is written last and wins
+    for (const row of values) titles.set(row['entity_id'] as string, row['value'] as string);
+    return titles;
+  }
+
+  async quickSearchEntities(workspaceId: string, filter: QuickSearchFilter) {
+    const pattern = likePattern(filter.q);
+    const reach = this.reachCondition(filter, 's', 's.root_id');
+    // From the entity `e` up to its root
+    const ancestors = `WITH RECURSIVE a(id, parent_id) AS (
+      SELECT e.id, e.parent_id
+      UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
+        WHERE p.workspace_id = e.workspace_id)`;
+    const inCatalogs =
+      filter.in_catalogs === undefined
+        ? ''
+        : `AND EXISTS (${ancestors}
+            SELECT 1 FROM a CROSS JOIN catalog_entity ce
+            WHERE a.parent_id IS NULL AND ce.entity_id = a.id AND ce.workspace_id = e.workspace_id
+              AND ce.catalog_code IN (SELECT value FROM json_each(?)))`;
+    const rows = this.all(
+      `WITH
+       hit(entity_id, kind, source, locale, text) AS (
+         SELECT * FROM (SELECT s.entity_id, 'value', s.attribute_id, s.locale, s.text
+           FROM search_text CROSS JOIN search_value s ON s.id = search_text.rowid
+           JOIN attribute t ON t.workspace_id = s.workspace_id AND t.id = s.attribute_id
+           WHERE search_text MATCH ? AND s.workspace_id = ? AND t.archived = 0 ${reach.sql}
+           LIMIT ?)
+         UNION ALL
+         SELECT x.entity_id, 'identifier', x.system, '', x.id FROM external_identifier x
+           WHERE x.workspace_id = ? AND x.id LIKE ? ESCAPE '\\'
+         UNION ALL
+         SELECT i.id, 'id', NULL, '', i.id FROM entity i WHERE i.workspace_id = ? AND i.id = ?),
+       scored AS (
+         SELECT hit.*, CASE WHEN lower(text) = lower(?) THEN 0
+             WHEN text LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END AS score
+         FROM hit),
+       best AS (
+         SELECT scored.*, ROW_NUMBER() OVER (
+             PARTITION BY entity_id ORDER BY score, kind, length(text), locale, source) AS place
+         FROM scored)
+       SELECT e.id, e.entity_type_id, b.kind, b.source, b.locale, b.text,
+         (${ancestors} SELECT id FROM a WHERE parent_id IS NULL) AS root_id
+       FROM best b CROSS JOIN entity e
+       WHERE e.workspace_id = ? AND e.id = b.entity_id AND b.place = 1 ${inCatalogs}
+       ORDER BY b.score, e.parent_id IS NOT NULL, e.id LIMIT ?`,
+      [
+        // The whole query as one phrase, so that nothing in it is read as search syntax
+        `"${filter.q.replaceAll('"', '""')}"`,
+        workspaceId,
+        ...reach.params,
+        QUICK_SEARCH_CANDIDATES,
+        workspaceId,
+        pattern,
+        workspaceId,
+        filter.q,
+        filter.q,
+        pattern.slice(1),
+        workspaceId,
+        ...(filter.in_catalogs === undefined ? [] : [JSON.stringify(filter.in_catalogs)]),
+        filter.limit
+      ],
+      row => row
+    );
+    const titles = this.titlesOf(
+      workspaceId,
+      [...new Set(rows.map(row => row['root_id'] as string))],
+      this.reachCondition(filter, 'v', 'v.entity_id')
+    );
+    return rows.map(row => ({
+      id: row['id'] as string,
+      root_id: row['root_id'] as string,
+      entity_type_id: row['entity_type_id'] as string,
+      title: titles.get(row['root_id'] as string) ?? null,
+      match: {
+        kind: row['kind'] as QuickSearchRow['match']['kind'],
+        source: row['source'] as string | null,
+        locale: row['locale'] as string,
+        text: row['text'] as string
+      }
+    }));
+  }
+
   async searchEntities(workspaceId: string, filter: EntitySearchFilter) {
     const { where, params, titled, scored, scoreSql, scoreParams } = this.searchConditions(
       workspaceId,
       filter
     );
-    const { total } = this.get<{ total: number }>(
-      `SELECT COUNT(*) AS total FROM entity e WHERE ${where}`,
-      params
-    )!;
+    // The matches are worked out once, then counted and paged
     const rows = this.all(
-      `SELECT e.*, f.label AS family_label, ${scored ? scoreSql : 'NULL'} AS completeness
-       FROM entity e
+      `WITH matched AS MATERIALIZED (SELECT e.id, e.created_at FROM entity e WHERE ${where}),
+       page AS (SELECT id, (SELECT COUNT(*) FROM matched) AS total FROM matched
+         ORDER BY created_at, id LIMIT ? OFFSET ?)
+       SELECT e.*, f.label AS family_label, ${scored ? scoreSql : 'NULL'} AS completeness,
+         page.total
+       FROM page
+       JOIN entity e ON e.workspace_id = ? AND e.id = page.id
        JOIN family f ON f.workspace_id = e.workspace_id AND f.id = e.family_id
-       WHERE ${where} ORDER BY e.created_at, e.id LIMIT ? OFFSET ?`,
-      [...scoreParams, ...params, filter.limit, filter.offset],
+       ORDER BY e.created_at, e.id`,
+      [...params, filter.limit, filter.offset, ...scoreParams, workspaceId],
       row => row
     );
-
-    const titles = new Map<string, string>();
-    if (rows.length > 0) {
-      const marks = rows.map(() => '?').join(', ');
-      const values = this.all(
-        `SELECT v.entity_id, json_extract(v.value, '$') AS value FROM value_candidate v
-         JOIN attribute a ON a.workspace_id = v.workspace_id AND a.id = v.attribute_id
-         WHERE v.workspace_id = ? AND v.state = 'active' AND json_type(v.value) = 'text'
-           AND v.entity_id IN (${marks})
-           ${titled.sql}
-         ORDER BY a.key_attribute ASC, a.sort_order DESC, a.code DESC,
-           v.locale DESC, v.channel DESC, v.source DESC`,
-        [workspaceId, ...rows.map(row => row['id']), ...titled.params],
-        row => row
-      );
-      // Rows come in reverse order, so the first by key order is written last and wins
-      for (const row of values) titles.set(row['entity_id'] as string, row['value'] as string);
+    // A page past the end has no row to carry the total
+    let total = (rows[0]?.['total'] as number | undefined) ?? 0;
+    if (rows.length === 0 && filter.offset > 0) {
+      total = this.get<{ total: number }>(
+        `SELECT COUNT(*) AS total FROM entity e WHERE ${where}`,
+        params
+      )!.total;
     }
+
+    const titles = this.titlesOf(
+      workspaceId,
+      rows.map(row => row['id'] as string),
+      titled
+    );
 
     return {
       total,

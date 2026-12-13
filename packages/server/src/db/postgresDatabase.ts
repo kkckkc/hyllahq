@@ -82,7 +82,12 @@ export const createPostgresDatabase = async (
     idle_timeout: 30,
     connect_timeout: 10,
     onnotice: () => {},
-    ...(schema ? { connection: { search_path: schema } } : {})
+    connection: {
+      // The statements are prepared, and after a few runs PostgreSQL would plan them without the
+      // values. Which records a filter matches depends on them, and planning is cheap in comparison.
+      plan_cache_mode: 'force_custom_plan',
+      ...(schema ? { search_path: schema } : {})
+    }
   });
 
   try {

@@ -10,9 +10,11 @@ import { createRoot } from 'react-dom/client';
 import { onDevUserSwitch } from './dev/devUserSwitchEvents';
 import { onSessionExpired } from './lib/apiClient';
 import { queryClient } from './lib/queryClient';
+import { installPlugins, plugins } from './plugins';
 import { router } from './router';
 
 initTheme();
+installPlugins(plugins);
 
 const root = createRoot(document.getElementById('root')!);
 let reloadingForDevUserSwitch = false;

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type {
   EntityDb,
   EntitySearchFilter,
+  QuickSearchFilter,
   EntityTypeDb,
   FamilyDb
 } from '../../domain/entities/db/entitiesDatabase';
@@ -549,6 +550,7 @@ for (const { driver, create, skip } of databases) {
       expect(page.total).toBe(3);
       expect(page.items.map(item => item.entity.id)).toEqual([trousers.id, bare.id]);
       expect(await ids({ offset: 3 })).toEqual([]);
+      expect((await search({ offset: 3 })).total).toBe(3);
 
       // Filters
       expect(await ids({ status: 'active' })).toEqual([trousers.id]);
@@ -608,6 +610,44 @@ for (const { driver, create, skip } of databases) {
         );
       expect(await under('red shirt')).toEqual([shirt.id, variant.id].sort());
       expect(await under('size M')).toEqual([]);
+
+      // Quick search finds entities of every type and level, roots first among equal matches
+      const quick = async (q: string, filter: Partial<QuickSearchFilter> = {}) =>
+        (await db.entities.quickSearchEntities('default', { q, limit: 10, ...filter })).map(row => [
+          row.id,
+          row.root_id,
+          row.title,
+          row.match.kind
+        ]);
+      expect(await quick('red shirt')).toEqual([
+        [shirt.id, shirt.id, 'Red Shirt', 'value'],
+        [variant.id, shirt.id, 'Red Shirt', 'value']
+      ]);
+      expect(await quick('item-4711')).toEqual([[bare.id, bare.id, null, 'identifier']]);
+      expect(await quick('proposed')).toEqual([]);
+      expect(await quick('red shirt', { limit: 1 })).toHaveLength(1);
+      expect(await quick('red shirt', { in_catalogs: ['no'] })).toEqual([]);
+
+      // Held to a catalog: the root's membership covers the record and its variants
+      await db.catalogs.createCatalog({
+        workspace_id: 'default',
+        code: 'outlet',
+        label: 'Outlet',
+        created_at: now
+      });
+      await db.catalogs.addToCatalog('default', shirt.id, 'outlet', now);
+      const held = { in_catalogs: ['outlet'], value_reach: [{ catalogs: ['outlet'] }] };
+      const inOutlet = await search(held);
+      expect(inOutlet.total).toBe(1);
+      expect(inOutlet.items.map(item => [item.entity.id, item.title])).toEqual([
+        [shirt.id, 'Red Shirt']
+      ]);
+      expect(await ids({ ...held, q: 'red shirt' })).toEqual([shirt.id]);
+      expect(await quick('red shirt', held)).toEqual([
+        [shirt.id, shirt.id, 'Red Shirt', 'value'],
+        [variant.id, shirt.id, 'Red Shirt', 'value']
+      ]);
+      expect(await quick('chinos', { value_reach: [] })).toEqual([]);
 
       // Another workspace sees nothing
       expect(

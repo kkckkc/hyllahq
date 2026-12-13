@@ -239,3 +239,8 @@
 .message {
   padding: 1.25rem 1.5rem;
 }
+
+/* What only a plugin can change */
+[inert] {
+  opacity: 0.6;
+}

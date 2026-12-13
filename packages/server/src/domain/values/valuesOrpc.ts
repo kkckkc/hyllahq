@@ -2,7 +2,7 @@ import { unscoped, valuesContract } from '@hyllahq/api-types/valuesContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { type AuthenticatedEvent, auditSourceOf, tokenIdOf } from '../../middleware/auth';
-import { AttributeValueError } from '../attributes/attributeValues';
+import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { enforceAccess } from '../../utils/access';
 import { viewableValues } from '../workspace/recordAccess';
 import { createOrpcHandler } from '../../utils/orpcHandler';
