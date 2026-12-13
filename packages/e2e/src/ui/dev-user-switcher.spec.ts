@@ -5,7 +5,7 @@ import { adminPassword, adminUsername, devSwitcherKey } from '../support/env';
 test('unlocks and switches users through the Vite proxy', async ({ page }) => {
   const username = 'dev-switch-target';
   const created = await page.request.post('/api/users', {
-    data: { username, password: 'target-password-123' }
+    data: { username, password: 'orange-kettle-42' }
   });
   expect(created.status()).toBe(201);
 
@@ -59,7 +59,7 @@ test('keeps the selected user when another tab is already refreshing', async ({
   const displayName = 'Refresh switch target';
   await expect(
     await page.request.post('/api/users', {
-      data: { username, display_name: displayName, password: 'target-password-123' }
+      data: { username, display_name: displayName, password: 'orange-kettle-42' }
     })
   ).toBeOK();
 

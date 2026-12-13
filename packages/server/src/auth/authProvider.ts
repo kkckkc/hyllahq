@@ -10,7 +10,7 @@ export type PasswordCredentials = { username: string; password: string };
 
 export type PasswordAuthProvider = {
   kind: 'password';
-  describe(): AuthConfig;
+  describe(): Omit<AuthConfig, 'email_enabled'>;
   /** Identifies the account a login is aimed at, whether or not it exists. */
   accountKey(username: string): Promise<{ key: string; userId: string | null }>;
   authenticate(credentials: PasswordCredentials): Promise<AuthenticationResult>;

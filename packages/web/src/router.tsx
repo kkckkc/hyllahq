@@ -23,7 +23,10 @@ import { RelationTypesPage } from './relations/RelationTypesPage';
 import { EntityTypePage, EntityTypesIndexPage } from './entities/EntityTypePage';
 import { FamilyPage } from './entities/FamilyPage';
 import { EntityTypesLayout } from './entities/EntityTypesLayout';
+import { AcceptInvitePage } from './auth/AcceptInvitePage';
+import { ForgotPasswordPage } from './auth/ForgotPasswordPage';
 import { LoginScreen } from './auth/LoginScreen';
+import { ResetPasswordPage } from './auth/ResetPasswordPage';
 import { safeRedirect } from './auth/safeRedirect';
 import { requireCan } from './auth/routeGuards';
 import { currentUserQuery } from './auth/session';
@@ -69,6 +72,25 @@ const loginRoute = createRoute({
     }
   },
   component: () => <LoginScreen redirectTo={safeRedirect(loginRoute.useSearch().redirect)} />
+});
+
+// Reached from emailed links, signed in or not
+const acceptInviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/accept-invite',
+  component: AcceptInvitePage
+});
+
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/forgot-password',
+  component: ForgotPasswordPage
+});
+
+const resetPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/reset-password',
+  component: ResetPasswordPage
 });
 
 // Everything under this route requires a signed in user
@@ -616,6 +638,9 @@ const familyRoute = createRoute({
 export const router = createRouter({
   routeTree: rootRoute.addChildren([
     loginRoute,
+    acceptInviteRoute,
+    forgotPasswordRoute,
+    resetPasswordRoute,
     protectedRoute.addChildren([
       rootIndexRoute,
       workspacesRoute,

@@ -1,5 +1,5 @@
 import type { ManagedUser } from '@hyllahq/api-types/usersContract';
-import { MIN_PASSWORD_LENGTH } from '@hyllahq/api-types/usersContract';
+import { unmetPasswordRules } from '@hyllahq/api-types/passwordPolicy';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
@@ -18,6 +18,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
+import { PasswordRules } from '../auth/PasswordRules';
 import { api } from '../lib/apiClient';
 
 /** Creates a user, or edits the profile and rights of an existing one. */
@@ -62,7 +63,8 @@ export const UserDialog = ({
     save.mutate();
   };
 
-  const passwordTooShort = !user && password.length < MIN_PASSWORD_LENGTH;
+  const personal = [username, displayName, email];
+  const passwordUnacceptable = !user && unmetPasswordRules(password, personal).length > 0;
 
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
@@ -102,7 +104,7 @@ export const UserDialog = ({
             </Field>
             {!user && (
               <Field>
-                <FieldLabel>Password (at least {MIN_PASSWORD_LENGTH} characters)</FieldLabel>
+                <FieldLabel>Password</FieldLabel>
                 <Input
                   required
                   type="password"
@@ -112,6 +114,7 @@ export const UserDialog = ({
                 />
               </Field>
             )}
+            {!user && <PasswordRules password={password} personal={personal} />}
             <Checkbox checked={isAdmin} disabled={isSelf} onCheckedChange={setIsAdmin}>
               Platform administrator (full access to every workspace and to users)
             </Checkbox>
@@ -127,7 +130,7 @@ export const UserDialog = ({
             </Button>
             <Button
               type="submit"
-              disabled={save.isPending || (!user && username.trim() === '') || passwordTooShort}
+              disabled={save.isPending || (!user && username.trim() === '') || passwordUnacceptable}
             >
               {user ? 'Save' : 'Create'}
             </Button>

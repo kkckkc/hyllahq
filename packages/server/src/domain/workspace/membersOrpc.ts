@@ -114,7 +114,7 @@ export const loadMember = async (db: DatabaseAdapter, workspace: string, user: U
   return toMember(user, assignments, await db.workspaces.listRoles(workspace));
 };
 
-type GrantRequest = {
+export type GrantRequest = {
   roles: string[];
   scoped_roles: {
     role: string;
@@ -122,6 +122,28 @@ type GrantRequest = {
     locales: string[];
     attribute_groups: string[];
   }[];
+};
+
+/** Refuses a set of roles that no member can be given: empty, mixed or wrongly limited. */
+export const checkGrantRequest = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  { roles, scoped_roles: limited }: GrantRequest
+) => {
+  const ids = [...roles, ...limited.map(grant => grant.role)];
+  if (ids.length === 0) throw new ORPCError('BAD_REQUEST', { message: 'Give at least one role' });
+  if (new Set(ids).size !== ids.length) {
+    throw new ORPCError('BAD_REQUEST', {
+      message:
+        'A role is held either for the whole workspace or limited to catalogs, locales or attribute groups, not both'
+    });
+  }
+  for (const grant of limited) {
+    const role = await db.workspaces.getRole(workspace, grant.role);
+    if (role === null) throw new ORPCError('BAD_REQUEST', { message: 'Unknown role' });
+    const problem = scopeProblem(capabilitiesOf(role.capabilities));
+    if (problem !== null) throw new ORPCError('BAD_REQUEST', { message: problem });
+  }
 };
 
 /**
@@ -136,20 +158,7 @@ export const setMemberGrants = async (
   user: UserDbResult,
   { roles, scoped_roles: limited }: GrantRequest
 ) => {
-  const ids = [...roles, ...limited.map(grant => grant.role)];
-  if (ids.length === 0) throw new ORPCError('BAD_REQUEST', { message: 'Give at least one role' });
-  if (new Set(ids).size !== ids.length) {
-    throw new ORPCError('BAD_REQUEST', {
-      message:
-        'A role is held either for the whole workspace or limited to catalogs, locales or attribute groups, not both'
-    });
-  }
-  for (const grant of limited) {
-    const role = await tx.workspaces.getRole(workspace, grant.role);
-    if (role === null) throw new ORPCError('BAD_REQUEST', { message: 'Unknown role' });
-    const problem = scopeProblem(capabilitiesOf(role.capabilities));
-    if (problem !== null) throw new ORPCError('BAD_REQUEST', { message: problem });
-  }
+  await checkGrantRequest(tx, workspace, { roles, scoped_roles: limited });
   try {
     const before = await heldBy(tx, workspace, user.id);
     await keepAManager(tx, workspace, () =>

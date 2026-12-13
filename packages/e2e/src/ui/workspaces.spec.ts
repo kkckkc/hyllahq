@@ -25,7 +25,7 @@ test('switches back from a user with no workspace access in both tabs', async ({
   const username = `no-workspaces-${Date.now()}`;
   const displayName = 'No workspace access';
   const user = await page.request.post('/api/users', {
-    data: { username, display_name: displayName, password: 'no-workspace-password' }
+    data: { username, display_name: displayName, password: 'orange-kettle-42' }
   });
   await expect(user).toBeOK();
 
@@ -72,7 +72,7 @@ test('hides the previous user and actions in another tab while reloading', async
   const username = `viewer-${Date.now()}`;
   const displayName = 'Workspace Viewer';
   const user = await page.request.post('/api/users', {
-    data: { username, display_name: displayName, password: 'viewer-password' }
+    data: { username, display_name: displayName, password: 'orange-kettle-42' }
   });
   await expect(user).toBeOK();
   const { id } = (await user.json()) as { id: string };

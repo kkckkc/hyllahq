@@ -1,7 +1,5 @@
 import type { MemberCandidate, WorkspaceMember } from '@hyllahq/api-types/membersContract';
-import { scopeProblem } from '@hyllahq/api-types/permissions';
 import { Button } from '@hyllahq/components/Button';
-import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
   DialogActions,
@@ -19,10 +17,9 @@ import { type FormEvent, useDeferredValue, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
-import { LimitFields } from './LimitFields';
-import { isLimited, type Limit, noLimit } from './limits';
+import { type Limit, noLimit } from './limits';
 import { candidatesQuery } from './memberQueries';
-import { rolesQuery } from './roleQueries';
+import { RolePicker, toGrantRequest } from './RolePicker';
 import styles from './MembersPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
@@ -49,7 +46,6 @@ export const MemberDialog = ({
     enabled: member === null
   });
   const [picked, setPicked] = useState<MemberCandidate | null>(null);
-  const roleList = useQuery(rolesQuery(workspace)).data ?? [];
   // The roles the user holds, each with the catalogs, locales and attribute groups it is limited
   // to; empty lists for no limit
   const [held, setHeld] = useState<Record<string, Limit>>(
@@ -77,14 +73,7 @@ export const MemberDialog = ({
   const save = useMutation({
     mutationFn: () => {
       if (!userId) throw new Error('Choose a user');
-      return api.members.set({
-        workspace,
-        user_id: userId,
-        roles: heldRoles.filter(role => !isLimited(held[role]!)),
-        scoped_roles: heldRoles
-          .filter(role => isLimited(held[role]!))
-          .map(role => ({ role, ...held[role]! }))
-      });
+      return api.members.set({ workspace, user_id: userId, ...toGrantRequest(held) });
     },
     onSuccess: async () => {
       // The signed in user's own roles may have changed too
@@ -95,15 +84,6 @@ export const MemberDialog = ({
     },
     onError: setError
   });
-
-  const toggle = (role: string, on: boolean) =>
-    setHeld(({ [role]: _, ...rest }) => (on ? { ...rest, [role]: noLimit } : rest));
-
-  const setLimit = (role: string, limit: Partial<Limit>) =>
-    setHeld(current => ({
-      ...current,
-      [role]: { ...current[role]!, ...limit }
-    }));
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -155,22 +135,7 @@ export const MemberDialog = ({
                 </div>
               </Field>
             )}
-            <div className={styles.roles}>
-              {roleList.map(role => (
-                <div key={role.id}>
-                  <Checkbox checked={role.id in held} onCheckedChange={on => toggle(role.id, on)}>
-                    {role.label}
-                  </Checkbox>
-                  <div className={styles.roleHint}>{role.description}</div>
-                  {role.id in held && scopeProblem(role.capabilities) === null && (
-                    <LimitFields
-                      limit={held[role.id]!}
-                      onChange={limit => setLimit(role.id, limit)}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
+            <RolePicker held={held} onChange={setHeld} />
             {error !== null && (
               <p className={dialogStyles.error} role="alert">
                 {errorMessage(error)}

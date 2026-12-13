@@ -7,6 +7,7 @@ import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { PUBLIC_PATHS } from './auth/publicPaths';
 import { onDevUserSwitch } from './dev/devUserSwitchEvents';
 import { onSessionExpired } from './lib/apiClient';
 import { queryClient } from './lib/queryClient';
@@ -32,7 +33,7 @@ onDevUserSwitch(initiatedHere => {
 
 onSessionExpired(() => {
   const { pathname, href } = router.state.location;
-  if (pathname === '/login' || reloadingForDevUserSwitch) return;
+  if (PUBLIC_PATHS.includes(pathname) || reloadingForDevUserSwitch) return;
   queryClient.clear();
   router.navigate({ to: '/login', search: { redirect: href } });
 });

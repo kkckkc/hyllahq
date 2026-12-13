@@ -10,6 +10,7 @@ import { createRecordsHandler } from './domain/records/recordsOrpc';
 import { createProtectedAuthHandler, createPublicHandler } from './domain/auth/authOrpc';
 import { createDevHandler } from './domain/dev/devOrpc';
 import { createUsersHandler } from './domain/auth/usersOrpc';
+import { createInvitesHandler } from './domain/auth/invitesOrpc';
 import { createCatalogsHandler } from './domain/catalogs/catalogsOrpc';
 import { createBulkActionsHandler } from './domain/bulkActions/bulkActionsOrpc';
 import { createTransfersHandler } from './domain/transfers/transfersOrpc';
@@ -114,6 +115,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createWorkspaceAccessMiddleware(deps.db));
   app.use(createWorkspaceHandler(deps.db));
   app.use(createMembersHandler(deps.db));
+  app.use(createInvitesHandler(deps));
   app.use(createRolesHandler(deps.db));
   app.use(createServiceAccountsHandler(deps));
   app.use(createAttributesHandler(deps.db));

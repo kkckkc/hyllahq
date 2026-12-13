@@ -14,7 +14,7 @@ export type Driver = 'sqlite' | 'postgres';
 export type Api = JsonifiedClient<ContractRouterClient<typeof contract>>;
 
 export const adminUsername = 'api-admin';
-export const adminPassword = 'api-password-123';
+export const adminPassword = 'orange-kettle-42';
 
 const serverDir = resolve(import.meta.dirname, '../../../server');
 const postgresUrl = process.env['TEST_DATABASE_URL'];
