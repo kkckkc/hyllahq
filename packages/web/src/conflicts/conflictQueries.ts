@@ -49,8 +49,8 @@ export const useResolveConflict = () => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, resolution }: { id: string; resolution: ConflictResolution }) =>
-      api.conflicts.resolve({ workspace, id, resolution }),
+    mutationFn: (decision: { id: string; resolution: ConflictResolution; revision: string }) =>
+      api.conflicts.resolve({ workspace, ...decision }),
     onSettled: async (conflict?: ValueConflict) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: conflictsKey(workspace) }),

@@ -5,6 +5,7 @@ import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
 import { createAuthProvider } from '../../auth/authProviderRegistry';
 import { createJwtTokenService } from '../../auth/jwtTokenService';
 import { loadServerConfig } from '../../config';
+import { conflictRevision } from '../../domain/conflicts/conflictRevision';
 import { createAdminUser } from '../../domain/auth/createAdminUser';
 import { setValue } from '../../domain/values/valueService';
 import type { DatabaseAdapter } from '../database';
@@ -148,6 +149,7 @@ for (const { driver, create, skip } of databases) {
           const call = await signIn(db);
           const conflict = await raiseConflict(db, call);
           const path = `${base}/conflicts/${conflict.id}/resolve`;
+          const revision = conflictRevision(conflict.manual_value, conflict.upstream_value);
           const candidates = () => db.values.listCandidates('default', [conflict.entity_id]);
           const before = await candidates();
 
@@ -175,10 +177,10 @@ for (const { driver, create, skip } of databases) {
             });
           };
 
-          const first = call('POST', path, { resolution });
+          const first = call('POST', path, { resolution, revision });
           try {
             await reachCheckpoint(firstPaused.promise, first);
-            const second = await call('POST', path, { resolution: 'dismiss' });
+            const second = await call('POST', path, { resolution: 'dismiss', revision });
             expect(second.status).toBe(200);
           } finally {
             resumeFirst.resolve();

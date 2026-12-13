@@ -30057,12 +30057,24 @@
                                 }
                               ],
                               "description": "The open conflict between this value and the one set by hand, to review; null when there is none"
+                            },
+                            "conflict_revision": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The revision of that conflict, sent to resolve it; null when there is none"
                             }
                           },
                           "required": [
                             "source",
                             "provenance",
-                            "conflict_id"
+                            "conflict_id",
+                            "conflict_revision"
                           ]
                         },
                         "description": "Other sources that set a different value at the same address and lost on precedence"
@@ -30846,12 +30858,24 @@
                               }
                             ],
                             "description": "The open conflict between this value and the one set by hand, to review; null when there is none"
+                          },
+                          "conflict_revision": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The revision of that conflict, sent to resolve it; null when there is none"
                           }
                         },
                         "required": [
                           "source",
                           "provenance",
-                          "conflict_id"
+                          "conflict_id",
+                          "conflict_revision"
                         ]
                       },
                       "description": "Other sources that set a different value at the same address and lost on precedence"
@@ -31469,12 +31493,24 @@
                                   }
                                 ],
                                 "description": "The open conflict between this value and the one set by hand, to review; null when there is none"
+                              },
+                              "conflict_revision": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The revision of that conflict, sent to resolve it; null when there is none"
                               }
                             },
                             "required": [
                               "source",
                               "provenance",
-                              "conflict_id"
+                              "conflict_id",
+                              "conflict_revision"
                             ]
                           },
                           "description": "Other sources that set a different value at the same address and lost on precedence"
@@ -34715,6 +34751,10 @@
                           "upstream_value": {
                             "description": "The value the upstream source wrote"
                           },
+                          "revision": {
+                            "type": "string",
+                            "description": "Changes when either value does; sent back to resolve what was reviewed"
+                          },
                           "manual_provenance": {
                             "anyOf": [
                               {
@@ -34977,6 +35017,7 @@
                           "locale",
                           "channel",
                           "source",
+                          "revision",
                           "manual_provenance",
                           "upstream_provenance",
                           "job",
@@ -35057,7 +35098,7 @@
     "/workspaces/{workspace}/conflicts/{id}/resolve": {
       "post": {
         "operationId": "conflicts.resolve",
-        "description": "accept takes the upstream value and sets the value set by hand aside; reject keeps the value set by hand and rejects the upstream value, which stays rejected until the source sends another; dismiss keeps both and leaves it to precedence. accept is refused, changing nothing, when the record would then show another value than the upstream one\n\nAccess: `data.edit` in the workspace.",
+        "description": "accept takes the upstream value and sets the value set by hand aside; reject keeps the value set by hand and rejects the upstream value, which stays rejected until the source sends another; dismiss keeps both and leaves it to precedence. accept is refused, changing nothing, when the record would then show another value than the upstream one. Answers 409 then, when the conflict is closed, or when either value has changed since the revision sent\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -35090,10 +35131,15 @@
                       "dismiss"
                     ],
                     "type": "string"
+                  },
+                  "revision": {
+                    "type": "string",
+                    "description": "The revision of the conflict as reviewed"
                   }
                 },
                 "required": [
-                  "resolution"
+                  "resolution",
+                  "revision"
                 ]
               }
             }
@@ -35170,6 +35216,10 @@
                     },
                     "upstream_value": {
                       "description": "The value the upstream source wrote"
+                    },
+                    "revision": {
+                      "type": "string",
+                      "description": "Changes when either value does; sent back to resolve what was reviewed"
                     },
                     "manual_provenance": {
                       "anyOf": [
@@ -35433,6 +35483,7 @@
                     "locale",
                     "channel",
                     "source",
+                    "revision",
                     "manual_provenance",
                     "upstream_provenance",
                     "job",

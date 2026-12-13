@@ -12,6 +12,8 @@ import { repositoryPrototype } from '../../db/contract-tests/repositoryPrototype
 import { createAdminUser } from '../auth/createAdminUser';
 import { setValue } from '../values/valueService';
 import { convertValue } from './attributeMigration';
+import { conflictRevision } from '../conflicts/conflictRevision';
+import type { ConflictDb } from '../conflicts/db/conflictsDatabase';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 const password = 'correct horse';
@@ -372,8 +374,11 @@ describe('attribute migration API', () => {
           discard_incompatible: true
         })
       ).toMatchObject({ applied: true });
-    const resolve = (id: string, resolution: string) =>
-      call('POST', `${base}/conflicts/${id}/resolve`, { resolution });
+    const resolve = (conflict: ConflictDb, resolution: string) =>
+      call('POST', `${base}/conflicts/${conflict.id}/resolve`, {
+        resolution,
+        revision: conflictRevision(conflict.manual_value, conflict.upstream_value)
+      });
     const statusOf = async (id: string) => (await db.conflicts.getConflict('default', id))?.status;
     const openConflicts = () => db.conflicts.listConflicts('default', { status: 'open' });
 
@@ -390,7 +395,9 @@ describe('attribute migration API', () => {
           created_at: conflict.created_at
         }
       ]);
-      expect((await resolve(conflict.id, 'accept')).status).toBe(200);
+      // The values were converted, so what was shown before is no longer what would be accepted
+      expect((await resolve(conflict, 'accept')).status).toBe(409);
+      expect((await resolve((await openConflicts())[0]!, 'accept')).status).toBe(200);
     });
 
     it.each([
@@ -407,7 +414,7 @@ describe('attribute migration API', () => {
 
     it('does not reopen a dismissed conflict', async () => {
       const { id, conflict } = await raise('10', '20');
-      expect((await resolve(conflict.id, 'dismiss')).status).toBe(200);
+      expect((await resolve(conflict, 'dismiss')).status).toBe(200);
       await toNumber(id);
 
       expect(await openConflicts()).toEqual([]);

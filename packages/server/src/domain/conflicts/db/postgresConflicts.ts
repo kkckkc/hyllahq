@@ -80,12 +80,14 @@ export class PostgresConflictsDatabase extends PostgresDatabaseBase implements C
     id: string,
     status: Exclude<ConflictDb['status'], 'open'>,
     resolvedBy: string | null,
-    at: Date
+    at: Date,
+    expectedUpdatedAt?: Date
   ) {
     const result = await this.sql`
       UPDATE value_conflict SET status = ${status}, resolved_by = ${resolvedBy}, resolved_at = ${at},
         updated_at = ${at}
       WHERE workspace_id = ${workspaceId} AND id = ${id} AND status = 'open'
+        ${expectedUpdatedAt ? this.sql`AND updated_at = ${expectedUpdatedAt}` : this.sql``}
     `.catch(normalizePostgresError);
     return result.count === 1;
   }

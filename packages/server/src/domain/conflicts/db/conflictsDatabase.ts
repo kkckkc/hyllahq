@@ -52,12 +52,15 @@ export type ConflictsDatabase = {
   getConflict(workspaceId: string, id: string): Promise<ConflictDb | null>;
   /** Most recently changed first. */
   listConflicts(workspaceId: string, filter: ConflictFilter): Promise<ConflictDb[]>;
-  /** Closes an open conflict. False when it is not open. */
+  /**
+   * Closes an open conflict. False when it is not open, or was updated since `expectedUpdatedAt`.
+   */
   closeConflict(
     workspaceId: string,
     id: string,
     status: Exclude<ConflictStatus, 'open'>,
     resolvedBy: string | null,
-    at: Date
+    at: Date,
+    expectedUpdatedAt?: Date
   ): Promise<boolean>;
 };

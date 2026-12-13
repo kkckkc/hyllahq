@@ -545,7 +545,8 @@
       dismiss it and let precedence decide. Using the upstream value is refused, with the reason and nothing
       changed, when source precedence would then show a different value. Further changes update an open conflict, one
       that no longer holds closes by itself, and each decision, including a dismissal, is recorded in the record's
-      history and the audit log. Reviewing requires the right to edit the value.
+      history and the audit log. A decision on values that have changed since they were shown is refused, to be reviewed
+      again. Reviewing requires the right to edit the value.
 
     - @id:hh.integration.delta-sync
       An import skips each row that is unchanged since its source last applied it, and applies only the values that

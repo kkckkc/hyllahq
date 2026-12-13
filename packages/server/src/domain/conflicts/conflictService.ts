@@ -7,6 +7,7 @@ import { recordAudit } from '../audit/auditService';
 import { openChangeSet, recordHistory, valueTargetKey } from '../history/historyService';
 import { resolveValue } from '../values/resolveValue';
 import { setValueState, type WriteContext } from '../values/valueService';
+import { conflictRevision } from './conflictRevision';
 import type { ConflictDb } from './db/conflictsDatabase';
 
 export class ConflictNotFoundError extends Error {}
@@ -177,20 +178,27 @@ const acceptBlocker = async (tx: DatabaseAdapter, conflict: ConflictDb) => {
  * Settles an open conflict. `accept` takes the upstream value by setting the value set by hand
  * aside (rejected, kept in history); `reject` keeps the value set by hand and rejects the upstream
  * one, which stays rejected until the source sends another; `dismiss` keeps both and leaves it to
- * precedence. Refused when the conflict is closed or its values are no longer the ones it holds,
- * and `accept` also when the record would then show another value than the upstream one.
+ * precedence. Refused when the conflict is closed, its values have changed since the `revision`
+ * reviewed, or they are no longer the ones it holds, and `accept` also when the record would then
+ * show another value than the upstream one.
  */
 export const resolveConflict = async (
   db: DatabaseAdapter,
   context: WriteContext,
   id: string,
-  resolution: ConflictResolution
+  resolution: ConflictResolution,
+  revision: string
 ): Promise<ConflictDb> =>
   db.core.transaction(async tx => {
     const conflict = await tx.conflicts.getConflict(context.workspaceId, id);
     if (!conflict) throw new ConflictNotFoundError('Conflict not found');
     if (conflict.status !== 'open') {
       throw new ConflictStaleError('The conflict has already been resolved');
+    }
+    const changed = () =>
+      new ConflictStaleError('The values have changed; review the conflict again');
+    if (revision !== conflictRevision(conflict.manual_value, conflict.upstream_value)) {
+      throw changed();
     }
     const [manual, upstream] = await Promise.all([
       tx.values.getCandidate(candidateKey(conflict, UI_SOURCE)),
@@ -201,7 +209,7 @@ export const resolveConflict = async (
       upstream?.state === 'active' &&
       isDeepStrictEqual(manual.value, conflict.manual_value) &&
       isDeepStrictEqual(upstream.value, conflict.upstream_value);
-    if (!holds) throw new ConflictStaleError('The values have changed; review the conflict again');
+    if (!holds) throw changed();
     if (resolution === 'accept') {
       const blocker = await acceptBlocker(tx, conflict);
       if (blocker !== null) throw new ConflictBlockedError(blocker);
@@ -213,10 +221,13 @@ export const resolveConflict = async (
       id,
       statusOf[resolution],
       context.actor ?? null,
-      new Date()
+      new Date(),
+      conflict.updated_at
     );
-    // Another resolution closed it after it was read; only that one may change the values
-    if (!claimed) throw new ConflictStaleError('The conflict has already been resolved');
+    // Another resolution or an import got there after it was read; change no values then
+    if (!claimed) {
+      throw new ConflictStaleError('The conflict was resolved or changed; review it again');
+    }
     const addresses = conflictAddresses(conflict);
     if (resolution === 'accept') {
       await setValueState(

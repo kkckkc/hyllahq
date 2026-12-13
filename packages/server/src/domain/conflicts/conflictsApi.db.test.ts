@@ -72,6 +72,7 @@ type Conflict = {
   status: string;
   manual_value: unknown;
   upstream_value: unknown;
+  revision: string;
   entity: { id: string; title: string };
   attribute: { code: string };
 };
@@ -84,8 +85,11 @@ const list = async (query = '', cookie = admin) => {
 
 const open = async () => (await list()).items;
 
-const resolve = (id: string, resolution: string, cookie = admin) =>
-  call('POST', `${base}/conflicts/${id}/resolve`, { resolution }, cookie);
+const resolve = (
+  { id, revision }: Pick<Conflict, 'id' | 'revision'>,
+  resolution: string,
+  cookie = admin
+) => call('POST', `${base}/conflicts/${id}/resolve`, { resolution, revision }, cookie);
 
 const shown = async (attributeId: string, locale = '*') =>
   (
@@ -303,7 +307,7 @@ describe('conflict review', () => {
 
   it('accepts the upstream value, setting the value set by hand aside', async () => {
     const conflict = await raise();
-    const response = await resolve(conflict.id, 'accept');
+    const response = await resolve(conflict, 'accept');
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       status: 'accepted',
@@ -326,7 +330,7 @@ describe('conflict review', () => {
 
   it('rejects the upstream value, which stays rejected until upstream changes again', async () => {
     const conflict = await raise();
-    expect((await resolve(conflict.id, 'reject')).status).toBe(200);
+    expect((await resolve(conflict, 'reject')).status).toBe(200);
     expect(await shown(sku)).toBe('by hand');
 
     expect(await fromErp(sku, 'E-1', 'run-2')).toBe(false);
@@ -351,13 +355,13 @@ describe('conflict review', () => {
     expect(await shown(sku)).toBe('E-1');
 
     const [conflict] = await open();
-    expect((await resolve(conflict!.id, 'reject')).status).toBe(200);
+    expect((await resolve(conflict!, 'reject')).status).toBe(200);
     expect(await shown(sku)).toBe('by hand');
   });
 
   it('dismisses a conflict, leaving both values to precedence', async () => {
     const conflict = await raise();
-    expect(await (await resolve(conflict.id, 'dismiss')).json()).toMatchObject({
+    expect(await (await resolve(conflict, 'dismiss')).json()).toMatchObject({
       status: 'dismissed'
     });
     expect(await shown(sku)).toBe('by hand');
@@ -368,7 +372,7 @@ describe('conflict review', () => {
 
   it('records the review in the history of the record', async () => {
     const conflict = await raise();
-    await resolve(conflict.id, 'accept');
+    await resolve(conflict, 'accept');
     const changes = await db.values.listChanges('default', 0, Number.MAX_SAFE_INTEGER);
     expect(changes.at(-1)).toMatchObject({
       entity_id: model,
@@ -384,7 +388,7 @@ describe('conflict review', () => {
     const before = await candidates();
     const head = await db.events.headSequence('default');
 
-    expect((await resolve(conflict.id, 'dismiss')).status).toBe(200);
+    expect((await resolve(conflict, 'dismiss')).status).toBe(200);
 
     expect(await candidates()).toEqual(before);
     expect(await shown(sku)).toBe('by hand');
@@ -428,10 +432,43 @@ describe('conflict review', () => {
 
   it('refuses a conflict that is resolved already or has changed', async () => {
     const conflict = await raise();
-    expect((await resolve(conflict.id, 'dismiss')).status).toBe(200);
-    expect((await resolve(conflict.id, 'accept')).status).toBe(409);
-    expect((await resolve('missing', 'accept')).status).toBe(404);
-    expect((await resolve(conflict.id, 'maybe')).status).toBe(400);
+    expect((await resolve(conflict, 'dismiss')).status).toBe(200);
+    expect((await resolve(conflict, 'accept')).status).toBe(409);
+    expect((await resolve({ id: 'missing', revision: '' }, 'accept')).status).toBe(404);
+    expect((await resolve(conflict, 'maybe')).status).toBe(400);
+  });
+
+  const reviewState = async () => ({
+    open: await open(),
+    candidates: await db.values.listCandidates('default', [model])
+  });
+
+  it.each([
+    ['upstream value', () => fromErp(sku, 'E-2', 'run-2')],
+    ['value set by hand', () => byHand(sku, 'by hand, edited')]
+  ])('refuses a decision made before the %s changed', async (_, change) => {
+    const reviewed = await raise();
+    await change();
+    const before = await reviewState();
+    expect(before.open).toMatchObject([{ id: reviewed.id }]);
+
+    for (const resolution of ['accept', 'reject', 'dismiss']) {
+      expect((await resolve(reviewed, resolution)).status).toBe(409);
+    }
+    expect(await reviewState()).toEqual(before);
+    expect((await resolve(before.open[0]!, 'accept')).status).toBe(200);
+  });
+
+  it('gives the record the revision of the conflict, unchanged by the same value again', async () => {
+    const reviewed = await raise();
+    await fromErp(sku, 'E-1', 'run-2');
+    const read = (await (await call('GET', path(sku))).json()) as {
+      conflicts: { conflict_id: string; conflict_revision: string }[];
+    };
+    expect(read.conflicts).toMatchObject([
+      { conflict_id: reviewed.id, conflict_revision: reviewed.revision }
+    ]);
+    expect((await resolve(reviewed, 'accept')).status).toBe(200);
   });
 
   it('holds reviewers to the records, locales and attributes they can reach', async () => {
@@ -476,14 +513,14 @@ describe('conflict review', () => {
 
     const outsider = await user('outsider', 'editor', [other]);
     expect((await list('', outsider)).total).toBe(0);
-    expect((await resolve(conflict.id, 'accept', outsider)).status).toBe(403);
+    expect((await resolve(conflict, 'accept', outsider)).status).toBe(403);
 
     const viewer = await user('viewer', 'viewer', []);
     expect((await list('', viewer)).total).toBe(1);
-    expect((await resolve(conflict.id, 'accept', viewer)).status).toBe(403);
+    expect((await resolve(conflict, 'accept', viewer)).status).toBe(403);
 
     const editor = await user('editor', 'editor', [group]);
-    expect((await resolve(conflict.id, 'dismiss', editor)).status).toBe(200);
+    expect((await resolve(conflict, 'dismiss', editor)).status).toBe(200);
 
     // The decision holds both values, so history shows it only to those who can read them
     const version = `${base}/entities/${model}/history/${await db.events.headSequence('default')}`;
@@ -511,8 +548,8 @@ describe('using upstream with more than one source', () => {
   const setSources = async (sources: string[]) =>
     expect((await call('PATCH', `${base}/attributes/${sku}`, { sources })).status).toBe(200);
 
-  const expectRefused = async (id: string, reason: string) => {
-    const response = await resolve(id, 'accept');
+  const expectRefused = async (conflict: Conflict, reason: string) => {
+    const response = await resolve(conflict, 'accept');
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ message: expect.stringContaining(reason) });
     expect(await shown(sku)).toBe('by hand');
@@ -522,38 +559,38 @@ describe('using upstream with more than one source', () => {
   it('refuses a source that loses a tie, and accepts the one that wins it', async () => {
     const { erp, plm } = await raise();
     await expectRefused(
-      plm.id,
+      plm,
       'import:erp has the same precedence as import:plm and comes first by name. ' +
         'Choose Keep mine for import:erp first'
     );
-    expect((await resolve(erp.id, 'accept')).status).toBe(200);
+    expect((await resolve(erp, 'accept')).status).toBe(200);
     expect(await shown(sku)).toBe('E-1');
   });
 
   it('accepts the losing source once the other value is rejected', async () => {
     const { erp, plm } = await raise();
-    expect((await resolve(erp.id, 'reject')).status).toBe(200);
-    expect((await resolve(plm.id, 'accept')).status).toBe(200);
+    expect((await resolve(erp, 'reject')).status).toBe(200);
+    expect((await resolve(plm, 'accept')).status).toBe(200);
     expect(await shown(sku)).toBe('P-1');
   });
 
   it('refuses a source that another takes precedence over', async () => {
     await setSources(['ui', 'import:plm', 'import:erp']);
     const { erp, plm } = await raise();
-    await expectRefused(erp.id, 'import:plm takes precedence over import:erp');
-    expect((await resolve(plm.id, 'accept')).status).toBe(200);
+    await expectRefused(erp, 'import:plm takes precedence over import:erp');
+    expect((await resolve(plm, 'accept')).status).toBe(200);
     expect(await shown(sku)).toBe('P-1');
   });
 
   it('refuses a source that may no longer write the attribute', async () => {
     const { erp } = await raise();
     await setSources(['ui', 'import:plm']);
-    await expectRefused(erp.id, 'does not let import:erp write it');
+    await expectRefused(erp, 'does not let import:erp write it');
   });
 
   it('accepts either source when both hold the same value', async () => {
     const { plm } = await raise('same', 'same');
-    expect((await resolve(plm.id, 'accept')).status).toBe(200);
+    expect((await resolve(plm, 'accept')).status).toBe(200);
     expect(await shown(sku)).toBe('same');
   });
 });

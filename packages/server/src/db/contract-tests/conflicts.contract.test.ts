@@ -126,6 +126,20 @@ for (const { driver, create, skip } of databases) {
       expect(await db.conflicts.listOpenForEntities('default', [])).toEqual([]);
     });
 
+    it('does not close a conflict updated since it was read', async () => {
+      const id = await entity();
+      const read = await db.conflicts.upsertOpen(newConflict(id));
+      await db.conflicts.upsertOpen(
+        newConflict(id, { upstream_value: 'Newer', updated_at: later })
+      );
+
+      const close = (expected: Date) =>
+        db.conflicts.closeConflict('default', read.id, 'accepted', 'u1', later, expected);
+      expect(await close(read.updated_at)).toBe(false);
+      expect(await db.conflicts.getConflict('default', read.id)).toMatchObject({ status: 'open' });
+      expect(await close(later)).toBe(true);
+    });
+
     it('closes a conflict once and opens a new one after it', async () => {
       const id = await entity();
       const conflict = await db.conflicts.upsertOpen(newConflict(id));
