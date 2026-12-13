@@ -130,6 +130,17 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
     `.catch(normalizePostgresError);
   }
 
+  async latestCandidateChangeSequence(key: CandidateKey) {
+    const [row] = await this.sql<{ latest: number | null }[]>`
+      SELECT MAX(s.sequence) AS latest FROM value_change v
+      JOIN change_set s ON s.id = v.change_set_id
+      WHERE s.workspace_id = ${key.workspace_id} AND v.entity_id = ${key.entity_id}
+        AND v.attribute_id = ${key.attribute_id} AND v.locale = ${key.locale}
+        AND v.channel = ${key.channel} AND v.source = ${key.source}
+    `.catch(normalizePostgresError);
+    return row?.latest ?? null;
+  }
+
   async latestChangeSequence(
     workspaceId: string,
     entityIds: string[],

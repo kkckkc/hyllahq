@@ -451,4 +451,42 @@ describe('review and undo', () => {
     expect(await run(done.id)).toMatchObject({ can_undo: false, undo_run_id: undone.id });
     expect((await call('POST', `${base}/bulk-actions/${done.id}/undo`)).status).toBe(409);
   });
+
+  it('keeps a later edit that returns to the value the bulk action wrote', async () => {
+    await setValue(hat, season, 'AW26');
+    const done = await apply(setSeason('SS27'), [hat]);
+    await setValue(hat, season, 'AW27');
+    await setValue(hat, season, 'SS27');
+
+    const undone = await undo(done.id);
+    expect(undone).toMatchObject({
+      status: 'succeeded',
+      progress: { changed: 0, unchanged: 1 }
+    });
+    expect(await own(hat, season)).toBe('SS27');
+    expect(await errors(undone.id)).toEqual([`${hat}:changed_since`]);
+  });
+
+  it('restores a removed value only when the removal is still the latest change', async () => {
+    await setValue(boot, season, 'AW26');
+    await setValue(hat, season, 'AW26');
+    const done = await apply(
+      { type: 'find_replace', attribute_ids: [season], find: 'AW26', replace: '' },
+      [boot, hat]
+    );
+    expect(done.progress.changed).toBe(2);
+    expect(await own(boot, season)).toBeUndefined();
+    expect(await own(hat, season)).toBeUndefined();
+    await setValue(hat, season, 'AW27');
+    await json(call('DELETE', `${base}/entities/${hat}/values/${season}/*/*`));
+
+    const undone = await undo(done.id);
+    expect(undone).toMatchObject({
+      status: 'succeeded',
+      progress: { changed: 1, unchanged: 1 }
+    });
+    expect(await own(boot, season)).toBe('AW26');
+    expect(await own(hat, season)).toBeUndefined();
+    expect(await errors(undone.id)).toEqual([`${hat}:changed_since`]);
+  });
 });

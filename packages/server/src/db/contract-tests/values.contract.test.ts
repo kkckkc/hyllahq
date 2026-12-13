@@ -3,11 +3,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AttributeDb } from '../../domain/attributes/db/attributesDatabase';
 import type { EntityDb } from '../../domain/entities/db/entitiesDatabase';
 import {
+  keyOf,
   rebuildAllProjections,
   removeValue,
   setValue,
   setValueState,
   ValueError,
+  ValueRevisionError,
   type WriteContext
 } from '../../domain/values/valueService';
 import type { DatabaseAdapter } from '../database';
@@ -195,6 +197,51 @@ for (const { driver, create, skip } of databases) {
       const candidates = await db.values.listCandidates('default', [id]);
       expect(candidates).toHaveLength(3);
       expect(candidates.find(c => c.source === 'erp')?.value).toBe('two');
+    });
+
+    it('finds the latest revision at the exact candidate address, including removal', async () => {
+      const id = await entity();
+      const address = {
+        entityId: id,
+        attributeId: text.id,
+        locale: 'en',
+        channel: 'web',
+        source: 'ui'
+      };
+      const key = keyOf(context.workspaceId, address);
+      const latest = () => db.values.latestCandidateChangeSequence(key);
+      expect(await latest()).toBeNull();
+      await setValue(db, context, address, 'original');
+      const revision = (await db.values.listChangeSets(context.workspaceId)).at(-1)!.sequence;
+
+      await setValue(db, context, { ...address, source: 'erp' }, 'another source');
+      await setValue(db, context, { ...address, locale: 'sv-SE' }, 'another locale');
+      await setValue(db, context, { ...address, channel: '' }, 'no channel');
+      await setValue(db, context, { ...address, entityId: await entity() }, 'another record');
+      expect(await latest()).toBe(revision);
+      expect(await db.values.latestCandidateChangeSequence({ ...key, workspace_id: 'other' })).toBe(
+        null
+      );
+
+      await removeValue(db, context, address);
+      const removal = (await db.values.listChangeSets(context.workspaceId)).at(-1)!.sequence;
+      expect(await db.values.getCandidate(key)).toBeNull();
+      expect(await latest()).toBe(removal);
+    });
+
+    it('rolls back a candidate write when its expected revision is stale', async () => {
+      const address = { entityId: await entity(), attributeId: text.id, source: 'ui' };
+      const key = keyOf(context.workspaceId, address);
+      await setValue(db, context, address, 'original');
+      const expectedSequence = (await db.values.latestCandidateChangeSequence(key))!;
+      await removeValue(db, context, address);
+      const removal = await db.values.latestCandidateChangeSequence(key);
+
+      await expect(
+        setValue(db, { ...context, expectedSequence }, address, 'original')
+      ).rejects.toThrow(ValueRevisionError);
+      expect(await db.values.getCandidate(key)).toBeNull();
+      expect(await db.values.latestCandidateChangeSequence(key)).toBe(removal);
     });
 
     it('finds the entities holding an exact active value at an address', async () => {

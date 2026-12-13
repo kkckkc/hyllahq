@@ -60,11 +60,8 @@ export const restoreValue = async (
   address: ValueAddress,
   state: ValueState | null
 ) => {
-  if (state === null) {
-    await removeValue(tx, context, address);
-    return;
-  }
-  await setValue(tx, context, address, state.value, {
+  if (state === null) return removeValue(tx, context, address);
+  return setValue(tx, context, address, state.value, {
     state: state.state,
     allowAxis: true,
     enforceOwnership: false
