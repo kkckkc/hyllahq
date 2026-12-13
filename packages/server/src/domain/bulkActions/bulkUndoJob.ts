@@ -17,7 +17,7 @@ import { restoreValue, type ValueState } from '../history/restoreService';
 import type { JobRecordErrorInput } from '../jobs/db/jobsDatabase';
 import type { JobDefinition } from '../jobs/jobDefinition';
 import { recordRights, runAccess } from '../transfers/transferSupport';
-import { keyOf, ValueError } from '../values/valueService';
+import { keyOf, ValueError, ValueRevisionError } from '../values/valueService';
 import { groupsByAttribute } from '../workspace/recordAccess';
 import { notifyFailed, notifyFinished } from './bulkNotifications';
 import { SKIP_MESSAGES } from './planRecord';
@@ -35,9 +35,8 @@ type Problem = Omit<JobRecordErrorInput, 'record_ref' | 'record_key'>;
 type Outcome = { restored: boolean; failed: boolean };
 
 /**
- * Puts back every value a bulk action changed, as new versions. A value that no longer holds what
- * the action wrote has been changed since and is kept. The run acts with the rights of the user
- * who started it.
+ * Puts back values whose latest revision is still the bulk action's, as new versions. The run
+ * acts with the rights of the user who started it.
  */
 export const createBulkUndoJob = (db: DatabaseAdapter): JobDefinition<BulkUndoPayload> => ({
   type: BULK_UNDO_JOB_TYPE,
@@ -81,6 +80,18 @@ export const createBulkUndoJob = (db: DatabaseAdapter): JobDefinition<BulkUndoPa
         const undo = async (change: Change): Promise<Outcome> => {
           const entityId = change.entity_id;
           const address = { entityId, ...parseValueTargetKey(change.target_key) };
+          const targetChanges = await tx.history.listValueChangesByJobAtTarget(
+            workspaceId,
+            payload.of,
+            entityId,
+            change.target_key
+          );
+          const first = targetChanges[0]!;
+          // Undo the whole change to this address once, even if the run wrote it several times.
+          if (first.sequence !== change.sequence || first.ordinal !== change.ordinal) {
+            return { restored: false, failed: false };
+          }
+          const latest = targetChanges.at(-1)!;
           const field = `${codes.get(address.attributeId) ?? address.attributeId}:${
             address.locale || '*'
           }:${address.channel || '*'}`;
@@ -92,13 +103,17 @@ export const createBulkUndoJob = (db: DatabaseAdapter): JobDefinition<BulkUndoPa
           if ((await tx.entities.getEntity(workspaceId, entityId)) === null) {
             return skip('missing', SKIP_MESSAGES.missing);
           }
-          const candidate = await tx.values.getCandidate(keyOf(workspaceId, address));
-          const current = candidate && { state: candidate.state, value: candidate.value };
-          if (isDeepStrictEqual(current, change.old_value)) {
-            return { restored: false, failed: false };
-          }
-          if (!isDeepStrictEqual(current, change.new_value)) {
+          const key = keyOf(workspaceId, address);
+          if ((await tx.values.latestCandidateChangeSequence(key)) !== latest.sequence) {
             return skip('changed_since', SKIP_MESSAGES.changed_since);
+          }
+          const candidate = await tx.values.getCandidate(key);
+          const current = candidate && { state: candidate.state, value: candidate.value };
+          if (!isDeepStrictEqual(current, latest.new_value)) {
+            return skip('changed_since', SKIP_MESSAGES.changed_since);
+          }
+          if (isDeepStrictEqual(current, first.old_value)) {
+            return { restored: false, failed: false };
           }
           const rights = await recordRights(tx, access, workspaceId, entityId, 'data.edit');
           if (!rights.value(address.locale, groups.get(address.attributeId) ?? [])) {
@@ -107,14 +122,15 @@ export const createBulkUndoJob = (db: DatabaseAdapter): JobDefinition<BulkUndoPa
 
           const before = changeSets.get(entityId);
           try {
-            await tx.core.savepoint(async savepoint => {
-              await restoreValue(
+            const restored = await tx.core.savepoint(savepoint =>
+              restoreValue(
                 savepoint,
                 {
                   workspaceId,
                   actor: userId,
                   token: payload.token_id,
                   job: runId,
+                  expectedSequence: latest.sequence,
                   // The record's values from this chunk are one version
                   lazyChangeSet: async on => {
                     let changeSet = changeSets.get(entityId);
@@ -132,18 +148,21 @@ export const createBulkUndoJob = (db: DatabaseAdapter): JobDefinition<BulkUndoPa
                   }
                 },
                 address,
-                change.old_value as ValueState | null
-              );
-            });
+                first.old_value as ValueState | null
+              )
+            );
+            return { restored, failed: false };
           } catch (error) {
             // A change set opened by what was rolled back is gone with it
             if (before === undefined) changeSets.delete(entityId);
+            if (error instanceof ValueRevisionError) {
+              return skip('changed_since', SKIP_MESSAGES.changed_since);
+            }
             if (!(error instanceof ValueError || error instanceof AttributeValueError)) {
               throw error;
             }
             return skip('invalid_value', error.message, true);
           }
-          return { restored: true, failed: false };
         };
 
         // One change set of the action is one record; count records, not values

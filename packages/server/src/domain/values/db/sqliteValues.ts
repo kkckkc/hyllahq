@@ -187,6 +187,17 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
     );
   }
 
+  async latestCandidateChangeSequence(key: CandidateKey) {
+    const row = this.get<{ latest: number | null }>(
+      `SELECT MAX(s.sequence) AS latest FROM value_change v
+       CROSS JOIN change_set s ON s.id = v.change_set_id
+       WHERE s.workspace_id = ? AND v.entity_id = ? AND v.attribute_id = ?
+         AND v.locale = ? AND v.channel = ? AND v.source = ?`,
+      keyParams(key)
+    );
+    return row?.latest ?? null;
+  }
+
   async latestChangeSequence(
     workspaceId: string,
     entityIds: string[],

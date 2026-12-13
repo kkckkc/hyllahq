@@ -39,6 +39,7 @@ import { refreshCompleteness } from '../completeness/completenessService';
 import { markQualityStale } from '../quality/markStale';
 
 export class ValueError extends Error {}
+export class ValueRevisionError extends Error {}
 
 /** The attribute's ownership policy does not let the source write it. */
 export class OwnershipError extends ValueError {}
@@ -84,6 +85,8 @@ export type WriteContext = {
    * changes, so that work which changes nothing leaves no empty version
    */
   lazyChangeSet?: (db: DatabaseAdapter) => Promise<ChangeSetHandle>;
+  /** Requires this value revision. Roll back the write if the revision check throws. */
+  expectedSequence?: number;
   /**
    * Collects the records whose projection a write leaves stale, for a caller that writes several
    * values: it rebuilds each of them once, in the same transaction, instead of after every value
@@ -454,10 +457,18 @@ const applyChange = async (
     const previous = await tx.values.getCandidate(key);
     const updated = next(previous);
 
-    if (previous === null && updated === null) return false;
-
     if (updated) await tx.values.upsertCandidate(updated);
-    else await tx.values.deleteCandidate(key);
+    else if (previous) await tx.values.deleteCandidate(key);
+
+    // The mutation locks the candidate, including the key of a recreated value. Check before
+    // recording our own revision so a concurrent edit that committed while we waited is visible.
+    if (
+      context.expectedSequence !== undefined &&
+      (await tx.values.latestCandidateChangeSequence(key)) !== context.expectedSequence
+    ) {
+      throw new ValueRevisionError('The value revision changed');
+    }
+    if (previous === null && updated === null) return false;
     await syncConflicts(tx, context, key, previous, updated);
 
     const changeSet =

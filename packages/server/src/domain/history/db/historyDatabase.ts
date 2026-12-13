@@ -65,6 +65,13 @@ export type HistoryDatabase = {
     after: ChangeCursor | null,
     limit: number
   ): Promise<(EntityChangeDb & { sequence: number })[]>;
+  /** All changes a job made to one value, in the order it made them. */
+  listValueChangesByJobAtTarget(
+    workspaceId: string,
+    job: string,
+    entityId: string,
+    targetKey: string
+  ): Promise<(EntityChangeDb & { sequence: number })[]>;
   /** Changes to the record with `after < sequence <= upTo`, in sequence order. */
   listChangesBetween(
     workspaceId: string,

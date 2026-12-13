@@ -123,6 +123,23 @@ export class SqliteHistoryDatabase extends SqliteDatabaseBase implements History
     );
   }
 
+  async listValueChangesByJobAtTarget(
+    workspaceId: string,
+    job: string,
+    entityId: string,
+    targetKey: string
+  ) {
+    return this.all(
+      `SELECT e.*, c.sequence
+       FROM entity_change e CROSS JOIN change_set c ON c.id = e.change_set_id
+       WHERE e.workspace_id = ? AND e.entity_id = ? AND e.kind = 'value'
+         AND e.target_key = ? AND c.job = ?
+       ORDER BY c.sequence, e.ordinal`,
+      [workspaceId, entityId, targetKey, job],
+      mapChange
+    );
+  }
+
   async listChangesBetween(
     workspaceId: string,
     entityId: string,
