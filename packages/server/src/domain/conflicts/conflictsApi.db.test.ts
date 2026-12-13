@@ -372,6 +372,54 @@ describe('conflict review', () => {
     });
   });
 
+  it('records a dismissal in history and audit, leaving the candidates as they are', async () => {
+    const conflict = await raise();
+    const candidates = () => db.values.listCandidates('default', [model]);
+    const before = await candidates();
+    const head = await db.events.headSequence('default');
+
+    expect((await resolve(conflict, 'dismiss')).status).toBe(200);
+
+    expect(await candidates()).toEqual(before);
+    expect(await shown(sku)).toBe('by hand');
+    const get = async (url: string) => (await call('GET', `${base}${url}`)).json();
+    const sequence = await db.events.headSequence('default');
+    expect(sequence).toBe(head + 1);
+    const key = `${sku}|||import:erp`;
+    const values = { manual_value: 'by hand', upstream_value: 'E-1' };
+    expect(await get(`/entities/${model}/history/${sequence}`)).toMatchObject({
+      version: {
+        actor: expect.any(String),
+        message: 'Dismissed the conflict with the value from import:erp'
+      },
+      changes: [
+        {
+          kind: 'conflict',
+          target_key: key,
+          old_value: { status: 'open', ...values },
+          new_value: { status: 'dismissed', ...values }
+        }
+      ]
+    });
+    const admins = await db.auth.getUserByUsername('admin');
+    expect(await get(`/audit?entity_id=${model}&limit=1`)).toMatchObject({
+      items: [
+        {
+          sequence,
+          actor: admins!.id,
+          target_kind: 'value',
+          target_id: sku,
+          old_value: { locale: '', channel: '', source: 'import:erp', status: 'open' },
+          new_value: { locale: '', channel: '', source: 'import:erp', status: 'dismissed' }
+        }
+      ]
+    });
+    expect(await get(`/events?after=${head}`)).toMatchObject({ events: [], position: sequence });
+
+    const restored = await call('POST', `${base}/entities/${model}/history/${head}/restore`);
+    expect(await restored.json()).toEqual({ sequence: null });
+  });
+
   it('refuses a conflict that is resolved already or has changed', async () => {
     const conflict = await raise();
     expect((await resolve(conflict, 'dismiss')).status).toBe(200);
@@ -462,6 +510,17 @@ describe('conflict review', () => {
     expect((await resolve(conflict, 'accept', viewer)).status).toBe(403);
 
     const editor = await user('editor', 'editor', [group]);
-    expect((await resolve(conflict, 'accept', editor)).status).toBe(200);
+    expect((await resolve(conflict, 'dismiss', editor)).status).toBe(200);
+
+    // The decision holds both values, so history shows it only to those who can read them
+    const version = `${base}/entities/${model}/history/${await db.events.headSequence('default')}`;
+    const changes = async (cookie: string) =>
+      (
+        (await (await call('GET', version, undefined, cookie)).json()) as {
+          changes: unknown[];
+        }
+      ).changes;
+    expect(await changes(viewer)).toMatchObject([{ kind: 'conflict' }]);
+    expect(await changes(outsider)).toEqual([]);
   });
 });

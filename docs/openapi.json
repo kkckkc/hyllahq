@@ -40140,7 +40140,8 @@
                               "identifier",
                               "asset",
                               "asset_hidden",
-                              "asset_alt"
+                              "asset_alt",
+                              "conflict"
                             ],
                             "type": "string"
                           },
@@ -40242,7 +40243,8 @@
                               "identifier",
                               "asset",
                               "asset_hidden",
-                              "asset_alt"
+                              "asset_alt",
+                              "conflict"
                             ],
                             "type": "string"
                           },
@@ -45054,7 +45056,8 @@
                                         "identifier",
                                         "asset",
                                         "asset_hidden",
-                                        "asset_alt"
+                                        "asset_alt",
+                                        "conflict"
                                       ],
                                       "type": "string"
                                     },

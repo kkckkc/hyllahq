@@ -308,9 +308,10 @@ standalone workspace is the same as one where the UI owns everything.
 - Precedence is unchanged: an owning upstream source still shows at once, but the conflict is
   raised all the same.
 - Resolving: `accept` rejects the `ui` candidate, `reject` rejects the upstream one, `dismiss`
-  changes no value. Each is a normal change with history and audit. A rejected upstream value
-  stays rejected when the source sends the same value again; a different one activates it and
-  raises a new conflict.
+  changes no value. Each is recorded in history and audit: a dismissal as a `conflict` history
+  change holding both values, which makes no change-feed event and which a restore leaves alone.
+  A rejected upstream value stays rejected when the source sends the same value again; a different
+  one activates it and raises a new conflict.
 - A resolved value lists `conflict_id` on each entry of `conflicts` that has an open conflict.
 
 ### Precedence per group (#12)

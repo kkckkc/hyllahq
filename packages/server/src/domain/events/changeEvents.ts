@@ -60,7 +60,8 @@ const entityActions = (audit: AuditEventDb[]) => {
  * Turns change sets into events, in order. Per change set and record there is one record event
  * (created, updated or deleted, with its field, catalog, relation, category and identifier
  * changes) and one event with its value changes; every definition that changed is an event of its
- * own. Changes that cancel out within a change set are left out.
+ * own. Changes that cancel out within a change set are left out, as are conflict decisions,
+ * which change no data.
  */
 export const buildEvents = (sets: readonly ChangeSetEventsDb[]): BuiltEvent[] => {
   const built: BuiltEvent[] = [];
@@ -94,7 +95,9 @@ export const buildEvents = (sets: readonly ChangeSetEventsDb[]): BuiltEvent[] =>
       };
       const loggedCatalogs =
         catalogsOf(logged?.event.old_value) ?? catalogsOf(logged?.event.new_value);
-      const recordChanges = net.filter(change => change.kind !== 'value');
+      const recordChanges = net.filter(
+        change => change.kind !== 'value' && change.kind !== 'conflict'
+      );
       const valueChanges = net.filter(change => change.kind === 'value');
       const action = logged?.action;
       if (
