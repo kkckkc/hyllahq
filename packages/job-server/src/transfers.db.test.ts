@@ -305,6 +305,25 @@ describe('imports', () => {
     expect(rows).toHaveLength(4);
   });
 
+  it('leaves what search and records show current after a row of several values', async () => {
+    const file = await json<{ id: string }>(upload('ERP,Name,Weight\nE-1,Chair,4.5\n'));
+    await json(call('POST', `${base}/transfers/imports`, mapping(file.id)));
+    await runJobs();
+
+    expect((await db.values.getResolved('default', chair)) ?? {}).toMatchObject({
+      [name]: { 'en|': 'Chair' },
+      [weight]: { '|': 4.5 }
+    });
+    const found = await db.entities.searchEntities('default', {
+      entity_type_id: typeId,
+      attribute_filters: [{ attribute_id: weight, min: '4.5', max: '4.5' }],
+      q: 'chair',
+      limit: 10,
+      offset: 0
+    });
+    expect(found.items.map(item => item.entity.id)).toEqual([chair]);
+  });
+
   it('records each row as one version under the import source, and skips unchanged values', async () => {
     const text = 'ERP,Name,Weight\nE-1,Chair,4.5\n';
     const first = await json<{ id: string }>(upload(text));

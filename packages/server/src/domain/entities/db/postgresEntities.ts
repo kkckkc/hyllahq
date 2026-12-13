@@ -433,8 +433,12 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       )`
       }
       ${
-        scored && filter.completeness_max !== undefined
-          ? this.sql`AND ${score} <= ${filter.completeness_max}`
+        // Below 100 only a record with a row can match, which finds them without scoring each one
+        scored && filter.completeness_max !== undefined && filter.completeness_max < 100
+          ? this.sql`AND EXISTS (SELECT 1 FROM completeness c
+        WHERE c.workspace_id = e.workspace_id AND c.entity_id = e.id
+          AND c.channel = ${filter.completeness_channel!} AND c.locale = ${filter.completeness_locale!}
+          AND c.required > 0 AND (c.filled * 100) / c.required <= ${filter.completeness_max})`
           : this.sql``
       }
       ${
@@ -448,12 +452,14 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
 
   async countFacets(workspaceId: string, asked: EntityMatchFilter, facetIds: readonly string[]) {
     const filter = withoutImpliedReach(asked);
-    const facets: Record<string, FacetValue[]> = {};
-    for (const facetId of facetIds) {
-      const counted = withoutFacet(filter, facetId);
-      facets[facetId] = [...(await this.facetRows(workspaceId, counted, facetId))];
-    }
-    return facets;
+    // Each facet is a query of its own, so they are counted side by side
+    const counted = await Promise.all(
+      facetIds.map(async facetId => {
+        const rows = await this.facetRows(workspaceId, withoutFacet(filter, facetId), facetId);
+        return [facetId, [...rows]] as [string, FacetValue[]];
+      })
+    );
+    return Object.fromEntries(counted);
   }
 
   private async facetRows(workspaceId: string, filter: EntityMatchFilter, facetId: string) {

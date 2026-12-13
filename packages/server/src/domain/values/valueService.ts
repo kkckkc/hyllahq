@@ -80,6 +80,11 @@ export type WriteContext = {
    * changes, so that work which changes nothing leaves no empty version
    */
   lazyChangeSet?: (db: DatabaseAdapter) => Promise<ChangeSetHandle>;
+  /**
+   * Collects the records whose projection a write leaves stale, for a caller that writes several
+   * values: it rebuilds each of them once, in the same transaction, instead of after every value
+   */
+  staleRecords?: Set<string>;
 };
 
 export type ValueAddress = {
@@ -490,7 +495,8 @@ const applyChange = async (
     ]);
 
     for (const id of await subtree(tx, context.workspaceId, key.entity_id)) {
-      await rebuildProjection(tx, context.workspaceId, id, options);
+      if (context.staleRecords) context.staleRecords.add(id);
+      else await rebuildProjection(tx, context.workspaceId, id, options);
     }
     return true;
   });

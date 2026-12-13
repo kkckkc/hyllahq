@@ -556,6 +556,20 @@ for (const { driver, create, skip } of databases) {
       expect(await ids({ status: 'active' })).toEqual([trousers.id]);
       expect(await ids({ family_id: second.id })).toEqual([trousers.id]);
 
+      // Completeness: no row, or nothing required, counts as complete
+      const scored = (id: string, filled: number, required: number) =>
+        db.completeness.replaceForEntity('default', id, [
+          { channel: 'web', locale: 'sv', required, filled, missing: [] }
+        ]);
+      await scored(shirt.id, 1, 2);
+      await scored(trousers.id, 0, 0);
+      const atMost = (max: number) =>
+        ids({ completeness_channel: 'web', completeness_locale: 'sv', completeness_max: max });
+      expect(await atMost(49)).toEqual([]);
+      expect(await atMost(50)).toEqual([shirt.id]);
+      expect(await atMost(99)).toEqual([shirt.id]);
+      expect(await atMost(100)).toEqual([shirt.id, trousers.id, bare.id]);
+
       // Text: values, ignoring case; identifiers; id; never proposed values or variants
       expect(await ids({ q: 'red SHIRT' })).toEqual([shirt.id]);
       expect(await ids({ q: 'item-47' })).toEqual([bare.id]);

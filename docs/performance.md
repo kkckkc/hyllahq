@@ -42,19 +42,22 @@ The `Load test` workflow runs both databases weekly and on demand. It does not b
 
 ## Results
 
-Measured on an Apple Silicon laptop, p95 at 100 000 products. "Before" is a full run; "after" is a
-run of the changed scenarios only, with fewer rounds. Administrator / limited viewer.
+Measured on an Apple Silicon laptop, p95 at 100 000 products, before and after the work on these
+targets. Administrator / limited viewer.
 
 | Operation           | SQLite before | SQLite after  | PostgreSQL before | PostgreSQL after |
 | ------------------- | ------------- | ------------- | ----------------- | ---------------- |
-| Search, two filters | 145 / 223 ms  | 95 / 116 ms   | 9.3 / 35 s        | 63 / 104 ms      |
-| Search, category    | 106 / 134 ms  | 68 / 92 ms    | 0.4 / 5.2 s       | 139 / 135 ms     |
-| Search, incomplete  | 188 / 236 ms  | 181 / 254 ms  | 0.6 / 1.3 s       | 675 / 343 ms     |
-| Search, outdated    | 1.5 / 1.7 s   | 770 / 745 ms  | 5.3 / 4.8 s       | 2.7 / 2.6 s      |
-| Facets, no filter   | 1.1 / 1.0 s   | 1.1 / 0.8 s   | 1.3 / 0.5 s       | 1.4 / 0.5 s      |
-| Facets, filtered    | 0.7 / 1.2 s   | 0.6 / 0.7 s   | 7.0 / 92 s        | 0.5 / 0.7 s      |
-| Export              | 124 records/s | 778 records/s | 269 records/s     | not re-measured  |
-| Import              | 61 records/s  | 76 records/s  | 45 records/s      | not re-measured  |
+| Search, two filters | 145 / 223 ms  | 85 / 125 ms   | 9.3 / 35 s        | 120 / 137 ms     |
+| Search, category    | 106 / 134 ms  | 95 / 99 ms    | 0.4 / 5.2 s       | 135 / 138 ms     |
+| Search, incomplete  | 188 / 236 ms  | 193 / 253 ms  | 0.6 / 1.3 s       | 92 / 79 ms       |
+| Search, outdated    | 1.5 / 1.7 s   | 839 / 751 ms  | 5.3 / 4.8 s       | 2.5 / 2.7 s      |
+| Facets, no filter   | 1.1 / 1.0 s   | 1.1 / 0.9 s   | 1.3 / 0.5 s       | 0.6 / 0.2 s      |
+| Facets, filtered    | 0.7 / 1.2 s   | 0.7 / 0.7 s   | 7.0 / 92 s        | 0.5 / 0.6 s      |
+| Export              | 124 records/s | 772 records/s | 269 records/s     | 230 records/s    |
+| Import              | 61 records/s  | 188 records/s | 45 records/s      | 123 records/s    |
+
+The import figures after were measured on fewer rows (2000 on PostgreSQL) or a smaller catalog
+(5000 products on SQLite), so confirm them with a full run.
 
 Before these measurements, at 10 000 products, the outdated-translation filter took 286 s on SQLite
 and about 100 s on PostgreSQL, and a restricted viewer's completeness overview 66 s on PostgreSQL.
@@ -65,11 +68,8 @@ it now takes about 140 ms.
 
 - **Outdated translations** read every translation in the language to find the outdated ones.
   Meeting the target needs the outdated state to be stored when a source value changes.
-- **Import** rebuilds a record's derived data once for every value written, so a row with three
-  columns rebuilds it three times. It should rebuild once per row.
-- **Facets without a filter** are counted one after another over the whole catalog, and are just
-  over the target.
-- **Search for incomplete records** is just over the target on PostgreSQL.
+- **Facets without a filter** on SQLite are counted one after another over the whole catalog, and
+  are just over the target.
 
 Not measured by the load test, and expected to grow with the catalog: the lists of all records, of a
 catalog's records and of a category's records are not paged; the channel export runs within one
