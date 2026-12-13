@@ -16,8 +16,28 @@ export type PasswordAuthProvider = {
   authenticate(credentials: PasswordCredentials): Promise<AuthenticationResult>;
 };
 
+/** What has to survive the trip to the identity provider and back, in the person's browser. */
+export type LoginFlow = { state: string; nonce: string; codeVerifier: string };
+
+export type RedirectAuthenticationResult =
+  | { status: 'ok'; user: UserDbResult }
+  /** `username` identifies who tried, for the security log. */
+  | { status: 'inactive' | 'account_exists'; username: string };
+
+export type RedirectAuthProvider = {
+  kind: 'redirect';
+  describe(): Omit<AuthConfig, 'email_enabled'>;
+  /** The address to send the person to, and what is needed when they come back. */
+  startLogin(): Promise<{ url: string; flow: LoginFlow }>;
+  /** Rejects if the answer of the identity provider does not check out. */
+  completeLogin(
+    callbackParams: URLSearchParams,
+    flow: LoginFlow
+  ): Promise<RedirectAuthenticationResult>;
+};
+
 /**
- * How users prove who they are. Session handling (tokens, cookies) is shared by all providers.
- * Redirect-based providers such as OIDC become further members of this union, told apart by `kind`.
+ * How users prove who they are, told apart by `kind`. Session handling (tokens, cookies) is shared
+ * by all providers.
  */
-export type AuthProvider = PasswordAuthProvider;
+export type AuthProvider = PasswordAuthProvider | RedirectAuthProvider;

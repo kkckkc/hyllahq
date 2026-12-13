@@ -69,7 +69,8 @@ export type SecurityEventType =
   | 'invite_accepted'
   | 'invite_declined'
   | 'password_reset_requested'
-  | 'password_reset_completed';
+  | 'password_reset_completed'
+  | 'identity_linked';
 
 export type SecurityEventDb = {
   id: string;
@@ -126,6 +127,14 @@ export type PasswordResetDb = {
   consumed_at: Date | null;
 };
 
+/** An account at an identity provider that signs in as a user. */
+export type IdentityDb = {
+  issuer: string;
+  subject: string;
+  user_id: string;
+  created_at: Date;
+};
+
 export type AuthDatabase = {
   countUsers(): Promise<number>;
   createUser(user: UserDbCreate): Promise<UserDbResult>;
@@ -141,6 +150,11 @@ export type AuthDatabase = {
   listServiceAccounts(workspaceId: string): Promise<UserDbResult[]>;
   /** Applies the given fields. Returns null if the user does not exist. */
   updateUser(id: string, changes: UserDbUpdate, at: Date): Promise<UserDbResult | null>;
+
+  getIdentity(issuer: string, subject: string): Promise<IdentityDb | null>;
+  /** Fails with `unique` if the identity is taken, or the user has one from the issuer. */
+  createIdentity(identity: IdentityDb): Promise<void>;
+  listUserIdentities(userId: string): Promise<IdentityDb[]>;
 
   createRefreshSession(session: RefreshSessionDb): Promise<void>;
   getRefreshSessionById(id: string): Promise<RefreshSessionDb | null>;

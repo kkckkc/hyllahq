@@ -28,6 +28,7 @@
     "h3": "2.0.8",
     "jsonwebtoken": "^9.0.2",
     "nodemailer": "^10.6.6",
+    "openid-client": "^6.9.1",
     "postgres": "^4.1.1",
     "resend": "^6.44.0",
     "sharp": "^0.35.6",

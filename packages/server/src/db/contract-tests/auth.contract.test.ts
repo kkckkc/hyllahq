@@ -63,6 +63,29 @@ for (const { driver, create, skip } of databases) {
       expect(await db.auth.getUserByUsername('john')).toBeNull();
     });
 
+    it('keeps one identity per issuer and user', async () => {
+      const { id } = await db.auth.createUser(user());
+      const identity = {
+        issuer: 'https://idp.example',
+        subject: 's1',
+        user_id: id,
+        created_at: now
+      };
+      await db.auth.createIdentity(identity);
+
+      expect(await db.auth.getIdentity(identity.issuer, 's1')).toEqual(identity);
+      expect(await db.auth.getIdentity(identity.issuer, 'S1')).toBeNull();
+      await db.auth.createIdentity({ ...identity, issuer: 'https://other.example' });
+      expect(await db.auth.listUserIdentities(id)).toHaveLength(2);
+      await expect(db.auth.createIdentity({ ...identity, subject: 's2' })).rejects.toMatchObject({
+        code: 'unique'
+      });
+      const second = await db.auth.createUser(user({ username: 'john', email: null }));
+      await expect(
+        db.auth.createIdentity({ ...identity, user_id: second.id })
+      ).rejects.toMatchObject({ code: 'unique' });
+    });
+
     it('keeps service accounts per workspace', async () => {
       await db.workspaces.createWorkspace({
         id: 'hemma',

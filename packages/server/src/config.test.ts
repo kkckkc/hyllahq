@@ -82,7 +82,8 @@ describe('loadServerConfig', () => {
   it.each([
     [{}, 'JWT_SECRET is required'],
     [{ JWT_SECRET: 'short' }, 'at least 32 characters'],
-    [{ JWT_SECRET: secret, AUTH_MODE: 'oidc' }, 'AUTH_MODE'],
+    [{ JWT_SECRET: secret, AUTH_MODE: 'saml' }, 'AUTH_MODE'],
+    [{ JWT_SECRET: secret, AUTH_MODE: 'oidc' }, 'OIDC_ISSUER'],
     [{ JWT_SECRET: secret, JWT_ACCESS_TOKEN_EXPIRY: 'soon' }, 'Expected a duration'],
     [{ JWT_SECRET: secret, TRUSTED_PROXIES: 'nginx' }, 'Not an IP address'],
     [{ JWT_SECRET: secret, DEV_API_DELAY_MS: '-5' }, 'DEV_API_DELAY_MS'],
@@ -275,5 +276,44 @@ describe('loadEmailConfig', () => {
     expect(() =>
       loadEmailConfig({ ...production, EMAIL_PROVIDER: 'log', PUBLIC_APP_URL: 'http://pim.test' })
     ).toThrow('https');
+  });
+});
+
+describe('loadServerConfig with oidc', () => {
+  const env = {
+    JWT_SECRET: 'x'.repeat(32),
+    AUTH_MODE: 'oidc',
+    OIDC_ISSUER: 'https://id.example.com',
+    OIDC_CLIENT_ID: 'hylla',
+    OIDC_CLIENT_SECRET: 'secret',
+    PUBLIC_APP_URL: 'https://pim.example.com/'
+  };
+
+  it('reads the provider settings', () => {
+    expect(loadServerConfig(env).oidc).toEqual({
+      issuer: 'https://id.example.com',
+      clientId: 'hylla',
+      clientSecret: 'secret',
+      scopes: 'openid profile email',
+      providerName: undefined,
+      trustEmail: false,
+      publicAppUrl: 'https://pim.example.com'
+    });
+  });
+
+  it.each(['OIDC_ISSUER', 'OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET', 'PUBLIC_APP_URL'])(
+    'requires %s',
+    name => {
+      expect(() => loadServerConfig({ ...env, [name]: '' })).toThrow(name);
+    }
+  );
+
+  it.each(['OIDC_ISSUER', 'PUBLIC_APP_URL'])('requires https for %s in production', name => {
+    const insecure = { ...env, [name]: 'http://id.example.com' };
+
+    expect(() => loadServerConfig(insecure)).not.toThrow();
+    expect(() => loadServerConfig({ ...insecure, NODE_ENV: 'production' })).toThrow(
+      `${name} must use https`
+    );
   });
 });

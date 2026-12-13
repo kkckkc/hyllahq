@@ -164,6 +164,9 @@ const publicAuthRouter = publicRouter.router({
 
     login: publicRouter.auth.login.handler(async ({ input, context }) => {
       const { db, authProvider } = context;
+      if (authProvider.kind !== 'password') {
+        throw new ORPCError('FORBIDDEN', { message: 'Sign in with the identity provider' });
+      }
       const clientIp = clientIpOf(context);
       const account = await authProvider.accountKey(input.username);
 

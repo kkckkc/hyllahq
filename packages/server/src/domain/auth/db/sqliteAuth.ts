@@ -1,6 +1,7 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
   AuthDatabase,
+  IdentityDb,
   InviteDb,
   InviteDbUpdate,
   InviteStatus,
@@ -23,6 +24,11 @@ const mapUser = (row: Record<string, unknown>): UserDbResult => ({
   created_at: new Date(row['created_at'] as string),
   updated_at: new Date(row['updated_at'] as string),
   last_login_at: toDate(row['last_login_at'])
+});
+
+const mapIdentity = (row: Record<string, unknown>): IdentityDb => ({
+  ...(row as IdentityDb),
+  created_at: new Date(row['created_at'] as string)
 });
 
 const mapSession = (row: Record<string, unknown>): RefreshSessionDb => ({
@@ -131,6 +137,29 @@ export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDataba
       id
     ]);
     return this.getUser(id);
+  }
+
+  async getIdentity(issuer: string, subject: string) {
+    return this.get(
+      'SELECT * FROM auth_identity WHERE issuer = ? AND subject = ?',
+      [issuer, subject],
+      mapIdentity
+    );
+  }
+
+  async createIdentity(identity: IdentityDb) {
+    this.run(
+      'INSERT INTO auth_identity (issuer, subject, user_id, created_at) VALUES (?, ?, ?, ?)',
+      [identity.issuer, identity.subject, identity.user_id, identity.created_at.toISOString()]
+    );
+  }
+
+  async listUserIdentities(userId: string) {
+    return this.all(
+      'SELECT * FROM auth_identity WHERE user_id = ? ORDER BY issuer',
+      [userId],
+      mapIdentity
+    );
   }
 
   async createRefreshSession(session: RefreshSessionDb) {

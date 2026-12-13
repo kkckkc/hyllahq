@@ -63,7 +63,7 @@ const storageEnvSchema = z.discriminatedUnion('STORAGE_DRIVER', [
 const serverEnvSchema = z.object({
   NODE_ENV: z.string().default('development'),
   PORT: z.coerce.number().int().positive().default(3100),
-  AUTH_MODE: z.enum(['local']).default('local'),
+  AUTH_MODE: z.enum(['local', 'oidc']).default('local'),
   JWT_SECRET: z
     .string({ error: 'JWT_SECRET is required' })
     .min(32, 'JWT_SECRET must be at least 32 characters'),
@@ -158,6 +158,23 @@ const emailEnvSchema = z.object({
   RESEND_API_KEY: z.string().trim().optional()
 });
 
+const oidcEnvSchema = z.object({
+  NODE_ENV: z.string().default('development'),
+  OIDC_ISSUER: z.url({
+    protocol: /^https?$/,
+    error: 'OIDC_ISSUER is required for oidc and must be a URL'
+  }),
+  OIDC_CLIENT_ID: z.string({ error: 'OIDC_CLIENT_ID is required' }),
+  OIDC_CLIENT_SECRET: z.string({ error: 'OIDC_CLIENT_SECRET is required' }),
+  OIDC_SCOPES: z.string().default('openid profile email'),
+  OIDC_PROVIDER_NAME: z.string().trim().optional(),
+  OIDC_TRUST_EMAIL: z.enum(['true', 'false']).default('false'),
+  PUBLIC_APP_URL: z.url({
+    protocol: /^https?$/,
+    error: 'PUBLIC_APP_URL is required for oidc and must be a URL'
+  })
+});
+
 type Env = Record<string, string | undefined>;
 
 // Relative SQLite and file storage paths start here, so that every process uses the same files
@@ -210,10 +227,25 @@ export type EmailConfig = {
     }
 );
 
+export type OidcConfig = {
+  issuer: string;
+  clientId: string;
+  clientSecret: string;
+  scopes: string;
+  /** Names the sign-in button. */
+  providerName?: string;
+  /** Treats emails as verified, for providers that do not send `email_verified`. */
+  trustEmail: boolean;
+  /** Where people reach the web app, without a trailing slash; the redirect URI is under it. */
+  publicAppUrl: string;
+};
+
 export type ServerConfig = {
   port: number;
   isProduction: boolean;
-  authMode: 'local';
+  authMode: 'local' | 'oidc';
+  /** Set when `authMode` is `oidc`. */
+  oidc?: OidcConfig;
   trustedProxies: string[];
   /** Directory with the built web app, served by the server when set */
   webDistDir?: string;
@@ -366,6 +398,26 @@ export const loadEmailConfig = (env: Env): EmailConfig | undefined => {
   };
 };
 
+const loadOidcConfig = (env: Env): OidcConfig => {
+  const values = parse(oidcEnvSchema, withoutEmpty(env));
+  if (values.NODE_ENV === 'production') {
+    for (const key of ['OIDC_ISSUER', 'PUBLIC_APP_URL'] as const) {
+      if (!values[key].startsWith('https:')) {
+        throw new Error(`Invalid configuration:\n${key} must use https in production`);
+      }
+    }
+  }
+  return {
+    issuer: values.OIDC_ISSUER,
+    clientId: values.OIDC_CLIENT_ID,
+    clientSecret: values.OIDC_CLIENT_SECRET,
+    scopes: values.OIDC_SCOPES,
+    providerName: values.OIDC_PROVIDER_NAME,
+    trustEmail: values.OIDC_TRUST_EMAIL === 'true',
+    publicAppUrl: values.PUBLIC_APP_URL.replace(/\/+$/, '')
+  };
+};
+
 export const loadDbConfig = (env: Env): DbConfig => {
   const values = withoutEmpty(env);
   const db = parse(dbEnvSchema, {
@@ -449,6 +501,7 @@ export const loadServerConfig = (env: Env): ServerConfig => {
     port: values.PORT,
     isProduction,
     authMode: values.AUTH_MODE,
+    oidc: values.AUTH_MODE === 'oidc' ? loadOidcConfig(env) : undefined,
     trustedProxies: values.TRUSTED_PROXIES,
     webDistDir: values.WEB_DIST_DIR ? resolve(values.WEB_DIST_DIR) : undefined,
     logging: {

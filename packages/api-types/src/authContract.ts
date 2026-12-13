@@ -6,7 +6,8 @@ import { newPasswordSchema } from './usersContract';
 /** What the login screen needs to know about the active auth provider. */
 const authConfigSchema = z.object({
   mode: z.string(),
-  kind: z.enum(['password']),
+  kind: z.enum(['password', 'redirect']),
+  provider_name: z.string().optional().describe('What the single sign-on button is named after'),
   email_enabled: z
     .boolean()
     .describe('Whether email can be sent, so that invites and password reset are offered')
