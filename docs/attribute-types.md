@@ -52,6 +52,10 @@ needs the database. Both return a message for users, or nothing.
 | `sample`                            | The preview in the attribute editor                                |
 | `grid`                              | Editing as text in the grid; left out when the grid cannot edit it |
 
+A type whose values are running text in the language of their locale implements `prose`, which
+returns the plain text (or null). Quality criteria measure and spell-check that text; `text` and
+`rich_text` implement it.
+
 `custom.tsx` has what a plugin needs for the common case: `customDrafts` (the input edits the value
 itself), `customSettings` (the settings component edits `draft.custom`) and `cellGrid` (grid editing
 through the CSV cells).
@@ -91,6 +95,12 @@ export const dppPlugin: ServerPlugin = {
   ],
   entityTypes: [{ code: 'certificate', label: 'Certificate', baseGroups: ['dpp.passport'] }]
 };
+```
+
+A plugin can also add spell checkers, chosen with `SPELLCHECK_PROVIDER=<plugin>.<code>`:
+
+```ts
+spellCheckers: [{ code: 'words', create: () => ({ check: async (text, locale) => ... }) }]
 ```
 
 The server brings every workspace up to date when it starts, and a new workspace gets the items when

@@ -7,10 +7,8 @@ import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { effectiveRequirements } from '../entities/familyRules';
 import { loadAttributeSet } from '../requirements/requirementsOrpc';
-import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
-import { parseAttributeValue } from '../attributes/attributeValues';
-import type { AttributeDefinition } from '../attributes/attributeValues';
-import { readValues, uniqueConflict } from '../values/valueService';
+import { readValues } from '../values/valueService';
+import { brokenRules } from './valueIssues';
 import { viewableValues } from '../workspace/recordAccess';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -97,32 +95,7 @@ const router = base.router({
       for (const candidate of await db.values.listCandidates(input.workspace, [input.id])) {
         const attribute = attributes.get(candidate.attribute_id);
         if (!attribute || candidate.state !== 'active' || !inSet.has(attribute.id)) continue;
-        const messages: string[] = [];
-        try {
-          parseAttributeValue(
-            {
-              type: attribute.type,
-              config: attribute.config
-            } as AttributeDefinition,
-            candidate.value,
-            { previous: candidate.value, warnings: messages }
-          );
-          const conflict = await uniqueConflict(
-            db,
-            input.workspace,
-            attribute,
-            {
-              entityId: input.id,
-              locale: candidate.locale,
-              channel: candidate.channel
-            },
-            candidate.value
-          );
-          if (conflict !== null) messages.push(conflict);
-        } catch (error) {
-          if (!(error instanceof AttributeValueError)) throw error;
-          messages.push(error.message);
-        }
+        const messages = await brokenRules(db, input.workspace, input.id, attribute, candidate);
         for (const message of messages) {
           issues.push({
             attribute_id: attribute.id,

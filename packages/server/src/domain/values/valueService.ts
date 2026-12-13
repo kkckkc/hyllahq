@@ -33,6 +33,7 @@ import {
 import type { ConflictDb } from '../conflicts/db/conflictsDatabase';
 import { policiesByAttribute, policyOf } from '../attributes/attributePolicy';
 import { refreshCompleteness } from '../completeness/completenessService';
+import { markQualityStale } from '../quality/markStale';
 
 export class ValueError extends Error {}
 
@@ -739,6 +740,8 @@ export const markCurrent = async (
     });
     const chain = await entityChain(tx, context.workspaceId, address.entityId);
     await tx.values.refreshOutdatedTranslations(context.workspaceId, chain);
+    // Variants below may inherit the translation
+    await markQualityStale(tx, context.workspaceId);
   });
 };
 

@@ -124,6 +124,17 @@ const jobServerEnvSchema = z
     message: 'JOB_SERVER_LEASE_DURATION_MS must be greater than JOB_SERVER_HEARTBEAT_INTERVAL_MS'
   });
 
+const spellCheckEnvSchema = z
+  .object({
+    /** `none`, `languagetool` or a plugin's checker; the registry refuses a code it does not know */
+    SPELLCHECK_PROVIDER: z.string().default('none'),
+    LANGUAGETOOL_URL: z.url().optional(),
+    LANGUAGETOOL_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000)
+  })
+  .refine(env => env.SPELLCHECK_PROVIDER !== 'languagetool' || env.LANGUAGETOOL_URL, {
+    message: 'LANGUAGETOOL_URL is required for languagetool'
+  });
+
 const webhookEnvSchema = z.object({
   NODE_ENV: z.string().default('development'),
   WEBHOOK_ALLOW_PRIVATE_NETWORKS: z.enum(['true', 'false']).optional(),
@@ -159,6 +170,12 @@ export type S3StorageConfig = {
 
 export type StorageConfig = { driver: 'fs'; path: string } | { driver: 'memory' } | S3StorageConfig;
 
+export type SpellCheckConfig = {
+  /** `none`, `languagetool` or the code of a plugin's checker */
+  provider: string;
+  languageTool?: { url: string; timeoutMs: number };
+};
+
 export type ServerConfig = {
   port: number;
   isProduction: boolean;
@@ -188,6 +205,7 @@ export type ServerConfig = {
   transfers: { maxFileBytes: number };
   assets: { maxFileBytes: number };
   webhooks: WebhookConfig;
+  spellCheck: SpellCheckConfig;
 };
 
 export const isDevUserSwitcherEnabled = (config: ServerConfig) =>
@@ -231,6 +249,20 @@ const parse = <T>(schema: z.ZodType<T>, env: unknown): T => {
     throw new Error(`Invalid configuration:\n${z.prettifyError(result.error)}`);
   }
   return result.data;
+};
+
+export const loadSpellCheckConfig = (env: Env): SpellCheckConfig => {
+  const values = parse(spellCheckEnvSchema, withoutEmpty(env));
+  if (values.SPELLCHECK_PROVIDER !== 'languagetool') {
+    return { provider: values.SPELLCHECK_PROVIDER };
+  }
+  return {
+    provider: values.SPELLCHECK_PROVIDER,
+    languageTool: {
+      url: values.LANGUAGETOOL_URL!.replace(/\/+$/, ''),
+      timeoutMs: values.LANGUAGETOOL_TIMEOUT_MS
+    }
+  };
 };
 
 export const loadDbConfig = (env: Env): DbConfig => {
@@ -342,7 +374,8 @@ export const loadServerConfig = (env: Env): ServerConfig => {
     },
     transfers: { maxFileBytes: values.IMPORT_MAX_FILE_BYTES },
     assets: { maxFileBytes: values.ASSET_MAX_FILE_BYTES },
-    webhooks: loadWebhookConfig(env)
+    webhooks: loadWebhookConfig(env),
+    spellCheck: loadSpellCheckConfig(env)
   };
 };
 
@@ -362,6 +395,7 @@ export const loadJobServerConfig = (env: Env) => {
     shutdownTimeoutMs: values.JOB_SERVER_SHUTDOWN_TIMEOUT_MS,
     securityEventRetentionDays: values.SECURITY_EVENT_RETENTION_DAYS,
     jobRunRetentionDays: values.JOB_RUN_RETENTION_DAYS,
-    webhooks: loadWebhookConfig(env)
+    webhooks: loadWebhookConfig(env),
+    spellCheck: loadSpellCheckConfig(env)
   };
 };

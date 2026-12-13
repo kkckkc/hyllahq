@@ -41090,6 +41090,2195 @@
         }
       }
     },
+    "/workspaces/{workspace}/entity-types/{entity_type_id}/quality-criteria": {
+      "get": {
+        "operationId": "quality.listCriteria",
+        "description": "Access: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "entity_type_id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "const": "completeness"
+                          },
+                          "config": {
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "id",
+                          "entity_type_id",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "entity_type_id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "const": "text_length"
+                          },
+                          "config": {
+                            "type": "object",
+                            "properties": {
+                              "attribute_id": {
+                                "type": "string"
+                              },
+                              "min": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "max": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "unit": {
+                                "enum": [
+                                  "characters",
+                                  "words"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "attribute_id",
+                              "unit"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "id",
+                          "entity_type_id",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "entity_type_id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "const": "image_count"
+                          },
+                          "config": {
+                            "type": "object",
+                            "properties": {
+                              "min": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "role_code": {
+                                "type": "string",
+                                "description": "Count only images in this role"
+                              }
+                            },
+                            "required": [
+                              "min"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "id",
+                          "entity_type_id",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "entity_type_id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "const": "spelling"
+                          },
+                          "config": {
+                            "type": "object",
+                            "properties": {
+                              "attribute_ids": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Empty for every localizable text attribute"
+                              }
+                            },
+                            "required": [
+                              "attribute_ids"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "id",
+                          "entity_type_id",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "entity_type_id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "const": "rule_warnings"
+                          },
+                          "config": {
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "id",
+                          "entity_type_id",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "entity_type_id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "const": "translations_current"
+                          },
+                          "config": {
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "id",
+                          "entity_type_id",
+                          "kind",
+                          "config"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "quality.createCriterion",
+        "description": "Access: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "criterion": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "kind": {
+                            "const": "completeness"
+                          },
+                          "config": {
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "kind": {
+                            "const": "text_length"
+                          },
+                          "config": {
+                            "type": "object",
+                            "properties": {
+                              "attribute_id": {
+                                "type": "string"
+                              },
+                              "min": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "max": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "unit": {
+                                "enum": [
+                                  "characters",
+                                  "words"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "attribute_id",
+                              "unit"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "kind": {
+                            "const": "image_count"
+                          },
+                          "config": {
+                            "type": "object",
+                            "properties": {
+                              "min": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "role_code": {
+                                "type": "string",
+                                "description": "Count only images in this role"
+                              }
+                            },
+                            "required": [
+                              "min"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "kind": {
+                            "const": "spelling"
+                          },
+                          "config": {
+                            "type": "object",
+                            "properties": {
+                              "attribute_ids": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Empty for every localizable text attribute"
+                              }
+                            },
+                            "required": [
+                              "attribute_ids"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "kind": {
+                            "const": "rule_warnings"
+                          },
+                          "config": {
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "kind": {
+                            "const": "translations_current"
+                          },
+                          "config": {
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "kind",
+                          "config"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "criterion"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100,
+                          "description": "How much it counts against the others"
+                        },
+                        "channel": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null to judge every channel"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "completeness"
+                        },
+                        "config": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "weight",
+                        "channel",
+                        "id",
+                        "entity_type_id",
+                        "kind",
+                        "config"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100,
+                          "description": "How much it counts against the others"
+                        },
+                        "channel": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null to judge every channel"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "text_length"
+                        },
+                        "config": {
+                          "type": "object",
+                          "properties": {
+                            "attribute_id": {
+                              "type": "string"
+                            },
+                            "min": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "max": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "unit": {
+                              "enum": [
+                                "characters",
+                                "words"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "attribute_id",
+                            "unit"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "weight",
+                        "channel",
+                        "id",
+                        "entity_type_id",
+                        "kind",
+                        "config"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100,
+                          "description": "How much it counts against the others"
+                        },
+                        "channel": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null to judge every channel"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "image_count"
+                        },
+                        "config": {
+                          "type": "object",
+                          "properties": {
+                            "min": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "role_code": {
+                              "type": "string",
+                              "description": "Count only images in this role"
+                            }
+                          },
+                          "required": [
+                            "min"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "weight",
+                        "channel",
+                        "id",
+                        "entity_type_id",
+                        "kind",
+                        "config"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100,
+                          "description": "How much it counts against the others"
+                        },
+                        "channel": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null to judge every channel"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "spelling"
+                        },
+                        "config": {
+                          "type": "object",
+                          "properties": {
+                            "attribute_ids": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Empty for every localizable text attribute"
+                            }
+                          },
+                          "required": [
+                            "attribute_ids"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "weight",
+                        "channel",
+                        "id",
+                        "entity_type_id",
+                        "kind",
+                        "config"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100,
+                          "description": "How much it counts against the others"
+                        },
+                        "channel": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null to judge every channel"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "rule_warnings"
+                        },
+                        "config": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "weight",
+                        "channel",
+                        "id",
+                        "entity_type_id",
+                        "kind",
+                        "config"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100,
+                          "description": "How much it counts against the others"
+                        },
+                        "channel": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null to judge every channel"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "translations_current"
+                        },
+                        "config": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "weight",
+                        "channel",
+                        "id",
+                        "entity_type_id",
+                        "kind",
+                        "config"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/quality-criteria/{id}": {
+      "put": {
+        "operationId": "quality.updateCriterion",
+        "description": "Access: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "criterion": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "kind": {
+                            "const": "completeness"
+                          },
+                          "config": {
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "kind": {
+                            "const": "text_length"
+                          },
+                          "config": {
+                            "type": "object",
+                            "properties": {
+                              "attribute_id": {
+                                "type": "string"
+                              },
+                              "min": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "max": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "unit": {
+                                "enum": [
+                                  "characters",
+                                  "words"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "attribute_id",
+                              "unit"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "kind": {
+                            "const": "image_count"
+                          },
+                          "config": {
+                            "type": "object",
+                            "properties": {
+                              "min": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "role_code": {
+                                "type": "string",
+                                "description": "Count only images in this role"
+                              }
+                            },
+                            "required": [
+                              "min"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "kind": {
+                            "const": "spelling"
+                          },
+                          "config": {
+                            "type": "object",
+                            "properties": {
+                              "attribute_ids": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Empty for every localizable text attribute"
+                              }
+                            },
+                            "required": [
+                              "attribute_ids"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "kind": {
+                            "const": "rule_warnings"
+                          },
+                          "config": {
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "kind",
+                          "config"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "How much it counts against the others"
+                          },
+                          "channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null to judge every channel"
+                          },
+                          "kind": {
+                            "const": "translations_current"
+                          },
+                          "config": {
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "weight",
+                          "channel",
+                          "kind",
+                          "config"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "criterion"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100,
+                          "description": "How much it counts against the others"
+                        },
+                        "channel": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null to judge every channel"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "completeness"
+                        },
+                        "config": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "weight",
+                        "channel",
+                        "id",
+                        "entity_type_id",
+                        "kind",
+                        "config"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100,
+                          "description": "How much it counts against the others"
+                        },
+                        "channel": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null to judge every channel"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "text_length"
+                        },
+                        "config": {
+                          "type": "object",
+                          "properties": {
+                            "attribute_id": {
+                              "type": "string"
+                            },
+                            "min": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "max": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "unit": {
+                              "enum": [
+                                "characters",
+                                "words"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "attribute_id",
+                            "unit"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "weight",
+                        "channel",
+                        "id",
+                        "entity_type_id",
+                        "kind",
+                        "config"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100,
+                          "description": "How much it counts against the others"
+                        },
+                        "channel": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null to judge every channel"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "image_count"
+                        },
+                        "config": {
+                          "type": "object",
+                          "properties": {
+                            "min": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "role_code": {
+                              "type": "string",
+                              "description": "Count only images in this role"
+                            }
+                          },
+                          "required": [
+                            "min"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "weight",
+                        "channel",
+                        "id",
+                        "entity_type_id",
+                        "kind",
+                        "config"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100,
+                          "description": "How much it counts against the others"
+                        },
+                        "channel": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null to judge every channel"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "spelling"
+                        },
+                        "config": {
+                          "type": "object",
+                          "properties": {
+                            "attribute_ids": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Empty for every localizable text attribute"
+                            }
+                          },
+                          "required": [
+                            "attribute_ids"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "weight",
+                        "channel",
+                        "id",
+                        "entity_type_id",
+                        "kind",
+                        "config"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100,
+                          "description": "How much it counts against the others"
+                        },
+                        "channel": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null to judge every channel"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "rule_warnings"
+                        },
+                        "config": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "weight",
+                        "channel",
+                        "id",
+                        "entity_type_id",
+                        "kind",
+                        "config"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "weight": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100,
+                          "description": "How much it counts against the others"
+                        },
+                        "channel": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null to judge every channel"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "translations_current"
+                        },
+                        "config": {
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "weight",
+                        "channel",
+                        "id",
+                        "entity_type_id",
+                        "kind",
+                        "config"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "quality.deleteCriterion",
+        "description": "Access: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/quality": {
+      "get": {
+        "operationId": "quality.get",
+        "description": "The quality score of an entity for each channel and locale, with the result of every criterion and the misspelled words. Scores are computed in the background\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "spell_checker": {
+                      "type": "string",
+                      "description": "'none' when spelling is not checked"
+                    },
+                    "pending": {
+                      "type": "boolean",
+                      "description": "True while the entity is waiting to be scored again"
+                    },
+                    "cells": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "channel": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "description": "'' when the channel has no enabled locale"
+                          },
+                          "score": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null when no criterion could be judged"
+                          },
+                          "criteria": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "criterion_id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "completeness",
+                                    "text_length",
+                                    "image_count",
+                                    "spelling",
+                                    "rule_warnings",
+                                    "translations_current"
+                                  ],
+                                  "type": "string"
+                                },
+                                "weight": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "status": {
+                                  "enum": [
+                                    "evaluated",
+                                    "not_applicable",
+                                    "unsupported",
+                                    "unavailable"
+                                  ],
+                                  "type": "string",
+                                  "description": "`unsupported` when the spell checker does not know the language, `unavailable` when it could not be reached. Only `evaluated` criteria count towards the score"
+                                },
+                                "fraction": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The share that passed, from 0 to 1"
+                                },
+                                "attribute_ids": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "description": "The attributes that did not pass"
+                                }
+                              },
+                              "required": [
+                                "criterion_id",
+                                "kind",
+                                "weight",
+                                "status",
+                                "fraction",
+                                "attribute_ids"
+                              ]
+                            }
+                          },
+                          "spelling": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "words": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "word": {
+                                        "type": "string"
+                                      },
+                                      "suggestions": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "word",
+                                      "suggestions"
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "attribute_id",
+                                "words"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "channel",
+                          "locale",
+                          "score",
+                          "criteria",
+                          "spelling"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "spell_checker",
+                    "pending",
+                    "cells"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/quality": {
+      "get": {
+        "operationId": "quality.overview",
+        "description": "Average quality by channel and locale, optionally for one entity type\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cells": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "channel": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string"
+                          },
+                          "entities": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Entities with a score"
+                          },
+                          "below": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Entities with a score under 100"
+                          },
+                          "score": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Average, as a whole percentage"
+                          }
+                        },
+                        "required": [
+                          "channel",
+                          "locale",
+                          "entities",
+                          "below",
+                          "score"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "cells"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/quality/lowest": {
+      "get": {
+        "operationId": "quality.lowest",
+        "description": "The entities with the lowest quality at a channel and locale\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "entity_type_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "entity_id": {
+                            "type": "string"
+                          },
+                          "entity_type_id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "score": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "entity_id",
+                          "entity_type_id",
+                          "title",
+                          "score"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/quality/ignored-words": {
+      "get": {
+        "operationId": "quality.listIgnoredWords",
+        "description": "Access: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "locale": {
+                        "type": "string",
+                        "description": "'' for every locale"
+                      },
+                      "word": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "locale",
+                      "word"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "quality.addIgnoredWord",
+        "description": "Stops a word, such as a brand name, being reported as misspelled\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "word": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "locale": {
+                    "type": "string",
+                    "default": "",
+                    "description": "'' for every locale"
+                  }
+                },
+                "required": [
+                  "word"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "locale": {
+                      "type": "string",
+                      "description": "'' for every locale"
+                    },
+                    "word": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "locale",
+                    "word"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/quality/ignored-words/{id}": {
+      "delete": {
+        "operationId": "quality.removeIgnoredWord",
+        "description": "Access: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/quality/recheck": {
+      "post": {
+        "operationId": "quality.recheck",
+        "description": "Queues every entity to be scored again, for example after changing the spell checker\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/audit": {
       "get": {
         "operationId": "audit.list",

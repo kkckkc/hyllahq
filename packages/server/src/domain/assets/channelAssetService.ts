@@ -41,7 +41,7 @@ const chainOf = async (db: DatabaseAdapter, workspaceId: string, entityId: strin
 };
 
 /** The assets a record counts as delivered to a channel: held back only for want of a rendition. */
-const counted = (entries: ChannelDelivery['entries']): CountedAsset[] =>
+export const countedAssets = (entries: ChannelDelivery['entries']): CountedAsset[] =>
   entries
     .filter(entry => entry.reason === null || entry.reason === 'rendition_pending')
     .map(entry => ({
@@ -121,7 +121,7 @@ export const loadChannelDelivery = async (
     alt,
     localeFiles
   });
-  const delivered = counted(entries);
+  const delivered = countedAssets(entries);
   const white = await db.assetDelivery.listWhiteBackground(
     workspaceId,
     delivered.filter(asset => asset.kind === 'image').map(asset => asset.asset_id)

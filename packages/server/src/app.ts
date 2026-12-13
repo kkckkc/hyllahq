@@ -6,6 +6,7 @@ import { isDevUserSwitcherEnabled, type ServerConfig } from './config';
 import type { DatabaseAdapter } from './db/database';
 import { createAttributesHandler } from './domain/attributes/attributesOrpc';
 import { createEntitiesHandler } from './domain/entities/entitiesOrpc';
+import { createQualityHandler } from './domain/quality/qualityOrpc';
 import { createRecordsHandler } from './domain/records/recordsOrpc';
 import { createProtectedAuthHandler, createPublicHandler } from './domain/auth/authOrpc';
 import { createDevHandler } from './domain/dev/devOrpc';
@@ -124,6 +125,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createConflictsHandler(deps.db));
   app.use(createValidationHandler(deps.db));
   app.use(createCompletenessHandler(deps.db));
+  app.use(createQualityHandler(deps.db, deps.config.spellCheck.provider));
   app.use(createExternalIdentifiersHandler(deps.db));
   app.use(createCategoriesHandler(deps.db));
   app.use(createRelationsHandler(deps.db));

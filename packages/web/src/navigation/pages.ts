@@ -65,6 +65,13 @@ export const PAGES = [
     to: '/$workspace/completeness'
   },
   {
+    id: 'quality',
+    label: 'Quality',
+    section: 'distribution',
+    to: '/$workspace/quality',
+    keywords: 'score spelling dictionary'
+  },
+  {
     id: 'import',
     label: 'Import',
     section: 'data',

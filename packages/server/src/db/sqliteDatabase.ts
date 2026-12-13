@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { SqliteQualityDatabase } from '../domain/quality/db/sqliteQuality';
 import { SqliteCompletenessDatabase } from '../domain/completeness/db/sqliteCompleteness';
 import { SqliteRequirementsDatabase } from '../domain/requirements/db/sqliteRequirements';
 import { SqliteAttributesDatabase } from '../domain/attributes/db/sqliteAttributes';
@@ -55,6 +56,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   const relations = new SqliteRelationsDatabase(db);
   const requirements = new SqliteRequirementsDatabase(db);
   const completeness = new SqliteCompletenessDatabase(db);
+  const quality = new SqliteQualityDatabase(db);
   const audit = new SqliteAuditDatabase(db);
   const history = new SqliteHistoryDatabase(db);
   const events = new SqliteEventsDatabase(db);
@@ -90,6 +92,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     relations,
     requirements,
     completeness,
+    quality,
     audit,
     history,
     events,
@@ -143,6 +146,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     relations,
     requirements,
     completeness,
+    quality,
     audit,
     history,
     events,

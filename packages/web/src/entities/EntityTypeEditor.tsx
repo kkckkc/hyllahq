@@ -7,6 +7,7 @@ import { useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
+import { CriteriaEditor } from '../quality/CriteriaEditor';
 import { PageHeader } from '../routes/PageHeader';
 import { AddAttributesDialog } from './AddAttributesDialog';
 import { EditableTitle } from './EditableTitle';
@@ -165,6 +166,8 @@ export const EntityTypeEditor = ({
           </p>
         )}
       </section>
+      {/* Criteria are not part of the type, so a plugin's type can have them too */}
+      <CriteriaEditor entityTypeId={entityType.id} editable={canEdit} />
       {adding && (
         <AddAttributesDialog
           groups={groups}

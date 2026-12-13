@@ -15,6 +15,8 @@ import {
   viewWatchSchedule
 } from '@hyllahq/server/domain/savedViews/viewWatchJob';
 import { createBulkActionJobs } from '@hyllahq/server/domain/bulkActions/bulkJobs';
+import { createQualityEvaluator } from '@hyllahq/server/domain/quality/qualityEvaluator';
+import { createSpellChecker } from '@hyllahq/server/spellcheck/spellCheckerRegistry';
 import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
 import { createWebhookDispatcher } from '@hyllahq/server/domain/webhooks/webhookDispatcher';
 import { createStorage } from '@hyllahq/server/storage/storageFactory';
@@ -26,6 +28,7 @@ const logger = createLogger('job-server');
 const main = async () => {
   const config = loadJobServerConfig(process.env);
   installPlugins(plugins);
+  const checker = createSpellChecker(config.spellCheck);
   const db = await createDatabase(loadDbConfig(process.env));
   const storage = await createStorage(loadStorageConfig(process.env));
   await ensureSystemSchedules(db, [
@@ -48,10 +51,15 @@ const main = async () => {
   });
 
   const webhooks = createWebhookDispatcher({ db, config: config.webhooks });
+  const quality = createQualityEvaluator({
+    db,
+    checker,
+    pollIntervalMs: config.pollIntervalMs
+  });
 
   const shutdown = async () => {
     logger.info('Shutting down...');
-    await Promise.all([server.stop(), webhooks.stop()]);
+    await Promise.all([server.stop(), webhooks.stop(), quality.stop()]);
     await db.core.close();
     process.exit(0);
   };
@@ -60,6 +68,7 @@ const main = async () => {
 
   logger.info(`Job server ${config.id} started using ${db.core.driver}`);
   void webhooks.start();
+  void quality.start();
   await server.start();
 };
 

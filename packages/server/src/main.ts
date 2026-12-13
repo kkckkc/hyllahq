@@ -11,6 +11,7 @@ import { plugins } from './plugins/installed';
 import { installPlugins } from './plugins/serverPlugin';
 import { syncAllWorkspaces } from './plugins/syncPlugins';
 import { createDatabase } from './db/factory';
+import { createSpellChecker } from './spellcheck/spellCheckerRegistry';
 import { createStorage } from './storage/storageFactory';
 import { configureLogger, createLogger } from './utils/logger';
 
@@ -20,6 +21,8 @@ const main = async () => {
   const config = loadServerConfig(process.env);
   configureLogger(config.logging);
   installPlugins(plugins);
+  // The job server does the checking; this refuses a provider that neither process knows
+  createSpellChecker(config.spellCheck);
   const readiness = { shuttingDown: false };
   const db = await createDatabase(loadDbConfig(process.env));
   await revokeDisabledDevSwitcherSessions(db, config);

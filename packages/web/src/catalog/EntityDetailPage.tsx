@@ -56,6 +56,7 @@ import { MoveVariantDialog } from './MoveVariantDialog';
 import { ClassificationPanel } from './ClassificationPanel';
 import { EntityAssetsPanel } from '../assets/EntityAssetsPanel';
 import { entityAssetsQuery } from '../assets/entityAssetQueries';
+import { QualityPanel } from '../quality/QualityPanel';
 import { HistoryPanel } from './HistoryPanel';
 import { VariantsPanel } from './VariantsPanel';
 import { displayValue, roleAtLevel } from './levelAttributes';
@@ -812,6 +813,11 @@ export const EntityDetailPage = ({
                 </ul>
               </section>
             )}
+            <QualityPanel
+              entityId={entityId}
+              attributes={attributes.data ?? []}
+              channels={channels.data ?? []}
+            />
             {(validation.data?.issues.length ?? 0) > 0 && (
               <section className={styles.section} aria-label="Needs attention">
                 <h2 className={styles.sectionTitle}>Needs attention</h2>

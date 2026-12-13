@@ -39,6 +39,13 @@ services:
       /bin/sh -c "mc alias set local http://minio:9000 hyllahq hyllahq-secret &&
       mc mb --ignore-existing local/hyllahq local/hyllahq-test"
 
+  # Spell checking for SPELLCHECK_PROVIDER=languagetool
+  languagetool:
+    profiles: [spellcheck]
+    image: erikvl87/languagetool:6.6
+    ports:
+      - "8010:8010"
+
 volumes:
   postgres-data:
   minio-data:

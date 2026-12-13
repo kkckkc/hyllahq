@@ -34,6 +34,9 @@ x-app: &app
     STORAGE_S3_FORCE_PATH_STYLE: ${STORAGE_S3_FORCE_PATH_STYLE:-}
     STORAGE_S3_PRESIGN_DOWNLOADS: ${STORAGE_S3_PRESIGN_DOWNLOADS:-}
     STORAGE_S3_PRESIGN_TTL: ${STORAGE_S3_PRESIGN_TTL:-}
+    SPELLCHECK_PROVIDER: ${SPELLCHECK_PROVIDER:-none}
+    LANGUAGETOOL_URL: ${LANGUAGETOOL_URL:-}
+    LANGUAGETOOL_TIMEOUT_MS: ${LANGUAGETOOL_TIMEOUT_MS:-}
   volumes:
     - hyllahq-data:/data
 
@@ -62,6 +65,12 @@ services:
       POSTGRES_DB: hyllahq
     volumes:
       - postgres-data:/var/lib/postgresql/data
+
+  # Only with `--profile spellcheck`; set SPELLCHECK_PROVIDER=languagetool in .env.deploy
+  languagetool:
+    profiles: [spellcheck]
+    image: erikvl87/languagetool:6.6
+    restart: unless-stopped
 
   # Only with `--profile s3`. Publish port 9000 (or put it behind your proxy) when
   # STORAGE_S3_PRESIGN_DOWNLOADS=true, because browsers then download from it directly.

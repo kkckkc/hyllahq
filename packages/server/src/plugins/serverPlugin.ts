@@ -6,6 +6,8 @@ import {
   type ServerAttributeType
 } from '../domain/attributes/serverAttributeTypes';
 import type { PluginEntityType } from '../domain/entities/entityTypeRegistry';
+import type { SpellChecker } from '../spellcheck/spellChecker';
+import { registerSpellChecker } from '../spellcheck/spellCheckerRegistry';
 
 /** Codes are given without the plugin prefix, which is added when the item is installed. */
 export type PluginAttributeGroup = { code: string; label: string };
@@ -34,6 +36,8 @@ export type ServerPlugin = {
   attributes?: PluginAttribute[];
   /** `baseGroups` are full group codes, so a plugin's own are written `<plugin>.<code>` */
   entityTypes?: PluginEntityType[];
+  /** Chosen with `SPELLCHECK_PROVIDER=<plugin>.<code>` */
+  spellCheckers?: { code: string; create: () => Omit<SpellChecker, 'code'> }[];
 };
 
 const installed = new Map<string, ServerPlugin>();
@@ -51,6 +55,9 @@ export const installPlugins = (plugins: readonly ServerPlugin[]) => {
     for (const { definition, server } of plugin.attributeTypes ?? []) {
       const code = registerAttributeType(plugin.code, definition);
       if (server) registerServerAttributeType(code, server);
+    }
+    for (const { code, create } of plugin.spellCheckers ?? []) {
+      registerSpellChecker(plugin.code, code, create);
     }
     installed.set(plugin.code, plugin);
   }

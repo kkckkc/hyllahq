@@ -190,6 +190,32 @@ Administrators can inspect `/api/jobs/servers`, `/api/jobs/schedules` and `/api/
 or trigger schedules and cancel runs; a running run is asked to stop at its next heartbeat. Finished
 runs are deleted after `JOB_RUN_RETENTION_DAYS` (default 30).
 
+### Quality and spell checking
+
+Quality criteria are set per entity type (`/api/workspaces/{workspace}/entity-types/{id}/quality-criteria`).
+A change that affects a record marks it, and the job server scores marked records shortly after. It
+runs apart from the write, since the spell checker can be slow or down; when it is, the other
+criteria are saved and the check is retried with a growing delay.
+
+The spell checker is pluggable and chosen with `SPELLCHECK_PROVIDER`, read by the API and the job
+server:
+
+| Variable                  | Default | Notes                                                           |
+| ------------------------- | ------- | --------------------------------------------------------------- |
+| `SPELLCHECK_PROVIDER`     | `none`  | `none` (spelling is not checked), `languagetool`, or a plugin's |
+| `LANGUAGETOOL_URL`        | none    | Required for `languagetool`, such as `http://localhost:8010`    |
+| `LANGUAGETOOL_TIMEOUT_MS` | 10000   | How long one text may take                                      |
+
+`docker compose --profile spellcheck up -d languagetool` starts a local
+[LanguageTool](https://languagetool.org). Texts of records are sent to the configured server, so
+run your own unless it may see them. A language the server does not know (such as Finnish) is
+reported as not checked and does not count towards the score. Only the text of localizable
+attributes is checked, in the language of each locale. After changing the provider, use "Check
+everything again" on the Quality page.
+
+A checker implements `SpellChecker` (`packages/server/src/spellcheck/spellChecker.ts`) and is added
+to `spellCheckerRegistry.ts`, or by a plugin through `spellCheckers` in its `ServerPlugin`.
+
 ### Import and export
 
 `/api/workspaces/{workspace}/transfers` imports and exports attribute values as CSV, as jobs of the
@@ -307,6 +333,7 @@ Configuration is read from environment variables:
 | `JOB_SERVER_*`, `*_RETENTION_DAYS`                    |                          | See [Background jobs](#background-jobs)                          |
 | `IMPORT_MAX_FILE_BYTES`                               | 52428800                 | Largest CSV file that can be uploaded for import                 |
 | `ASSET_MAX_FILE_BYTES`                                | 209715200                | Largest file that can be uploaded to the asset library           |
+| `SPELLCHECK_PROVIDER`, `LANGUAGETOOL_*`               | `none`                   | See [Quality and spell checking](#quality-and-spell-checking)    |
 | `WEBHOOK_ALLOW_PRIVATE_NETWORKS`                      | `false` in production    | Lets webhooks post to private addresses, such as an internal ERP |
 | `WEBHOOK_*`                                           |                          | See [Change events and webhooks](#change-events-and-webhooks)    |
 
