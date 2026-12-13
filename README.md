@@ -87,6 +87,34 @@ and set their passwords. Everyone can change their own password from the user me
 user or changing a password ends all of that user's sessions. Users cannot deactivate or demote
 themselves. With any other provider these pages and endpoints are unavailable.
 
+A new password needs at least 12 characters and a number or symbol, and must not contain a common
+password or the person's own name, username or email name. Passwords set before these rules keep
+working.
+
+### Invitations and password reset
+
+When the server can send email, anyone who manages members can invite people by email from
+Settings > Members & roles, and the sign-in screen offers a password reset. Invites last 7 days and
+reset links 30 minutes; each works once, and only its hash is stored. The job server sends the
+email, so it must be running.
+
+Email is off until `EMAIL_PROVIDER` is set. Set it, `EMAIL_FROM` and `PUBLIC_APP_URL` for both the
+API server and the job server:
+
+| Variable                                | Notes                                                           |
+| --------------------------------------- | --------------------------------------------------------------- |
+| `EMAIL_PROVIDER`                        | `smtp`, `resend`, or `log` (prints messages; not in production) |
+| `EMAIL_FROM`                            | For example `HyllaHQ <hyllahq@example.com>`                     |
+| `PUBLIC_APP_URL`                        | Where people open the web app; https in production              |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` | Port 587 by default; `SMTP_SECURE=true` for implicit TLS (465)  |
+| `SMTP_USER`, `SMTP_PASSWORD`            | Set both or neither                                             |
+| `RESEND_API_KEY`                        | For `resend`                                                    |
+| `EMAIL_RECIPIENT_DOMAIN_OVERRIDE`       | Test setups: send every message to this domain instead          |
+
+In development, `EMAIL_PROVIDER=log` shows the links in the job server's output. To see real
+messages, run `docker compose up -d mailpit`, use `EMAIL_PROVIDER=smtp`, `SMTP_HOST=localhost`
+and `SMTP_PORT=1025`, and open http://localhost:8025.
+
 Systems sign in with API tokens (`hqt_…`, sent as `Authorization: Bearer`). Users create their own
 under Settings > API tokens. Workspace administrators create service accounts under Settings >
 Service accounts and issue tokens for them. A service account is an `app_user` with
@@ -278,7 +306,7 @@ job server. `docker-compose.deploy.yml` is a working example with an `app` and a
 cp .env.deploy.example .env.deploy   # set JWT_SECRET (openssl rand -hex 32)
 docker compose -f docker-compose.deploy.yml --env-file .env.deploy up -d --build
 docker compose -f docker-compose.deploy.yml --env-file .env.deploy run --rm \
-  -e ADMIN_USERNAME=admin -e ADMIN_PASSWORD='choose-a-password' app \
+  -e ADMIN_USERNAME=admin -e ADMIN_PASSWORD='<12+ characters, a number or symbol>' app \
   pnpm --filter @hyllahq/server create-admin
 ```
 
@@ -288,27 +316,28 @@ to run in production (unlike `pnpm bootstrap`, which wipes the database and need
 
 Configuration is read from environment variables:
 
-| Variable                                              | Default                  | Notes                                                            |
-| ----------------------------------------------------- | ------------------------ | ---------------------------------------------------------------- |
-| `JWT_SECRET`                                          | none                     | Required, at least 32 characters                                 |
-| `PORT`                                                | 3100                     | Port inside the container                                        |
-| `DB_DRIVER`                                           | `sqlite`                 | `sqlite` or `postgres`                                           |
-| `SQLITE_PATH`                                         | `/data/hyllahq.db`       | In the image; mount a volume at `/data`                          |
-| `DATABASE_URL`                                        | none                     | Required for `postgres`                                          |
-| `STORAGE_DRIVER`                                      | `fs`                     | File storage: `fs`, `s3`, or `memory` outside production         |
-| `STORAGE_FS_PATH`                                     | `/data/files`            | In the image; directory for stored files, on the `/data` volume  |
-| `STORAGE_S3_*`                                        |                          | See [S3-compatible file storage](#s3-compatible-file-storage)    |
-| `JWT_ACCESS_TOKEN_EXPIRY`, `JWT_REFRESH_TOKEN_EXPIRY` | `1h`, `7d`               |                                                                  |
-| `TRUSTED_PROXIES`                                     | none                     | Reverse proxies whose `X-Forwarded-For` is believed              |
-| `LOG_LEVEL`                                           | `info`                   | `debug`, `info`, `warn` or `error`                               |
-| `LOG_FORMAT`                                          | `json` in production     | `json` or `text`                                                 |
-| `METRICS_TOKEN`                                       | none                     | Bearer token (16+ characters) that enables `/metrics`            |
-| `WEB_DIST_DIR`                                        | `/app/packages/web/dist` | Built web app served by the server; unset to serve only the API  |
-| `JOB_SERVER_*`, `*_RETENTION_DAYS`                    |                          | See [Background jobs](#background-jobs)                          |
-| `IMPORT_MAX_FILE_BYTES`                               | 52428800                 | Largest CSV file that can be uploaded for import                 |
-| `ASSET_MAX_FILE_BYTES`                                | 209715200                | Largest file that can be uploaded to the asset library           |
-| `WEBHOOK_ALLOW_PRIVATE_NETWORKS`                      | `false` in production    | Lets webhooks post to private addresses, such as an internal ERP |
-| `WEBHOOK_*`                                           |                          | See [Change events and webhooks](#change-events-and-webhooks)    |
+| Variable                                              | Default                  | Notes                                                                 |
+| ----------------------------------------------------- | ------------------------ | --------------------------------------------------------------------- |
+| `JWT_SECRET`                                          | none                     | Required, at least 32 characters                                      |
+| `PORT`                                                | 3100                     | Port inside the container                                             |
+| `DB_DRIVER`                                           | `sqlite`                 | `sqlite` or `postgres`                                                |
+| `SQLITE_PATH`                                         | `/data/hyllahq.db`       | In the image; mount a volume at `/data`                               |
+| `DATABASE_URL`                                        | none                     | Required for `postgres`                                               |
+| `STORAGE_DRIVER`                                      | `fs`                     | File storage: `fs`, `s3`, or `memory` outside production              |
+| `STORAGE_FS_PATH`                                     | `/data/files`            | In the image; directory for stored files, on the `/data` volume       |
+| `STORAGE_S3_*`                                        |                          | See [S3-compatible file storage](#s3-compatible-file-storage)         |
+| `EMAIL_PROVIDER`, `EMAIL_FROM`, `PUBLIC_APP_URL`      | off                      | See [Invitations and password reset](#invitations-and-password-reset) |
+| `JWT_ACCESS_TOKEN_EXPIRY`, `JWT_REFRESH_TOKEN_EXPIRY` | `1h`, `7d`               |                                                                       |
+| `TRUSTED_PROXIES`                                     | none                     | Reverse proxies whose `X-Forwarded-For` is believed                   |
+| `LOG_LEVEL`                                           | `info`                   | `debug`, `info`, `warn` or `error`                                    |
+| `LOG_FORMAT`                                          | `json` in production     | `json` or `text`                                                      |
+| `METRICS_TOKEN`                                       | none                     | Bearer token (16+ characters) that enables `/metrics`                 |
+| `WEB_DIST_DIR`                                        | `/app/packages/web/dist` | Built web app served by the server; unset to serve only the API       |
+| `JOB_SERVER_*`, `*_RETENTION_DAYS`                    |                          | See [Background jobs](#background-jobs)                               |
+| `IMPORT_MAX_FILE_BYTES`                               | 52428800                 | Largest CSV file that can be uploaded for import                      |
+| `ASSET_MAX_FILE_BYTES`                                | 209715200                | Largest file that can be uploaded to the asset library                |
+| `WEBHOOK_ALLOW_PRIVATE_NETWORKS`                      | `false` in production    | Lets webhooks post to private addresses, such as an internal ERP      |
+| `WEBHOOK_*`                                           |                          | See [Change events and webhooks](#change-events-and-webhooks)         |
 
 Notes:
 

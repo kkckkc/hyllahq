@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolve } from 'node:path';
 import {
   loadDbConfig,
+  loadEmailConfig,
   loadJobServerConfig,
   loadServerConfig,
   loadStorageConfig,
@@ -237,5 +238,42 @@ describe('loadWebhookConfig', () => {
     [{ WEBHOOK_ALLOW_PRIVATE_NETWORKS: 'yes' }, 'WEBHOOK_ALLOW_PRIVATE_NETWORKS']
   ])('rejects %o', (env, message) => {
     expect(() => loadWebhookConfig(env)).toThrow(message);
+  });
+});
+
+describe('loadEmailConfig', () => {
+  const env = { EMAIL_FROM: 'HyllaHQ <hyllahq@example.com>', PUBLIC_APP_URL: 'https://pim.test/' };
+
+  it('is off without a provider', () => {
+    expect(loadEmailConfig(env)).toBeUndefined();
+  });
+
+  it('reads an SMTP setup', () => {
+    expect(
+      loadEmailConfig({
+        ...env,
+        EMAIL_PROVIDER: 'smtp',
+        SMTP_HOST: 'smtp.test',
+        SMTP_USER: 'user',
+        SMTP_PASSWORD: 'secret'
+      })
+    ).toMatchObject({
+      publicAppUrl: 'https://pim.test',
+      smtp: { host: 'smtp.test', port: 587, secure: false, auth: { user: 'user', pass: 'secret' } }
+    });
+  });
+
+  it('refuses a provider with missing settings', () => {
+    expect(() => loadEmailConfig({ EMAIL_PROVIDER: 'log' })).toThrow('EMAIL_FROM');
+    expect(() => loadEmailConfig({ ...env, EMAIL_PROVIDER: 'resend' })).toThrow('RESEND_API_KEY');
+    expect(() => loadEmailConfig({ ...env, EMAIL_PROVIDER: 'smtp' })).toThrow('SMTP_HOST');
+  });
+
+  it('refuses the log provider and plain http in production', () => {
+    const production = { ...env, NODE_ENV: 'production' };
+    expect(() => loadEmailConfig({ ...production, EMAIL_PROVIDER: 'log' })).toThrow('log');
+    expect(() =>
+      loadEmailConfig({ ...production, EMAIL_PROVIDER: 'log', PUBLIC_APP_URL: 'http://pim.test' })
+    ).toThrow('https');
   });
 });

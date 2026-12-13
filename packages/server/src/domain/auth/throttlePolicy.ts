@@ -22,7 +22,10 @@ export const throttleRules = {
   },
   ip: { limit: 20, windowMs: 15 * MINUTE, lockMs: () => 15 * MINUTE },
   // Loose and short, as anyone who knows a username can trigger it
-  account: { limit: 50, windowMs: 15 * MINUTE, lockMs: () => MINUTE }
+  account: { limit: 50, windowMs: 15 * MINUTE, lockMs: () => MINUTE },
+  // Password reset requests, which send email
+  resetIp: { limit: 10, windowMs: 15 * MINUTE, lockMs: () => 15 * MINUTE },
+  resetEmail: { limit: 3, windowMs: 15 * MINUTE, lockMs: () => 15 * MINUTE }
 } satisfies Record<string, ThrottleRule>;
 
 export const lockRemainingMs = (throttle: ThrottleDb, now: Date) =>

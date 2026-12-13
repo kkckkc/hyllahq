@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { RefreshSessionDb, UserDbCreate } from '../../domain/auth/db/authDatabase';
+import type { InviteDb, RefreshSessionDb, UserDbCreate } from '../../domain/auth/db/authDatabase';
 import { purgeExpiredLoginData, reserveAttempt } from '../../domain/auth/loginProtection';
 import type { DatabaseAdapter } from '../database';
 import { databases } from './databases';
@@ -297,6 +297,76 @@ for (const { driver, create, skip } of databases) {
       });
 
       expect(await db.auth.countUsers()).toBe(1);
+    });
+
+    const invite = (invitedBy: string, overrides: Partial<InviteDb> = {}): InviteDb => ({
+      id: randomUUID(),
+      workspace_id: 'ws',
+      email: 'new@example.com',
+      roles: ['editor'],
+      scoped_roles: [{ role: 'viewer', catalogs: ['a'], locales: [], attribute_groups: [] }],
+      token_hash: null,
+      status: 'pending',
+      invited_by: invitedBy,
+      created_at: now,
+      expires_at: new Date(now.getTime() + 60_000),
+      sent_at: null,
+      send_failed: false,
+      ...overrides
+    });
+
+    it('keeps one pending invite per address, and closes each only once', async () => {
+      const inviter = await db.auth.createUser(user());
+      await db.workspaces.createWorkspace({
+        id: 'ws',
+        name: 'Workspace',
+        created_at: now
+      });
+      const first = invite(inviter.id);
+      await db.auth.createInvite(first);
+
+      await expect(db.auth.createInvite(invite(inviter.id))).rejects.toMatchObject({
+        code: 'unique'
+      });
+      expect(await db.auth.getPendingInvite('ws', 'new@example.com')).toEqual(first);
+
+      await db.auth.updateInvite(first.id, { token_hash: 'hash', sent_at: now, send_failed: true });
+      expect(await db.auth.getInviteByTokenHash('hash')).toMatchObject({
+        sent_at: now,
+        send_failed: true
+      });
+
+      expect(await db.auth.closeInvite(first.id, 'declined')).toBe(true);
+      expect(await db.auth.closeInvite(first.id, 'accepted')).toBe(false);
+      expect((await db.auth.listOpenInvites('ws')).map(row => row.status)).toEqual(['declined']);
+      expect(await db.auth.closeInvite(first.id, 'revoked', ['pending', 'declined'])).toBe(true);
+      expect(await db.auth.listOpenInvites('ws')).toEqual([]);
+
+      await db.auth.deleteInvitesExpiredBefore(new Date(now.getTime() + 120_000));
+      expect(await db.auth.getInvite(first.id)).toBeNull();
+    });
+
+    it('lets a password reset be used once', async () => {
+      const owner = await db.auth.createUser(user());
+      const reset = {
+        id: randomUUID(),
+        user_id: owner.id,
+        token_hash: 'hash',
+        created_at: now,
+        expires_at: new Date(now.getTime() + 60_000),
+        consumed_at: null
+      };
+      await db.auth.createPasswordReset(reset);
+      await db.auth.createPasswordReset({ ...reset, id: randomUUID(), token_hash: 'other' });
+
+      expect(await db.auth.getPasswordResetByTokenHash('hash')).toEqual(reset);
+      expect(await db.auth.consumePasswordReset(reset.id, now)).toBe(true);
+      expect(await db.auth.consumePasswordReset(reset.id, now)).toBe(false);
+      await db.auth.consumeUserPasswordResets(owner.id, now);
+      expect((await db.auth.getPasswordResetByTokenHash('other'))?.consumed_at).toEqual(now);
+
+      await db.auth.deletePasswordResetsExpiredBefore(new Date(now.getTime() + 120_000));
+      expect(await db.auth.getPasswordResetByTokenHash('hash')).toBeNull();
     });
   });
 }

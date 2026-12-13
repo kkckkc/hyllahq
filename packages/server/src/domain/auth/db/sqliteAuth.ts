@@ -1,6 +1,10 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
   AuthDatabase,
+  InviteDb,
+  InviteDbUpdate,
+  InviteStatus,
+  PasswordResetDb,
   RefreshSessionDb,
   SecurityEventCreateDb,
   SecurityEventDb,
@@ -39,6 +43,23 @@ const mapThrottle = (row: Record<string, unknown>): ThrottleDb => ({
 const mapEvent = (row: Record<string, unknown>): SecurityEventDb => ({
   ...(row as SecurityEventDb),
   occurred_at: new Date(row['occurred_at'] as string)
+});
+
+const mapInvite = (row: Record<string, unknown>): InviteDb => ({
+  ...(row as InviteDb),
+  roles: JSON.parse(row['roles'] as string),
+  scoped_roles: JSON.parse(row['scoped_roles'] as string),
+  created_at: new Date(row['created_at'] as string),
+  expires_at: new Date(row['expires_at'] as string),
+  sent_at: toDate(row['sent_at']),
+  send_failed: row['send_failed'] === 1
+});
+
+const mapReset = (row: Record<string, unknown>): PasswordResetDb => ({
+  ...(row as PasswordResetDb),
+  created_at: new Date(row['created_at'] as string),
+  expires_at: new Date(row['expires_at'] as string),
+  consumed_at: toDate(row['consumed_at'])
 });
 
 export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDatabase {
@@ -240,5 +261,120 @@ export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDataba
 
   async deleteSecurityEventsBefore(before: Date) {
     this.run('DELETE FROM auth_security_event WHERE occurred_at < ?', [before.toISOString()]);
+  }
+
+  async createInvite(invite: InviteDb) {
+    this.run(
+      `INSERT INTO auth_invite (id, workspace_id, email, roles, scoped_roles, token_hash, status,
+         invited_by, created_at, expires_at, sent_at, send_failed)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        invite.id,
+        invite.workspace_id,
+        invite.email,
+        JSON.stringify(invite.roles),
+        JSON.stringify(invite.scoped_roles),
+        invite.token_hash,
+        invite.status,
+        invite.invited_by,
+        invite.created_at.toISOString(),
+        invite.expires_at.toISOString(),
+        invite.sent_at?.toISOString() ?? null,
+        invite.send_failed ? 1 : 0
+      ]
+    );
+  }
+
+  async getInvite(id: string) {
+    return this.get('SELECT * FROM auth_invite WHERE id = ?', [id], mapInvite);
+  }
+
+  async getInviteByTokenHash(tokenHash: string) {
+    return this.get('SELECT * FROM auth_invite WHERE token_hash = ?', [tokenHash], mapInvite);
+  }
+
+  async getPendingInvite(workspaceId: string, email: string) {
+    return this.get(
+      `SELECT * FROM auth_invite WHERE workspace_id = ? AND email = ? AND status = 'pending'`,
+      [workspaceId, email],
+      mapInvite
+    );
+  }
+
+  async listOpenInvites(workspaceId: string) {
+    return this.all(
+      `SELECT * FROM auth_invite WHERE workspace_id = ? AND status IN ('pending', 'declined')
+       ORDER BY created_at, id`,
+      [workspaceId],
+      mapInvite
+    );
+  }
+
+  async updateInvite(id: string, changes: InviteDbUpdate) {
+    const columns = Object.entries(changes).filter(([, value]) => value !== undefined);
+    if (columns.length === 0) return;
+    const values = columns.map(([, value]) => {
+      if (value instanceof Date) return value.toISOString();
+      return typeof value === 'boolean' ? (value ? 1 : 0) : value;
+    });
+    this.run(
+      `UPDATE auth_invite SET ${columns.map(([column]) => `${column} = ?`).join(', ')} WHERE id = ?`,
+      [...values, id]
+    );
+  }
+
+  async closeInvite(id: string, status: InviteStatus, from: InviteStatus[] = ['pending']) {
+    const result = this.run(
+      `UPDATE auth_invite SET status = ?
+       WHERE id = ? AND status IN (${from.map(() => '?').join(', ')})`,
+      [status, id, ...from]
+    );
+    return result.changes === 1;
+  }
+
+  async deleteInvitesExpiredBefore(before: Date) {
+    this.run('DELETE FROM auth_invite WHERE expires_at < ?', [before.toISOString()]);
+  }
+
+  async createPasswordReset(reset: PasswordResetDb) {
+    this.run(
+      `INSERT INTO auth_password_reset (id, user_id, token_hash, created_at, expires_at, consumed_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        reset.id,
+        reset.user_id,
+        reset.token_hash,
+        reset.created_at.toISOString(),
+        reset.expires_at.toISOString(),
+        reset.consumed_at?.toISOString() ?? null
+      ]
+    );
+  }
+
+  async getPasswordResetByTokenHash(tokenHash: string) {
+    return this.get(
+      'SELECT * FROM auth_password_reset WHERE token_hash = ?',
+      [tokenHash],
+      mapReset
+    );
+  }
+
+  async consumePasswordReset(id: string, at: Date) {
+    const result = this.run(
+      'UPDATE auth_password_reset SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL',
+      [at.toISOString(), id]
+    );
+    return result.changes === 1;
+  }
+
+  async consumeUserPasswordResets(userId: string, at: Date) {
+    this.run(
+      'UPDATE auth_password_reset SET consumed_at = ? WHERE user_id = ? AND consumed_at IS NULL',
+      [at.toISOString(), userId]
+    );
+  }
+
+  async deletePasswordResetsExpiredBefore(before: Date) {
+    this.run('DELETE FROM auth_password_reset WHERE expires_at < ?', [before.toISOString()]);
   }
 }

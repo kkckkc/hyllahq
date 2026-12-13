@@ -10,6 +10,7 @@ import { installPlugins } from '@hyllahq/server/plugins/serverPlugin';
 import { assetPhashSchedule } from '@hyllahq/server/domain/assets/assetPhashJob';
 import { assetRightsSchedule } from '@hyllahq/server/domain/assets/assetRightsJob';
 import { createAssetJobs } from '@hyllahq/server/domain/assets/assetRenderJob';
+import { createEmailJobs, createEmailSender } from '@hyllahq/server/domain/email/emailJobs';
 import {
   createMaintenanceJobs,
   maintenanceSchedules
@@ -50,7 +51,8 @@ const main = async () => {
       ...createBulkActionJobs(db),
       ...createAssetJobs(db, storage),
       createViewWatchJob(db),
-      createConnectorJob(db)
+      createConnectorJob(db),
+      ...createEmailJobs(db, config.email && createEmailSender(config.email))
     ]
   });
 

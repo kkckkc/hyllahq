@@ -7,13 +7,23 @@
     - @id:hh.access.login
       Users can sign in with a username and password and keep a session; the authentication provider is pluggable.
 
+    - @id:hh.access.invitations
+      When email is set up, whoever manages a workspace's members can invite people by email with the roles they get.
+      An invite works once and expires after 7 days; it can be accepted, declined, resent or revoked. Someone new
+      chooses their name and password; someone with an account for that address signs in to accept.
+
+    - @id:hh.access.password-reset
+      When email is set up, users can ask for a link that lets them choose a new password; it works once, for 30
+      minutes, and asking does not reveal whether an account exists. They are told by email that it was changed.
+
     - @id:hh.access.login-protection
       Sign-in is protected by per-account lockout with growing lock durations and per-IP limits; sign-in security
       events are recorded and expire after a retention period.
 
     - @id:hh.access.user-management
       Platform administrators can create, edit, deactivate and set passwords for users; everyone can change their own
-      password.
+      password. New passwords need 12 characters and a number or symbol, and may not contain common passwords or the
+      person's own name.
 
     - @id:hh.access.dev-user-switch @experimental
       In local development, the user menu and workspace chooser let a developer unlock the switcher with a developer
