@@ -148,6 +148,13 @@ const InboxIcon = () => (
   </Icon>
 );
 
+const QualityIcon = () => (
+  <Icon>
+    <path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z" />
+    <path d="m9 12 2 2 4-4" />
+  </Icon>
+);
+
 const SettingsIcon = () => (
   <Icon>
     <circle cx="12" cy="12" r="3" />
@@ -175,6 +182,7 @@ const ICONS: Partial<Record<PageId, () => ReactNode>> = {
   catalogs: CatalogsIcon,
   channels: ChannelsIcon,
   completeness: CompletenessIcon,
+  quality: QualityIcon,
   import: ImportIcon,
   'import-sources': ImportSourcesIcon,
   conflicts: ConflictsIcon,

@@ -7,6 +7,8 @@ export type InputProps = {
   attribute: Attribute;
   draft: ValueDraft;
   disabled: boolean;
+  /** The language the value is written in, for the browser's spell checking */
+  lang?: string;
   onChange: (draft: ValueDraft) => void;
 };
 

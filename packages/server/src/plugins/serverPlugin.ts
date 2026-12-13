@@ -7,6 +7,8 @@ import {
   type ServerAttributeType
 } from '../domain/attributes/serverAttributeTypes';
 import type { PluginEntityType } from '../domain/entities/entityTypeRegistry';
+import type { SpellChecker } from '../spellcheck/spellChecker';
+import { registerSpellChecker } from '../spellcheck/spellCheckerRegistry';
 import type { PluginAiProvider } from './aiProviders';
 import type { PluginConnector } from './connectors';
 import type { PluginRule } from './rules';
@@ -38,6 +40,8 @@ export type ServerPlugin = {
   attributes?: PluginAttribute[];
   /** `baseGroups` are full group codes, so a plugin's own are written `<plugin>.<code>` */
   entityTypes?: PluginEntityType[];
+  /** Chosen with `SPELLCHECK_PROVIDER=<plugin>.<code>` */
+  spellCheckers?: { code: string; create: () => Omit<SpellChecker, 'code'> }[];
   /** The settings of the plugin, read from `PLUGIN_CONFIG`; without it the plugin takes none */
   configSchema?: z.ZodType;
   rules?: PluginRule[];
@@ -106,6 +110,9 @@ export const installPlugins = (
     for (const { definition, server } of plugin.attributeTypes ?? []) {
       const code = registerAttributeType(plugin.code, definition);
       if (server) registerServerAttributeType(code, server);
+    }
+    for (const { code, create } of plugin.spellCheckers ?? []) {
+      registerSpellChecker(plugin.code, code, create);
     }
     installed.set(plugin.code, { plugin, config: settings });
   }

@@ -1,4 +1,5 @@
 import { attributeConfigSchemas } from '../attributesContract';
+import { plainText } from '../quality';
 import { validateLength, visibleLength } from '../validation';
 import { defineAttributeType } from './definition';
 import { parseText, plainCell, textDisplay } from './values';
@@ -16,5 +17,6 @@ export const richTextType = defineAttributeType({
   normalise: value => value,
   toCell: plainCell,
   fromCell: cell => cell,
-  display: textDisplay
+  display: textDisplay,
+  prose: value => (typeof value === 'string' ? plainText(value) : null)
 });

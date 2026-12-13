@@ -9,6 +9,7 @@ A plugin extends HyllaHQ without changing the core. It can add:
 | Rules                                 | Values derived from other values                  |
 | Connectors                            | Moving records to and from other systems          |
 | AI providers                          | Proposing values for a person to accept           |
+| Spell checkers                        | Checking the spelling of texts for quality scores |
 
 A plugin is one package that is compiled into the server and the web app. There is no discovery or
 runtime loading: a plugin is added by listing it and rebuilding.
@@ -195,3 +196,16 @@ values of the record. Only values the user may read are given to the provider.
 `{"provider": "example.template"}` stores the answer as a proposal, which does not show until it is
 accepted with `.../suggestions/{provider}/accept`; `/reject` sets it aside. The value is checked as
 any value is, and the model is kept as its provenance. There is no review UI yet.
+
+## Spell checkers
+
+A checker is added next to the built-in `none` and `languagetool`, and is chosen for the whole
+installation with `SPELLCHECK_PROVIDER=<plugin>.<code>`:
+
+```ts
+spellCheckers: [{ code: 'words', create: () => ({ check: async (text, locale) => ... }) }]
+```
+
+`check` answers with the misspelled words and their suggestions, or `unsupported` for a language it
+does not know (`packages/server/src/spellcheck/spellChecker.ts`). Only the job server calls it, and a
+failed call is retried.

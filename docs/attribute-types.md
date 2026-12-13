@@ -52,14 +52,18 @@ needs the database. Both return a message for users, or nothing.
 | `sample`                            | The preview in the attribute editor                                |
 | `grid`                              | Editing as text in the grid; left out when the grid cannot edit it |
 
+A type whose values are running text in the language of their locale implements `prose`, which
+returns the plain text (or null). Quality criteria measure and spell-check that text; `text` and
+`rich_text` implement it.
+
 `custom.tsx` has what a plugin needs for the common case: `customDrafts` (the input edits the value
 itself), `customSettings` (the settings component edits `draft.custom`) and `cellGrid` (grid editing
 through the CSV cells).
 
 ## Plugins
 
-A plugin provides types of its own next to attributes, groups, entity types, rules, connectors and
-AI providers. How a plugin is built, installed and configured, how its codes are namespaced and what
+A plugin provides types of its own next to attributes, groups, entity types, rules, connectors, AI providers
+and spell checkers. How a plugin is built, installed and configured, how its codes are namespaced and what
 happens when it is removed are described in [plugins](plugins.md).
 
 ## A type

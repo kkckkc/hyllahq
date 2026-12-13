@@ -1,0 +1,134 @@
+import { Button } from '@hyllahq/components/Button';
+import { Input } from '@hyllahq/components/Input';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@hyllahq/components/Table';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type FormEvent, useState } from 'react';
+import { errorMessage } from '../attributes/attributeQueries';
+import { api } from '../lib/apiClient';
+import { localesQuery } from '../locales/localeQueries';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import styles from './QualityPage.module.css';
+import { ignoredWordsQuery } from './qualityQueries';
+
+const ALL_LOCALES = 'all';
+
+/** The words, such as brand names, that are never reported as misspelled. */
+export const IgnoredWords = ({ canEdit }: { canEdit: boolean }) => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  const words = useQuery(ignoredWordsQuery(workspace));
+  const locales = useQuery(localesQuery(workspace));
+  const [word, setWord] = useState('');
+  const [locale, setLocale] = useState(ALL_LOCALES);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['quality', workspace] });
+  const add = useMutation({
+    mutationFn: () =>
+      api.quality.addIgnoredWord({
+        workspace,
+        word,
+        locale: locale === ALL_LOCALES ? '' : locale
+      }),
+    onSuccess: async () => {
+      setWord('');
+      await refresh();
+    }
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => api.quality.removeIgnoredWord({ workspace, id }),
+    onSuccess: refresh
+  });
+
+  const localeItems = [
+    { value: ALL_LOCALES, label: 'Every language' },
+    ...(locales.data ?? []).map(candidate => ({ value: candidate.code, label: candidate.label }))
+  ];
+  const localeLabel = (code: string) =>
+    localeItems.find(item => item.value === (code === '' ? ALL_LOCALES : code))?.label ?? code;
+  const failure = words.error ?? add.error ?? remove.error;
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    add.mutate();
+  };
+
+  return (
+    <section className={styles.section} aria-labelledby="ignored-words">
+      <h2 id="ignored-words" className={styles.heading}>
+        Dictionary
+      </h2>
+      <p className={styles.muted}>
+        Words, such as brand names, that are not reported as misspelled.
+      </p>
+      {canEdit && (
+        <form className={styles.filters} onSubmit={submit}>
+          <Input
+            size="sm"
+            className={styles.word}
+            required
+            maxLength={100}
+            aria-label="Word"
+            placeholder="Word"
+            value={word}
+            onChange={event => setWord(event.target.value)}
+          />
+          <Select items={localeItems} value={locale} onValueChange={v => setLocale(String(v))}>
+            <SelectTrigger aria-label="Language" size="sm" />
+            <SelectContent>
+              {localeItems.map(item => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button type="submit" size="sm" disabled={add.isPending}>
+            Add word
+          </Button>
+        </form>
+      )}
+      {failure && <p role="alert">{errorMessage(failure)}</p>}
+      {(words.data?.length ?? 0) > 0 && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Word</TableHead>
+              <TableHead>Language</TableHead>
+              {canEdit && <TableHead align="end">Actions</TableHead>}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {words.data?.map(entry => (
+              <TableRow key={entry.id}>
+                <TableCell>{entry.word}</TableCell>
+                <TableCell>{localeLabel(entry.locale)}</TableCell>
+                {canEdit && (
+                  <TableCell align="end">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      tone="neutral"
+                      aria-label={`Remove ${entry.word}`}
+                      disabled={remove.isPending}
+                      onClick={() => remove.mutate(entry.id)}
+                    >
+                      Remove
+                    </Button>
+                  </TableCell>
+                )}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </section>
+  );
+};

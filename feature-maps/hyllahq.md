@@ -245,6 +245,24 @@
         The home page shows completeness as a heatmap of families by channel and locale for an entity type, with
         each cell opening the incomplete records of that family.
 
+  - @id:hh.quality
+    Content quality is measured beyond completeness.
+    - @id:hh.quality.criteria
+      Administrators define per entity type what records are scored on, with a weight and optionally for one
+      channel: completeness, text length, number of images, spelling, no rule warnings and up-to-date
+      translations.
+    - @id:hh.quality.score
+      Every record gets a score from 0 to 100% per channel and locale, updated in the background. The record page
+      shows it with the criteria that lower it.
+    - @id:hh.quality.spelling @status:partial
+      Localizable texts are spell-checked in the language of each locale, with suggestions on the record page.
+      It needs a spell checker to be configured (LanguageTool, or one a plugin adds), and only covers the
+      languages that checker knows.
+    - @id:hh.quality.dictionary
+      Administrators keep words, such as brand names, that are not reported as misspelled, for one locale or all.
+    - @id:hh.quality.overview
+      An overview shows the average score by channel and locale for an entity type, and the lowest-scoring records.
+
   - @id:hh.search
     Users find their way around a workspace from anywhere in it.
     - @id:hh.search.command-palette

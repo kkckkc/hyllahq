@@ -6,10 +6,11 @@ import { defineWidget, type InputProps, type SettingsProps } from './widget';
 
 type Config = Extract<Attribute, { type: 'rich_text' }>['config'];
 
-const ValueField = ({ attribute, draft, disabled, onChange }: InputProps) =>
+const ValueField = ({ attribute, draft, disabled, lang, onChange }: InputProps) =>
   draft.kind !== 'text' ? null : (
     <textarea
       className={styles.textarea}
+      lang={lang}
       aria-label={attribute.label}
       rows={4}
       disabled={disabled}
