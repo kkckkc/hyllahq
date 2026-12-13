@@ -322,7 +322,8 @@
       job that tells the user in their inbox when it is done.
       - @id:hh.catalog.bulk-actions.undo
         All changes of one bulk action can be reviewed together and undone, keeping values changed since, for as long
-        as the job is retained.
+        as the job is retained. When Resume and Undo are requested together for a failed or cancelled run, one
+        request succeeds and the other reports a conflict.
 
     - @id:hh.catalog.change-requests
       Users who may edit a record can propose their edits to its values instead of saving them: the edits are kept

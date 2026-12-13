@@ -87,6 +87,18 @@ for (const { driver, create, skip } of databases) {
       });
     });
 
+    it('can read and lock a run until its transaction ends', async () => {
+      const { id } = await createRun();
+
+      await db.core.transaction(async tx => {
+        expect(await tx.jobs.getRunForUpdate('missing')).toBeNull();
+        expect(await tx.jobs.getRunForUpdate(id)).toMatchObject({ id, status: 'queued' });
+        if (driver === 'postgres') expect(await claim()).toBeNull();
+      });
+
+      expect((await claim())?.id).toBe(id);
+    });
+
     it('gives each run to one claimant', async () => {
       for (let i = 0; i < 5; i++) await createRun();
 

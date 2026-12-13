@@ -287,24 +287,25 @@ export const createBulkActionsRouter = (db: DatabaseAdapter) => {
         if (run.job_type === BULK_UNDO_JOB_TYPE) throw badRequest('An undo cannot be undone');
         const user = context.event.context.user.id;
         const undo = await context.db.core.transaction(async tx => {
-          const current = await tx.jobs.getRun(run.id);
+          const current = await tx.jobs.getRunForUpdate(run.id);
           if (current === null || current.status === 'queued' || current.status === 'running') {
             throw new ORPCError('CONFLICT', { message: 'The action is still running' });
           }
-          if ((await tx.jobs.getRunByDedupeKey(BULK_UNDO_JOB_TYPE, `undo:${run.id}`)) !== null) {
+          const dedupeKey = `undo:${current.id}`;
+          if ((await tx.jobs.getRunByDedupeKey(BULK_UNDO_JOB_TYPE, dedupeKey)) !== null) {
             throw new ORPCError('CONFLICT', { message: 'The action is already being undone' });
           }
           return enqueueJob(
             tx,
             undoJob,
             {
-              of: run.id,
-              label: `Undo: ${String(run.payload['label'])}`,
+              of: current.id,
+              label: `Undo: ${String(current.payload['label'])}`,
               reach: reachAtStart(context.event.context.access!, 'bulk'),
               token_grant: null,
               token_id: tokenIdOf(context.event)
             },
-            { workspaceId: input.workspace, createdBy: user, dedupeKey: `undo:${run.id}` }
+            { workspaceId: input.workspace, createdBy: user, dedupeKey }
           );
         });
         return describeRun(context, undo);

@@ -164,6 +164,11 @@ export class SqliteJobsDatabase extends SqliteDatabaseBase implements JobsDataba
     return this.get('SELECT * FROM job_run WHERE id = ?', [id], mapRun);
   }
 
+  async getRunForUpdate(id: string) {
+    // The transaction already holds the write lock.
+    return this.getRun(id);
+  }
+
   async getRunByDedupeKey(jobType: string, dedupeKey: string) {
     return this.get(
       'SELECT * FROM job_run WHERE job_type = ? AND dedupe_key = ?',

@@ -474,8 +474,13 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
         resume: transfers.runs.resume.handler(async ({ input, context }) => {
           const run = await requireRunAuthority(context, input.workspace, input.id, 'control');
           const resumed = await context.db.core.transaction(async tx => {
-            if ((await undoOf(tx, run)) !== null) {
-              throw new ORPCError('CONFLICT', { message: 'The action has been undone' });
+            if (run.job_type === BULK_APPLY_JOB_TYPE) {
+              // Undo holds this same lock while checking and enqueueing its job.
+              const current = await tx.jobs.getRunForUpdate(run.id);
+              if (current === null) return false;
+              if ((await undoOf(tx, current)) !== null) {
+                throw new ORPCError('CONFLICT', { message: 'The action has been undone' });
+              }
             }
             return tx.jobs.resumeRun(run.id, new Date());
           });
