@@ -37,6 +37,26 @@ describe('describeChange', () => {
     ).toMatchObject({ before: '"12"', after: '12' });
   });
 
+  it('shows a dismissed conflict with its address and both values', () => {
+    const values = { manual_value: 'Sko', upstream_value: 'Känga' };
+    expect(
+      describeChange(
+        {
+          kind: 'conflict',
+          target_key: 'a1|sv||import:erp',
+          old_value: { status: 'open', ...values },
+          new_value: { status: 'dismissed', ...values }
+        },
+        names
+      )
+    ).toEqual({
+      kind: 'conflict',
+      label: 'Conflict: Title (sv, import:erp)',
+      before: 'Open',
+      after: 'Dismissed (set by hand: Sko, upstream: Känga)'
+    });
+  });
+
   it('has no before for a created value and no after for a removed one', () => {
     const created = describeChange(
       {

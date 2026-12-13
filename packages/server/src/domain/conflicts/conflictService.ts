@@ -3,6 +3,8 @@ import { sourceRank, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
 import type { ConflictResolution, ConflictStatus } from '@hyllahq/api-types/conflictsContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { policyOf } from '../attributes/attributePolicy';
+import { recordAudit } from '../audit/auditService';
+import { openChangeSet, recordHistory, valueTargetKey } from '../history/historyService';
 import { resolveValue } from '../values/resolveValue';
 import { setValueState, type WriteContext } from '../values/valueService';
 import type { ConflictDb } from './db/conflictsDatabase';
@@ -43,6 +45,91 @@ const candidateKey = (conflict: ConflictDb, source: string) => ({
   channel: conflict.channel,
   source
 });
+
+/** Writes the decision to keep both values to the record's history and the audit log. */
+const recordDismissal = async (
+  tx: DatabaseAdapter,
+  context: WriteContext,
+  conflict: ConflictDb
+) => {
+  const { upstream: address } = conflictAddresses(conflict);
+  const changeSet = await openChangeSet(tx, {
+    workspaceId: context.workspaceId,
+    actor: context.actor ?? null,
+    token: context.token ?? null,
+    job: context.job ?? null,
+    source: context.changeSource ?? UI_SOURCE,
+    message: context.message ?? `Dismissed the conflict with the value from ${conflict.source}`
+  });
+  const values = { manual_value: conflict.manual_value, upstream_value: conflict.upstream_value };
+  await recordHistory(tx, changeSet, [
+    {
+      entityId: conflict.entity_id,
+      kind: 'conflict',
+      targetKey: valueTargetKey(address),
+      old: { status: 'open', ...values },
+      new: { status: 'dismissed', ...values }
+    }
+  ]);
+  const attribute = await tx.attributes.getAttribute(context.workspaceId, conflict.attribute_id);
+  const state = (status: ConflictStatus) => ({
+    locale: conflict.locale,
+    channel: conflict.channel,
+    source: conflict.source,
+    status
+  });
+  await recordAudit(tx, { workspaceId: context.workspaceId, changeSet }, [
+    {
+      kind: 'value',
+      targetId: conflict.attribute_id,
+      label: attribute?.code ?? conflict.attribute_id,
+      action: 'update',
+      entityId: conflict.entity_id,
+      old: state('open'),
+      new: state('dismissed')
+    }
+  ]);
+};
+
+/**
+ * Brings the open conflicts of an attribute up to date after its values were converted in place.
+ * Closes the ones that no longer hold and takes new snapshots for the rest. Never opens one, as a
+ * converted value is not a change from upstream. The caller provides the transaction.
+ */
+export const reconcileOpenConflicts = async (
+  tx: DatabaseAdapter,
+  workspaceId: string,
+  attributeId: string,
+  now: Date
+) => {
+  const open = await tx.conflicts.listConflicts(workspaceId, {
+    status: 'open',
+    attribute_id: attributeId
+  });
+  for (const conflict of open) {
+    const [manual, upstream] = await Promise.all([
+      tx.values.getCandidate(candidateKey(conflict, UI_SOURCE)),
+      tx.values.getCandidate(candidateKey(conflict, conflict.source))
+    ]);
+    if (
+      manual?.state !== 'active' ||
+      upstream?.state !== 'active' ||
+      isDeepStrictEqual(manual.value, upstream.value)
+    ) {
+      await tx.conflicts.closeConflict(workspaceId, conflict.id, 'superseded', null, now);
+    } else if (
+      !isDeepStrictEqual(manual.value, conflict.manual_value) ||
+      !isDeepStrictEqual(upstream.value, conflict.upstream_value)
+    ) {
+      await tx.conflicts.upsertOpen({
+        ...conflict,
+        manual_value: manual.value,
+        upstream_value: upstream.value,
+        updated_at: now
+      });
+    }
+  }
+};
 
 /**
  * Why the record would not show the upstream value once the value set by hand is set aside, and
@@ -121,13 +208,15 @@ export const resolveConflict = async (
     }
 
     // Closed first, so the change below does not close it as superseded
-    await tx.conflicts.closeConflict(
+    const claimed = await tx.conflicts.closeConflict(
       context.workspaceId,
       id,
       statusOf[resolution],
       context.actor ?? null,
       new Date()
     );
+    // Another resolution closed it after it was read; only that one may change the values
+    if (!claimed) throw new ConflictStaleError('The conflict has already been resolved');
     const addresses = conflictAddresses(conflict);
     if (resolution === 'accept') {
       await setValueState(
@@ -149,6 +238,8 @@ export const resolveConflict = async (
         addresses.upstream,
         'rejected'
       );
+    } else {
+      await recordDismissal(tx, context, conflict);
     }
     return (await tx.conflicts.getConflict(context.workspaceId, id))!;
   });

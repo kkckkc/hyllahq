@@ -283,9 +283,10 @@ export const restoreEntity = async (
   const entity = await tx.entities.getEntity(workspaceId, entityId);
   if (!entity) throw new RestoreError('Entity not found');
 
+  // A conflict decision is not part of the state of the record, so there is nothing to undo
   const net = netChanges(
     await tx.history.listChangesBetween(workspaceId, entityId, sequence, NEWEST)
-  );
+  ).filter(change => change.kind !== 'conflict');
   if (net.length === 0) return null;
 
   const fields = net.filter(change => change.kind === 'field');
