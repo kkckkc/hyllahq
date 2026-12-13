@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 export const serverPort = 3190;
 export const webPort = 5190;
 export const adminUsername = 'e2e-admin';
-export const adminPassword = 'e2e-password-123';
+export const adminPassword = 'orange-kettle-42';
 export const devSwitcherKey = 'a'.repeat(64);
 
 export const authFile = resolve(import.meta.dirname, '../../.auth/admin.json');

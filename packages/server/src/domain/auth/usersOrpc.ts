@@ -8,6 +8,7 @@ import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict } from '../../utils/orpcHelpers';
 import type { UserDbResult } from './db/authDatabase';
+import { requireAcceptablePassword } from './passwordChecks';
 import { recordSecurityEvent } from './securityEvents';
 
 type Context = AppDependencies & { event: AuthenticatedEvent };
@@ -69,6 +70,7 @@ const router = base.router({
     create: base.users.create.use(requireLocalUsers).handler(async ({ input, context }) => {
       const { db, passwordHasher } = context;
       await emailTaken(context, input.email);
+      requireAcceptablePassword(input.password, input);
       const now = new Date();
       const user = await orConflict(
         db.auth.createUser({
@@ -129,6 +131,7 @@ const router = base.router({
         const { db, passwordHasher } = context;
         const user = found(await personOf(db, input.id), 'User not found');
         requireLocal(user);
+        requireAcceptablePassword(input.password, user);
 
         const now = new Date();
         await db.auth.updateUser(

@@ -192,7 +192,7 @@ describe('dev user switcher', () => {
         app,
         'POST',
         '/auth/password',
-        { current_password: password, new_password: 'a different password' },
+        { current_password: password, new_password: 'a different horse' },
         sessionOf(switched)
       );
       expect(changed.status).toBe(200);

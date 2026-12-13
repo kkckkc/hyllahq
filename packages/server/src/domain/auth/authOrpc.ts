@@ -4,13 +4,17 @@ import { publicContract } from '@hyllahq/api-types/contract';
 import { implement, ORPCError } from '@orpc/server';
 import { getCookie, type H3Event } from 'h3';
 import type { AppDependencies } from '../../app';
-import { isDevUserSwitcherEnabled } from '../../config';
+import { isDevUserSwitcherEnabled, isEmailAvailable } from '../../config';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { createClientIpResolver, ipThrottleKey } from '../../utils/clientIp';
 import { clearAuthCookies, REFRESH_TOKEN_COOKIE, setAuthCookies } from '../../utils/cookies';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
+import type { UserDbResult } from './db/authDatabase';
+import { acceptInviteAsNewUser, acceptInviteAsUser, declineInvite, openInvite } from './invites';
 import { releaseAttempt, reserveAttempt } from './loginProtection';
+import { requireAcceptablePassword } from './passwordChecks';
+import { completePasswordReset, openPasswordReset, requestPasswordReset } from './passwordReset';
 import { issueTokenPair, revokeRefreshToken, rotateRefreshToken } from './refreshSessions';
 import { recordSecurityEvent } from './securityEvents';
 
@@ -44,10 +48,119 @@ const invalidRefreshToken = () =>
     message: 'Invalid or expired refresh token'
   });
 
+/** Signs in the person whose emailed link proved who they are. */
+const signIn = async (context: PublicContext, user: UserDbResult) => {
+  await context.db.auth.updateUserLastLogin(user.id, new Date());
+  const tokens = await issueTokenPair(context.db, context.tokenService, user.id, 'login');
+  await recordSecurityEvent(context.db, {
+    type: 'login_succeeded',
+    username: user.username,
+    user_id: user.id,
+    client_ip: clientIpOf(context)
+  });
+  writeCookies(context, tokens);
+  return tokens;
+};
+
+const requireEmail = ({ config }: PublicContext) => {
+  if (!isEmailAvailable(config)) {
+    throw new ORPCError('FORBIDDEN', { message: 'Email is not set up on this server' });
+  }
+};
+
+/** Invite and reset links are for accounts this application owns. */
+const requireLocalAccounts = ({ config }: PublicContext) => {
+  if (config.authMode !== 'local') {
+    throw new ORPCError('FORBIDDEN', { message: 'Users are managed by the identity provider' });
+  }
+};
+
+const invitationsRouter = publicRouter.invitations.router({
+  lookup: publicRouter.invitations.lookup.handler(async ({ input, context }) => {
+    requireLocalAccounts(context);
+    const { db } = context;
+    const found = await openInvite(db, input.token);
+    if (found.status !== 'valid') return { status: found.status };
+    const { invite, inviter } = found;
+    const workspace = await db.workspaces.getWorkspace(invite.workspace_id);
+    const roles = await db.workspaces.listRoles(invite.workspace_id);
+    const labelOf = (id: string) => roles.find(role => role.id === id)?.label ?? id;
+    return {
+      status: 'valid' as const,
+      email: invite.email,
+      workspace_name: workspace?.name ?? invite.workspace_id,
+      invited_by: inviter.display_name,
+      invited_at: invite.created_at.toISOString(),
+      expires_at: invite.expires_at.toISOString(),
+      roles: [
+        ...invite.roles.map(id => ({ label: labelOf(id), limited: false })),
+        ...invite.scoped_roles.map(grant => ({ label: labelOf(grant.role), limited: true }))
+      ],
+      has_account: (await db.auth.getUserByEmail(invite.email)) !== null
+    };
+  }),
+
+  accept: publicRouter.invitations.accept.handler(async ({ input, context }) => {
+    requireLocalAccounts(context);
+    const { user, workspaceId } = await acceptInviteAsNewUser(
+      context.db,
+      context.passwordHasher,
+      input
+    );
+    return { ...(await signIn(context, user)), workspace_id: workspaceId };
+  }),
+
+  decline: publicRouter.invitations.decline.handler(async ({ input, context }) => {
+    requireLocalAccounts(context);
+    await declineInvite(context.db, input.token);
+    return { ok: true };
+  })
+});
+
+const passwordResetRouter = publicRouter.passwordReset.router({
+  request: publicRouter.passwordReset.request.handler(async ({ input, context }) => {
+    requireEmail(context);
+    const result = await requestPasswordReset(
+      context.db,
+      input.email,
+      ipThrottleKey(clientIpOf(context))
+    );
+    if (result.status === 'blocked') {
+      context.event.res.errHeaders.set('Retry-After', String(result.retryAfterSeconds));
+      throw new ORPCError('TOO_MANY_REQUESTS', {
+        message: 'Too many reset requests. Try again later.'
+      });
+    }
+    return { ok: true };
+  }),
+
+  lookup: publicRouter.passwordReset.lookup.handler(async ({ input, context }) => {
+    requireLocalAccounts(context);
+    const found = await openPasswordReset(context.db, input.token);
+    return found?.user.email
+      ? { status: 'valid' as const, email: found.user.email }
+      : { status: 'unavailable' as const };
+  }),
+
+  complete: publicRouter.passwordReset.complete.handler(async ({ input, context }) => {
+    requireLocalAccounts(context);
+    const user = await completePasswordReset(
+      context.db,
+      context.passwordHasher,
+      input,
+      ipThrottleKey(clientIpOf(context))
+    );
+    return signIn(context, user);
+  })
+});
+
 const publicAuthRouter = publicRouter.router({
   health: publicRouter.health.handler(() => ({ status: 'ok' as const })),
   auth: {
-    config: publicRouter.auth.config.handler(({ context }) => context.authProvider.describe()),
+    config: publicRouter.auth.config.handler(({ context }) => ({
+      ...context.authProvider.describe(),
+      email_enabled: isEmailAvailable(context.config)
+    })),
 
     login: publicRouter.auth.login.handler(async ({ input, context }) => {
       const { db, authProvider } = context;
@@ -139,7 +252,9 @@ const publicAuthRouter = publicRouter.router({
       clearAuthCookies(context.event, context.config.isProduction);
       return { ok: true };
     })
-  }
+  },
+  invitations: invitationsRouter,
+  passwordReset: passwordResetRouter
 });
 
 type ProtectedContext = AppDependencies & { event: AuthenticatedEvent };
@@ -182,6 +297,8 @@ const protectedAuthRouter = protectedRouter.router({
           message: 'Current password is incorrect'
         });
 
+      requireAcceptablePassword(input.new_password, user);
+
       const now = new Date();
       await db.auth.updateUser(
         user.id,
@@ -200,6 +317,11 @@ const protectedAuthRouter = protectedRouter.router({
       });
       writeCookies(context, tokens);
       return tokens;
+    }),
+
+    acceptInvite: protectedRouter.session.acceptInvite.handler(async ({ input, context }) => {
+      const result = await acceptInviteAsUser(context.db, context.event.context.user, input.token);
+      return { workspace_id: result.workspaceId };
     })
   }
 });

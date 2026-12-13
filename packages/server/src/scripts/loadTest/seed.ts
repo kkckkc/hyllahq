@@ -14,7 +14,7 @@ import { searchValuesOf } from '../../domain/values/searchValues';
 import type { BulkWriter, Row } from './bulkInsert';
 
 export const WORKSPACE = 'default';
-export const PASSWORD = 'load-test-password';
+export const PASSWORD = 'orange-kettle-42';
 export const ADMIN = 'load-admin';
 /** May only view the records of the `outlet` catalog, so every read checks its reach. */
 export const RESTRICTED = 'load-viewer';

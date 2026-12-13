@@ -119,7 +119,7 @@ test('moves with the arrow keys and opens a saved view', async ({ page }) => {
 
 test('offers a viewer no actions that edit', async ({ page, browser }) => {
   const username = `palette-viewer-${Date.now()}`;
-  const password = 'viewer-password';
+  const password = 'orange-kettle-42';
   const created = await page.request.post('/api/users', {
     data: { username, display_name: 'Palette viewer', password }
   });

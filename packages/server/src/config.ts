@@ -144,6 +144,20 @@ const webhookEnvSchema = z.object({
   WEBHOOK_DELIVERY_RETENTION_DAYS: positiveInt(30)
 });
 
+const emailEnvSchema = z.object({
+  NODE_ENV: z.string().default('development'),
+  EMAIL_PROVIDER: z.enum(['smtp', 'resend', 'log']).optional(),
+  EMAIL_FROM: z.string().trim().min(1).optional(),
+  PUBLIC_APP_URL: z.url({ protocol: /^https?$/ }).optional(),
+  EMAIL_RECIPIENT_DOMAIN_OVERRIDE: z.string().trim().optional(),
+  SMTP_HOST: z.string().trim().optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65_535).default(587),
+  SMTP_SECURE: z.enum(['true', 'false']).default('false'),
+  SMTP_USER: z.string().trim().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  RESEND_API_KEY: z.string().trim().optional()
+});
+
 type Env = Record<string, string | undefined>;
 
 // Relative SQLite and file storage paths start here, so that every process uses the same files
@@ -176,6 +190,26 @@ export type SpellCheckConfig = {
   languageTool?: { url: string; timeoutMs: number };
 };
 
+export type EmailConfig = {
+  from: string;
+  /** Where people reach the web app, without a trailing slash; links in emails start with it. */
+  publicAppUrl: string;
+  recipientDomainOverride?: string;
+} & (
+  | { provider: 'log' }
+  | { provider: 'resend'; resendApiKey: string }
+  | {
+      provider: 'smtp';
+      smtp: {
+        host: string;
+        port: number;
+        /** Implicit TLS, typically port 465; otherwise STARTTLS is used when offered. */
+        secure: boolean;
+        auth?: { user: string; pass: string };
+      };
+    }
+);
+
 export type ServerConfig = {
   port: number;
   isProduction: boolean;
@@ -206,10 +240,16 @@ export type ServerConfig = {
   assets: { maxFileBytes: number };
   webhooks: WebhookConfig;
   spellCheck: SpellCheckConfig;
+  /** Unset when the server cannot send email: invitations and password resets are then off. */
+  email?: EmailConfig;
 };
 
 export const isDevUserSwitcherEnabled = (config: ServerConfig) =>
   !config.isProduction && config.dev.userSwitcherEnabled;
+
+/** Whether invites and password resets can be offered. */
+export const isEmailAvailable = (config: ServerConfig) =>
+  config.authMode === 'local' && config.email !== undefined;
 
 /** How webhooks are delivered; read by the API server (tests, checks) and the job server. */
 export type WebhookConfig = {
@@ -261,6 +301,51 @@ export const loadSpellCheckConfig = (env: Env): SpellCheckConfig => {
     languageTool: {
       url: values.LANGUAGETOOL_URL!.replace(/\/+$/, ''),
       timeoutMs: values.LANGUAGETOOL_TIMEOUT_MS
+    }
+  };
+};
+
+/** Read by the API server, to know what it can offer, and by the job server, which sends. */
+export const loadEmailConfig = (env: Env): EmailConfig | undefined => {
+  const values = parse(emailEnvSchema, withoutEmpty(env));
+  const provider = values.EMAIL_PROVIDER;
+  if (provider === undefined) return undefined;
+
+  const invalid = (message: string) => new Error(`Invalid configuration:\n${message}`);
+  const isProduction = values.NODE_ENV === 'production';
+  if (!values.EMAIL_FROM) throw invalid('EMAIL_FROM is required to send email');
+  if (!values.PUBLIC_APP_URL) throw invalid('PUBLIC_APP_URL is required to send email');
+  if (isProduction && !values.PUBLIC_APP_URL.startsWith('https:')) {
+    throw invalid('PUBLIC_APP_URL must use https in production');
+  }
+  const shared = {
+    from: values.EMAIL_FROM,
+    publicAppUrl: values.PUBLIC_APP_URL.replace(/\/+$/, ''),
+    recipientDomainOverride: values.EMAIL_RECIPIENT_DOMAIN_OVERRIDE?.replace(/^@/, '')
+  };
+
+  if (provider === 'log') {
+    // It writes usable sign-in links to the log
+    if (isProduction) throw invalid('EMAIL_PROVIDER=log is not allowed in production');
+    return { ...shared, provider };
+  }
+  if (provider === 'resend') {
+    if (!values.RESEND_API_KEY) throw invalid('RESEND_API_KEY is required for resend');
+    return { ...shared, provider, resendApiKey: values.RESEND_API_KEY };
+  }
+  if (!values.SMTP_HOST) throw invalid('SMTP_HOST is required for smtp');
+  const { SMTP_USER: user, SMTP_PASSWORD: pass } = values;
+  if ((user === undefined) !== (pass === undefined)) {
+    throw invalid('SMTP_USER and SMTP_PASSWORD must be set together');
+  }
+  return {
+    ...shared,
+    provider,
+    smtp: {
+      host: values.SMTP_HOST,
+      port: values.SMTP_PORT,
+      secure: values.SMTP_SECURE === 'true',
+      auth: user !== undefined && pass !== undefined ? { user, pass } : undefined
     }
   };
 };
@@ -375,7 +460,8 @@ export const loadServerConfig = (env: Env): ServerConfig => {
     transfers: { maxFileBytes: values.IMPORT_MAX_FILE_BYTES },
     assets: { maxFileBytes: values.ASSET_MAX_FILE_BYTES },
     webhooks: loadWebhookConfig(env),
-    spellCheck: loadSpellCheckConfig(env)
+    spellCheck: loadSpellCheckConfig(env),
+    email: loadEmailConfig(env)
   };
 };
 
@@ -396,6 +482,7 @@ export const loadJobServerConfig = (env: Env) => {
     securityEventRetentionDays: values.SECURITY_EVENT_RETENTION_DAYS,
     jobRunRetentionDays: values.JOB_RUN_RETENTION_DAYS,
     webhooks: loadWebhookConfig(env),
-    spellCheck: loadSpellCheckConfig(env)
+    spellCheck: loadSpellCheckConfig(env),
+    email: loadEmailConfig(env)
   };
 };

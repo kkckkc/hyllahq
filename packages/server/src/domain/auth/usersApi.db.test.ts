@@ -151,14 +151,14 @@ describe('user management', () => {
     const response = await request(
       'POST',
       `/users/${id}/password`,
-      { password: 'new password' },
+      { password: 'new horse battery' },
       admin
     );
 
     expect(response.status).toBe(200);
     expect((await request('POST', '/auth/refresh', undefined, jane.cookie)).status).toBe(401);
     expect((await login('jane')).status).toBe(401);
-    expect((await login('jane', 'new password')).status).toBe(200);
+    expect((await login('jane', 'new horse battery')).status).toBe(200);
   });
 
   it('refuses password resets for accounts of an external provider', async () => {
@@ -179,7 +179,7 @@ describe('user management', () => {
     const response = await request(
       'POST',
       `/users/${external.id}/password`,
-      { password: 'new password' },
+      { password: 'new horse battery' },
       admin
     );
 
@@ -196,10 +196,10 @@ describe('changing your own password', () => {
     const other = await login('jane');
     const here = await login('jane');
 
-    expect((await change(here.cookie, 'wrong password', 'new password')).status).toBe(400);
+    expect((await change(here.cookie, 'wrong password', 'new horse battery')).status).toBe(400);
     expect((await change(here.cookie, 'short', 'x')).status).toBe(400);
 
-    const response = await change(here.cookie, password, 'new password');
+    const response = await change(here.cookie, password, 'new horse battery');
     expect(response.status).toBe(200);
     const fresh = response.headers
       .getSetCookie()
@@ -208,7 +208,7 @@ describe('changing your own password', () => {
 
     expect((await request('POST', '/auth/refresh', undefined, other.cookie)).status).toBe(401);
     expect((await request('POST', '/auth/refresh', undefined, fresh)).status).toBe(200);
-    expect((await login('jane', 'new password')).status).toBe(200);
+    expect((await login('jane', 'new horse battery')).status).toBe(200);
     expect((await login('jane')).status).toBe(401);
   });
 

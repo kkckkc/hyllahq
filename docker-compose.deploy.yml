@@ -3,7 +3,7 @@
 #   cp .env.deploy.example .env.deploy        # then set JWT_SECRET
 #   docker compose -f docker-compose.deploy.yml --env-file .env.deploy up -d --build
 #   docker compose -f docker-compose.deploy.yml --env-file .env.deploy run --rm \
-#     -e ADMIN_USERNAME=admin -e ADMIN_PASSWORD=change-me app pnpm --filter @hyllahq/server create-admin
+#     -e ADMIN_USERNAME=admin -e ADMIN_PASSWORD=<password of at least 12 characters> app pnpm --filter @hyllahq/server create-admin
 #
 # For PostgreSQL instead of SQLite, add `--profile postgres` and set DB_DRIVER=postgres in .env.deploy.
 # For S3-compatible file storage instead of the /data volume, set STORAGE_DRIVER=s3 and the
@@ -24,6 +24,15 @@ x-app: &app
     TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     LOG_LEVEL: ${LOG_LEVEL:-info}
     METRICS_TOKEN: ${METRICS_TOKEN:-}
+    EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
+    EMAIL_FROM: ${EMAIL_FROM:-}
+    PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-}
+    SMTP_SECURE: ${SMTP_SECURE:-}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    RESEND_API_KEY: ${RESEND_API_KEY:-}
     STORAGE_DRIVER: ${STORAGE_DRIVER:-fs}
     STORAGE_S3_BUCKET: ${STORAGE_S3_BUCKET:-}
     STORAGE_S3_REGION: ${STORAGE_S3_REGION:-}

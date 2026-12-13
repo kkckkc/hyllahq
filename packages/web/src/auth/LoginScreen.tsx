@@ -3,11 +3,10 @@ import { Field, FieldError, FieldLabel } from '@hyllahq/components/Field';
 import { Form } from '@hyllahq/components/Form';
 import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
-import { version } from '../../package.json';
 import { api } from '../lib/apiClient';
-import { Brand } from '../routes/Brand';
+import { AuthCard } from './AuthCard';
 import styles from './LoginScreen.module.css';
 import { authConfigQuery } from './session';
 
@@ -29,18 +28,20 @@ const EyeIcon = ({ crossed }: { crossed: boolean }) => (
   </svg>
 );
 
-const PasswordForm = ({ redirectTo }: { redirectTo: string }) => {
-  const router = useRouter();
-  const queryClient = useQueryClient();
+export const PasswordForm = ({
+  onSignedIn,
+  username
+}: {
+  onSignedIn: () => unknown;
+  /** Filled in when known */
+  username?: string;
+}) => {
   const [showPassword, setShowPassword] = useState(false);
 
   const login = useMutation({
     mutationFn: (credentials: { username: string; password: string }) =>
       api.auth.login(credentials),
-    onSuccess: () => {
-      queryClient.clear();
-      router.history.push(redirectTo);
-    }
+    onSuccess: onSignedIn
   });
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -56,7 +57,7 @@ const PasswordForm = ({ redirectTo }: { redirectTo: string }) => {
     <Form onSubmit={submit}>
       <Field name="username">
         <FieldLabel>Username or email</FieldLabel>
-        <Input size="lg" autoComplete="username" required />
+        <Input size="lg" autoComplete="username" defaultValue={username} required />
         <FieldError />
       </Field>
       <Field name="password">
@@ -93,30 +94,28 @@ const PasswordForm = ({ redirectTo }: { redirectTo: string }) => {
 };
 
 export const LoginScreen = ({ redirectTo }: { redirectTo: string }) => {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const config = useQuery(authConfigQuery);
+  const signedIn = () => {
+    queryClient.clear();
+    router.history.push(redirectTo);
+  };
   const status = config.error ? 'offline' : config.data ? 'online' : 'checking';
 
   return (
-    <main className={styles.screen}>
-      <div className={styles.card}>
-        <header className={styles.header}>
-          <Brand />
-          <div>
-            <h1 className={styles.title}>Sign in</h1>
-            <div className={styles.server}>
-              <span className={styles.status} data-status={status} aria-hidden="true" />
-              {window.location.host}
-            </div>
-          </div>
-        </header>
-        {config.data?.kind === 'password' && <PasswordForm redirectTo={redirectTo} />}
-        {config.error && (
-          <p className={styles.error} role="alert">
-            Could not reach the server
-          </p>
-        )}
-      </div>
-      <span className={styles.version}>v{version}</span>
-    </main>
+    <AuthCard title="Sign in" status={status}>
+      {config.data?.kind === 'password' && <PasswordForm onSignedIn={signedIn} />}
+      {config.data?.email_enabled && (
+        <Link className={styles.link} to="/forgot-password">
+          Forgot password?
+        </Link>
+      )}
+      {config.error && (
+        <p className={styles.error} role="alert">
+          Could not reach the server
+        </p>
+      )}
+    </AuthCard>
   );
 };

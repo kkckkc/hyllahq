@@ -1,6 +1,10 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
   AuthDatabase,
+  InviteDb,
+  InviteDbUpdate,
+  InviteStatus,
+  PasswordResetDb,
   RefreshSessionDb,
   SecurityEventCreateDb,
   SecurityEventDb,
@@ -9,6 +13,17 @@ import type {
   UserDbResult,
   UserDbUpdate
 } from './authDatabase';
+
+type InviteRow = Omit<InviteDb, 'roles' | 'scoped_roles'> & {
+  roles: string;
+  scoped_roles: string;
+};
+
+const mapInvite = (row: InviteRow): InviteDb => ({
+  ...row,
+  roles: JSON.parse(row.roles),
+  scoped_roles: JSON.parse(row.scoped_roles)
+});
 
 export class PostgresAuthDatabase extends PostgresDatabaseBase implements AuthDatabase {
   async countUsers() {
@@ -184,6 +199,107 @@ export class PostgresAuthDatabase extends PostgresDatabaseBase implements AuthDa
   async deleteSecurityEventsBefore(before: Date) {
     await this.sql`
       DELETE FROM auth_security_event WHERE occurred_at < ${before}
+    `.catch(normalizePostgresError);
+  }
+
+  async createInvite(invite: InviteDb) {
+    await this.sql`
+      INSERT INTO auth_invite ${this.sql({
+        ...invite,
+        roles: JSON.stringify(invite.roles),
+        scoped_roles: JSON.stringify(invite.scoped_roles)
+      })}
+    `.catch(normalizePostgresError);
+  }
+
+  async getInvite(id: string) {
+    const rows = await this.sql<InviteRow[]>`
+      SELECT * FROM auth_invite WHERE id = ${id}
+    `.catch(normalizePostgresError);
+    return rows[0] ? mapInvite(rows[0]) : null;
+  }
+
+  async getInviteByTokenHash(tokenHash: string) {
+    const rows = await this.sql<InviteRow[]>`
+      SELECT * FROM auth_invite WHERE token_hash = ${tokenHash}
+    `.catch(normalizePostgresError);
+    return rows[0] ? mapInvite(rows[0]) : null;
+  }
+
+  async getPendingInvite(workspaceId: string, email: string) {
+    const rows = await this.sql<InviteRow[]>`
+      SELECT * FROM auth_invite
+      WHERE workspace_id = ${workspaceId} AND email = ${email} AND status = 'pending'
+    `.catch(normalizePostgresError);
+    return rows[0] ? mapInvite(rows[0]) : null;
+  }
+
+  async listOpenInvites(workspaceId: string) {
+    const rows = await this.sql<InviteRow[]>`
+      SELECT * FROM auth_invite
+      WHERE workspace_id = ${workspaceId} AND status IN ('pending', 'declined')
+      ORDER BY created_at, id
+    `.catch(normalizePostgresError);
+    return rows.map(mapInvite);
+  }
+
+  async updateInvite(id: string, changes: InviteDbUpdate) {
+    const defined = Object.fromEntries(
+      Object.entries(changes).filter(([, value]) => value !== undefined)
+    );
+    if (Object.keys(defined).length === 0) return;
+    await this.sql`
+      UPDATE auth_invite SET ${this.sql(defined)} WHERE id = ${id}
+    `.catch(normalizePostgresError);
+  }
+
+  async closeInvite(id: string, status: InviteStatus, from: InviteStatus[] = ['pending']) {
+    const rows = await this.sql`
+      UPDATE auth_invite SET status = ${status}
+      WHERE id = ${id} AND status IN ${this.sql(from)}
+      RETURNING id
+    `.catch(normalizePostgresError);
+    return rows.length === 1;
+  }
+
+  async deleteInvitesExpiredBefore(before: Date) {
+    await this.sql`
+      DELETE FROM auth_invite WHERE expires_at < ${before}
+    `.catch(normalizePostgresError);
+  }
+
+  async createPasswordReset(reset: PasswordResetDb) {
+    await this.sql`
+      INSERT INTO auth_password_reset ${this.sql(reset)}
+    `.catch(normalizePostgresError);
+  }
+
+  async getPasswordResetByTokenHash(tokenHash: string) {
+    const rows = await this.sql<PasswordResetDb[]>`
+      SELECT * FROM auth_password_reset WHERE token_hash = ${tokenHash}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async consumePasswordReset(id: string, at: Date) {
+    const rows = await this.sql`
+      UPDATE auth_password_reset SET consumed_at = ${at}
+      WHERE id = ${id} AND consumed_at IS NULL
+      RETURNING id
+    `.catch(normalizePostgresError);
+    return rows.length === 1;
+  }
+
+  async consumeUserPasswordResets(userId: string, at: Date) {
+    await this.sql`
+      UPDATE auth_password_reset SET consumed_at = ${at}
+      WHERE user_id = ${userId} AND consumed_at IS NULL
+    `.catch(normalizePostgresError);
+  }
+
+  async deletePasswordResetsExpiredBefore(before: Date) {
+    await this.sql`
+      DELETE FROM auth_password_reset WHERE expires_at < ${before}
     `.catch(normalizePostgresError);
   }
 }

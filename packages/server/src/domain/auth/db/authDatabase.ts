@@ -63,7 +63,13 @@ export type SecurityEventType =
   | 'api_token_rejected'
   | 'webhook_created'
   | 'webhook_deleted'
-  | 'webhook_secret_rotated';
+  | 'webhook_secret_rotated'
+  | 'invite_created'
+  | 'invite_revoked'
+  | 'invite_accepted'
+  | 'invite_declined'
+  | 'password_reset_requested'
+  | 'password_reset_completed';
 
 export type SecurityEventDb = {
   id: string;
@@ -79,6 +85,46 @@ export type SecurityEventDb = {
 
 export type SecurityEventCreateDb = Omit<SecurityEventDb, 'actor_user_id' | 'target_token_id'> &
   Partial<Pick<SecurityEventDb, 'actor_user_id' | 'target_token_id'>>;
+
+export type InviteStatus = 'pending' | 'accepted' | 'declined' | 'revoked';
+
+/** A role held for some catalogs, locales and/or attribute groups only. */
+export type InviteScopedRoleDb = {
+  role: string;
+  catalogs: string[];
+  locales: string[];
+  attribute_groups: string[];
+};
+
+export type InviteDb = {
+  id: string;
+  workspace_id: string;
+  /** Lower case. */
+  email: string;
+  roles: string[];
+  scoped_roles: InviteScopedRoleDb[];
+  /** Null until the email has been sent. */
+  token_hash: string | null;
+  status: InviteStatus;
+  invited_by: string;
+  created_at: Date;
+  expires_at: Date;
+  sent_at: Date | null;
+  send_failed: boolean;
+};
+
+export type InviteDbUpdate = Partial<
+  Pick<InviteDb, 'token_hash' | 'expires_at' | 'sent_at' | 'send_failed'>
+>;
+
+export type PasswordResetDb = {
+  id: string;
+  user_id: string;
+  token_hash: string;
+  created_at: Date;
+  expires_at: Date;
+  consumed_at: Date | null;
+};
 
 export type AuthDatabase = {
   countUsers(): Promise<number>;
@@ -120,4 +166,27 @@ export type AuthDatabase = {
   /** Oldest first. */
   listSecurityEvents(): Promise<SecurityEventDb[]>;
   deleteSecurityEventsBefore(before: Date): Promise<void>;
+
+  /** Fails with `unique` if the workspace has a pending invite for the address. */
+  createInvite(invite: InviteDb): Promise<void>;
+  getInvite(id: string): Promise<InviteDb | null>;
+  getInviteByTokenHash(tokenHash: string): Promise<InviteDb | null>;
+  getPendingInvite(workspaceId: string, email: string): Promise<InviteDb | null>;
+  /** The invites that are pending or were declined, oldest first. */
+  listOpenInvites(workspaceId: string): Promise<InviteDb[]>;
+  updateInvite(id: string, changes: InviteDbUpdate): Promise<void>;
+  /**
+   * Gives an invite that is in one of the states `from` its final state. Returns false if it was
+   * in none, so that a link can only be used once.
+   */
+  closeInvite(id: string, status: InviteStatus, from?: InviteStatus[]): Promise<boolean>;
+  deleteInvitesExpiredBefore(before: Date): Promise<void>;
+
+  createPasswordReset(reset: PasswordResetDb): Promise<void>;
+  getPasswordResetByTokenHash(tokenHash: string): Promise<PasswordResetDb | null>;
+  /** Marks a reset used. Returns false if it already was. */
+  consumePasswordReset(id: string, at: Date): Promise<boolean>;
+  /** Makes every outstanding reset link of the user unusable. */
+  consumeUserPasswordResets(userId: string, at: Date): Promise<void>;
+  deletePasswordResetsExpiredBefore(before: Date): Promise<void>;
 };

@@ -39,7 +39,14 @@ const PUBLIC = [
   'dev.config',
   'dev.listUsers',
   'dev.switchUser',
-  'health'
+  'health',
+  // Reached from emailed links, or to ask for one
+  'invitations.accept',
+  'invitations.decline',
+  'invitations.lookup',
+  'passwordReset.complete',
+  'passwordReset.lookup',
+  'passwordReset.request'
 ];
 
 describe('access rules on the contract', () => {

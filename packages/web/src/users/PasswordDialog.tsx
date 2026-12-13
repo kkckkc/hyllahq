@@ -1,4 +1,4 @@
-import { MIN_PASSWORD_LENGTH } from '@hyllahq/api-types/usersContract';
+import { unmetPasswordRules } from '@hyllahq/api-types/passwordPolicy';
 import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
@@ -16,6 +16,7 @@ import { useMutation } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { errorMessage } from '../attributes/attributeQueries';
+import { PasswordRules } from '../auth/PasswordRules';
 import { api } from '../lib/apiClient';
 
 /**
@@ -85,7 +86,7 @@ export const PasswordDialog = ({
               </Field>
             )}
             <Field>
-              <FieldLabel>New password (at least {MIN_PASSWORD_LENGTH} characters)</FieldLabel>
+              <FieldLabel>New password</FieldLabel>
               <Input
                 required
                 type="password"
@@ -94,6 +95,7 @@ export const PasswordDialog = ({
                 onChange={event => setPassword(event.target.value)}
               />
             </Field>
+            <PasswordRules password={password} personal={own ? undefined : [name]} />
             <Field>
               <FieldLabel>Repeat the new password</FieldLabel>
               <Input
@@ -118,7 +120,7 @@ export const PasswordDialog = ({
               type="submit"
               disabled={
                 save.isPending ||
-                password.length < MIN_PASSWORD_LENGTH ||
+                unmetPasswordRules(password, own ? undefined : [name]).length > 0 ||
                 repeat !== password ||
                 (own && current === '')
               }
