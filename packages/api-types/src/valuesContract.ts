@@ -128,7 +128,11 @@ const resolvedValueSchema = z.object({
           .describe(
             'The open conflict between this value and the one set by hand, to review; null when ' +
               'there is none'
-          )
+          ),
+        conflict_revision: z
+          .string()
+          .nullable()
+          .describe('The revision of that conflict, sent to resolve it; null when there is none')
       })
     )
     .describe(

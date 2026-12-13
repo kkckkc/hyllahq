@@ -53,7 +53,8 @@ describe('sourceNotes', () => {
           source: 'import:erp',
           value: 'E-1',
           provenance: provenance('import:erp'),
-          conflict_id: null
+          conflict_id: null,
+          conflict_revision: null
         }
       ])
     );
@@ -68,7 +69,8 @@ describe('sourceNotes', () => {
           source: 'ui',
           value: 'by hand',
           provenance: provenance('ui'),
-          conflict_id: null
+          conflict_id: null,
+          conflict_revision: null
         }
       ])
     );
@@ -85,7 +87,8 @@ describe('sourceNotes for conflicts to review', () => {
           source: 'import:erp',
           value: 'E-2',
           provenance: provenance('import:erp'),
-          conflict_id: 'c1'
+          conflict_id: 'c1',
+          conflict_revision: 'r1'
         }
       ])
     );

@@ -605,7 +605,9 @@ describe('import sources', () => {
     const first = await importWith(source.id, `${header}E-1,Chair,4.5,RD,\n`);
     expect(await value(chair, name, 'en')).toBe('Armchair');
 
-    type Conflicts = { items: { id: string; job: string; upstream_value: unknown }[] };
+    type Conflicts = {
+      items: { id: string; job: string; upstream_value: unknown; revision: string }[];
+    };
     const conflicts = await json<Conflicts>(call('GET', `${base}/conflicts`));
     expect(conflicts.items).toMatchObject([{ job: first.id, upstream_value: 'Chair' }]);
     expect(await json(call('GET', `${base}/conflicts/count?job=${first.id}`))).toEqual({
@@ -619,7 +621,8 @@ describe('import sources', () => {
     // Kept by hand, the import value stays rejected when the same file comes again
     const [conflict] = conflicts.items;
     const kept = await call('POST', `${base}/conflicts/${conflict!.id}/resolve`, {
-      resolution: 'reject'
+      resolution: 'reject',
+      revision: conflict!.revision
     });
     expect(kept.status).toBe(200);
     const again = await importWith(source.id, `${header}E-1,Chair,4.5,RD,\n`, { reapply: true });

@@ -35,6 +35,9 @@ export const conflictSchema = z
     source: z.string().describe('The upstream source whose change hit the value set by hand'),
     manual_value: z.unknown().describe('The value set by hand'),
     upstream_value: z.unknown().describe('The value the upstream source wrote'),
+    revision: z
+      .string()
+      .describe('Changes when either value does; sent back to resolve what was reviewed'),
     manual_provenance: provenanceSchema.nullable(),
     upstream_provenance: provenanceSchema.nullable(),
     job: z.string().nullable().describe('The job run that wrote the upstream value'),
@@ -102,12 +105,14 @@ export const conflictsContract = {
         description:
           'accept takes the upstream value and sets the value set by hand aside; reject keeps ' +
           'the value set by hand and rejects the upstream value, which stays rejected until the ' +
-          'source sends another; dismiss keeps both and leaves it to precedence'
+          'source sends another; dismiss keeps both and leaves it to precedence. Answers 409 ' +
+          'when the conflict is closed, or either value has changed since the revision sent'
       })
       .input(
         workspaceParam.extend({
           id: z.string(),
-          resolution: z.enum(conflictResolutions)
+          resolution: z.enum(conflictResolutions),
+          revision: z.string().describe('The revision of the conflict as reviewed')
         })
       )
       .output(conflictSchema)

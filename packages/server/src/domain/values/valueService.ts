@@ -17,6 +17,7 @@ import {
   valueTargetKey,
   type ChangeSetHandle
 } from '../history/historyService';
+import { conflictRevision } from '../conflicts/conflictRevision';
 import { resolveValue } from './resolveValue';
 import { searchValuesOf } from './searchValues';
 import type { PrecedenceOutcome } from '@hyllahq/api-types/valuesContract';
@@ -830,6 +831,7 @@ export type ReadValue = {
     value: unknown;
     provenance: Provenance;
     conflict_id: string | null;
+    conflict_revision: string | null;
   }[];
   /** Where the value shown came from. */
   provenance: Provenance;
@@ -948,10 +950,16 @@ export const readValues = async (
               candidate.channel === result.from.channel &&
               candidate.source === upstream
           );
+          // From the values returned, so the revision is of what the reader sees
+          const revision = () =>
+            result.from.source === UI_SOURCE
+              ? conflictRevision(result.value, conflict.value)
+              : conflictRevision(conflict.value, result.value);
           return {
             ...conflict,
             provenance: provenanceOf(at(conflict.source)),
-            conflict_id: open?.id ?? null
+            conflict_id: open?.id ?? null,
+            conflict_revision: open ? revision() : null
           };
         }),
         provenance: provenanceOf(winner),

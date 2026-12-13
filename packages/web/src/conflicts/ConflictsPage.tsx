@@ -151,7 +151,7 @@ export const ConflictsPage = ({
     resolution: (typeof resolutionActions)[number]['resolution']
   ) =>
     resolve.mutate(
-      { id: conflict.id, resolution },
+      { id: conflict.id, resolution, revision: conflict.revision },
       {
         onSuccess: () => toasts.add({ title: resolvedMessage(resolution, conflict.source) }),
         onError: error =>

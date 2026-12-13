@@ -532,7 +532,8 @@
       raised them, or from the value in the record editor. For each they can use the upstream value (the value set by
       hand is set aside), keep their own (the upstream value is rejected until the source sends a different one), or
       dismiss it and let precedence decide. Further changes update an open conflict, one that no longer holds closes by
-      itself, and each decision is recorded in the record's history. Reviewing requires the right to edit the value.
+      itself, and each decision is recorded in the record's history. A decision on values that have changed since they
+      were shown is refused, to be reviewed again. Reviewing requires the right to edit the value.
 
     - @id:hh.integration.delta-sync
       An import skips each row that is unchanged since its source last applied it, and applies only the values that

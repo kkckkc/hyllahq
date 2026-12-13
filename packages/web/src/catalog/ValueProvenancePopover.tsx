@@ -103,7 +103,16 @@ const WhyThisValue = ({
  * The ways to settle an open conflict between the value set by hand and an upstream value, from
  * the record. `upstream` is the upstream source, whichever of the two is shown.
  */
-const ReviewActions = ({ conflictId, upstream }: { conflictId: string; upstream: string }) => {
+const ReviewActions = ({
+  conflictId,
+  revision,
+  upstream
+}: {
+  conflictId: string;
+  /** Of the values shown, so a later change is not decided on unseen */
+  revision: string;
+  upstream: string;
+}) => {
   const toasts = useToast();
   const resolve = useResolveConflict();
   return (
@@ -120,7 +129,7 @@ const ReviewActions = ({ conflictId, upstream }: { conflictId: string; upstream:
             disabled={resolve.isPending}
             onClick={() =>
               resolve.mutate(
-                { id: conflictId, resolution: action.resolution },
+                { id: conflictId, resolution: action.resolution, revision },
                 {
                   onSuccess: () =>
                     toasts.add({
@@ -170,9 +179,10 @@ export const ValueProvenancePopover = ({
         <section key={conflict.source} className={styles.provenanceOther}>
           <p className={styles.provenanceValue}>Also set to {displayValue(conflict.value)}</p>
           <ProvenanceDetails provenance={conflict.provenance} />
-          {canResolve && conflict.conflict_id !== null && (
+          {canResolve && conflict.conflict_id !== null && conflict.conflict_revision !== null && (
             <ReviewActions
               conflictId={conflict.conflict_id}
+              revision={conflict.conflict_revision}
               upstream={
                 conflict.source === UI_SOURCE ? resolved.provenance.source : conflict.source
               }
