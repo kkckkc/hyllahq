@@ -16,7 +16,12 @@ import {
   rightOnRecord,
   valueReachesOf
 } from '../workspace/recordAccess';
-import { ConflictNotFoundError, ConflictStaleError, resolveConflict } from './conflictService';
+import {
+  ConflictBlockedError,
+  ConflictNotFoundError,
+  ConflictStaleError,
+  resolveConflict
+} from './conflictService';
 import type { ConflictDb } from './db/conflictsDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -204,7 +209,7 @@ const router = base.router({
         if (error instanceof ConflictNotFoundError) {
           throw new ORPCError('NOT_FOUND', { message: error.message });
         }
-        if (error instanceof ConflictStaleError) {
+        if (error instanceof ConflictStaleError || error instanceof ConflictBlockedError) {
           throw new ORPCError('CONFLICT', { message: error.message });
         }
         throw error;
