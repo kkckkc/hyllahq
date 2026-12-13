@@ -72,11 +72,16 @@
                         "password"
                       ],
                       "type": "string"
+                    },
+                    "email_enabled": {
+                      "type": "boolean",
+                      "description": "Whether email can be sent, so that invites and password reset are offered"
                     }
                   },
                   "required": [
                     "mode",
-                    "kind"
+                    "kind",
+                    "email_enabled"
                   ]
                 }
               }
@@ -249,6 +254,426 @@
         "security": []
       }
     },
+    "/auth/invites/lookup": {
+      "post": {
+        "operationId": "invitations.lookup",
+        "description": "Access: anyone.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "description": "The secret from the emailed link"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "const": "valid"
+                        },
+                        "email": {
+                          "type": "string"
+                        },
+                        "workspace_name": {
+                          "type": "string"
+                        },
+                        "invited_by": {
+                          "type": "string"
+                        },
+                        "invited_at": {
+                          "type": "string"
+                        },
+                        "expires_at": {
+                          "type": "string"
+                        },
+                        "roles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string"
+                              },
+                              "limited": {
+                                "type": "boolean",
+                                "description": "Held only for some catalogs, locales or attribute groups"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "limited"
+                            ]
+                          }
+                        },
+                        "has_account": {
+                          "type": "boolean",
+                          "description": "Accept by signing in instead of creating an account"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "email",
+                        "workspace_name",
+                        "invited_by",
+                        "invited_at",
+                        "expires_at",
+                        "roles",
+                        "has_account"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "enum": [
+                            "expired",
+                            "unavailable"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/invites/accept": {
+      "post": {
+        "operationId": "invitations.accept",
+        "description": "Access: anyone.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "description": "The secret from the emailed link"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 254
+                  },
+                  "password": {
+                    "type": "string",
+                    "maxLength": 1024
+                  }
+                },
+                "required": [
+                  "token",
+                  "name",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token_type": {
+                      "const": "Bearer"
+                    },
+                    "access_token": {
+                      "type": "string"
+                    },
+                    "refresh_token": {
+                      "type": "string"
+                    },
+                    "expires_in": {
+                      "type": "number",
+                      "description": "Access token lifetime in seconds"
+                    },
+                    "workspace_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "token_type",
+                    "access_token",
+                    "refresh_token",
+                    "expires_in",
+                    "workspace_id"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/invites/decline": {
+      "post": {
+        "operationId": "invitations.decline",
+        "description": "Access: anyone.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "description": "The secret from the emailed link"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/password-reset": {
+      "post": {
+        "operationId": "passwordReset.request",
+        "description": "Access: anyone.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 254
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/password-reset/lookup": {
+      "post": {
+        "operationId": "passwordReset.lookup",
+        "description": "Access: anyone.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "description": "The secret from the emailed link"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "const": "valid"
+                        },
+                        "email": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "email"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "const": "unavailable"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/password-reset/complete": {
+      "post": {
+        "operationId": "passwordReset.complete",
+        "description": "Access: anyone.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "description": "The secret from the emailed link"
+                  },
+                  "password": {
+                    "type": "string",
+                    "maxLength": 1024
+                  },
+                  "sign_out_others": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                },
+                "required": [
+                  "token",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token_type": {
+                      "const": "Bearer"
+                    },
+                    "access_token": {
+                      "type": "string"
+                    },
+                    "refresh_token": {
+                      "type": "string"
+                    },
+                    "expires_in": {
+                      "type": "number",
+                      "description": "Access token lifetime in seconds"
+                    }
+                  },
+                  "required": [
+                    "token_type",
+                    "access_token",
+                    "refresh_token",
+                    "expires_in"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/auth/me": {
       "get": {
         "operationId": "session.me",
@@ -330,7 +755,6 @@
                   },
                   "new_password": {
                     "type": "string",
-                    "minLength": 8,
                     "maxLength": 1024
                   }
                 },
@@ -369,6 +793,53 @@
                     "access_token",
                     "refresh_token",
                     "expires_in"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/invites/accept-signed-in": {
+      "post": {
+        "operationId": "session.acceptInvite",
+        "description": "Access: a signed in person; API tokens are refused.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "description": "The secret from the emailed link"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "workspace_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "workspace_id"
                   ]
                 }
               }
@@ -856,7 +1327,6 @@
                   },
                   "password": {
                     "type": "string",
-                    "minLength": 8,
                     "maxLength": 1024
                   },
                   "is_admin": {
@@ -1080,7 +1550,6 @@
                 "properties": {
                   "password": {
                     "type": "string",
-                    "minLength": 8,
                     "maxLength": 1024
                   }
                 },
@@ -2995,6 +3464,505 @@
           },
           {
             "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/invites": {
+      "get": {
+        "operationId": "invites.list",
+        "description": "Access: `members.manage` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "email": {
+                        "type": "string"
+                      },
+                      "roles": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Ids of the roles given for the whole workspace"
+                      },
+                      "scoped_roles": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "role": {
+                              "type": "string",
+                              "description": "Id of the role"
+                            },
+                            "catalogs": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "default": [],
+                              "description": "Codes of the catalogs the role is limited to; empty for all"
+                            },
+                            "locales": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "default": [],
+                              "description": "Codes of the locales the role is limited to; empty for all"
+                            },
+                            "attribute_groups": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "default": [],
+                              "description": "Ids of the attribute groups the role is limited to; empty for all"
+                            }
+                          },
+                          "required": [
+                            "role"
+                          ]
+                        }
+                      },
+                      "status": {
+                        "enum": [
+                          "pending",
+                          "declined",
+                          "expired"
+                        ],
+                        "type": "string"
+                      },
+                      "invited_by": {
+                        "type": "string",
+                        "description": "Name of the person who sent the invite"
+                      },
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "expires_at": {
+                        "type": "string"
+                      },
+                      "sent_at": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Null while the email is waiting to be sent"
+                      },
+                      "send_failed": {
+                        "type": "boolean",
+                        "description": "The email could not be sent; resend to try again"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "email",
+                      "roles",
+                      "scoped_roles",
+                      "status",
+                      "invited_by",
+                      "created_at",
+                      "expires_at",
+                      "sent_at",
+                      "send_failed"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "invites.create",
+        "description": "Access: `members.manage` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "roles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "default": []
+                  },
+                  "scoped_roles": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "description": "Id of the role"
+                        },
+                        "catalogs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "default": [],
+                          "description": "Codes of the catalogs the role is limited to; empty for all"
+                        },
+                        "locales": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "default": [],
+                          "description": "Codes of the locales the role is limited to; empty for all"
+                        },
+                        "attribute_groups": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "default": [],
+                          "description": "Ids of the attribute groups the role is limited to; empty for all"
+                        }
+                      },
+                      "required": [
+                        "role"
+                      ]
+                    },
+                    "default": []
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Ids of the roles given for the whole workspace"
+                    },
+                    "scoped_roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "role": {
+                            "type": "string",
+                            "description": "Id of the role"
+                          },
+                          "catalogs": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "default": [],
+                            "description": "Codes of the catalogs the role is limited to; empty for all"
+                          },
+                          "locales": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "default": [],
+                            "description": "Codes of the locales the role is limited to; empty for all"
+                          },
+                          "attribute_groups": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "default": [],
+                            "description": "Ids of the attribute groups the role is limited to; empty for all"
+                          }
+                        },
+                        "required": [
+                          "role"
+                        ]
+                      }
+                    },
+                    "status": {
+                      "enum": [
+                        "pending",
+                        "declined",
+                        "expired"
+                      ],
+                      "type": "string"
+                    },
+                    "invited_by": {
+                      "type": "string",
+                      "description": "Name of the person who sent the invite"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string"
+                    },
+                    "sent_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null while the email is waiting to be sent"
+                    },
+                    "send_failed": {
+                      "type": "boolean",
+                      "description": "The email could not be sent; resend to try again"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "email",
+                    "roles",
+                    "scoped_roles",
+                    "status",
+                    "invited_by",
+                    "created_at",
+                    "expires_at",
+                    "sent_at",
+                    "send_failed"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/invites/{invite_id}/resend": {
+      "post": {
+        "operationId": "invites.resend",
+        "description": "Access: `members.manage` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invite_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Ids of the roles given for the whole workspace"
+                    },
+                    "scoped_roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "role": {
+                            "type": "string",
+                            "description": "Id of the role"
+                          },
+                          "catalogs": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "default": [],
+                            "description": "Codes of the catalogs the role is limited to; empty for all"
+                          },
+                          "locales": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "default": [],
+                            "description": "Codes of the locales the role is limited to; empty for all"
+                          },
+                          "attribute_groups": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "default": [],
+                            "description": "Ids of the attribute groups the role is limited to; empty for all"
+                          }
+                        },
+                        "required": [
+                          "role"
+                        ]
+                      }
+                    },
+                    "status": {
+                      "enum": [
+                        "pending",
+                        "declined",
+                        "expired"
+                      ],
+                      "type": "string"
+                    },
+                    "invited_by": {
+                      "type": "string",
+                      "description": "Name of the person who sent the invite"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string"
+                    },
+                    "sent_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null while the email is waiting to be sent"
+                    },
+                    "send_failed": {
+                      "type": "boolean",
+                      "description": "The email could not be sent; resend to try again"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "email",
+                    "roles",
+                    "scoped_roles",
+                    "status",
+                    "invited_by",
+                    "created_at",
+                    "expires_at",
+                    "sent_at",
+                    "send_failed"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/invites/{invite_id}": {
+      "delete": {
+        "operationId": "invites.revoke",
+        "description": "Access: `members.manage` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invite_id",
             "in": "path",
             "required": true,
             "schema": {

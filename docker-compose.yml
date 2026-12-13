@@ -39,6 +39,14 @@ services:
       /bin/sh -c "mc alias set local http://minio:9000 hyllahq hyllahq-secret &&
       mc mb --ignore-existing local/hyllahq local/hyllahq-test"
 
+  # Catches email sent with EMAIL_PROVIDER=smtp, SMTP_HOST=localhost, SMTP_PORT=1025; read it at
+  # http://localhost:8025
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
 volumes:
   postgres-data:
   minio-data:

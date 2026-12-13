@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { passwordProblem, unmetPasswordRules } from '@hyllahq/api-types/passwordPolicy';
 import type { PasswordHasher } from '../../auth/passwordHasher';
 import type { DatabaseAdapter } from '../../db/database';
 
@@ -14,6 +15,9 @@ export const createAdminUser = async (
 
   const username = input.username.trim();
   if (!username) throw new Error('Username is required');
+
+  const unmet = unmetPasswordRules(input.password, [username, input.email]);
+  if (unmet.length > 0) throw new Error(passwordProblem(unmet));
 
   const now = new Date();
   return db.auth.createUser({

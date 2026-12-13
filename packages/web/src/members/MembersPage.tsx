@@ -21,9 +21,12 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { attributeGroupsQuery, errorMessage } from '../attributes/attributeQueries';
+import { authConfigQuery } from '../auth/session';
 import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
+import { InviteDialog } from './InviteDialog';
+import { InvitesSection } from './InvitesSection';
 import { MemberDialog } from './MemberDialog';
 import { limitText } from './limitText';
 import { rolesQuery } from './roleQueries';
@@ -66,6 +69,8 @@ export const MembersPage = () => {
   );
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [removing, setRemoving] = useState<WorkspaceMember | null>(null);
+  const [inviting, setInviting] = useState(false);
+  const emailEnabled = useQuery(authConfigQuery).data?.email_enabled === true;
 
   const remove = useMutation({
     mutationFn: (userId: string) => api.members.remove({ workspace, user_id: userId }),
@@ -94,6 +99,11 @@ export const MembersPage = () => {
         title="Members & roles"
         subtitle="Roles combine what someone can do with where: attribute groups, languages and categories."
       >
+        {emailEnabled && (
+          <Button variant="outline" tone="neutral" onClick={() => setInviting(true)}>
+            Invite by email
+          </Button>
+        )}
         <Button onClick={() => setDialog({ member: null })}>Add member</Button>
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
@@ -195,7 +205,9 @@ export const MembersPage = () => {
           </TableBody>
         </Table>
       )}
+      <InvitesSection roleName={roleName} />
       <RolesSection />
+      {inviting && <InviteDialog onClose={() => setInviting(false)} />}
       {dialog && (
         <MemberDialog
           key={dialog.member?.user_id ?? 'new'}

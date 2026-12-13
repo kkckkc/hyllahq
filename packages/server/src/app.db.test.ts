@@ -55,7 +55,8 @@ describe('auth API', () => {
     expect((await app.request('/api/health')).status).toBe(200);
     expect(await (await app.request('/api/auth/config')).json()).toEqual({
       mode: 'local',
-      kind: 'password'
+      kind: 'password',
+      email_enabled: false
     });
   });
 
