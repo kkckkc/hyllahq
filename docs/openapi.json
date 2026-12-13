@@ -27190,6 +27190,137 @@
         }
       }
     },
+    "/workspaces/{workspace}/search": {
+      "get": {
+        "operationId": "entities.quickSearch",
+        "description": "Finds records of every type, variants included, by text values in any locale, external identifiers or exact id. Exact matches come first, then prefixes\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "At least 3 characters"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "default": 8
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "The record that matched: a root record or a variant"
+                          },
+                          "root_id": {
+                            "type": "string",
+                            "description": "The root of its variant tree"
+                          },
+                          "entity_type_id": {
+                            "type": "string"
+                          },
+                          "entity_type_label": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "The title of the root record; its id when it has none"
+                          },
+                          "variant": {
+                            "type": "boolean"
+                          },
+                          "match": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "enum": [
+                                  "value",
+                                  "identifier",
+                                  "id"
+                                ],
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "The attribute label or the identifier system"
+                              },
+                              "text": {
+                                "type": "string",
+                                "description": "The matched text, shortened around the match when long"
+                              },
+                              "locale": {
+                                "type": "string",
+                                "description": "For a match in a localised value"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "label",
+                              "text"
+                            ],
+                            "description": "The best match of the record"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "root_id",
+                          "entity_type_id",
+                          "entity_type_label",
+                          "title",
+                          "variant",
+                          "match"
+                        ]
+                      }
+                    },
+                    "more": {
+                      "type": "boolean",
+                      "description": "Whether more records match than were returned"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "more"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/entities": {
       "get": {
         "operationId": "entities.list",
