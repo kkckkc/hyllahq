@@ -15,7 +15,7 @@ export type AuditedCatalogs = readonly string[] | undefined;
  * The record as it is logged: what identifies it and where it sits, never its values. The
  * catalogs are included only when the caller knows them.
  */
-const entityState = (entity: EntityDb | undefined, catalogs: AuditedCatalogs) =>
+export const entityState = (entity: EntityDb | undefined, catalogs: AuditedCatalogs) =>
   entity && {
     entity_type_id: entity.entity_type_id,
     family_id: entity.family_id,

@@ -21,7 +21,8 @@ export const auditActions = [
   'update',
   'delete',
   'move',
-  'migrate'
+  'migrate',
+  'merge'
 ] as const satisfies readonly AuditEntry['action'][];
 
 export type AuditSearch = {

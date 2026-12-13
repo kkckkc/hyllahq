@@ -44,8 +44,10 @@ See `README.md` for commands and architecture. Use `pnpm` for everything.
 Keep local runs lean. CI runs the PostgreSQL tests (`pnpm test:db-contract`, `pnpm test:db` with
 `TEST_DB_DRIVER=postgres`, `pnpm test:e2e:api`), so agents do not need to run them locally; the default
 `pnpm test` and `pnpm test:db` run on SQLite. Likewise do not run the whole Playwright suite
-(`pnpm test:e2e:ui`); run only the specs that cover what you changed. Use a focused PostgreSQL run
-only to debug a failure CI reported or a PostgreSQL-specific change; see the README section
+(`pnpm test:e2e:ui`); run only the specs that cover what you changed.
+
+**Do not test with PostgreSQL locally**, not even for new or changed PostgreSQL queries or migrations;
+CI covers it. The one exception is debugging a failure CI reported; see the README section
 "PostgreSQL tests".
 
 ## Git

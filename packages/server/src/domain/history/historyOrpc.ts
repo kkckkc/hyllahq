@@ -17,7 +17,18 @@ type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(historyContract).$context<Context>().use(enforceAccess);
 
-const toVersion = (version: HistoryVersionDb): HistoryVersion => ({
+/** The record and those merged into it, and the sequence of the latest merge into it. */
+const mergedRecords = async (db: DatabaseAdapter, workspace: string, id: string) => {
+  const merges = await db.merges.listMergedInto(workspace, id);
+  return {
+    ids: [id, ...merges.map(merge => merge.merged_id)],
+    lastMerge: Math.max(0, ...merges.map(merge => merge.sequence))
+  };
+};
+
+const toVersion = (version: HistoryVersionDb, lastMerge: number): HistoryVersion => ({
+  merged_record: version.merged_record,
+  restorable: version.merged_record === null && version.sequence >= lastMerge,
   sequence: version.sequence,
   created_at: version.created_at.toISOString(),
   actor: version.actor,
@@ -65,22 +76,24 @@ const router = base.router({
   history: {
     list: base.history.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
+      const { ids, lastMerge } = await mergedRecords(context.db, input.workspace, input.id);
       const { items, total } = await context.db.history.listVersions(
         input.workspace,
-        input.id,
+        ids,
         input.limit,
         input.offset,
         await readableLocales(context, input)
       );
-      return { items: items.map(toVersion), total };
+      return { items: items.map(version => toVersion(version, lastMerge)), total };
     }),
 
     get: base.history.get.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
+      const { ids, lastMerge } = await mergedRecords(context.db, input.workspace, input.id);
       const result = found(
         await context.db.history.listChangesAt(
           input.workspace,
-          input.id,
+          ids,
           input.sequence,
           await readableLocales(context, input)
         ),
@@ -88,7 +101,7 @@ const router = base.router({
       );
       const changes = await readable(context, input.workspace, input.id, result.changes);
       return {
-        version: toVersion(result.version),
+        version: toVersion(result.version, lastMerge),
         changes: changes.map(toChange)
       };
     }),

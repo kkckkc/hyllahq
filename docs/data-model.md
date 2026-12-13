@@ -694,6 +694,31 @@ was created. `markCurrent` and changes to definitions are not versions of a reco
 - Drafts and approvals (#30) are a later layer of proposed changes over these tables, as Arch
   Register's change cases are. The `proposed` candidate state covers the simple case.
 
+## Merging records (#195)
+
+```text
+entity_merge  workspace_id, merged_id, into_id, label, sequence, merged_by, merged_at
+```
+
+A merge moves everything a record and its variants hold to a surviving record of the same type, in
+one transaction and one change set, then deletes the old records. Only roots are merged through the
+API; variants with equal axis values are paired and merged, the others are re-parented.
+
+- **Values** are compared per attribute, locale and channel. Candidates move with their provenance.
+  Where the two sides show different values the caller picks a side.
+- **Compare, then merge.** `merge-preview` returns the choices and a `revision`; `merge` refuses a
+  revision that no longer matches.
+- **Old ids.** `entity_merge` maps each merged id to where it went, always in one step: merging a
+  survivor repoints the earlier rows. `GET /entities/{id}` returns the survivor with `merged_from`,
+  writes are refused naming it, and search by the old id finds it. Deleting the survivor deletes the
+  rows.
+- **History.** The merged record's versions are listed on the survivor. Neither they nor the
+  survivor's versions from before the merge can be restored.
+- **Events.** The old record is audited as `merge`, and the change feed reports it as
+  `record.deleted` with `merged_into`.
+- **Not rewritten.** Saved view filters that hold an old id. If one upstream system knew both
+  records, the survivor has two identifiers in it, and the preview warns.
+
 ## Relations (#7, #8)
 
 Typed relations follow Arch Register: a `relation_type` defines the allowed ends and its own

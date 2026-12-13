@@ -552,7 +552,10 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           WHERE x.workspace_id = ${workspaceId} AND x.id ILIKE ${pattern}
         UNION ALL
         SELECT i.id, 'id', NULL, '', i.id FROM entity i
-          WHERE i.workspace_id = ${workspaceId} AND i.id = ${filter.q}),
+          WHERE i.workspace_id = ${workspaceId} AND i.id = ${filter.q}
+        UNION ALL
+        SELECT m.into_id, 'id', NULL, '', m.merged_id FROM entity_merge m
+          WHERE m.workspace_id = ${workspaceId} AND m.merged_id = ${filter.q}),
       scored AS (
         SELECT hit.*, CASE WHEN lower(text) = lower(${filter.q}) THEN 0
             WHEN text ILIKE ${pattern.slice(1)} THEN 1 ELSE 2 END AS score

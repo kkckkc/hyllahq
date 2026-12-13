@@ -1,5 +1,6 @@
 import { recordAudit, snapshot } from '../audit/auditService';
-import { recordChanges, type HistoryInput } from '../history/historyService';
+import { recordChanges } from '../history/historyService';
+import { categoryChange } from './categoryHistory';
 import { randomUUID } from 'node:crypto';
 import { categoriesContract } from '@hyllahq/api-types/categoriesContract';
 import { implement, ORPCError } from '@orpc/server';
@@ -63,22 +64,6 @@ const auditCategory = (
       new: after && snapshot(after)
     }
   ]);
-};
-
-/** A placement in a category as a version holds it: by category id, naming the category. */
-const categoryChange = (entityId: string, category: CategoryDb, removed: boolean): HistoryInput => {
-  const state = {
-    tree_code: category.tree_code,
-    code: category.code,
-    label: category.label
-  };
-  return {
-    entityId,
-    kind: 'category',
-    targetKey: category.id,
-    old: removed ? state : null,
-    new: removed ? null : state
-  };
 };
 
 const base = implement(categoriesContract).$context<Context>().use(enforceAccess);

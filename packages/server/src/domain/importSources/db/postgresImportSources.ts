@@ -73,6 +73,13 @@ export class PostgresImportSourcesDatabase
     `.catch(normalizePostgresError);
   }
 
+  async moveFingerprints(workspaceId: string, from: string, to: string) {
+    await this.sql`
+      UPDATE import_fingerprint SET entity_id = ${to}
+      WHERE workspace_id = ${workspaceId} AND entity_id = ${from}
+    `.catch(normalizePostgresError);
+  }
+
   async deleteFingerprints(workspaceId: string, source: string) {
     const result = await this.sql`
       DELETE FROM import_fingerprint WHERE workspace_id = ${workspaceId} AND source = ${source}

@@ -79,6 +79,8 @@ export type AssetLinksDatabase = {
   listLinks(workspaceId: string, entityIds: readonly string[]): Promise<AssetLinkDb[]>;
   /** Points a link at another asset, keeping its record, role, order, alt text and channels. */
   setLinkAsset(workspaceId: string, id: string, assetId: string): Promise<void>;
+  /** Moves a link to another record, keeping its id, so that alt text and channels follow. */
+  setLinkEntity(workspaceId: string, id: string, entityId: string): Promise<void>;
   /** The links of an asset, for where it is used. */
   listLinksOfAsset(workspaceId: string, assetId: string): Promise<AssetLinkDb[]>;
 

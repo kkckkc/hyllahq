@@ -318,6 +318,14 @@
       Records can form variant trees with inherited values, a matrix for creating missing combinations, per-variant
       overrides of overridable attributes, and moving variants between parents.
 
+    - @id:hh.catalog.merge
+      Users who may edit both records can merge two records of the same type that describe the same thing. They pick
+      which one survives and which values and assets to keep, and see what will be moved or left behind before
+      confirming. Variants with the same axes are merged and the rest move under the survivor, together with
+      external identifiers, categories, catalogs, relations, asset links and references from other records. The old
+      record's address and id lead to the survivor, and its history is listed there but cannot be restored. A merge
+      cannot be undone. Records with different variant definitions cannot be merged.
+
     - @id:hh.catalog.classification
       Users can assign categories, add relations to other records, and manage external identifiers on a record.
 
@@ -376,7 +384,7 @@
     - @id:hh.catalog.audit-log
       Workspace administrators can search and filter a log of who changed what and when, with the old and new value,
       covering attribute, group, entity type, family, variant definition, locale, channel, catalog, category tree and
-      category changes (each as a numbered version of its definition), record create, update, move and delete
+      category changes (each as a numbered version of its definition), record create, update, move, merge and delete
       (including which catalogs a record is in), value changes, and changes to workspace members and roles.
 
   - @id:hh.assets

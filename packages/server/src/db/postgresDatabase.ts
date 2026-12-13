@@ -6,6 +6,7 @@ import { PostgresAttributesDatabase } from '../domain/attributes/db/postgresAttr
 import { PostgresAuthDatabase } from '../domain/auth/db/postgresAuth';
 import { PostgresCatalogsDatabase } from '../domain/catalogs/db/postgresCatalogs';
 import { PostgresCategoriesDatabase } from '../domain/categories/db/postgresCategories';
+import { PostgresMergesDatabase } from '../domain/merges/db/postgresMerges';
 import { PostgresRelationsDatabase } from '../domain/relations/db/postgresRelations';
 import { PostgresEntitiesDatabase } from '../domain/entities/db/postgresEntities';
 import { PostgresExternalIdentifiersDatabase } from '../domain/externalIdentifiers/db/postgresExternalIdentifiers';
@@ -48,6 +49,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   variants: new PostgresVariantsDatabase(sql),
   categories: new PostgresCategoriesDatabase(sql),
   relations: new PostgresRelationsDatabase(sql),
+  merges: new PostgresMergesDatabase(sql),
   requirements: new PostgresRequirementsDatabase(sql),
   completeness: new PostgresCompletenessDatabase(sql),
   quality: new PostgresQualityDatabase(sql),
@@ -116,6 +118,7 @@ export const createPostgresDatabase = async (
     variants: new PostgresVariantsDatabase(sql),
     categories: new PostgresCategoriesDatabase(sql),
     relations: new PostgresRelationsDatabase(sql),
+    merges: new PostgresMergesDatabase(sql),
     requirements: new PostgresRequirementsDatabase(sql),
     completeness: new PostgresCompletenessDatabase(sql),
     quality: new PostgresQualityDatabase(sql),

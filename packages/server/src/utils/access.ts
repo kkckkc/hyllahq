@@ -2,6 +2,7 @@ import type { AccessMeta, AccessSpec } from '@hyllahq/api-types/accessMeta';
 import { authorize, authorizeSomewhere, isScopable } from '@hyllahq/api-types/permissions';
 import { ORPCError, os } from '@orpc/server';
 import type { DatabaseAdapter } from '../db/database';
+import { requireUnmerged } from '../domain/merges/mergedRecords';
 import { groupsByAttribute, requireRecordRight } from '../domain/workspace/recordAccess';
 import { type AuthenticatedEvent, isTokenCall } from '../middleware/auth';
 import { createLogger } from './logger';
@@ -68,6 +69,17 @@ export const enforceAccess = os
 
     const { access } = context.event.context;
     const { capability, entity, locale: localeField, attribute: attributeField } = spec;
+    // A write to a record that was merged away is refused with where it went
+    if (entity !== undefined && access !== undefined && capability !== 'data.view') {
+      const values = (input ?? {}) as Record<string, unknown>;
+      const workspace = values['workspace'];
+      for (const field of entity) {
+        const id = values[field];
+        if (typeof workspace === 'string' && typeof id === 'string') {
+          await requireUnmerged(context.db, access, workspace, id);
+        }
+      }
+    }
     if (entity !== undefined && access !== undefined && !authorize(access, capability)) {
       const values = (input ?? {}) as Record<string, unknown>;
       const workspace = values['workspace'];

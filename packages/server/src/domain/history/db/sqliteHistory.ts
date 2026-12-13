@@ -22,8 +22,13 @@ const mapVersion = (row: Record<string, unknown>) =>
     created_at: new Date(row['created_at'] as string)
   }) as HistoryVersionDb;
 
+/** Its one parameter is the id of the record, twice over. */
 const versionColumns = `c.sequence, c.actor, c.token, c.job, c.source, c.message, c.created_at,
-  COUNT(*) AS change_count`;
+  COALESCE(NULLIF(SUM(e.entity_id = ?), 0), COUNT(*)) AS change_count,
+  CASE WHEN SUM(e.entity_id = ?) > 0 THEN NULL ELSE MIN(e.entity_id) END AS merged_record`;
+
+const ofEntities = (entityIds: readonly string[]) =>
+  `e.entity_id IN (${entityIds.map(() => '?').join(', ')})`;
 
 const altVisibility = (locales: 'all' | readonly string[]) =>
   locales === 'all'
@@ -57,23 +62,24 @@ export class SqliteHistoryDatabase extends SqliteDatabaseBase implements History
 
   async listVersions(
     workspaceId: string,
-    entityId: string,
+    entityIds: readonly string[],
     limit: number,
     offset: number,
     altLocales: 'all' | readonly string[] = 'all'
   ) {
     const { clause, params } = altVisibility(altLocales);
+    const [entityId] = entityIds;
     const { total } = this.get<{ total: number }>(
       `SELECT COUNT(DISTINCT e.change_set_id) AS total FROM entity_change e
-       WHERE e.workspace_id = ? AND e.entity_id = ? ${clause}`,
-      [workspaceId, entityId, ...params]
+       WHERE e.workspace_id = ? AND ${ofEntities(entityIds)} ${clause}`,
+      [workspaceId, ...entityIds, ...params]
     )!;
     const items = this.all(
       `SELECT ${versionColumns}
        FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
-       WHERE e.workspace_id = ? AND e.entity_id = ? ${clause}
+       WHERE e.workspace_id = ? AND ${ofEntities(entityIds)} ${clause}
        GROUP BY c.id ORDER BY c.sequence DESC LIMIT ? OFFSET ?`,
-      [workspaceId, entityId, ...params, limit, offset],
+      [entityId, entityId, workspaceId, ...entityIds, ...params, limit, offset],
       mapVersion
     );
     return { items, total };
@@ -81,26 +87,28 @@ export class SqliteHistoryDatabase extends SqliteDatabaseBase implements History
 
   async listChangesAt(
     workspaceId: string,
-    entityId: string,
+    entityIds: readonly string[],
     sequence: number,
     altLocales: 'all' | readonly string[] = 'all'
   ) {
     const { clause, params } = altVisibility(altLocales);
+    const [entityId] = entityIds;
     const version = this.all(
       `SELECT ${versionColumns}
        FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
-       WHERE e.workspace_id = ? AND e.entity_id = ? AND c.sequence = ? ${clause}
+       WHERE e.workspace_id = ? AND ${ofEntities(entityIds)} AND c.sequence = ? ${clause}
        GROUP BY c.id`,
-      [workspaceId, entityId, sequence, ...params],
+      [entityId, entityId, workspaceId, ...entityIds, sequence, ...params],
       mapVersion
     )[0];
     if (!version) return null;
+    const shown = version.merged_record === null ? [entityId!] : entityIds;
     const changes = this.all(
       `SELECT e.*, c.sequence
        FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
-       WHERE e.workspace_id = ? AND e.entity_id = ? AND c.sequence = ? ${clause}
+       WHERE e.workspace_id = ? AND ${ofEntities(shown)} AND c.sequence = ? ${clause}
        ORDER BY e.ordinal`,
-      [workspaceId, entityId, sequence, ...params],
+      [workspaceId, ...shown, sequence, ...params],
       mapChange
     );
     return { version, changes };

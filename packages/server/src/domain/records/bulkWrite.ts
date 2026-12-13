@@ -1,3 +1,4 @@
+import { requireUnmerged } from '../merges/mergedRecords';
 import type { Access } from '@hyllahq/api-types/permissions';
 import {
   BULK_RESULT_STATUSES,
@@ -270,6 +271,9 @@ const writeRecord = async (
     const outcome = await createMatched(db, writer, access, record, record.create, dryRun);
     await refreshCompleteness(db, workspace, outcome.id!);
     return outcome;
+  }
+  if (current === null && 'id' in record.match) {
+    await requireUnmerged(db, access, workspace, record.match.id);
   }
   throw notFound('No record matches');
 };

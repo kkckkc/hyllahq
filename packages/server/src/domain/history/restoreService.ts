@@ -280,6 +280,13 @@ export const restoreEntity = async (
   const entity = await tx.entities.getEntity(workspaceId, entityId);
   if (!entity) throw new RestoreError('Entity not found');
 
+  const merges = await tx.merges.listMergedInto(workspaceId, entityId);
+  if (merges.some(merge => merge.sequence > sequence)) {
+    throw new RestoreError(
+      'Another record has been merged into this one since that version, which a restore cannot undo'
+    );
+  }
+
   // A conflict decision is not part of the state of the record, so there is nothing to undo
   const net = netChanges(
     await tx.history.listChangesBetween(workspaceId, entityId, sequence, NEWEST)

@@ -1,4 +1,4 @@
-export type AuditAction = 'create' | 'update' | 'delete' | 'move' | 'migrate';
+export type AuditAction = 'create' | 'update' | 'delete' | 'move' | 'migrate' | 'merge';
 
 /** What an event describes. Schema kinds carry a schema version. */
 export const AUDIT_KINDS = [

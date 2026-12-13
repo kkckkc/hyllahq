@@ -22,13 +22,14 @@ const PAST: Record<AuditEventDb['action'], string> = {
   update: 'updated',
   delete: 'deleted',
   move: 'moved',
-  migrate: 'migrated'
+  migrate: 'migrated',
+  merge: 'merged'
 };
 
 const recordType = (action: AuditEventDb['action'] | undefined) =>
   action === 'create'
     ? 'record.created'
-    : action === 'delete'
+    : action === 'delete' || action === 'merge'
       ? 'record.deleted'
       : 'record.updated';
 
@@ -49,7 +50,7 @@ const entityActions = (audit: AuditEventDb[]) => {
   for (const event of audit) {
     if (event.target_kind !== 'entity') continue;
     const known = actions.get(event.target_id);
-    if (!known || event.action === 'create' || event.action === 'delete') {
+    if (!known || ['create', 'delete', 'merge'].includes(event.action)) {
       actions.set(event.target_id, { action: event.action, event });
     }
   }

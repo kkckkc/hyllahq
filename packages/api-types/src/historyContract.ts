@@ -36,7 +36,14 @@ export const historyVersionSchema = z.object({
   job: z.string().nullable().describe('The job run that made the changes, such as an import'),
   source: z.string(),
   message: z.string().nullable(),
-  change_count: z.number().int()
+  change_count: z.number().int(),
+  merged_record: z
+    .string()
+    .nullable()
+    .describe('The id of the merged-away record this version is from; null for the record itself'),
+  restorable: z
+    .boolean()
+    .describe('False for versions from before the record had another merged into it')
 });
 
 export type HistoryVersion = z.infer<typeof historyVersionSchema>;

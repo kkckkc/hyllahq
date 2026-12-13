@@ -33,6 +33,8 @@ import {
   viewableValues
 } from '../workspace/recordAccess';
 import { appliesToType, listDisplayValue } from './entityListValues';
+import { mergeEntities, previewMerge } from '../merges/mergeService';
+import { visibleMerge } from '../merges/mergedRecords';
 import { asksUnreadableLocale, catalogReach, reachedSearch } from './searchReach';
 import { createEntityTypeWithDefaultFamily } from './entityTypeService';
 
@@ -618,11 +620,49 @@ const router = base.router({
       };
     }),
 
-    get: entities.get.handler(async ({ input, context }) =>
-      toEntity(
-        found(await context.db.entities.getEntity(input.workspace, input.id), 'Entity not found')
-      )
-    ),
+    get: entities.get.handler(async ({ input, context }) => {
+      const { db } = context;
+      const entity = await db.entities.getEntity(input.workspace, input.id);
+      if (entity !== null) return toEntity(entity);
+      const access = context.event.context.access!;
+      const merge = await visibleMerge(db, access, input.workspace, input.id);
+      const survivor = merge && (await db.entities.getEntity(input.workspace, merge.into_id));
+      return {
+        ...toEntity(found(survivor, 'Entity not found')),
+        merged_from: {
+          id: input.id,
+          label: merge!.label,
+          merged_by: merge!.merged_by,
+          merged_by_name: merge!.merged_by_name,
+          merged_at: merge!.merged_at.toISOString()
+        }
+      };
+    }),
+
+    mergePreview: entities.mergePreview.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      return previewMerge(context.db, context.event.context.access!, {
+        workspaceId: input.workspace,
+        mergedId: input.id,
+        intoId: input.into
+      });
+    }),
+
+    merge: entities.merge.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      return toEntity(
+        await orVariantError(
+          mergeEntities(
+            context.db,
+            context.event.context.access!,
+            auditContext(context, input.workspace),
+            { mergedId: input.id, intoId: input.into },
+            input.revision,
+            input.choices
+          )
+        )
+      );
+    }),
 
     tree: entities.tree.handler(async ({ input, context }) => {
       found(await context.db.entities.getEntity(input.workspace, input.id), 'Entity not found');

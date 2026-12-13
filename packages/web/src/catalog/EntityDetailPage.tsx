@@ -52,6 +52,8 @@ import {
 } from './entityDetailQueries';
 import { groupAttributes } from './entityValueGroups';
 import { GroupNav, groupElementId, useActiveGroup } from './GroupNav';
+import { MergeDialog } from './MergeDialog';
+import { MergedRecord } from './MergedRecord';
 import { MoveVariantDialog } from './MoveVariantDialog';
 import { ClassificationPanel } from './ClassificationPanel';
 import { EntityAssetsPanel } from '../assets/EntityAssetsPanel';
@@ -262,7 +264,7 @@ export const EntityDetailPage = ({
       locale: cellLocale,
       attributeGroups: attribute.group_ids
     });
-  const [dialog, setDialog] = useState<'delete' | 'move' | 'propose' | null>(null);
+  const [dialog, setDialog] = useState<'delete' | 'merge' | 'move' | 'propose' | null>(null);
   const openRequests = useQuery(entityChangeRequestsQuery(workspace, entityId));
   const [nextFamily, setNextFamily] = useState<string | null>(null);
 
@@ -356,6 +358,16 @@ export const EntityDetailPage = ({
   const parents = inTree ? ancestorsOf(treeItems, entityId) : [];
   const failure = [entity, family, values, attributes, groups].find(query => query.error)?.error;
 
+  // The id of a merged record answers with the record it went into
+  if (entity.data?.merged_from) {
+    return (
+      <MergedRecord
+        entityTypeId={entity.data.entity_type_id}
+        survivorId={entity.data.id}
+        merged={entity.data.merged_from}
+      />
+    );
+  }
   if (failure) return <p role="alert">{errorMessage(failure)}</p>;
   if (!entity.data || !family.data || !locale) return null;
 
@@ -583,6 +595,7 @@ export const EntityDetailPage = ({
                     Move to another parent…
                   </MenuItem>
                 )}
+                {level === 0 && <MenuItem onClick={() => setDialog('merge')}>Merge into…</MenuItem>}
                 <MenuSeparator />
                 <MenuItem
                   tone="danger"
@@ -970,6 +983,15 @@ export const EntityDetailPage = ({
             setPending({});
             setErrors({});
           }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'merge' && (
+        <MergeDialog
+          entityTypeId={entityTypeId}
+          entityId={entityId}
+          title={title}
+          attributes={attributes.data ?? []}
           onClose={() => setDialog(null)}
         />
       )}
