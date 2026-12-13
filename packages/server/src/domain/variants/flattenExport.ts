@@ -1,3 +1,4 @@
+import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ChannelDb } from '../locales/db/localesDatabase';
@@ -10,32 +11,24 @@ export type ExportedEntity = {
   values: Record<string, unknown>;
 };
 
-/** Prices of a value in the given currencies; the value is left alone when no list is given. */
-const limitPrices = (value: unknown, currencies: readonly string[]) =>
-  currencies.length === 0 || !Array.isArray(value)
-    ? value
-    : value.filter(
-        price =>
-          typeof price !== 'object' ||
-          price === null ||
-          currencies.includes((price as { currency?: string }).currency ?? '')
-      );
-
 /**
- * Keys values by the channel's field names, with prices limited to the channel's currencies.
- * An unmapped attribute keeps its id.
+ * Keys values by the channel's field names, with each value shaped by its type for the channel
+ * (prices are limited to its currencies). An unmapped attribute keeps its id.
  */
 export const shapeForChannel = (
   values: Record<string, unknown>,
   channel: Pick<ChannelDb, 'currency_codes' | 'attribute_mappings'>,
-  priceAttributeIds: ReadonlySet<string>
+  types: ReadonlyMap<string, string>
 ): Record<string, unknown> => {
   const fields = new Map(channel.attribute_mappings.map(m => [m.attribute_id, m.target_field]));
   return Object.fromEntries(
-    Object.entries(values).map(([attributeId, value]) => [
-      fields.get(attributeId) ?? attributeId,
-      priceAttributeIds.has(attributeId) ? limitPrices(value, channel.currency_codes) : value
-    ])
+    Object.entries(values).map(([attributeId, value]) => {
+      const type = findAttributeType(types.get(attributeId) ?? '');
+      return [
+        fields.get(attributeId) ?? attributeId,
+        type?.forChannel ? type.forChannel(value, channel) : value
+      ];
+    })
   );
 };
 
@@ -72,10 +65,11 @@ export const flattenToLevel = async (
     return depth;
   };
 
-  const priceAttributeIds = new Set(
-    (await db.attributes.listAttributes(workspaceId, true))
-      .filter(attribute => attribute.type === 'price')
-      .map(attribute => attribute.id)
+  const types = new Map(
+    (await db.attributes.listAttributes(workspaceId, true)).map(attribute => [
+      attribute.id,
+      attribute.type
+    ])
   );
   const reachFor = access === undefined ? undefined : await valueReachOf(db, access, workspaceId);
   const exported: ExportedEntity[] = [];
@@ -105,7 +99,7 @@ export const flattenToLevel = async (
       values: shapeForChannel(
         Object.fromEntries(values.map(value => [value.attribute_id, value.value])),
         channel,
-        priceAttributeIds
+        types
       )
     });
   }

@@ -105,8 +105,10 @@ export const conflictsContract = {
         description:
           'accept takes the upstream value and sets the value set by hand aside; reject keeps ' +
           'the value set by hand and rejects the upstream value, which stays rejected until the ' +
-          'source sends another; dismiss keeps both and leaves it to precedence. Answers 409 ' +
-          'when the conflict is closed, or either value has changed since the revision sent'
+          'source sends another; dismiss keeps both and leaves it to precedence. accept is refused, ' +
+          'changing nothing, when the record would then show another value than the upstream one. ' +
+          'Answers 409 then, when the conflict is closed, or when either value has changed since the ' +
+          'revision sent'
       })
       .input(
         workspaceParam.extend({

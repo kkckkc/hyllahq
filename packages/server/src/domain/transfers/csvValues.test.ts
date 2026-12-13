@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CellError, cellToValue, valueToCell } from './csvValues';
+import { CellError } from '@hyllahq/api-types/attributeTypes/definition';
+import { cellToValue, valueToCell } from './csvValues';
 
 const attr = (type: string, config: unknown = {}) => ({ type, config });
 

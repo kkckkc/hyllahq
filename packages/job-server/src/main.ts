@@ -1,5 +1,7 @@
 import { loadDbConfig, loadJobServerConfig, loadStorageConfig } from '@hyllahq/server/config';
 import { createDatabase } from '@hyllahq/server/db/factory';
+import { plugins } from '@hyllahq/server/plugins/installed';
+import { installPlugins } from '@hyllahq/server/plugins/serverPlugin';
 import { assetPhashSchedule } from '@hyllahq/server/domain/assets/assetPhashJob';
 import { assetRightsSchedule } from '@hyllahq/server/domain/assets/assetRightsJob';
 import { createAssetJobs } from '@hyllahq/server/domain/assets/assetRenderJob';
@@ -23,6 +25,7 @@ const logger = createLogger('job-server');
 
 const main = async () => {
   const config = loadJobServerConfig(process.env);
+  installPlugins(plugins);
   const db = await createDatabase(loadDbConfig(process.env));
   const storage = await createStorage(loadStorageConfig(process.env));
   await ensureSystemSchedules(db, [

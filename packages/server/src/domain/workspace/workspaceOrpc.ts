@@ -1,3 +1,5 @@
+import { listInstalledPlugins } from '../../plugins/serverPlugin';
+import { syncPlugins } from '../../plugins/syncPlugins';
 import { seedAssetRoles } from '../assets/defaultAssetRoles';
 import { type Access, authorize, CAPABILITIES } from '@hyllahq/api-types/permissions';
 import { workspacesContract } from '@hyllahq/api-types/workspacesContract';
@@ -78,6 +80,7 @@ const router = base.router({
         await db.core.transaction(async tx => {
           await tx.workspaces.createWorkspace(workspace);
           await seedAssetRoles(tx, workspace.id, workspace.created_at);
+          await syncPlugins(tx, listInstalledPlugins(), workspace.id);
           // The creator manages the new workspace, and stays in it should they lose admin rights
           await tx.workspaces.setMemberRoles(
             workspace.id,

@@ -2,11 +2,8 @@ import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ValueReach } from '../workspace/recordAccess';
 import { DatabaseError } from '../../db/databaseError';
-import {
-  type AttributeDefinition,
-  AttributeValueError,
-  parseAttributeValue
-} from '../attributes/attributeValues';
+import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
+import { type AttributeDefinition, parseAttributeValue } from '../attributes/attributeValues';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { entityChain, rebuildProjection, subtree, ValueError } from '../values/valueService';
 import type { VariantLevel } from './db/variantsDatabase';

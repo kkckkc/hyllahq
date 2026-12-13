@@ -57,8 +57,18 @@ const fromErp = (attributeId: string, value: unknown, job = 'run-1', locale = ''
     { skipUnchanged: true }
   );
 
+const fromPlm = (attributeId: string, value: unknown) =>
+  setValue(
+    db,
+    { workspaceId: 'default', job: 'run-plm' },
+    { entityId: model, attributeId, source: 'import:plm' },
+    value,
+    { skipUnchanged: true }
+  );
+
 type Conflict = {
   id: string;
+  source: string;
   status: string;
   manual_value: unknown;
   upstream_value: unknown;
@@ -522,5 +532,65 @@ describe('conflict review', () => {
       ).changes;
     expect(await changes(viewer)).toMatchObject([{ kind: 'conflict' }]);
     expect(await changes(outsider)).toEqual([]);
+  });
+});
+
+describe('using upstream with more than one source', () => {
+  const raise = async (erp = 'E-1', plm = 'P-1') => {
+    await byHand(sku, 'by hand');
+    await fromErp(sku, erp);
+    await fromPlm(sku, plm);
+    const conflicts = await open();
+    const from = (source: string) => conflicts.find(conflict => conflict.source === source)!;
+    return { erp: from('import:erp'), plm: from('import:plm') };
+  };
+
+  const setSources = async (sources: string[]) =>
+    expect((await call('PATCH', `${base}/attributes/${sku}`, { sources })).status).toBe(200);
+
+  const expectRefused = async (conflict: Conflict, reason: string) => {
+    const response = await resolve(conflict, 'accept');
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ message: expect.stringContaining(reason) });
+    expect(await shown(sku)).toBe('by hand');
+    expect(await list()).toMatchObject({ total: 2 });
+  };
+
+  it('refuses a source that loses a tie, and accepts the one that wins it', async () => {
+    const { erp, plm } = await raise();
+    await expectRefused(
+      plm,
+      'import:erp has the same precedence as import:plm and comes first by name. ' +
+        'Choose Keep mine for import:erp first'
+    );
+    expect((await resolve(erp, 'accept')).status).toBe(200);
+    expect(await shown(sku)).toBe('E-1');
+  });
+
+  it('accepts the losing source once the other value is rejected', async () => {
+    const { erp, plm } = await raise();
+    expect((await resolve(erp, 'reject')).status).toBe(200);
+    expect((await resolve(plm, 'accept')).status).toBe(200);
+    expect(await shown(sku)).toBe('P-1');
+  });
+
+  it('refuses a source that another takes precedence over', async () => {
+    await setSources(['ui', 'import:plm', 'import:erp']);
+    const { erp, plm } = await raise();
+    await expectRefused(erp, 'import:plm takes precedence over import:erp');
+    expect((await resolve(plm, 'accept')).status).toBe(200);
+    expect(await shown(sku)).toBe('P-1');
+  });
+
+  it('refuses a source that may no longer write the attribute', async () => {
+    const { erp } = await raise();
+    await setSources(['ui', 'import:plm']);
+    await expectRefused(erp, 'does not let import:erp write it');
+  });
+
+  it('accepts either source when both hold the same value', async () => {
+    const { plm } = await raise('same', 'same');
+    expect((await resolve(plm, 'accept')).status).toBe(200);
+    expect(await shown(sku)).toBe('same');
   });
 });

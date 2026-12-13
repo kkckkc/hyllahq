@@ -157,6 +157,12 @@ await search('two options and a range', {
 });
 await search('text, rare', { q: 'item 4242' });
 await search('text, common', { q: 'linen' });
+await time('quick search, rare', () =>
+  db.entities.quickSearchEntities('default', { q: 'item 4242', limit: 8 })
+);
+await time('quick search, common', () =>
+  db.entities.quickSearchEntities('default', { q: 'linen', limit: 8 })
+);
 await facet('facet: status', 'status');
 await facet('facet: attribute, no filter', selects[2]!);
 await facet('facet: attribute, narrowed', selects[2]!, {

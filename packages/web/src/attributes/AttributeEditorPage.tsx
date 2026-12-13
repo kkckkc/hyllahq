@@ -21,72 +21,21 @@ import {
   draftFrom,
   draftPolicy,
   emptyDraft,
-  typeLabels,
   withPrimaryGroup
 } from './attributeDraft';
 import { attributeGroupsQuery, attributesQuery, errorMessage } from './attributeQueries';
 import { TypeSettings } from './AttributeTypeSettings';
+import { findAttributeType, listAttributeTypes } from '@hyllahq/api-types/attributeTypes/registry';
+import { typeLabel, widgetOf } from '../attributeTypes/registry';
 import { AttributeSources } from './AttributeSources';
 import { isUiEditable, ownerOf } from '@hyllahq/api-types/attributeOwnership';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const NO_GROUP = '__none__';
 
-const typeHints: Record<AttributeType, string> = {
-  text: 'One line',
-  rich_text: 'Paragraphs, lists',
-  number: 'Plain number',
-  measurement: 'Number with unit',
-  select: 'One of a list of options',
-  multi_select: 'Several options',
-  boolean: 'Yes / No',
-  date: 'Calendar date',
-  price: 'Amount and currency',
-  asset_reference: 'Image, video or file',
-  table: 'Rows of columns',
-  entity_reference: 'Points at records'
-};
-
-const types = Object.keys(typeLabels) as AttributeType[];
-
-const hasSettings = (type: AttributeType) =>
-  type !== 'rich_text' && type !== 'boolean' && type !== 'date' && type !== 'asset_reference';
-
-/** What the field looks like to an editor, as sample text and an optional unit or marker. */
-const sampleOf = (draft: Draft): [string, string] => {
-  switch (draft.type) {
-    case 'text':
-      return ['Recycled polyamide shell', ''];
-    case 'rich_text':
-      return ['Lightweight synthetic fill that stays warm when wet…', ''];
-    case 'number':
-      return [(133).toFixed(draft.decimals), ''];
-    case 'measurement':
-      return ['133', draft.unit];
-    case 'select':
-      return [draft.options.find(option => !option.retired)?.label || 'Choose an option', '▾'];
-    case 'multi_select':
-      return [
-        draft.options
-          .filter(option => !option.retired)
-          .slice(0, 2)
-          .map(option => option.label)
-          .join(', ') || 'Choose options',
-        '▾'
-      ];
-    case 'boolean':
-      return ['Yes', ''];
-    case 'date':
-      return ['2026-09-01', ''];
-    case 'price':
-      return ['129.00', draft.currencies.split(/[\s,]+/)[0]?.toUpperCase() || 'EUR'];
-    case 'asset_reference':
-      return ['insulation_diagram.png', ''];
-    case 'table':
-      return [`${draft.columns.length} columns`, ''];
-    case 'entity_reference':
-      return ['Fjäll Hood Liner', ''];
-  }
+const hasSettings = (type: AttributeType) => {
+  const { Component, hidden } = widgetOf(type).settings;
+  return Component !== undefined && !hidden;
 };
 
 const Editor = ({
@@ -102,6 +51,13 @@ const Editor = ({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const editing = attribute !== null;
+  // What a plugin added only the plugin changes; an admin still decides which groups it is in
+  const plugin = attribute?.scope.kind === 'plugin' ? attribute.scope.id : null;
+  const fromPlugin = plugin !== null;
+  const pluginGroupIds = new Set(
+    groups.filter(group => group.scope.kind === 'plugin').map(group => group.id)
+  );
+  const ownGroups = groups.filter(group => !pluginGroupIds.has(group.id));
   const [draft, setDraft] = useState<Draft>(() =>
     attribute
       ? draftFrom(attribute)
@@ -135,12 +91,18 @@ const Editor = ({
         return 'saved' as const;
       }
 
+      if (fromPlugin) {
+        await api.attributes.update({ workspace, id: attribute.id, group_ids: draft.groupIds });
+        return 'saved' as const;
+      }
+
       const target = {
         workspace,
         id: attribute.id,
         localizable: draft.localizable,
         scopable: draft.scopable,
-        config: configFrom(draft)
+        // The settings of a type that is not installed cannot be checked, so they are left alone
+        ...(findAttributeType(draft.type) ? { config: configFrom(draft) } : {})
       };
       if (
         !confirmed &&
@@ -183,7 +145,7 @@ const Editor = ({
     }
   });
 
-  const [sample, unit] = sampleOf(draft);
+  const [sample, unit] = widgetOf(draft.type).sample(draft);
   const policy = draftPolicy(draft, groups);
   const badges = [
     ...(draft.localizable ? ['per language'] : []),
@@ -216,12 +178,17 @@ const Editor = ({
             ? 'The code and type are permanent.'
             : 'The code and type cannot be changed afterwards.'}
         </p>
+        {fromPlugin && (
+          <p className={styles.subtitle}>
+            Added by the {plugin} plugin, so only the groups it is in can be changed.
+          </p>
+        )}
       </header>
 
       <div className={styles.body}>
         <section aria-label="Definition" className={styles.definition}>
           <div className={styles.identity}>
-            <div className={styles.group}>
+            <div className={styles.group} inert={fromPlugin}>
               <span className={styles.heading}>Label</span>
               <Input
                 aria-label="Label"
@@ -235,7 +202,7 @@ const Editor = ({
                 }
               />
             </div>
-            <div className={styles.group}>
+            <div className={styles.group} inert={fromPlugin}>
               <span className={styles.heading}>Code</span>
               <Input
                 aria-label="Code"
@@ -253,24 +220,30 @@ const Editor = ({
             <div className={styles.group}>
               <span className={styles.heading}>Group</span>
               <Select
-                value={draft.groupIds[0] ?? NO_GROUP}
+                value={draft.groupIds.find(id => !pluginGroupIds.has(id)) ?? NO_GROUP}
                 items={[
                   { value: NO_GROUP, label: 'No group' },
-                  ...groups.map(group => ({
+                  ...ownGroups.map(group => ({
                     value: group.id,
                     label: group.label
                   }))
                 ]}
                 onValueChange={value =>
                   change({
-                    groupIds: withPrimaryGroup(draft.groupIds, value === NO_GROUP ? null : value)
+                    groupIds: [
+                      ...draft.groupIds.filter(id => pluginGroupIds.has(id)),
+                      ...withPrimaryGroup(
+                        draft.groupIds.filter(id => !pluginGroupIds.has(id)),
+                        value === NO_GROUP ? null : value
+                      )
+                    ]
                   })
                 }
               >
                 <SelectTrigger aria-label="Group" />
                 <SelectContent>
                   <SelectItem value={NO_GROUP}>No group</SelectItem>
-                  {groups.map(group => (
+                  {ownGroups.map(group => (
                     <SelectItem key={group.id} value={group.id}>
                       {group.label}
                     </SelectItem>
@@ -279,7 +252,7 @@ const Editor = ({
               </Select>
             </div>
           </div>
-          <div className={styles.group}>
+          <div className={styles.group} inert={fromPlugin}>
             <span className={styles.heading}>
               Description <span className={styles.hint}>· optional</span>
             </span>
@@ -290,29 +263,29 @@ const Editor = ({
             />
           </div>
 
-          <div className={styles.group}>
+          <div className={styles.group} inert={fromPlugin}>
             <span className={styles.heading}>Type</span>
             <div role="radiogroup" aria-label="Type" className={styles.types}>
-              {types.map(type => (
+              {listAttributeTypes().map(({ code, label, hint }) => (
                 // biome-ignore lint/a11y/useSemanticElements: a card that acts as a radio button
                 <button
-                  key={type}
+                  key={code}
                   type="button"
                   role="radio"
-                  aria-checked={draft.type === type}
+                  aria-checked={draft.type === code}
                   disabled={editing}
                   className={styles.type}
-                  onClick={() => change({ type })}
+                  onClick={() => change({ type: code as AttributeType })}
                 >
-                  <span className={styles.typeName}>{typeLabels[type]}</span>
-                  <span className={styles.hint}>{typeHints[type]}</span>
+                  <span className={styles.typeName}>{label}</span>
+                  <span className={styles.hint}>{hint}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          <div className={styles.card}>
-            <span className={styles.cardTitle}>{typeLabels[draft.type]} settings</span>
+          <div className={styles.card} inert={fromPlugin}>
+            <span className={styles.cardTitle}>{typeLabel(draft.type)} settings</span>
             {hasSettings(draft.type) ? (
               <TypeSettings draft={draft} editing={editing} change={change} />
             ) : (
@@ -320,7 +293,7 @@ const Editor = ({
             )}
           </div>
 
-          <div className={styles.options}>
+          <div className={styles.options} inert={fromPlugin}>
             <div className={styles.switches}>
               <span className={styles.heading}>Varies by</span>
               <div className={styles.switchRow}>
@@ -371,7 +344,7 @@ const Editor = ({
             </div>
           </div>
 
-          <div className={styles.group}>
+          <div className={styles.group} inert={fromPlugin}>
             <span className={styles.heading}>
               Sources{' '}
               <span className={styles.hint}>
@@ -449,7 +422,7 @@ const Editor = ({
               )}
             </div>
           ) : (
-            `${typeLabels[draft.type]}${groupLabel ? ` · in ${groupLabel}` : ''}`
+            `${typeLabel(draft.type)}${groupLabel ? ` · in ${groupLabel}` : ''}`
           )}
           {save.error && (
             <p className={styles.error} role="alert">

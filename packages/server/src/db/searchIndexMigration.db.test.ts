@@ -4,7 +4,6 @@ import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ValueCandidateDb } from '../domain/values/db/valuesDatabase';
 import { searchValuesOf } from '../domain/values/searchValues';
-import { runSqliteMigrations } from './migrate';
 
 const dir = join(import.meta.dirname, 'migrations');
 const at = '2026-01-01T00:00:00.000Z';
@@ -106,7 +105,8 @@ describe('049_search_index migration (SQLite)', () => {
       );
     }
 
-    runSqliteMigrations(db);
+    // Only this migration: later ones check foreign keys, which the fixtures do not satisfy
+    db.exec(readFileSync(join(dir, '049_search_index.sqlite.sql'), 'utf8'));
 
     const sortKey = (row: object) => JSON.stringify(row);
     const stored = db

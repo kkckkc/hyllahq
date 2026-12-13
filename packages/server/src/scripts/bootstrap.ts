@@ -11,6 +11,9 @@ import { seedDemoLocales } from '../domain/locales/demoLocales';
 import { seedDemoEntities } from '../domain/entities/demoEntities';
 import { seedDemoRequirements } from '../domain/requirements/demoRequirements';
 import { seedDemoEntityTypes } from '../domain/entities/demoEntityTypes';
+import { plugins } from '../plugins/installed';
+import { installPlugins } from '../plugins/serverPlugin';
+import { syncAllWorkspaces } from '../plugins/syncPlugins';
 
 /** Starts over: deletes all data, then creates the admin user and the demo data. */
 const main = async () => {
@@ -35,6 +38,7 @@ const main = async () => {
   await resetDatabase(config);
   console.log('Database reset.');
 
+  installPlugins(plugins);
   const db = await createDatabase(config);
   try {
     await createAdminUser(db, argon2PasswordHasher, {
@@ -63,6 +67,8 @@ const main = async () => {
 
     const relations = await seedDemoRelations(db);
     console.log(`Added ${relations.types} relation types with ${relations.relations} relations.`);
+
+    await syncAllWorkspaces(db, plugins);
   } finally {
     await db.core.close();
   }

@@ -1,5 +1,6 @@
 import { entityTypeCodeSchema } from '@hyllahq/api-types/entityTypesContract';
 import type { DatabaseAdapter } from '../../db/database';
+import { recordAudit, snapshot } from '../audit/auditService';
 import { createEntityTypeWithDefaultFamily } from './entityTypeService';
 
 export type PluginEntityType = {
@@ -65,13 +66,29 @@ export const createEntityTypeRegistry = () => {
 
         const existing = await tx.entities.getEntityTypeByCode(workspaceId, entityType.fullCode);
         if (existing === null) {
-          await createEntityTypeWithDefaultFamily(tx, {
+          const created = await createEntityTypeWithDefaultFamily(tx, {
             workspaceId,
             code: entityType.fullCode,
             label: entityType.label,
             plugin: entityType.plugin,
             baseGroupIds
           });
+          await recordAudit(tx, { workspaceId }, [
+            {
+              kind: 'entity_type',
+              targetId: created.entityType.id,
+              label: entityType.fullCode,
+              action: 'create',
+              new: snapshot(created.entityType, { base_group_ids: baseGroupIds })
+            },
+            {
+              kind: 'family',
+              targetId: created.family.id,
+              label: created.family.code,
+              action: 'create',
+              new: snapshot(created.family, { group_ids: [] })
+            }
+          ]);
         } else if (existing.plugin !== entityType.plugin) {
           throw new Error(`Entity type '${entityType.fullCode}' belongs to another owner`);
         } else {

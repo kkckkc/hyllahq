@@ -20,6 +20,7 @@ import {
 import { conflictRevision } from '../conflicts/conflictRevision';
 import { resolveValue } from './resolveValue';
 import { searchValuesOf } from './searchValues';
+import { findServerAttributeType } from '../attributes/serverAttributeTypes';
 import type { PrecedenceOutcome } from '@hyllahq/api-types/valuesContract';
 import {
   type EffectivePolicy,
@@ -277,9 +278,10 @@ export const rebuildProjection = async (
     workspaceId,
     entityId,
     input.chain.at(-1)!,
-    searchValuesOf(entityId, input.candidates, attribute =>
-      withSources(input.policies.get(attribute))
-    )
+    searchValuesOf(entityId, input.candidates, attribute => ({
+      ...withSources(input.policies.get(attribute)),
+      type: input.policies.get(attribute)?.type
+    }))
   );
   await refreshCompleteness(db, workspaceId, entityId);
   return resolved;
@@ -572,33 +574,6 @@ export const attributeHasOverrides = async (
 };
 
 /**
- * Checks what a pure parse cannot: that every referenced entity exists, is of an allowed type and
- * is not archived, unless it was already referenced.
- */
-const checkReferences = async (
-  db: DatabaseAdapter,
-  workspaceId: string,
-  attribute: AttributeDefinition,
-  value: unknown,
-  previous: unknown
-) => {
-  if (attribute.type !== 'entity_reference') return;
-  const ids = attribute.config.multiple ? (value as string[]) : [value as string];
-  const before = new Set(Array.isArray(previous) ? previous : [previous]);
-  for (const id of ids) {
-    const target = await db.entities.getEntity(workspaceId, id);
-    if (!target) throw new ValueError(`Entity '${id}' not found`);
-    const type = await db.entities.getEntityType(workspaceId, target.entity_type_id);
-    if (!type || !attribute.config.entity_types.includes(type.code)) {
-      throw new ValueError(`Entities of type '${type?.code ?? 'unknown'}' are not allowed here`);
-    }
-    if (target.status === 'archived' && !before.has(id)) {
-      throw new ValueError(`Entity '${id}' is archived`);
-    }
-  }
-};
-
-/**
  * What a translation records about its source: the locale it was translated from, and the
  * sequence of the latest change to that source. Null when the value is not a translation, which is
  * when it is not localised, has no source locale, or the source has no value to translate from.
@@ -706,7 +681,14 @@ export const setValue = async (
     );
     if (conflict !== null) throw new ValueError(conflict);
   }
-  await checkReferences(db, context.workspaceId, definition, parsed.value, existing?.value);
+  const problem = await findServerAttributeType(attribute.type)?.checkValue?.(
+    db,
+    context.workspaceId,
+    parsed.value,
+    attribute.config,
+    existing?.value
+  );
+  if (problem !== undefined) throw new ValueError(problem);
   const mark = await sourceMark(db, context.workspaceId, address, sourceLocale);
 
   await applyChange(db, context, address, options, () => ({

@@ -1,8 +1,9 @@
+import { CellError } from '@hyllahq/api-types/attributeTypes/definition';
+import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import { isDeepStrictEqual } from 'node:util';
-import {
-  type AttributeMigrationReport,
-  attributeConfigSchemas,
-  type AttributeType
+import type {
+  AttributeMigrationReport,
+  AttributeType
 } from '@hyllahq/api-types/attributesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { recordAudit, snapshot } from '../audit/auditService';
@@ -10,12 +11,9 @@ import { reconcileOpenConflicts } from '../conflicts/conflictService';
 import { openChangeSet } from '../history/historyService';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import { rebuildProjection, recordValueChange, removeValue, subtree } from '../values/valueService';
-import { attributeConfigChangeProblem } from './attributeConfig';
-import {
-  type AttributeDefinition,
-  AttributeValueError,
-  parseAttributeValue
-} from './attributeValues';
+import { attributeConfigChangeProblem, parseAttributeConfig } from './attributeConfig';
+import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
+import { type AttributeDefinition, parseAttributeValue } from './attributeValues';
 import type { AttributeDb } from './db/attributesDatabase';
 
 export type AttributeMigrationChange = {
@@ -46,12 +44,10 @@ type Plan = {
 
 const TEXTUAL: readonly string[] = ['text', 'rich_text'];
 
-/**
- * The raw form of a value in another type, to be checked against the new type. Undefined when the
- * types have no sensible conversion. What it returns still has to pass `parseAttributeValue`.
- */
-export const convertValue = (from: string, to: string, value: unknown): unknown => {
-  if (from === to) return value;
+type Typed = { type: string; config: unknown };
+
+/** The conversions between the core types. */
+const convertCore = (from: string, to: string, value: unknown): unknown => {
   const textual = TEXTUAL.includes(from);
   if (textual && TEXTUAL.includes(to)) return value;
   if (from === 'number' && (TEXTUAL.includes(to) || to === 'select')) return String(value);
@@ -72,6 +68,39 @@ export const convertValue = (from: string, to: string, value: unknown): unknown 
     if (to === 'multi_select') return [value];
   }
   return undefined;
+};
+
+/** A plugin type converts to and from the textual types through its CSV cells. */
+const convertThroughCell = (from: Typed, to: Typed, value: unknown): unknown => {
+  if (TEXTUAL.includes(to.type)) return findAttributeType(from.type)?.toCell(value, from.config);
+  if (!TEXTUAL.includes(from.type) || typeof value !== 'string') return undefined;
+  try {
+    return findAttributeType(to.type)?.fromCell(value, to.config);
+  } catch (error) {
+    if (error instanceof CellError) return undefined;
+    throw error;
+  }
+};
+
+/**
+ * The raw form of a value in another type, to be checked against the new type. Undefined when the
+ * types have no sensible conversion. What it returns still has to pass `parseAttributeValue`.
+ * The settings are only needed when one of the types is a plugin's.
+ */
+export const convertValue = (
+  from: string,
+  to: string,
+  value: unknown,
+  configs: { from?: unknown; to?: unknown } = {}
+): unknown => {
+  if (from === to) return value;
+  return from.includes('.') || to.includes('.')
+    ? convertThroughCell(
+        { type: from, config: configs.from },
+        { type: to, config: configs.to },
+        value
+      )
+    : convertCore(from, to, value);
 };
 
 const describe = (candidate: ValueCandidateDb) => ({
@@ -99,16 +128,19 @@ const plan = async (
     blocked('The settings of the new type are required when the type changes');
   }
   if (change.config !== undefined) {
-    const parsed = attributeConfigSchemas[type].safeParse(change.config);
-    if (parsed.success) {
-      config = parsed.data as Record<string, unknown>;
+    const parsed = parseAttributeConfig(type, change.config);
+    if ('problem' in parsed) {
+      blocked(parsed.problem);
+    } else {
+      config = parsed.config;
       if (!typeChanges) {
         const message = await attributeConfigChangeProblem(db, workspaceId, attribute, config);
         if (message) blocked(message);
       }
-    } else {
-      blocked(parsed.error.issues.map(issue => issue.message).join('; '));
     }
+  }
+  if (typeChanges && !findAttributeType(type)) {
+    blocked(`The attribute type '${type}' is not installed`);
   }
   if (!typeChanges && localizable === attribute.localizable && scopable === attribute.scopable) {
     blocked('Nothing to migrate: the type and the locale and channel settings are unchanged');
@@ -148,8 +180,11 @@ const plan = async (
         message: `Set for channel '${candidate.channel}', which the attribute will no longer have`
       });
     } else if (typeChanges) {
-      const raw = convertValue(attribute.type, type, candidate.value);
       try {
+        const raw = convertValue(attribute.type, type, candidate.value, {
+          from: attribute.config,
+          to: config
+        });
         if (raw === undefined) throw new AttributeValueError('No conversion to the new type');
         const parsed = parseAttributeValue(definition, raw);
         convert.push({ candidate, value: parsed.value, number: parsed.number });
