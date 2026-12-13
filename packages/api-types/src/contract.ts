@@ -15,6 +15,7 @@ import { authProtectedContract, authPublicContract } from './authContract';
 import { devContract } from './devContract';
 import { entitiesContract } from './entitiesContract';
 import { eventsContract } from './eventsContract';
+import { extensionsContract } from './extensionsContract';
 import { externalIdentifiersContract } from './externalIdentifiersContract';
 import { entityTypesContract } from './entityTypesContract';
 import { completenessContract } from './completenessContract';
@@ -91,7 +92,8 @@ export const protectedContract = {
   ...assetDeliveryContract,
   ...assetFilesContract,
   ...notificationsContract,
-  ...savedViewsContract
+  ...savedViewsContract,
+  ...extensionsContract
 };
 
 // Dev routes use their own local-access and developer-key checks instead of normal user sessions.

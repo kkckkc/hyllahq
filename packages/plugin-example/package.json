@@ -1,0 +1,23 @@
+{
+  "name": "@hyllahq/plugin-example",
+  "private": true,
+  "license": "ISC",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    "./definition": "./src/definition.ts",
+    "./server": "./src/server.ts",
+    "./web": "./src/web.tsx"
+  },
+  "dependencies": {
+    "@hyllahq/api-types": "workspace:*",
+    "@hyllahq/components": "workspace:*",
+    "react": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@hyllahq/server": "workspace:*",
+    "@hyllahq/web": "workspace:*",
+    "@types/react": "^19.2.17"
+  }
+}

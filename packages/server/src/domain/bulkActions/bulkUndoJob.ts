@@ -1,3 +1,4 @@
+import { isRuleSource } from '@hyllahq/api-types/attributeOwnership';
 import { isDeepStrictEqual } from 'node:util';
 import {
   BULK_UNDO_JOB_TYPE,
@@ -148,6 +149,8 @@ export const createBulkUndoJob = (db: DatabaseAdapter): JobDefinition<BulkUndoPa
         // One change set of the action is one record; count records, not values
         const records = new Map<number, Outcome>();
         for (const change of changes) {
+          // What rules derived from the values of the action is derived again as they are undone
+          if (isRuleSource(parseValueTargetKey(change.target_key).source)) continue;
           const outcome = await undo(change);
           const record = records.get(change.sequence);
           records.set(change.sequence, {

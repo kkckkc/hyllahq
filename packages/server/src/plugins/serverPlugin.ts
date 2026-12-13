@@ -1,6 +1,7 @@
 import type { AttributeType } from '@hyllahq/api-types/attributesContract';
 import type { AttributeTypeDefinition } from '@hyllahq/api-types/attributeTypes/definition';
 import { registerAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
+import type { z } from 'zod';
 import {
   registerServerAttributeType,
   type ServerAttributeType
@@ -8,6 +9,9 @@ import {
 import type { PluginEntityType } from '../domain/entities/entityTypeRegistry';
 import type { SpellChecker } from '../spellcheck/spellChecker';
 import { registerSpellChecker } from '../spellcheck/spellCheckerRegistry';
+import type { PluginAiProvider } from './aiProviders';
+import type { PluginConnector } from './connectors';
+import type { PluginRule } from './rules';
 
 /** Codes are given without the plugin prefix, which is added when the item is installed. */
 export type PluginAttributeGroup = { code: string; label: string };
@@ -27,7 +31,7 @@ export type PluginAttribute = {
   key_attribute?: boolean;
 };
 
-/** The server half of a plugin: what it adds to the installation. See `docs/attribute-types.md`. */
+/** The server half of a plugin: what it adds to the installation. See `docs/plugins.md`. */
 export type ServerPlugin = {
   /** Prefixes everything the plugin adds */
   code: string;
@@ -38,20 +42,71 @@ export type ServerPlugin = {
   entityTypes?: PluginEntityType[];
   /** Chosen with `SPELLCHECK_PROVIDER=<plugin>.<code>` */
   spellCheckers?: { code: string; create: () => Omit<SpellChecker, 'code'> }[];
+  /** The settings of the plugin, read from `PLUGIN_CONFIG`; without it the plugin takes none */
+  configSchema?: z.ZodType;
+  rules?: PluginRule[];
+  connectors?: PluginConnector[];
+  aiProviders?: PluginAiProvider[];
 };
 
-const installed = new Map<string, ServerPlugin>();
+const installed = new Map<string, { plugin: ServerPlugin; config: unknown }>();
+
+const codePattern = /^[a-z][a-z0-9_]*$/;
+/** What the name part of a source such as `rule:<plugin>.<code>` may be */
+const MAX_SOURCE_NAME = 48;
+
+const checkCodes = (plugin: ServerPlugin) => {
+  if (!codePattern.test(plugin.code)) throw new Error(`Invalid plugin code '${plugin.code}'`);
+  for (const [kind, items] of [
+    ['rule', plugin.rules],
+    ['connector', plugin.connectors],
+    ['AI provider', plugin.aiProviders]
+  ] as const) {
+    const seen = new Set<string>();
+    for (const { code } of items ?? []) {
+      const full = `${plugin.code}.${code}`;
+      if (!codePattern.test(code) || full.length > MAX_SOURCE_NAME) {
+        throw new Error(
+          `Invalid ${kind} code '${full}': use lower case letters, digits and underscores, at most ${MAX_SOURCE_NAME} characters with the prefix`
+        );
+      }
+      if (seen.has(code)) throw new Error(`The ${kind} '${full}' is declared twice`);
+      seen.add(code);
+    }
+  }
+};
+
+const readConfig = (plugin: ServerPlugin, raw: unknown) => {
+  if (!plugin.configSchema) {
+    if (raw !== undefined) throw new Error(`Plugin '${plugin.code}' takes no configuration`);
+    return undefined;
+  }
+  const result = plugin.configSchema.safeParse(raw ?? {});
+  if (!result.success) {
+    throw new Error(`Invalid configuration of plugin '${plugin.code}': ${result.error.message}`);
+  }
+  return result.data;
+};
 
 /**
- * Makes the attribute types of the plugins known to this process. Every process that reads or
- * writes values installs them before it starts.
+ * Makes what the plugins add known to this process. Every process that reads or writes values
+ * installs them before it starts, with the settings from `PLUGIN_CONFIG` by plugin code.
  */
-export const installPlugins = (plugins: readonly ServerPlugin[]) => {
+export const installPlugins = (
+  plugins: readonly ServerPlugin[],
+  config: Readonly<Record<string, unknown>> = {}
+) => {
+  const unknown = Object.keys(config).find(code => !plugins.some(plugin => plugin.code === code));
+  if (unknown !== undefined) {
+    throw new Error(`PLUGIN_CONFIG names '${unknown}', which is not an installed plugin`);
+  }
   for (const plugin of plugins) {
     const earlier = installed.get(plugin.code);
-    if (earlier !== undefined && earlier !== plugin) {
+    if (earlier !== undefined && earlier.plugin !== plugin) {
       throw new Error(`Plugin '${plugin.code}' is already installed`);
     }
+    checkCodes(plugin);
+    const settings = readConfig(plugin, config[plugin.code]);
     for (const { definition, server } of plugin.attributeTypes ?? []) {
       const code = registerAttributeType(plugin.code, definition);
       if (server) registerServerAttributeType(code, server);
@@ -59,8 +114,10 @@ export const installPlugins = (plugins: readonly ServerPlugin[]) => {
     for (const { code, create } of plugin.spellCheckers ?? []) {
       registerSpellChecker(plugin.code, code, create);
     }
-    installed.set(plugin.code, plugin);
+    installed.set(plugin.code, { plugin, config: settings });
   }
 };
 
-export const listInstalledPlugins = () => [...installed.values()];
+export const listInstalledPlugins = () => [...installed.values()].map(({ plugin }) => plugin);
+
+export const pluginConfig = (code: string) => installed.get(code)?.config;

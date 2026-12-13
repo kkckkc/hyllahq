@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { type AttributeDefinition, parseAttributeValue } from '../attributes/attributeValues';
 import type { DatabaseAdapter } from '../../db/database';
 import { effectiveAttributeIds } from '../entities/familyRules';
@@ -21,10 +22,12 @@ import { conflictRevision } from '../conflicts/conflictRevision';
 import { resolveValue } from './resolveValue';
 import { searchValuesOf } from './searchValues';
 import { findServerAttributeType } from '../attributes/serverAttributeTypes';
+import { runRules } from '../rules/runRules';
 import type { PrecedenceOutcome } from '@hyllahq/api-types/valuesContract';
 import {
   type EffectivePolicy,
   effectivePolicy,
+  isRuleSource,
   isUpstreamSource,
   mayWrite,
   ownerOf,
@@ -499,6 +502,28 @@ const applyChange = async (
     for (const id of await subtree(tx, context.workspaceId, key.entity_id)) {
       if (context.staleRecords) context.staleRecords.add(id);
       else await rebuildProjection(tx, context.workspaceId, id, options);
+    }
+    // What a rule writes does not run rules, so they cannot loop
+    if (!isRuleSource(key.source)) {
+      await runRules(
+        tx,
+        {
+          workspaceId: context.workspaceId,
+          job: context.job ?? null,
+          changeSet,
+          ...(context.staleRecords ? { staleRecords: context.staleRecords } : {})
+        },
+        key,
+        {
+          set: setValue,
+          remove: removeValue,
+          project: projectValues,
+          subtree,
+          chain: entityChain,
+          isRefusal: (error): error is Error =>
+            error instanceof ValueError || error instanceof AttributeValueError
+        }
+      );
     }
     return true;
   });
