@@ -5,17 +5,17 @@
 For a catalog of 100 000 products, on both SQLite and PostgreSQL. Latency is the 95th percentile
 with one user at a time.
 
-| Operation                             | Target           |
-| ------------------------------------- | ---------------- |
-| Read one record                       | 200 ms           |
-| Search page of 50, with or without filters | 500 ms      |
-| Text search and quick search          | 1 s              |
-| Facets                                | 1 s              |
-| Create a record or change one value   | 500 ms           |
-| Page of 500 records                   | 2 s              |
-| Completeness overview                 | 2 s              |
-| Export job                            | 200 records/s    |
-| Import job                            | 100 records/s    |
+| Operation                                  | Target        |
+| ------------------------------------------ | ------------- |
+| Read one record                            | 200 ms        |
+| Search page of 50, with or without filters | 500 ms        |
+| Text search and quick search               | 1 s           |
+| Facets                                     | 1 s           |
+| Create a record or change one value        | 500 ms        |
+| Page of 500 records                        | 2 s           |
+| Completeness overview                      | 2 s           |
+| Export job                                 | 200 records/s |
+| Import job                                 | 100 records/s |
 
 The targets are also in `packages/server/src/scripts/loadTest/targets.ts`; change both together.
 
@@ -45,16 +45,16 @@ The `Load test` workflow runs both databases weekly and on demand. It does not b
 Measured on an Apple Silicon laptop, p95 at 100 000 products. "Before" is a full run; "after" is a
 run of the changed scenarios only, with fewer rounds. Administrator / limited viewer.
 
-| Operation                   | SQLite before  | SQLite after | PostgreSQL before | PostgreSQL after |
-| --------------------------- | -------------- | ------------ | ----------------- | ---------------- |
-| Search, two filters         | 145 / 223 ms   | 95 / 116 ms  | 9.3 / 35 s        | 63 / 104 ms      |
-| Search, category            | 106 / 134 ms   | 68 / 92 ms   | 0.4 / 5.2 s       | 139 / 135 ms     |
-| Search, incomplete          | 188 / 236 ms   | 181 / 254 ms | 0.6 / 1.3 s       | 675 / 343 ms     |
-| Search, outdated            | 1.5 / 1.7 s    | 770 / 745 ms | 5.3 / 4.8 s       | 2.7 / 2.6 s      |
-| Facets, no filter           | 1.1 / 1.0 s    | 1.1 / 0.8 s  | 1.3 / 0.5 s       | 1.4 / 0.5 s      |
-| Facets, filtered            | 0.7 / 1.2 s    | 0.6 / 0.7 s  | 7.0 / 92 s        | 0.5 / 0.7 s      |
-| Export                      | 124 records/s  | 778 records/s | 269 records/s    | not re-measured  |
-| Import                      | 61 records/s   | 76 records/s  | 45 records/s     | not re-measured  |
+| Operation           | SQLite before | SQLite after  | PostgreSQL before | PostgreSQL after |
+| ------------------- | ------------- | ------------- | ----------------- | ---------------- |
+| Search, two filters | 145 / 223 ms  | 95 / 116 ms   | 9.3 / 35 s        | 63 / 104 ms      |
+| Search, category    | 106 / 134 ms  | 68 / 92 ms    | 0.4 / 5.2 s       | 139 / 135 ms     |
+| Search, incomplete  | 188 / 236 ms  | 181 / 254 ms  | 0.6 / 1.3 s       | 675 / 343 ms     |
+| Search, outdated    | 1.5 / 1.7 s   | 770 / 745 ms  | 5.3 / 4.8 s       | 2.7 / 2.6 s      |
+| Facets, no filter   | 1.1 / 1.0 s   | 1.1 / 0.8 s   | 1.3 / 0.5 s       | 1.4 / 0.5 s      |
+| Facets, filtered    | 0.7 / 1.2 s   | 0.6 / 0.7 s   | 7.0 / 92 s        | 0.5 / 0.7 s      |
+| Export              | 124 records/s | 778 records/s | 269 records/s     | not re-measured  |
+| Import              | 61 records/s  | 76 records/s  | 45 records/s      | not re-measured  |
 
 Before these measurements, at 10 000 products, the outdated-translation filter took 286 s on SQLite
 and about 100 s on PostgreSQL, and a restricted viewer's completeness overview 66 s on PostgreSQL.
