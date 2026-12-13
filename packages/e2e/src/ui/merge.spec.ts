@@ -33,8 +33,6 @@ test('merges a duplicate product and leads its address to the survivor', async (
     .getByRole('radiogroup', { name: 'Brand' })
     .getByRole('radio', { name: /Solvik/ })
     .click();
-  await page.waitForTimeout(600);
-  await page.screenshot({ path: '/private/tmp/claude-501/s/981400489648/scratchpad/dialog.png' });
   await dialog.getByRole('button', { name: 'Merge records' }).click();
 
   await expect(dialog).toBeHidden();
@@ -45,9 +43,6 @@ test('merges a duplicate product and leads its address to the survivor', async (
     page.getByRole('heading', { name: 'This record isn’t here any more' })
   ).toBeVisible();
   await expect(page.getByText(`${duplicate} was merged into ${survivor}`)).toBeVisible();
-  await page.screenshot({
-    path: '/private/tmp/claude-501/s/981400489648/scratchpad/tombstone.png'
-  });
   await page.getByRole('button', { name: `Go to ${survivor}` }).click();
   await expect(page.getByLabel('Brand', { exact: true })).toHaveValue('Solvik');
 });
