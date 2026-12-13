@@ -1,4 +1,4 @@
-# Attribute types and plugins
+# Attribute types
 
 An attribute type decides what a value looks like, how it is stored, searched, exported and edited.
 The core types and the types of plugins are built on the same contract.
@@ -58,60 +58,14 @@ through the CSV cells).
 
 ## Plugins
 
-A plugin is one package that is compiled into the server and the web app. There is no discovery or
-runtime loading: a plugin is added by listing it and rebuilding.
-
-| Export         | Contents                            | Listed in                                  |
-| -------------- | ----------------------------------- | ------------------------------------------ |
-| `./definition` | The shared definitions of its types | imported by the two halves                 |
-| `./server`     | A `ServerPlugin`                    | `packages/server/src/plugins/installed.ts` |
-| `./web`        | A `WebPlugin`                       | `packages/web/src/plugins.ts`              |
-
-### Namespacing
-
-A plugin has a code, such as `dpp`, and everything it adds is `<plugin>.<code>`: attribute types,
-attributes, attribute groups and entity types. Codes that users create cannot contain a dot, so
-neither side can take the other's codes.
-
-### What a plugin adds
-
-```ts
-export const dppPlugin: ServerPlugin = {
-  code: 'dpp',
-  attributeTypes: [{ definition: carbonFootprintType }],
-  attributeGroups: [{ code: 'passport', label: 'Product passport' }],
-  attributes: [
-    {
-      code: 'footprint',
-      label: 'Footprint',
-      type: 'dpp.carbon_footprint',
-      config: { max_kg: 100 },
-      groups: ['passport'] // the plugin's own groups
-    }
-  ],
-  entityTypes: [{ code: 'certificate', label: 'Certificate', baseGroups: ['dpp.passport'] }]
-};
-```
-
-The server brings every workspace up to date when it starts, and a new workspace gets the items when
-it is created (`packages/server/src/plugins/syncPlugins.ts`). Missing items are created and existing
-ones follow the plugin. The changes are in the audit log. Starting fails when a change would
-reinterpret stored values, such as another type for an attribute or a removed option. What a plugin
-no longer declares is left in place, as it may hold data.
-
-Only the plugin changes what it added. Admins can put a plugin's attribute in their own groups and
-use plugin groups in families, but they cannot edit, archive, migrate, move or delete the plugin's
-attributes and groups, or add attributes to its groups.
-
-### When a plugin is removed
-
-Attributes of a type that is no longer installed stay, and their values can be read and exported.
-Writing a value is refused, the web app shows it without an input, and the settings cannot change.
-The attributes and groups are still owned by the plugin, so they cannot be edited either.
+A plugin provides types of its own next to attributes, groups, entity types, rules, connectors and
+AI providers. How a plugin is built, installed and configured, how its codes are namespaced and what
+happens when it is removed are described in [plugins](plugins.md).
 
 ## A type
 
-`packages/api-types/src/attributeTypes/fixtureType.ts` is a complete plugin type that the tests use:
+`packages/plugin-example/src/definition.ts` is the type of the [example plugin](plugins.md), and
+`packages/api-types/src/attributeTypes/fixtureType.ts` is one that the tests use:
 
 ```ts
 export const carbonFootprintType = defineAttributeType({

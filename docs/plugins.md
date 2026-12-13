@@ -1,0 +1,197 @@
+# Plugins
+
+A plugin extends HyllaHQ without changing the core. It can add:
+
+| Extension                             | What it is for                                    |
+| ------------------------------------- | ------------------------------------------------- |
+| [Attribute types](attribute-types.md) | New kinds of values, with their validation and UI |
+| Attribute groups, attributes, types   | A ready-made data model                           |
+| Rules                                 | Values derived from other values                  |
+| Connectors                            | Moving records to and from other systems          |
+| AI providers                          | Proposing values for a person to accept           |
+
+A plugin is one package that is compiled into the server and the web app. There is no discovery or
+runtime loading: a plugin is added by listing it and rebuilding.
+
+| Export         | Contents                            | Listed in                                  |
+| -------------- | ----------------------------------- | ------------------------------------------ |
+| `./definition` | The shared definitions of its types | imported by the two halves                 |
+| `./server`     | A `ServerPlugin`                    | `packages/server/src/plugins/installed.ts` |
+| `./web`        | A `WebPlugin`                       | `packages/web/src/plugins.ts`              |
+
+## The example plugin
+
+`packages/plugin-example` has one of everything: a `dimensions` attribute type with its input, a
+`parcel` entity type with shipping attributes, a rule that adds up the total weight, a connector for
+JSON over HTTP and an AI provider that drafts a description from a template, without a model.
+
+It is not installed by default. To install it, or a plugin of your own:
+
+1. Add `"@hyllahq/plugin-example": "workspace:*"` to the dependencies of `packages/server` and
+   `packages/web`, and run `pnpm install`.
+2. List the server half in `packages/server/src/plugins/installed.ts`:
+
+   ```ts
+   import { examplePlugin } from '@hyllahq/plugin-example/server';
+
+   export const plugins: ServerPlugin[] = [examplePlugin];
+   ```
+
+3. List the web half in `packages/web/src/plugins.ts`:
+
+   ```ts
+   import { exampleWebPlugin } from '@hyllahq/plugin-example/web';
+
+   export const plugins: WebPlugin[] = [exampleWebPlugin];
+   ```
+
+4. Restart the server and the job server, and rebuild the web app.
+
+A plugin only takes types from the server, so it lists `@hyllahq/server` and `@hyllahq/web` as
+development dependencies.
+
+## Namespacing
+
+A plugin has a code, such as `dpp`, and everything it adds is `<plugin>.<code>`: attribute types,
+attributes, attribute groups, entity types, rules, connectors and AI providers. Codes that users
+create cannot contain a dot, so neither side can take the other's codes.
+
+The values that rules, connectors and AI providers write have the sources `rule:<plugin>.<code>`,
+`import:<plugin>.<code>` and `ai:<plugin>.<code>`, so their [ownership policy and
+precedence](data-model.md#ownership-10) apply as to any source. A full code of a rule, connector or
+provider is at most 48 characters.
+
+## Configuration
+
+A plugin that needs settings declares a `configSchema`. The values come from the `PLUGIN_CONFIG`
+environment variable, a JSON object by plugin code, read by the server and the job server:
+
+```sh
+PLUGIN_CONFIG='{"example":{"url":"https://erp.example.com/records","token":"..."}}'
+```
+
+The processes do not start with settings the schema refuses, or with settings for a plugin that is
+not installed. The settings are the same for every workspace.
+
+## The data model
+
+```ts
+export const dppPlugin: ServerPlugin = {
+  code: 'dpp',
+  attributeTypes: [{ definition: carbonFootprintType }],
+  attributeGroups: [{ code: 'passport', label: 'Product passport' }],
+  attributes: [
+    {
+      code: 'footprint',
+      label: 'Footprint',
+      type: 'dpp.carbon_footprint',
+      config: { max_kg: 100 },
+      groups: ['passport'] // the plugin's own groups
+    }
+  ],
+  entityTypes: [{ code: 'certificate', label: 'Certificate', baseGroups: ['dpp.passport'] }]
+};
+```
+
+The server brings every workspace up to date when it starts, and a new workspace gets the items when
+it is created (`packages/server/src/plugins/syncPlugins.ts`). Missing items are created and existing
+ones follow the plugin. The changes are in the audit log. Starting fails when a change would
+reinterpret stored values, such as another type for an attribute or a removed option. What a plugin
+no longer declares is left in place, as it may hold data.
+
+Only the plugin changes what it added. Admins can put a plugin's attribute in their own groups and
+use plugin groups in families, but they cannot edit, archive, migrate, move or delete the plugin's
+attributes and groups, or add attributes to its groups.
+
+## When a plugin is removed
+
+Attributes of a type that is no longer installed stay, and their values can be read and exported.
+Writing a value is refused, the web app shows it without an input, and the settings cannot change.
+The attributes and groups are still owned by the plugin, so they cannot be edited either.
+
+The values that rules, connectors and AI providers wrote stay as they are.
+
+## Rules
+
+A rule derives one attribute from others:
+
+```ts
+const totalWeight: PluginRule = {
+  code: 'total_weight',
+  label: 'Total weight',
+  inputs: ['example.net_weight', 'example.packaging_weight'],
+  target: 'example.total_weight',
+  derive: values => {
+    const net = values['example.net_weight'];
+    const packaging = values['example.packaging_weight'];
+    if (typeof net !== 'number' || typeof packaging !== 'number') return undefined;
+    return Number((net + packaging).toFixed(3));
+  }
+};
+```
+
+`derive` runs whenever a value of an input changes, however it is written, in the same transaction
+and version. It gets the values the record shows, inherited ones included, and returns the value of
+the target, or undefined to remove it. It is synchronous and must be quick.
+
+- A value set by hand wins over the value of a rule, unless the attribute's policy says otherwise.
+  A policy that does not list `rule:*` turns the rule off for the attribute.
+- A rule never fails the write that ran it. A value it may not set, and an error in `derive`, are
+  logged and left out.
+- Writes of rules do not run rules, so one rule cannot build on another.
+- Rules read and write values without a locale or channel only.
+- A variant that inherits every input gets no value of its own, unless the target belongs to its
+  level.
+- Rules are not run for records that existed before the rule was added, nor by a family change, a
+  moved or new variant, or an attribute migration. They catch up on the next change of an input.
+
+## Connectors
+
+A connector implements `push`, `pull` or both:
+
+```ts
+type PluginConnector = {
+  code: string;
+  label: string;
+  push?(records: ConnectorRecord[], context): Promise<void>;
+  pull?(
+    cursor: unknown,
+    context
+  ): Promise<{ records: PulledRecord[]; cursor: unknown; done: boolean }>;
+};
+```
+
+A workspace administrator starts a run with `POST /api/workspaces/{workspace}/connectors/{code}/runs`
+and `{"direction": "push"}` or `"pull"`, and follows it with
+`GET /api/workspaces/{workspace}/connector-runs/{id}`. The job server runs it.
+
+- **push** gets every record of the workspace, 100 at a time, with its identifiers and the values it
+  shows. After a failure the records since the last successful call are sent again, so the receiver
+  must accept a record twice.
+- **pull** returns pages of records, matched by id or [external identifier](data-model.md), and their
+  values by attribute code. Records must exist; unknown ones and refused values are reported on the
+  run. Each page is one transaction, so keep pages small. The cursor of the last page written is
+  given again after a failure, so it must be JSON.
+
+What a pull writes is treated as an import: it is subject to ownership, raises a conflict where it
+differs from a value set by hand, and runs rules.
+
+## AI providers
+
+A provider suggests a value for one attribute of a record:
+
+```ts
+type PluginAiProvider = {
+  code: string;
+  label: string;
+  suggest(request: SuggestionRequest, context): Promise<{ value: unknown; model: string }>;
+};
+```
+
+`request` holds the attribute, the locale and channel, optional instructions from the user and the
+values of the record. Only values the user may read are given to the provider.
+
+`POST .../entities/{id}/values/{attribute}/{locale}/{channel}/suggestions` with
+`{"provider": "example.template"}` stores the answer as a proposal, which does not show until it is
+accepted with `.../suggestions/{provider}/accept`; `/reject` sets it aside. The value is checked as
+any value is, and the model is kept as its provenance. There is no review UI yet.

@@ -1,4 +1,9 @@
-import { loadDbConfig, loadJobServerConfig, loadStorageConfig } from '@hyllahq/server/config';
+import {
+  loadDbConfig,
+  loadJobServerConfig,
+  loadPluginConfig,
+  loadStorageConfig
+} from '@hyllahq/server/config';
 import { createDatabase } from '@hyllahq/server/db/factory';
 import { plugins } from '@hyllahq/server/plugins/installed';
 import { installPlugins } from '@hyllahq/server/plugins/serverPlugin';
@@ -14,6 +19,7 @@ import {
   createViewWatchJob,
   viewWatchSchedule
 } from '@hyllahq/server/domain/savedViews/viewWatchJob';
+import { createConnectorJob } from '@hyllahq/server/domain/connectors/connectorJob';
 import { createBulkActionJobs } from '@hyllahq/server/domain/bulkActions/bulkJobs';
 import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
 import { createWebhookDispatcher } from '@hyllahq/server/domain/webhooks/webhookDispatcher';
@@ -25,7 +31,7 @@ const logger = createLogger('job-server');
 
 const main = async () => {
   const config = loadJobServerConfig(process.env);
-  installPlugins(plugins);
+  installPlugins(plugins, loadPluginConfig(process.env));
   const db = await createDatabase(loadDbConfig(process.env));
   const storage = await createStorage(loadStorageConfig(process.env));
   await ensureSystemSchedules(db, [
@@ -43,7 +49,8 @@ const main = async () => {
       ...createTransferJobs(db),
       ...createBulkActionJobs(db),
       ...createAssetJobs(db, storage),
-      createViewWatchJob(db)
+      createViewWatchJob(db),
+      createConnectorJob(db)
     ]
   });
 

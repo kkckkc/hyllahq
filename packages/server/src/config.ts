@@ -221,6 +221,22 @@ export const loadWebhookConfig = (env: Env): WebhookConfig => {
   };
 };
 
+const pluginConfigSchema = z
+  .string()
+  .transform((value, context) => {
+    try {
+      return JSON.parse(value) as unknown;
+    } catch {
+      context.addIssue({ code: 'custom', message: 'PLUGIN_CONFIG is not valid JSON' });
+      return z.NEVER;
+    }
+  })
+  .pipe(z.record(z.string(), z.unknown()));
+
+/** The settings of the installed plugins by plugin code; each plugin checks its own. */
+export const loadPluginConfig = (env: Env): Record<string, unknown> =>
+  env['PLUGIN_CONFIG'] ? parse(pluginConfigSchema, env['PLUGIN_CONFIG']) : {};
+
 // Empty values, as in a freshly copied .env.example, count as unset
 const withoutEmpty = (env: Env): Env =>
   Object.fromEntries(Object.entries(env).filter(([, value]) => value !== ''));

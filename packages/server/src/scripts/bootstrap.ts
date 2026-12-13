@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import { argon2PasswordHasher } from '../auth/argon2PasswordHasher';
-import { loadDbConfig } from '../config';
+import { loadDbConfig, loadPluginConfig } from '../config';
 import { createDatabase } from '../db/factory';
 import { resetDatabase } from '../db/reset';
 import { seedDemoAttributes } from '../domain/attributes/demoAttributes';
@@ -38,7 +38,7 @@ const main = async () => {
   await resetDatabase(config);
   console.log('Database reset.');
 
-  installPlugins(plugins);
+  installPlugins(plugins, loadPluginConfig(process.env));
   const db = await createDatabase(config);
   try {
     await createAdminUser(db, argon2PasswordHasher, {

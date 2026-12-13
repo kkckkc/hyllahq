@@ -92,7 +92,7 @@ the target, so finding what links to an entity is not supported yet.
 
 Each type is a unit with a validator, a normaliser, a storage codec, a UI widget and export
 serialisers, so that core and plugin types are built the same way (#87). The contract, plugin types
-(`<plugin>.<code>`) and namespacing are described in [attribute types and plugins](attribute-types.md).
+(`<plugin>.<code>`) and namespacing are described in [attribute types](attribute-types.md) and [plugins](plugins.md).
 
 ### Attribute groups
 
@@ -210,7 +210,7 @@ Implementation (#84), in `005_entities.*.sql`:
   deleted. A family cannot be deleted while entities belong to it, and a group used as a base or
   family group cannot be deleted.
 - Plugins declare entity types, attribute groups and attributes in their manifest, and the server
-  creates the missing ones at startup (see [attribute types and plugins](attribute-types.md)). What a
+  creates the missing ones at startup (see [plugins](plugins.md)). What a
   plugin added cannot be edited through the API.
 - A variant omits `family_id` to share its parent's family.
 - Changing the family is allowed. Values for attributes outside the new family stay as dormant
@@ -241,6 +241,10 @@ The resolved value is computed from the attribute's ownership policy. That gives
 - visible conflicts when ERP changes something that someone overrode by hand
 - AI enrichment and supplier data arriving as `proposed` candidates that a person accepts
 - computed attributes as candidates with source `rule:<id>`, going through the same precedence
+
+[Plugins](plugins.md) write through these sources: their rules as `rule:<plugin>.<code>` in the
+transaction of the write that ran them, their connectors as `import:<plugin>.<code>` in a job, and
+their AI providers as proposed candidates of `ai:<plugin>.<code>`.
 
 This replaces the earlier plan of one effective value per key with `source` as an open question.
 Rows are one per value, where Arch Register keeps one JSON blob per entity, because provenance
