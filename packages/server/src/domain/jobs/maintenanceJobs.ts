@@ -13,6 +13,8 @@ type Retention = {
 const noPayload = z.object({});
 
 const UNCLAIMED_FILE_RETENTION_MS = 86_400_000;
+// Texts unchanged for longer are checked again when their record is next scored
+const SPELL_RESULT_RETENTION_MS = 30 * 86_400_000;
 
 export const createMaintenanceJobs = (
   db: DatabaseAdapter,
@@ -42,6 +44,14 @@ export const createMaintenanceJobs = (
     }
   },
   {
+    type: 'quality.purge-spell-results',
+    payloadSchema: noPayload,
+    handler: async () => {
+      const before = new Date(Date.now() - SPELL_RESULT_RETENTION_MS);
+      return { deleted: await db.quality.deleteSpellResultsBefore(before) };
+    }
+  },
+  {
     type: 'webhooks.purge-deliveries',
     payloadSchema: noPayload,
     handler: async () => {
@@ -62,6 +72,11 @@ export const maintenanceSchedules: SystemSchedule[] = [
     name: 'purge-job-history',
     jobType: 'jobs.purge-history',
     recurrence: { type: 'daily', timeUtc: '03:00' }
+  },
+  {
+    name: 'purge-spell-results',
+    jobType: 'quality.purge-spell-results',
+    recurrence: { type: 'daily', timeUtc: '03:45' }
   },
   {
     name: 'purge-webhook-deliveries',

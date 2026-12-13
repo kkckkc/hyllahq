@@ -6,6 +6,7 @@ import { isDevUserSwitcherEnabled, type ServerConfig } from './config';
 import type { DatabaseAdapter } from './db/database';
 import { createAttributesHandler } from './domain/attributes/attributesOrpc';
 import { createEntitiesHandler } from './domain/entities/entitiesOrpc';
+import { createQualityHandler } from './domain/quality/qualityOrpc';
 import { createRecordsHandler } from './domain/records/recordsOrpc';
 import { createProtectedAuthHandler, createPublicHandler } from './domain/auth/authOrpc';
 import { createDevHandler } from './domain/dev/devOrpc';
@@ -14,6 +15,7 @@ import { createInvitesHandler } from './domain/auth/invitesOrpc';
 import { createCatalogsHandler } from './domain/catalogs/catalogsOrpc';
 import { createBulkActionsHandler } from './domain/bulkActions/bulkActionsOrpc';
 import { createTransfersHandler } from './domain/transfers/transfersOrpc';
+import { createExtensionsHandler } from './domain/extensions/extensionsOrpc';
 import { createEventsHandler } from './domain/events/eventsOrpc';
 import { createWebhooksHandler } from './domain/webhooks/webhooksOrpc';
 import { createImportSourcesHandler } from './domain/importSources/importSourcesOrpc';
@@ -126,6 +128,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createConflictsHandler(deps.db));
   app.use(createValidationHandler(deps.db));
   app.use(createCompletenessHandler(deps.db));
+  app.use(createQualityHandler(deps.db, deps.config.spellCheck.provider));
   app.use(createExternalIdentifiersHandler(deps.db));
   app.use(createCategoriesHandler(deps.db));
   app.use(createRelationsHandler(deps.db));
@@ -153,6 +156,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createAssetDeliveryHandler(deps.db));
   app.use(createNotificationsHandler(deps.db));
   app.use(createSavedViewsHandler(deps.db));
+  app.use(createExtensionsHandler(deps.db));
 
   return app;
 };

@@ -19,5 +19,8 @@ export const textType = defineAttributeType({
   normalise: value => value,
   toCell: plainCell,
   fromCell: cell => cell,
-  display: textDisplay
+  display: textDisplay,
+  // A format such as a GTIN or a web address is not written in any language
+  prose: (value, config) =>
+    config.format === undefined && typeof value === 'string' ? value : null
 });

@@ -3,10 +3,11 @@ import { loadChannelDelivery } from '../assets/channelAssetService';
 import { resolveAssets } from '../assets/resolveAssets';
 import { effectiveAttributeIds, effectiveRequirements } from '../entities/familyRules';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
+import { markQualityStale } from '../quality/markStale';
 import type { CompletenessRow } from './db/completenessDatabase';
 
 /** The entity followed by its ancestors, so values inherited from variant parents are found. */
-const chainOf = async (db: DatabaseAdapter, workspaceId: string, entity: EntityDb) => {
+export const chainOf = async (db: DatabaseAdapter, workspaceId: string, entity: EntityDb) => {
   const chain = [entity.id];
   let parent = entity.parent_id;
   while (parent !== null && !chain.includes(parent)) {
@@ -16,7 +17,7 @@ const chainOf = async (db: DatabaseAdapter, workspaceId: string, entity: EntityD
   return chain;
 };
 
-const isEmpty = (value: unknown) =>
+export const isEmpty = (value: unknown) =>
   value === null ||
   value === undefined ||
   value === '' ||
@@ -299,6 +300,8 @@ export const refreshCompleteness = async (
     context ?? (await loadCompletenessContext(db, workspaceId))
   );
   await db.completeness.replaceForEntity(workspaceId, entityId, rows);
+  // What changes completeness can change quality, which the job server scores later
+  await markQualityStale(db, workspaceId, { entityIds: [entityId] });
 };
 
 /** Rescores the entities and every one below them, which inherit their assets, each once. */
@@ -328,6 +331,7 @@ export const refreshAllCompleteness = async (db: DatabaseAdapter, workspaceId: s
       await scoreEntity(db, workspaceId, entity, context)
     );
   }
+  await markQualityStale(db, workspaceId);
 };
 
 /**

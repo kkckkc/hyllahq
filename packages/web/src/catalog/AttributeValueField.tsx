@@ -99,6 +99,7 @@ export const AttributeValueField = ({
         attribute={attribute}
         draft={draft}
         disabled={disabled || locked}
+        lang={attribute.localizable ? locale.replace('_', '-') : undefined}
         onChange={next => onChange(next, stored)}
       />
       {attribute.description !== '' && <FieldDescription>{attribute.description}</FieldDescription>}

@@ -35,6 +35,7 @@ import {
   type ScopeUser
 } from './scopeRules';
 import { attributeUsers, groupUsers } from './scopeUsage';
+import { markQualityStale } from '../quality/markStale';
 import { attributeHasOverrides, rebuildAttributeProjections } from '../values/valueService';
 import { effectivePolicy, type PolicyGroup } from '@hyllahq/api-types/attributeOwnership';
 import { overlapMessage, policyGroupsByAttribute } from './attributePolicy';
@@ -484,6 +485,8 @@ const router = base.router({
         } else {
           await rebuildChangedPolicies(tx, input.workspace, policies);
         }
+        // Rules and settings decide what quality criteria find, without any value changing
+        await markQualityStale(tx, input.workspace);
         await recordAudit(tx, auditContext(context, input.workspace), [
           {
             kind: 'attribute',

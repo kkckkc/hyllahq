@@ -6,6 +6,7 @@ export const TextInput = ({
   attribute,
   draft,
   disabled,
+  lang,
   onChange,
   type = 'text',
   inputMode,
@@ -23,6 +24,9 @@ export const TextInput = ({
       inputMode={inputMode}
       maxLength={maxLength}
       placeholder={placeholder}
+      lang={lang}
+      // A code or a web address is in no language
+      spellCheck={attribute.type === 'text' && attribute.config.format === undefined}
       aria-label={attribute.label}
       disabled={disabled}
       value={draft.text}
