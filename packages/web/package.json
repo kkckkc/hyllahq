@@ -4,6 +4,12 @@
   "license": "ISC",
   "version": "0.1.0",
   "type": "module",
+  "exports": {
+    "./plugins": "./src/plugins.ts",
+    "./attributeTypes/registry": "./src/attributeTypes/registry.ts",
+    "./attributeTypes/custom": "./src/attributeTypes/custom.tsx",
+    "./attributeTypes/widget": "./src/attributeTypes/widget.ts"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

@@ -1,0 +1,137 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { createApp } from '@hyllahq/server/app';
+import { argon2PasswordHasher } from '@hyllahq/server/auth/argon2PasswordHasher';
+import { createAuthProvider } from '@hyllahq/server/auth/authProviderRegistry';
+import { createJwtTokenService } from '@hyllahq/server/auth/jwtTokenService';
+import { loadServerConfig } from '@hyllahq/server/config';
+import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
+import type { DatabaseAdapter } from '@hyllahq/server/db/database';
+import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
+import { findConnector } from '@hyllahq/server/plugins/extensions';
+import { installPlugins } from '@hyllahq/server/plugins/serverPlugin';
+import { syncAllWorkspaces } from '@hyllahq/server/plugins/syncPlugins';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { examplePlugin } from './server';
+
+const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
+const password = 'correct horse';
+const base = '/workspaces/default';
+
+/** The other system of the connector. */
+const received: { method: string; url: string; authorization?: string; body: string }[] = [];
+let other: Server;
+
+await new Promise<void>(resolve => {
+  other = createServer(async (request, response) => {
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    received.push({
+      method: request.method!,
+      url: request.url!,
+      authorization: request.headers.authorization,
+      body
+    });
+    response.setHeader('content-type', 'application/json');
+    response.end(JSON.stringify({ records: [], cursor: 'next', done: true }));
+  }).listen(0, '127.0.0.1', resolve);
+});
+const url = `http://127.0.0.1:${(other!.address() as AddressInfo).port}/records`;
+
+installPlugins([examplePlugin], { example: { url, token: 'secret' } });
+
+let db: DatabaseAdapter;
+let app: ReturnType<typeof createApp>;
+let cookie: string;
+
+const call = (method: string, path: string, body?: unknown) =>
+  app.request(`/api${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', cookie },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+
+const json = async <T = Record<string, unknown>>(response: Response | Promise<Response>) => {
+  const resolved = await response;
+  const parsed = await resolved.json();
+  if (!resolved.ok) throw new Error(`${resolved.status}: ${JSON.stringify(parsed)}`);
+  return parsed as T;
+};
+
+beforeEach(async () => {
+  received.length = 0;
+  db = await createTestDatabase();
+  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  await syncAllWorkspaces(db, [examplePlugin]);
+  app = createApp({
+    passwordHasher: argon2PasswordHasher,
+    db,
+    config,
+    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    tokenService: createJwtTokenService(config.jwt)
+  });
+  const login = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'admin', password })
+  });
+  cookie = login.headers
+    .getSetCookie()
+    .map(c => c.split(';')[0])
+    .join('; ');
+});
+
+afterEach(() => db.core.close());
+
+describe('the example plugin', () => {
+  it('adds a type, attributes, a rule and an AI provider that work together', async () => {
+    const attributes = await json<{ id: string; code: string }[]>(
+      call('GET', `${base}/attributes`)
+    );
+    const idOf = (code: string) => attributes.find(a => a.code === `example.${code}`)!.id;
+    const types = await json<{ id: string; code: string }[]>(call('GET', `${base}/entity-types`));
+    const { id } = await json<{ id: string }>(
+      call('POST', `${base}/entities`, {
+        entity_type_id: types.find(type => type.code === 'example.parcel')!.id
+      })
+    );
+    const path = (code: string) => `${base}/entities/${id}/values/${idOf(code)}/*/*`;
+    const set = (code: string, value: unknown) => json(call('PUT', path(code), { value }));
+
+    await set('net_weight', 1.1);
+    await set('packaging_weight', 0.2);
+    await set('dimensions', { length: 30, width: 20, height: 10 });
+    expect(await json(call('GET', path('total_weight')))).toMatchObject({ value: 1.3 });
+
+    expect(
+      await json(
+        call('POST', `${path('description')}/suggestions`, { provider: 'example.template' })
+      )
+    ).toMatchObject({
+      state: 'proposed',
+      value: 'A parcel that weighs 1.3 kg and measures 30 x 20 x 10 cm.'
+    });
+  });
+
+  it('sends records to and reads pages from the configured address', async () => {
+    const { item: connector, config: settings } = findConnector('example.json')!;
+    const context = {
+      config: settings,
+      workspaceId: 'default',
+      signal: AbortSignal.timeout(5_000)
+    };
+
+    await connector.push!([], context);
+    expect(await connector.pull!('from here', context)).toEqual({
+      records: [],
+      cursor: 'next',
+      done: true
+    });
+
+    expect(received).toMatchObject([
+      { method: 'POST', body: '{"records":[]}', authorization: 'Bearer secret' },
+      { method: 'GET', url: '/records?cursor=from+here' }
+    ]);
+    other.closeAllConnections();
+  });
+});

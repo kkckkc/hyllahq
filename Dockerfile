@@ -25,6 +25,7 @@ COPY packages/job-server/package.json packages/job-server/
 COPY packages/components/package.json packages/components/
 COPY packages/web/package.json packages/web/
 COPY packages/e2e/package.json packages/e2e/
+COPY packages/plugin-example/package.json packages/plugin-example/
 RUN pnpm install --frozen-lockfile --prod \
   --filter @hyllahq/server... --filter @hyllahq/job-server...
 
@@ -43,6 +44,7 @@ COPY --from=deps /app /app
 COPY packages/api-types packages/api-types
 COPY packages/server packages/server
 COPY packages/job-server packages/job-server
+COPY packages/plugin-example packages/plugin-example
 COPY --from=build /app/packages/web/dist packages/web/dist
 RUN mkdir /data && chown -R node:node /data
 USER node

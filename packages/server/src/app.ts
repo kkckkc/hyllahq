@@ -14,6 +14,7 @@ import { createInvitesHandler } from './domain/auth/invitesOrpc';
 import { createCatalogsHandler } from './domain/catalogs/catalogsOrpc';
 import { createBulkActionsHandler } from './domain/bulkActions/bulkActionsOrpc';
 import { createTransfersHandler } from './domain/transfers/transfersOrpc';
+import { createExtensionsHandler } from './domain/extensions/extensionsOrpc';
 import { createEventsHandler } from './domain/events/eventsOrpc';
 import { createWebhooksHandler } from './domain/webhooks/webhooksOrpc';
 import { createImportSourcesHandler } from './domain/importSources/importSourcesOrpc';
@@ -153,6 +154,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createAssetDeliveryHandler(deps.db));
   app.use(createNotificationsHandler(deps.db));
   app.use(createSavedViewsHandler(deps.db));
+  app.use(createExtensionsHandler(deps.db));
 
   return app;
 };

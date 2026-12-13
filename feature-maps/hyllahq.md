@@ -642,3 +642,10 @@
     - @id:hh.extensibility.plugin-attribute-types @status:partial
       Plugins built into the server and web app can add attribute types with their own validation, search, CSV cells and
       input. Core types use the same contract.
+    - @id:hh.extensibility.plugin-rules @status:partial
+      Rules of plugins derive values from other values as they change; a value set by hand wins.
+    - @id:hh.extensibility.plugin-connectors @status:partial
+      Connectors of plugins send records to other systems and take changes back as background runs, started through the
+      API.
+    - @id:hh.extensibility.plugin-ai-providers @status:partial
+      AI providers of plugins propose values that show only once a user accepts them, through the API.

@@ -375,8 +375,8 @@ in `packages/server/src/domain/attributes/attributeValues.ts`.
 Attributes are archived rather than deleted, and select options are retired rather than removed, so
 stored values stay valid. Everyone signed in can read attributes; administrators manage them under
 `/api/workspaces/{workspace}/attributes` and `.../attribute-groups`, or in the web app. Plugins can
-add attribute types, attributes, groups and entity types under a namespaced code; see
-[docs/attribute-types.md](docs/attribute-types.md). Until
+add attribute types, attributes, groups, entity types, rules, connectors and AI providers under a
+namespaced code; see [docs/plugins.md](docs/plugins.md). Until
 workspaces can be managed there is one, `default`, shared by all users. See `docs/data-model.md` for
 how products and their values will be stored.
 
@@ -391,7 +391,7 @@ and one family, and may have a parent of the same type for variants; its system 
 family, parent, status, timestamps) are columns. Administrators manage types and families under
 `/api/workspaces/{workspace}/entity-types` and `.../families`, or in the web app, and entities under
 `.../entities`. Plugins add types with a namespaced code (`<plugin>.<code>`); see
-[docs/attribute-types.md](docs/attribute-types.md).
+[docs/plugins.md](docs/plugins.md).
 
 ### Requirements, scope and dormant values
 

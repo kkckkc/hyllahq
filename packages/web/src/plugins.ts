@@ -2,7 +2,7 @@ import type { AttributeTypeDefinition } from '@hyllahq/api-types/attributeTypes/
 import { registerAttributeWidget } from './attributeTypes/registry';
 import type { AttributeWidget } from './attributeTypes/widget';
 
-/** The web half of a plugin. See `docs/attribute-types.md`. */
+/** The web half of a plugin. See `docs/plugins.md`. */
 export type WebPlugin = {
   code: string;
   attributeTypes?: { definition: AttributeTypeDefinition; widget: AttributeWidget }[];
