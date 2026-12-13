@@ -531,7 +531,8 @@
       shown. Users review open conflicts on a Conflicts page, counted in the sidebar and linked from the import that
       raised them, or from the value in the record editor. For each they can use the upstream value (the value set by
       hand is set aside), keep their own (the upstream value is rejected until the source sends a different one), or
-      dismiss it and let precedence decide. Further changes update an open conflict, one that no longer holds closes by
+      dismiss it and let precedence decide. Using the upstream value is refused, with the reason and nothing
+      changed, when source precedence would then show a different value. Further changes update an open conflict, one that no longer holds closes by
       itself, and each decision is recorded in the record's history. Reviewing requires the right to edit the value.
 
     - @id:hh.integration.delta-sync

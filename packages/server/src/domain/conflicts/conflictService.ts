@@ -1,7 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
-import { UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
+import { sourceRank, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
 import type { ConflictResolution, ConflictStatus } from '@hyllahq/api-types/conflictsContract';
 import type { DatabaseAdapter } from '../../db/database';
+import { policyOf } from '../attributes/attributePolicy';
+import { resolveValue } from '../values/resolveValue';
 import { setValueState, type WriteContext } from '../values/valueService';
 import type { ConflictDb } from './db/conflictsDatabase';
 
@@ -9,6 +11,9 @@ export class ConflictNotFoundError extends Error {}
 
 /** The conflict was resolved already, or its values changed since it was read. */
 export class ConflictStaleError extends Error {}
+
+/** The record would not show the upstream value, even with the value set by hand set aside. */
+export class ConflictBlockedError extends Error {}
 
 const statusOf: Record<ConflictResolution, Exclude<ConflictStatus, 'open'>> = {
   accept: 'accepted',
@@ -40,10 +45,53 @@ const candidateKey = (conflict: ConflictDb, source: string) => ({
 });
 
 /**
+ * Why the record would not show the upstream value once the value set by hand is set aside, and
+ * what to do about it; null when it would. Another source holding the same value is fine.
+ */
+const acceptBlocker = async (tx: DatabaseAdapter, conflict: ConflictDb) => {
+  const { workspace_id, entity_id, attribute_id, locale, channel, source } = conflict;
+  const attribute = await tx.attributes.getAttribute(workspace_id, attribute_id);
+  if (!attribute) return null;
+  const { sources } = await policyOf(tx, workspace_id, attribute);
+  const candidates = (await tx.values.listCandidates(workspace_id, [entity_id])).filter(
+    candidate =>
+      candidate.attribute_id === attribute_id &&
+      candidate.locale === locale &&
+      candidate.channel === channel &&
+      candidate.source !== UI_SOURCE
+  );
+  const shown = resolveValue({ chain: [entity_id], candidates, locale, channel, sources });
+  if (shown && isDeepStrictEqual(shown.value, conflict.upstream_value)) return null;
+
+  const rank = sourceRank(sources, source);
+  if (!shown || rank === null) {
+    return (
+      `The source precedence of '${attribute.code}' does not let ${source} write it. ` +
+      'Change the source precedence of the attribute first.'
+    );
+  }
+  const winner = shown.from.source;
+  const reason =
+    sourceRank(sources, winner) === rank
+      ? `${winner} has the same precedence as ${source} and comes first by name`
+      : `${winner} takes precedence over ${source}`;
+  const reviewable = (
+    await tx.conflicts.listOpenAt({ workspace_id, entity_id, attribute_id, locale, channel })
+  ).some(open => open.source === winner);
+  return (
+    `The record would show the value from ${winner}, because ${reason}. ` +
+    (reviewable
+      ? `Choose Keep mine for ${winner} first, or change the source precedence of the attribute.`
+      : 'Change the source precedence of the attribute first.')
+  );
+};
+
+/**
  * Settles an open conflict. `accept` takes the upstream value by setting the value set by hand
  * aside (rejected, kept in history); `reject` keeps the value set by hand and rejects the upstream
  * one, which stays rejected until the source sends another; `dismiss` keeps both and leaves it to
- * precedence. Refused when the conflict is closed or its values are no longer the ones it holds.
+ * precedence. Refused when the conflict is closed or its values are no longer the ones it holds,
+ * and `accept` also when the record would then show another value than the upstream one.
  */
 export const resolveConflict = async (
   db: DatabaseAdapter,
@@ -67,6 +115,10 @@ export const resolveConflict = async (
       isDeepStrictEqual(manual.value, conflict.manual_value) &&
       isDeepStrictEqual(upstream.value, conflict.upstream_value);
     if (!holds) throw new ConflictStaleError('The values have changed; review the conflict again');
+    if (resolution === 'accept') {
+      const blocker = await acceptBlocker(tx, conflict);
+      if (blocker !== null) throw new ConflictBlockedError(blocker);
+    }
 
     // Closed first, so the change below does not close it as superseded
     await tx.conflicts.closeConflict(
