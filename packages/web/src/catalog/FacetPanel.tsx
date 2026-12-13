@@ -1,4 +1,5 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
+import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import type { EntitySearchFilterInput, FacetValue } from '@hyllahq/api-types/entitiesContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Input } from '@hyllahq/components/Input';
@@ -17,21 +18,16 @@ import {
   withAttributeFilter
 } from './facetFilters';
 
-/** The attribute types with a fixed set of values, which are counted. */
-const countedTypes: readonly string[] = ['select', 'multi_select', 'boolean'];
-/** The attribute types filtered by a range. */
-const rangeTypes: readonly string[] = ['number', 'measurement', 'date'];
+const filterOfType = (attribute: Attribute) => findAttributeType(attribute.type)?.filter;
 
-export const isFacetAttribute = (attribute: Attribute) =>
-  countedTypes.includes(attribute.type) || rangeTypes.includes(attribute.type);
+export const isFacetAttribute = (attribute: Attribute) => filterOfType(attribute) !== undefined;
 
 /** The values of an attribute as a facet or a filter chip names them. */
 export const facetLabel = (attribute: Attribute, value: string) => {
-  if (attribute.type === 'boolean') return value === 'true' ? 'Yes' : 'No';
-  if (attribute.type === 'select' || attribute.type === 'multi_select') {
-    return attribute.config.options.find(option => option.code === value)?.label ?? value;
-  }
-  return value;
+  // A facet value is the text of one value, which the type reads as it reads a CSV cell
+  const type = findAttributeType(attribute.type);
+  if (type?.filter !== 'choice') return value;
+  return type.display(type.fromCell(value, attribute.config), attribute.config) ?? value;
 };
 
 export const measureOf = (attribute: Attribute): Measure | undefined =>
@@ -304,7 +300,7 @@ export const FacetPanel = ({
           change({ attributes: withAttributeFilter(filters, attribute.id, next) });
         return (
           <Group key={attribute.id} title={attribute.label} defaultOpen={current !== undefined}>
-            {countedTypes.includes(attribute.type) ? (
+            {filterOfType(attribute) === 'choice' ? (
               <Options
                 {...facet}
                 attribute={attribute}

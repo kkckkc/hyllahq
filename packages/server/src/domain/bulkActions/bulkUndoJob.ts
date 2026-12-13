@@ -5,7 +5,7 @@ import {
   bulkUndoPayloadSchema
 } from '@hyllahq/api-types/bulkActionsContract';
 import type { DatabaseAdapter } from '../../db/database';
-import { AttributeValueError } from '../attributes/attributeValues';
+import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import type { ChangeCursor, EntityChangeDb } from '../history/db/historyDatabase';
 import {
   type ChangeSetHandle,

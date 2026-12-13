@@ -95,7 +95,7 @@ export const AttributesLayout = () => {
             {attributes.data && <SecondaryCount>{counts.get(group.id) ?? 0}</SecondaryCount>}
           </Link>
         );
-        if (!canEdit) return <span key={group.id}>{link}</span>;
+        if (!canEdit || group.scope.kind === 'plugin') return <span key={group.id}>{link}</span>;
         return (
           <ContextMenu key={group.id}>
             <ContextMenuTrigger render={<div />}>{link}</ContextMenuTrigger>

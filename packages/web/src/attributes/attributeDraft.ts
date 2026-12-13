@@ -5,32 +5,14 @@ import type {
   CreateAttribute
 } from '@hyllahq/api-types/attributesContract';
 import type { tableColumnKinds } from '@hyllahq/api-types/attributesContract';
-import {
-  isMeasurementFamily,
-  type MeasurementFamily,
-  unitsInFamily
-} from '@hyllahq/api-types/measurementUnits';
+import type { MeasurementFamily } from '@hyllahq/api-types/measurementUnits';
 import type { TextFormat } from '@hyllahq/api-types/validation';
 import {
   effectivePolicy,
   type PolicyGroup,
   policyOverlap
 } from '@hyllahq/api-types/attributeOwnership';
-
-export const typeLabels: Record<AttributeType, string> = {
-  text: 'Text',
-  rich_text: 'Rich text',
-  number: 'Number',
-  measurement: 'Measurement',
-  select: 'Select',
-  multi_select: 'Multi-select',
-  boolean: 'Boolean',
-  date: 'Date',
-  price: 'Price',
-  asset_reference: 'Asset reference',
-  table: 'Table',
-  entity_reference: 'Entity reference'
-};
+import { widgetOf } from '../attributeTypes/registry';
 
 export type ColumnKind = (typeof tableColumnKinds)[number];
 
@@ -51,35 +33,6 @@ export type ColumnDraft = {
   /** Saved columns keep their code and kind and cannot be removed */
   saved: boolean;
 };
-
-export const emptyColumnDraft = (): ColumnDraft => ({
-  code: '',
-  label: '',
-  kind: 'text',
-  required: false,
-  unit: '',
-  min: null,
-  max: null,
-  maxLength: null,
-  pattern: '',
-  options: '',
-  saved: false
-});
-
-/** Parses "small=Small, large" into options; a code without a label is its own label. */
-export const parseColumnOptions = (text: string) =>
-  text
-    .split(',')
-    .map(part => part.trim())
-    .filter(Boolean)
-    .map(part => {
-      const [code = '', ...label] = part.split('=');
-      return {
-        code: code.trim(),
-        label: label.join('=').trim() || code.trim(),
-        retired: false
-      };
-    });
 
 export type OptionDraft = {
   code: string;
@@ -138,6 +91,8 @@ export type Draft = {
   /** Codes of the entity types an entity reference may point to */
   entityTypes: string[];
   multiple: boolean;
+  /** The settings of a plugin's type */
+  custom: Record<string, unknown>;
 };
 
 export const emptyDraft = (): Draft => ({
@@ -174,7 +129,8 @@ export const emptyDraft = (): Draft => ({
   currencies: '',
   columns: [],
   entityTypes: [],
-  multiple: false
+  multiple: false,
+  custom: {}
 });
 
 export const draftFrom = (attribute: Attribute): Draft => {
@@ -196,192 +152,11 @@ export const draftFrom = (attribute: Attribute): Draft => {
     draft.severity = 'warning';
   }
 
-  switch (attribute.type) {
-    case 'text':
-      draft.minLength = attribute.config.min_length ?? null;
-      draft.maxLength = attribute.config.max_length ?? null;
-      draft.pattern = attribute.config.pattern ?? '';
-      draft.patternMessage = attribute.config.pattern_message ?? '';
-      draft.format = attribute.config.format ?? '';
-      draft.unique = attribute.config.unique ?? false;
-      break;
-    case 'rich_text':
-      draft.minLength = attribute.config.min_length ?? null;
-      draft.maxLength = attribute.config.max_length ?? null;
-      break;
-    case 'number':
-      draft.decimals = attribute.config.decimals;
-      draft.unique = attribute.config.unique ?? false;
-      draft.min = attribute.config.min ?? null;
-      draft.max = attribute.config.max ?? null;
-      break;
-    case 'measurement':
-      draft.family = attribute.config.family;
-      draft.unit = attribute.config.default_unit;
-      draft.min = attribute.config.min ?? null;
-      draft.max = attribute.config.max ?? null;
-      draft.measurementDecimals = attribute.config.decimals ?? null;
-      break;
-    case 'select':
-      draft.options = attribute.config.options.map(option => ({
-        ...option,
-        saved: true
-      }));
-      break;
-    case 'multi_select':
-      draft.options = attribute.config.options.map(option => ({
-        ...option,
-        saved: true
-      }));
-      draft.minItems = attribute.config.min_items ?? null;
-      draft.maxItems = attribute.config.max_items ?? null;
-      break;
-    case 'date':
-      draft.dateMin = attribute.config.min ?? '';
-      draft.dateMax = attribute.config.max ?? '';
-      draft.notInPast = attribute.config.not_in_past ?? false;
-      break;
-    case 'price':
-      draft.currencies = (attribute.config.currencies ?? []).join(', ');
-      draft.min = attribute.config.min ?? null;
-      draft.max = attribute.config.max ?? null;
-      break;
-    case 'table':
-      draft.columns = attribute.config.columns.map(column => ({
-        code: column.code,
-        label: column.label,
-        kind: column.kind,
-        required: column.required,
-        unit: column.unit ?? '',
-        min: column.min ?? null,
-        max: column.max ?? null,
-        maxLength: column.max_length ?? null,
-        pattern: column.pattern ?? '',
-        options: (column.options ?? [])
-          .map(option =>
-            option.label === option.code ? option.code : `${option.code}=${option.label}`
-          )
-          .join(', '),
-        saved: true
-      }));
-      break;
-    case 'entity_reference':
-      draft.entityTypes = attribute.config.entity_types;
-      draft.multiple = attribute.config.multiple;
-      break;
-  }
-  return draft;
+  return { ...draft, ...widgetOf(attribute.type).settings.fromConfig(attribute.config) };
 };
 
-/** The first unit of a family, for when the family changes. */
-export const defaultUnitFor = (family: string) =>
-  isMeasurementFamily(family) ? (unitsInFamily(family)[0] ?? '') : '';
-
-const severityOf = (draft: Draft) => (draft.severity === 'warning' ? { severity: 'warning' } : {});
-const uniqueOf = (draft: Draft) => (draft.unique ? { unique: true } : {});
-
-export const configFrom = (draft: Draft): Record<string, unknown> => {
-  switch (draft.type) {
-    case 'text':
-      return {
-        ...(draft.minLength === null ? {} : { min_length: draft.minLength }),
-        ...(draft.maxLength === null ? {} : { max_length: draft.maxLength }),
-        ...(draft.pattern === '' ? {} : { pattern: draft.pattern }),
-        ...(draft.pattern === '' || draft.patternMessage === ''
-          ? {}
-          : { pattern_message: draft.patternMessage }),
-        ...(draft.format === '' ? {} : { format: draft.format }),
-        ...uniqueOf(draft),
-        ...severityOf(draft)
-      };
-    case 'rich_text':
-      return {
-        ...(draft.minLength === null ? {} : { min_length: draft.minLength }),
-        ...(draft.maxLength === null ? {} : { max_length: draft.maxLength }),
-        ...severityOf(draft)
-      };
-    case 'number':
-      return {
-        decimals: draft.decimals,
-        ...(draft.min === null ? {} : { min: draft.min }),
-        ...(draft.max === null ? {} : { max: draft.max }),
-        ...uniqueOf(draft),
-        ...severityOf(draft)
-      };
-    case 'measurement':
-      return {
-        family: draft.family,
-        default_unit: draft.unit,
-        ...(draft.min === null ? {} : { min: draft.min }),
-        ...(draft.max === null ? {} : { max: draft.max }),
-        ...(draft.measurementDecimals === null ? {} : { decimals: draft.measurementDecimals }),
-        ...severityOf(draft)
-      };
-    case 'select':
-      return {
-        options: draft.options.map(({ code, label, retired }) => ({
-          code,
-          label,
-          retired
-        }))
-      };
-    case 'multi_select':
-      return {
-        options: draft.options.map(({ code, label, retired }) => ({
-          code,
-          label,
-          retired
-        })),
-        ...(draft.minItems === null ? {} : { min_items: draft.minItems }),
-        ...(draft.maxItems === null ? {} : { max_items: draft.maxItems }),
-        ...severityOf(draft)
-      };
-    case 'date':
-      return {
-        ...(draft.dateMin === '' ? {} : { min: draft.dateMin }),
-        ...(draft.dateMax === '' ? {} : { max: draft.dateMax }),
-        ...(draft.notInPast ? { not_in_past: true } : {}),
-        ...severityOf(draft)
-      };
-    case 'price': {
-      const currencies = draft.currencies
-        .split(/[\s,]+/)
-        .map(currency => currency.trim().toUpperCase())
-        .filter(Boolean);
-      return {
-        ...(currencies.length === 0 ? {} : { currencies }),
-        ...(draft.min === null ? {} : { min: draft.min }),
-        ...(draft.max === null ? {} : { max: draft.max }),
-        ...severityOf(draft)
-      };
-    }
-    case 'table':
-      return {
-        columns: draft.columns.map(column => {
-          const numeric = column.kind === 'integer' || column.kind === 'decimal';
-          return {
-            code: column.code,
-            label: column.label,
-            kind: column.kind,
-            required: column.required,
-            ...(column.unit === '' ? {} : { unit: column.unit }),
-            ...(column.kind === 'select' ? { options: parseColumnOptions(column.options) } : {}),
-            ...(numeric && column.min !== null ? { min: column.min } : {}),
-            ...(numeric && column.max !== null ? { max: column.max } : {}),
-            ...(column.kind === 'text' && column.maxLength !== null
-              ? { max_length: column.maxLength }
-              : {}),
-            ...(column.kind === 'text' && column.pattern !== '' ? { pattern: column.pattern } : {})
-          };
-        }),
-        ...severityOf(draft)
-      };
-    case 'entity_reference':
-      return { entity_types: draft.entityTypes, multiple: draft.multiple };
-    default:
-      return {};
-  }
-};
+export const configFrom = (draft: Draft): Record<string, unknown> =>
+  widgetOf(draft.type).settings.toConfig(draft);
 
 /** Replaces the first group, or removes it when null, leaving any other groups as they are. */
 export const withPrimaryGroup = (groupIds: string[], groupId: string | null) => {

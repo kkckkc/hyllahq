@@ -29,7 +29,7 @@ export const policyGroupsByAttribute = (
 export const policiesByAttribute = async (
   db: DatabaseAdapter,
   workspaceId: string
-): Promise<Map<string, EffectivePolicy>> => {
+): Promise<Map<string, EffectivePolicy & { type: string }>> => {
   const groupsOf = policyGroupsByAttribute(
     await db.attributes.listGroups(workspaceId),
     await db.attributes.listMemberships(workspaceId)
@@ -37,7 +37,10 @@ export const policiesByAttribute = async (
   return new Map(
     (await db.attributes.listAttributes(workspaceId, true)).map(attribute => [
       attribute.id,
-      effectivePolicy(attribute.sources, groupsOf.get(attribute.id) ?? [])
+      {
+        ...effectivePolicy(attribute.sources, groupsOf.get(attribute.id) ?? []),
+        type: attribute.type
+      }
     ])
   );
 };
