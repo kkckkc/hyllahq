@@ -6,6 +6,7 @@ import type {
   BulkSelection,
   BulkSkipReason
 } from '@hyllahq/api-types/bulkActionsContract';
+import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
@@ -47,6 +48,8 @@ const TABS: { type: BulkActionType; label: string }[] = [
   { type: 'find_replace', label: 'Find & replace' }
 ];
 
+const ALL_CHANNELS = ':all';
+
 export type BulkActionDialogProps = {
   entityTypeId: string;
   selection: BulkSelection;
@@ -72,7 +75,7 @@ export const BulkActionDialog = ({
   const attributesResult = useQuery(attributesQuery(workspace));
   const locales = useQuery(localesQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
-  const [draft, setDraft] = useState<BulkDraft>(() => emptyDraft(locale ?? '', channel ?? '*'));
+  const [draft, setDraft] = useState<BulkDraft>(() => emptyDraft(locale ?? '', channel));
 
   const attributes = (attributesResult.data ?? []).filter(attribute =>
     appliesTo(attribute, entityTypeId)
@@ -81,8 +84,6 @@ export const BulkActionDialog = ({
   const localeList = locales.data ?? [];
   const chosen: BulkDraft = {
     ...draft,
-    // Likewise a find across channels, unless one is picked
-    channel: draft.type === 'find_replace' && draft.channel === '*' ? EVERY : draft.channel,
     // Until one is picked, set and fill take the first locale and find takes them all
     locale:
       draft.type === 'find_replace'
@@ -127,8 +128,8 @@ export const BulkActionDialog = ({
     ...localeList.map(candidate => ({ value: candidate.code, label: candidate.label }))
   ];
   const channelChoices = [
-    ...(draft.type === 'find_replace' ? [{ value: EVERY, label: 'All channels' }] : []),
-    { value: '*', label: 'Not channel specific' },
+    ...(draft.type === 'find_replace' ? [{ value: ALL_CHANNELS, label: 'All channels' }] : []),
+    { value: unscoped, label: 'Not channel specific' },
     ...(channels.data ?? []).map(candidate => ({ value: candidate.code, label: candidate.label }))
   ];
 
@@ -223,9 +224,11 @@ export const BulkActionDialog = ({
                 {showChannel && (
                   <Choice
                     label="Channel"
-                    value={chosen.channel}
+                    value={
+                      draft.channel ?? (draft.type === 'find_replace' ? ALL_CHANNELS : unscoped)
+                    }
                     items={channelChoices}
-                    onChange={next => change({ channel: next })}
+                    onChange={next => change({ channel: next === ALL_CHANNELS ? undefined : next })}
                   />
                 )}
                 {draft.type !== 'find_replace' && attribute && (

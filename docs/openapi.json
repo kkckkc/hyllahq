@@ -45382,7 +45382,7 @@
                               "maxLength": 64,
                               "description": "A locale or channel code, or '*' for a value that is not scoped by it"
                             },
-                            "description": "The channels of channel specific attributes; all when left out"
+                            "description": "For channel-specific attributes, match these channel codes and use '*' to include shared values. Omit to include every channel and shared values."
                           },
                           "find": {
                             "type": "string",
@@ -45830,7 +45830,7 @@
                               "maxLength": 64,
                               "description": "A locale or channel code, or '*' for a value that is not scoped by it"
                             },
-                            "description": "The channels of channel specific attributes; all when left out"
+                            "description": "For channel-specific attributes, match these channel codes and use '*' to include shared values. Omit to include every channel and shared values."
                           },
                           "find": {
                             "type": "string",

@@ -317,9 +317,10 @@
 
     - @id:hh.catalog.bulk-actions
       Users who may edit records can set a value, fill empty values, or find and replace across records ticked in
-      the list or grid, or everything the list's filters match, with their variants. A preview shows sample values
-      before and after and what is skipped, such as values owned by another source. The change runs as a background
-      job that tells the user in their inbox when it is done.
+      the list or grid, or everything the list's filters match, with their variants. For attributes that vary by
+      channel, find and replace can target all channels and shared values, only shared values, or only values stored
+      for a named channel. A preview shows sample values before and after and what is skipped, such as values owned
+      by another source. The change runs as a background job that tells the user in their inbox when it is done.
       - @id:hh.catalog.bulk-actions.undo
         All changes of one bulk action can be reviewed together and undone, keeping values changed since, for as long
         as the job is retained.

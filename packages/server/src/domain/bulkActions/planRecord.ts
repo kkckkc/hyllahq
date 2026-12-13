@@ -196,9 +196,9 @@ export const createPlanner = async (
           .filter(
             candidate =>
               candidate.attribute_id === attribute.id &&
-              // A value without a locale or channel is not narrowed by them
               (candidate.locale === '' || (locales?.includes(candidate.locale) ?? true)) &&
-              (candidate.channel === '' || (channels?.includes(candidate.channel) ?? true))
+              ((!attribute.scopable && candidate.channel === '') ||
+                (channels?.includes(candidate.channel) ?? true))
           )
           .map(candidate => [`${candidate.locale}|${candidate.channel}`, candidate])
       );

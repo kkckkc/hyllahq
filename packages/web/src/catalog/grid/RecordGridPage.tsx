@@ -706,7 +706,7 @@ export const RecordGridPage = ({
               : 'Every record of the grid and their variants'
           }
           locale={locale ?? undefined}
-          channel={channel}
+          channel={channel === ALL_CHANNELS ? undefined : channel}
           onClose={() => setBulkOpen(false)}
         />
       )}

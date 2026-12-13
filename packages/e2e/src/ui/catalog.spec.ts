@@ -52,3 +52,85 @@ test('narrows the list by facets and keeps them in a saved view', async ({ page 
   await page.getByRole('button', { name: 'Remove filter Colour: Red' }).click();
   await expect(page.getByRole('link', { name: 'Trail Backpack 30L' })).toBeVisible();
 });
+
+test('previews bulk find and replace with the selected channel scope', async ({ page }) => {
+  const base = '/api/workspaces/default';
+  await expect(page).toHaveURL(/\/catalog\/[^/]+$/);
+  const entityTypeId = new URL(page.url()).pathname.split('/').at(-1);
+  const attributes = (await (await page.request.get(`${base}/attributes`)).json()) as {
+    code: string;
+    id: string;
+  }[];
+  const name = attributes.find(attribute => attribute.code === 'name')!;
+  const description = attributes.find(attribute => attribute.code === 'short_description')!;
+  const title = 'Channel scope fixture';
+  const created = await page.request.post(`${base}/entities`, {
+    data: {
+      entity_type_id: entityTypeId,
+      values: [
+        { attribute_id: name.id, locale: 'en', channel: '*', value: title },
+        ...['*', 'web', 'print'].map(channel => ({
+          attribute_id: description.id,
+          locale: 'en',
+          channel,
+          value: 'Old description'
+        }))
+      ]
+    }
+  });
+  expect(created.ok()).toBe(true);
+  const { id } = (await created.json()) as { id: string };
+
+  try {
+    await page.getByLabel('Search records').fill(title);
+    await page.getByRole('checkbox', { name: `Select ${title}`, exact: true }).click();
+    await page.getByRole('button', { name: 'Bulk action' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Bulk action' });
+    await dialog.getByRole('button', { name: 'Find & replace' }).click();
+    await dialog.getByRole('textbox', { name: 'Find', exact: true }).fill('Old');
+
+    const channel = dialog.getByRole('combobox', { name: 'Channel' });
+    const previewChannels = async () => {
+      const response = page.waitForResponse('**/bulk-actions/preview');
+      await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
+      const preview = await response;
+      expect(preview.ok()).toBe(true);
+      const { samples } = (await preview.json()) as { samples: { channel: string }[] };
+      return samples.map(sample => sample.channel).sort();
+    };
+
+    await expect(channel).toHaveText('All channels');
+    expect(await previewChannels()).toEqual(['*', 'print', 'web']);
+
+    await channel.click();
+    await page.getByRole('option', { name: 'Not channel specific' }).click();
+    await expect(channel).toHaveText('Not channel specific');
+    expect(await previewChannels()).toEqual(['*']);
+
+    await channel.click();
+    await page.getByRole('option', { name: 'Web shop' }).click();
+    await expect(channel).toHaveText('Web shop');
+    expect(await previewChannels()).toEqual(['web']);
+  } finally {
+    expect((await page.request.delete(`${base}/entities/${id}`)).ok()).toBe(true);
+  }
+});
+
+test('starts bulk find and replace with the grid channel', async ({ page }) => {
+  await page.getByRole('button', { name: 'Bulk edit', exact: true }).click();
+  const gridChannel = page.getByRole('combobox', { name: 'Channel' });
+  const dialog = page.getByRole('dialog', { name: 'Bulk action' });
+  const openFindReplace = async () => {
+    await page.getByRole('button', { name: 'Bulk action', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Find & replace' }).click();
+  };
+
+  await openFindReplace();
+  await expect(dialog.getByRole('combobox', { name: 'Channel' })).toHaveText('All channels');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  await gridChannel.click();
+  await page.getByRole('option', { name: 'Web shop' }).click();
+  await openFindReplace();
+  await expect(dialog.getByRole('combobox', { name: 'Channel' })).toHaveText('Web shop');
+});

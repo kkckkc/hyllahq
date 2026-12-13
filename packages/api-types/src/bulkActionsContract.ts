@@ -59,7 +59,9 @@ export const bulkActionSchema = z.discriminatedUnion('type', [
       .array(scopeSchema)
       .min(1)
       .optional()
-      .describe('The channels of channel specific attributes; all when left out'),
+      .describe(
+        `For channel-specific attributes, match these channel codes and use '${unscoped}' to include shared values. Omit to include every channel and shared values.`
+      ),
     find: z.string().min(1),
     replace: z.string(),
     match_case: z.boolean().default(false),
