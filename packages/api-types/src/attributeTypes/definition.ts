@@ -57,6 +57,11 @@ export type AttributeTypeDefinition<Config = unknown, Valid = unknown> = {
   fromCell(cell: string, config: Config): unknown;
   /** Short text for lists of records, or null when the type has none */
   display(value: unknown, config: Config): string | null;
+  /**
+   * The value as running text in the language of its locale, which quality criteria spell-check and
+   * measure; null when it is not prose, such as a code or a web address.
+   */
+  prose?(value: unknown, config: Config): string | null;
   /** The value as a channel is sent it */
   forChannel?(value: unknown, channel: ExportChannel): unknown;
   /** How records are filtered on the type, if they can be */

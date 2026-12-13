@@ -4,13 +4,14 @@ import { createApp } from './app';
 import { argon2PasswordHasher } from './auth/argon2PasswordHasher';
 import { createAuthProvider } from './auth/authProviderRegistry';
 import { createJwtTokenService } from './auth/jwtTokenService';
-import { loadDbConfig, loadServerConfig, loadStorageConfig } from './config';
+import { loadDbConfig, loadPluginConfig, loadServerConfig, loadStorageConfig } from './config';
 import { revokeDisabledDevSwitcherSessions } from './domain/auth/refreshSessions';
 import { backfillCompleteness } from './domain/completeness/completenessService';
 import { plugins } from './plugins/installed';
 import { installPlugins } from './plugins/serverPlugin';
 import { syncAllWorkspaces } from './plugins/syncPlugins';
 import { createDatabase } from './db/factory';
+import { createSpellChecker } from './spellcheck/spellCheckerRegistry';
 import { createStorage } from './storage/storageFactory';
 import { configureLogger, createLogger } from './utils/logger';
 
@@ -19,7 +20,9 @@ const logger = createLogger('server');
 const main = async () => {
   const config = loadServerConfig(process.env);
   configureLogger(config.logging);
-  installPlugins(plugins);
+  installPlugins(plugins, loadPluginConfig(process.env));
+  // The job server does the checking; this refuses a provider that neither process knows
+  createSpellChecker(config.spellCheck);
   const readiness = { shuttingDown: false };
   const db = await createDatabase(loadDbConfig(process.env));
   await revokeDisabledDevSwitcherSessions(db, config);

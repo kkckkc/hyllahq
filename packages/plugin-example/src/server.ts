@@ -1,0 +1,152 @@
+import type { PluginAiProvider } from '@hyllahq/server/plugins/aiProviders';
+import type { PluginConnector } from '@hyllahq/server/plugins/connectors';
+import type { PluginRule } from '@hyllahq/server/plugins/rules';
+import type { ServerPlugin } from '@hyllahq/server/plugins/serverPlugin';
+import { z } from 'zod';
+import { type Dimensions, dimensionsType } from './definition';
+
+const configSchema = z.object({
+  /** Where the connector sends records to and reads them from */
+  url: z.url().optional(),
+  /** Sent as a bearer token */
+  token: z.string().optional()
+});
+
+export type ExampleConfig = z.infer<typeof configSchema>;
+
+const totalWeight: PluginRule = {
+  code: 'total_weight',
+  label: 'Total weight',
+  inputs: ['example.net_weight', 'example.packaging_weight'],
+  target: 'example.total_weight',
+  derive: values => {
+    const net = values['example.net_weight'];
+    const packaging = values['example.packaging_weight'];
+    if (typeof net !== 'number' || typeof packaging !== 'number') return undefined;
+    return Number((net + packaging).toFixed(3));
+  }
+};
+
+const pageSchema = z.object({
+  records: z.array(
+    z.object({
+      match: z.union([
+        z.object({ id: z.string() }),
+        z.object({ identifier: z.object({ system: z.string(), id: z.string() }) })
+      ]),
+      values: z.array(
+        z.object({
+          attribute: z.string(),
+          locale: z.string().optional(),
+          channel: z.string().optional(),
+          value: z.unknown()
+        })
+      )
+    })
+  ),
+  cursor: z.unknown(),
+  done: z.boolean()
+});
+
+const request = async (url: URL, { token }: ExampleConfig, init: RequestInit) => {
+  const response = await fetch(url, {
+    ...init,
+    headers: {
+      'content-type': 'application/json',
+      ...(token === undefined ? {} : { authorization: `Bearer ${token}` })
+    }
+  });
+  if (!response.ok) throw new Error(`The other system answered ${response.status}`);
+  return response;
+};
+
+const urlOf = ({ url }: ExampleConfig) => {
+  if (url === undefined) throw new Error("Set 'url' of the example plugin in PLUGIN_CONFIG");
+  return new URL(url);
+};
+
+const jsonConnector: PluginConnector<ExampleConfig> = {
+  code: 'json',
+  label: 'JSON over HTTP',
+  push: async (records, { config, signal }) => {
+    await request(urlOf(config), config, {
+      method: 'POST',
+      body: JSON.stringify({ records }),
+      signal
+    });
+  },
+  pull: async (cursor, { config, signal }) => {
+    const url = urlOf(config);
+    if (typeof cursor === 'string') url.searchParams.set('cursor', cursor);
+    const response = await request(url, config, { signal });
+    return pageSchema.parse(await response.json());
+  }
+};
+
+/** Drafts a description from what the record holds. A real provider would ask a model. */
+const templateProvider: PluginAiProvider<ExampleConfig> = {
+  code: 'template',
+  label: 'Template writer',
+  suggest: async ({ attribute, values }) => {
+    if (attribute.type !== 'text') throw new Error('Only text can be drafted');
+    const weight = values['example.total_weight'];
+    const size = values['example.dimensions'] as Dimensions | undefined;
+    const parts = [
+      typeof weight === 'number' ? `weighs ${weight} kg` : null,
+      size ? `measures ${dimensionsType.display(size, {})}` : null
+    ].filter(part => part !== null);
+    return {
+      value: parts.length === 0 ? 'A parcel.' : `A parcel that ${parts.join(' and ')}.`,
+      model: 'template-1'
+    };
+  }
+};
+
+/** The server half of the example plugin. See `docs/plugins.md`. */
+export const examplePlugin: ServerPlugin = {
+  code: 'example',
+  configSchema,
+  attributeTypes: [{ definition: dimensionsType }],
+  attributeGroups: [{ code: 'shipping', label: 'Shipping' }],
+  attributes: [
+    {
+      code: 'net_weight',
+      label: 'Net weight (kg)',
+      type: 'number',
+      config: { decimals: 3, min: 0 },
+      groups: ['shipping']
+    },
+    {
+      code: 'packaging_weight',
+      label: 'Packaging weight (kg)',
+      type: 'number',
+      config: { decimals: 3, min: 0 },
+      groups: ['shipping']
+    },
+    {
+      code: 'total_weight',
+      label: 'Total weight (kg)',
+      type: 'number',
+      config: { decimals: 3 },
+      groups: ['shipping']
+    },
+    {
+      code: 'dimensions',
+      label: 'Dimensions',
+      type: 'example.dimensions',
+      config: {},
+      groups: ['shipping']
+    },
+    {
+      code: 'description',
+      label: 'Shipping description',
+      type: 'text',
+      config: {},
+      groups: ['shipping']
+    }
+  ],
+  entityTypes: [{ code: 'parcel', label: 'Parcel', baseGroups: ['example.shipping'] }],
+  rules: [totalWeight],
+  connectors: [jsonConnector],
+  aiProviders: [templateProvider]
+};

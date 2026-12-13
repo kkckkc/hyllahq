@@ -3,6 +3,7 @@ import { AssetLibraryPage } from './assets/AssetLibraryPage';
 import { type AssetSearch, validateAssetSearch } from './assets/assetQueries';
 import { CatalogsPage } from './catalogs/CatalogsPage';
 import { CompletenessPage } from './completeness/CompletenessPage';
+import { QualityPage } from './quality/QualityPage';
 import { ChannelsPage } from './channels/ChannelsPage';
 import { AttributeEditorPage } from './attributes/AttributeEditorPage';
 import { AttributesLayout } from './attributes/AttributesLayout';
@@ -541,6 +542,12 @@ const completenessRoute = createRoute({
   component: CompletenessPage
 });
 
+const qualityRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: 'quality',
+  component: QualityPage
+});
+
 const transferStatuses = ['queued', 'running', 'succeeded', 'failed', 'cancelled'] as const;
 
 const transfersRoute = createRoute({
@@ -667,6 +674,7 @@ export const router = createRouter({
         catalogsRoute,
         channelsRoute,
         completenessRoute,
+        qualityRoute,
         transfersRoute,
         importRoute,
         importSourcesRoute,

@@ -132,14 +132,14 @@ const undo = async (id: string) => {
 };
 
 /** The value the record holds itself, or undefined. */
-const own = async (entity: string, attribute: string, locale = '') =>
+const own = async (entity: string, attribute: string, locale = '', channel = '') =>
   (
     await db.values.getCandidate({
       workspace_id: 'default',
       entity_id: entity,
       attribute_id: attribute,
       locale,
-      channel: '',
+      channel,
       source: 'ui'
     })
   )?.value;
@@ -181,6 +181,26 @@ beforeEach(async () => {
     enabled: true,
     created_at: now
   });
+  await db.locales.createLocale({
+    workspace_id: 'default',
+    code: 'en-GB',
+    label: 'British English',
+    fallback_code: 'en',
+    enabled: true,
+    created_at: now
+  });
+  await db.locales.createChannel({
+    workspace_id: 'default',
+    code: 'web',
+    label: 'Web',
+    catalog_code: null,
+    locale_codes: ['en', 'en-GB'],
+    category_trees: [],
+    syndication_level: null,
+    currency_codes: [],
+    attribute_mappings: [],
+    created_at: now
+  });
   await db.catalogs.createCatalog({
     workspace_id: 'default',
     code: 'se',
@@ -202,7 +222,7 @@ beforeEach(async () => {
         ...extra
       })
     ).id;
-  name = await attribute('name', { localizable: true });
+  name = await attribute('name', { localizable: true, scopable: true });
   season = await attribute('season', { config: { max_length: 10 } });
   note = await attribute('note', { overridable: true });
   code = await attribute('code', { config: { unique: true } });
@@ -358,6 +378,67 @@ describe('fill empty', () => {
     expect(await own(hat, season)).toBe('SS27');
     expect(await errors(done.id)).toEqual([`${boot}:has_value`]);
   });
+
+  it.each([
+    { fallback: 'locale', locale: 'en-GB', channel: '*', storedChannel: '' },
+    { fallback: 'channel', locale: 'en', channel: 'web', storedChannel: 'web' }
+  ])(
+    'skips a displayed $fallback fallback in preview and apply',
+    async ({ locale, channel, storedChannel }) => {
+      await setValue(boot, name, 'Boot', 'en');
+      const action = { type: 'fill_empty', attribute_id: name, locale, channel, value: 'New name' };
+      const ids = [boot, hat];
+
+      expect(await preview(action, ids)).toMatchObject({
+        records: 1,
+        values: 1,
+        failed: 0,
+        skipped: { has_value: 1 },
+        samples: [{ entity_id: hat, locale, channel, before: null, after: 'New name' }],
+        skip_samples: [{ entity_id: boot, reason: 'has_value' }]
+      });
+      expect(await own(hat, name, locale, storedChannel)).toBeUndefined();
+
+      const done = await apply(action, ids);
+      expect(done).toMatchObject({
+        status: 'succeeded',
+        progress: { changed: 1, unchanged: 1, failed: 0 }
+      });
+      expect(await errors(done.id)).toEqual([`${boot}:has_value`]);
+      expect(await own(boot, name, locale, storedChannel)).toBeUndefined();
+      expect(await own(boot, name, 'en')).toBe('Boot');
+      expect(await own(hat, name, locale, storedChannel)).toBe('New name');
+    }
+  );
+
+  it('fills a locale when the editor cannot read its fallback', async () => {
+    const user = (await db.auth.getUserByUsername('limited'))!;
+    await db.workspaces.setMemberGrants(
+      'default',
+      user.id,
+      [{ role_id: 'editor', catalogs: ['se'], locales: ['en-GB'], attribute_groups: [] }],
+      now
+    );
+    await setValue(boot, name, 'Boot', 'en');
+    const action = {
+      type: 'fill_empty',
+      attribute_id: name,
+      locale: 'en-GB',
+      value: 'British English name'
+    };
+
+    expect(await preview(action, [boot], limited)).toMatchObject({
+      records: 1,
+      values: 1,
+      failed: 0,
+      skipped: {},
+      samples: [{ entity_id: boot, before: null, after: 'British English name' }]
+    });
+    const done = await apply(action, [boot], limited);
+    expect(done.progress).toMatchObject({ changed: 1, unchanged: 0, failed: 0 });
+    expect(await own(boot, name, 'en')).toBe('Boot');
+    expect(await own(boot, name, 'en-GB')).toBe('British English name');
+  });
 });
 
 describe('find and replace', () => {
@@ -450,6 +531,44 @@ describe('review and undo', () => {
     expect(await errors(undone.id)).toEqual([`${hat}:changed_since`]);
     expect(await run(done.id)).toMatchObject({ can_undo: false, undo_run_id: undone.id });
     expect((await call('POST', `${base}/bulk-actions/${done.id}/undo`)).status).toBe(409);
+  });
+
+  it('keeps a later edit that returns to the value the bulk action wrote', async () => {
+    await setValue(hat, season, 'AW26');
+    const done = await apply(setSeason('SS27'), [hat]);
+    await setValue(hat, season, 'AW27');
+    await setValue(hat, season, 'SS27');
+
+    const undone = await undo(done.id);
+    expect(undone).toMatchObject({
+      status: 'succeeded',
+      progress: { changed: 0, unchanged: 1 }
+    });
+    expect(await own(hat, season)).toBe('SS27');
+    expect(await errors(undone.id)).toEqual([`${hat}:changed_since`]);
+  });
+
+  it('restores a removed value only when the removal is still the latest change', async () => {
+    await setValue(boot, season, 'AW26');
+    await setValue(hat, season, 'AW26');
+    const done = await apply(
+      { type: 'find_replace', attribute_ids: [season], find: 'AW26', replace: '' },
+      [boot, hat]
+    );
+    expect(done.progress.changed).toBe(2);
+    expect(await own(boot, season)).toBeUndefined();
+    expect(await own(hat, season)).toBeUndefined();
+    await setValue(hat, season, 'AW27');
+    await json(call('DELETE', `${base}/entities/${hat}/values/${season}/*/*`));
+
+    const undone = await undo(done.id);
+    expect(undone).toMatchObject({
+      status: 'succeeded',
+      progress: { changed: 1, unchanged: 1 }
+    });
+    expect(await own(boot, season)).toBe('AW26');
+    expect(await own(hat, season)).toBeUndefined();
+    expect(await errors(undone.id)).toEqual([`${hat}:changed_since`]);
   });
 });
 

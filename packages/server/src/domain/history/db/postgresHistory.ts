@@ -95,6 +95,22 @@ export class PostgresHistoryDatabase extends PostgresDatabaseBase implements His
     return [...rows];
   }
 
+  async listValueChangesByJobAtTarget(
+    workspaceId: string,
+    job: string,
+    entityId: string,
+    targetKey: string
+  ) {
+    const rows = await this.sql<(EntityChangeDb & { sequence: number })[]>`
+      SELECT e.*, c.sequence
+      FROM entity_change e JOIN change_set c ON c.id = e.change_set_id
+      WHERE e.workspace_id = ${workspaceId} AND e.entity_id = ${entityId}
+        AND e.kind = 'value' AND e.target_key = ${targetKey} AND c.job = ${job}
+      ORDER BY c.sequence, e.ordinal
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
   async listChangesBetween(
     workspaceId: string,
     entityId: string,

@@ -124,6 +124,17 @@ const jobServerEnvSchema = z
     message: 'JOB_SERVER_LEASE_DURATION_MS must be greater than JOB_SERVER_HEARTBEAT_INTERVAL_MS'
   });
 
+const spellCheckEnvSchema = z
+  .object({
+    /** `none`, `languagetool` or a plugin's checker; the registry refuses a code it does not know */
+    SPELLCHECK_PROVIDER: z.string().default('none'),
+    LANGUAGETOOL_URL: z.url().optional(),
+    LANGUAGETOOL_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000)
+  })
+  .refine(env => env.SPELLCHECK_PROVIDER !== 'languagetool' || env.LANGUAGETOOL_URL, {
+    message: 'LANGUAGETOOL_URL is required for languagetool'
+  });
+
 const webhookEnvSchema = z.object({
   NODE_ENV: z.string().default('development'),
   WEBHOOK_ALLOW_PRIVATE_NETWORKS: z.enum(['true', 'false']).optional(),
@@ -172,6 +183,12 @@ export type S3StorageConfig = {
 };
 
 export type StorageConfig = { driver: 'fs'; path: string } | { driver: 'memory' } | S3StorageConfig;
+
+export type SpellCheckConfig = {
+  /** `none`, `languagetool` or the code of a plugin's checker */
+  provider: string;
+  languageTool?: { url: string; timeoutMs: number };
+};
 
 export type EmailConfig = {
   from: string;
@@ -222,6 +239,7 @@ export type ServerConfig = {
   transfers: { maxFileBytes: number };
   assets: { maxFileBytes: number };
   webhooks: WebhookConfig;
+  spellCheck: SpellCheckConfig;
   /** Unset when the server cannot send email: invitations and password resets are then off. */
   email?: EmailConfig;
 };
@@ -261,6 +279,22 @@ export const loadWebhookConfig = (env: Env): WebhookConfig => {
   };
 };
 
+const pluginConfigSchema = z
+  .string()
+  .transform((value, context) => {
+    try {
+      return JSON.parse(value) as unknown;
+    } catch {
+      context.addIssue({ code: 'custom', message: 'PLUGIN_CONFIG is not valid JSON' });
+      return z.NEVER;
+    }
+  })
+  .pipe(z.record(z.string(), z.unknown()));
+
+/** The settings of the installed plugins by plugin code; each plugin checks its own. */
+export const loadPluginConfig = (env: Env): Record<string, unknown> =>
+  env['PLUGIN_CONFIG'] ? parse(pluginConfigSchema, env['PLUGIN_CONFIG']) : {};
+
 // Empty values, as in a freshly copied .env.example, count as unset
 const withoutEmpty = (env: Env): Env =>
   Object.fromEntries(Object.entries(env).filter(([, value]) => value !== ''));
@@ -271,6 +305,20 @@ const parse = <T>(schema: z.ZodType<T>, env: unknown): T => {
     throw new Error(`Invalid configuration:\n${z.prettifyError(result.error)}`);
   }
   return result.data;
+};
+
+export const loadSpellCheckConfig = (env: Env): SpellCheckConfig => {
+  const values = parse(spellCheckEnvSchema, withoutEmpty(env));
+  if (values.SPELLCHECK_PROVIDER !== 'languagetool') {
+    return { provider: values.SPELLCHECK_PROVIDER };
+  }
+  return {
+    provider: values.SPELLCHECK_PROVIDER,
+    languageTool: {
+      url: values.LANGUAGETOOL_URL!.replace(/\/+$/, ''),
+      timeoutMs: values.LANGUAGETOOL_TIMEOUT_MS
+    }
+  };
 };
 
 /** Read by the API server, to know what it can offer, and by the job server, which sends. */
@@ -428,6 +476,7 @@ export const loadServerConfig = (env: Env): ServerConfig => {
     transfers: { maxFileBytes: values.IMPORT_MAX_FILE_BYTES },
     assets: { maxFileBytes: values.ASSET_MAX_FILE_BYTES },
     webhooks: loadWebhookConfig(env),
+    spellCheck: loadSpellCheckConfig(env),
     email: loadEmailConfig(env)
   };
 };
@@ -449,6 +498,7 @@ export const loadJobServerConfig = (env: Env) => {
     securityEventRetentionDays: values.SECURITY_EVENT_RETENTION_DAYS,
     jobRunRetentionDays: values.JOB_RUN_RETENTION_DAYS,
     webhooks: loadWebhookConfig(env),
+    spellCheck: loadSpellCheckConfig(env),
     email: loadEmailConfig(env)
   };
 };

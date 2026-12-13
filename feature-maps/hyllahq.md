@@ -245,6 +245,24 @@
         The home page shows completeness as a heatmap of families by channel and locale for an entity type, with
         each cell opening the incomplete records of that family.
 
+  - @id:hh.quality
+    Content quality is measured beyond completeness.
+    - @id:hh.quality.criteria
+      Administrators define per entity type what records are scored on, with a weight and optionally for one
+      channel: completeness, text length, number of images, spelling, no rule warnings and up-to-date
+      translations.
+    - @id:hh.quality.score
+      Every record gets a score from 0 to 100% per channel and locale, updated in the background. The record page
+      shows it with the criteria that lower it.
+    - @id:hh.quality.spelling @status:partial
+      Localizable texts are spell-checked in the language of each locale, with suggestions on the record page.
+      It needs a spell checker to be configured (LanguageTool, or one a plugin adds), and only covers the
+      languages that checker knows.
+    - @id:hh.quality.dictionary
+      Administrators keep words, such as brand names, that are not reported as misspelled, for one locale or all.
+    - @id:hh.quality.overview
+      An overview shows the average score by channel and locale for an entity type, and the lowest-scoring records.
+
   - @id:hh.search
     Users find their way around a workspace from anywhere in it.
     - @id:hh.search.command-palette
@@ -317,13 +335,15 @@
 
     - @id:hh.catalog.bulk-actions
       Users who may edit records can set a value, fill empty values, or find and replace across records ticked in
-      the list or grid, or everything the list's filters match, with their variants. A preview shows sample values
-      before and after and what is skipped, such as values owned by another source. The change runs as a background
-      job that tells the user in their inbox when it is done.
+      the list or grid, or everything the list's filters match, with their variants. Fill empty skips records that
+      already display a value through a locale or channel fallback. A preview shows sample values before and after
+      and what is skipped, such as values owned by another source. The change runs as a background job that tells
+      the user in their inbox when it is done.
       - @id:hh.catalog.bulk-actions.undo
-        All changes of one bulk action can be reviewed together and undone, keeping values changed since, for as long
-        as the job is retained. When Resume and Undo are requested together for a failed or cancelled run, one
-        request succeeds and the other reports a conflict.
+        All changes of one bulk action can be reviewed together and undone for as long as the job is retained.
+        Undo keeps later edits to each value, even when an edit returns it to what the bulk action wrote.
+        When Resume and Undo are requested together for a failed or cancelled run, one request succeeds and the
+        other reports a conflict.
 
     - @id:hh.catalog.change-requests
       Users who may edit a record can propose their edits to its values instead of saving them: the edits are kept
@@ -643,3 +663,10 @@
     - @id:hh.extensibility.plugin-attribute-types @status:partial
       Plugins built into the server and web app can add attribute types with their own validation, search, CSV cells and
       input. Core types use the same contract.
+    - @id:hh.extensibility.plugin-rules @status:partial
+      Rules of plugins derive values from other values as they change; a value set by hand wins.
+    - @id:hh.extensibility.plugin-connectors @status:partial
+      Connectors of plugins send records to other systems and take changes back as background runs, started through the
+      API.
+    - @id:hh.extensibility.plugin-ai-providers @status:partial
+      AI providers of plugins propose values that show only once a user accepts them, through the API.

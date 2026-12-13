@@ -1,0 +1,114 @@
+import type { CriterionKind } from '@hyllahq/api-types/quality';
+import type { Misspelling } from '../../../spellcheck/spellChecker';
+
+export type QualityCriterionDb = {
+  id: string;
+  workspace_id: string;
+  entity_type_id: string;
+  kind: CriterionKind;
+  /** '' for every channel */
+  channel: string;
+  weight: number;
+  config: Record<string, unknown>;
+  created_at: Date;
+};
+
+export type CriterionStatus = 'evaluated' | 'not_applicable' | 'unsupported' | 'unavailable';
+
+export type CriterionResultDb = {
+  criterion_id: string;
+  kind: CriterionKind;
+  weight: number;
+  status: CriterionStatus;
+  fraction: number | null;
+  /** The attributes that did not pass */
+  attribute_ids: string[];
+};
+
+export type SpellingDb = { attribute_id: string; words: Misspelling[] };
+
+export type QualityScoreRow = {
+  channel: string;
+  locale: string;
+  score: number | null;
+  criteria: CriterionResultDb[];
+  spelling: SpellingDb[];
+};
+
+export type QualityFilter = {
+  entity_type_id?: string;
+  /** Only entities that are in one of these catalogs. */
+  in_catalogs?: readonly string[];
+};
+
+export type QualityOverviewRow = {
+  channel: string;
+  locale: string;
+  entities: number;
+  below: number;
+  total: number;
+};
+
+export type LowestQualityRow = { entity_id: string; entity_type_id: string; score: number };
+
+/** Which entities of a workspace: the listed ones, those of a type, or with neither, all. */
+export type EntitySelector = { entityIds?: readonly string[]; entityTypeId?: string };
+
+export type StaleEntity = {
+  workspace_id: string;
+  entity_id: string;
+  token: string;
+  attempts: number;
+};
+
+export type IgnoredWordDb = {
+  id: string;
+  workspace_id: string;
+  /** '' for every locale */
+  locale: string;
+  word: string;
+  created_at: Date;
+};
+
+export type SpellKey = { workspaceId: string; checker: string; locale: string; textHash: string };
+
+export type QualityDatabase = {
+  listCriteria(workspaceId: string, entityTypeId?: string): Promise<QualityCriterionDb[]>;
+  getCriterion(workspaceId: string, id: string): Promise<QualityCriterionDb | null>;
+  createCriterion(criterion: QualityCriterionDb): Promise<void>;
+  updateCriterion(criterion: QualityCriterionDb): Promise<void>;
+  deleteCriterion(workspaceId: string, id: string): Promise<void>;
+
+  /** Replaces every row of the entity. Run in a transaction. */
+  replaceScores(workspaceId: string, entityId: string, rows: QualityScoreRow[]): Promise<void>;
+  listScores(workspaceId: string, entityId: string): Promise<QualityScoreRow[]>;
+  /** Removes the scores and pending marks of the entities of a type. */
+  deleteScoresOfType(workspaceId: string, entityTypeId: string): Promise<void>;
+  /** Totals per channel and locale over the non-archived entities with a score. */
+  overview(workspaceId: string, filter: QualityFilter): Promise<QualityOverviewRow[]>;
+  lowest(
+    workspaceId: string,
+    filter: QualityFilter & { channel: string; locale: string; limit: number }
+  ): Promise<LowestQualityRow[]>;
+
+  /**
+   * Queues entities to be scored again. Those whose type has no criteria are left out, so that
+   * marking costs nothing where quality is not used.
+   */
+  markStale(workspaceId: string, selector: EntitySelector, token: string, now: Date): Promise<void>;
+  isStale(workspaceId: string, entityId: string): Promise<boolean>;
+  /** Takes up to `limit` due entities, which are not due again until the lease ends. */
+  claimStale(now: Date, leaseUntil: Date, limit: number): Promise<StaleEntity[]>;
+  /** Removes the mark, unless the entity has been marked again since it was claimed. */
+  clearStale(stale: StaleEntity): Promise<void>;
+  retryStale(stale: StaleEntity, at: Date): Promise<void>;
+
+  getSpellResult(key: SpellKey): Promise<Misspelling[] | null>;
+  saveSpellResult(key: SpellKey, issues: Misspelling[], now: Date): Promise<void>;
+  deleteSpellResultsBefore(before: Date): Promise<number>;
+
+  listIgnoredWords(workspaceId: string): Promise<IgnoredWordDb[]>;
+  /** Fails as not unique when the locale already ignores the word, in any case. */
+  addIgnoredWord(word: IgnoredWordDb): Promise<void>;
+  deleteIgnoredWord(workspaceId: string, id: string): Promise<boolean>;
+};

@@ -8,6 +8,7 @@ import type { AttributesDatabase } from '../domain/attributes/db/attributesDatab
 import type { CatalogsDatabase } from '../domain/catalogs/db/catalogsDatabase';
 import type { CategoriesDatabase } from '../domain/categories/db/categoriesDatabase';
 import type { CompletenessDatabase } from '../domain/completeness/db/completenessDatabase';
+import type { QualityDatabase } from '../domain/quality/db/qualityDatabase';
 import type { RequirementsDatabase } from '../domain/requirements/db/requirementsDatabase';
 import type { RelationsDatabase } from '../domain/relations/db/relationsDatabase';
 import type { HistoryDatabase } from '../domain/history/db/historyDatabase';
@@ -58,6 +59,7 @@ export type DatabaseAdapter = {
   relations: RelationsDatabase;
   requirements: RequirementsDatabase;
   completeness: CompletenessDatabase;
+  quality: QualityDatabase;
   audit: AuditDatabase;
   history: HistoryDatabase;
   events: EventsDatabase;

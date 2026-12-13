@@ -100,6 +100,8 @@ export type ValuesDatabase = {
     after: number,
     upTo: number
   ): Promise<(ValueChangeDb & { sequence: number })[]>;
+  /** The latest revision at this exact candidate address, including removals. */
+  latestCandidateChangeSequence(key: CandidateKey): Promise<number | null>;
   /**
    * The newest change sequence among changes to the attribute at the locale on the entities, in
    * the channel or without one; 0 when there is none. Used to tell when a source has moved on.
