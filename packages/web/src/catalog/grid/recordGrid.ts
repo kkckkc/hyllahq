@@ -1,18 +1,10 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { BULK_MAX_RECORDS, type BulkChange } from '@hyllahq/api-types/recordsContract';
+import { widgetOf } from '../../attributeTypes/registry';
 import { changeFromDraft, editKey, valueCell, type ValueDraft } from '../valueDraft';
 
-/** The types the grid edits as plain text; the rest are edited on the record's own page. */
-const GRID_TYPES = new Set<Attribute['type']>([
-  'text',
-  'rich_text',
-  'number',
-  'select',
-  'boolean',
-  'date'
-]);
-
-export const isGridEditable = (attribute: Attribute) => GRID_TYPES.has(attribute.type);
+/** Whether the grid edits the type as text; the rest are edited on the record's own page. */
+export const isGridEditable = (attribute: Attribute) => widgetOf(attribute.type).grid !== undefined;
 
 /** One pending edit: the text typed for an attribute at a locale and channel. */
 export type StagedCell = { attributeId: string; locale: string; channel: string; text: string };
@@ -45,9 +37,7 @@ export const countStaged = (staged: Staged) =>
   Object.values(staged).reduce((sum, row) => sum + Object.keys(row).length, 0);
 
 const draftOf = (attribute: Attribute, text: string): ValueDraft =>
-  attribute.type === 'boolean'
-    ? { kind: 'boolean', checked: text === 'true' }
-    : { kind: 'text', text };
+  widgetOf(attribute.type).grid?.draftOf(text, attribute.config) ?? { kind: 'text', text };
 
 /** The bulk write records for the pending edits, one per edited record. */
 export const bulkRecords = (staged: Staged, attributes: ReadonlyMap<string, Attribute>) =>

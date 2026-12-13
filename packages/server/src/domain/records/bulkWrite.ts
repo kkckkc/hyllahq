@@ -8,7 +8,7 @@ import {
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
-import { AttributeValueError } from '../attributes/attributeValues';
+import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { refreshCompleteness } from '../completeness/completenessService';
 import { createRecord, type RecordWriter, requireEditableCatalogs } from '../entities/createEntity';
 import type { EntityDb } from '../entities/db/entitiesDatabase';

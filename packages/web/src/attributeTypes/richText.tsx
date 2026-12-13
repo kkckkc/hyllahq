@@ -1,0 +1,44 @@
+import type { Attribute } from '@hyllahq/api-types/attributesContract';
+import styles from '../catalog/EntityDetailPage.module.css';
+import { severityOf, textDrafts, textGrid } from './drafts';
+import { LengthFields } from './LengthFields';
+import { defineWidget, type InputProps, type SettingsProps } from './widget';
+
+type Config = Extract<Attribute, { type: 'rich_text' }>['config'];
+
+const ValueField = ({ attribute, draft, disabled, onChange }: InputProps) =>
+  draft.kind !== 'text' ? null : (
+    <textarea
+      className={styles.textarea}
+      aria-label={attribute.label}
+      rows={4}
+      disabled={disabled}
+      value={draft.text}
+      onChange={event => onChange({ kind: 'text', text: event.target.value })}
+    />
+  );
+
+const Settings = (props: SettingsProps) => (
+  <LengthFields {...props} maximumLabel="Maximum length (visible characters)" />
+);
+
+export const richTextWidget = defineWidget<Config>({
+  Input: ValueField,
+  ...textDrafts,
+  settings: {
+    fromConfig: config => ({
+      minLength: config.min_length ?? null,
+      maxLength: config.max_length ?? null
+    }),
+    toConfig: draft => ({
+      ...(draft.minLength === null ? {} : { min_length: draft.minLength }),
+      ...(draft.maxLength === null ? {} : { max_length: draft.maxLength }),
+      ...severityOf(draft)
+    }),
+    Component: Settings,
+    severity: true,
+    hidden: true
+  },
+  sample: () => ['Lightweight synthetic fill that stays warm when wet…', ''],
+  grid: textGrid
+});

@@ -614,4 +614,8 @@
   - @id:hh.extensibility
     Plugins can extend the data model.
     - @id:hh.extensibility.plugin-types @status:partial
-      Plugins can register entity types, attributes and groups under a namespaced code.
+      Plugins built into the server can add entity types, attributes and groups under a namespaced code, which only the
+      plugin changes.
+    - @id:hh.extensibility.plugin-attribute-types @status:partial
+      Plugins built into the server and web app can add attribute types with their own validation, search, CSV cells and
+      input. Core types use the same contract.

@@ -38,7 +38,8 @@ import { selectedText } from '../bulk/bulkText';
 import { selectionOf, useRecordSelection } from '../bulk/recordSelection';
 import { ColumnChooser } from '../ColumnChooser';
 import { filterOf } from '../searchFilter';
-import { draftFromValue, editKey, valueCell } from '../valueDraft';
+import { editKey, valueCell } from '../valueDraft';
+import { widgetOf } from '../../attributeTypes/registry';
 import {
   bulkRecords,
   cellErrors,
@@ -59,25 +60,14 @@ const DEFAULT_COLUMNS = 8;
 
 type Cell = { row: number; col: number };
 
-const textOf = (attribute: Attribute, value: unknown): string => {
-  const draft = draftFromValue(attribute, value);
-  if (draft.kind === 'text') return draft.text;
-  if (draft.kind === 'boolean')
-    return value === undefined || value === null ? '' : String(draft.checked);
-  return '';
-};
+const textOf = (attribute: Attribute, value: unknown): string =>
+  widgetOf(attribute.type).grid?.textOf(value, attribute.config) ?? '';
 
 /** Client-side first pass; the server does the real validating when the changes are reviewed. */
-const invalidText = (attribute: Attribute, text: string): string | null => {
-  if (text.trim() === '') return null;
-  if (attribute.type === 'number' && !Number.isFinite(Number(text))) return 'Not a number';
-  if (attribute.type === 'date' && Number.isNaN(Date.parse(text))) return 'Not a date (YYYY-MM-DD)';
-  if (attribute.type === 'select') {
-    const options = attribute.config.options.map(option => option.code);
-    if (!options.includes(text)) return 'Not one of the options';
-  }
-  return null;
-};
+const invalidText = (attribute: Attribute, text: string): string | null =>
+  text.trim() === ''
+    ? null
+    : (widgetOf(attribute.type).grid?.check?.(text, attribute.config) ?? null);
 
 /** Edits many records at once in a grid: records down, attributes across, saved after a review. */
 export const RecordGridPage = ({
@@ -780,14 +770,9 @@ const CellEditor = ({
     event.stopPropagation();
   };
 
-  if (attribute.type === 'select' || attribute.type === 'boolean') {
-    const options =
-      attribute.type === 'select'
-        ? attribute.config.options.map(option => ({ value: option.code, label: option.label }))
-        : [
-            { value: 'true', label: 'Yes' },
-            { value: 'false', label: 'No' }
-          ];
+  const grid = widgetOf(attribute.type).grid;
+  const options = grid?.options?.(attribute.config);
+  if (options) {
     return (
       <select
         className={styles.editor}
@@ -810,7 +795,7 @@ const CellEditor = ({
   return (
     <input
       className={styles.editor}
-      type={attribute.type === 'date' ? 'date' : 'text'}
+      type={grid?.input ?? 'text'}
       // biome-ignore lint/a11y/noAutofocus: the editor opens where the user is typing
       autoFocus
       value={text}

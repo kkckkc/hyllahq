@@ -37,7 +37,8 @@ export const fetchWithRefresh = createRefreshingFetch({
 });
 
 const link = new OpenAPILink(contract, {
-  url: `${window.location.origin}/api`,
+  // Read when a call is made, so that modules using the client load without a browser
+  url: () => `${window.location.origin}/api`,
   fetch: request => fetchWithRefresh(request)
 });
 

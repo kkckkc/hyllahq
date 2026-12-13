@@ -14,18 +14,18 @@ describe('shapeForChannel', () => {
         currency_codes: [],
         attribute_mappings: [{ attribute_id: 'brand', target_field: 'maker' }]
       },
-      new Set()
+      new Map()
     );
     expect(shaped).toEqual({ maker: 'Acme', color: 'red' });
   });
 
   it('limits prices to the channel currencies', () => {
     const channel = { currency_codes: ['SEK'], attribute_mappings: [] };
-    expect(shapeForChannel({ price: prices }, channel, new Set(['price']))).toEqual({
+    expect(shapeForChannel({ price: prices }, channel, new Map([['price', 'price']]))).toEqual({
       price: [{ amount: '10.00', currency: 'SEK' }]
     });
     // Values of other attributes are not touched
-    expect(shapeForChannel({ tags: prices }, channel, new Set(['price']))).toEqual({
+    expect(shapeForChannel({ tags: prices }, channel, new Map([['price', 'price']]))).toEqual({
       tags: prices
     });
   });
@@ -35,7 +35,7 @@ describe('shapeForChannel', () => {
       shapeForChannel(
         { price: prices },
         { currency_codes: [], attribute_mappings: [] },
-        new Set(['price'])
+        new Map([['price', 'price']])
       )
     ).toEqual({ price: prices });
   });
