@@ -196,6 +196,9 @@ const router = base.router({
   }
 });
 
+/** For importing a model, which makes the same changes as these procedures. */
+export { router as assetDeliveryRouter };
+
 export const createAssetDeliveryHandler = (db: DatabaseAdapter) =>
   createOrpcHandler(router, event => ({
     db,

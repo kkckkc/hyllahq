@@ -1,0 +1,290 @@
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+import { access } from './accessMeta';
+import { sourcesSchema } from './attributeOwnership';
+import { assetRuleTypeSchema, deliveryModeSchema, renditionSchema } from './assetDeliveryContract';
+import { assetKindSchema } from './assetsContract';
+import { capabilitySchema } from './permissions';
+import { criterionKinds } from './quality';
+import { columnMappingSchema, matchSchema } from './transfersContract';
+
+export const MODEL_FORMAT = 'hyllahq.model';
+export const MODEL_VERSION = 1;
+
+/** Everything in a model document is named by code, never by the id it has in one workspace. */
+const code = z.string().min(1).max(200);
+const label = z.string().max(400);
+const codes = z.array(code);
+const sortOrder = z.number().int();
+
+const modelScopeSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('global') }),
+  z.object({ kind: z.literal('entity_type'), code }),
+  z.object({ kind: z.literal('family'), entity_type: code, code }),
+  z.object({ kind: z.literal('plugin'), code })
+]);
+
+const requirementSchema = z.object({ channel: code, attribute: code });
+const config = z.record(z.string(), z.unknown());
+
+export const modelSectionSchemas = {
+  catalogs: z.object({ code, label }),
+  locales: z.object({ code, label, fallback_code: code.nullable(), enabled: z.boolean() }),
+  attribute_groups: z.object({
+    code,
+    label,
+    scope: modelScopeSchema,
+    sort_order: sortOrder,
+    sources: sourcesSchema.nullable()
+  }),
+  attributes: z.object({
+    code,
+    label,
+    description: z.string(),
+    type: code,
+    config,
+    scope: modelScopeSchema,
+    localizable: z.boolean(),
+    scopable: z.boolean(),
+    key_attribute: z.boolean(),
+    overridable: z.boolean(),
+    sources: sourcesSchema.nullable(),
+    sort_order: sortOrder,
+    archived: z.boolean(),
+    groups: codes
+  }),
+  entity_types: z.object({
+    code,
+    label,
+    sort_order: sortOrder,
+    plugin: z.string().nullable(),
+    base_groups: codes,
+    requirements: z.array(requirementSchema)
+  }),
+  families: z.object({
+    entity_type: code,
+    code,
+    label,
+    sort_order: sortOrder,
+    groups: codes,
+    requirements: z.array(requirementSchema)
+  }),
+  variant_definitions: z.object({
+    entity_type: code,
+    family: code,
+    code,
+    label,
+    levels: z.array(z.object({ axes: codes, attributes: codes })).min(1)
+  }),
+  category_trees: z.object({
+    code,
+    label,
+    kind: z.enum(['master', 'channel']),
+    catalog: code.nullable()
+  }),
+  categories: z.object({
+    tree: code,
+    code,
+    parent: code.nullable(),
+    label,
+    sort_order: sortOrder
+  }),
+  channels: z.object({
+    code,
+    label,
+    catalog: code.nullable(),
+    locales: codes,
+    category_trees: z.array(
+      z.object({ tree: code, role: z.enum(['navigation', 'classification']) })
+    ),
+    syndication_level: z.number().int().nonnegative().nullable(),
+    currencies: codes,
+    mappings: z.array(z.object({ attribute: code, target_field: z.string() })),
+    assets: z.object({
+      video: deliveryModeSchema,
+      document: deliveryModeSchema,
+      renditions: z.array(renditionSchema),
+      rules: z.array(
+        z.object({
+          id: z.string(),
+          type: assetRuleTypeSchema,
+          role: code.nullable(),
+          count: z.number().int().nullable()
+        })
+      )
+    })
+  }),
+  relation_types: z.object({
+    code,
+    label,
+    source_label: label,
+    target_label: label,
+    source_entity_types: codes,
+    target_entity_types: codes,
+    fields: z.array(
+      z.object({
+        key: code,
+        label,
+        kind: z.enum(['integer', 'decimal', 'text', 'boolean']),
+        required: z.boolean(),
+        min: z.number().optional()
+      })
+    ),
+    unique_endpoint_pair: z.boolean(),
+    acyclic: z.boolean(),
+    sort_order: sortOrder
+  }),
+  asset_roles: z.object({
+    code,
+    label,
+    kinds: z.array(assetKindSchema),
+    single: z.boolean(),
+    demote_to: code.nullable(),
+    alt_required: z.boolean(),
+    sort_order: sortOrder
+  }),
+  quality_criteria: z.object({
+    entity_type: code,
+    kind: z.enum(criterionKinds),
+    channel: code.nullable(),
+    weight: z.number().int(),
+    config: config.describe('As on a criterion, with attribute codes in place of attribute ids')
+  }),
+  ignored_words: z.object({
+    locale: z.string().describe("'' for every locale"),
+    word: z.string()
+  }),
+  import_sources: z.object({
+    code,
+    name: z.string(),
+    match: matchSchema,
+    columns: z.array(columnMappingSchema.omit({ attribute_id: true }).extend({ attribute: code })),
+    create: z.object({ entity_type: code, family: code, catalogs: codes }).nullable()
+  }),
+  roles: z.object({
+    label,
+    description: z.string(),
+    capabilities: z.array(capabilitySchema)
+  })
+};
+
+export type ModelSection = keyof typeof modelSectionSchemas;
+
+export const MODEL_SECTIONS = Object.keys(modelSectionSchemas) as ModelSection[];
+
+const section = <T extends z.ZodType>(item: T) => z.array(item).optional();
+
+/**
+ * The configuration of a workspace: no records, values, members or secrets. A section left out
+ * is left as it is by an import.
+ */
+export const modelDocumentSchema = z.object({
+  format: z.literal(MODEL_FORMAT),
+  version: z.literal(MODEL_VERSION),
+  catalogs: section(modelSectionSchemas.catalogs),
+  locales: section(modelSectionSchemas.locales),
+  attribute_groups: section(modelSectionSchemas.attribute_groups),
+  attributes: section(modelSectionSchemas.attributes),
+  entity_types: section(modelSectionSchemas.entity_types),
+  families: section(modelSectionSchemas.families),
+  variant_definitions: section(modelSectionSchemas.variant_definitions),
+  category_trees: section(modelSectionSchemas.category_trees),
+  categories: section(modelSectionSchemas.categories),
+  channels: section(modelSectionSchemas.channels),
+  relation_types: section(modelSectionSchemas.relation_types),
+  asset_roles: section(modelSectionSchemas.asset_roles),
+  quality_criteria: section(modelSectionSchemas.quality_criteria),
+  ignored_words: section(modelSectionSchemas.ignored_words),
+  import_sources: section(modelSectionSchemas.import_sources),
+  roles: section(modelSectionSchemas.roles)
+});
+
+const sectionSchema = z.enum(MODEL_SECTIONS as [ModelSection, ...ModelSection[]]);
+
+export const modelChangeSchema = z.object({
+  section: sectionSchema,
+  key: z.string().describe('Names the item within its section'),
+  label: z.string(),
+  action: z
+    .enum(['add', 'change', 'remove'])
+    .describe('remove: only in the target workspace; done only when removal is asked for'),
+  fields: z.array(z.string()).describe('The fields that differ, for a change'),
+  note: z.string().optional().describe('What an import does differently for this item')
+});
+
+export const modelImportReportSchema = z.object({
+  changes: z.array(modelChangeSchema),
+  problems: z
+    .array(z.object({ section: sectionSchema, key: z.string(), message: z.string() }))
+    .describe('Changes that cannot be made; nothing is applied while there are any'),
+  value_losses: z
+    .array(
+      z.object({
+        section: sectionSchema,
+        key: z.string(),
+        count: z.number().int(),
+        message: z.string()
+      })
+    )
+    .describe('Stored values that cannot be kept; applying needs discard_values'),
+  notes: z.array(z.string()),
+  plan_hash: z
+    .string()
+    .describe('Identifies what was previewed, so that apply can refuse a changed workspace')
+});
+
+const workspaceParam = z.object({ workspace: z.string() });
+const importInput = workspaceParam.extend({
+  document: modelDocumentSchema,
+  remove: z.boolean().default(false).describe('Also remove what is only in the target workspace')
+});
+
+export const modelTransferContract = {
+  modelTransfer: {
+    export: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/model',
+        description:
+          'The data model and settings of the workspace, to import into another. Holds no ' +
+          'records, members or secrets. Roles are included for those who can manage members'
+      })
+      .input(workspaceParam)
+      .output(modelDocumentSchema),
+    preview: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/model/preview',
+        description: 'Reports what importing the document would do. Changes nothing'
+      })
+      .input(importInput)
+      .output(modelImportReportSchema),
+    apply: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/model/apply',
+        description:
+          'Imports the document in one transaction. Changes nothing when there are problems, ' +
+          'when values cannot be kept and discard_values is not set, or when the outcome is no ' +
+          'longer the one previewed'
+      })
+      .input(
+        importInput.extend({
+          discard_values: z
+            .boolean()
+            .default(false)
+            .describe('Remove the stored values that cannot be kept'),
+          plan_hash: z.string().describe('From the preview')
+        })
+      )
+      .output(modelImportReportSchema.extend({ applied: z.boolean() }))
+  }
+};
+
+export type ModelDocument = z.infer<typeof modelDocumentSchema>;
+export type ModelItem<S extends ModelSection> = z.infer<(typeof modelSectionSchemas)[S]>;
+export type ModelChange = z.infer<typeof modelChangeSchema>;
+export type ModelImportReport = z.infer<typeof modelImportReportSchema>;

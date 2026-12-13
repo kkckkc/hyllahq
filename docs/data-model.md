@@ -605,6 +605,25 @@ address. The attribute ownership policy (#10) decides which of them resolves and
 write, independently of the user's role. Publication also needs rules
 for editing imported schema.
 
+## Copying the model (#289)
+
+The configuration of a workspace can be exported as one JSON document and imported into another
+(`server/src/domain/modelTransfer/`, contract in `modelTransferContract.ts`).
+
+- Everything is named by code, roles by label, never by id. Quality criteria, which have neither,
+  are matched by entity type, kind, channel and what they judge.
+- A section left out of the document is left as it is. Records, values, assets, members, tokens,
+  service accounts, webhooks, saved views and jobs are not part of it.
+- An import calls the same procedures as the API, so validation, permission checks, audit and the
+  guarded migrations apply. It is one transaction: a preview runs the same writes and rolls them
+  back, each in a savepoint so that all problems are found. Rebuilds of completeness and of the
+  whole projection run once, at the end.
+- What is only in the target is removed only when asked for. Attributes are archived; entity types
+  and the master tree stay; options of a select are retired and columns of a table are kept.
+  Removing what records use is refused, as it is by hand.
+- Groups, attributes and entity types of a plugin are references only: the target needs the plugin.
+- `apply` takes the `plan_hash` of the preview and changes nothing if the outcome is another one.
+
 ## Storage
 
 Hybrid, and it must work on both SQLite and PostgreSQL:

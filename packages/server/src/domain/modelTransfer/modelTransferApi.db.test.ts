@@ -1,0 +1,481 @@
+import type { ModelDocument, ModelImportReport } from '@hyllahq/api-types/modelTransferContract';
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../../app';
+import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
+import { createAuthProvider } from '../../auth/authProviderRegistry';
+import { createJwtTokenService } from '../../auth/jwtTokenService';
+import { loadServerConfig } from '../../config';
+import type { DatabaseAdapter } from '../../db/database';
+import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
+import { createAdminUser } from '../auth/createAdminUser';
+
+const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
+const password = 'correct horse';
+
+let db: DatabaseAdapter;
+let app: ReturnType<typeof createApp>;
+let admin: string;
+
+type Report = ModelImportReport & { applied: boolean };
+
+const call = (method: string, path: string, body?: unknown, cookie = admin) =>
+  app.request(`/api${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', cookie },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+
+const login = async (username: string) => {
+  const response = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+  expect(response.status).toBe(200);
+  return response.headers
+    .getSetCookie()
+    .map(cookie => cookie.split(';')[0])
+    .join('; ');
+};
+
+/** A request that has to succeed; returns the body. */
+const send = async <T = { id: string }>(method: string, path: string, body?: unknown) => {
+  const response = await call(method, path, body);
+  const text = await response.text();
+  expect(response.ok, `${method} ${path}: ${response.status} ${text}`).toBe(true);
+  return JSON.parse(text) as T;
+};
+
+const post = <T = { id: string }>(workspace: string, path: string, body: unknown) =>
+  send<T>('POST', `/workspaces/${workspace}${path}`, body);
+
+const exportOf = (workspace: string) =>
+  send<ModelDocument>('GET', `/workspaces/${workspace}/model`);
+
+const preview = (workspace: string, document: ModelDocument, remove = false) =>
+  send<ModelImportReport>('POST', `/workspaces/${workspace}/model/preview`, { document, remove });
+
+/** Previews and then applies what was previewed. */
+const apply = async (
+  workspace: string,
+  document: ModelDocument,
+  options: { remove?: boolean; discard_values?: boolean } = {}
+) => {
+  const { plan_hash } = await preview(workspace, document, options.remove);
+  return send<Report>('POST', `/workspaces/${workspace}/model/apply`, {
+    document,
+    plan_hash,
+    ...options
+  });
+};
+
+/** A workspace with something in every part of its model. */
+const buildModel = async (workspace: string) => {
+  await post(workspace, '/catalogs', { code: 'retail', label: 'Retail' });
+  await post(workspace, '/locales', { code: 'en', label: 'English' });
+  await post(workspace, '/locales', { code: 'sv-SE', label: 'Swedish', fallback_code: 'en' });
+
+  const type = await post(workspace, '/entity-types', { code: 'product', label: 'Product' });
+  const family = await post(workspace, `/entity-types/${type.id}/families`, {
+    code: 'shirt',
+    label: 'Shirt'
+  });
+  const group = await post(workspace, '/attribute-groups', { code: 'basics', label: 'Basics' });
+  const local = await post(workspace, '/attribute-groups', {
+    code: 'shirt_only',
+    label: 'Shirt only',
+    scope: { kind: 'family', id: family.id }
+  });
+  const attribute = (code: string, type: string, extra: Record<string, unknown> = {}) =>
+    post(workspace, '/attributes', {
+      code,
+      label: code,
+      type,
+      config: {},
+      group_ids: [group.id],
+      ...extra
+    });
+  const name = await attribute('name', 'text', { localizable: true, key_attribute: true });
+  const colour = await attribute('colour', 'select', {
+    config: {
+      options: [
+        { code: 'red', label: 'Red' },
+        { code: 'blue', label: 'Blue' }
+      ]
+    }
+  });
+  await attribute('fit', 'text', { group_ids: [local.id], sources: ['import:erp', 'ui'] });
+  await attribute('brand', 'entity_reference', { config: { entity_types: ['product'] } });
+  await send('PATCH', `/workspaces/${workspace}/entity-types/${type.id}`, {
+    base_group_ids: [group.id]
+  });
+  await send('PATCH', `/workspaces/${workspace}/families/${family.id}`, { group_ids: [local.id] });
+  await post(workspace, `/families/${family.id}/variant-definitions`, {
+    code: 'by_colour',
+    label: 'By colour',
+    levels: [{ axes: [colour.id], attributes: [] }]
+  });
+
+  await post(workspace, '/category-trees', { code: 'web', label: 'Web' });
+  const tops = await post(workspace, '/category-trees/web/categories', {
+    code: 'tops',
+    label: 'Tops'
+  });
+  await post(workspace, '/category-trees/web/categories', {
+    code: 'tees',
+    label: 'Tees',
+    parent_id: tops.id
+  });
+
+  await post(workspace, '/asset-roles', { code: 'extra', label: 'Extra', kinds: ['image'] });
+  await post(workspace, '/asset-roles', {
+    code: 'hero',
+    label: 'Hero',
+    kinds: ['image'],
+    single: true,
+    demote_to: 'extra'
+  });
+  await post(workspace, '/channels', {
+    code: 'shop',
+    label: 'Shop',
+    catalog_code: 'retail',
+    locale_codes: ['en', 'sv-SE'],
+    category_trees: [{ tree_code: 'web', role: 'navigation' }],
+    currency_codes: ['SEK'],
+    attribute_mappings: [{ attribute_id: name.id, target_field: 'title' }]
+  });
+  await send('PUT', `/workspaces/${workspace}/channels/shop/assets`, {
+    video: 'link',
+    document: 'file',
+    renditions: [
+      {
+        code: 'large',
+        format: 'webp',
+        max_width: 2000,
+        max_height: 2000,
+        fit: 'inside',
+        quality: 80
+      }
+    ],
+    rules: [{ id: 'needs_main', type: 'min_count', role: 'hero', count: 1 }]
+  });
+  await send('PUT', `/workspaces/${workspace}/entity-types/${type.id}/requirements`, {
+    requirements: [{ channel: 'shop', attribute_id: name.id }]
+  });
+  await send('PUT', `/workspaces/${workspace}/families/${family.id}/requirements`, {
+    requirements: [{ channel: 'shop', attribute_id: colour.id }]
+  });
+  await post(workspace, '/relation-types', {
+    code: 'accessory',
+    label: 'Accessory',
+    source_entity_types: ['product'],
+    target_entity_types: ['product']
+  });
+  await post(workspace, `/entity-types/${type.id}/quality-criteria`, {
+    criterion: {
+      kind: 'text_length',
+      channel: 'shop',
+      weight: 2,
+      config: { attribute_id: name.id, min: 3, unit: 'characters' }
+    }
+  });
+  await post(workspace, '/quality/ignored-words', { locale: 'en', word: 'hylla' });
+  await post(workspace, '/import-sources', {
+    code: 'erp',
+    name: 'ERP',
+    match: { column: 'sku', system: 'erp' },
+    columns: [{ column: 'name', attribute_id: name.id, locale: 'en' }],
+    create: { entity_type_id: type.id, family_id: family.id, catalog_codes: ['retail'] }
+  });
+  await post(workspace, '/roles', {
+    label: 'Translator',
+    capabilities: ['workspace.view', 'data.view', 'data.edit']
+  });
+  return { type, family, group, name, colour };
+};
+
+beforeEach(async () => {
+  db = await createTestDatabase();
+  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  app = createApp({
+    passwordHasher: argon2PasswordHasher,
+    db,
+    config,
+    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    tokenService: createJwtTokenService(config.jwt)
+  });
+  admin = await login('admin');
+  await send('POST', '/workspaces', { id: 'target', name: 'Target' });
+});
+
+afterEach(() => db.core.close());
+
+describe('copying the model between workspaces', () => {
+  it('imports everything into an empty workspace', async () => {
+    await buildModel('default');
+    const document = await exportOf('default');
+
+    const planned = await preview('target', document);
+    expect(planned.problems).toEqual([]);
+    expect(planned.changes.every(change => change.action === 'add')).toBe(true);
+    // A preview writes nothing
+    expect(await exportOf('target')).toEqual(await exportOfEmpty());
+
+    const report = await apply('target', document);
+    expect(report).toMatchObject({ applied: true, problems: [] });
+    expect(await exportOf('target')).toEqual(document);
+    expect((await preview('target', document)).changes).toEqual([]);
+  });
+
+  it('holds no records, members or secrets', async () => {
+    const { type, family } = await buildModel('default');
+    const record = await post('default', '/entities', {
+      entity_type_id: type.id,
+      family_id: family.id
+    });
+    const text = JSON.stringify(await exportOf('default'));
+    expect(text).not.toContain(record.id);
+    expect(text).not.toContain('admin');
+    expect(text).not.toContain(type.id);
+  });
+
+  it('removes what only the target has only when asked to', async () => {
+    await buildModel('default');
+    const document = await exportOf('default');
+    await apply('target', document);
+    await post('target', '/locales', { code: 'de', label: 'German' });
+    const extra = await post('target', '/attributes', {
+      code: 'legacy',
+      label: 'Legacy',
+      type: 'text',
+      config: {}
+    });
+
+    const planned = await preview('target', document);
+    expect(planned.changes.map(c => [c.section, c.key, c.action])).toEqual([
+      ['locales', 'de', 'remove'],
+      ['attributes', 'legacy', 'remove']
+    ]);
+    await apply('target', document);
+    expect((await exportOf('target')).locales?.map(l => l.code)).toContain('de');
+
+    expect(await apply('target', document, { remove: true })).toMatchObject({ applied: true });
+    const after = await exportOf('target');
+    expect(after.locales?.map(l => l.code)).not.toContain('de');
+    expect(after.attributes?.find(a => a.code === 'legacy')?.archived).toBe(true);
+    expect(extra.id).toBeDefined();
+  });
+
+  it('changes what differs and keeps options only the target has', async () => {
+    await buildModel('default');
+    await apply('target', await exportOf('default'));
+    const document = await exportOf('default');
+    const colour = document.attributes!.find(a => a.code === 'colour')!;
+    colour.label = 'Color';
+    colour.config = { options: [{ code: 'red', label: 'Röd', retired: false }] };
+
+    const report = await apply('target', document);
+    expect(report.applied).toBe(true);
+    expect(report.changes).toMatchObject([
+      { section: 'attributes', key: 'colour', action: 'change', fields: ['config', 'label'] }
+    ]);
+    const after = (await exportOf('target')).attributes!.find(a => a.code === 'colour')!;
+    expect(after.label).toBe('Color');
+    expect(after.config).toEqual({
+      options: [
+        { code: 'red', label: 'Röd', retired: false },
+        { code: 'blue', label: 'Blue', retired: false }
+      ]
+    });
+  });
+
+  it('holds changes that lose stored values until they are confirmed', async () => {
+    const { type, family, name } = await buildModel('default');
+    const record = await post('default', '/entities', {
+      entity_type_id: type.id,
+      family_id: family.id
+    });
+    await send('PUT', `/workspaces/default/entities/${record.id}/values/${name.id}/sv-SE/*`, {
+      value: 'Tröja'
+    });
+    const document = await exportOf('default');
+    document.attributes!.find(a => a.code === 'name')!.localizable = false;
+
+    const planned = await preview('default', document);
+    expect(planned.value_losses).toMatchObject([{ section: 'attributes', key: 'name', count: 1 }]);
+
+    const refused = await apply('default', document);
+    expect(refused.applied).toBe(false);
+    expect((await exportOf('default')).attributes!.find(a => a.code === 'name')!.localizable).toBe(
+      true
+    );
+
+    const applied = await apply('default', document, { discard_values: true });
+    expect(applied.applied).toBe(true);
+    expect((await exportOf('default')).attributes!.find(a => a.code === 'name')!.localizable).toBe(
+      false
+    );
+  });
+
+  it('applies nothing when a removal is refused', async () => {
+    const { type, family, name } = await buildModel('default');
+    const document = await exportOf('default');
+    const record = await post('default', '/entities', {
+      entity_type_id: type.id,
+      family_id: family.id
+    });
+    await send('PUT', `/workspaces/default/entities/${record.id}/values/${name.id}/sv-SE/*`, {
+      value: 'Tröja'
+    });
+    document.locales = document.locales!.filter(locale => locale.code !== 'sv-SE');
+    document.channels![0]!.locales = ['en'];
+    document.catalogs![0]!.label = 'Renamed';
+
+    const report = await apply('default', document, { remove: true });
+    expect(report.applied).toBe(false);
+    expect(report.problems).toMatchObject([{ section: 'locales', key: 'sv-SE' }]);
+    expect((await exportOf('default')).catalogs![0]!.label).toBe('Retail');
+  });
+
+  it('removes something of every kind that only the target has', async () => {
+    await buildModel('default');
+    const model = await exportOf('default');
+    await apply('target', model);
+
+    // The same model again with more of everything, imported over with the original
+    await post('target', '/catalogs', { code: 'outlet', label: 'Outlet' });
+    await post('target', '/locales', { code: 'de', label: 'German' });
+    await post('target', '/locales', { code: 'de-AT', label: 'Austrian', fallback_code: 'de' });
+    const type = (
+      await send<{ id: string; code: string }[]>('GET', '/workspaces/target/entity-types')
+    )[0]!;
+    const group = await post('target', '/attribute-groups', { code: 'extras', label: 'Extras' });
+    const extra = await post('target', '/attributes', {
+      code: 'legacy',
+      label: 'Legacy',
+      type: 'text',
+      config: {},
+      group_ids: [group.id]
+    });
+    const family = await post('target', `/entity-types/${type.id}/families`, {
+      code: 'sock',
+      label: 'Sock',
+      group_ids: [group.id]
+    });
+    await post('target', '/category-trees', { code: 'b2b', label: 'B2B' });
+    const top = await post('target', '/category-trees/b2b/categories', { code: 'a', label: 'A' });
+    await post('target', '/category-trees/b2b/categories', {
+      code: 'b',
+      label: 'B',
+      parent_id: top.id
+    });
+    await post('target', '/asset-roles', { code: 'extra_two', label: 'Two', kinds: ['image'] });
+    await post('target', '/channels', {
+      code: 'b2b',
+      label: 'B2B',
+      catalog_code: 'outlet',
+      locale_codes: ['de-AT'],
+      category_trees: [{ tree_code: 'b2b', role: 'navigation' }]
+    });
+    await send('PUT', `/workspaces/target/families/${family.id}/requirements`, {
+      requirements: [{ channel: 'b2b', attribute_id: extra.id }]
+    });
+    await post('target', '/relation-types', { code: 'spare', label: 'Spare' });
+    await post('target', `/entity-types/${type.id}/quality-criteria`, {
+      criterion: { kind: 'completeness', channel: 'b2b', weight: 1, config: {} }
+    });
+    await post('target', '/quality/ignored-words', { locale: 'de', word: 'regal' });
+    await post('target', '/import-sources', {
+      code: 'pim',
+      name: 'PIM',
+      match: { column: 'sku', system: 'pim' },
+      columns: [{ column: 'x', attribute_id: extra.id }]
+    });
+    await post('target', '/roles', { label: 'Spare', capabilities: ['workspace.view'] });
+
+    const report = await apply('target', model, { remove: true });
+    expect(report).toMatchObject({ applied: true, problems: [] });
+    const after = await exportOf('target');
+    expect({ ...after, attributes: after.attributes!.filter(a => !a.archived) }).toEqual(model);
+  });
+
+  it('migrates variant levels that records use', async () => {
+    const { type, family, colour, group } = await buildModel('default');
+    const size = await post('default', '/attributes', {
+      code: 'size',
+      label: 'Size',
+      type: 'text',
+      config: {},
+      group_ids: [group.id]
+    });
+    const [definition] = await send<{ id: string }[]>(
+      'GET',
+      `/workspaces/default/families/${family.id}/variant-definitions`
+    );
+    const root = await post('default', '/entities', {
+      entity_type_id: type.id,
+      family_id: family.id,
+      variant_definition_id: definition!.id
+    });
+    await post('default', '/entities', {
+      entity_type_id: type.id,
+      parent_id: root.id,
+      axis_values: { [colour.id]: 'red' }
+    });
+    const document = await exportOf('default');
+    document.variant_definitions![0]!.levels = [{ axes: ['colour'], attributes: ['size'] }];
+
+    const report = await apply('default', document);
+    expect(report).toMatchObject({ applied: true, problems: [], value_losses: [] });
+    expect((await exportOf('default')).variant_definitions![0]!.levels[0]!.attributes).toEqual([
+      'size'
+    ]);
+    expect(size.id).toBeDefined();
+
+    // Levels that the records do not fit are refused
+    document.variant_definitions![0]!.levels = [{ axes: ['size'], attributes: [] }];
+    expect((await preview('default', document)).problems).toMatchObject([
+      { section: 'variant_definitions' }
+    ]);
+  });
+
+  it('refuses a workspace that changed since the preview', async () => {
+    await buildModel('default');
+    const document = await exportOf('default');
+    const { plan_hash } = await preview('target', document);
+    await post('target', '/locales', { code: 'en', label: 'English' });
+
+    const report = await send<Report>('POST', '/workspaces/target/model/apply', {
+      document,
+      plan_hash
+    });
+    expect(report.applied).toBe(false);
+    expect((await exportOf('target')).attributes).toEqual([]);
+  });
+
+  it('needs the right to edit the schema', async () => {
+    const now = new Date();
+    const user = await db.auth.createUser({
+      id: randomUUID(),
+      username: 'jane',
+      email: null,
+      display_name: 'Jane',
+      auth_provider: 'local',
+      password_hash: await argon2PasswordHasher.hash(password),
+      is_active: true,
+      is_admin: false,
+      created_at: now,
+      updated_at: now
+    });
+    await db.workspaces.setMemberRoles('default', user.id, ['editor'], now);
+    const jane = await login('jane');
+    expect((await call('GET', '/workspaces/default/model', undefined, jane)).status).toBe(403);
+  });
+});
+
+const exportOfEmpty = async () => {
+  await send('POST', '/workspaces', { id: `empty-${randomUUID().slice(0, 8)}`, name: 'Empty' });
+  const workspaces = await send<{ id: string }[]>('GET', '/workspaces');
+  return exportOf(workspaces.find(w => w.id.startsWith('empty-'))!.id);
+};

@@ -49,6 +49,7 @@ import { NewEntityPage } from './catalog/NewEntityPage';
 import { ApiTokensPage } from './settings/ApiTokensPage';
 import { ServiceAccountsPage } from './settings/ServiceAccountsPage';
 import { WebhooksPage } from './settings/WebhooksPage';
+import { ModelTransferPage } from './modelTransfer/ModelTransferPage';
 import { SettingsLayout } from './settings/SettingsLayout';
 import { ImportPage } from './transfers/ImportPage';
 import { ImportSourcesPage } from './transfers/ImportSourcesPage';
@@ -435,6 +436,13 @@ const webhooksRoute = createRoute({
   component: WebhooksPage
 });
 
+const modelTransferRoute = createRoute({
+  beforeLoad: requireCan('schema.edit'),
+  getParentRoute: () => settingsRoute,
+  path: '/model',
+  component: ModelTransferPage
+});
+
 const auditLogRoute = createRoute({
   beforeLoad: requireCan('audit.view'),
   getParentRoute: () => settingsRoute,
@@ -693,6 +701,7 @@ export const router = createRouter({
           usersRoute,
           apiTokensRoute,
           webhooksRoute,
+          modelTransferRoute,
           auditLogRoute,
           jobsRoute
         ])

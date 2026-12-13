@@ -765,6 +765,9 @@ const router = base.router({
   }
 });
 
+/** For importing a model, which makes the same changes as these procedures. */
+export { router as attributesRouter };
+
 export const createAttributesHandler = (db: DatabaseAdapter) =>
   createOrpcHandler(router, event => ({
     db,

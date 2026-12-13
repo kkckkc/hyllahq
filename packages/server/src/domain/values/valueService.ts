@@ -1,3 +1,4 @@
+import { isDeferred } from '../../utils/deferredRefresh';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
@@ -320,6 +321,7 @@ export const rebuildAllProjections = async (
   workspaceId: string,
   options: Options = {}
 ) => {
+  if (isDeferred('projections')) return;
   await db.values.deleteAllResolved(workspaceId);
   for (const entity of await db.entities.listEntities(workspaceId, {})) {
     await rebuildProjection(db, workspaceId, entity.id, options);

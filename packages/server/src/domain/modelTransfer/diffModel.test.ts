@@ -1,0 +1,128 @@
+import type { ModelDocument, ModelItem } from '@hyllahq/api-types/modelTransferContract';
+import { describe, expect, it } from 'vitest';
+import { canonicalize, diffModel, duplicates, reconcile } from './diffModel';
+
+const document = (sections: Partial<ModelDocument>): ModelDocument =>
+  canonicalize({ format: 'hyllahq.model', version: 1, ...sections });
+
+const attribute = (
+  code: string,
+  extra: Partial<ModelItem<'attributes'>> = {}
+): ModelItem<'attributes'> => ({
+  code,
+  label: code,
+  description: '',
+  type: 'text',
+  config: {},
+  scope: { kind: 'global' },
+  localizable: false,
+  scopable: false,
+  key_attribute: false,
+  overridable: false,
+  sources: null,
+  sort_order: 0,
+  archived: false,
+  groups: [],
+  ...extra
+});
+
+const channel = (locales: string[]): ModelItem<'channels'> => ({
+  code: 'shop',
+  label: 'Shop',
+  catalog: null,
+  locales,
+  category_trees: [],
+  syndication_level: null,
+  currencies: [],
+  mappings: [],
+  assets: { video: 'file', document: 'file', renditions: [], rules: [] }
+});
+
+const locale = (code: string) => ({ code, label: code, fallback_code: null, enabled: true });
+
+const summary = (current: ModelDocument, incoming: ModelDocument) =>
+  diffModel(current, incoming).map(({ key, action, fields }) => [key, action, ...fields]);
+
+describe('diffModel', () => {
+  it('reports what is added, changed and only in the target', () => {
+    const current = document({ attributes: [attribute('a'), attribute('b')] });
+    const incoming = document({
+      attributes: [attribute('b', { label: 'Bee' }), attribute('c')]
+    });
+    expect(summary(current, incoming)).toEqual([
+      ['b', 'change', 'label'],
+      ['c', 'add'],
+      ['a', 'remove']
+    ]);
+  });
+
+  it('leaves a section the document does not have alone', () => {
+    expect(summary(document({ attributes: [attribute('a')] }), document({}))).toEqual([]);
+  });
+
+  it('ignores the order of what is a set', () => {
+    expect(
+      summary(
+        document({ attributes: [attribute('a', { groups: ['x', 'y'] })] }),
+        document({ attributes: [attribute('a', { groups: ['y', 'x'] })] })
+      )
+    ).toEqual([]);
+  });
+
+  it('does not list what cannot go on its own', () => {
+    const current = document({
+      attributes: [attribute('a', { archived: true })],
+      families: [
+        {
+          entity_type: 'product',
+          code: 'default',
+          label: 'Product',
+          sort_order: 0,
+          groups: [],
+          requirements: []
+        }
+      ]
+    });
+    expect(summary(current, document({ attributes: [], families: [] }))).toEqual([]);
+  });
+
+  it('finds items the document names twice', () => {
+    expect(duplicates(document({ locales: [locale('en'), locale('en')] }))).toMatchObject([
+      { section: 'locales', key: 'en' }
+    ]);
+  });
+});
+
+describe('reconcile', () => {
+  const select = (...codes: string[]) =>
+    attribute('a', {
+      type: 'select',
+      config: { options: codes.map(code => ({ code, label: code, retired: false })) }
+    });
+  const options = (result: ReturnType<typeof reconcile>) =>
+    (result.document.attributes![0]!.config as { options: { code: string; retired: boolean }[] })
+      .options;
+
+  it('keeps options only the target has, and retires them when removal is asked for', () => {
+    const current = document({ attributes: [select('red', 'blue')] });
+    const incoming = document({ attributes: [select('red')] });
+    expect(options(reconcile(current, incoming, false))[1]).toMatchObject({ retired: false });
+    expect(options(reconcile(current, incoming, true))[1]).toMatchObject({
+      code: 'blue',
+      retired: true
+    });
+  });
+
+  it('keeps links to what only the target has unless removal is asked for', () => {
+    const current = document({
+      locales: [locale('de'), locale('en')],
+      channels: [channel(['de', 'en'])]
+    });
+    const incoming = document({ locales: [locale('en')], channels: [channel(['en'])] });
+    expect(reconcile(current, incoming, false).document.channels![0]!.locales).toEqual([
+      'de',
+      'en'
+    ]);
+    expect(reconcile(current, incoming, true).document.channels![0]!.locales).toEqual(['en']);
+  });
+});

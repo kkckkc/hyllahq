@@ -141,6 +141,9 @@ const router = base.router({
   }
 });
 
+/** For importing a model, which makes the same changes as these procedures. */
+export { router as localesRouter };
+
 export const createLocalesHandler = (db: DatabaseAdapter) =>
   createOrpcHandler(router, event => ({
     db,
