@@ -15,8 +15,9 @@ export class SqliteExternalIdentifiersDatabase
 {
   async listForEntity(workspaceId: string, entityId: string) {
     return this.all(
+      // `+` keeps SQLite from reading every identifier in the primary key's order to avoid a sort
       `SELECT * FROM external_identifier WHERE workspace_id = ? AND entity_id = ?
-       ORDER BY system, id`,
+       ORDER BY +system, +id`,
       [workspaceId, entityId],
       map
     );

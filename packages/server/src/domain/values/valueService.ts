@@ -80,6 +80,11 @@ export type WriteContext = {
    * changes, so that work which changes nothing leaves no empty version
    */
   lazyChangeSet?: (db: DatabaseAdapter) => Promise<ChangeSetHandle>;
+  /**
+   * Collects the records whose projection a write leaves stale, for a caller that writes several
+   * values: it rebuilds each of them once, in the same transaction, instead of after every value
+   */
+  staleRecords?: Set<string>;
 };
 
 export type ValueAddress = {
@@ -283,6 +288,7 @@ export const rebuildProjection = async (
       type: input.policies.get(attribute)?.type
     }))
   );
+  await db.values.refreshOutdatedTranslations(workspaceId, input.chain);
   await refreshCompleteness(db, workspaceId, entityId);
   return resolved;
 };
@@ -490,7 +496,8 @@ const applyChange = async (
     ]);
 
     for (const id of await subtree(tx, context.workspaceId, key.entity_id)) {
-      await rebuildProjection(tx, context.workspaceId, id, options);
+      if (context.staleRecords) context.staleRecords.add(id);
+      else await rebuildProjection(tx, context.workspaceId, id, options);
     }
     return true;
   });
@@ -724,10 +731,14 @@ export const markCurrent = async (
   if (attribute) {
     checkOwnership(attribute, await policyOf(db, context.workspaceId, attribute), address.source);
   }
-  const mark = await sourceMark(db, context.workspaceId, address, existing.source_locale);
-  await db.values.upsertCandidate({
-    ...existing,
-    source_sequence: mark?.source_sequence ?? existing.source_sequence
+  await db.core.transaction(async tx => {
+    const mark = await sourceMark(tx, context.workspaceId, address, existing.source_locale!);
+    await tx.values.upsertCandidate({
+      ...existing,
+      source_sequence: mark?.source_sequence ?? existing.source_sequence
+    });
+    const chain = await entityChain(tx, context.workspaceId, address.entityId);
+    await tx.values.refreshOutdatedTranslations(context.workspaceId, chain);
   });
 };
 

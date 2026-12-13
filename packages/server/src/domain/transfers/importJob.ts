@@ -5,6 +5,7 @@ import {
   importPayloadSchema
 } from '@hyllahq/api-types/transfersContract';
 import type { DatabaseAdapter } from '../../db/database';
+import { MODEL_READS, RECORD_READS, withCachedReads } from '../../db/cachedReads';
 import { DatabaseError } from '../../db/databaseError';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
@@ -17,6 +18,7 @@ import type { JobDefinition } from '../jobs/jobDefinition';
 import { PermanentJobError } from '../jobs/jobRetry';
 import {
   OwnershipError,
+  rebuildProjection,
   removeValue,
   setValue,
   ValueError,
@@ -161,10 +163,10 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
         return changeSet;
       };
       /** Runs work that rolls back alone, with the change set it opened, if it fails. */
-      const inSavepoint = async <T>(work: (savepoint: DatabaseAdapter) => Promise<T>) => {
+      const inSavepoint = async <T>(work: (savepoint: DatabaseAdapter) => Promise<T>, on = tx) => {
         const before = changeSet;
         try {
-          return await tx.core.savepoint(work);
+          return await on.core.savepoint(work);
         } catch (error) {
           changeSet = before;
           throw error;
@@ -211,8 +213,12 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       }
 
       const target = entityId;
+      // From here the row only writes values, so the record is read once
+      const record = withCachedReads(tx, RECORD_READS);
       const rights = await recordRights(tx, access, workspaceId, target, 'data.edit');
       const errors: JobRecordErrorInput[] = [];
+      // Rebuilt once after the row's values, not after each of them
+      const staleRecords = new Set<string>();
       for (const [index, column] of columns.entries()) {
         const cell = input.cells[index] ?? { kind: 'absent' };
         if (cell.kind === 'absent') continue;
@@ -223,7 +229,8 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
           job: context.runId,
           // Where the value was read, so it can be found again in the file
           rawRef: `${file.name}, ${recordRef}, ${columnKind} '${column.mapping.column.trim()}'`,
-          lazyChangeSet
+          lazyChangeSet,
+          staleRecords
         };
         const valueError = (code: string, message: string) =>
           errors.push({
@@ -284,7 +291,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
                   { skipUnchanged: true }
                 );
             if (wrote) changed = true;
-          });
+          }, record);
         } catch (error) {
           if (error instanceof MappingError) valueError(error.code, error.message);
           else if (error instanceof OwnershipError) valueError('source_not_allowed', error.message);
@@ -292,6 +299,8 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
           else throw error;
         }
       }
+
+      for (const id of staleRecords) await rebuildProjection(record, workspaceId, id);
 
       // A row with errors is applied again next time, so what failed is tried again
       if (errors.length === 0) {
@@ -314,13 +323,14 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       const chunk = rows;
       rows = [];
       await context.commitChunk(async tx => {
+        const reading = withCachedReads(tx, MODEL_READS);
         const errors: JobRecordErrorInput[] = [];
         let changed = 0;
         let failed = 0;
         let unchanged = 0;
         for (const input of chunk) {
           if (input.blank) continue;
-          const result = await importRow(tx, input);
+          const result = await importRow(reading, input);
           errors.push(...result.errors);
           if (result.changed) changed++;
           if (result.unchanged) unchanged++;

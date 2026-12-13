@@ -17,3 +17,6 @@ playwright-report/
 .auth/
 .agents/skills/
 .claude/skills/
+
+# Load test reports
+load-test-*.json

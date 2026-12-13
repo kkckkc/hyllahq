@@ -16,6 +16,7 @@ import {
   likePattern,
   MIN_INDEXED_QUERY,
   numericBound,
+  withoutImpliedReach,
   QUICK_SEARCH_CANDIDATES,
   withoutFacet
 } from './entitiesDatabase';
@@ -280,7 +281,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       const search = this.searchConditions(workspaceId, filter.matching_roots);
       conditions.push(`id IN (WITH RECURSIVE m(id) AS (
         SELECT e.id FROM entity e WHERE ${search.where}
-        UNION SELECT c.id FROM entity c JOIN m ON c.parent_id = m.id WHERE c.workspace_id = ?)
+        UNION SELECT c.id FROM m CROSS JOIN entity c WHERE c.parent_id = m.id AND c.workspace_id = ?)
         SELECT id FROM m)`);
       params.push(...search.params, workspaceId);
     }
@@ -429,9 +430,23 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     };
   }
 
+  /**
+   * That the record `e`, or a variant below it, has a translation into the locale whose source
+   * changed after it was made, on the record that holds it or one it inherits from. The set is
+   * worked out once for the search, not once for each record.
+   */
+  private outdatedCondition(workspaceId: string, filter: EntityMatchFilter, locale: string) {
+    const reach = this.reachCondition(filter, 'o', 'o.root_id');
+    return {
+      sql: `e.id IN (SELECT o.root_id FROM outdated_translation o
+        WHERE o.workspace_id = ? AND o.locale = ? ${reach.sql})`,
+      params: [workspaceId, locale, ...reach.params]
+    };
+  }
+
   /** The conditions of a search over root entities, aliased `e`. */
-  private searchConditions(workspaceId: string, filter: EntityMatchFilter) {
-    const matched = this.reachCondition(filter, 'v', 'e.id');
+  private searchConditions(workspaceId: string, asked: EntityMatchFilter) {
+    const filter = withoutImpliedReach(asked);
     // The records listed are roots, so a title is in the catalogs of the entity that holds it
     const titled = this.reachCondition(filter, 'v', 'v.entity_id');
     const conditions = ['e.workspace_id = ?', 'e.entity_type_id = ?', 'e.parent_id IS NULL'];
@@ -519,29 +534,16 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       params.push(...scoreParams, filter.completeness_max);
     }
     if (filter.outdated_locale !== undefined) {
-      conditions.push(`EXISTS (SELECT 1 FROM value_candidate v
-          WHERE v.workspace_id = e.workspace_id AND v.state = 'active' AND v.locale = ?
-            ${matched.sql}
-            AND v.source_locale IS NOT NULL AND v.source_sequence IS NOT NULL
-            AND v.entity_id IN (WITH RECURSIVE d(id) AS (
-              SELECT e.id UNION SELECT c.id FROM entity c JOIN d ON c.parent_id = d.id
-                WHERE c.workspace_id = e.workspace_id) SELECT id FROM d)
-            AND v.source_sequence < COALESCE((
-              SELECT MAX(cs.sequence) FROM value_change vc
-              JOIN change_set cs ON cs.id = vc.change_set_id
-              WHERE cs.workspace_id = v.workspace_id AND vc.attribute_id = v.attribute_id
-                AND vc.locale = v.source_locale AND vc.channel IN (v.channel, '')
-                AND vc.entity_id IN (WITH RECURSIVE a(id, parent_id) AS (
-                  SELECT id, parent_id FROM entity WHERE workspace_id = v.workspace_id AND id = v.entity_id
-                  UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
-                    WHERE p.workspace_id = v.workspace_id) SELECT id FROM a)), 0))`);
-      params.push(filter.outdated_locale, ...matched.params);
+      const condition = this.outdatedCondition(workspaceId, filter, filter.outdated_locale);
+      conditions.push(condition.sql);
+      params.push(...condition.params);
     }
     const where = conditions.join(' AND ');
     return { where, params, titled, scored, scoreSql, scoreParams };
   }
 
-  async countFacets(workspaceId: string, filter: EntityMatchFilter, facetIds: readonly string[]) {
+  async countFacets(workspaceId: string, asked: EntityMatchFilter, facetIds: readonly string[]) {
+    const filter = withoutImpliedReach(asked);
     const facets: Record<string, FacetValue[]> = {};
     for (const facetId of facetIds) {
       const counted = withoutFacet(filter, facetId);
@@ -647,8 +649,8 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       filter.in_catalogs === undefined
         ? ''
         : `AND EXISTS (${ancestors}
-            SELECT 1 FROM a JOIN catalog_entity ce ON ce.entity_id = a.id
-            WHERE a.parent_id IS NULL AND ce.workspace_id = e.workspace_id
+            SELECT 1 FROM a CROSS JOIN catalog_entity ce
+            WHERE a.parent_id IS NULL AND ce.entity_id = a.id AND ce.workspace_id = e.workspace_id
               AND ce.catalog_code IN (SELECT value FROM json_each(?)))`;
     const rows = this.all(
       `WITH
@@ -673,8 +675,8 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
          FROM scored)
        SELECT e.id, e.entity_type_id, b.kind, b.source, b.locale, b.text,
          (${ancestors} SELECT id FROM a WHERE parent_id IS NULL) AS root_id
-       FROM best b JOIN entity e ON e.workspace_id = ? AND e.id = b.entity_id
-       WHERE b.place = 1 ${inCatalogs}
+       FROM best b CROSS JOIN entity e
+       WHERE e.workspace_id = ? AND e.id = b.entity_id AND b.place = 1 ${inCatalogs}
        ORDER BY b.score, e.parent_id IS NOT NULL, e.id LIMIT ?`,
       [
         // The whole query as one phrase, so that nothing in it is read as search syntax
@@ -718,18 +720,28 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       workspaceId,
       filter
     );
-    const { total } = this.get<{ total: number }>(
-      `SELECT COUNT(*) AS total FROM entity e WHERE ${where}`,
-      params
-    )!;
+    // The matches are worked out once, then counted and paged
     const rows = this.all(
-      `SELECT e.*, f.label AS family_label, ${scored ? scoreSql : 'NULL'} AS completeness
-       FROM entity e
+      `WITH matched AS MATERIALIZED (SELECT e.id, e.created_at FROM entity e WHERE ${where}),
+       page AS (SELECT id, (SELECT COUNT(*) FROM matched) AS total FROM matched
+         ORDER BY created_at, id LIMIT ? OFFSET ?)
+       SELECT e.*, f.label AS family_label, ${scored ? scoreSql : 'NULL'} AS completeness,
+         page.total
+       FROM page
+       JOIN entity e ON e.workspace_id = ? AND e.id = page.id
        JOIN family f ON f.workspace_id = e.workspace_id AND f.id = e.family_id
-       WHERE ${where} ORDER BY e.created_at, e.id LIMIT ? OFFSET ?`,
-      [...scoreParams, ...params, filter.limit, filter.offset],
+       ORDER BY e.created_at, e.id`,
+      [...params, filter.limit, filter.offset, ...scoreParams, workspaceId],
       row => row
     );
+    // A page past the end has no row to carry the total
+    let total = (rows[0]?.['total'] as number | undefined) ?? 0;
+    if (rows.length === 0 && filter.offset > 0) {
+      total = this.get<{ total: number }>(
+        `SELECT COUNT(*) AS total FROM entity e WHERE ${where}`,
+        params
+      )!.total;
+    }
 
     const titles = this.titlesOf(
       workspaceId,
@@ -822,6 +834,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     for (const table of [
       'entity_resolved',
       'search_value',
+      'outdated_translation',
       'completeness',
       'value_candidate',
       'external_identifier',

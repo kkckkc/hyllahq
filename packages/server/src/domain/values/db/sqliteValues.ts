@@ -196,9 +196,10 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
   ) {
     if (entityIds.length === 0) return 0;
     const marks = entityIds.map(() => '?').join(', ');
+    // CROSS JOIN finds the changes of the records first; SQLite would otherwise read every change
     const row = this.get<{ latest: number | null }>(
       `SELECT MAX(change_set.sequence) AS latest FROM value_change
-       JOIN change_set ON change_set.id = value_change.change_set_id
+       CROSS JOIN change_set ON change_set.id = value_change.change_set_id
        WHERE change_set.workspace_id = ? AND value_change.attribute_id = ?
          AND value_change.locale = ? AND value_change.channel IN (?, ?)
          AND value_change.entity_id IN (${marks})`,
@@ -228,6 +229,28 @@ export class SqliteValuesDatabase extends SqliteDatabaseBase implements ValuesDa
       `INSERT INTO entity_resolved (workspace_id, entity_id, resolved) VALUES (?, ?, ?)
        ON CONFLICT (workspace_id, entity_id) DO UPDATE SET resolved = excluded.resolved`,
       [workspaceId, entityId, JSON.stringify(resolved)]
+    );
+  }
+
+  async refreshOutdatedTranslations(workspaceId: string, chain: readonly string[]) {
+    const [entityId, rootId] = [chain[0]!, chain.at(-1)!];
+    this.run('DELETE FROM outdated_translation WHERE workspace_id = ? AND entity_id = ?', [
+      workspaceId,
+      entityId
+    ]);
+    this.run(
+      `INSERT INTO outdated_translation
+         (workspace_id, entity_id, root_id, attribute_id, locale, channel)
+       SELECT DISTINCT v.workspace_id, v.entity_id, ?, v.attribute_id, v.locale, v.channel
+       FROM value_candidate v
+       WHERE v.workspace_id = ? AND v.entity_id = ? AND v.state = 'active'
+         AND v.source_locale IS NOT NULL AND v.source_sequence IS NOT NULL
+         AND EXISTS (SELECT 1 FROM value_change c CROSS JOIN change_set s
+           WHERE c.entity_id IN (SELECT value FROM json_each(?))
+             AND c.attribute_id = v.attribute_id AND c.locale = v.source_locale
+             AND c.channel IN (v.channel, '') AND s.id = c.change_set_id
+             AND s.workspace_id = v.workspace_id AND s.sequence > v.source_sequence)`,
+      [rootId, workspaceId, entityId, JSON.stringify(chain)]
     );
   }
 

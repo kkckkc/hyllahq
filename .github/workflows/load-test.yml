@@ -1,0 +1,57 @@
+name: Load test
+
+# Not run for pull requests: it takes long, and shared runners vary too much to gate merges on
+on:
+  workflow_dispatch:
+    inputs:
+      records:
+        description: Products in the generated catalog
+        default: '100000'
+  schedule:
+    - cron: '0 3 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  load-test:
+    name: load test (${{ matrix.driver }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        driver: [sqlite, postgres]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: hyllahq
+          POSTGRES_PASSWORD: hyllahq
+          POSTGRES_DB: hyllahq
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      RECORDS: ${{ inputs.records || '100000' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # --database-url is ignored for SQLite
+      - run: >-
+          pnpm load-test --driver ${{ matrix.driver }} --records "$RECORDS"
+          --database-url postgresql://hyllahq:hyllahq@localhost:5432/hyllahq
+          --report "$GITHUB_WORKSPACE/load-test-${{ matrix.driver }}.json"
+      - uses: actions/upload-artifact@v7
+        # Also when a target is missed, which is when the report matters
+        if: always()
+        with:
+          name: load-test-${{ matrix.driver }}
+          path: load-test-${{ matrix.driver }}.json
+          if-no-files-found: ignore

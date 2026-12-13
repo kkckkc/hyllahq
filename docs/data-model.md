@@ -361,9 +361,11 @@ of the model will too.
 A localised value written from another locale records `source_locale` and `source_sequence`, the
 latest change sequence of that source at the time. The source locale defaults to the fallback of
 the locale. A translation is outdated when the source address, on the entity or an ancestor, has a
-newer change; nothing is stored for that, so it cannot go stale. Saving the translation, or
-confirming it with `mark-current`, takes the current source sequence. `entities.search` filters on
-`outdated_locale`, matching a record when it or a variant below it has an outdated translation.
+newer change. Saving the translation, or confirming it with `mark-current`, takes the current source
+sequence. `entities.search` filters on `outdated_locale`, matching a record when it or a variant
+below it has an outdated translation. The filter reads `outdated_translation`, which is derived:
+each rebuild of a record's projection rewrites its rows, and so does `mark-current`, so a write path
+that records value changes must rebuild the records that inherit them afterwards.
 
 ### Search index (#25)
 
@@ -609,6 +611,8 @@ Hybrid, and it must work on both SQLite and PostgreSQL:
   GIN index. It is derived and never a source of truth.
 - `search_value`, the search index behind filters, facets and free-text search (see
   [Search index](#search-index-25)).
+- `outdated_translation`, the translations behind the outdated filter (see
+  [Outdated translations](#outdated-translations-37)).
 - Completeness materialised per (entity, channel, locale), recalculated when values or
   requirements change (#17).
 

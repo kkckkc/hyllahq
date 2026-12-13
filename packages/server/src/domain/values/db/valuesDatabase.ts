@@ -116,6 +116,12 @@ export type ValuesDatabase = {
   getResolved(workspaceId: string, entityId: string): Promise<ResolvedValues | null>;
   setResolved(workspaceId: string, entityId: string, resolved: ResolvedValues): Promise<void>;
   deleteAllResolved(workspaceId: string): Promise<void>;
+  /**
+   * Stores which of an entity's own translations are outdated: the source changed, on the entity
+   * or an ancestor, after the translation was written or confirmed. `chain` is the entity followed
+   * by its ancestors.
+   */
+  refreshOutdatedTranslations(workspaceId: string, chain: readonly string[]): Promise<void>;
   /** Replaces the search index rows of an entity. `rootId` is the root of its variant tree. */
   replaceSearchValues(
     workspaceId: string,

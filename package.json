@@ -16,6 +16,7 @@
     "bootstrap": "pnpm --filter @hyllahq/server bootstrap",
     "openapi": "pnpm --filter @hyllahq/server openapi",
     "openapi:check": "pnpm --filter @hyllahq/server openapi --check",
+    "load-test": "pnpm --filter @hyllahq/server load-test",
     "test": "vitest run --project unit",
     "test:db": "vitest run --project db",
     "test:all": "vitest run",

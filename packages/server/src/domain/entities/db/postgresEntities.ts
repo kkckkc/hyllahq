@@ -15,6 +15,7 @@ import type {
 import {
   likePattern,
   numericBound,
+  withoutImpliedReach,
   QUICK_SEARCH_CANDIDATES,
   withoutFacet
 } from './entitiesDatabase';
@@ -329,9 +330,20 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       AND ${this.inFamily(attribute_id)}`;
   }
 
+  /**
+   * That the record `e`, or a variant below it, has a translation into the locale whose source
+   * changed after it was made, on the record that holds it or one it inherits from. The set is
+   * worked out once for the search, not once for each record.
+   */
+  private outdatedCondition(workspaceId: string, filter: EntityMatchFilter, locale: string) {
+    return this.sql`AND e.id IN (SELECT o.root_id FROM outdated_translation o
+      WHERE o.workspace_id = ${workspaceId} AND o.locale = ${locale}
+        ${this.reachFilter(filter, this.sql`o`, this.sql`o.root_id`)})`;
+  }
+
   /** The conditions of a search over root entities, aliased `e`. */
-  private searchConditions(workspaceId: string, filter: EntityMatchFilter) {
-    const matched = this.reachFilter(filter, this.sql`v`, this.sql`e.id`);
+  private searchConditions(workspaceId: string, asked: EntityMatchFilter) {
+    const filter = withoutImpliedReach(asked);
     // The records listed are roots, so a title is in the catalogs of the entity that holds it
     const titled = this.reachFilter(filter, this.sql`v`, this.sql`v.entity_id`);
     const pattern = filter.q === undefined || filter.q === '' ? null : likePattern(filter.q);
@@ -405,41 +417,33 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       )`
       }
       ${
-        scored && filter.completeness_max !== undefined
-          ? this.sql`AND ${score} <= ${filter.completeness_max}`
+        // Below 100 only a record with a row can match, which finds them without scoring each one
+        scored && filter.completeness_max !== undefined && filter.completeness_max < 100
+          ? this.sql`AND EXISTS (SELECT 1 FROM completeness c
+        WHERE c.workspace_id = e.workspace_id AND c.entity_id = e.id
+          AND c.channel = ${filter.completeness_channel!} AND c.locale = ${filter.completeness_locale!}
+          AND c.required > 0 AND (c.filled * 100) / c.required <= ${filter.completeness_max})`
           : this.sql``
       }
       ${
         filter.outdated_locale === undefined
           ? this.sql``
-          : this.sql`AND EXISTS (SELECT 1 FROM value_candidate v
-          WHERE v.workspace_id = e.workspace_id AND v.state = 'active' AND v.locale = ${filter.outdated_locale}
-            ${matched}
-            AND v.source_locale IS NOT NULL AND v.source_sequence IS NOT NULL
-            AND v.entity_id IN (WITH RECURSIVE d(id) AS (
-              SELECT e.id UNION SELECT c.id FROM entity c JOIN d ON c.parent_id = d.id
-                WHERE c.workspace_id = e.workspace_id) SELECT id FROM d)
-            AND v.source_sequence < COALESCE((
-              SELECT MAX(cs.sequence) FROM value_change vc
-              JOIN change_set cs ON cs.id = vc.change_set_id
-              WHERE cs.workspace_id = v.workspace_id AND vc.attribute_id = v.attribute_id
-                AND vc.locale = v.source_locale AND vc.channel IN (v.channel, '')
-                AND vc.entity_id IN (WITH RECURSIVE a(id, parent_id) AS (
-                  SELECT id, parent_id FROM entity WHERE workspace_id = v.workspace_id AND id = v.entity_id
-                  UNION SELECT p.id, p.parent_id FROM entity p JOIN a ON p.id = a.parent_id
-                    WHERE p.workspace_id = v.workspace_id) SELECT id FROM a)), 0))`
+          : this.outdatedCondition(workspaceId, filter, filter.outdated_locale)
       }
     `;
     return { where, score, titled };
   }
 
-  async countFacets(workspaceId: string, filter: EntityMatchFilter, facetIds: readonly string[]) {
-    const facets: Record<string, FacetValue[]> = {};
-    for (const facetId of facetIds) {
-      const counted = withoutFacet(filter, facetId);
-      facets[facetId] = [...(await this.facetRows(workspaceId, counted, facetId))];
-    }
-    return facets;
+  async countFacets(workspaceId: string, asked: EntityMatchFilter, facetIds: readonly string[]) {
+    const filter = withoutImpliedReach(asked);
+    // Each facet is a query of its own, so they are counted side by side
+    const counted = await Promise.all(
+      facetIds.map(async facetId => {
+        const rows = await this.facetRows(workspaceId, withoutFacet(filter, facetId), facetId);
+        return [facetId, [...rows]] as [string, FacetValue[]];
+      })
+    );
+    return Object.fromEntries(counted);
   }
 
   private async facetRows(workspaceId: string, filter: EntityMatchFilter, facetId: string) {
@@ -578,17 +582,27 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
 
   async searchEntities(workspaceId: string, filter: EntitySearchFilter) {
     const { where, score, titled } = this.searchConditions(workspaceId, filter);
-    const counts = await this.sql<{ total: number }[]>`
-      SELECT COUNT(*)::int AS total FROM entity e WHERE ${where}
-    `.catch(normalizePostgresError);
+    // The matches are worked out once, then counted and paged. Left to page as it matches, the
+    // planner walks the records in date order and tests them one by one.
     const rows = await this.sql<
-      (EntityDb & { family_label: string; completeness: number | null })[]
+      (EntityDb & { family_label: string; completeness: number | null; total: number })[]
     >`
-      SELECT e.*, f.label AS family_label, ${score}::int AS completeness FROM entity e
+      WITH matched AS MATERIALIZED (SELECT e.id, e.created_at FROM entity e WHERE ${where}),
+      page AS (SELECT id, (SELECT COUNT(*) FROM matched)::int AS total FROM matched
+        ORDER BY created_at, id LIMIT ${filter.limit} OFFSET ${filter.offset})
+      SELECT e.*, f.label AS family_label, ${score}::int AS completeness, page.total FROM page
+      JOIN entity e ON e.workspace_id = ${workspaceId} AND e.id = page.id
       JOIN family f ON f.workspace_id = e.workspace_id AND f.id = e.family_id
-      WHERE ${where}
-      ORDER BY e.created_at, e.id LIMIT ${filter.limit} OFFSET ${filter.offset}
+      ORDER BY e.created_at, e.id
     `.catch(normalizePostgresError);
+    // A page past the end has no row to carry the total
+    let total = rows[0]?.total ?? 0;
+    if (rows.length === 0 && filter.offset > 0) {
+      const counts = await this.sql<{ total: number }[]>`
+        SELECT COUNT(*)::int AS total FROM entity e WHERE ${where}
+      `.catch(normalizePostgresError);
+      total = counts[0]!.total;
+    }
 
     const titles = await this.titlesOf(
       workspaceId,
@@ -597,8 +611,8 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     );
 
     return {
-      total: counts[0]!.total,
-      items: rows.map(({ family_label, completeness, ...entity }) => ({
+      total,
+      items: rows.map(({ family_label, completeness, total: _, ...entity }) => ({
         entity,
         family_label,
         title: titles.get(entity.id) ?? null,
@@ -653,6 +667,9 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     `.catch(normalizePostgresError);
     await this.sql`
       DELETE FROM search_value WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM outdated_translation WHERE workspace_id = ${workspaceId} AND entity_id = ${id}
     `.catch(normalizePostgresError);
     await this.sql`
       DELETE FROM completeness WHERE workspace_id = ${workspaceId} AND entity_id = ${id}

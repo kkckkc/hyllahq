@@ -464,8 +464,11 @@ pnpm test               # unit tests
 pnpm test:db            # tests that set up a database (*.db.test.ts)
 pnpm test:all           # both
 pnpm test:db-contract   # set TEST_DATABASE_URL to also cover PostgreSQL
+pnpm load-test      # performance with a large catalog, see docs/performance.md
 pnpm build
 ```
+
+Performance targets, the load test and current results are in [docs/performance.md](docs/performance.md).
 
 ### PostgreSQL tests
 

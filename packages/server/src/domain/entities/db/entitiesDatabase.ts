@@ -153,6 +153,23 @@ export const withoutFacet = (filter: EntityMatchFilter, facetId: string): Entity
   };
 };
 
+/**
+ * The filter without the catalog checks on values that its records already satisfy: when the
+ * records are held to catalogs a grant covers, every value of theirs is in the reach of that
+ * grant. Checking it again for each value leads PostgreSQL to very slow plans.
+ */
+export const withoutImpliedReach = (filter: EntityMatchFilter): EntityMatchFilter => {
+  const { in_catalogs: held, value_reach: reach } = filter;
+  if (held === undefined || reach === undefined) return filter;
+  const narrowed = reach.map(grant => {
+    const { catalogs, ...rest } = grant;
+    return catalogs !== undefined && held.every(code => catalogs.includes(code)) ? rest : grant;
+  });
+  // A grant without any limit left covers every value
+  const unlimited = narrowed.some(grant => Object.keys(grant).length === 0);
+  return { ...filter, value_reach: unlimited ? undefined : narrowed };
+};
+
 /** A range bound as a number, or null when it is compared as text, such as a date. */
 export const numericBound = (bound: string) => {
   const number = Number(bound);
