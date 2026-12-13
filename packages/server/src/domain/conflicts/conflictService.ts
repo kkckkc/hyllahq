@@ -2,6 +2,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
 import type { ConflictResolution, ConflictStatus } from '@hyllahq/api-types/conflictsContract';
 import type { DatabaseAdapter } from '../../db/database';
+import { recordAudit } from '../audit/auditService';
+import { openChangeSet, recordHistory, valueTargetKey } from '../history/historyService';
 import { setValueState, type WriteContext } from '../values/valueService';
 import type { ConflictDb } from './db/conflictsDatabase';
 
@@ -38,6 +40,51 @@ const candidateKey = (conflict: ConflictDb, source: string) => ({
   channel: conflict.channel,
   source
 });
+
+/** Writes the decision to keep both values to the record's history and the audit log. */
+const recordDismissal = async (
+  tx: DatabaseAdapter,
+  context: WriteContext,
+  conflict: ConflictDb
+) => {
+  const { upstream: address } = conflictAddresses(conflict);
+  const changeSet = await openChangeSet(tx, {
+    workspaceId: context.workspaceId,
+    actor: context.actor ?? null,
+    token: context.token ?? null,
+    job: context.job ?? null,
+    source: context.changeSource ?? UI_SOURCE,
+    message: context.message ?? `Dismissed the conflict with the value from ${conflict.source}`
+  });
+  const values = { manual_value: conflict.manual_value, upstream_value: conflict.upstream_value };
+  await recordHistory(tx, changeSet, [
+    {
+      entityId: conflict.entity_id,
+      kind: 'conflict',
+      targetKey: valueTargetKey(address),
+      old: { status: 'open', ...values },
+      new: { status: 'dismissed', ...values }
+    }
+  ]);
+  const attribute = await tx.attributes.getAttribute(context.workspaceId, conflict.attribute_id);
+  const state = (status: ConflictStatus) => ({
+    locale: conflict.locale,
+    channel: conflict.channel,
+    source: conflict.source,
+    status
+  });
+  await recordAudit(tx, { workspaceId: context.workspaceId, changeSet }, [
+    {
+      kind: 'value',
+      targetId: conflict.attribute_id,
+      label: attribute?.code ?? conflict.attribute_id,
+      action: 'update',
+      entityId: conflict.entity_id,
+      old: state('open'),
+      new: state('dismissed')
+    }
+  ]);
+};
 
 /**
  * Settles an open conflict. `accept` takes the upstream value by setting the value set by hand
@@ -97,6 +144,8 @@ export const resolveConflict = async (
         addresses.upstream,
         'rejected'
       );
+    } else {
+      await recordDismissal(tx, context, conflict);
     }
     return (await tx.conflicts.getConflict(context.workspaceId, id))!;
   });

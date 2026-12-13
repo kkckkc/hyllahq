@@ -47,22 +47,43 @@ const shownAsset = (value: unknown): string | undefined => {
   return `${name} as ${role}${limit}`;
 };
 
+/** What an `attribute|locale|channel|source` key points at, readable. */
+const addressLabel = (key: string, names: Names) => {
+  const [attribute = '', locale = '', channel = '', source = ''] = key.split('|');
+  const scope = [locale, channel, source !== 'ui' ? source : ''].filter(Boolean).join(', ');
+  return scope ? `${names.attribute(attribute)} (${scope})` : names.attribute(attribute);
+};
+
+/** A conflict as a version holds it: its status and, once decided, the two values it was about. */
+const shownConflict = (value: unknown): string | undefined => {
+  if (!isRecord(value)) return undefined;
+  if (value['status'] === 'open') return 'Open';
+  const manual = formatValue(value['manual_value']);
+  const upstream = formatValue(value['upstream_value']);
+  return `Dismissed (set by hand: ${manual}, upstream: ${upstream})`;
+};
+
 /** One change as a line of text. A created or removed target has no before or no after. */
 export const describeChange = (change: HistoryChange, names: Names): ChangeLine => {
   const { kind, target_key: key, old_value: old, new_value: next } = change;
   switch (kind) {
     case 'value': {
-      const [attribute = '', locale = '', channel = '', source = ''] = key.split('|');
-      const scope = [locale, channel, source !== 'ui' ? source : ''].filter(Boolean).join(', ');
       const typeChanged =
         isRecord(old) && isRecord(next) && typeof old['value'] !== typeof next['value'];
       return {
         kind,
-        label: scope ? `${names.attribute(attribute)} (${scope})` : names.attribute(attribute),
+        label: addressLabel(key, names),
         before: shownValue(old, typeChanged),
         after: shownValue(next, typeChanged)
       };
     }
+    case 'conflict':
+      return {
+        kind,
+        label: `Conflict: ${addressLabel(key, names)}`,
+        before: shownConflict(old),
+        after: shownConflict(next)
+      };
     case 'field':
       return {
         kind,
