@@ -1,10 +1,11 @@
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { BulkActionInput } from '@hyllahq/api-types/bulkActionsContract';
+import { unscoped } from '@hyllahq/api-types/valuesContract';
 import { changeFromDraft, draftFromValue, type ValueDraft, valueCell } from '../valueDraft';
 
 export type BulkActionType = BulkActionInput['type'];
 
-/** The choice of every locale or channel in find and replace. */
+/** The choice of every locale or text attribute in find and replace. */
 export const EVERY = 'every';
 
 export type BulkDraft = {
@@ -19,12 +20,13 @@ export type BulkDraft = {
   replace: string;
   matchCase: boolean;
   wholeValue: boolean;
-  /** A locale or channel code; `*` or `EVERY` where the action allows it */
+  /** A locale code, or `EVERY` for all locales */
   locale: string;
-  channel: string;
+  /** A channel code, `*` for shared values, or undefined when no channel scope was chosen */
+  channel: string | undefined;
 };
 
-export const emptyDraft = (locale: string, channel: string): BulkDraft => ({
+export const emptyDraft = (locale: string, channel?: string): BulkDraft => ({
   type: 'set',
   attributeId: '',
   value: null,
@@ -64,7 +66,7 @@ export const actionOf = (
       type: 'find_replace',
       attribute_ids: ids,
       ...(draft.locale === EVERY ? {} : { locales: [draft.locale] }),
-      ...(draft.channel === EVERY ? {} : { channels: [draft.channel] }),
+      ...(draft.channel === undefined ? {} : { channels: [draft.channel] }),
       find: draft.find,
       replace: draft.replace,
       match_case: draft.matchCase,
@@ -77,8 +79,8 @@ export const actionOf = (
   if (change.action === 'clear') return null;
   const cell = valueCell(
     attribute,
-    draft.locale === EVERY ? '*' : draft.locale,
-    draft.channel === EVERY ? '*' : draft.channel
+    draft.locale === EVERY ? unscoped : draft.locale,
+    draft.channel ?? unscoped
   );
   // A localized attribute needs a locale of its own
   if (attribute.localizable && cell.locale === '*') return null;

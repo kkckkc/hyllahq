@@ -45,7 +45,7 @@ describe('actionOf', () => {
   });
 
   it('finds in every text attribute, locale and channel unless narrowed', () => {
-    const find = { type: 'find_replace', find: 'a', locale: EVERY, channel: EVERY } as const;
+    const find = { type: 'find_replace', find: 'a', locale: EVERY, channel: undefined } as const;
     expect(actionOf(draft(find), attributes)).toEqual({
       type: 'find_replace',
       attribute_ids: ['name'],
@@ -57,5 +57,13 @@ describe('actionOf', () => {
     expect(actionOf(draft({ ...find, locale: 'en' }), attributes)).toMatchObject({
       locales: ['en']
     });
+  });
+
+  it.each(['*', 'web', 'every'])('uses %s as an explicit find and replace channel', channel => {
+    expect(actionOf(draft({ type: 'find_replace', find: 'a', channel }), attributes)).toMatchObject(
+      {
+        channels: [channel]
+      }
+    );
   });
 });

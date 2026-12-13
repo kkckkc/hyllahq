@@ -28,6 +28,7 @@ let note: string;
 let code: string;
 let size: string;
 let body: string;
+let description: string;
 /** A tree with two variants and two records without variants. */
 let jacket: string;
 let small: string;
@@ -158,8 +159,10 @@ const inbox = async () =>
     )
   ).items;
 
-const setValue = (entity: string, attribute: string, value: unknown, locale = '*') =>
-  json(call('PUT', `${base}/entities/${entity}/values/${attribute}/${locale}/*`, { value }));
+const setValue = (entity: string, attribute: string, value: unknown, locale = '*', channel = '*') =>
+  json(
+    call('PUT', `${base}/entities/${entity}/values/${attribute}/${locale}/${channel}`, { value })
+  );
 
 beforeEach(async () => {
   db = await createDatabase({ driver: 'sqlite', path: ':memory:' });
@@ -228,6 +231,7 @@ beforeEach(async () => {
   code = await attribute('code', { config: { unique: true } });
   size = await attribute('size');
   body = await attribute('body', { type: 'rich_text' });
+  description = await attribute('description', { scopable: true });
   const type = await create('/entity-types', {
     code: 'product',
     label: 'Product',
@@ -458,6 +462,78 @@ describe('find and replace', () => {
     expect(await own(jacket, name, 'en')).toBe('GORE-TEX jacket');
     expect(await own(small, note)).toBe('GORE-TEX small');
     expect(await own(boot, body)).toBe('<p class="goretex">GORE-TEX</p>');
+  });
+
+  it.each([
+    { scope: 'all channels', channels: undefined, changed: ['*', 'web', 'print'] },
+    { scope: 'shared values', channels: ['*'], changed: ['*'] },
+    { scope: 'Web', channels: ['web'], changed: ['web'] },
+    { scope: 'Web and shared values', channels: ['web', '*'], changed: ['web', '*'] }
+  ])('previews and writes the matching addresses for $scope', async ({ channels, changed }) => {
+    await json(call('POST', `${base}/channels`, { code: 'print', label: 'Print' }));
+    const addresses = [
+      { attribute: description, channel: '*', value: 'Old shared description' },
+      { attribute: description, channel: 'web', value: 'Old web description' },
+      { attribute: description, channel: 'print', value: 'Old print description' },
+      { attribute: note, channel: '*', value: 'Old note' }
+    ];
+    for (const { attribute, channel, value } of addresses) {
+      await setValue(boot, attribute, value, '*', channel);
+    }
+    const action = {
+      type: 'find_replace',
+      attribute_ids: [description, note],
+      channels,
+      find: 'Old',
+      replace: 'New'
+    };
+
+    const expected = addresses
+      .filter(({ attribute, channel }) => attribute === note || changed.includes(channel))
+      .map(({ attribute, channel, value }) => ({
+        entity_id: boot,
+        attribute_id: attribute,
+        locale: '*',
+        channel,
+        before: value,
+        after: value.replace('Old', 'New')
+      }));
+    const expectedChanges = expect.arrayContaining(
+      expected.map(row => expect.objectContaining(row))
+    );
+    const plan = await preview(action, [boot]);
+    expect(plan).toMatchObject({ records: 1, values: expected.length, failed: 0 });
+    expect(plan.samples).toHaveLength(expected.length);
+    expect(plan.samples).toEqual(expectedChanges);
+
+    const done = await apply(action, [boot]);
+    expect(done.progress).toMatchObject({ changed: 1, failed: 0 });
+    const history = await json<{ items: Body[] }>(
+      call('GET', `${base}/bulk-actions/${done.id}/changes`)
+    );
+    expect(history.items).toHaveLength(expected.length);
+    expect(history.items).toEqual(expectedChanges);
+    for (const { attribute, channel, value } of addresses) {
+      expect(await own(boot, attribute, '', channel === '*' ? '' : channel)).toBe(
+        attribute === note || changed.includes(channel) ? value.replace('Old', 'New') : value
+      );
+    }
+  });
+
+  it('leaves a shared fallback intact when the named channel has no value', async () => {
+    await setValue(boot, description, 'Old shared description');
+    const action = {
+      type: 'find_replace',
+      attribute_ids: [description],
+      channels: ['web'],
+      find: 'Old',
+      replace: 'New'
+    };
+    expect(await preview(action, [boot])).toMatchObject({ values: 0, samples: [] });
+    const done = await apply(action, [boot]);
+    expect(done).toMatchObject({ status: 'succeeded', progress: { changed: 0, failed: 0 } });
+    expect(await own(boot, description)).toBe('Old shared description');
+    expect(await own(boot, description, '', 'web')).toBeUndefined();
   });
 });
 
