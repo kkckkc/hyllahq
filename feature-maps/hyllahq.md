@@ -292,9 +292,8 @@
   - @id:hh.search
     Users find their way around a workspace from anywhere in it.
     - @id:hh.search.command-palette
-      A search field at the top of every workspace page, also opened with ⌘K (Ctrl+K), lists saved views,
-      records, pages, settings and actions such as creating a record, switching workspace or theme, and signing
-      out. A leading `>` shows actions only. It works from the keyboard and offers each user only what they may
+      A command palette, opened from any workspace page with ⌘K (Ctrl+K), lists saved views, records, pages,
+      settings and actions such as creating a record, switching workspace or theme, and signing out. A leading `>` shows actions only. It works from the keyboard and offers each user only what they may
       open or do.
     - @id:hh.search.global
       Products and variants of every type are found by name or any other text value in any language, SKU, GTIN

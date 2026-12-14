@@ -11,12 +11,11 @@ const send = async (page: Page, method: 'post' | 'put', path: string, data: unkn
 const palette = (page: Page) => page.getByRole('dialog', { name: 'Command palette' });
 const field = (page: Page) => palette(page).getByRole('combobox', { name: 'Search' });
 const option = (page: Page, name: RegExp) => palette(page).getByRole('option', { name });
-const searchButton = (page: Page) => page.getByRole('button', { name: /^Search records, views/ });
 
 // The browser identifies as Windows, so the shortcut is Ctrl+K whatever runs the test
 const openWithShortcut = async (page: Page) => {
   // The shortcut is listened for once the app has rendered
-  await expect(searchButton(page)).toBeVisible();
+  await expect(page.getByRole('main')).toBeVisible();
   await page.keyboard.press('Control+k');
   await expect(field(page)).toBeFocused();
 };
@@ -74,7 +73,7 @@ test('finds a variant by its SKU and opens it from the keyboard', async ({ page 
 
 test('opens pages, and only actions after >', async ({ page }) => {
   await page.goto('/default');
-  await searchButton(page).click();
+  await openWithShortcut(page);
   await field(page).fill('audit');
   await expect(option(page, /Settings › Audit log/)).toBeVisible();
 
@@ -84,7 +83,6 @@ test('opens pages, and only actions after >', async ({ page }) => {
 
   await page.keyboard.press('Escape');
   await expect(palette(page)).toBeHidden();
-  await expect(searchButton(page)).toBeFocused();
 
   // Starts empty again
   await openWithShortcut(page);
