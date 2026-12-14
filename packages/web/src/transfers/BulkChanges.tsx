@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
@@ -30,10 +31,12 @@ export const BulkChanges = ({ id, changed }: { id: string; changed: number }) =>
   return (
     <section className={styles.errors} aria-labelledby="run-changes">
       <h3 id="run-changes" className={styles.sectionTitle}>
-        Changes
+        {t('common.changes')}
       </h3>
       {changes.error && <p role="alert">{errorMessage(changes.error)}</p>}
-      {changes.data && items.length === 0 && <p className={styles.muted}>No changes.</p>}
+      {changes.data && items.length === 0 && (
+        <p className={styles.muted}>{t('transfers.noChanges')}</p>
+      )}
       <ul className={styles.errorList}>
         {items.map(change => (
           <li
@@ -62,7 +65,7 @@ export const BulkChanges = ({ id, changed }: { id: string; changed: number }) =>
           disabled={changes.isFetchingNextPage}
           onClick={() => void changes.fetchNextPage()}
         >
-          Show more
+          {t('transfers.showMore')}
         </Button>
       )}
     </section>

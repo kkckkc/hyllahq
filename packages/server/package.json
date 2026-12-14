@@ -26,6 +26,7 @@
     "argon2": "^0.45.1",
     "better-sqlite3": "^13.0.2",
     "h3": "2.0.8",
+    "i18next": "^27.2.12",
     "jsonwebtoken": "^9.0.2",
     "nodemailer": "^10.6.6",
     "openid-client": "^6.9.1",

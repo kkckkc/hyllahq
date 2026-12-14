@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Attribute, AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import type { EntityType, Family } from '@hyllahq/api-types/entityTypesContract';
 import { Button } from '@hyllahq/components/Button';
@@ -124,7 +125,7 @@ export const FamilyRow = ({
           workspace,
           family_id: family.id,
           code: 'variants',
-          label: 'Variants',
+          label: t('common.variants'),
           levels
         });
         return null;
@@ -174,7 +175,7 @@ export const FamilyRow = ({
     onError
   });
   const levelName = (index: number) => {
-    if (index === 0) return 'Root';
+    if (index === 0) return t('entities.root');
     const axes = levels[index - 1]?.axes ?? [];
     return axes
       .map(id => attributes.find(attribute => attribute.id === id)?.label ?? id)
@@ -196,7 +197,7 @@ export const FamilyRow = ({
         title={
           <EditableTitle
             value={label}
-            label={`Name of ${family.code}`}
+            label={t('entities.nameOf2', { family: family.code })}
             editable={editable}
             onChange={setLabelDraft}
           />
@@ -204,7 +205,7 @@ export const FamilyRow = ({
         subtitle={
           <>
             <code>{family.code}</code>
-            {family.is_default && ' · Default'}
+            {family.is_default && t('entities.default')}
           </>
         }
       >
@@ -212,14 +213,14 @@ export const FamilyRow = ({
           <>
             {dirty && (
               <Button type="button" variant="ghost" tone="neutral" onClick={discard}>
-                Discard
+                {t('common.discard')}
               </Button>
             )}
             <Button type="button" variant="outline" tone="neutral" onClick={() => setAdding(true)}>
-              Add attributes
+              {t('entities.addAttributes')}
             </Button>
             <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
-              Save family
+              {t('entities.saveFamily')}
             </Button>
             {!family.is_default && (
               <Menu>
@@ -228,7 +229,7 @@ export const FamilyRow = ({
                     <Button
                       variant="outline"
                       tone="neutral"
-                      aria-label="More actions"
+                      aria-label={t('common.moreActions')}
                       disabled={remove.isPending}
                     />
                   }
@@ -240,10 +241,11 @@ export const FamilyRow = ({
                     tone="danger"
                     icon={<TrashIcon />}
                     onClick={() => {
-                      if (window.confirm(`Delete ${family.label}?`)) remove.mutate();
+                      if (window.confirm(t('entities.deleteFamily', { family: family.label })))
+                        remove.mutate();
                     }}
                   >
-                    Delete family
+                    {t('entities.deleteFamily')}
                   </MenuItem>
                 </MenuContent>
               </Menu>
@@ -256,7 +258,7 @@ export const FamilyRow = ({
           {warning}
         </p>
       ))}
-      <section aria-label="Variant levels" className={styles.section}>
+      <section aria-label={t('entities.variantLevels')} className={styles.section}>
         <VariantLevels
           levels={levels}
           attributes={familyAttributes}
@@ -264,7 +266,7 @@ export const FamilyRow = ({
           onChange={setLevelDraft}
         />
       </section>
-      <section aria-label="Attributes and requirements" className={styles.section}>
+      <section aria-label={t('entities.attributesAndRequirements')} className={styles.section}>
         <RequirementsEditor
           attributes={familyAttributes}
           groups={groups.filter(group => groupIds.includes(group.id))}
@@ -278,12 +280,12 @@ export const FamilyRow = ({
               render: attribute => <span className={levelStyles.typeColumn}>{attribute.type}</span>
             },
             {
-              header: 'Set on level',
+              header: t('entities.setOnLevel'),
               render: attribute =>
                 isAxis(levels, attribute.id) || !editable ? (
                   <span className={levelStyles.axis}>
                     {levelName(levelOf(levels, attribute.id))}
-                    {isAxis(levels, attribute.id) && ' (axis)'}
+                    {isAxis(levels, attribute.id) && t('entities.axis')}
                   </span>
                 ) : (
                   <Select
@@ -294,8 +296,8 @@ export const FamilyRow = ({
                   >
                     <SelectTrigger
                       size="sm"
-                      aria-label={`Level of ${attribute.label}`}
-                      placeholder="Root"
+                      aria-label={t('entities.levelOf', { attribute: attribute.label })}
+                      placeholder={t('entities.root')}
                     />
                     <SelectContent>
                       {[0, ...levels.map((_, index) => index + 1)].map(level => (

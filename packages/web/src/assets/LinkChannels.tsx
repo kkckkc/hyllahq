@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { EntityAsset } from '@hyllahq/api-types/assetLinksContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -22,7 +23,7 @@ import styles from './ChannelPreview.module.css';
 export const channelsText = (
   item: Pick<EntityAsset, 'channels'>,
   labelOf: (code: string) => string
-) => (item.channels.length === 0 ? 'All channels' : item.channels.map(labelOf).join(', '));
+) => (item.channels.length === 0 ? t('common.allChannels') : item.channels.map(labelOf).join(', '));
 
 const ChannelsDialog = ({
   item,
@@ -44,7 +45,8 @@ const ChannelsDialog = ({
       { link: item.id, channels: selected },
       {
         onSuccess: onClose,
-        onError: error => toasts.add({ title: 'Could not save', description: errorMessage(error) })
+        onError: error =>
+          toasts.add({ title: t('assets.couldNotSave'), description: errorMessage(error) })
       }
     );
 
@@ -52,10 +54,8 @@ const ChannelsDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Channels for {item.asset.name}</DialogTitle>
-          <DialogDescription>
-            Choose the channels that receive this asset. With none chosen it goes to every channel.
-          </DialogDescription>
+          <DialogTitle>{t('assets.channelsFor', { name: item.asset.name })}</DialogTitle>
+          <DialogDescription>{t('assets.chooseTheChannelsThatReceive')}</DialogDescription>
         </DialogHeader>
         <DialogBody>
           {(channels.data ?? []).map(channel => (
@@ -77,10 +77,10 @@ const ChannelsDialog = ({
         </DialogBody>
         <DialogActions>
           <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="button" disabled={set.isPending} onClick={save}>
-            Save
+            {t('common.save')}
           </Button>
         </DialogActions>
       </DialogContent>
@@ -110,7 +110,7 @@ export const LinkChannels = ({
       <span className={styles.meta}>{channelsText(item, labelOf)}</span>
       {canEdit && !item.inherited && (
         <Button size="sm" variant="ghost" tone="neutral" onClick={() => setEditing(true)}>
-          Channels
+          {t('common.channels')}
         </Button>
       )}
       {editing && (

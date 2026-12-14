@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
 
@@ -26,5 +27,5 @@ export const errorMessage = (error: unknown): string => {
   const issues = (error as { data?: { issues?: { message?: string }[] } } | null)?.data?.issues;
   const details = issues?.flatMap(issue => (issue.message ? [issue.message] : [])) ?? [];
   if (details.length > 0) return details.join('. ');
-  return error instanceof Error ? error.message : 'Something went wrong';
+  return error instanceof Error ? error.message : t('common.somethingWentWrong');
 };

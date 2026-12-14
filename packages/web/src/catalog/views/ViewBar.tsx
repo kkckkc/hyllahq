@@ -1,3 +1,4 @@
+import { t } from '../../i18n/i18n';
 import type { SavedView } from '@hyllahq/api-types/savedViewsContract';
 import {
   AlertDialog,
@@ -20,8 +21,8 @@ import { ViewDialog } from './ViewDialog';
 import { differsFromView, viewSearch } from './viewState';
 
 const ownership = (view: SavedView) => {
-  if (!view.owned) return `Shared by ${view.owner_name}`;
-  return view.visibility === 'workspace' ? 'Mine · shared with the team' : 'Mine';
+  if (!view.owned) return t('catalog.sharedBy', { user: view.owner_name });
+  return view.visibility === 'workspace' ? t('catalog.mineShared') : t('catalog.mine');
 };
 
 /** The open view and what can be done with it, or saving what the list shows as one. */
@@ -57,7 +58,7 @@ export const ViewBar = ({
           <h2 className={styles.name}>{view.name}</h2>
           <span className={styles.meta}>
             {ownership(view)}
-            {changed && ' · changed'}
+            {changed && t('catalog.changed')}
           </span>
         </>
       )}
@@ -71,7 +72,9 @@ export const ViewBar = ({
           disabled={watch.isPending}
           onClick={() => watch.mutate({ id: view.id, watching: !view.watching })}
         >
-          {view.watching ? '✓ Notifying me when it changes' : 'Notify me when it changes'}
+          {view.watching
+            ? t('catalog.notifyingMeWhenItChanges')
+            : t('catalog.notifyMeWhenItChanges')}
         </Button>
       )}
       {view?.owned && changed && (
@@ -80,22 +83,22 @@ export const ViewBar = ({
           disabled={update.isPending}
           onClick={() => update.mutate({ id: view.id, ...shown })}
         >
-          Save changes
+          {t('catalog.saveChanges')}
         </Button>
       )}
       {(view === undefined || changed) && (
         <Button size="sm" variant="outline" tone="neutral" onClick={() => openDialog('create')}>
-          {view ? 'Save as new view' : 'Save view'}
+          {view ? t('catalog.saveAsNewView') : t('catalog.saveView')}
         </Button>
       )}
       {view?.owned && (
         <Button size="sm" variant="ghost" tone="neutral" onClick={() => openDialog('edit')}>
-          Rename or share
+          {t('catalog.renameOrShare')}
         </Button>
       )}
       {view && (view.owned || (isAdmin && view.visibility === 'workspace')) && (
         <Button size="sm" variant="ghost" tone="neutral" onClick={() => setDeleting(true)}>
-          Delete
+          {t('common.delete')}
         </Button>
       )}
       {failed && !dialog && (
@@ -106,7 +109,7 @@ export const ViewBar = ({
 
       {dialog === 'create' && (
         <ViewDialog
-          title="Save view"
+          title={t('catalog.saveView')}
           initial={{ name: '', visibility: 'private' }}
           error={create.error}
           pending={create.isPending}
@@ -126,7 +129,7 @@ export const ViewBar = ({
       )}
       {dialog === 'edit' && view && (
         <ViewDialog
-          title="Rename or share"
+          title={t('catalog.renameOrShare')}
           initial={view}
           error={update.error}
           pending={update.isPending}
@@ -139,15 +142,15 @@ export const ViewBar = ({
       {view && (
         <AlertDialog open={deleting} onOpenChange={setDeleting}>
           <AlertDialogContent>
-            <AlertDialogTitle>Delete “{view.name}”?</AlertDialogTitle>
+            <AlertDialogTitle>{t('catalog.delete3', { view: view.name })}</AlertDialogTitle>
             <AlertDialogDescription>
               {view.visibility === 'workspace'
-                ? 'It disappears for everyone in the workspace.'
-                : 'The records stay as they are.'}
+                ? t('catalog.itDisappearsForEveryoneIn')
+                : t('catalog.theRecordsStayAsThey')}
             </AlertDialogDescription>
             <AlertDialogActions>
               <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-                Cancel
+                {t('common.cancel')}
               </AlertDialogClose>
               <Button
                 disabled={remove.isPending}
@@ -160,7 +163,7 @@ export const ViewBar = ({
                   })
                 }
               >
-                Delete view
+                {t('catalog.deleteView')}
               </Button>
             </AlertDialogActions>
           </AlertDialogContent>

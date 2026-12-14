@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Switch } from '@hyllahq/components/Switch';
 import { isEmptyDraft, noSettings } from './drafts';
 import { defineWidget, type InputProps } from './widget';
@@ -18,13 +19,13 @@ export const booleanWidget = defineWidget({
   valueFrom: draft => (draft.kind === 'boolean' ? draft.checked : undefined),
   isEmpty: isEmptyDraft,
   settings: noSettings,
-  sample: () => ['Yes', ''],
+  sample: () => [t('common.yes'), ''],
   grid: {
     textOf: value => (value === undefined || value === null ? '' : String(value === true)),
     draftOf: text => ({ kind: 'boolean', checked: text === 'true' }),
     options: () => [
-      { value: 'true', label: 'Yes' },
-      { value: 'false', label: 'No' }
+      { value: 'true', label: t('common.yes') },
+      { value: 'false', label: t('common.no') }
     ]
   }
 });

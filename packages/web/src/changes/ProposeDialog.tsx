@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { ChangeRequestItemInput } from '@hyllahq/api-types/changeRequestsContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -46,10 +47,10 @@ export const ProposeDialog = ({
       {
         onSuccess: () => {
           toasts.add({
-            title: submit ? 'Sent for approval' : 'Draft saved',
+            title: submit ? t('changes.sentForApproval') : t('changes.draftSaved'),
             description: submit
-              ? 'The changes go live when an approver accepts them.'
-              : 'Submit it from the Changes page when it is ready.'
+              ? t('changes.theChangesGoLiveWhen')
+              : t('changes.submitItFromTheChanges')
           });
           onProposed();
           onClose();
@@ -68,16 +69,13 @@ export const ProposeDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Propose changes</DialogTitle>
-          <DialogDescription>
-            {items.length === 1 ? '1 change' : `${items.length} changes`} will be held back until an
-            approver accepts them. The record stays as it is meanwhile.
-          </DialogDescription>
+          <DialogTitle>{t('changes.proposeChanges')}</DialogTitle>
+          <DialogDescription>{t('changes.heldBack', { count: items.length })}</DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             <Field>
-              <FieldLabel>What is this change for?</FieldLabel>
+              <FieldLabel>{t('changes.whatIsThisChangeFor')}</FieldLabel>
               <Input
                 value={title}
                 maxLength={200}
@@ -93,7 +91,7 @@ export const ProposeDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="button"
@@ -102,10 +100,10 @@ export const ProposeDialog = ({
               disabled={title.trim() === '' || propose.isPending}
               onClick={() => send(false)}
             >
-              Save as draft
+              {t('changes.saveAsDraft')}
             </Button>
             <Button type="submit" disabled={title.trim() === '' || propose.isPending}>
-              {propose.isPending ? 'Sending…' : 'Submit for approval'}
+              {propose.isPending ? t('changes.sending') : t('changes.submitForApproval')}
             </Button>
           </DialogActions>
         </DialogForm>

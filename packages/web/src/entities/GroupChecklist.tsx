@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { toggleId } from './entityTypeDraft';
@@ -16,7 +17,9 @@ export const GroupChecklist = ({
   onChange: (ids: string[]) => void;
 }) => (
   <div className={styles.checklist}>
-    {groups.length === 0 && <span className={styles.muted}>No attribute groups yet.</span>}
+    {groups.length === 0 && (
+      <span className={styles.muted}>{t('entities.noAttributeGroupsYet')}</span>
+    )}
     {groups.map(group => {
       const locked = disabledIds.includes(group.id);
       return (

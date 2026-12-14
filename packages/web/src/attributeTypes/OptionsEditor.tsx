@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { Input } from '@hyllahq/components/Input';
 import { Switch } from '@hyllahq/components/Switch';
@@ -21,20 +22,20 @@ export const OptionsEditor = ({
         // biome-ignore lint/suspicious/noArrayIndexKey: options have no stable id until saved
         <div className={styles.option} key={index}>
           <Input
-            aria-label="Option code"
-            placeholder="code"
+            aria-label={t('attributeTypes.optionCode')}
+            placeholder={t('attributeTypes.code')}
             value={option.code}
             readOnly={option.saved}
             onChange={event => update(index, { code: event.target.value })}
           />
           <Input
-            aria-label="Option label"
-            placeholder="Label"
+            aria-label={t('attributeTypes.optionLabel')}
+            placeholder={t('common.label')}
             value={option.label}
             onChange={event => update(index, { label: event.target.value })}
           />
           <Switch checked={option.retired} onCheckedChange={retired => update(index, { retired })}>
-            Retired
+            {t('attributeTypes.retired')}
           </Switch>
           {option.saved ? (
             <span />
@@ -43,7 +44,7 @@ export const OptionsEditor = ({
               type="button"
               variant="ghost"
               tone="neutral"
-              aria-label="Remove option"
+              aria-label={t('attributeTypes.removeOption')}
               onClick={() => onChange(options.filter((_, i) => i !== index))}
             >
               ×
@@ -61,7 +62,7 @@ export const OptionsEditor = ({
             onChange([...options, { code: '', label: '', retired: false, saved: false }])
           }
         >
-          Add option
+          {t('attributeTypes.addOption')}
         </Button>
       </div>
     </div>

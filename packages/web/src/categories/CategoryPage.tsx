@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -54,7 +55,7 @@ export const CategoryPage = ({
         {failure
           ? errorMessage(failure)
           : trees.data && categories.data
-            ? 'This category does not exist.'
+            ? t('categories.thisCategoryDoesNotExist')
             : ''}
       </p>
     );
@@ -80,10 +81,10 @@ export const CategoryPage = ({
               tone="neutral"
               onClick={() => setDialog({ kind: 'addChild' })}
             >
-              Add child
+              {t('categories.addChild')}
             </Button>
             <Button variant="outline" tone="neutral" onClick={() => setDialog({ kind: 'edit' })}>
-              Edit
+              {t('common.edit')}
             </Button>
             <Button
               variant="outline"
@@ -93,16 +94,16 @@ export const CategoryPage = ({
                 setDialog({ kind: 'delete' });
               }}
             >
-              Delete
+              {t('common.delete')}
             </Button>
           </>
         )}
       </PageHeader>
       {children.length === 0 ? (
-        <p className={styles.muted}>No child categories.</p>
+        <p className={styles.muted}>{t('categories.noChildCategories')}</p>
       ) : (
         <>
-          <p className={styles.muted}>Child categories</p>
+          <p className={styles.muted}>{t('categories.childCategories')}</p>
           <ul className={styles.children}>
             {children.map(child => (
               <li key={child.id}>
@@ -139,11 +140,11 @@ export const CategoryPage = ({
       )}
       <ConfirmDialog
         open={dialog?.kind === 'delete'}
-        title={`Delete ${category.label}?`}
-        description="Only a category without children and without placed entities can be deleted."
+        title={t('categories.delete2', { category: category.label })}
+        description={t('categories.onlyACategoryWithoutChildren')}
         error={remove.error ? errorMessage(remove.error) : undefined}
         pending={remove.isPending}
-        confirmLabel="Delete"
+        confirmLabel={t('common.delete')}
         onConfirm={() => remove.mutate()}
         onClose={() => setDialog(null)}
       />

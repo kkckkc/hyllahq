@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import {
   AlertDialog,
@@ -63,30 +64,31 @@ export const ChannelsPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Distribution"
-        title="Channels"
-        subtitle={channels.data ? `${channels.data.length} channels` : undefined}
+        eyebrow={t('common.distribution')}
+        title={t('common.channels')}
+        subtitle={
+          channels.data ? t('channels.channels2', { count: channels.data.length }) : undefined
+        }
       >
-        {canEdit && <Button onClick={() => setDialog({ channel: null })}>New channel</Button>}
+        {canEdit && (
+          <Button onClick={() => setDialog({ channel: null })}>{t('channels.newChannel')}</Button>
+        )}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {channels.data?.length === 0 && (
-        <p className={styles.muted}>
-          No channels yet. Add the places the catalogue is published to, such as a web shop or a
-          print catalogue.
-        </p>
+        <p className={styles.muted}>{t('channels.noChannelsYetAddThe')}</p>
       )}
       {channelList.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Channel</TableHead>
-              <TableHead>Catalog</TableHead>
-              <TableHead>Locales</TableHead>
-              <TableHead>Category trees</TableHead>
-              <TableHead>Currencies</TableHead>
-              <TableHead>Mapped fields</TableHead>
-              <TableHead>Publishes</TableHead>
+              <TableHead>{t('common.channel')}</TableHead>
+              <TableHead>{t('common.catalog')}</TableHead>
+              <TableHead>{t('common.locales')}</TableHead>
+              <TableHead>{t('common.categoryTrees')}</TableHead>
+              <TableHead>{t('channels.currencies')}</TableHead>
+              <TableHead>{t('channels.mappedFields')}</TableHead>
+              <TableHead>{t('channels.publishes')}</TableHead>
               {canEdit && <TableHead />}
             </TableRow>
           </TableHeader>
@@ -98,21 +100,21 @@ export const ChannelsPage = () => {
                 </TableCell>
                 <TableCell>
                   {channel.catalog_code === null ? (
-                    <span className={styles.muted}>None</span>
+                    <span className={styles.muted}>{t('common.none')}</span>
                   ) : (
                     catalogLabelOf(channel.catalog_code)
                   )}
                 </TableCell>
                 <TableCell>
                   {channel.locale_codes.length === 0 ? (
-                    <span className={styles.muted}>None</span>
+                    <span className={styles.muted}>{t('common.none')}</span>
                   ) : (
                     channel.locale_codes.map(labelOf).join(', ')
                   )}
                 </TableCell>
                 <TableCell>
                   {channel.category_trees.length === 0 ? (
-                    <span className={styles.muted}>None</span>
+                    <span className={styles.muted}>{t('common.none')}</span>
                   ) : (
                     channel.category_trees
                       .map(
@@ -123,14 +125,14 @@ export const ChannelsPage = () => {
                 </TableCell>
                 <TableCell>
                   {channel.currency_codes.length === 0 ? (
-                    <span className={styles.muted}>Any</span>
+                    <span className={styles.muted}>{t('channels.any')}</span>
                   ) : (
                     channel.currency_codes.join(', ')
                   )}
                 </TableCell>
                 <TableCell>
                   {channel.attribute_mappings.length === 0 ? (
-                    <span className={styles.muted}>None</span>
+                    <span className={styles.muted}>{t('common.none')}</span>
                   ) : (
                     channel.attribute_mappings.length
                   )}
@@ -145,7 +147,7 @@ export const ChannelsPage = () => {
                         size="sm"
                         onClick={() => setDialog({ channel })}
                       >
-                        Edit
+                        {t('common.edit')}
                       </Button>
                       <Button
                         variant="ghost"
@@ -153,7 +155,7 @@ export const ChannelsPage = () => {
                         size="sm"
                         onClick={() => setAssetsOf(channel)}
                       >
-                        Assets
+                        {t('common.assets')}
                       </Button>
                       <Button
                         variant="ghost"
@@ -164,7 +166,7 @@ export const ChannelsPage = () => {
                           setDeleting(channel);
                         }}
                       >
-                        Delete
+                        {t('common.delete')}
                       </Button>
                     </span>
                   </TableCell>
@@ -193,20 +195,17 @@ export const ChannelsPage = () => {
       )}
       <AlertDialog open={deleting !== null} onOpenChange={open => !open && setDeleting(null)}>
         <AlertDialogContent>
-          <AlertDialogTitle>Delete {deleting?.label}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            A channel that a requirement or a value still uses, or that is the only channel of an
-            asset link, cannot be deleted.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{t('common.delete2', { deleting: deleting?.label })}</AlertDialogTitle>
+          <AlertDialogDescription>{t('channels.aChannelThatARequirement')}</AlertDialogDescription>
           <AlertDialogActions>
             <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-              Cancel
+              {t('common.cancel')}
             </AlertDialogClose>
             <AlertDialogClose
               render={<Button tone="danger" />}
               onClick={() => deleting && remove.mutate(deleting.code)}
             >
-              Delete
+              {t('common.delete')}
             </AlertDialogClose>
           </AlertDialogActions>
         </AlertDialogContent>

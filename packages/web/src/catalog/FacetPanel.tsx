@@ -1,3 +1,5 @@
+import { fromDecimalText, toDecimalText } from '../i18n/decimalText';
+import { format, t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import type { EntitySearchFilterInput, FacetValue } from '@hyllahq/api-types/entitiesContract';
@@ -89,7 +91,7 @@ const Choice = ({
     onClick={() => onChoose(!chosen)}
   >
     <span className={styles.name}>{label}</span>
-    <span className={styles.count}>{count}</span>
+    <span className={styles.count}>{format().number(count)}</span>
   </button>
 );
 
@@ -143,7 +145,8 @@ const Categories = ({
     );
     return listed.length > 0 ? [{ tree, listed }] : [];
   });
-  if (shown.length === 0) return <span className={styles.note}>No categorized records</span>;
+  if (shown.length === 0)
+    return <span className={styles.note}>{t('catalog.noCategorizedRecords')}</span>;
   return (
     <div className={styles.values}>
       {shown.map(({ tree, listed }) => (
@@ -184,7 +187,7 @@ const Options = ({
     ...chosen.filter(value => countOf(counts.data, value) === 0).map(value => ({ value, count: 0 }))
   ];
   if (counts.data && values.length === 0) {
-    return <span className={styles.note}>No values</span>;
+    return <span className={styles.note}>{t('catalog.noValues')}</span>;
   }
   return (
     <div className={styles.values}>
@@ -202,7 +205,7 @@ const Options = ({
           >
             {facetLabel(attribute, value)}
           </Checkbox>
-          <span className={styles.count}>{count}</span>
+          <span className={styles.count}>{format().number(count)}</span>
         </div>
       ))}
     </div>
@@ -222,15 +225,21 @@ const Range = ({
   onChange: (range: { min: string; max: string }) => void;
 }) => {
   const measure = measureOf(attribute);
+  // Dates are written by the date picker; amounts are shown with the user's decimal separator
+  const shown = attribute.type === 'date' ? (text: string) => text : toDecimalText;
+  const read = attribute.type === 'date' ? (text: string) => text : fromDecimalText;
   const applied = {
-    min: fromBaseAmount(min, measure),
-    max: fromBaseAmount(max, measure)
+    min: shown(fromBaseAmount(min, measure)),
+    max: shown(fromBaseAmount(max, measure))
   };
   const [typed, setTyped] = useState(applied);
   useEffect(() => setTyped({ min: applied.min, max: applied.max }), [applied.min, applied.max]);
   const apply = () => {
     if (typed.min === applied.min && typed.max === applied.max) return;
-    onChange({ min: toBaseAmount(typed.min, measure), max: toBaseAmount(typed.max, measure) });
+    onChange({
+      min: toBaseAmount(read(typed.min), measure),
+      max: toBaseAmount(read(typed.max), measure)
+    });
   };
   const bound = (key: 'min' | 'max', label: string) => (
     <Input
@@ -247,8 +256,8 @@ const Range = ({
   );
   return (
     <div className={styles.range}>
-      {bound('min', 'from')}
-      {bound('max', 'to')}
+      {bound('min', t('catalog.boundFrom'))}
+      {bound('max', t('catalog.boundTo'))}
       {measure && <span className={styles.count}>{measure.unit}</span>}
     </div>
   );
@@ -276,9 +285,9 @@ export const FacetPanel = ({
     onSearchChange({ ...search, ...next, page: undefined });
   const filters = search.attributes ?? [];
   return (
-    <section className={styles.panel} aria-label="Filters">
+    <section className={styles.panel} aria-label={t('catalog.filters')}>
       {families.length > 1 && (
-        <Group title="Family" defaultOpen>
+        <Group title={t('common.family')} defaultOpen>
           <Families
             {...facet}
             families={families}
@@ -287,7 +296,7 @@ export const FacetPanel = ({
           />
         </Group>
       )}
-      <Group title="Category" defaultOpen>
+      <Group title={t('catalog.category')} defaultOpen>
         <Categories
           {...facet}
           chosen={search.category}

@@ -1,17 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from '../../db/database';
+import { english } from '../../i18n/translator';
 import type { JobRunDb } from '../jobs/db/jobsDatabase';
+import { type NotificationParams, notificationText } from '../notifications/notificationParams';
+import { bulkLabelSchema, runLabel } from './bulkLabel';
 
-const count = (n: number, one: string, many: string) =>
-  `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
-
-const labelOf = (run: JobRunDb) => String(run.payload['label'] ?? 'Bulk action');
+const labelOf = (run: JobRunDb) =>
+  bulkLabelSchema.safeParse(run.payload['labelParts']).data ?? runLabel(run, english);
 
 const notify = async (
   db: DatabaseAdapter,
   run: JobRunDb,
-  title: string,
-  body: string,
+  params: NotificationParams,
   dedupeKey: string
 ) => {
   if (run.workspace_id === null || run.created_by === null) return;
@@ -24,8 +24,8 @@ const notify = async (
     change_request_id: null,
     view_id: null,
     job_run_id: run.id,
-    title,
-    body,
+    ...notificationText(params, english),
+    params,
     dedupe_key: dedupeKey,
     read_at: null,
     created_at: new Date()
@@ -36,16 +36,16 @@ const notify = async (
 export const notifyFinished = async (db: DatabaseAdapter, runId: string) => {
   const run = await db.jobs.getRun(runId);
   if (run === null) return;
-  const parts = [count(run.progress_changed, 'record changed', 'records changed')];
-  if (run.progress_unchanged > 0) {
-    parts.push(count(run.progress_unchanged, 'skipped', 'skipped'));
-  }
-  if (run.progress_failed > 0) parts.push(count(run.progress_failed, 'failed', 'failed'));
   await notify(
     db,
     run,
-    `${labelOf(run)}: ${parts.join(', ')}`,
-    'Review what was changed and skipped on the Jobs page.',
+    {
+      type: 'bulk.finished',
+      label: labelOf(run),
+      changed: run.progress_changed,
+      skipped: run.progress_unchanged,
+      failed: run.progress_failed
+    },
     `bulk.finished:${run.id}`
   );
 };
@@ -55,8 +55,7 @@ export const notifyFailed = (db: DatabaseAdapter, run: JobRunDb) =>
   notify(
     db,
     run,
-    `${labelOf(run)} stopped before it finished`,
-    'Resume it on the Jobs page to apply the rest.',
+    { type: 'bulk.stopped', label: labelOf(run) },
     // A resumed run that fails again is news again
     `bulk.failed:${run.id}:${run.attempt_count}`
   );

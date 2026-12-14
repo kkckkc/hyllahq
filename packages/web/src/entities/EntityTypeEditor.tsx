@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
 import type { Requirement } from '@hyllahq/api-types/requirementsContract';
@@ -100,43 +101,43 @@ export const EntityTypeEditor = ({
   return (
     <div className={styles.family}>
       <PageHeader
-        eyebrow="Entity type"
+        eyebrow={t('common.entityType')}
         title={
           <EditableTitle
             value={label}
-            label={`Name of ${entityType.code}`}
+            label={t('entities.nameOf', { entityType: entityType.code })}
             editable={editable}
             onChange={setLabelDraft}
           />
         }
         subtitle={
           <>
-            <code>{entityType.code}</code> · {entityType.plugin ?? 'Custom'}
+            <code>{entityType.code}</code> · {entityType.plugin ?? t('entities.custom')}
           </>
         }
       >
         {dirty && (
           <Button type="button" variant="ghost" tone="neutral" onClick={discard}>
-            Discard
+            {t('common.discard')}
           </Button>
         )}
         {editable && (
           <>
             <Button type="button" variant="outline" tone="neutral" onClick={onNewFamily}>
-              New family
+              {t('entities.newFamily')}
             </Button>
             <Button type="button" variant="outline" tone="neutral" onClick={() => setAdding(true)}>
-              Add attributes
+              {t('entities.addAttributes')}
             </Button>
             <Button type="button" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
-              Save entity type
+              {t('entities.saveEntityType')}
             </Button>
           </>
         )}
       </PageHeader>
       {entityType.plugin !== null && (
         <p className={styles.muted}>
-          This type comes from the {entityType.plugin} plugin and cannot be changed.
+          {t('entities.thisTypeComesFromThe', { plugin: entityType.plugin })}
         </p>
       )}
       {entityType.warnings?.map(warning => (
@@ -144,11 +145,8 @@ export const EntityTypeEditor = ({
           {warning}
         </p>
       ))}
-      <section aria-label="Required in every family, per channel" className={styles.section}>
-        <p className={styles.muted}>
-          Every family includes the attributes of these groups, and the requirements set here apply
-          to all of them.
-        </p>
+      <section aria-label={t('entities.requiredInEveryFamilyPer')} className={styles.section}>
+        <p className={styles.muted}>{t('entities.everyFamilyIncludesTheAttributes')}</p>
         <RequirementsEditor
           attributes={(attributes.data ?? []).filter(
             attribute =>
@@ -173,7 +171,7 @@ export const EntityTypeEditor = ({
           groups={groups}
           value={groupIds}
           lockedIds={[]}
-          description="Every family of the type has the attributes of the groups you choose. The change is kept when you save the entity type."
+          description={t('entities.everyFamilyOfTheType')}
           onApply={setGroupDraft}
           onClose={() => setAdding(false)}
         />

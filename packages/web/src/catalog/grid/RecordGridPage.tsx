@@ -1,3 +1,4 @@
+import { t } from '../../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { findReplace } from '@hyllahq/api-types/findReplace';
 import { isUiEditable } from '@hyllahq/api-types/attributeOwnership';
@@ -357,8 +358,10 @@ export const RecordGridPage = ({
       const failed = results.filter(result => result.status === 'error').length;
       setMessage(
         failed === 0
-          ? `Saved ${results.filter(result => result.status !== 'unchanged').length} records`
-          : `${failed} records were not saved`
+          ? t('catalog.savedRecords', {
+              count: results.filter(result => result.status !== 'unchanged').length
+            })
+          : t('catalog.recordsNotSaved', { count: failed })
       );
       await queryClient.invalidateQueries({ queryKey: ['records'] });
       await queryClient.invalidateQueries({ queryKey: ['entities'] });
@@ -382,11 +385,13 @@ export const RecordGridPage = ({
     <div className={styles.screen}>
       <div style={{ padding: '1.25rem 1.25rem 0' }}>
         <PageHeader
-          eyebrow="Catalog · Bulk edit"
+          eyebrow={t('catalog.catalogBulkEdit')}
           title={entityType.label}
           subtitle={
             records.data
-              ? `${rows.length} records${showVariants ? ' with variants' : ''}`
+              ? t(showVariants ? 'catalog.recordsWithVariants' : 'catalog.recordCount', {
+                  count: rows.length
+                })
               : undefined
           }
         >
@@ -395,7 +400,7 @@ export const RecordGridPage = ({
             params={{ workspace, entityTypeId }}
             search={search}
           >
-            <Button variant="outline">Back to list</Button>
+            <Button variant="outline">{t('catalog.backToList')}</Button>
           </Link>
         </PageHeader>
       </div>
@@ -404,13 +409,13 @@ export const RecordGridPage = ({
           value={channel}
           onValueChange={value => setChannel(String(value))}
           items={[
-            { value: ALL_CHANNELS, label: 'All channels' },
+            { value: ALL_CHANNELS, label: t('catalog.allChannels') },
             ...channelList.map(candidate => ({ value: candidate.code, label: candidate.label }))
           ]}
         >
-          <SelectTrigger aria-label="Channel" size="sm" />
+          <SelectTrigger aria-label={t('common.channel')} size="sm" />
           <SelectContent>
-            <SelectItem value={ALL_CHANNELS}>All channels</SelectItem>
+            <SelectItem value={ALL_CHANNELS}>{t('catalog.allChannels')}</SelectItem>
             {channelList.map(candidate => (
               <SelectItem key={candidate.code} value={candidate.code}>
                 {candidate.label}
@@ -424,7 +429,7 @@ export const RecordGridPage = ({
             onValueChange={value => setLocale(String(value))}
             items={localeList.map(candidate => ({ value: candidate.code, label: candidate.label }))}
           >
-            <SelectTrigger aria-label="Locale" size="sm" />
+            <SelectTrigger aria-label={t('common.locale')} size="sm" />
             <SelectContent>
               {localeList.map(candidate => (
                 <SelectItem key={candidate.code} value={candidate.code}>
@@ -438,7 +443,7 @@ export const RecordGridPage = ({
           checked={showVariants}
           onCheckedChange={checked => setShowVariants(checked === true)}
         >
-          Show variants
+          {t('catalog.showVariants')}
         </Checkbox>
         <ColumnChooser
           attributes={editableAttributes}
@@ -452,19 +457,21 @@ export const RecordGridPage = ({
         {canEdit && (
           <>
             <Button variant="outline" size="sm" onClick={fillDown} disabled={range.r0 === range.r1}>
-              Fill down
+              {t('catalog.fillDown')}
             </Button>
             <Button variant="outline" size="sm" onClick={() => setFindOpen(true)}>
-              Find &amp; replace
+              {t('catalog.findReplace')}
             </Button>
             {/* A bulk action is saved by its job, so cell edits must be saved or discarded first */}
             <Button
               size="sm"
               onClick={() => setBulkOpen(true)}
               disabled={editCount > 0 || rows.length === 0}
-              title={editCount > 0 ? 'Save or discard the edits in the grid first' : undefined}
+              title={editCount > 0 ? t('catalog.saveOrDiscardTheEdits') : undefined}
             >
-              {selection.ids.size > 0 ? `Bulk action on ${selection.ids.size}` : 'Bulk action'}
+              {selection.ids.size > 0
+                ? t('catalog.bulkActionOn', { total: selection.ids.size })
+                : t('catalog.bulkAction')}
             </Button>
           </>
         )}
@@ -476,7 +483,7 @@ export const RecordGridPage = ({
         className={styles.scroll}
         tabIndex={0}
         role="grid"
-        aria-label="Records"
+        aria-label={t('common.records')}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
       >
@@ -487,7 +494,7 @@ export const RecordGridPage = ({
                 <span className={styles.row}>
                   {canEdit && (
                     <Checkbox
-                      aria-label="Select all records"
+                      aria-label={t('catalog.selectAllRecords')}
                       checked={rows.length > 0 && selection.ids.size === rows.length}
                       indeterminate={selection.ids.size > 0 && selection.ids.size < rows.length}
                       onCheckedChange={checked =>
@@ -498,13 +505,15 @@ export const RecordGridPage = ({
                       }
                     />
                   )}
-                  Record
+                  {t('common.record')}
                 </span>
               </th>
               {columns.map(attribute => (
                 <th key={attribute.id}>
                   {attribute.label}{' '}
-                  {!canEditCell(attribute) && <span className={styles.badge}>read-only</span>}
+                  {!canEditCell(attribute) && (
+                    <span className={styles.badge}>{t('catalog.readOnly')}</span>
+                  )}
                 </th>
               ))}
             </tr>
@@ -516,7 +525,7 @@ export const RecordGridPage = ({
                   <span className={styles.row}>
                     {canEdit && (
                       <Checkbox
-                        aria-label={`Select ${labelOf(item)}`}
+                        aria-label={t('catalog.select2', { labelOf: labelOf(item) })}
                         checked={selection.ids.has(item.id)}
                         onCheckedChange={checked => selection.set([item.id], checked === true)}
                       />
@@ -572,7 +581,9 @@ export const RecordGridPage = ({
                           ].join(' ')}
                           title={
                             error ??
-                            (saved.inherited && !pending ? 'Inherited from a parent' : undefined)
+                            (saved.inherited && !pending
+                              ? t('catalog.inheritedFromAParent')
+                              : undefined)
                           }
                           onMouseDown={event => select({ row: r, col: c }, event.shiftKey)}
                           onDoubleClick={() => {
@@ -595,10 +606,15 @@ export const RecordGridPage = ({
 
       <div className={styles.footer}>
         <span>
-          {editCount} {editCount === 1 ? 'edit' : 'edits'} in {Object.keys(staged).length} records
+          {t('catalog.editsIn', {
+            edits: t('catalog.editCount', { count: editCount }),
+            records: t('catalog.recordCount', { count: Object.keys(staged).length })
+          })}
         </span>
         {clientErrorCount + serverErrorCount > 0 && (
-          <span className={styles.bad}>{clientErrorCount + serverErrorCount} with problems</span>
+          <span className={styles.bad}>
+            {clientErrorCount + serverErrorCount} {t('catalog.withProblems')}
+          </span>
         )}
         {message && <span className={styles.muted}>{message}</span>}
         {(check.error ?? save.error) && (
@@ -614,7 +630,7 @@ export const RecordGridPage = ({
             setReview(null);
           }}
         >
-          Discard
+          {t('common.discard')}
         </Button>
         <Button
           disabled={editCount === 0 || clientErrorCount > 0 || check.isPending}
@@ -623,28 +639,28 @@ export const RecordGridPage = ({
             check.mutate();
           }}
         >
-          {check.isPending ? 'Checking…' : 'Review changes'}
+          {check.isPending ? t('catalog.checking') : t('catalog.reviewChanges')}
         </Button>
       </div>
 
       <Dialog open={review !== null} onOpenChange={open => !open && setReview(null)}>
         <DialogContent size="lg">
           <DialogHeader>
-            <DialogTitle>Review changes</DialogTitle>
+            <DialogTitle>{t('catalog.reviewChanges')}</DialogTitle>
           </DialogHeader>
           <DialogBody>
             <p className={styles.muted}>
-              Nothing is saved yet.{' '}
+              {t('catalog.nothingIsSavedYet')}{' '}
               {reviewErrors > 0
-                ? `${reviewErrors} records have problems and will be left unsaved.`
-                : 'All records passed the checks.'}
+                ? t('catalog.recordsHaveProblemsAndWill', { reviewErrors })
+                : t('catalog.allRecordsPassedTheChecks')}
             </p>
             <table className={styles.reviewTable}>
               <thead>
                 <tr>
-                  <th>Record</th>
-                  <th>Attribute</th>
-                  <th>Change</th>
+                  <th>{t('common.record')}</th>
+                  <th>{t('common.attribute')}</th>
+                  <th>{t('common.change')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -680,13 +696,15 @@ export const RecordGridPage = ({
           </DialogBody>
           <DialogActions>
             <Button variant="outline" onClick={() => setReview(null)}>
-              Back to grid
+              {t('catalog.backToGrid')}
             </Button>
             <Button
               disabled={reviewRows.length === reviewErrors || save.isPending}
               onClick={() => save.mutate()}
             >
-              {save.isPending ? 'Saving…' : `Save ${reviewRows.length - reviewErrors} records`}
+              {save.isPending
+                ? t('common.saving')
+                : t('catalog.saveRecords', { count: reviewRows.length - reviewErrors })}
             </Button>
           </DialogActions>
         </DialogContent>
@@ -703,7 +721,7 @@ export const RecordGridPage = ({
           selectionLabel={
             selection.ids.size > 0
               ? selectedText(selection.ids.size)
-              : 'Every record of the grid and their variants'
+              : t('catalog.everyRecordOfTheGrid')
           }
           locale={locale ?? undefined}
           channel={channel === ALL_CHANNELS ? undefined : channel}
@@ -734,7 +752,9 @@ export const RecordGridPage = ({
           return cells.map(cell => ({ cell, text: textAt(cell) }));
         }}
         scopeLabel={
-          range.r0 === range.r1 && range.c0 === range.c1 ? 'all text cells' : 'the selected cells'
+          range.r0 === range.r1 && range.c0 === range.c1
+            ? t('catalog.allTextCells')
+            : t('catalog.theSelectedCells')
         }
         onApply={changes => {
           for (const { cell, text } of changes) setText(cell, text);
@@ -833,19 +853,19 @@ const FindReplaceDialog = ({
     <Dialog open={open} onOpenChange={next => !next && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Find &amp; replace</DialogTitle>
+          <DialogTitle>{t('catalog.findReplace')}</DialogTitle>
         </DialogHeader>
         <DialogBody>
           <div className={styles.chooser}>
             <Input
-              aria-label="Find"
-              placeholder="Find"
+              aria-label={t('catalog.find')}
+              placeholder={t('catalog.find')}
               value={find}
               onChange={e => setFind(e.target.value)}
             />
             <Input
-              aria-label="Replace with"
-              placeholder="Replace with"
+              aria-label={t('catalog.replaceWith')}
+              placeholder={t('catalog.replaceWith')}
               value={replace}
               onChange={e => setReplace(e.target.value)}
             />
@@ -853,27 +873,27 @@ const FindReplaceDialog = ({
               checked={matchCase}
               onCheckedChange={checked => setMatchCase(checked === true)}
             >
-              Match case
+              {t('catalog.matchCase')}
             </Checkbox>
             <Checkbox
               checked={wholeValue}
               onCheckedChange={checked => setWholeValue(checked === true)}
             >
-              Whole value
+              {t('catalog.wholeValue')}
             </Checkbox>
             <p className={styles.muted}>
               {find === ''
-                ? `Searches ${scopeLabel} in this scope.`
-                : `${changes.length} cells in ${scopeLabel} will change. You review them before anything is saved.`}
+                ? t('catalog.searchesInThisScope', { scopeLabel })
+                : t('catalog.cellsInWillChangeYou', { count: changes.length, scopeLabel })}
             </p>
           </div>
         </DialogBody>
         <DialogActions>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button disabled={changes.length === 0} onClick={() => onApply(changes)}>
-            Replace in {changes.length} cells
+            {t('catalog.replaceInCells', { count: changes.length })}
           </Button>
         </DialogActions>
       </DialogContent>

@@ -1,3 +1,4 @@
+import { format } from '../i18n/i18n';
 import type { AuditEntry } from '@hyllahq/api-types/auditContract';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
@@ -36,8 +37,9 @@ export type AuditSearch = {
   page?: number;
 };
 
-const startOfDay = (date: string) => `${date}T00:00:00.000Z`;
-const endOfDay = (date: string) => `${date}T23:59:59.999Z`;
+// The days of the filter are the user's, so they begin and end by their time zone
+const startOfDay = (date: string) => format().startOfDay(date).toISOString();
+const endOfDay = (date: string) => format().endOfDay(date).toISOString();
 
 export const auditQuery = (workspace: string, search: AuditSearch) =>
   queryOptions({

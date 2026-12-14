@@ -1,3 +1,5 @@
+import { roleLabelOfName } from '../i18n/labels';
+import { format, t } from '../i18n/i18n';
 import type { InviteDetails } from '@hyllahq/api-types/authContract';
 import { unmetPasswordRules } from '@hyllahq/api-types/passwordPolicy';
 import { Button } from '@hyllahq/components/Button';
@@ -18,8 +20,7 @@ import { useSignOut } from './useSignOut';
 
 type Invite = Extract<InviteDetails, { status: 'valid' }>;
 
-const formatDate = (value: string) =>
-  new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+const formatDate = (value: string) => format().dayMonth(value);
 
 const useEnterWorkspace = () => {
   const navigate = useNavigate();
@@ -49,11 +50,11 @@ const NewAccount = ({ token, invite }: { token: string; invite: Invite }) => {
   return (
     <Form onSubmit={submit}>
       <Field name="email">
-        <FieldLabel>Email, from the invite</FieldLabel>
+        <FieldLabel>{t('auth.emailFromTheInvite')}</FieldLabel>
         <Input size="lg" autoComplete="username" readOnly value={invite.email} />
       </Field>
       <Field name="name">
-        <FieldLabel>Your name</FieldLabel>
+        <FieldLabel>{t('auth.yourName')}</FieldLabel>
         <Input
           size="lg"
           autoComplete="name"
@@ -63,7 +64,7 @@ const NewAccount = ({ token, invite }: { token: string; invite: Invite }) => {
         />
       </Field>
       <Field name="password">
-        <FieldLabel>Password</FieldLabel>
+        <FieldLabel>{t('common.password')}</FieldLabel>
         <Input
           size="lg"
           type="password"
@@ -86,7 +87,7 @@ const NewAccount = ({ token, invite }: { token: string; invite: Invite }) => {
           accept.isPending || !name.trim() || unmetPasswordRules(password, personal).length > 0
         }
       >
-        Create account and join
+        {t('auth.createAccountAndJoin')}
       </Button>
     </Form>
   );
@@ -107,11 +108,11 @@ const ExistingAccount = ({ token, invite }: { token: string; invite: Invite }) =
   if (!me.data) {
     return (
       <>
-        <p className={styles.muted}>You already have an account. Sign in to accept.</p>
+        <p className={styles.muted}>{t('auth.youAlreadyHaveAnAccount')}</p>
         {/* Stays here, now signed in, so that the invite can be accepted */}
         <PasswordForm onSignedIn={() => queryClient.resetQueries()} username={invite.email} />
         <Link className={styles.link} to="/forgot-password">
-          Forgot password?
+          {t('auth.forgotPassword')}
         </Link>
       </>
     );
@@ -120,11 +121,10 @@ const ExistingAccount = ({ token, invite }: { token: string; invite: Invite }) =
     return (
       <>
         <p className={styles.muted}>
-          You are signed in as {me.data.display_name}. Sign out, then open the link from the email
-          again to sign in as {invite.email}.
+          {t('auth.youAreSignedInAs', { display_name: me.data.display_name, email: invite.email })}
         </p>
         <Button size="lg" onClick={() => signOut()}>
-          Sign out
+          {t('common.signOut')}
         </Button>
       </>
     );
@@ -137,7 +137,7 @@ const ExistingAccount = ({ token, invite }: { token: string; invite: Invite }) =
         </p>
       )}
       <Button size="lg" disabled={accept.isPending} onClick={() => accept.mutate()}>
-        Join {invite.workspace_name}
+        {t('auth.join', { workspace_name: invite.workspace_name })}
       </Button>
     </>
   );
@@ -158,22 +158,22 @@ export const AcceptInvitePage = () => {
 
   if (decline.isSuccess) {
     return (
-      <AuthCard title="Invite declined">
-        <p className={styles.muted}>Nothing was created, and this link no longer works.</p>
+      <AuthCard title={t('auth.inviteDeclined')}>
+        <p className={styles.muted}>{t('auth.nothingWasCreatedAndThis')}</p>
       </AuthCard>
     );
   }
 
   if (token === '' || (invite.data && invite.data.status !== 'valid')) {
     return (
-      <AuthCard title="Invite no longer valid">
+      <AuthCard title={t('auth.inviteNoLongerValid')}>
         <p className={styles.muted}>
           {invite.data?.status === 'expired'
-            ? 'This invite has expired. Ask for a new one.'
-            : 'It may have been used, replaced or withdrawn. Ask for a new one.'}
+            ? t('auth.thisInviteHasExpiredAsk')
+            : t('auth.itMayHaveBeenUsed')}
         </p>
         <Link className={styles.link} to="/login">
-          Sign in
+          {t('auth.signIn')}
         </Link>
       </AuthCard>
     );
@@ -181,7 +181,7 @@ export const AcceptInvitePage = () => {
 
   if (invite.data?.status !== 'valid') {
     return (
-      <AuthCard title="Invite">
+      <AuthCard title={t('auth.invite')}>
         {invite.error && (
           <p className={styles.error} role="alert">
             {errorMessage(invite.error)}
@@ -195,18 +195,24 @@ export const AcceptInvitePage = () => {
   const Accept = details.has_account ? ExistingAccount : NewAccount;
 
   return (
-    <AuthCard title={`Join ${details.workspace_name}`}>
+    <AuthCard title={t('auth.join', { workspace_name: details.workspace_name })}>
       <p className={styles.muted}>
-        {details.invited_by} invited you on {formatDate(details.invited_at)}. The invite is valid
-        until {formatDate(details.expires_at)}.
+        {t('auth.invitedYouOnTheInvite', {
+          invited_by: details.invited_by,
+          formatDate: formatDate(details.invited_at),
+          formatDate2: formatDate(details.expires_at)
+        })}
       </p>
       <dl className={styles.facts}>
-        <dt>Workspace</dt>
+        <dt>{t('auth.workspace')}</dt>
         <dd>{details.workspace_name}</dd>
-        <dt>{details.roles.length > 1 ? 'Roles' : 'Role'}</dt>
+        <dt>{details.roles.length > 1 ? t('common.roles') : t('common.role')}</dt>
         <dd>
           {details.roles
-            .map(role => (role.limited ? `${role.label} (limited)` : role.label))
+            .map(role => {
+              const label = roleLabelOfName(role.label);
+              return role.limited ? t('auth.limitedRole', { role: label }) : label;
+            })
             .join(', ')}
         </dd>
       </dl>
@@ -217,14 +223,14 @@ export const AcceptInvitePage = () => {
         </p>
       )}
       <p className={styles.muted}>
-        Not you, or not expecting this?{' '}
+        {t('auth.notYou')}{' '}
         <Button
           variant="ghost"
           size="sm"
           disabled={decline.isPending}
           onClick={() => decline.mutate()}
         >
-          Decline the invite
+          {t('auth.declineTheInvite')}
         </Button>
       </p>
     </AuthCard>

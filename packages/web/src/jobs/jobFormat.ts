@@ -1,6 +1,12 @@
+import { format, t } from '../i18n/i18n';
 import type { JobSchedule } from '@hyllahq/api-types/jobsContract';
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** The name of a weekday, 0 being Sunday, starting a sentence. */
+const weekdayName = (day: number) => {
+  // 2023-01-01 was a Sunday
+  const name = format().weekday(`2023-01-0${1 + day}`);
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
 
 /** A short description of how often a schedule fires, e.g. "Every 15 minutes". */
 export const describeRecurrence = (recurrence: JobSchedule['recurrence']): string => {
@@ -8,13 +14,16 @@ export const describeRecurrence = (recurrence: JobSchedule['recurrence']): strin
     case 'interval':
       if (recurrence.minutes % 60 === 0) {
         const hours = recurrence.minutes / 60;
-        return hours === 1 ? 'Every hour' : `Every ${hours} hours`;
+        return t('jobs.everyHours', { count: hours });
       }
-      return recurrence.minutes === 1 ? 'Every minute' : `Every ${recurrence.minutes} minutes`;
+      return t('jobs.everyMinutes', { count: recurrence.minutes });
     case 'daily':
-      return `Daily at ${recurrence.timeUtc} UTC`;
+      return t('jobs.dailyAt', { time: recurrence.timeUtc });
     case 'weekly':
-      return `${WEEKDAYS[recurrence.weekdayUtc] ?? `Day ${recurrence.weekdayUtc}`} at ${recurrence.timeUtc} UTC`;
+      return t('jobs.weeklyAt', {
+        day: weekdayName(recurrence.weekdayUtc),
+        time: recurrence.timeUtc
+      });
   }
 };
 
@@ -23,10 +32,10 @@ export const runDuration = (startedAt: string | null, completedAt: string | null
   if (startedAt === null || completedAt === null) return null;
   const ms = new Date(completedAt).getTime() - new Date(startedAt).getTime();
   if (Number.isNaN(ms) || ms < 0) return null;
-  if (ms < 1000) return `${ms} ms`;
+  if (ms < 1000) return `${format().number(ms)} ms`;
   const seconds = Math.round(ms / 1000);
-  if (seconds < 60) return `${seconds} s`;
-  return `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+  if (seconds < 60) return `${format().number(seconds)} s`;
+  return `${format().number(Math.floor(seconds / 60))} min ${seconds % 60} s`;
 };
 
 /**
@@ -43,7 +52,9 @@ export const runProgress = ({
   unchanged?: number;
 }) => {
   if (total === null && done === 0) return null;
-  const format = (n: number) => n.toLocaleString('en');
-  const progress = total === null ? format(done) : `${format(done)} / ${format(total)}`;
-  return unchanged > 0 ? `${progress} (${format(unchanged)} unchanged)` : progress;
+  const written = (n: number) => format().number(n);
+  const progress = total === null ? written(done) : `${written(done)} / ${written(total)}`;
+  return unchanged > 0
+    ? t('jobs.progressUnchanged', { progress, unchanged: written(unchanged) })
+    : progress;
 };

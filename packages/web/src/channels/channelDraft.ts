@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 /** The variant level typed into the form: blank is the root, otherwise a whole number from 0. */
 export const parseSyndicationLevel = (text: string) => {
   const trimmed = text.trim();
@@ -5,13 +6,14 @@ export const parseSyndicationLevel = (text: string) => {
   if (!/^\d+$/.test(trimmed)) {
     return {
       level: null,
-      problem: 'The variant level must be a whole number, or blank for the root'
+      problem: t('channels.variantLevelRule')
     };
   }
   return { level: Number(trimmed), problem: null };
 };
 
-export const describeLevel = (level: number | null) => (level === null ? 'Root' : `Level ${level}`);
+export const describeLevel = (level: number | null) =>
+  level === null ? t('channels.levelRoot') : t('channels.level', { level });
 
 export const TREE_ROLE_LABELS = {
   navigation: 'Navigation',
@@ -47,7 +49,7 @@ export const parseCurrencies = (text: string) => {
     .filter(code => code !== '');
   const bad = codes.find(code => !/^[A-Z]{3}$/.test(code));
   if (bad !== undefined) {
-    return { codes: [], problem: `${bad} is not a three-letter currency code` };
+    return { codes: [], problem: t('channels.notACurrency', { code: bad }) };
   }
   return { codes: [...new Set(codes)].sort(), problem: null };
 };
@@ -66,8 +68,8 @@ export const mappingProblem = (rows: readonly MappingDraft[]) => {
   const attributes = new Set<string>();
   const fields = new Set<string>();
   for (const { attribute_id, target_field } of mappings) {
-    if (attributes.has(attribute_id)) return 'An attribute can be mapped only once';
-    if (fields.has(target_field)) return `The field name ${target_field} is used more than once`;
+    if (attributes.has(attribute_id)) return t('channels.mappedOnce');
+    if (fields.has(target_field)) return t('channels.fieldNameTwice', { field: target_field });
     attributes.add(attribute_id);
     fields.add(target_field);
   }

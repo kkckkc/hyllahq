@@ -1,3 +1,5 @@
+import { translatorFor } from '../../i18n/translator';
+import { runLabel } from '../bulkActions/bulkLabel';
 import { authorize, authorizeSomewhere } from '@hyllahq/api-types/permissions';
 import { BULK_APPLY_JOB_TYPE, BULK_UNDO_JOB_TYPE } from '@hyllahq/api-types/bulkActionsContract';
 import {
@@ -81,6 +83,7 @@ const toRun = (
 ): TransferRun => {
   const { read, control } = authorityOver(context, run);
   const finished = run.status !== 'queued' && run.status !== 'running';
+  const translator = translatorFor(context.event.context.user);
   return {
     id: run.id,
     kind: kindOf(run) as TransferKind,
@@ -88,10 +91,8 @@ const toRun = (
     name:
       file?.name ??
       (kindOf(run) === 'bulk'
-        ? String(run.payload['label'])
-        : kindOf(run) === 'export'
-          ? 'Export'
-          : 'Import'),
+        ? runLabel(run, translator)
+        : translator.t(kindOf(run) === 'export' ? 'job.export' : 'job.import')),
     created_by: run.created_by,
     created_at: run.created_at.toISOString(),
     started_at: run.started_at?.toISOString() ?? null,

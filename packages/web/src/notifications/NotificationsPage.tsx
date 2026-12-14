@@ -1,3 +1,4 @@
+import { format, t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -18,9 +19,11 @@ export const NotificationsPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Home"
-        title="Inbox"
-        subtitle={unread === 0 ? 'Nothing new' : `${unread} unread`}
+        eyebrow={t('navigation.home')}
+        title={t('common.inbox')}
+        subtitle={
+          unread === 0 ? t('notifications.nothingNew') : t('notifications.unread', { unread })
+        }
       >
         <Button
           size="sm"
@@ -29,27 +32,22 @@ export const NotificationsPage = () => {
           disabled={unread === 0 || markRead.isPending}
           onClick={() => markRead.mutate(undefined)}
         >
-          Mark all as read
+          {t('notifications.markAllAsRead')}
         </Button>
       </PageHeader>
       {notifications.error && <p role="alert">{errorMessage(notifications.error)}</p>}
       {notifications.data && items.length === 0 && (
-        <p className={styles.empty}>No notifications.</p>
+        <p className={styles.empty}>{t('notifications.noNotifications')}</p>
       )}
       {items.length > 0 && (
-        <ul className={styles.list} aria-label="Notifications">
+        <ul className={styles.list} aria-label={t('notifications.notifications')}>
           {items.map(item => (
             <li key={item.id} className={styles.item} data-unread={item.read_at === null}>
               <span className={styles.title} data-unread={item.read_at === null}>
                 {item.title}
               </span>
               <span>{item.body}</span>
-              <span className={styles.meta}>
-                {new Date(item.created_at).toLocaleString(undefined, {
-                  dateStyle: 'medium',
-                  timeStyle: 'short'
-                })}
-              </span>
+              <span className={styles.meta}>{format().dateTime(item.created_at)}</span>
               <div className={styles.actions}>
                 {item.asset_id !== null && (
                   <Link
@@ -60,7 +58,7 @@ export const NotificationsPage = () => {
                     }}
                     onClick={() => item.read_at === null && markRead.mutate([item.id])}
                   >
-                    Show in the asset library
+                    {t('notifications.showInTheAssetLibrary')}
                   </Link>
                 )}
                 {item.change_request_id !== null && (
@@ -70,7 +68,7 @@ export const NotificationsPage = () => {
                     search={item.kind === 'change.submitted' ? {} : { view: 'mine' }}
                     onClick={() => item.read_at === null && markRead.mutate([item.id])}
                   >
-                    Show in Changes
+                    {t('notifications.showInChanges')}
                   </Link>
                 )}
                 {item.job_run_id !== null && (
@@ -80,7 +78,7 @@ export const NotificationsPage = () => {
                     search={{ run: item.job_run_id }}
                     onClick={() => item.read_at === null && markRead.mutate([item.id])}
                   >
-                    Show the changes
+                    {t('notifications.showTheChanges')}
                   </Link>
                 )}
                 {item.view_id !== null && (
@@ -89,11 +87,11 @@ export const NotificationsPage = () => {
                     params={{ workspace, viewId: item.view_id }}
                     onClick={() => item.read_at === null && markRead.mutate([item.id])}
                   >
-                    Open view
+                    {t('notifications.openView')}
                   </Link>
                 )}
                 {item.kind === 'view.changed' && item.view_id === null && (
-                  <span className={styles.meta}>This view is no longer available.</span>
+                  <span className={styles.meta}>{t('notifications.thisViewIsNoLonger')}</span>
                 )}
                 {item.read_at === null && (
                   <Button
@@ -102,7 +100,7 @@ export const NotificationsPage = () => {
                     tone="neutral"
                     onClick={() => markRead.mutate([item.id])}
                   >
-                    Mark as read
+                    {t('notifications.markAsRead')}
                   </Button>
                 )}
               </div>

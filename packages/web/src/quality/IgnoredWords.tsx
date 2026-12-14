@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
@@ -47,7 +48,7 @@ export const IgnoredWords = ({ canEdit }: { canEdit: boolean }) => {
   });
 
   const localeItems = [
-    { value: ALL_LOCALES, label: 'Every language' },
+    { value: ALL_LOCALES, label: t('quality.everyLanguage') },
     ...(locales.data ?? []).map(candidate => ({ value: candidate.code, label: candidate.label }))
   ];
   const localeLabel = (code: string) =>
@@ -62,11 +63,9 @@ export const IgnoredWords = ({ canEdit }: { canEdit: boolean }) => {
   return (
     <section className={styles.section} aria-labelledby="ignored-words">
       <h2 id="ignored-words" className={styles.heading}>
-        Dictionary
+        {t('quality.dictionary')}
       </h2>
-      <p className={styles.muted}>
-        Words, such as brand names, that are not reported as misspelled.
-      </p>
+      <p className={styles.muted}>{t('quality.wordsSuchAsBrandNames')}</p>
       {canEdit && (
         <form className={styles.filters} onSubmit={submit}>
           <Input
@@ -74,13 +73,13 @@ export const IgnoredWords = ({ canEdit }: { canEdit: boolean }) => {
             className={styles.word}
             required
             maxLength={100}
-            aria-label="Word"
-            placeholder="Word"
+            aria-label={t('quality.word')}
+            placeholder={t('quality.word')}
             value={word}
             onChange={event => setWord(event.target.value)}
           />
           <Select items={localeItems} value={locale} onValueChange={v => setLocale(String(v))}>
-            <SelectTrigger aria-label="Language" size="sm" />
+            <SelectTrigger aria-label={t('quality.language')} size="sm" />
             <SelectContent>
               {localeItems.map(item => (
                 <SelectItem key={item.value} value={item.value}>
@@ -90,7 +89,7 @@ export const IgnoredWords = ({ canEdit }: { canEdit: boolean }) => {
             </SelectContent>
           </Select>
           <Button type="submit" size="sm" disabled={add.isPending}>
-            Add word
+            {t('quality.addWord')}
           </Button>
         </form>
       )}
@@ -99,9 +98,9 @@ export const IgnoredWords = ({ canEdit }: { canEdit: boolean }) => {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Word</TableHead>
-              <TableHead>Language</TableHead>
-              {canEdit && <TableHead align="end">Actions</TableHead>}
+              <TableHead>{t('quality.word')}</TableHead>
+              <TableHead>{t('quality.language')}</TableHead>
+              {canEdit && <TableHead align="end">{t('common.actions')}</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -116,11 +115,11 @@ export const IgnoredWords = ({ canEdit }: { canEdit: boolean }) => {
                       size="sm"
                       variant="ghost"
                       tone="neutral"
-                      aria-label={`Remove ${entry.word}`}
+                      aria-label={t('quality.remove3', { word: entry.word })}
                       disabled={remove.isPending}
                       onClick={() => remove.mutate(entry.id)}
                     >
-                      Remove
+                      {t('common.remove')}
                     </Button>
                   </TableCell>
                 )}

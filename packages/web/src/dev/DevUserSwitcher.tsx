@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
@@ -73,15 +74,15 @@ export const DevUserSwitcher = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Switch user (dev)</DialogTitle>
+          <DialogTitle>{t('common.switchUserDev')}</DialogTitle>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             {unlocked ? (
               <Field>
-                <FieldLabel>User</FieldLabel>
+                <FieldLabel>{t('common.user')}</FieldLabel>
                 <Select value={userId} onValueChange={setUserId}>
-                  <SelectTrigger placeholder="Choose a user" />
+                  <SelectTrigger placeholder={t('dev.chooseAUser')} />
                   <SelectContent>
                     {users.data.map(user => (
                       <SelectItem
@@ -96,10 +97,10 @@ export const DevUserSwitcher = ({
                 </Select>
               </Field>
             ) : checkingKey ? (
-              <p role="status">Checking developer key…</p>
+              <p role="status">{t('dev.checkingDeveloperKey')}</p>
             ) : (
               <Field>
-                <FieldLabel>Developer key</FieldLabel>
+                <FieldLabel>{t('dev.developerKey')}</FieldLabel>
                 <Input
                   required
                   type="password"
@@ -117,7 +118,7 @@ export const DevUserSwitcher = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
@@ -127,7 +128,7 @@ export const DevUserSwitcher = ({
                   : checkingKey || !enteredKey.trim() || unlock.isPending
               }
             >
-              {unlocked ? 'Switch user' : 'Unlock'}
+              {unlocked ? t('dev.switchUser') : t('dev.unlock')}
             </Button>
           </DialogActions>
         </DialogForm>

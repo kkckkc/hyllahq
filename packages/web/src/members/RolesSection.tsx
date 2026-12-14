@@ -1,4 +1,6 @@
-import { CAPABILITY_INFO } from '@hyllahq/api-types/permissions';
+import { roleLabel } from '../i18n/labels';
+import { capabilityLabel } from '../i18n/labels';
+import { format, t } from '../i18n/i18n';
 import type { Role } from '@hyllahq/api-types/rolesContract';
 import {
   AlertDialog,
@@ -51,14 +53,14 @@ export const RolesSection = () => {
     <section className={styles.section}>
       <div className={styles.sectionHeader}>
         <div>
-          <h2 className={styles.sectionTitle}>Roles</h2>
+          <h2 className={styles.sectionTitle}>{t('common.roles')}</h2>
           <p className={styles.sectionHint}>
-            {roles.data ? `${roles.data.length} roles. ` : ''}What each role can do. Give them to
-            members above.
+            {roles.data ? t('members.roles2', { total: roles.data.length }) : ''}
+            {t('members.whatEachRoleCanDo')}
           </p>
         </div>
         <Button variant="outline" tone="neutral" onClick={() => setDialog({ role: null })}>
-          New role
+          {t('members.newRole')}
         </Button>
       </div>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
@@ -66,9 +68,9 @@ export const RolesSection = () => {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Role</TableHead>
-              <TableHead>Can</TableHead>
-              <TableHead>Members</TableHead>
+              <TableHead>{t('common.role')}</TableHead>
+              <TableHead>{t('members.can')}</TableHead>
+              <TableHead>{t('common.members')}</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
@@ -77,18 +79,14 @@ export const RolesSection = () => {
               <TableRow key={role.id}>
                 <TableCell>
                   <span className={styles.name}>
-                    <span className={styles.nameText}>{role.label}</span>
+                    <span className={styles.nameText}>{roleLabel(role)}</span>
                     <span className={styles.sub}>
-                      {role.is_system ? 'Standard' : (role.description ?? '')}
+                      {role.is_system ? t('members.standard') : (role.description ?? '')}
                     </span>
                   </span>
                 </TableCell>
-                <TableCell>
-                  {role.capabilities
-                    .map(capability => CAPABILITY_INFO[capability].label)
-                    .join(', ')}
-                </TableCell>
-                <TableCell>{role.member_count}</TableCell>
+                <TableCell>{role.capabilities.map(capabilityLabel).join(', ')}</TableCell>
+                <TableCell>{format().number(role.member_count)}</TableCell>
                 <TableCell>
                   {!role.is_system && (
                     <span className={styles.actions}>
@@ -99,14 +97,16 @@ export const RolesSection = () => {
                               variant="ghost"
                               tone="neutral"
                               size="sm"
-                              aria-label={`Actions for ${role.label}`}
+                              aria-label={t('members.actionsFor2', { role: roleLabel(role) })}
                             />
                           }
                         >
                           <MoreIcon />
                         </MenuTrigger>
                         <MenuContent align="end">
-                          <MenuItem onClick={() => setDialog({ role })}>Edit</MenuItem>
+                          <MenuItem onClick={() => setDialog({ role })}>
+                            {t('common.edit')}
+                          </MenuItem>
                           <MenuItem
                             tone="danger"
                             icon={<TrashIcon />}
@@ -115,7 +115,7 @@ export const RolesSection = () => {
                               setDeleting(role);
                             }}
                           >
-                            Delete
+                            {t('common.delete')}
                           </MenuItem>
                         </MenuContent>
                       </Menu>
@@ -136,19 +136,17 @@ export const RolesSection = () => {
       )}
       <AlertDialog open={deleting !== null} onOpenChange={open => !open && setDeleting(null)}>
         <AlertDialogContent>
-          <AlertDialogTitle>Delete {deleting?.label}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            A role that users still hold cannot be deleted. Take it from them first.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{t('common.delete2', { deleting: deleting?.label })}</AlertDialogTitle>
+          <AlertDialogDescription>{t('members.aRoleThatUsersStill')}</AlertDialogDescription>
           <AlertDialogActions>
             <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-              Cancel
+              {t('common.cancel')}
             </AlertDialogClose>
             <AlertDialogClose
               render={<Button tone="danger" />}
               onClick={() => deleting && remove.mutate(deleting.id)}
             >
-              Delete
+              {t('common.delete')}
             </AlertDialogClose>
           </AlertDialogActions>
         </AlertDialogContent>

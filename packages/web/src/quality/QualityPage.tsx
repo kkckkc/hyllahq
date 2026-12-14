@@ -1,3 +1,4 @@
+import { format, t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import {
@@ -38,18 +39,18 @@ const LowestRecords = ({
   const workspace = useWorkspaceId();
   const lowest = useQuery(lowestQualityQuery(workspace, entityTypeId, channel, locale));
   return (
-    <section className={styles.section} aria-label={`Lowest scores, ${title}`}>
-      <h2 className={styles.heading}>Lowest scores, {title}</h2>
+    <section className={styles.section} aria-label={t('quality.lowestScores', { title })}>
+      <h2 className={styles.heading}>{t('quality.lowestScores', { title })}</h2>
       {lowest.error && <p role="alert">{errorMessage(lowest.error)}</p>}
       {lowest.data?.items.length === 0 && (
-        <p className={styles.muted}>Every record has a full score.</p>
+        <p className={styles.muted}>{t('quality.everyRecordHasAFull')}</p>
       )}
       {(lowest.data?.items.length ?? 0) > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Record</TableHead>
-              <TableHead align="end">Score</TableHead>
+              <TableHead>{t('common.record')}</TableHead>
+              <TableHead align="end">{t('quality.score')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -67,7 +68,7 @@ const LowestRecords = ({
                     {item.title ?? item.entity_id}
                   </Link>
                 </TableCell>
-                <TableCell align="end">{item.score}%</TableCell>
+                <TableCell align="end">{format().percent(item.score)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -96,7 +97,9 @@ export const QualityPage = () => {
 
   const cells = overview.data?.cells ?? [];
   const localeLabel = (code: string) =>
-    code === '' ? 'All' : (locales.data?.find(locale => locale.code === code)?.label ?? code);
+    code === ''
+      ? t('common.all')
+      : (locales.data?.find(locale => locale.code === code)?.label ?? code);
   const scored = (channels.data ?? []).filter(channel =>
     cells.some(cell => cell.channel === channel.code)
   );
@@ -110,9 +113,9 @@ export const QualityPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Distribution"
-        title="Quality"
-        subtitle="How well the records meet the quality criteria, per channel and locale"
+        eyebrow={t('common.distribution')}
+        title={t('common.quality')}
+        subtitle={t('quality.howWellTheRecordsMeet')}
       >
         {canEdit && (
           <Button
@@ -122,13 +125,13 @@ export const QualityPage = () => {
             disabled={recheck.isPending}
             onClick={() => recheck.mutate()}
           >
-            Check everything again
+            {t('quality.checkEverythingAgain')}
           </Button>
         )}
       </PageHeader>
       {recheck.isSuccess && (
         <p className={styles.muted} role="status">
-          Every record is queued to be checked again.
+          {t('quality.everyRecordIsQueuedTo')}
         </p>
       )}
       {entityTypes.data && entityTypeId && (
@@ -141,7 +144,7 @@ export const QualityPage = () => {
               setSelected(undefined);
             }}
           >
-            <SelectTrigger aria-label="Entity type" size="sm" />
+            <SelectTrigger aria-label={t('common.entityType')} size="sm" />
             <SelectContent>
               {entityTypes.data.map(type => (
                 <SelectItem key={type.id} value={type.id}>
@@ -153,18 +156,15 @@ export const QualityPage = () => {
         </div>
       )}
       {failure && <p role="alert">{errorMessage(failure)}</p>}
-      {entityTypeId && overview.isPending && <p className={styles.muted}>Loading…</p>}
+      {entityTypeId && overview.isPending && <p className={styles.muted}>{t('common.loading')}</p>}
       {overview.data && scored.length === 0 && (
-        <p className={styles.muted}>
-          Nothing is scored yet. Add quality criteria on the entity type; scores are computed in the
-          background.
-        </p>
+        <p className={styles.muted}>{t('quality.nothingIsScoredYetAdd')}</p>
       )}
       {scored.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Channel</TableHead>
+              <TableHead>{t('common.channel')}</TableHead>
               {columns.map(locale => (
                 <TableHead key={locale}>{localeLabel(locale)}</TableHead>
               ))}
@@ -185,12 +185,21 @@ export const QualityPage = () => {
                           type="button"
                           className={styles.cell}
                           aria-pressed={shown === cell}
-                          aria-label={`${channel.label} ${localeLabel(locale)}: average ${cell.score}%, ${cell.below} of ${cell.entities} records below 100%`}
+                          aria-label={t('quality.averageOfRecordsBelow100', {
+                            channel: channel.label,
+                            localeLabel: localeLabel(locale),
+                            score: cell.score,
+                            below: cell.below,
+                            entities: cell.entities
+                          })}
                           onClick={() => setSelected({ channel: channel.code, locale })}
                         >
                           <span className={styles.score}>{cell.score}%</span>
                           <span className={styles.detail}>
-                            {cell.below} of {cell.entities} records below 100%
+                            {t('quality.ofRecordsBelow100', {
+                              below: cell.below,
+                              entities: cell.entities
+                            })}
                           </span>
                         </button>
                       ) : (

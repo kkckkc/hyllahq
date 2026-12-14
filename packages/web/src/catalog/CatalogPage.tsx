@@ -1,3 +1,5 @@
+import { statusLabel } from './statusLabel';
+import { format, t } from '../i18n/i18n';
 import {
   type AttributeFilter,
   type EntityStatus,
@@ -86,8 +88,6 @@ const listColumnTypes: readonly string[] = [
   'multi_select'
 ];
 const SEARCH_DELAY_MS = 300;
-
-const statusLabel = (status: EntityStatus) => status.charAt(0).toUpperCase() + status.slice(1);
 
 /** The root records of one entity type, paged and searchable. The URL holds the page and filters. */
 export const CatalogPage = ({
@@ -202,19 +202,25 @@ export const CatalogPage = ({
       : [
           {
             key: 'family',
-            label: `Family: ${families.data?.find(one => one.id === search.family)?.label ?? '…'}`,
+            label: t('catalog.familyFilter', {
+              family: families.data?.find(one => one.id === search.family)?.label ?? '…'
+            }),
             next: { family: undefined }
           }
         ]),
     ...(search.category === undefined
       ? []
-      : [{ key: 'category', label: 'Category', next: { category: undefined } }]),
+      : [{ key: 'category', label: t('catalog.category'), next: { category: undefined } }]),
     ...(search.attributes ?? []).map(filter => {
       const attribute = attributes.data?.find(one => one.id === filter.attribute_id);
       const measure = attribute && measureOf(attribute);
       const bounds = [
-        filter.min === undefined ? '' : `from ${fromBaseAmount(filter.min, measure)}`,
-        filter.max === undefined ? '' : `to ${fromBaseAmount(filter.max, measure)}`
+        filter.min === undefined
+          ? ''
+          : t('catalog.rangeFrom', { min: fromBaseAmount(filter.min, measure) }),
+        filter.max === undefined
+          ? ''
+          : t('catalog.rangeTo', { max: fromBaseAmount(filter.max, measure) })
       ];
       const text = filter.values
         ? filter.values.map(value => (attribute ? facetLabel(attribute, value) : value)).join(', ')
@@ -244,14 +250,14 @@ export const CatalogPage = ({
         <Input
           className={styles.search}
           type="search"
-          aria-label="Search records"
-          placeholder="Search name, identifier or any value…"
+          aria-label={t('catalog.searchRecords')}
+          placeholder={t('catalog.searchNameIdentifierOrAny')}
           value={typed}
           onChange={event => setTyped(event.target.value)}
         />
         {typed !== '' && !isSearchable(typed) && (
           <span className={styles.muted} role="status">
-            Type at least {MIN_SEARCH_LENGTH} characters to search
+            {t('catalog.typeAtLeastCharactersTo', { MIN_SEARCH_LENGTH })}
           </span>
         )}
       </div>
@@ -276,9 +282,9 @@ export const CatalogPage = ({
         </div>
         <div className={styles.page}>
           <PageHeader
-            eyebrow="Catalog"
+            eyebrow={t('common.catalog')}
             title={entityType.label}
-            subtitle={records.data ? `${total} records` : undefined}
+            subtitle={records.data ? t('catalog.records', { count: total }) : undefined}
           >
             {canEdit && (
               <Button
@@ -291,7 +297,7 @@ export const CatalogPage = ({
                   })
                 }
               >
-                {view ? `Open ${total} in bulk edit` : 'Bulk edit'}
+                {view ? t('catalog.openInBulkEdit', { total }) : t('catalog.bulkEdit')}
               </Button>
             )}
             {canEdit && (
@@ -303,12 +309,12 @@ export const CatalogPage = ({
                   })
                 }
               >
-                New record
+                {t('catalog.newRecord')}
               </Button>
             )}
           </PageHeader>
           {search.view !== undefined && views.data && !view && (
-            <p role="alert">This view is no longer available.</p>
+            <p role="alert">{t('catalog.thisViewIsNoLonger')}</p>
           )}
           <ViewBar
             entityTypeId={entityTypeId}
@@ -317,7 +323,7 @@ export const CatalogPage = ({
             onSearchChange={onSearchChange}
           />
           <div className={styles.filters}>
-            <div role="tablist" aria-label="Status" className={styles.tabs}>
+            <div role="tablist" aria-label={t('common.status')} className={styles.tabs}>
               {[ALL, ...entityStatuses].map(status => (
                 <button
                   key={status}
@@ -333,7 +339,7 @@ export const CatalogPage = ({
                     })
                   }
                 >
-                  {status === ALL ? 'All' : statusLabel(status as EntityStatus)}
+                  {status === ALL ? t('common.all') : statusLabel(status as EntityStatus)}
                   {status !== ALL && statusCounts.data && (
                     <span className={styles.muted}>
                       {' '}
@@ -346,7 +352,7 @@ export const CatalogPage = ({
             {catalogs.data && catalogs.data.length > 0 && (
               <Select
                 items={[
-                  { value: ALL, label: 'Any catalog' },
+                  { value: ALL, label: t('catalog.anyCatalog') },
                   ...catalogs.data.map(catalog => ({
                     value: catalog.code,
                     label: catalog.label
@@ -361,9 +367,9 @@ export const CatalogPage = ({
                   })
                 }
               >
-                <SelectTrigger aria-label="Catalog" size="sm" />
+                <SelectTrigger aria-label={t('common.catalog')} size="sm" />
                 <SelectContent>
-                  <SelectItem value={ALL}>Any catalog</SelectItem>
+                  <SelectItem value={ALL}>{t('catalog.anyCatalog')}</SelectItem>
                   {catalogs.data.map(catalog => (
                     <SelectItem key={catalog.code} value={catalog.code}>
                       {catalog.label}
@@ -375,15 +381,15 @@ export const CatalogPage = ({
             {channels.data && channels.data.length > 0 && (
               <Select
                 items={[
-                  { value: ALL, label: 'Any channel' },
+                  { value: ALL, label: t('catalog.anyChannel') },
                   ...channels.data.map(channel => ({ value: channel.code, label: channel.label }))
                 ]}
                 value={search.channel ?? ALL}
                 onValueChange={value => chooseChannel(value === ALL ? undefined : String(value))}
               >
-                <SelectTrigger aria-label="Channel" size="sm" />
+                <SelectTrigger aria-label={t('common.channel')} size="sm" />
                 <SelectContent>
-                  <SelectItem value={ALL}>Any channel</SelectItem>
+                  <SelectItem value={ALL}>{t('catalog.anyChannel')}</SelectItem>
                   {channels.data.map(channel => (
                     <SelectItem key={channel.code} value={channel.code}>
                       {channel.label}
@@ -395,10 +401,10 @@ export const CatalogPage = ({
             {locales.data && locales.data.length > 0 && (
               <Select
                 items={[
-                  { value: ALL, label: 'Values in any locale' },
+                  { value: ALL, label: t('catalog.valuesInAnyLocale') },
                   ...locales.data.map(locale => ({
                     value: locale.code,
-                    label: `Values in ${locale.label}`
+                    label: t('catalog.valuesIn', { locale: locale.label })
                   }))
                 ]}
                 value={search.locale ?? ALL}
@@ -410,12 +416,12 @@ export const CatalogPage = ({
                   })
                 }
               >
-                <SelectTrigger aria-label="Locale of values" size="sm" />
+                <SelectTrigger aria-label={t('catalog.localeOfValues')} size="sm" />
                 <SelectContent>
-                  <SelectItem value={ALL}>Values in any locale</SelectItem>
+                  <SelectItem value={ALL}>{t('catalog.valuesInAnyLocale')}</SelectItem>
                   {locales.data.map(locale => (
                     <SelectItem key={locale.code} value={locale.code}>
-                      Values in {locale.label}
+                      {t('catalog.valuesIn', { locale: locale.label })}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -424,10 +430,10 @@ export const CatalogPage = ({
             {locales.data && locales.data.length > 0 && (
               <Select
                 items={[
-                  { value: ALL, label: 'Any translation state' },
+                  { value: ALL, label: t('catalog.anyTranslationState') },
                   ...locales.data.map(locale => ({
                     value: locale.code,
-                    label: `Outdated in ${locale.label}`
+                    label: t('catalog.outdatedIn', { locale: locale.label })
                   }))
                 ]}
                 value={search.outdated ?? ALL}
@@ -439,12 +445,12 @@ export const CatalogPage = ({
                   })
                 }
               >
-                <SelectTrigger aria-label="Outdated translations" size="sm" />
+                <SelectTrigger aria-label={t('catalog.outdatedTranslations')} size="sm" />
                 <SelectContent>
-                  <SelectItem value={ALL}>Any translation state</SelectItem>
+                  <SelectItem value={ALL}>{t('catalog.anyTranslationState')}</SelectItem>
                   {locales.data.map(locale => (
                     <SelectItem key={locale.code} value={locale.code}>
-                      Outdated in {locale.label}
+                      {t('catalog.outdatedIn', { locale: locale.label })}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -452,7 +458,7 @@ export const CatalogPage = ({
             )}
             {scorings.length > 0 && (
               <Select
-                items={[{ value: ALL, label: 'Completeness' }, ...scorings]}
+                items={[{ value: ALL, label: t('common.completeness') }, ...scorings]}
                 value={scoring ?? ALL}
                 onValueChange={value => {
                   const [channel, locale] = String(value).split('|');
@@ -465,9 +471,9 @@ export const CatalogPage = ({
                   });
                 }}
               >
-                <SelectTrigger aria-label="Completeness for" size="sm" />
+                <SelectTrigger aria-label={t('catalog.completenessFor')} size="sm" />
                 <SelectContent>
-                  <SelectItem value={ALL}>Completeness</SelectItem>
+                  <SelectItem value={ALL}>{t('common.completeness')}</SelectItem>
                   {scorings.map(option => (
                     <SelectItem key={option.value} value={option.value}>
                       {option.label}
@@ -490,7 +496,7 @@ export const CatalogPage = ({
                   })
                 }
               >
-                Incomplete only
+                {t('catalog.incompleteOnly')}
               </Button>
             )}
             <ColumnChooser
@@ -507,7 +513,7 @@ export const CatalogPage = ({
                   variant="outline"
                   tone="neutral"
                   size="sm"
-                  aria-label={`Remove filter ${chip.label}`}
+                  aria-label={t('catalog.removeFilter', { chip: chip.label })}
                   onClick={() => onSearchChange({ ...search, ...chip.next, page: undefined })}
                 >
                   {chip.label} ×
@@ -520,17 +526,17 @@ export const CatalogPage = ({
             <>
               {canEdit && selectedCount > 0 && (
                 <div className={styles.selection} role="status">
-                  <span>{selectedCount.toLocaleString('en')} selected</span>
+                  <span>{t('catalog.selected', { total: format().number(selectedCount) })}</span>
                   {!selection.all && total > selection.ids.size && (
                     <Button variant="ghost" size="sm" onClick={selection.selectAll}>
-                      Select all {total.toLocaleString('en')} matching
+                      {t('catalog.selectAllMatching', { total: format().number(total) })}
                     </Button>
                   )}
                   <Button size="sm" onClick={() => setBulkOpen(true)}>
-                    Bulk action
+                    {t('catalog.bulkAction')}
                   </Button>
                   <Button variant="ghost" tone="neutral" size="sm" onClick={selection.clear}>
-                    Clear
+                    {t('catalog.clear')}
                   </Button>
                 </div>
               )}
@@ -540,21 +546,21 @@ export const CatalogPage = ({
                     {canEdit && (
                       <TableHead>
                         <Checkbox
-                          aria-label="Select all on this page"
+                          aria-label={t('common.selectAllOnThisPage')}
                           checked={pageIds.length > 0 && onPage === pageIds.length}
                           indeterminate={onPage > 0 && onPage < pageIds.length}
                           onCheckedChange={checked => selection.set(pageIds, checked === true)}
                         />
                       </TableHead>
                     )}
-                    <TableHead>Record</TableHead>
-                    <TableHead>Family</TableHead>
+                    <TableHead>{t('common.record')}</TableHead>
+                    <TableHead>{t('common.family')}</TableHead>
                     {records.data.columns.map(column => (
                       <TableHead key={column.attribute_id}>{column.label}</TableHead>
                     ))}
-                    {scoring !== undefined && <TableHead>Completeness</TableHead>}
-                    <TableHead>Status</TableHead>
-                    <TableHead align="end">Updated</TableHead>
+                    {scoring !== undefined && <TableHead>{t('common.completeness')}</TableHead>}
+                    <TableHead>{t('common.status')}</TableHead>
+                    <TableHead align="end">{t('common.updated')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -564,7 +570,7 @@ export const CatalogPage = ({
                         {canEdit && (
                           <TableCell>
                             <Checkbox
-                              aria-label={`Select ${title}`}
+                              aria-label={t('catalog.select', { title })}
                               checked={selection.has(entity.id)}
                               onCheckedChange={checked =>
                                 // Unticking one of all matching leaves the rest of the page
@@ -597,7 +603,7 @@ export const CatalogPage = ({
                         ))}
                         {scoring !== undefined && (
                           <TableCell>
-                            {completeness === undefined ? '-' : `${completeness}%`}
+                            {completeness === undefined ? '-' : format().percent(completeness)}
                           </TableCell>
                         )}
                         <TableCell>
@@ -621,14 +627,12 @@ export const CatalogPage = ({
               {total === 0 && (
                 <p className={styles.muted}>
                   {Object.keys(filter).length === 0
-                    ? 'There are no records of this type yet.'
-                    : 'No records match.'}
+                    ? t('catalog.thereAreNoRecordsOf')
+                    : t('catalog.noRecordsMatch')}
                 </p>
               )}
               <div className={styles.pager}>
-                <span className={styles.muted}>
-                  {first}-{last} of {total}
-                </span>
+                <span className={styles.muted}>{t('common.of', { first, last, total })}</span>
                 <Button
                   variant="ghost"
                   tone="neutral"
@@ -636,7 +640,7 @@ export const CatalogPage = ({
                   disabled={page <= 1}
                   onClick={() => goTo(page - 1)}
                 >
-                  Previous
+                  {t('common.previous')}
                 </Button>
                 <Button
                   variant="ghost"
@@ -645,7 +649,7 @@ export const CatalogPage = ({
                   disabled={last >= total}
                   onClick={() => goTo(page + 1)}
                 >
-                  Next
+                  {t('common.next')}
                 </Button>
               </div>
             </>

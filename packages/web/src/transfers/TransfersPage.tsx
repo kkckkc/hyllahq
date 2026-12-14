@@ -1,3 +1,4 @@
+import { format, t } from '../i18n/i18n';
 import type { TransferRun } from '@hyllahq/api-types/transfersContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -41,21 +42,58 @@ const TABS: {
   label: string;
   search: Pick<TransfersSearch, 'status' | 'kind'>;
 }[] = [
-  { label: 'All', search: {} },
-  { label: 'Running', search: { status: 'running' } },
-  { label: 'Failed', search: { status: 'failed' } },
-  { label: 'Imports', search: { kind: 'import' } },
-  { label: 'Exports', search: { kind: 'export' } },
-  { label: 'Bulk actions', search: { kind: 'bulk' } }
+  {
+    get label() {
+      return t('common.all');
+    },
+    search: {}
+  },
+  {
+    get label() {
+      return t('transfers.running');
+    },
+    search: { status: 'running' }
+  },
+  {
+    get label() {
+      return t('transfers.failed');
+    },
+    search: { status: 'failed' }
+  },
+  {
+    get label() {
+      return t('transfers.imports');
+    },
+    search: { kind: 'import' }
+  },
+  {
+    get label() {
+      return t('transfers.exports');
+    },
+    search: { kind: 'export' }
+  },
+  {
+    get label() {
+      return t('transfers.bulkActions');
+    },
+    search: { kind: 'bulk' }
+  }
 ];
 
 const KIND_LABELS: Record<TransferRun['kind'], string> = {
-  import: 'Import',
-  export: 'Export',
-  bulk: 'Bulk action'
+  get import() {
+    return t('transfers.kindImport');
+  },
+  get export() {
+    return t('transfers.kindExport');
+  },
+  get bulk() {
+    return t('transfers.kindBulk');
+  }
 };
 
-const kindLabel = (run: TransferRun) => (run.undo_of === null ? KIND_LABELS[run.kind] : 'Undo');
+const kindLabel = (run: TransferRun) =>
+  run.undo_of === null ? KIND_LABELS[run.kind] : t('transfers.kindUndo');
 
 const Progress = ({ run }: { run: TransferRun }) => {
   const ratio = progressRatio(run.progress);
@@ -65,7 +103,7 @@ const Progress = ({ run }: { run: TransferRun }) => {
       <progress
         className={styles.bar}
         data-status={run.status}
-        aria-label={`Progress of ${run.name}`}
+        aria-label={t('transfers.progressOf', { run: run.name })}
         {...(ratio === null || run.status === 'queued' ? {} : { value: ratio })}
       />
     </div>
@@ -126,52 +164,52 @@ const RunPanel = ({ id }: { id: string }) => {
   const failure = cancel.error ?? resume.error ?? download.error ?? errors.error;
 
   return (
-    <aside aria-label="Job detail" className={styles.panel}>
+    <aside aria-label={t('transfers.jobDetail')} className={styles.panel}>
       <div>
         <div className={styles.eyebrow}>{kindLabel(data)}</div>
         <h2 className={styles.panelTitle}>{data.name}</h2>
         <span className={styles.muted} role="status">
           {statusLabel(data)}
-          {data.started_at && ` · started ${relativeTime(data.started_at)}`}
-          {data.attempt_count > 1 && ` · attempt ${data.attempt_count}`}
+          {data.started_at &&
+            t('transfers.started', { relativeTime: relativeTime(data.started_at) })}
+          {data.attempt_count > 1 && t('transfers.attempt', { attempt_count: data.attempt_count })}
         </span>
       </div>
       <dl className={styles.tiles}>
         <div className={styles.tile}>
-          <dt>Processed</dt>
-          <dd>{data.progress.done.toLocaleString('en')}</dd>
+          <dt>{t('transfers.processed')}</dt>
+          <dd>{format().number(data.progress.done)}</dd>
         </div>
         <div className={styles.tile}>
-          <dt>Changed</dt>
-          <dd>{data.progress.changed.toLocaleString('en')}</dd>
+          <dt>{t('transfers.changed')}</dt>
+          <dd>{format().number(data.progress.changed)}</dd>
         </div>
         {data.kind !== 'export' && (
           <div className={styles.tile}>
-            <dt>{data.kind === 'bulk' ? 'Skipped' : 'Unchanged'}</dt>
-            <dd>{data.progress.unchanged.toLocaleString('en')}</dd>
+            <dt>{data.kind === 'bulk' ? t('common.skipped') : t('transfers.unchanged')}</dt>
+            <dd>{format().number(data.progress.unchanged)}</dd>
           </div>
         )}
         <div className={styles.tile}>
-          <dt>Failed</dt>
-          <dd className={failed > 0 ? styles.warning : undefined}>{failed.toLocaleString('en')}</dd>
+          <dt>{t('transfers.failed')}</dt>
+          <dd className={failed > 0 ? styles.warning : undefined}>{format().number(failed)}</dd>
         </div>
       </dl>
       <Progress run={data} />
       {(conflicts.data?.open ?? 0) > 0 && (
         <p>
           <Link to="/$workspace/conflicts" params={{ workspace }} search={{ job: id }}>
-            {conflicts.data?.open.toLocaleString('en')} changed{' '}
-            {conflicts.data?.open === 1 ? 'value was' : 'values were'} set by hand: review
+            {t('transfers.changedByHand', { count: conflicts.data?.open ?? 0 })}
           </Link>
         </p>
       )}
       {data.error && data.status !== 'cancelled' && (
-        <p className={styles.error}>Stopped: {data.error}</p>
+        <p className={styles.error}>{t('transfers.stopped', { error: data.error })}</p>
       )}
       <div className={styles.actions}>
         {data.can_resume && (
           <Button size="sm" disabled={resume.isPending} onClick={() => resume.mutate()}>
-            Resume from {resumePoint(data)}
+            {t('transfers.resumeFrom', { resumePoint: resumePoint(data) })}
           </Button>
         )}
         {data.can_cancel && (
@@ -182,17 +220,17 @@ const RunPanel = ({ id }: { id: string }) => {
             disabled={cancel.isPending}
             onClick={() => cancel.mutate()}
           >
-            Cancel
+            {t('common.cancel')}
           </Button>
         )}
         {data.can_manage && data.kind === 'export' && data.status === 'succeeded' && data.file && (
           <Button size="sm" variant="ghost" tone="neutral" onClick={() => download.mutate('file')}>
-            Download {data.file.name}
+            {t('transfers.download', { name: data.file.name })}
           </Button>
         )}
         {data.can_undo && (
           <Button size="sm" variant="ghost" tone="danger" onClick={() => setConfirmingUndo(true)}>
-            Undo changes
+            {t('transfers.undoChanges')}
           </Button>
         )}
         {data.can_manage && listed > 0 && (
@@ -202,31 +240,33 @@ const RunPanel = ({ id }: { id: string }) => {
             tone="neutral"
             onClick={() => download.mutate('errors')}
           >
-            {data.kind === 'bulk' ? 'Download skipped and failed' : 'Download error report'}
+            {data.kind === 'bulk'
+              ? t('transfers.downloadSkippedAndFailed')
+              : t('transfers.downloadErrorReport')}
           </Button>
         )}
       </div>
       {data.undo_of !== null && (
         <p>
           <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: data.undo_of }}>
-            Show the action this undoes
+            {t('transfers.showTheActionThisUndoes')}
           </Link>
         </p>
       )}
       {data.undo_run_id !== null && (
         <p>
           <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: data.undo_run_id }}>
-            Show the undo of this action
+            {t('transfers.showTheUndoOfThis')}
           </Link>
         </p>
       )}
       <ConfirmDialog
         open={confirmingUndo}
-        title={`Undo “${data.name}”?`}
-        description="Every value it changed is put back, except values that have been changed since."
+        title={t('transfers.undo', { data: data.name })}
+        description={t('transfers.everyValueItChangedIs')}
         error={undo.error ? errorMessage(undo.error) : undefined}
         pending={undo.isPending}
-        confirmLabel="Undo changes"
+        confirmLabel={t('transfers.undoChanges')}
         onConfirm={() => undo.mutate()}
         onClose={() => {
           undo.reset();
@@ -238,23 +278,20 @@ const RunPanel = ({ id }: { id: string }) => {
           {errorMessage(failure)}
         </p>
       )}
-      {!data.can_manage && (
-        <p className={styles.muted}>
-          The record errors and files are for the user who started the job and workspace
-          administrators, with access to all the data the job was started with.
-        </p>
-      )}
+      {!data.can_manage && <p className={styles.muted}>{t('transfers.theRecordErrorsAndFiles')}</p>}
       {data.can_manage && data.kind === 'bulk' && (
         <BulkChanges id={id} changed={data.progress.changed} />
       )}
       {data.can_manage && (
         <section className={styles.errors} aria-labelledby="record-errors">
           <h3 id="record-errors" className={styles.sectionTitle}>
-            {data.kind === 'bulk' ? 'Skipped and failed' : 'Record errors'}
+            {data.kind === 'bulk' ? t('transfers.skippedAndFailed') : t('transfers.recordErrors')}
           </h3>
           {errors.data?.items.length === 0 && (
             <p className={styles.muted}>
-              {data.kind === 'bulk' ? 'Nothing was skipped.' : 'No record errors.'}
+              {data.kind === 'bulk'
+                ? t('transfers.nothingWasSkipped')
+                : t('transfers.noRecordErrors')}
             </p>
           )}
           <ul className={styles.errorList}>
@@ -270,7 +307,7 @@ const RunPanel = ({ id }: { id: string }) => {
             ))}
           </ul>
           {errors.data?.next != null && (
-            <p className={styles.muted}>Download the report for all of them.</p>
+            <p className={styles.muted}>{t('transfers.downloadTheReportForAll')}</p>
           )}
         </section>
       )}
@@ -302,23 +339,23 @@ export const TransfersPage = ({
     <div className={styles.layout}>
       <div className={styles.page}>
         <PageHeader
-          eyebrow="Data in & out"
-          title="Jobs"
-          subtitle="Imports, exports and bulk actions run in the background. A job that stops can be resumed where it stopped, and errors are reported per record."
+          eyebrow={t('common.dataInOut')}
+          title={t('common.jobs')}
+          subtitle={t('transfers.importsExportsAndBulkActions')}
         >
           {canImport && (
             <Button onClick={() => navigate({ to: '/$workspace/import', params: { workspace } })}>
-              Import CSV
+              {t('transfers.importCsv')}
             </Button>
           )}
           {canView && (
             <Button variant="ghost" tone="neutral" onClick={() => setExporting(true)}>
-              Export CSV
+              {t('transfers.exportCsv')}
             </Button>
           )}
         </PageHeader>
 
-        <fieldset className={styles.tabs} aria-label="Show">
+        <fieldset className={styles.tabs} aria-label={t('common.show')}>
           {TABS.map(candidate => (
             <button
               key={candidate.label}
@@ -337,11 +374,11 @@ export const TransfersPage = ({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Job</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Progress</TableHead>
-                <TableHead>Errors</TableHead>
-                <TableHead>Started</TableHead>
+                <TableHead>{t('common.job')}</TableHead>
+                <TableHead>{t('common.status')}</TableHead>
+                <TableHead>{t('common.progress')}</TableHead>
+                <TableHead>{t('transfers.errors')}</TableHead>
+                <TableHead>{t('transfers.started2')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -367,7 +404,7 @@ export const TransfersPage = ({
                     <Progress run={run} />
                   </TableCell>
                   <TableCell className={run.progress.failed > 0 ? styles.warning : undefined}>
-                    {run.progress.failed.toLocaleString('en')}
+                    {format().number(run.progress.failed)}
                   </TableCell>
                   <TableCell className={styles.muted}>
                     {relativeTime(run.started_at ?? run.created_at)}
@@ -378,7 +415,9 @@ export const TransfersPage = ({
           </Table>
         )}
         {runs.data && items.length === 0 && (
-          <p className={styles.muted}>{tab === TABS[0] ? 'No jobs yet.' : 'No jobs match.'}</p>
+          <p className={styles.muted}>
+            {tab === TABS[0] ? t('transfers.noJobsYet') : t('transfers.noJobsMatch')}
+          </p>
         )}
       </div>
       {selected && <RunPanel key={selected} id={selected} />}

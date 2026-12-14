@@ -1,0 +1,30 @@
+export const modelTransfer = {
+  moveTheDataModelAnd:
+    'Move the data model and settings to another workspace: try a change in a test workspace, export it and import it where it is to be used. Records, members and secrets are never included.',
+  export: 'Export',
+  theModelAndSettingsOf: 'The model and settings of this workspace as a file.',
+  exportModel: 'Export model',
+  modelFileFromAnotherWorkspace: 'Model file from another workspace',
+  imported: 'Imported {{imported}}.',
+  workingOutWhatWouldChange: 'Working out what would change…',
+  addedChanged: '{{added}} added, {{changed}} changed,',
+  removed: '{{removed}} removed',
+  onlyInThisWorkspace: '{{removed}} only in this workspace',
+  nothingWasImportedAsThe:
+    'Nothing was imported, as the outcome is not the one previewed. Check it and try again.',
+  nothingCanBeImportedUntil: 'Nothing can be imported until these are solved',
+  storedValuesThatCannotBe: 'Stored values that cannot be kept',
+  removed2: 'Removed',
+  thisWorkspaceAlreadyMatchesThe: 'This workspace already matches the file.',
+  alsoRemoveWhatIsOnly: 'Also remove what is only in this workspace',
+  discardTheValuesThatCannot: 'Discard the values that cannot be kept',
+  families: 'Families',
+  variantLevels: 'Variant levels',
+  qualityCriteria: 'Quality criteria',
+  ignoredWords: 'Ignored words',
+  added: 'Added',
+  changed: 'Changed',
+  onlyHere: 'Only here',
+  notJson: 'The file is not JSON',
+  notAModel: 'The file is not a model exported from HyllaHQ'
+};

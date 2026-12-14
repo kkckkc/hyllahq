@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { unmetPasswordRules } from '@hyllahq/api-types/passwordPolicy';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -64,18 +65,18 @@ export const PasswordDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{own ? 'Change password' : `New password for ${name}`}</DialogTitle>
+          <DialogTitle>
+            {own ? t('common.changePassword') : t('users.newPasswordFor', { name })}
+          </DialogTitle>
           <DialogDescription>
-            {own
-              ? 'You stay signed in here. Other devices are signed out.'
-              : 'The user is signed out everywhere and signs in again with the new password.'}
+            {own ? t('users.youStaySignedInHere') : t('users.theUserIsSignedOut')}
           </DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             {own && (
               <Field>
-                <FieldLabel>Current password</FieldLabel>
+                <FieldLabel>{t('users.currentPassword')}</FieldLabel>
                 <Input
                   required
                   type="password"
@@ -86,7 +87,7 @@ export const PasswordDialog = ({
               </Field>
             )}
             <Field>
-              <FieldLabel>New password</FieldLabel>
+              <FieldLabel>{t('common.newPassword')}</FieldLabel>
               <Input
                 required
                 type="password"
@@ -97,7 +98,7 @@ export const PasswordDialog = ({
             </Field>
             <PasswordRules password={password} personal={own ? undefined : [name]} />
             <Field>
-              <FieldLabel>Repeat the new password</FieldLabel>
+              <FieldLabel>{t('users.repeatTheNewPassword')}</FieldLabel>
               <Input
                 required
                 type="password"
@@ -108,13 +109,13 @@ export const PasswordDialog = ({
             </Field>
             {(mismatch || error !== null) && (
               <p className={dialogStyles.error} role="alert">
-                {mismatch ? 'The passwords do not match' : errorMessage(error)}
+                {mismatch ? t('users.thePasswordsDoNotMatch') : errorMessage(error)}
               </p>
             )}
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
@@ -125,7 +126,7 @@ export const PasswordDialog = ({
                 (own && current === '')
               }
             >
-              Change password
+              {t('common.changePassword')}
             </Button>
           </DialogActions>
         </DialogForm>

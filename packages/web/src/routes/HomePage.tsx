@@ -1,3 +1,4 @@
+import { format, t } from '../i18n/i18n';
 import { useQuery } from '@tanstack/react-query';
 import { currentUserQuery } from '../auth/session';
 import { CompletenessHeatmap } from '../completeness/CompletenessHeatmap';
@@ -6,10 +7,10 @@ import { PageHeader } from './PageHeader';
 
 const greeting = (hour: number) =>
   hour >= 5 && hour < 12
-    ? 'Good morning'
+    ? t('routes.goodMorning')
     : hour >= 12 && hour < 18
-      ? 'Good afternoon'
-      : 'Good evening';
+      ? t('routes.goodAfternoon')
+      : t('routes.goodEvening');
 
 /** Where a user starts: how ready the catalog is. */
 export const HomePage = () => {
@@ -19,13 +20,9 @@ export const HomePage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Home"
-        title={name ? `${greeting(now.getHours())}, ${name}` : greeting(now.getHours())}
-        subtitle={now.toLocaleDateString(undefined, {
-          weekday: 'long',
-          day: 'numeric',
-          month: 'long'
-        })}
+        eyebrow={t('navigation.home')}
+        title={name ? `${greeting(format().hour(now))}, ${name}` : greeting(format().hour(now))}
+        subtitle={`${format().weekday(now)} ${format().dayMonth(now)}`}
       />
       <CompletenessHeatmap />
     </div>

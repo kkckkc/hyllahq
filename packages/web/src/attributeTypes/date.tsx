@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
@@ -15,7 +16,7 @@ const Settings = ({ draft, change }: SettingsProps) => (
   <>
     <div className={styles.row}>
       <Field>
-        <FieldLabel>Earliest date</FieldLabel>
+        <FieldLabel>{t('attributeTypes.earliestDate')}</FieldLabel>
         <Input
           type="date"
           value={draft.dateMin}
@@ -23,7 +24,7 @@ const Settings = ({ draft, change }: SettingsProps) => (
         />
       </Field>
       <Field>
-        <FieldLabel>Latest date</FieldLabel>
+        <FieldLabel>{t('attributeTypes.latestDate')}</FieldLabel>
         <Input
           type="date"
           value={draft.dateMax}
@@ -32,7 +33,7 @@ const Settings = ({ draft, change }: SettingsProps) => (
       </Field>
     </div>
     <Switch checked={draft.notInPast} onCheckedChange={notInPast => change({ notInPast })}>
-      Must not be in the past
+      {t('attributeTypes.mustNotBeInThe')}
     </Switch>
   </>
 );
@@ -60,6 +61,6 @@ export const dateWidget = defineWidget<Config>({
   grid: {
     ...textGrid,
     input: 'date',
-    check: text => (Number.isNaN(Date.parse(text)) ? 'Not a date (YYYY-MM-DD)' : null)
+    check: text => (Number.isNaN(Date.parse(text)) ? t('attributeTypes.notADate') : null)
   }
 });

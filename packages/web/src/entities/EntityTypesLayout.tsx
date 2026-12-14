@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { PlusIcon } from '@hyllahq/components/icons';
 import { useQuery } from '@tanstack/react-query';
@@ -24,14 +25,14 @@ export const EntityTypesLayout = () => {
 
   return (
     <SecondaryLayout
-      label="Entity types"
+      label={t('common.entityTypes')}
       action={
         canEdit && (
           <Button
             variant="ghost"
             tone="neutral"
             size="sm"
-            aria-label="New entity type"
+            aria-label={t('entities.newEntityType')}
             onClick={() => setAdding(true)}
           >
             <PlusIcon />

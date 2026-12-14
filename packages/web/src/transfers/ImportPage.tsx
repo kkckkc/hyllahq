@@ -1,3 +1,5 @@
+import { rich } from '../i18n/rich';
+import { t } from '../i18n/i18n';
 import { importSourceValueSource, type UploadedFile } from '@hyllahq/api-types/transfersContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
@@ -27,10 +29,10 @@ import { transfersKey } from './transferQueries';
 import styles from './TransfersPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
-const STEPS = ['Upload', 'Map columns', 'Start'] as const;
+const STEPS = ['upload', 'mapColumns', 'start'] as const;
 
 const Steps = ({ current }: { current: number }) => (
-  <ol className={styles.steps} aria-label="Steps">
+  <ol className={styles.steps} aria-label={t('transfers.steps')}>
     {STEPS.map((label, index) => (
       <li
         key={label}
@@ -41,7 +43,7 @@ const Steps = ({ current }: { current: number }) => (
         <span className={styles.stepMark} aria-hidden="true">
           {index < current ? '✓' : index + 1}
         </span>
-        {label}
+        {t(`transfers.step_${label}`)}
       </li>
     ))}
   </ol>
@@ -159,7 +161,7 @@ export const ImportPage = () => {
     setDrafts(drafts.map((draft, at) => (at === index ? next : draft)));
   const problem = file
     ? missing.length > 0
-      ? `The file has no column ${missing.join(', ')}, which the source maps`
+      ? t('transfers.missingColumns', { columns: missing.join(', ') })
       : (mappingProblem(drafts, match) ?? (saveSource && !source ? sourceProblem(newSource) : null))
     : null;
   const mappedCount = drafts.filter(draft => draft.attribute_id !== null).length;
@@ -177,9 +179,9 @@ export const ImportPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Data in & out"
-        title="Import CSV"
-        subtitle="Sets attribute values on records matched by an identifier. Rows unchanged since the last import are skipped, and values set by hand are kept."
+        eyebrow={t('common.dataInOut')}
+        title={t('transfers.importCsv')}
+        subtitle={t('transfers.setsAttributeValuesOnRecords')}
       />
       <Steps current={step} />
 
@@ -187,14 +189,14 @@ export const ImportPage = () => {
         <form className={styles.card} onSubmit={submitUpload}>
           {(sources.data?.length ?? 0) > 0 && (
             <div className={styles.fileField}>
-              <label htmlFor={sourceFieldId}>Source</label>
+              <label htmlFor={sourceFieldId}>{t('common.source')}</label>
               <select
                 id={sourceFieldId}
                 className={styles.select}
                 value={sourceId}
                 onChange={event => setSourceId(event.target.value)}
               >
-                <option value="">One-off mapping</option>
+                <option value="">{t('transfers.oneOffMapping')}</option>
                 {sources.data?.map(candidate => (
                   <option key={candidate.id} value={candidate.id}>
                     {candidate.name} ({candidate.code})
@@ -202,18 +204,15 @@ export const ImportPage = () => {
                 ))}
               </select>
               <p className={styles.muted}>
-                A saved source maps the columns for you and imports only what changed since its last
-                import.{' '}
+                {t('transfers.savedSourceMaps')}{' '}
                 <Link to="/$workspace/import-sources" params={{ workspace }}>
-                  Manage sources
+                  {t('transfers.manageSources')}
                 </Link>
               </p>
             </div>
           )}
           <div className={styles.fileField}>
-            <label htmlFor={inputId}>
-              CSV file, UTF-8, separated by commas, semicolons or tabs
-            </label>
+            <label htmlFor={inputId}>{t('transfers.csvFileUtf8Separated')}</label>
             <input
               id={inputId}
               type="file"
@@ -224,7 +223,7 @@ export const ImportPage = () => {
           </div>
           <div>
             <Button type="submit" disabled={chosen === null || upload.isPending}>
-              {upload.isPending ? 'Uploading…' : 'Upload'}
+              {upload.isPending ? t('transfers.uploading') : t('common.upload')}
             </Button>
           </div>
         </form>
@@ -233,16 +232,17 @@ export const ImportPage = () => {
       {step === 1 && file && (
         <>
           <p className={styles.muted}>
-            {file.name} · {file.row_count.toLocaleString('en')} rows · {file.columns.length} columns
-            {source && ` · source ${source.name}`} ·{' '}
+            {file.name} · {t('transfers.rowCount', { count: file.row_count })} ·{' '}
+            {t('transfers.columnCount', { count: file.columns.length })}
+            {source && t('transfers.source2', { source: source.name })} ·{' '}
             <button type="button" className={styles.textButton} onClick={() => setStep(0)}>
-              Replace file
+              {t('common.replaceFile')}
             </button>
           </p>
           <div className={styles.card}>
             <div className={styles.inline}>
               <Field>
-                <FieldLabel>Match records on column</FieldLabel>
+                <FieldLabel>{t('transfers.matchRecordsOnColumn')}</FieldLabel>
                 <select
                   className={styles.select}
                   value={match.column}
@@ -261,18 +261,18 @@ export const ImportPage = () => {
                 </select>
               </Field>
               <Field>
-                <FieldLabel>Identifier system</FieldLabel>
+                <FieldLabel>{t('transfers.identifierSystem')}</FieldLabel>
                 <Input
                   value={match.system}
-                  placeholder="erp"
+                  placeholder={t('transfers.erp')}
                   onChange={event => setMatch({ ...match, system: event.target.value })}
                 />
               </Field>
             </div>
             <p className={styles.muted}>
               {creates
-                ? 'Rows whose identifier no record has create a new record.'
-                : 'Rows whose identifier no record has are reported as errors; no records are created.'}
+                ? t('transfers.rowsWhoseIdentifierNoRecord')
+                : t('transfers.rowsWhoseIdentifierNoRecord2')}
             </p>
           </div>
           <MappingTable
@@ -285,16 +285,16 @@ export const ImportPage = () => {
             <div className={styles.card}>
               <Checkbox checked={saveSource} onCheckedChange={checked => setSaveSource(checked)}>
                 {source
-                  ? `Save these changes to the source ${source.name}`
-                  : 'Save this mapping as a source for later imports'}
+                  ? t('transfers.saveTheseChangesToThe', { source: source.name })
+                  : t('transfers.saveThisMappingAsA')}
               </Checkbox>
               {saveSource && !source && (
                 <div className={styles.inline}>
                   <Field>
-                    <FieldLabel>Name</FieldLabel>
+                    <FieldLabel>{t('common.name')}</FieldLabel>
                     <Input
                       value={newSource.name}
-                      placeholder="ERP"
+                      placeholder={t('transfers.erp2')}
                       onChange={event =>
                         setNewSource({
                           name: event.target.value,
@@ -307,19 +307,17 @@ export const ImportPage = () => {
                     />
                   </Field>
                   <Field>
-                    <FieldLabel>Code</FieldLabel>
+                    <FieldLabel>{t('common.code')}</FieldLabel>
                     <Input
                       value={newSource.code}
-                      placeholder="erp"
+                      placeholder={t('transfers.erp')}
                       onChange={event => setNewSource({ ...newSource, code: event.target.value })}
                     />
                   </Field>
                 </div>
               )}
               {source && !saveSource && (
-                <p className={styles.muted}>
-                  The changes are used for this import only, without creating records.
-                </p>
+                <p className={styles.muted}>{t('transfers.theChangesAreUsedFor')}</p>
               )}
             </div>
           )}
@@ -328,24 +326,23 @@ export const ImportPage = () => {
 
       {step === 2 && file && (
         <div className={styles.card}>
-          <h2 className={styles.sectionTitle}>Ready to import</h2>
+          <h2 className={styles.sectionTitle}>{t('transfers.readyToImport')}</h2>
           <p>
-            {file.row_count.toLocaleString('en')} rows of {file.name}, {mappedCount} column
-            {mappedCount === 1 ? '' : 's'} mapped, records matched on {match.column} as{' '}
-            <span className={styles.mono}>{match.system}</span> identifiers.
+            {rich(
+              t('transfers.readySummary', {
+                rows: t('transfers.rowCount', { count: file.row_count }),
+                file: file.name,
+                mapped: t('transfers.columnCount', { count: mappedCount }),
+                column: match.column
+              }),
+              { system: <span className={styles.mono}>{match.system}</span> }
+            )}
           </p>
-          {clears && (
-            <p className={styles.muted}>
-              An empty cell removes the value the source set before; values set by hand stay.
-            </p>
-          )}
+          {clears && <p className={styles.muted}>{t('transfers.anEmptyCellRemovesThe')}</p>}
           <Checkbox checked={reapply} onCheckedChange={checked => setReapply(checked)}>
-            Apply every row, also those unchanged since the last import
+            {t('transfers.applyEveryRowAlsoThose')}
           </Checkbox>
-          <p className={styles.muted}>
-            It runs as a job that you can follow, stop and resume in Jobs. Each row becomes one
-            version in the history of its record.
-          </p>
+          <p className={styles.muted}>{t('transfers.itRunsAsAJob')}</p>
         </div>
       )}
 
@@ -369,19 +366,19 @@ export const ImportPage = () => {
               })
             }
           >
-            Cancel import
+            {t('transfers.cancelImport')}
           </Button>
           <span className={styles.spacer} />
           <Button variant="ghost" tone="neutral" onClick={() => setStep(step - 1)}>
-            Back
+            {t('transfers.back')}
           </Button>
           {step === 1 ? (
             <Button disabled={problem !== null} onClick={() => setStep(2)}>
-              Continue
+              {t('transfers.continue')}
             </Button>
           ) : (
             <Button disabled={start.isPending || !file} onClick={() => file && start.mutate(file)}>
-              Start import
+              {t('transfers.startImport')}
             </Button>
           )}
         </div>

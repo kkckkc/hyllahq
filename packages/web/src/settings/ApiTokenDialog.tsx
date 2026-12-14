@@ -1,5 +1,7 @@
+import { capabilityDescription, capabilityLabel } from '../i18n/labels';
+import { format, t } from '../i18n/i18n';
 import type { CreatedApiToken } from '@hyllahq/api-types/apiTokensContract';
-import { CAPABILITIES, CAPABILITY_INFO, type Capability } from '@hyllahq/api-types/permissions';
+import { CAPABILITIES, type Capability } from '@hyllahq/api-types/permissions';
 import type { ServiceAccount } from '@hyllahq/api-types/serviceAccountsContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
@@ -76,7 +78,7 @@ export const ApiTokenDialog = ({
         capabilities: selected,
         ...limit,
         // The date picker gives a day; the token works through the end of it
-        expires_at: expires === '' ? null : new Date(`${expires}T23:59:59`).toISOString()
+        expires_at: expires === '' ? null : format().endOfDay(expires).toISOString()
       };
       return account === undefined
         ? api.apiTokens.create(request)
@@ -117,17 +119,17 @@ export const ApiTokenDialog = ({
         <DialogHeader>
           <DialogTitle>
             {created
-              ? 'Token created'
+              ? t('settings.tokenCreated')
               : account === undefined
-                ? 'New API token'
-                : `New token for ${account.display_name}`}
+                ? t('settings.newApiToken')
+                : t('settings.newTokenFor', { account: account.display_name })}
           </DialogTitle>
           <DialogDescription>
             {created
-              ? 'Copy the token now. It is not shown again.'
+              ? t('settings.copyTheTokenNowIt')
               : account === undefined
-                ? 'For a system that signs in without a person. It can do no more than you can.'
-                : 'The system signs in as the service account. It can do no more than the account’s roles allow.'}
+                ? t('settings.forASystemThatSigns')
+                : t('settings.theSystemSignsInAs')}
           </DialogDescription>
         </DialogHeader>
         {created ? (
@@ -145,10 +147,10 @@ export const ApiTokenDialog = ({
                 tone="neutral"
                 onClick={() => void navigator.clipboard.writeText(created.token)}
               >
-                Copy
+                {t('common.copy')}
               </Button>
               <Button type="button" onClick={onClose}>
-                Done
+                {t('common.done')}
               </Button>
             </DialogActions>
           </>
@@ -156,7 +158,7 @@ export const ApiTokenDialog = ({
           <DialogForm onSubmit={submit}>
             <DialogBody>
               <Field>
-                <FieldLabel>Name</FieldLabel>
+                <FieldLabel>{t('common.name')}</FieldLabel>
                 <Input
                   required
                   maxLength={100}
@@ -165,19 +167,19 @@ export const ApiTokenDialog = ({
                 />
               </Field>
               <fieldset className={styles.limitTo}>
-                <legend>Limit to</legend>
+                <legend>{t('settings.limitTo')}</legend>
                 <LimitFields
                   limit={limit}
                   reach={owner && reachOf(owner)}
                   onChange={changed => setLimit(current => ({ ...current, ...changed }))}
                 />
-                <p className={styles.muted}>Only access to records can be limited.</p>
+                <p className={styles.muted}>{t('settings.onlyAccessToRecordsCan')}</p>
               </fieldset>
               {uncovered && (
                 <p className={dialogStyles.error} role="alert">
                   {isLimited(limit)
-                    ? 'No role covers this combination of limits.'
-                    : 'Choose what to limit the token to: it cannot cover the whole workspace.'}
+                    ? t('settings.noRoleCoversThisCombination')
+                    : t('settings.chooseWhatToLimitThe')}
                 </p>
               )}
               {CAPABILITIES.map(capability => (
@@ -192,15 +194,15 @@ export const ApiTokenDialog = ({
                   }
                   onCheckedChange={on => toggle(capability, on)}
                 >
-                  {CAPABILITY_INFO[capability].label}: {CAPABILITY_INFO[capability].description}
+                  {capabilityLabel(capability)}: {capabilityDescription(capability)}
                 </Checkbox>
               ))}
               <Field>
-                <FieldLabel>Expires (optional)</FieldLabel>
+                <FieldLabel>{t('settings.expiresOptional')}</FieldLabel>
                 <Input
                   type="date"
                   value={expires}
-                  min={new Date().toISOString().slice(0, 10)}
+                  min={format().dayKey(new Date())}
                   onChange={event => setExpires(event.target.value)}
                 />
               </Field>
@@ -212,13 +214,13 @@ export const ApiTokenDialog = ({
             </DialogBody>
             <DialogActions>
               <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 type="submit"
                 disabled={create.isPending || name.trim() === '' || !allowed('workspace.view')}
               >
-                Create token
+                {t('settings.createToken')}
               </Button>
             </DialogActions>
           </DialogForm>

@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { textDrafts, textGrid } from './drafts';
@@ -13,7 +14,10 @@ const ValueField = ({ attribute, draft, disabled, onChange }: InputProps) =>
       disabled={disabled}
       onValueChange={value => onChange({ kind: 'text', text: String(value) })}
     >
-      <SelectTrigger aria-label={attribute.label} placeholder="Select an option" />
+      <SelectTrigger
+        aria-label={attribute.label}
+        placeholder={t('attributeTypes.selectAnOption')}
+      />
       <SelectContent>
         {attribute.config.options.map(option => (
           <SelectItem key={option.code} value={option.code} disabled={option.retired}>
@@ -41,13 +45,13 @@ export const selectWidget = defineWidget<Config>({
     Component: Settings
   },
   sample: draft => [
-    draft.options.find(option => !option.retired)?.label || 'Choose an option',
+    draft.options.find(option => !option.retired)?.label || t('attributeTypes.chooseAnOption'),
     '▾'
   ],
   grid: {
     ...textGrid,
     options: config => config.options.map(option => ({ value: option.code, label: option.label })),
     check: (text, config) =>
-      config.options.some(option => option.code === text) ? null : 'Not one of the options'
+      config.options.some(option => option.code === text) ? null : t('attributeTypes.notAnOption')
   }
 });

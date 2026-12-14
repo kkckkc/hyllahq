@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -40,7 +41,7 @@ export const FamilyPage = ({
         {failure
           ? errorMessage(failure)
           : entityTypes.data && families.data
-            ? 'This family does not exist.'
+            ? t('entities.thisFamilyDoesNotExist')
             : ''}
       </p>
     );
@@ -50,7 +51,7 @@ export const FamilyPage = ({
     <div className={styles.page}>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       <FamilyRow
-        eyebrow={`Family of ${entityType.label}`}
+        eyebrow={t('entities.familyOf', { entityType: entityType.label })}
         key={family.id}
         entityType={entityType}
         family={family}

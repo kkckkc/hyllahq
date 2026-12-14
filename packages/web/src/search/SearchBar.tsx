@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { useEffect, useState } from 'react';
 import { CommandPalette } from './CommandPalette';
 import styles from './SearchBar.module.css';
@@ -26,7 +27,7 @@ export const SearchBar = () => {
       <button
         type="button"
         className={styles.field}
-        aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
+        aria-keyshortcuts={isMac ? t('search.metaK') : t('search.controlK')}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
@@ -44,8 +45,8 @@ export const SearchBar = () => {
           <circle cx="11" cy="11" r="8" />
           <path d="m21 21-4.3-4.3" />
         </svg>
-        <span className={styles.label}>Search records, views, settings or actions…</span>
-        <kbd className={styles.key}>{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+        <span className={styles.label}>{t('search.searchRecordsViewsSettingsOr')}</span>
+        <kbd className={styles.key}>{isMac ? '⌘K' : t('search.ctrlK')}</kbd>
       </button>
       {open && <CommandPalette onClose={() => setOpen(false)} />}
     </header>

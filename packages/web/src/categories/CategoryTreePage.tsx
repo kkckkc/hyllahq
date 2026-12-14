@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -53,14 +54,9 @@ export const CategoryTreePage = ({ treeCode }: { treeCode?: string }) => {
   if (!current) {
     return (
       <div className={styles.page}>
-        <PageHeader eyebrow="Categories" title="Categories" />
+        <PageHeader eyebrow={t('common.categories')} title={t('common.categories')} />
         {failure && <p role="alert">{errorMessage(failure)}</p>}
-        {trees.data && (
-          <p className={styles.muted}>
-            No category trees yet. Create the master taxonomy first, then a tree for each channel or
-            retailer.
-          </p>
-        )}
+        {trees.data && <p className={styles.muted}>{t('categories.noCategoryTreesYetCreate')}</p>}
       </div>
     );
   }
@@ -72,16 +68,17 @@ export const CategoryTreePage = ({ treeCode }: { treeCode?: string }) => {
     .map(channel => channel.label);
   const scope =
     current.kind === 'master'
-      ? 'Master taxonomy'
+      ? t('categories.masterTaxonomy')
       : current.catalog_code
-        ? `Catalog: ${catalogLabel(current.catalog_code)}`
-        : 'Whole workspace';
-  const description = usedBy.length > 0 ? `${scope} · Used by ${usedBy.join(', ')}` : scope;
+        ? t('categories.catalogScope', { catalog: catalogLabel(current.catalog_code) })
+        : t('categories.wholeWorkspace');
+  const description =
+    usedBy.length > 0 ? t('categories.scopeUsedBy', { scope, channels: usedBy.join(', ') }) : scope;
 
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Category tree"
+        eyebrow={t('common.categoryTree')}
         title={current.label}
         subtitle={
           <>
@@ -92,7 +89,7 @@ export const CategoryTreePage = ({ treeCode }: { treeCode?: string }) => {
         {canEdit && (
           <>
             <Button variant="outline" tone="neutral" onClick={() => setDialog('edit')}>
-              Edit
+              {t('common.edit')}
             </Button>
             {current.kind !== 'master' && (
               <Button
@@ -103,20 +100,20 @@ export const CategoryTreePage = ({ treeCode }: { treeCode?: string }) => {
                   setDialog('delete');
                 }}
               >
-                Delete
+                {t('common.delete')}
               </Button>
             )}
-            <Button onClick={() => setDialog('add')}>Add category</Button>
+            <Button onClick={() => setDialog('add')}>{t('common.addCategory')}</Button>
           </>
         )}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {categories.data &&
         (categories.data.length === 0 ? (
-          <p className={styles.muted}>This tree is empty.</p>
+          <p className={styles.muted}>{t('categories.thisTreeIsEmpty')}</p>
         ) : (
           <p className={styles.muted}>
-            {categories.data.length} categories. Select one in the tree to see it.
+            {t('categories.categoriesSelectOneInThe', { total: categories.data.length })}
           </p>
         ))}
       {dialog === 'edit' && (
@@ -139,11 +136,11 @@ export const CategoryTreePage = ({ treeCode }: { treeCode?: string }) => {
       )}
       <ConfirmDialog
         open={dialog === 'delete'}
-        title={`Delete ${current.label}?`}
-        description="The tree and all of its categories are deleted."
+        title={t('categories.delete3', { current: current.label })}
+        description={t('categories.theTreeAndAllOf')}
         error={remove.error ? errorMessage(remove.error) : undefined}
         pending={remove.isPending}
-        confirmLabel="Delete"
+        confirmLabel={t('common.delete')}
         onConfirm={() => remove.mutate(current.code)}
         onClose={() => setDialog(null)}
       />

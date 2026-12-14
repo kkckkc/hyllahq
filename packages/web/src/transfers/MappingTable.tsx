@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { Input } from '@hyllahq/components/Input';
 import {
@@ -63,7 +64,9 @@ const ValueMapEditor = ({
   return (
     <details className={styles.valueMap}>
       <summary>
-        {entries.length === 0 ? 'Cells hold option codes' : `Value map, ${entries.length} codes`}
+        {entries.length === 0
+          ? t('transfers.cellsHoldOptionCodes')
+          : t('transfers.valueMapCodes', { total: entries.length })}
       </summary>
       <div className={styles.valueMapBody}>
         {entries.length === 0 && samples.length > 0 && (
@@ -74,7 +77,7 @@ const ValueMapEditor = ({
               set(guessValueMap(sampleCodes(samples, attribute.type === 'multi_select'), options))
             }
           >
-            Map the codes in the sample
+            {t('transfers.mapTheCodesInThe')}
           </Button>
         )}
         {entries.map(([from, to]) => (
@@ -82,13 +85,13 @@ const ValueMapEditor = ({
             <span className={styles.mono}>{from}</span>
             <span aria-hidden="true">→</span>
             <select
-              aria-label={`Option for ${from}`}
+              aria-label={t('transfers.optionFor', { from })}
               className={styles.select}
               data-unmapped={to === '' || undefined}
               value={to}
               onChange={event => set({ ...map, [from]: event.target.value })}
             >
-              <option value="">Choose…</option>
+              <option value="">{t('transfers.choose')}</option>
               {options.map(option => (
                 <option key={option.code} value={option.code}>
                   {option.label} ({option.code})
@@ -98,22 +101,22 @@ const ValueMapEditor = ({
             <button
               type="button"
               className={styles.textButton}
-              aria-label={`Remove ${from}`}
+              aria-label={t('transfers.remove2', { from })}
               onClick={() => {
                 const { [from]: _, ...rest } = map;
                 set(rest);
               }}
             >
-              Remove
+              {t('common.remove')}
             </button>
           </div>
         ))}
         <div className={styles.valueMapRow}>
           <Input
-            aria-label={`Upstream code for ${draft.column}`}
+            aria-label={t('transfers.upstreamCodeFor', { column: draft.column })}
             size="sm"
             value={code}
-            placeholder="Upstream code"
+            placeholder={t('transfers.upstreamCode')}
             onChange={event => setCode(event.target.value)}
             onKeyDown={event => {
               if (event.key === 'Enter') {
@@ -123,12 +126,10 @@ const ValueMapEditor = ({
             }}
           />
           <Button size="sm" variant="ghost" onClick={add} disabled={code.trim() === ''}>
-            Add code
+            {t('transfers.addCode')}
           </Button>
         </div>
-        <p className={styles.muted}>
-          With a value map, a code it does not list is reported on its record.
-        </p>
+        <p className={styles.muted}>{t('transfers.withAValueMapA')}</p>
       </div>
     </details>
   );
@@ -163,12 +164,12 @@ export const MappingTable = ({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Column</TableHead>
-            <TableHead>Sample</TableHead>
-            <TableHead>Attribute</TableHead>
-            <TableHead>Locale</TableHead>
-            <TableHead>Channel</TableHead>
-            <TableHead>Cells</TableHead>
+            <TableHead>{t('transfers.column')}</TableHead>
+            <TableHead>{t('transfers.sample')}</TableHead>
+            <TableHead>{t('common.attribute')}</TableHead>
+            <TableHead>{t('common.locale')}</TableHead>
+            <TableHead>{t('common.channel')}</TableHead>
+            <TableHead>{t('transfers.cells')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -183,10 +184,10 @@ export const MappingTable = ({
                 <TableCell className={styles.sample}>{samples[0] ?? ''}</TableCell>
                 <TableCell>
                   {isKey ? (
-                    <span className={styles.muted}>Identifier</span>
+                    <span className={styles.muted}>{t('common.identifier')}</span>
                   ) : (
                     <select
-                      aria-label={`Attribute for ${draft.column}`}
+                      aria-label={t('transfers.attributeFor', { column: draft.column })}
                       className={styles.select}
                       data-unmapped={draft.attribute_id === null || undefined}
                       value={draft.attribute_id ?? ''}
@@ -194,7 +195,7 @@ export const MappingTable = ({
                         change(withAttribute(draft, attributeOf(event.target.value)))
                       }
                     >
-                      <option value="">Ignore column</option>
+                      <option value="">{t('transfers.ignoreColumn')}</option>
                       {mappable.map(candidate => (
                         <option key={candidate.id} value={candidate.id}>
                           {candidate.label} ({candidate.code})
@@ -206,12 +207,12 @@ export const MappingTable = ({
                 <TableCell>
                   {!isKey && attribute?.localizable && (
                     <select
-                      aria-label={`Locale for ${draft.column}`}
+                      aria-label={t('transfers.localeFor', { column: draft.column })}
                       className={styles.select}
                       value={draft.locale}
                       onChange={event => change({ ...draft, locale: event.target.value })}
                     >
-                      <option value="">Choose…</option>
+                      <option value="">{t('transfers.choose')}</option>
                       {enabledLocales.map(locale => (
                         <option key={locale.code} value={locale.code}>
                           {locale.label}
@@ -223,12 +224,12 @@ export const MappingTable = ({
                 <TableCell>
                   {!isKey && attribute?.scopable && (
                     <select
-                      aria-label={`Channel for ${draft.column}`}
+                      aria-label={t('transfers.channelFor', { column: draft.column })}
                       className={styles.select}
                       value={draft.channel}
                       onChange={event => change({ ...draft, channel: event.target.value })}
                     >
-                      <option value="">Choose…</option>
+                      <option value="">{t('transfers.choose')}</option>
                       {(channels.data ?? []).map(channel => (
                         <option key={channel.code} value={channel.code}>
                           {channel.label}
@@ -251,10 +252,12 @@ export const MappingTable = ({
                   )}
                   {!isKey && attribute && takesReferenceSystem(attribute) && (
                     <Input
-                      aria-label={`Identifier system of the references in ${draft.column}`}
+                      aria-label={t('transfers.identifierSystemOfTheReferences', {
+                        column: draft.column
+                      })}
                       size="sm"
                       value={draft.reference_system ?? ''}
-                      placeholder="Record ids, or a system such as erp"
+                      placeholder={t('transfers.recordIdsOrASystem')}
                       onChange={event => {
                         const { reference_system: _, ...rest } = draft;
                         const system = event.target.value.trim();

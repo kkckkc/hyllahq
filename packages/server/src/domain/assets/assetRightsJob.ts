@@ -1,3 +1,5 @@
+import { english } from '../../i18n/translator';
+import { type NotificationParams, notificationText } from '../notifications/notificationParams';
 import { addDays, dateOf } from '@hyllahq/api-types/assetRights';
 import { ASSET_EXPIRY_WARNING_DAYS } from '@hyllahq/api-types/assetsContract';
 import { randomUUID } from 'node:crypto';
@@ -17,9 +19,6 @@ export const assetRightsSchedule: SystemSchedule = {
   jobType: ASSET_RIGHTS_JOB_TYPE,
   recurrence: { type: 'daily', timeUtc: '06:00' }
 };
-
-const daysText = (days: number) =>
-  days === 0 ? 'today' : `in ${days} day${days === 1 ? '' : 's'}`;
 
 const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
@@ -61,14 +60,11 @@ export const notifyAssetRights = async (db: DatabaseAdapter, now = new Date()) =
       kind: 'asset.rights_expiring' | 'asset.rights_expired'
     ) => {
       const expires = asset.expires_at!;
-      const title =
+      const params: NotificationParams =
         kind === 'asset.rights_expiring'
-          ? `Rights to ${asset.name} expire ${daysText(daysBetween(today, expires))}`
-          : `Rights to ${asset.name} expired`;
-      const body =
-        kind === 'asset.rights_expiring'
-          ? `The last day of use is ${expires}. After it, the asset is no longer delivered to channels.`
-          : `The last day of use was ${expires}. The asset is held back from channel delivery.`;
+          ? { type: kind, asset: asset.name, expires, days: daysBetween(today, expires) }
+          : { type: kind, asset: asset.name, expires };
+      const text = notificationText(params, english);
       for (const userId of editors) {
         const saved = await db.notifications.createNotification({
           id: randomUUID(),
@@ -79,8 +75,8 @@ export const notifyAssetRights = async (db: DatabaseAdapter, now = new Date()) =
           change_request_id: null,
           view_id: null,
           job_run_id: null,
-          title,
-          body,
+          ...text,
+          params,
           dedupe_key: `${kind}:${asset.id}:${expires}`,
           read_at: null,
           created_at: now

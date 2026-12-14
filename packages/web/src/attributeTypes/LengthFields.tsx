@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { NumberField } from '@hyllahq/components/NumberField';
 import styles from '../attributes/AttributeDialog.module.css';
 import type { SettingsProps } from './widget';
@@ -6,11 +7,11 @@ import type { SettingsProps } from './widget';
 export const LengthFields = ({
   draft,
   change,
-  maximumLabel = 'Maximum length'
+  maximumLabel = t('attributeTypes.maximumLength')
 }: SettingsProps & { maximumLabel?: string }) => (
   <div className={styles.row}>
     <NumberField
-      label="Minimum length"
+      label={t('attributeTypes.minimumLength')}
       min={1}
       step={1}
       value={draft.minLength}

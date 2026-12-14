@@ -1,3 +1,4 @@
+import { t } from '../../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { BULK_MAX_RECORDS, type BulkChange } from '@hyllahq/api-types/recordsContract';
 import { widgetOf } from '../../attributeTypes/registry';
@@ -92,7 +93,7 @@ export const cellErrors = (
   for (const result of results) {
     if (result.status !== 'error' || result.ref === undefined) continue;
     const fields = result.error?.field_errors;
-    errors[result.ref] = fields ?? { '': result.error?.message ?? 'Not saved' };
+    errors[result.ref] = fields ?? { '': result.error?.message ?? t('catalog.notSaved') };
   }
   return errors;
 };

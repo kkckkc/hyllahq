@@ -1,22 +1,55 @@
+import { t } from '../i18n/i18n';
 import type { ModelChange, ModelDocument } from '@hyllahq/api-types/modelTransferContract';
 
 export const SECTION_LABELS: Record<ModelChange['section'], string> = {
-  catalogs: 'Catalogs',
-  locales: 'Languages',
-  attribute_groups: 'Attribute groups',
-  attributes: 'Attributes',
-  entity_types: 'Entity types',
-  families: 'Families',
-  variant_definitions: 'Variant levels',
-  category_trees: 'Category trees',
-  categories: 'Categories',
-  channels: 'Channels',
-  relation_types: 'Relation types',
-  asset_roles: 'Asset roles',
-  quality_criteria: 'Quality criteria',
-  ignored_words: 'Ignored words',
-  import_sources: 'Import sources',
-  roles: 'Roles'
+  get catalogs() {
+    return t('common.catalogs');
+  },
+  get locales() {
+    return t('common.languages');
+  },
+  get attribute_groups() {
+    return t('common.attributeGroups');
+  },
+  get attributes() {
+    return t('common.attributes');
+  },
+  get entity_types() {
+    return t('common.entityTypes');
+  },
+  get families() {
+    return t('modelTransfer.families');
+  },
+  get variant_definitions() {
+    return t('modelTransfer.variantLevels');
+  },
+  get category_trees() {
+    return t('common.categoryTrees');
+  },
+  get categories() {
+    return t('common.categories');
+  },
+  get channels() {
+    return t('common.channels');
+  },
+  get relation_types() {
+    return t('common.relationTypes');
+  },
+  get asset_roles() {
+    return t('common.assetRoles');
+  },
+  get quality_criteria() {
+    return t('modelTransfer.qualityCriteria');
+  },
+  get ignored_words() {
+    return t('modelTransfer.ignoredWords');
+  },
+  get import_sources() {
+    return t('common.importSources');
+  },
+  get roles() {
+    return t('common.roles');
+  }
 };
 
 /** The changes of each section, in the order the report lists the sections. */
@@ -42,10 +75,10 @@ export const parseModelFile = (text: string): ModelDocument => {
   try {
     value = JSON.parse(text);
   } catch {
-    throw new Error('The file is not JSON');
+    throw new Error(t('modelTransfer.notJson'));
   }
   if ((value as { format?: unknown } | null)?.format !== 'hyllahq.model') {
-    throw new Error('The file is not a model exported from HyllaHQ');
+    throw new Error(t('modelTransfer.notAModel'));
   }
   return value as ModelDocument;
 };

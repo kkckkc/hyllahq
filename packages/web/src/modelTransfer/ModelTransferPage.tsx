@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { ModelDocument, ModelImportReport } from '@hyllahq/api-types/modelTransferContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
@@ -20,7 +21,17 @@ import { bySection, countChanges, parseModelFile, SECTION_LABELS } from './model
 
 type Chosen = { id: string; name: string; document: ModelDocument };
 
-const ACTION_LABELS = { add: 'Added', change: 'Changed', remove: 'Only here' } as const;
+const ACTION_LABELS = {
+  get add() {
+    return t('modelTransfer.added');
+  },
+  get change() {
+    return t('modelTransfer.changed');
+  },
+  get remove() {
+    return t('modelTransfer.onlyHere');
+  }
+};
 
 const download = (name: string, content: unknown) => {
   const url = URL.createObjectURL(
@@ -111,16 +122,16 @@ export const ModelTransferPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Settings"
-        title="Copy model"
-        subtitle="Move the data model and settings to another workspace: try a change in a test workspace, export it and import it where it is to be used. Records, members and secrets are never included."
+        eyebrow={t('common.settings')}
+        title={t('common.copyModel')}
+        subtitle={t('modelTransfer.moveTheDataModelAnd')}
       />
 
       <section className={styles.section}>
-        <h2>Export</h2>
-        <p className={styles.muted}>The model and settings of this workspace as a file.</p>
+        <h2>{t('modelTransfer.export')}</h2>
+        <p className={styles.muted}>{t('modelTransfer.theModelAndSettingsOf')}</p>
         <Button disabled={exportModel.isPending} onClick={() => exportModel.mutate()}>
-          Export model
+          {t('modelTransfer.exportModel')}
         </Button>
         {exportModel.error && (
           <p className={styles.error} role="alert">
@@ -130,9 +141,9 @@ export const ModelTransferPage = () => {
       </section>
 
       <section className={styles.section}>
-        <h2>Import</h2>
+        <h2>{t('common.import')}</h2>
         <div className={styles.field}>
-          <label htmlFor={fileId}>Model file from another workspace</label>
+          <label htmlFor={fileId}>{t('modelTransfer.modelFileFromAnotherWorkspace')}</label>
           <input
             key={inputKey}
             id={fileId}
@@ -146,20 +157,23 @@ export const ModelTransferPage = () => {
             {fileError ?? errorMessage(preview.error ?? apply.error)}
           </p>
         )}
-        {imported && <p role="status">Imported {imported}.</p>}
-        {preview.isFetching && <p role="status">Working out what would change…</p>}
+        {imported && <p role="status">{t('modelTransfer.imported', { imported })}</p>}
+        {preview.isFetching && <p role="status">{t('modelTransfer.workingOutWhatWouldChange')}</p>}
       </section>
 
       {chosen && report && counts && (
-        <section className={styles.section} aria-label="Preview">
-          <h2>Preview</h2>
+        <section className={styles.section} aria-label={t('common.preview')}>
+          <h2>{t('common.preview')}</h2>
           <p role="status">
-            {counts.added} added, {counts.changed} changed,{' '}
-            {remove ? `${counts.removed} removed` : `${counts.removed} only in this workspace`}.
+            {t('modelTransfer.addedChanged', { added: counts.added, changed: counts.changed })}{' '}
+            {remove
+              ? t('modelTransfer.removed', { removed: counts.removed })
+              : t('modelTransfer.onlyInThisWorkspace', { removed: counts.removed })}
+            .
           </p>
           {apply.data && !apply.data.applied && (
             <p className={styles.error} role="alert">
-              Nothing was imported, as the outcome is not the one previewed. Check it and try again.
+              {t('modelTransfer.nothingWasImportedAsThe')}
             </p>
           )}
           {report.notes.map(note => (
@@ -170,7 +184,7 @@ export const ModelTransferPage = () => {
 
           {report.problems.length > 0 && (
             <div role="alert">
-              <h3 className={styles.error}>Nothing can be imported until these are solved</h3>
+              <h3 className={styles.error}>{t('modelTransfer.nothingCanBeImportedUntil')}</h3>
               <ul className={styles.list}>
                 {report.problems.map(problem => (
                   <li key={`${problem.section}/${problem.key}/${problem.message}`}>
@@ -182,7 +196,7 @@ export const ModelTransferPage = () => {
           )}
           {report.value_losses.length > 0 && (
             <div>
-              <h3>Stored values that cannot be kept</h3>
+              <h3>{t('modelTransfer.storedValuesThatCannotBe')}</h3>
               <ul className={styles.list}>
                 {report.value_losses.map(loss => (
                   <li key={`${loss.section}/${loss.key}`}>
@@ -199,9 +213,9 @@ export const ModelTransferPage = () => {
               <Table size="sm" aria-label={SECTION_LABELS[section]}>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Change</TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Details</TableHead>
+                    <TableHead>{t('common.change')}</TableHead>
+                    <TableHead>{t('common.name')}</TableHead>
+                    <TableHead>{t('common.details')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -210,7 +224,7 @@ export const ModelTransferPage = () => {
                       <TableCell>
                         <span className={styles.action} data-action={change.action}>
                           {change.action === 'remove' && remove && !change.note
-                            ? 'Removed'
+                            ? t('modelTransfer.removed2')
                             : ACTION_LABELS[change.action]}
                         </span>
                       </TableCell>
@@ -229,23 +243,23 @@ export const ModelTransferPage = () => {
             </div>
           ))}
           {report.changes.length === 0 && (
-            <p className={styles.muted}>This workspace already matches the file.</p>
+            <p className={styles.muted}>{t('modelTransfer.thisWorkspaceAlreadyMatchesThe')}</p>
           )}
 
           <div className={styles.options}>
             {(remove || counts.removed > 0) && (
               <Checkbox checked={remove} onCheckedChange={setRemove}>
-                Also remove what is only in this workspace
+                {t('modelTransfer.alsoRemoveWhatIsOnly')}
               </Checkbox>
             )}
             {report.value_losses.length > 0 && (
               <Checkbox checked={discard} onCheckedChange={setDiscard}>
-                Discard the values that cannot be kept
+                {t('modelTransfer.discardTheValuesThatCannot')}
               </Checkbox>
             )}
           </div>
           <Button disabled={blocked} onClick={() => apply.mutate(report)}>
-            Import
+            {t('common.import')}
           </Button>
         </section>
       )}

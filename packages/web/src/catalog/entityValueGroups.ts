@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Attribute, AttributeGroup } from '@hyllahq/api-types/attributesContract';
 
 export type ValueSection = {
@@ -34,7 +35,8 @@ export const groupAttributes = (
   const ungrouped = inFamily.filter(
     attribute => !attribute.group_ids.some(groupId => known.has(groupId))
   );
-  if (ungrouped.length > 0) sections.push({ id: OTHER, label: 'Other', attributes: ungrouped });
+  if (ungrouped.length > 0)
+    sections.push({ id: OTHER, label: t('catalog.other2'), attributes: ungrouped });
 
   return sections.filter(section => section.attributes.length > 0);
 };

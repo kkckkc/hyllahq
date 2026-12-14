@@ -34,6 +34,9 @@ See `README.md` for commands and architecture. Use `pnpm` for everything.
 - Database access goes through a repository interface with SQLite and PostgreSQL
   implementations under `server/src/domain/<area>/db/`, covered by the contract tests (`pnpm test:db-contract`; PostgreSQL runs in CI, see "CI-only checks")
 - Configuration is read from the environment only in `server/src/config.ts`
+- Text that users read is translated: `t()` and `format()` from `web/src/i18n/i18n.ts` in the UI (never at module
+  load), the catalogs in `server/src/i18n` for emails and notifications; see the README section "Interface
+  languages"
 
 ## Before committing
 

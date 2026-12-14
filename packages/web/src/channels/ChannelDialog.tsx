@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Catalog } from '@hyllahq/api-types/catalogsContract';
 import type { CategoryTree } from '@hyllahq/api-types/categoriesContract';
 import {
@@ -139,28 +140,25 @@ export const ChannelDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{channel ? channel.label : 'New channel'}</DialogTitle>
-          <DialogDescription>
-            A channel is a place the catalogue is published to, such as a web shop or a print
-            catalogue, with its own locales, currencies, field names and view of the variants.
-          </DialogDescription>
+          <DialogTitle>{channel ? channel.label : t('channels.newChannel')}</DialogTitle>
+          <DialogDescription>{t('channels.aChannelIsAPlace')}</DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             <Field>
-              <FieldLabel>Name</FieldLabel>
+              <FieldLabel>{t('common.name')}</FieldLabel>
               <Input required value={label} onChange={event => setLabel(event.target.value)} />
             </Field>
             <CodeField code={code} locked={locked} onChange={setCode} />
             {catalogs.length > 0 && (
               <Field>
-                <FieldLabel>Catalog</FieldLabel>
+                <FieldLabel>{t('common.catalog')}</FieldLabel>
                 <select
                   className={styles.select}
                   value={catalogCode}
                   onChange={event => setCatalogCode(event.target.value)}
                 >
-                  <option value="">None, publishes the whole workspace</option>
+                  <option value="">{t('channels.nonePublishesTheWholeWorkspace')}</option>
                   {catalogs.map(catalog => (
                     <option key={catalog.code} value={catalog.code}>
                       {catalog.label} ({catalog.code})
@@ -170,9 +168,11 @@ export const ChannelDialog = ({
               </Field>
             )}
             <Fieldset>
-              <FieldsetLegend>Locales</FieldsetLegend>
+              <FieldsetLegend>{t('common.locales')}</FieldsetLegend>
               <div className={styles.checks}>
-                {locales.length === 0 && <span className={styles.muted}>Add locales first</span>}
+                {locales.length === 0 && (
+                  <span className={styles.muted}>{t('channels.addLocalesFirst')}</span>
+                )}
                 {locales
                   .filter(locale => locale.enabled || selected.includes(locale.code))
                   .map(locale => (
@@ -194,13 +194,15 @@ export const ChannelDialog = ({
               </div>
             </Fieldset>
             <Fieldset>
-              <FieldsetLegend>Category trees</FieldsetLegend>
+              <FieldsetLegend>{t('common.categoryTrees')}</FieldsetLegend>
               <div className={styles.links}>
-                {rows.length === 0 && <span className={styles.muted}>No category trees</span>}
+                {rows.length === 0 && (
+                  <span className={styles.muted}>{t('channels.noCategoryTrees')}</span>
+                )}
                 {rows.map(link => (
                   <div key={link.id} className={styles.link}>
                     <select
-                      aria-label="Category tree"
+                      aria-label={t('common.categoryTree')}
                       className={styles.select}
                       value={link.tree_code}
                       onChange={event => changeRow(link.id, { tree_code: event.target.value })}
@@ -217,7 +219,7 @@ export const ChannelDialog = ({
                       ))}
                     </select>
                     <select
-                      aria-label="Role"
+                      aria-label={t('common.role')}
                       className={styles.select}
                       value={link.role}
                       onChange={event =>
@@ -239,7 +241,7 @@ export const ChannelDialog = ({
                       size="sm"
                       onClick={() => setRows(rows.filter(row => row.id !== link.id))}
                     >
-                      Remove
+                      {t('common.remove')}
                     </Button>
                   </div>
                 ))}
@@ -254,40 +256,40 @@ export const ChannelDialog = ({
                       nextLink && setRows([...rows, { ...nextLink, id: crypto.randomUUID() }])
                     }
                   >
-                    Add category tree
+                    {t('channels.addCategoryTree')}
                   </Button>
                 </div>
               </div>
             </Fieldset>
             <Field>
-              <FieldLabel>Variant level published (blank for the root, 0 and up)</FieldLabel>
+              <FieldLabel>{t('channels.variantLevelPublishedBlankFor')}</FieldLabel>
               <Input value={levelText} onChange={event => setLevelText(event.target.value)} />
             </Field>
             <Field>
-              <FieldLabel>Currencies (three-letter codes, blank for any)</FieldLabel>
+              <FieldLabel>{t('channels.currenciesThreeLetterCodesBlank')}</FieldLabel>
               <Input
                 value={currencyText}
-                placeholder="SEK, EUR"
+                placeholder={t('channels.sekEur')}
                 onChange={event => setCurrencyText(event.target.value)}
               />
             </Field>
             <Fieldset>
-              <FieldsetLegend>Attribute mapping</FieldsetLegend>
+              <FieldsetLegend>{t('channels.attributeMapping')}</FieldsetLegend>
               <div className={styles.links}>
                 {mappingRows.length === 0 && (
-                  <span className={styles.muted}>Attributes keep their own ids</span>
+                  <span className={styles.muted}>{t('channels.attributesKeepTheirOwnIds')}</span>
                 )}
                 {mappingRows.map(row => (
                   <div key={row.id} className={styles.link}>
                     <select
-                      aria-label="Attribute"
+                      aria-label={t('common.attribute')}
                       className={styles.select}
                       value={row.attribute_id}
                       onChange={event =>
                         changeMapping(row.id, { attribute_id: event.target.value })
                       }
                     >
-                      <option value="">Choose attribute</option>
+                      <option value="">{t('channels.chooseAttribute')}</option>
                       {attributeChoices.map(attribute => (
                         <option key={attribute.id} value={attribute.id}>
                           {attribute.label}
@@ -295,8 +297,8 @@ export const ChannelDialog = ({
                       ))}
                     </select>
                     <Input
-                      aria-label="Field name in the channel"
-                      placeholder="Field name"
+                      aria-label={t('channels.fieldNameInTheChannel')}
+                      placeholder={t('channels.fieldName')}
                       value={row.target_field}
                       onChange={event =>
                         changeMapping(row.id, { target_field: event.target.value })
@@ -309,7 +311,7 @@ export const ChannelDialog = ({
                       size="sm"
                       onClick={() => setMappingRows(mappingRows.filter(m => m.id !== row.id))}
                     >
-                      Remove
+                      {t('common.remove')}
                     </Button>
                   </div>
                 ))}
@@ -326,7 +328,7 @@ export const ChannelDialog = ({
                       ])
                     }
                   >
-                    Add mapping
+                    {t('channels.addMapping')}
                   </Button>
                 </div>
               </div>
@@ -339,7 +341,7 @@ export const ChannelDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
@@ -350,7 +352,7 @@ export const ChannelDialog = ({
                 problem !== null
               }
             >
-              {channel ? 'Save' : 'Create'}
+              {channel ? t('common.save') : t('common.create')}
             </Button>
           </DialogActions>
         </DialogForm>

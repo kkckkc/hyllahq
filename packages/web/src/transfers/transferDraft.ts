@@ -1,3 +1,4 @@
+import { format, t } from '../i18n/i18n';
 import type { ImportSource } from '@hyllahq/api-types/importSourcesContract';
 import {
   type ColumnMapping,
@@ -102,22 +103,22 @@ export const mappingProblem = (
   drafts: readonly ColumnDraft[],
   match: { column: string; system: string }
 ): string | null => {
-  if (match.column === '') return 'Choose the column that identifies each record';
+  if (match.column === '') return t('transfers.chooseIdentifierColumn');
   if (!SYSTEM_CODE.test(match.system)) {
-    return 'Name the system of the identifiers, e.g. erp (lower case letters, digits, - and _)';
+    return t('transfers.nameTheSystem');
   }
   const mapped = drafts.filter(draft => draft.attribute_id !== null);
-  if (mapped.length === 0) return 'Map at least one column to an attribute';
+  if (mapped.length === 0) return t('transfers.mapAColumn');
   const incomplete = mapped.find(draft => draft.locale === '' || draft.channel === '');
-  if (incomplete) return `Choose the locale and channel of column ${incomplete.column}`;
+  if (incomplete) return t('transfers.chooseScope', { column: incomplete.column });
   const unmapped = mapped.find(draft =>
     Object.values(draft.value_map ?? {}).some(option => option === '')
   );
-  if (unmapped) return `Choose an option for every code in the value map of ${unmapped.column}`;
+  if (unmapped) return t('transfers.chooseOptions', { column: unmapped.column });
   const system = mapped.find(
     draft => draft.reference_system !== undefined && !SYSTEM_CODE.test(draft.reference_system)
   );
-  if (system) return `Name the identifier system of the references in ${system.column}`;
+  if (system) return t('transfers.nameReferenceSystem', { column: system.column });
   return null;
 };
 
@@ -240,41 +241,59 @@ export const guessSourceCode = (name: string) =>
 /** What is wrong with the name and code of a new source, or null. */
 export const sourceProblem = (source: { name: string; code: string }) =>
   source.name.trim() === ''
-    ? 'Name the source'
+    ? t('transfers.nameTheSource')
     : SOURCE_CODE.test(source.code)
       ? null
-      : 'The code of a source uses lower case letters, digits, ., - and _';
+      : t('transfers.sourceCodeRule');
 
 /** How far a run has come, 0 to 1; null while the total is unknown. */
 export const progressRatio = ({ total, done }: TransferRun['progress']) =>
   total === null ? null : total === 0 ? 1 : Math.min(done / total, 1);
 
-const number = (n: number) => n.toLocaleString('en');
+const number = (n: number) => format().number(n);
 
 /** e.g. "1,640 / 4,000 rows". */
 export const describeProgress = (run: Pick<TransferRun, 'kind' | 'progress'>) => {
-  const unit = run.kind === 'import' ? 'rows' : 'records';
+  const rows = run.kind === 'import';
   const { total, done } = run.progress;
-  return total === null ? `${number(done)} ${unit}` : `${number(done)} / ${number(total)} ${unit}`;
+  if (total === null) {
+    return t(rows ? 'transfers.rowCount' : 'catalog.recordCount', { count: done });
+  }
+  return t(rows ? 'transfers.rowsOf' : 'transfers.recordsOf', {
+    count: total,
+    done: number(done)
+  });
 };
 
 export const STATUS_LABELS: Record<TransferRun['status'], string> = {
-  queued: 'Queued',
-  running: 'Running',
-  succeeded: 'Completed',
-  failed: 'Failed',
-  cancelled: 'Cancelled'
+  get queued() {
+    return t('transfers.statusQueued');
+  },
+  get running() {
+    return t('transfers.statusRunning');
+  },
+  get succeeded() {
+    return t('transfers.statusSucceeded');
+  },
+  get failed() {
+    return t('transfers.statusFailed');
+  },
+  get cancelled() {
+    return t('transfers.statusCancelled');
+  }
 };
 
 /** The status as a user reads it: a running run asked to stop is stopping. */
 export const statusLabel = (run: Pick<TransferRun, 'status' | 'cancel_requested'>) =>
-  run.status === 'running' && run.cancel_requested ? 'Stopping' : STATUS_LABELS[run.status];
+  run.status === 'running' && run.cancel_requested
+    ? t('transfers.statusStopping')
+    : STATUS_LABELS[run.status];
 
 /** Where a resumed import continues, e.g. "row 1,641". */
 export const resumePoint = (run: Pick<TransferRun, 'kind' | 'progress'>) =>
   run.kind === 'import'
-    ? `row ${number(run.progress.done + 2)}`
-    : `record ${number(run.progress.done + 1)}`;
+    ? t('transfers.atRow', { row: number(run.progress.done + 2) })
+    : t('transfers.atRecord', { record: number(run.progress.done + 1) });
 
 /** Saves a downloaded file under its name. */
 export const saveFile = (file: Blob, name: string) => {

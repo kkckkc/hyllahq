@@ -1,10 +1,11 @@
+import { t } from '../i18n/i18n';
 import { localeCodeSchema } from '@hyllahq/api-types/localesContract';
 
 /** The message for a code the server would refuse, or null when the code is fine. */
 export const localeCodeProblem = (code: string) => {
   if (code === '') return null;
   const result = localeCodeSchema.safeParse(code);
-  return result.success ? null : (result.error.issues[0]?.message ?? 'Invalid code');
+  return result.success ? null : (result.error.issues[0]?.message ?? t('locales.invalidCode'));
 };
 
 /** `sv-FI` gives `['sv-SE', 'en']`. Stops at a repeated code. */

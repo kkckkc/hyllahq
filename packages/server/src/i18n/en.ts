@@ -1,0 +1,64 @@
+/** What the server writes to people: emails, inbox notifications and the names of jobs. */
+export const en = {
+  email: {
+    invite: {
+      subject: '{{inviter}} invited you to {{workspace}}',
+      title: 'Join {{workspace}}',
+      invited: '{{inviter}} invited you to the {{workspace}} workspace in HyllaHQ.',
+      validity:
+        'The invite is valid until {{date}} and can be used once. If you were not expecting it, you can decline it from the link or ignore this email.',
+      action: 'View the invite'
+    },
+    reset: {
+      subject: 'Reset your HyllaHQ password',
+      title: 'Reset your password',
+      validity:
+        'The link works for {{minutes, num}} minutes and only once. If you did not ask for it, ignore this email: your password is unchanged.',
+      action: 'Choose a new password'
+    },
+    changed: {
+      subject: 'Your HyllaHQ password was changed',
+      title: 'Your password was changed',
+      notYou: 'If this was not you, reset your password now and tell your HyllaHQ administrator.'
+    }
+  },
+  notification: {
+    someone: 'Someone',
+    approver: 'An approver',
+    proposed: '{{user}} proposed changes to {{record}}',
+    approved: '{{user}} approved your changes to {{record}}',
+    rejected: '{{user}} rejected your changes to {{record}}',
+    viewChanged: '“{{view}}”: {{changes}}, now {{total, num}}',
+    viewAdded: '{{count, num}} added',
+    viewRemoved: '{{count, num}} removed',
+    viewBody: 'Records matching a saved view you watch have changed.',
+    rightsExpireToday: 'Rights to {{asset}} expire today',
+    rightsExpireIn_one: 'Rights to {{asset}} expire in {{count, num}} day',
+    rightsExpireIn_other: 'Rights to {{asset}} expire in {{count, num}} days',
+    rightsExpiringBody:
+      'The last day of use is {{date}}. After it, the asset is no longer delivered to channels.',
+    rightsExpired: 'Rights to {{asset}} expired',
+    rightsExpiredBody:
+      'The last day of use was {{date}}. The asset is held back from channel delivery.',
+    bulkFinished: '{{label}}: {{parts}}',
+    bulkChanged_one: '{{count, num}} record changed',
+    bulkChanged_other: '{{count, num}} records changed',
+    bulkSkipped: '{{count, num}} skipped',
+    bulkFailedRecords: '{{count, num}} failed',
+    bulkFinishedBody: 'Review what was changed and skipped on the Jobs page.',
+    bulkStopped: '{{label}} stopped before it finished',
+    bulkStoppedBody: 'Resume it on the Jobs page to apply the rest.'
+  },
+  job: {
+    bulkAction: 'Bulk action',
+    export: 'Export',
+    import: 'Import',
+    replace_one: 'Replace “{{find}}” with “{{replace}}” on {{count, num}} record',
+    replace_other: 'Replace “{{find}}” with “{{replace}}” on {{count, num}} records',
+    set_one: 'Set {{attribute}} on {{count, num}} record',
+    set_other: 'Set {{attribute}} on {{count, num}} records',
+    fillEmpty_one: 'Fill empty {{attribute}} on {{count, num}} record',
+    fillEmpty_other: 'Fill empty {{attribute}} on {{count, num}} records',
+    undo: 'Undo: {{label}}'
+  }
+};

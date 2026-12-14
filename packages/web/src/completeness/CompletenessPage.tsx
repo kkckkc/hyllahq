@@ -1,3 +1,4 @@
+import { format, t } from '../i18n/i18n';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import {
   Table,
@@ -32,7 +33,9 @@ export const CompletenessPage = () => {
   const cellOf = (channel: string, locale: string) =>
     overview.data?.cells.find(cell => cell.channel === channel && cell.locale === locale);
   const localeLabel = (code: string) =>
-    code === '' ? 'All' : (locales.data?.find(locale => locale.code === code)?.label ?? code);
+    code === ''
+      ? t('common.all')
+      : (locales.data?.find(locale => locale.code === code)?.label ?? code);
   // Only the channels that have something required are scored
   const scored = (channels.data ?? []).filter(channel =>
     (overview.data?.cells ?? []).some(cell => cell.channel === channel.code)
@@ -44,9 +47,9 @@ export const CompletenessPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Distribution"
-        title="Completeness"
-        subtitle="The share of required values that are filled, per channel and locale"
+        eyebrow={t('common.distribution')}
+        title={t('common.completeness')}
+        subtitle={t('completeness.theShareOfRequiredValues')}
       />
       {entityTypes.data && entityTypes.data.length > 0 && entityTypeId && (
         <div className={styles.filters}>
@@ -58,7 +61,7 @@ export const CompletenessPage = () => {
             value={entityTypeId}
             onValueChange={value => setChosen(String(value))}
           >
-            <SelectTrigger aria-label="Entity type" size="sm" />
+            <SelectTrigger aria-label={t('common.entityType')} size="sm" />
             <SelectContent>
               {entityTypes.data.map(type => (
                 <SelectItem key={type.id} value={type.id}>
@@ -71,20 +74,17 @@ export const CompletenessPage = () => {
       )}
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {entityTypes.data?.length === 0 && (
-        <p className={styles.muted}>There are no entity types yet, so there is nothing to score.</p>
+        <p className={styles.muted}>{t('completeness.thereAreNoEntityTypes')}</p>
       )}
-      {entityTypeId && overview.isPending && <p className={styles.muted}>Loading…</p>}
+      {entityTypeId && overview.isPending && <p className={styles.muted}>{t('common.loading')}</p>}
       {overview.data && scored.length === 0 && (
-        <p className={styles.muted}>
-          Nothing is scored yet. Mark attributes as required for a channel on the entity type or
-          family.
-        </p>
+        <p className={styles.muted}>{t('completeness.nothingIsScoredYetMark')}</p>
       )}
       {overview.data && scored.length > 0 && entityTypeId && (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Channel</TableHead>
+              <TableHead>{t('common.channel')}</TableHead>
               {columns.map(locale => (
                 <TableHead key={locale}>{localeLabel(locale)}</TableHead>
               ))}
@@ -108,12 +108,20 @@ export const CompletenessPage = () => {
                             incomplete: true
                           }}
                           className={styles.cell}
-                          aria-label={`${channel.label} ${localeLabel(locale)}: ${cell.score}% of required values filled, ${cell.entities - cell.complete} of ${cell.entities} records incomplete`}
+                          aria-label={t('completeness.cellSummary', {
+                            channel: channel.label,
+                            locale: localeLabel(locale),
+                            score: format().percent(cell.score),
+                            incomplete: cell.entities - cell.complete,
+                            records: cell.entities
+                          })}
                         >
-                          <span className={styles.score}>{cell.score}%</span>
+                          <span className={styles.score}>{format().percent(cell.score)}</span>
                           <span className={styles.detail}>
-                            of values filled · {cell.complete} of {cell.entities} records fully
-                            complete
+                            {t('completeness.ofValuesFilledOfRecords', {
+                              complete: cell.complete,
+                              entities: cell.entities
+                            })}
                           </span>
                         </Link>
                       ) : (

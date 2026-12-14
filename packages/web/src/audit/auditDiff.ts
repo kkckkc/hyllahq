@@ -1,3 +1,4 @@
+import { format } from '../i18n/i18n';
 import { roleWithLimit } from '../members/limitText';
 
 export type FieldChange = { field: string; before: unknown; after: unknown };
@@ -32,7 +33,10 @@ const isGrants = (
 /** A value on one line, for a table cell. Roles a member holds read as `Editor (sweden; sv-SE)`. */
 export const formatValue = (value: unknown): string => {
   if (value === undefined) return '';
-  if (typeof value === 'string') return value;
+  if (typeof value === 'string') {
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) ? format().date(value) : value;
+  }
+  if (typeof value === 'number') return format().number(value, { maximumFractionDigits: 20 });
   if (isGrants(value)) return value.map(grant => roleWithLimit(grant.role, grant)).join(', ');
   const json = JSON.stringify(value);
   return json.length > 120 ? `${json.slice(0, 117)}...` : json;

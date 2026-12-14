@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { ChevronDownIcon } from '@hyllahq/components/icons';
 import { Menu, MenuCheckboxItem, MenuContent, MenuTrigger } from '@hyllahq/components/Menu';
@@ -17,22 +18,20 @@ const within = (reach: 'all' | readonly string[], options: { code: string; label
 /** A menu to limit to some of the options; none chosen means all of them. */
 const LimitMenu = ({
   all,
-  one,
-  many,
+  only,
   options,
   chosen,
   onChange
 }: {
   all: string;
-  one: string;
-  many: string;
+  only: (count: number) => string;
   options: { code: string; label: string }[];
   chosen: string[];
   onChange: (chosen: string[]) => void;
 }) => (
   <Menu>
     <MenuTrigger render={<Button variant="outline" tone="neutral" size="sm" />}>
-      {chosen.length === 0 ? all : `Only ${chosen.length} ${chosen.length === 1 ? one : many}`}
+      {chosen.length === 0 ? all : only(chosen.length)}
       <ChevronDownIcon />
     </MenuTrigger>
     <MenuContent align="start">
@@ -69,9 +68,8 @@ export const LimitFields = ({
   return (
     <div className={styles.limits}>
       <LimitMenu
-        all="All catalogs"
-        one="catalog"
-        many="catalogs"
+        all={t('members.allCatalogs')}
+        only={count => t('members.onlyCatalogs', { count })}
         options={within(
           reach.catalogs,
           catalogs.map(({ code, label }) => ({ code, label }))
@@ -80,9 +78,8 @@ export const LimitFields = ({
         onChange={chosen => onChange({ catalogs: chosen })}
       />
       <LimitMenu
-        all="All locales"
-        one="locale"
-        many="locales"
+        all={t('common.allLocales')}
+        only={count => t('members.onlyLocales', { count })}
         options={within(
           reach.locales,
           locales.map(({ code, label }) => ({ code, label }))
@@ -91,9 +88,8 @@ export const LimitFields = ({
         onChange={chosen => onChange({ locales: chosen })}
       />
       <LimitMenu
-        all="All attributes"
-        one="attribute group"
-        many="attribute groups"
+        all={t('members.allAttributes')}
+        only={count => t('members.onlyAttributeGroups', { count })}
         options={within(
           reach.attribute_groups,
           groups.map(({ id, label }) => ({ code: id, label }))

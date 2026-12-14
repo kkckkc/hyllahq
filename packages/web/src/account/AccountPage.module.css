@@ -1,0 +1,16 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1.25rem;
+}
+
+.form {
+  max-width: 28rem;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger-fg, var(--color-danger-bg));
+  font-size: 0.8rem;
+}

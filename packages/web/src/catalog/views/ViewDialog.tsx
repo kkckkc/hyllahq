@@ -1,3 +1,4 @@
+import { t } from '../../i18n/i18n';
 import type { SavedViewVisibility } from '@hyllahq/api-types/savedViewsContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
@@ -49,24 +50,24 @@ export const ViewDialog = ({
           <DialogBody>
             <div className={styles.form}>
               <Input
-                aria-label="Name"
-                placeholder="Name of the view"
+                aria-label={t('common.name')}
+                placeholder={t('catalog.nameOfTheView')}
                 maxLength={100}
                 value={name}
                 onChange={event => setName(event.target.value)}
               />
               <Checkbox checked={shared} onCheckedChange={checked => setShared(checked === true)}>
-                Share with everyone in this workspace
+                {t('catalog.shareWithEveryoneInThis')}
               </Checkbox>
               {error && <p role="alert">{errorMessage(error)}</p>}
             </div>
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={pending || name.trim() === ''}>
-              Save
+              {t('common.save')}
             </Button>
           </DialogActions>
         </form>

@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { conflictStatuses, type ValueConflict } from '@hyllahq/api-types/conflictsContract';
 import { Button } from '@hyllahq/components/Button';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
@@ -84,7 +85,7 @@ const ConflictRow = ({
               <>
                 {' · '}
                 <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: conflict.job }}>
-                  View import
+                  {t('common.viewImport')}
                 </Link>
               </>
             )}
@@ -113,7 +114,7 @@ const ConflictRow = ({
         ) : (
           <span className={styles.muted}>
             {statusLabels[conflict.status]}
-            {conflict.resolved_by && ` by ${conflict.resolved_by.name}`}
+            {conflict.resolved_by && t('conflicts.by', { name: conflict.resolved_by.name })}
           </span>
         )}
       </TableCell>
@@ -156,7 +157,7 @@ export const ConflictsPage = ({
         onSuccess: () => toasts.add({ title: resolvedMessage(resolution, conflict.source) }),
         onError: error =>
           toasts.add({
-            title: 'Could not resolve the conflict',
+            title: t('common.couldNotResolveTheConflict'),
             description: errorMessage(error),
             type: 'danger'
           })
@@ -166,9 +167,9 @@ export const ConflictsPage = ({
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Data in & out"
-        title="Conflicts"
-        subtitle="Upstream changes to values set by hand. Both values are kept until you decide which one to use."
+        eyebrow={t('common.dataInOut')}
+        title={t('common.conflicts')}
+        subtitle={t('conflicts.upstreamChangesToValuesSet')}
       />
       {conflicts.error && <p role="alert">{errorMessage(conflicts.error)}</p>}
 
@@ -187,7 +188,7 @@ export const ConflictsPage = ({
             })
           }
         >
-          <SelectTrigger aria-label="Status" size="sm" />
+          <SelectTrigger aria-label={t('common.status')} size="sm" />
           <SelectContent>
             {conflictStatuses.map(value => (
               <SelectItem key={value} value={value}>
@@ -203,7 +204,7 @@ export const ConflictsPage = ({
             size="sm"
             onClick={() => onSearchChange({ ...search, job: undefined, page: undefined })}
           >
-            Show every import
+            {t('conflicts.showEveryImport')}
           </Button>
         )}
       </div>
@@ -212,18 +213,18 @@ export const ConflictsPage = ({
         <>
           {total === 0 ? (
             <p className={styles.muted}>
-              {status === 'open' ? 'Nothing to review.' : 'No conflicts match.'}
+              {status === 'open' ? t('conflicts.nothingToReview') : t('conflicts.noConflictsMatch')}
             </p>
           ) : (
-            <Table aria-label="Conflicts">
+            <Table aria-label={t('common.conflicts')}>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Record</TableHead>
-                  <TableHead>Attribute</TableHead>
-                  <TableHead>Set by hand</TableHead>
-                  <TableHead>Upstream</TableHead>
+                  <TableHead>{t('common.record')}</TableHead>
+                  <TableHead>{t('common.attribute')}</TableHead>
+                  <TableHead>{t('conflicts.setByHand')}</TableHead>
+                  <TableHead>{t('conflicts.upstream')}</TableHead>
                   <TableHead>
-                    <span className={styles.visuallyHidden}>Actions</span>
+                    <span className={styles.visuallyHidden}>{t('common.actions')}</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -242,9 +243,7 @@ export const ConflictsPage = ({
           )}
           {total > CONFLICT_PAGE_SIZE && (
             <div className={styles.pager}>
-              <span className={styles.muted}>
-                {first}-{last} of {total}
-              </span>
+              <span className={styles.muted}>{t('common.of', { first, last, total })}</span>
               <Button
                 variant="ghost"
                 tone="neutral"
@@ -252,7 +251,7 @@ export const ConflictsPage = ({
                 disabled={page <= 1}
                 onClick={() => goTo(page - 1)}
               >
-                Previous
+                {t('common.previous')}
               </Button>
               <Button
                 variant="ghost"
@@ -261,7 +260,7 @@ export const ConflictsPage = ({
                 disabled={last >= total}
                 onClick={() => goTo(page + 1)}
               >
-                Next
+                {t('common.next')}
               </Button>
             </div>
           )}

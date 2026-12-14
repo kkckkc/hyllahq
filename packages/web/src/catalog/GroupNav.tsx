@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { useEffect, useState } from 'react';
 import styles from './EntityDetailPage.module.css';
@@ -59,8 +60,8 @@ export const GroupNav = ({
   isFilled: (attribute: Attribute) => boolean;
   onSelect: (id: string) => void;
 }) => (
-  <nav aria-label="Attribute groups" className={styles.groups}>
-    <span className={styles.eyebrow}>Attribute groups</span>
+  <nav aria-label={t('common.attributeGroups')} className={styles.groups}>
+    <span className={styles.eyebrow}>{t('common.attributeGroups')}</span>
     {sections.map(section => {
       const done = section.attributes.filter(isFilled).length;
       return (

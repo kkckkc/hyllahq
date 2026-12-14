@@ -1,3 +1,5 @@
+import { roleLabel } from '../i18n/labels';
+import { t } from '../i18n/i18n';
 import type { WorkspaceMember } from '@hyllahq/api-types/membersContract';
 import {
   AlertDialog,
@@ -57,7 +59,7 @@ export const MembersPage = () => {
   const roleLabels = new Map(
     (useQuery({ ...rolesQuery(workspace), enabled: canManage }).data ?? []).map(role => [
       role.id,
-      role.label
+      roleLabel(role)
     ])
   );
   const roleName = (id: string) => roleLabels.get(id) ?? id;
@@ -84,8 +86,8 @@ export const MembersPage = () => {
   if (!canManage) {
     return (
       <div className={styles.page}>
-        <PageHeader eyebrow="Settings" title="Members & roles" />
-        <p className={styles.muted}>Only workspace administrators can manage who has access.</p>
+        <PageHeader eyebrow={t('common.settings')} title={t('common.membersRoles')} />
+        <p className={styles.muted}>{t('members.onlyWorkspaceAdministratorsCanManage')}</p>
       </div>
     );
   }
@@ -95,30 +97,28 @@ export const MembersPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Settings"
-        title="Members & roles"
-        subtitle="Roles combine what someone can do with where: attribute groups, languages and categories."
+        eyebrow={t('common.settings')}
+        title={t('common.membersRoles')}
+        subtitle={t('members.rolesCombineWhatSomeoneCan')}
       >
         {emailEnabled && (
           <Button variant="outline" tone="neutral" onClick={() => setInviting(true)}>
-            Invite by email
+            {t('members.inviteByEmail')}
           </Button>
         )}
-        <Button onClick={() => setDialog({ member: null })}>Add member</Button>
+        <Button onClick={() => setDialog({ member: null })}>{t('members.addMember')}</Button>
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {members.data?.length === 0 && (
-        <p className={styles.muted}>
-          Nobody has a role in this workspace yet. Add users, and give each one or more roles.
-        </p>
+        <p className={styles.muted}>{t('members.nobodyHasARoleIn')}</p>
       )}
       {members.data && members.data.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Member</TableHead>
-              <TableHead>Roles</TableHead>
-              <TableHead>Scope</TableHead>
+              <TableHead>{t('members.member')}</TableHead>
+              <TableHead>{t('common.roles')}</TableHead>
+              <TableHead>{t('common.scope2')}</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
@@ -144,9 +144,9 @@ export const MembersPage = () => {
                       <span className={styles.nameText}>{member.display_name}</span>
                       <span className={styles.sub}>
                         {member.kind === 'service'
-                          ? 'Service account'
+                          ? t('members.serviceAccount')
                           : (member.email ?? member.username)}
-                        {!member.is_active && ' · Deactivated'}
+                        {!member.is_active && t('common.deactivated')}
                       </span>
                     </span>
                   </span>
@@ -161,7 +161,7 @@ export const MembersPage = () => {
                 </TableCell>
                 <TableCell>
                   {member.scoped_roles.length === 0
-                    ? 'Everything'
+                    ? t('members.everything')
                     : member.scoped_roles
                         .map(
                           grant =>
@@ -178,14 +178,16 @@ export const MembersPage = () => {
                             variant="ghost"
                             tone="neutral"
                             size="sm"
-                            aria-label={`Actions for ${member.display_name}`}
+                            aria-label={t('members.actionsFor', { member: member.display_name })}
                           />
                         }
                       >
                         <MoreIcon />
                       </MenuTrigger>
                       <MenuContent align="end">
-                        <MenuItem onClick={() => setDialog({ member })}>Edit roles</MenuItem>
+                        <MenuItem onClick={() => setDialog({ member })}>
+                          {t('members.editRoles')}
+                        </MenuItem>
                         <MenuItem
                           tone="danger"
                           icon={<TrashIcon />}
@@ -194,7 +196,7 @@ export const MembersPage = () => {
                             setRemoving(member);
                           }}
                         >
-                          Remove
+                          {t('common.remove')}
                         </MenuItem>
                       </MenuContent>
                     </Menu>
@@ -217,20 +219,19 @@ export const MembersPage = () => {
       )}
       <AlertDialog open={removing !== null} onOpenChange={open => !open && setRemoving(null)}>
         <AlertDialogContent>
-          <AlertDialogTitle>Remove {removing?.display_name}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            They lose access to this workspace. Their account and their access to other workspaces
-            stay as they are.
-          </AlertDialogDescription>
+          <AlertDialogTitle>
+            {t('common.remove3', { removing: removing?.display_name })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>{t('members.theyLoseAccessToThis')}</AlertDialogDescription>
           <AlertDialogActions>
             <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-              Cancel
+              {t('common.cancel')}
             </AlertDialogClose>
             <AlertDialogClose
               render={<Button tone="danger" />}
               onClick={() => removing && remove.mutate(removing.user_id)}
             >
-              Remove
+              {t('common.remove')}
             </AlertDialogClose>
           </AlertDialogActions>
         </AlertDialogContent>

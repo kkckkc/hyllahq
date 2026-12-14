@@ -1,3 +1,5 @@
+import { toDecimalText } from '../i18n/decimalText';
+import { format, t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import {
   isMeasurementFamily,
@@ -37,7 +39,7 @@ const ValueField = ({ attribute, draft, disabled, onChange }: InputProps) => {
         disabled={disabled}
         onValueChange={unit => onChange({ ...draft, unit: String(unit) })}
       >
-        <SelectTrigger aria-label={`${attribute.label} unit`} />
+        <SelectTrigger aria-label={t('attributeTypes.unit', { attribute: attribute.label })} />
         <SelectContent>
           {units.map(unit => (
             <SelectItem key={unit} value={unit}>
@@ -53,7 +55,7 @@ const ValueField = ({ attribute, draft, disabled, onChange }: InputProps) => {
 const Settings = ({ draft, editing, change }: SettingsProps) => (
   <div className={styles.row}>
     <Field>
-      <FieldLabel>Unit family</FieldLabel>
+      <FieldLabel>{t('attributeTypes.unitFamily')}</FieldLabel>
       <Select
         value={draft.family}
         items={measurementFamilyNames.map(value => ({
@@ -79,7 +81,7 @@ const Settings = ({ draft, editing, change }: SettingsProps) => (
       </Select>
     </Field>
     <Field>
-      <FieldLabel>Default unit</FieldLabel>
+      <FieldLabel>{t('attributeTypes.defaultUnit')}</FieldLabel>
       <Select value={draft.unit} onValueChange={unit => unit && change({ unit })}>
         <SelectTrigger />
         <SelectContent>
@@ -92,17 +94,17 @@ const Settings = ({ draft, editing, change }: SettingsProps) => (
       </Select>
     </Field>
     <NumberField
-      label={`Minimum (${draft.unit})`}
+      label={t('attributeTypes.minimum', { unit: draft.unit })}
       value={draft.min}
       onValueChange={min => change({ min })}
     />
     <NumberField
-      label={`Maximum (${draft.unit})`}
+      label={t('attributeTypes.maximum', { unit: draft.unit })}
       value={draft.max}
       onValueChange={max => change({ max })}
     />
     <NumberField
-      label="Decimal places"
+      label={t('attributeTypes.decimalPlaces')}
       min={0}
       max={10}
       step={1}
@@ -118,7 +120,7 @@ export const measurementWidget = defineWidget<Config>({
     const record = isRecord(value) ? value : {};
     return {
       kind: 'measurement',
-      amount: str(record['amount']),
+      amount: toDecimalText(str(record['amount'])),
       unit: str(record['unit'] ?? config.default_unit)
     };
   },
@@ -144,5 +146,5 @@ export const measurementWidget = defineWidget<Config>({
     Component: Settings,
     severity: true
   },
-  sample: draft => ['133', draft.unit]
+  sample: draft => [format().number(133), draft.unit]
 });

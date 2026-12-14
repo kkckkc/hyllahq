@@ -1,3 +1,5 @@
+import { typeHint } from '../i18n/labels';
+import { t } from '../i18n/i18n';
 import type {
   Attribute,
   AttributeGroup,
@@ -26,7 +28,8 @@ import {
 import { attributeGroupsQuery, attributesQuery, errorMessage } from './attributeQueries';
 import { TypeSettings } from './AttributeTypeSettings';
 import { findAttributeType, listAttributeTypes } from '@hyllahq/api-types/attributeTypes/registry';
-import { typeLabel, widgetOf } from '../attributeTypes/registry';
+import { widgetOf } from '../attributeTypes/registry';
+import { typeLabel } from '../i18n/labels';
 import { AttributeSources } from './AttributeSources';
 import { isUiEditable, ownerOf } from '@hyllahq/api-types/attributeOwnership';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -148,13 +151,15 @@ const Editor = ({
   const [sample, unit] = widgetOf(draft.type).sample(draft);
   const policy = draftPolicy(draft, groups);
   const badges = [
-    ...(draft.localizable ? ['per language'] : []),
-    ...(draft.scopable ? ['per channel'] : []),
-    ...(draft.keyAttribute ? ['key'] : []),
-    ...(isUiEditable(policy.sources) ? [] : [`owned by ${ownerOf(policy.sources)}`])
+    ...(draft.localizable ? [t('attributes.perLanguage')] : []),
+    ...(draft.scopable ? [t('attributes.perChannel')] : []),
+    ...(draft.keyAttribute ? [t('attributes.keyBadge')] : []),
+    ...(isUiEditable(policy.sources)
+      ? []
+      : [t('attributes.ownedBy', { owner: ownerOf(policy.sources) })])
   ];
   const groupLabel = groups.find(group => group.id === draft.groupIds[0])?.label;
-  const label = draft.label.trim() === '' ? 'Untitled attribute' : draft.label;
+  const label = draft.label.trim() === '' ? t('attributes.untitledAttribute') : draft.label;
 
   return (
     <form
@@ -167,31 +172,31 @@ const Editor = ({
       <header className={styles.head}>
         <div className={styles.eyebrow}>
           <Link to="/$workspace/attributes" params={{ workspace }}>
-            Attributes
+            {t('common.attributes')}
           </Link>{' '}
-          / {editing ? attribute.label : 'New'}
+          / {editing ? attribute.label : t('attributes.new')}
         </div>
-        <h1 className={styles.title}>{editing ? `Edit ${attribute.label}` : 'New attribute'}</h1>
-        <p className={styles.subtitle}>
-          An attribute is defined once and used by any number of families.{' '}
+        <h1 className={styles.title}>
           {editing
-            ? 'The code and type are permanent.'
-            : 'The code and type cannot be changed afterwards.'}
+            ? t('attributes.edit', { attribute: attribute.label })
+            : t('common.newAttribute')}
+        </h1>
+        <p className={styles.subtitle}>
+          {t('attributes.anAttributeIsDefinedOnce')}{' '}
+          {editing ? t('attributes.theCodeAndTypeAre') : t('attributes.theCodeAndTypeCannot')}
         </p>
         {fromPlugin && (
-          <p className={styles.subtitle}>
-            Added by the {plugin} plugin, so only the groups it is in can be changed.
-          </p>
+          <p className={styles.subtitle}>{t('attributes.addedByThePluginSo', { plugin })}</p>
         )}
       </header>
 
       <div className={styles.body}>
-        <section aria-label="Definition" className={styles.definition}>
+        <section aria-label={t('attributes.definition')} className={styles.definition}>
           <div className={styles.identity}>
             <div className={styles.group} inert={fromPlugin}>
-              <span className={styles.heading}>Label</span>
+              <span className={styles.heading}>{t('common.label')}</span>
               <Input
-                aria-label="Label"
+                aria-label={t('common.label')}
                 required
                 value={draft.label}
                 onChange={event =>
@@ -203,9 +208,9 @@ const Editor = ({
               />
             </div>
             <div className={styles.group} inert={fromPlugin}>
-              <span className={styles.heading}>Code</span>
+              <span className={styles.heading}>{t('common.code')}</span>
               <Input
-                aria-label="Code"
+                aria-label={t('common.code')}
                 required
                 readOnly={editing}
                 pattern="[a-z][a-z0-9_]*"
@@ -218,11 +223,11 @@ const Editor = ({
               />
             </div>
             <div className={styles.group}>
-              <span className={styles.heading}>Group</span>
+              <span className={styles.heading}>{t('attributes.group')}</span>
               <Select
                 value={draft.groupIds.find(id => !pluginGroupIds.has(id)) ?? NO_GROUP}
                 items={[
-                  { value: NO_GROUP, label: 'No group' },
+                  { value: NO_GROUP, label: t('common.noGroup') },
                   ...ownGroups.map(group => ({
                     value: group.id,
                     label: group.label
@@ -240,9 +245,9 @@ const Editor = ({
                   })
                 }
               >
-                <SelectTrigger aria-label="Group" />
+                <SelectTrigger aria-label={t('attributes.group')} />
                 <SelectContent>
-                  <SelectItem value={NO_GROUP}>No group</SelectItem>
+                  <SelectItem value={NO_GROUP}>{t('common.noGroup')}</SelectItem>
                   {ownGroups.map(group => (
                     <SelectItem key={group.id} value={group.id}>
                       {group.label}
@@ -254,19 +259,20 @@ const Editor = ({
           </div>
           <div className={styles.group} inert={fromPlugin}>
             <span className={styles.heading}>
-              Description <span className={styles.hint}>· optional</span>
+              {t('attributes.description')}{' '}
+              <span className={styles.hint}>{t('attributes.optional')}</span>
             </span>
             <Input
-              aria-label="Description"
+              aria-label={t('common.description')}
               value={draft.description}
               onChange={event => change({ description: event.target.value })}
             />
           </div>
 
           <div className={styles.group} inert={fromPlugin}>
-            <span className={styles.heading}>Type</span>
-            <div role="radiogroup" aria-label="Type" className={styles.types}>
-              {listAttributeTypes().map(({ code, label, hint }) => (
+            <span className={styles.heading}>{t('common.type')}</span>
+            <div role="radiogroup" aria-label={t('common.type')} className={styles.types}>
+              {listAttributeTypes().map(({ code, hint }) => (
                 // biome-ignore lint/a11y/useSemanticElements: a card that acts as a radio button
                 <button
                   key={code}
@@ -277,33 +283,35 @@ const Editor = ({
                   className={styles.type}
                   onClick={() => change({ type: code as AttributeType })}
                 >
-                  <span className={styles.typeName}>{label}</span>
-                  <span className={styles.hint}>{hint}</span>
+                  <span className={styles.typeName}>{typeLabel(code)}</span>
+                  <span className={styles.hint}>{typeHint(code, hint)}</span>
                 </button>
               ))}
             </div>
           </div>
 
           <div className={styles.card} inert={fromPlugin}>
-            <span className={styles.cardTitle}>{typeLabel(draft.type)} settings</span>
+            <span className={styles.cardTitle}>
+              {t('attributes.settings', { typeLabel: typeLabel(draft.type) })}
+            </span>
             {hasSettings(draft.type) ? (
               <TypeSettings draft={draft} editing={editing} change={change} />
             ) : (
-              <span className={styles.hint}>No extra settings for this type.</span>
+              <span className={styles.hint}>{t('attributes.noExtraSettingsForThis')}</span>
             )}
           </div>
 
           <div className={styles.options} inert={fromPlugin}>
             <div className={styles.switches}>
-              <span className={styles.heading}>Varies by</span>
+              <span className={styles.heading}>{t('attributes.variesBy')}</span>
               <div className={styles.switchRow}>
                 <Switch
                   size="sm"
                   checked={draft.localizable}
                   onCheckedChange={localizable => change({ localizable })}
                 >
-                  Language{' '}
-                  <span className={styles.hint}>· one value per locale, with fallback</span>
+                  {t('attributes.language')}{' '}
+                  <span className={styles.hint}>{t('attributes.oneValuePerLocaleWith')}</span>
                 </Switch>
               </div>
               <div className={styles.switchRow}>
@@ -312,25 +320,28 @@ const Editor = ({
                   checked={draft.scopable}
                   onCheckedChange={scopable => change({ scopable })}
                 >
-                  Channel <span className={styles.hint}>· e.g. a shorter Google title</span>
+                  {t('common.channel')}{' '}
+                  <span className={styles.hint}>{t('attributes.eGAShorterGoogle')}</span>
                 </Switch>
               </div>
             </div>
             <div className={styles.switches}>
-              <span className={styles.heading}>Behaviour</span>
+              <span className={styles.heading}>{t('attributes.behaviour')}</span>
               <Switch
                 size="sm"
                 checked={draft.keyAttribute}
                 onCheckedChange={keyAttribute => change({ keyAttribute })}
               >
-                Key attribute <span className={styles.hint}>· a column in the record list</span>
+                {t('attributes.keyAttribute')}{' '}
+                <span className={styles.hint}>{t('attributes.aColumnInTheRecord')}</span>
               </Switch>
               <Switch
                 size="sm"
                 checked={draft.overridable}
                 onCheckedChange={overridable => change({ overridable })}
               >
-                Overridable <span className={styles.hint}>· a variant can set its own value</span>
+                {t('attributes.overridable')}{' '}
+                <span className={styles.hint}>{t('attributes.aVariantCanSetIts')}</span>
               </Switch>
               {editing && (
                 <Switch
@@ -338,7 +349,7 @@ const Editor = ({
                   checked={draft.archived}
                   onCheckedChange={archived => change({ archived })}
                 >
-                  Archived
+                  {t('attributes.archived')}
                 </Switch>
               )}
             </div>
@@ -346,18 +357,16 @@ const Editor = ({
 
           <div className={styles.group} inert={fromPlugin}>
             <span className={styles.heading}>
-              Sources{' '}
-              <span className={styles.hint}>
-                · who may write it, highest precedence first; the first owns it
-              </span>
+              {t('attributes.sources')}{' '}
+              <span className={styles.hint}>{t('attributes.whoMayWriteItHighest')}</span>
             </span>
             <Switch
               size="sm"
               checked={draft.sources !== null}
               onCheckedChange={own => change({ sources: own ? [...policy.sources] : null })}
             >
-              Its own precedence{' '}
-              <span className={styles.hint}>· otherwise its group's, or the default</span>
+              {t('attributes.itsOwnPrecedence')}{' '}
+              <span className={styles.hint}>{t('attributes.otherwiseItsGroupsOrThe')}</span>
             </Switch>
             {draft.sources === null ? (
               <>
@@ -369,20 +378,19 @@ const Editor = ({
             )}
             {policy.overlap.length > 0 && (
               <p className={styles.error} role="alert">
-                The groups {policy.overlap.join(', ')} each set a precedence. Give the attribute its
-                own, or keep it in only one of them.
+                {t('attributes.theGroupsEachSetA', { join: policy.overlap.join(', ') })}
               </p>
             )}
             {!isUiEditable(policy.sources) && (
               <span className={styles.hint}>
-                Owned by {ownerOf(policy.sources)}, so it is read-only in the record editor.
+                {t('attributes.ownedBySoItIs', { ownerOf: ownerOf(policy.sources) })}
               </span>
             )}
           </div>
         </section>
 
-        <aside aria-label="Preview" className={styles.preview}>
-          <div className={styles.eyebrow}>Preview · in the record editor</div>
+        <aside aria-label={t('common.preview')} className={styles.preview}>
+          <div className={styles.eyebrow}>{t('attributes.previewInTheRecordEditor')}</div>
           <div className={styles.previewBox}>
             <span className={styles.previewLabel}>
               {label}
@@ -398,7 +406,9 @@ const Editor = ({
             </div>
           </div>
           <span className={styles.hint}>
-            {groupLabel ? `Shown in the ${groupLabel} group.` : 'Not in a group.'}
+            {groupLabel
+              ? t('attributes.shownInTheGroup', { groupLabel })
+              : t('attributes.notInAGroup')}
           </span>
         </aside>
       </div>
@@ -408,21 +418,27 @@ const Editor = ({
           {migration ? (
             <div className={styles.review} role="status">
               <strong>
-                {migration.value_count} stored{' '}
-                {migration.value_count === 1 ? 'value is' : 'values are'} affected
+                {t(
+                  migration.value_count === 1
+                    ? 'attributes.storedValueAffected'
+                    : 'attributes.storedValuesAffected',
+                  {
+                    count: migration.value_count
+                  }
+                )}
               </strong>
               {migration.problems.length > 0 ? (
                 <p>
-                  {migration.problems.length} will be removed because they are set for a locale or
-                  channel the attribute will no longer have. The change is recorded in the audit
-                  log. Review it, then save again to apply it.
+                  {t('attributes.willBeRemovedBecauseThey', { total: migration.problems.length })}
                 </p>
               ) : (
-                <p>All stored values are kept. Save again to apply the change.</p>
+                <p>{t('attributes.allStoredValuesAreKept')}</p>
               )}
             </div>
+          ) : groupLabel ? (
+            t('attributes.typeInGroup', { type: typeLabel(draft.type), group: groupLabel })
           ) : (
-            `${typeLabel(draft.type)}${groupLabel ? ` · in ${groupLabel}` : ''}`
+            typeLabel(draft.type)
           )}
           {save.error && (
             <p className={styles.error} role="alert">
@@ -431,10 +447,14 @@ const Editor = ({
           )}
         </div>
         <Button type="button" variant="ghost" tone="neutral" onClick={() => leave()}>
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button type="submit" disabled={save.isPending}>
-          {migration ? 'Apply migration' : editing ? 'Save' : 'Create attribute'}
+          {migration
+            ? t('attributes.applyMigration')
+            : editing
+              ? t('common.save')
+              : t('attributes.createAttribute')}
         </Button>
       </footer>
     </form>
@@ -469,9 +489,9 @@ export const AttributeEditorPage = ({
   if (attributeId !== undefined && !attribute) {
     return (
       <p className={styles.message}>
-        This attribute does not exist.{' '}
+        {t('attributes.doesNotExist')}{' '}
         <Link to="/$workspace/attributes" params={{ workspace }}>
-          Back to attributes
+          {t('attributes.backToAttributes')}
         </Link>
       </p>
     );

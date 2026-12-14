@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -48,17 +49,19 @@ export const WorkspacesPage = () => {
           <div className={styles.brand}>
             <Brand />
           </div>
-          <h1 className={styles.title}>Choose a workspace</h1>
-          {user && <p className={styles.subtitle}>Signed in as {user.display_name}</p>}
+          <h1 className={styles.title}>{t('workspaces.chooseAWorkspace')}</h1>
+          {user && (
+            <p className={styles.subtitle}>
+              {t('workspaces.signedInAs', { user: user.display_name })}
+            </p>
+          )}
         </header>
         {workspaces.data?.length === 0 && (
-          <p className={styles.empty}>
-            You don't have access to any workspace yet. Ask a workspace administrator to add you.
-          </p>
+          <p className={styles.empty}>{t('workspaces.youDontHaveAccessTo')}</p>
         )}
         {workspaces.error && (
           <p className={styles.error} role="alert">
-            Could not load your workspaces
+            {t('workspaces.couldNotLoadYourWorkspaces')}
           </p>
         )}
         <ul className={styles.list}>
@@ -87,11 +90,11 @@ export const WorkspacesPage = () => {
       <div className={styles.actions}>
         {canSwitchUser && (
           <button type="button" className={styles.action} onClick={() => setSwitchingUser(true)}>
-            Switch user (dev)
+            {t('common.switchUserDev')}
           </button>
         )}
         <button type="button" className={styles.action} onClick={signOut}>
-          Sign out
+          {t('common.signOut')}
         </button>
       </div>
       {canSwitchUser && switchingUser && (

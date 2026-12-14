@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { PlusIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
@@ -10,7 +11,6 @@ import styles from './ClassificationPanel.module.css';
 import {
   AlertIcon,
   ClassificationSection,
-  countLabel,
   ErrorBanner,
   IdentifiersIcon
 } from './ClassificationSection';
@@ -70,7 +70,11 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
     mutationFn: (item: Identifier) => api.externalIdentifiers.remove(address(item)),
     onError: (failure, item) =>
       setFailure({
-        message: `Couldn't remove ${item.system} ${item.id}: ${errorMessage(failure)} Nothing was changed.`,
+        message: t('catalog.couldntRemoveNothingWasChanged', {
+          system: item.system,
+          item: item.id,
+          errorMessage: errorMessage(failure)
+        }),
         retry: () => removeWithUndo(item)
       })
   });
@@ -85,7 +89,7 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
     if (editing?.system === item.system && editing.id === item.id) closeForm();
     await refresh();
     toasts.add({
-      title: `Removed ${item.system} ${item.id}`,
+      title: t('catalog.removed2', { system: item.system, item: item.id }),
       actionProps: {
         children: 'Undo',
         onClick: () =>
@@ -98,7 +102,11 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
             })
             .then(refresh, failure =>
               setFailure({
-                message: `Couldn't restore ${item.system} ${item.id}: ${errorMessage(failure)}`,
+                message: t('catalog.couldntRestore', {
+                  system: item.system,
+                  item: item.id,
+                  errorMessage: errorMessage(failure)
+                }),
                 retry: () => void removeWithUndo(item)
               })
             )
@@ -129,29 +137,31 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
     <ClassificationSection
       id="identifiers-heading"
       icon={<IdentifiersIcon />}
-      title="Identifiers"
-      count={countLabel(list.length, 'identifier', 'identifiers')}
+      title={t('catalog.identifiers')}
+      count={t('catalog.identifierCount', { count: list.length })}
       actions={
         canEdit &&
         !showForm && (
           <Button variant="outline" tone="neutral" size="sm" onClick={() => setFormOpen(true)}>
             <PlusIcon />
-            Add identifier
+            {t('catalog.addIdentifier')}
           </Button>
         )
       }
     >
       {identifiers.error && (
         <ErrorBanner
-          message={`Couldn't load the identifiers: ${errorMessage(identifiers.error)}`}
-          actionLabel="Retry"
+          message={t('catalog.couldntLoadTheIdentifiers', {
+            errorMessage: errorMessage(identifiers.error)
+          })}
+          actionLabel={t('catalog.retry')}
           onAction={() => void identifiers.refetch()}
         />
       )}
       {failure && (
         <ErrorBanner
           message={failure.message}
-          actionLabel="Try again"
+          actionLabel={t('catalog.tryAgain')}
           onAction={() => {
             const { retry } = failure;
             setFailure(null);
@@ -173,7 +183,7 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
                 type="button"
                 className={styles.textButton}
                 data-accent=""
-                aria-label={`Edit ${item.system} identifier`}
+                aria-label={t('catalog.editIdentifier', { system: item.system })}
                 onClick={() => {
                   setEditing(item);
                   setFormOpen(true);
@@ -181,36 +191,36 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
                   setError(null);
                 }}
               >
-                Edit
+                {t('common.edit')}
               </button>
               <button
                 type="button"
                 className={styles.textButton}
                 disabled={remove.isPending}
-                aria-label={`Remove ${item.system} identifier`}
+                aria-label={t('catalog.removeIdentifier', { system: item.system })}
                 onClick={() => void removeWithUndo(item)}
               >
-                Remove
+                {t('common.remove')}
               </button>
             </span>
           )}
         </div>
       ))}
       {list.length === 0 && !identifiers.isPending && (
-        <p className={styles.empty}>This record has no identifiers in other systems.</p>
+        <p className={styles.empty}>{t('catalog.thisRecordHasNoIdentifiers')}</p>
       )}
       {showForm && (
         <form className={styles.form} onSubmit={submit}>
           <span className={styles.formTitle}>
-            {editing ? 'Edit identifier (replaces the old value)' : 'Add identifier'}
+            {editing ? t('catalog.editIdentifierReplacesTheOld') : t('catalog.addIdentifier')}
           </span>
           <div className={styles.formRow}>
             <label className={styles.formField} htmlFor="identifier-system">
-              System
+              {t('common.system')}
               <Input
                 id="identifier-system"
                 className={`${styles.systemInput} ${styles.mono}`}
-                placeholder="e.g. erp"
+                placeholder={t('catalog.eGErp')}
                 value={draft.system}
                 onChange={event => {
                   setError(null);
@@ -222,11 +232,11 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
               />
             </label>
             <label className={styles.formField} htmlFor="identifier-value" data-grow="">
-              Identifier
+              {t('common.identifier')}
               <Input
                 id="identifier-value"
                 className={styles.mono}
-                placeholder="Identifier in that system"
+                placeholder={t('catalog.identifierInThatSystem')}
                 value={draft.identifier}
                 onChange={event => {
                   setError(null);
@@ -238,10 +248,10 @@ export const IdentifiersPanel = ({ entityId, canEdit }: { entityId: string; canE
               />
             </label>
             <Button type="submit" disabled={save.isPending}>
-              {editing ? 'Save' : 'Add'}
+              {editing ? t('common.save') : t('common.add')}
             </Button>
             <Button type="button" variant="outline" tone="neutral" onClick={closeForm}>
-              Cancel
+              {t('common.cancel')}
             </Button>
           </div>
           {error !== null && (

@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 /** How close a score is to ready, from the share of required values that are filled. */
 export type HeatTier = 'ready' | 'nearly' | 'gaps' | 'blocking';
 
@@ -5,10 +6,30 @@ export const heatTier = (score: number): HeatTier =>
   score >= 95 ? 'ready' : score >= 85 ? 'nearly' : score >= 70 ? 'gaps' : 'blocking';
 
 export const heatTiers: { tier: HeatTier; label: string }[] = [
-  { tier: 'ready', label: '95% or more' },
-  { tier: 'nearly', label: '85–94%' },
-  { tier: 'gaps', label: '70–84%' },
-  { tier: 'blocking', label: 'Under 70%' }
+  {
+    tier: 'ready',
+    get label() {
+      return t('completeness.over95');
+    }
+  },
+  {
+    tier: 'nearly',
+    get label() {
+      return t('completeness.from85');
+    }
+  },
+  {
+    tier: 'gaps',
+    get label() {
+      return t('completeness.from70');
+    }
+  },
+  {
+    tier: 'blocking',
+    get label() {
+      return t('completeness.under70');
+    }
+  }
 ];
 
 export type FamilyCell = {

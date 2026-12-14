@@ -1,3 +1,5 @@
+import { english } from '../../i18n/translator';
+import { type NotificationParams, notificationText } from '../notifications/notificationParams';
 import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
@@ -245,6 +247,12 @@ const notifyApprovers = async (
     }
     if (!may) continue;
     const record = await recordName(db, access, workspace, request.entity_id);
+    const params: NotificationParams = {
+      type: 'change.submitted',
+      user: author?.display_name ?? null,
+      record,
+      request: request.title
+    };
     await db.notifications.createNotification({
       id: randomUUID(),
       workspace_id: workspace,
@@ -254,8 +262,8 @@ const notifyApprovers = async (
       change_request_id: request.id,
       view_id: null,
       job_run_id: null,
-      title: `${author?.display_name ?? 'Someone'} proposed changes to ${record}`,
-      body: request.title,
+      ...notificationText(params, english),
+      params,
       dedupe_key: `change.submitted:${request.id}:${request.submitted_at?.toISOString() ?? ''}`,
       read_at: null,
       created_at: new Date()
@@ -278,7 +286,12 @@ const notifyAuthor = async (
   );
   const record = await recordName(db, access, request.workspace_id, request.entity_id);
   const decider = request.decided_by === null ? null : await db.auth.getUser(request.decided_by);
-  const verb = kind === 'change.approved' ? 'approved' : 'rejected';
+  const params: NotificationParams = {
+    type: kind,
+    user: decider?.display_name ?? null,
+    record,
+    comment: request.decision_comment ?? request.title
+  };
   await db.notifications.createNotification({
     id: randomUUID(),
     workspace_id: request.workspace_id,
@@ -288,8 +301,8 @@ const notifyAuthor = async (
     change_request_id: request.id,
     view_id: null,
     job_run_id: null,
-    title: `${decider?.display_name ?? 'An approver'} ${verb} your changes to ${record}`,
-    body: request.decision_comment ?? request.title,
+    ...notificationText(params, english),
+    params,
     dedupe_key: `${kind}:${request.id}:${request.decided_at?.toISOString() ?? ''}`,
     read_at: null,
     created_at: new Date()

@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Form } from '@hyllahq/components/Form';
@@ -12,7 +13,7 @@ import styles from './LoginScreen.module.css';
 
 const BackToSignIn = () => (
   <Link className={styles.link} to="/login">
-    Back to sign in
+    {t('auth.backToSignIn')}
   </Link>
 );
 
@@ -29,23 +30,20 @@ export const ForgotPasswordPage = () => {
 
   if (request.isSuccess) {
     return (
-      <AuthCard title="Check your email">
-        <p className={styles.muted}>
-          If {email} has an account here, a reset link is on its way. It works for 30 minutes and
-          only once.
-        </p>
-        <p className={styles.muted}>Nothing after a few minutes? Check your spam folder.</p>
+      <AuthCard title={t('auth.checkYourEmail')}>
+        <p className={styles.muted}>{t('auth.ifHasAnAccountHere', { email })}</p>
+        <p className={styles.muted}>{t('auth.nothingAfterAFewMinutes')}</p>
         <BackToSignIn />
       </AuthCard>
     );
   }
 
   return (
-    <AuthCard title="Reset your password">
-      <p className={styles.muted}>We'll email you a link that works for 30 minutes.</p>
+    <AuthCard title={t('auth.resetYourPassword')}>
+      <p className={styles.muted}>{t('auth.wellEmailYouALink')}</p>
       <Form onSubmit={submit}>
         <Field name="email">
-          <FieldLabel>Email</FieldLabel>
+          <FieldLabel>{t('common.email')}</FieldLabel>
           <Input
             size="lg"
             type="email"
@@ -61,7 +59,7 @@ export const ForgotPasswordPage = () => {
           </p>
         )}
         <Button size="lg" type="submit" disabled={request.isPending}>
-          Send reset link
+          {t('auth.sendResetLink')}
         </Button>
       </Form>
       <BackToSignIn />

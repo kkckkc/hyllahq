@@ -1,3 +1,5 @@
+import { english } from '../../i18n/translator';
+import { type NotificationParams, notificationText } from '../notifications/notificationParams';
 import { authorizeSomewhere } from '@hyllahq/api-types/permissions';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -26,11 +28,6 @@ const difference = (before: readonly string[], after: readonly string[]) => {
   return { added, removed: had.size - (after.length - added) };
 };
 
-const changeText = ({ added, removed }: { added: number; removed: number }) =>
-  [added > 0 ? `${added} added` : null, removed > 0 ? `${removed} removed` : null]
-    .filter(part => part !== null)
-    .join(', ');
-
 /** Returns whether the watcher was notified. */
 const checkWatch = async (
   db: DatabaseAdapter,
@@ -55,6 +52,12 @@ const checkWatch = async (
   }
   const change = difference(watch.match_ids, matches);
   if (change.added === 0 && change.removed === 0) return false;
+  const params: NotificationParams = {
+    type: 'view.changed',
+    view: view.name,
+    ...change,
+    total: matches.length
+  };
   return db.core.transaction(async tx => {
     // Someone else checked it, or the view changed, since the matches were read
     if (!(await tx.savedViews.updateWatch(next, watch.checked_at))) return false;
@@ -67,8 +70,8 @@ const checkWatch = async (
       change_request_id: null,
       view_id,
       job_run_id: null,
-      title: `“${view.name}”: ${changeText(change)}, now ${matches.length}`,
-      body: 'Records matching a saved view you watch have changed.',
+      ...notificationText(params, english),
+      params,
       dedupe_key: `view.changed:${view_id}:${watch.checked_at.toISOString()}`,
       read_at: null,
       created_at: now

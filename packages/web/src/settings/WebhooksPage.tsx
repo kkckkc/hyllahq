@@ -1,3 +1,6 @@
+import { rich } from '../i18n/rich';
+import { ago } from '../lib/ago';
+import { format, t } from '../i18n/i18n';
 import type { Webhook, WebhookDelivery } from '@hyllahq/api-types/webhooksContract';
 import {
   AlertDialog,
@@ -44,30 +47,32 @@ import styles from './WebhooksPage.module.css';
 import { SecretField } from './WebhookSecret';
 import { eventsHeadQuery, webhookDeliveriesQuery, webhooksQuery } from './webhookQueries';
 
-const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-const ago = (value: string) => {
-  const seconds = Math.round((new Date(value).getTime() - Date.now()) / 1000);
-  for (const [unit, size] of [
-    ['day', 86400],
-    ['hour', 3600],
-    ['minute', 60]
-  ] as const) {
-    if (Math.abs(seconds) >= size) return relative.format(Math.round(seconds / size), unit);
-  }
-  return 'just now';
-};
-
 const STATUS: Record<Webhook['status'], { label: string; tone: string }> = {
-  active: { label: 'Active', tone: 'success' },
-  paused: { label: 'Paused', tone: 'muted' },
-  failing: { label: 'Failing', tone: 'danger' }
+  active: {
+    get label() {
+      return t('common.active2');
+    },
+    tone: 'success'
+  },
+  paused: {
+    get label() {
+      return t('settings.paused');
+    },
+    tone: 'muted'
+  },
+  failing: {
+    get label() {
+      return t('settings.failing');
+    },
+    tone: 'danger'
+  }
 };
 
 /** How far the webhook has got, against the latest position of the workspace. */
 const progress = (webhook: Webhook, head: number | undefined) => {
-  if (head === undefined) return `At ${webhook.position}`;
+  if (head === undefined) return t('settings.atPosition', { position: webhook.position });
   const behind = head - webhook.position;
-  return behind <= 0 ? 'Up to date' : `${behind} change${behind === 1 ? '' : 's'} behind`;
+  return behind <= 0 ? t('settings.upToDate') : t('settings.changesBehind', { count: behind });
 };
 
 type Pending =
@@ -101,8 +106,11 @@ export const WebhooksPage = () => {
     onSuccess: delivery => {
       setNotice(
         delivery.succeeded
-          ? `The test was received (${delivery.status_code}, ${delivery.duration_ms} ms).`
-          : `The test failed: ${delivery.error}`
+          ? t('settings.testReceived', {
+              status: delivery.status_code,
+              duration: delivery.duration_ms
+            })
+          : t('settings.testFailed', { error: delivery.error })
       );
       void refresh();
     }
@@ -119,7 +127,7 @@ export const WebhooksPage = () => {
   const failure = webhooks.error ?? update.error ?? test.error ?? rotate.error ?? remove.error;
   const ownerName = (id: string) =>
     id === user?.id
-      ? 'You'
+      ? t('settings.you')
       : (members.data?.find(member => member.user_id === id)?.display_name ?? id);
   const act = (run: () => void) => {
     setNotice(null);
@@ -130,28 +138,29 @@ export const WebhooksPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Settings"
-        title="Webhooks"
-        subtitle="Send what changes in this workspace to another system as it happens. Deliveries are signed, in order, and retried until they are received."
+        eyebrow={t('common.settings')}
+        title={t('common.webhooks')}
+        subtitle={t('settings.sendWhatChangesInThis')}
       >
-        <Button onClick={() => setCreating(true)}>Create webhook</Button>
+        <Button onClick={() => setCreating(true)}>{t('settings.createWebhook')}</Button>
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {notice && <p role="status">{notice}</p>}
       {webhooks.data && webhooks.data.length === 0 && (
         <p className={styles.muted}>
-          There are no webhooks. Systems can also read the change feed at{' '}
-          <code>/api/workspaces/{workspace}/events</code> with an API token.
+          {rich(t('settings.noWebhooks'), {
+            path: <code>/api/workspaces/{workspace}/events</code>
+          })}
         </p>
       )}
       {webhooks.data && webhooks.data.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Webhook</TableHead>
-              <TableHead>Events</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Last delivery</TableHead>
+              <TableHead>{t('settings.webhook')}</TableHead>
+              <TableHead>{t('common.events')}</TableHead>
+              <TableHead>{t('common.status')}</TableHead>
+              <TableHead>{t('settings.lastDelivery')}</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
@@ -166,7 +175,9 @@ export const WebhooksPage = () => {
                       <span className={styles.name}>{webhook.name}</span>
                       <code className={styles.mono}>{webhook.url}</code>
                       {isAdmin && (
-                        <span className={styles.muted}>Owner: {ownerName(webhook.owner)}</span>
+                        <span className={styles.muted}>
+                          {t('settings.owner', { ownerName: ownerName(webhook.owner) })}
+                        </span>
                       )}
                     </span>
                   </TableCell>
@@ -197,14 +208,13 @@ export const WebhooksPage = () => {
                   <TableCell>
                     <span className={styles.stack}>
                       {webhook.last_delivery_at === null ? (
-                        <span className={styles.muted}>Nothing delivered yet</span>
+                        <span className={styles.muted}>{t('settings.nothingDeliveredYet')}</span>
                       ) : (
-                        `Delivered ${ago(webhook.last_delivery_at)}`
+                        t('settings.delivered', { ago: ago(webhook.last_delivery_at) })
                       )}
                       {webhook.failure_count > 0 && (
                         <span className={styles.error}>
-                          {webhook.failure_count} failed attempt
-                          {webhook.failure_count === 1 ? '' : 's'}
+                          {t('settings.failedAttempt', { count: webhook.failure_count })}
                           {webhook.last_error && `: ${webhook.last_error}`}
                         </span>
                       )}
@@ -218,7 +228,7 @@ export const WebhooksPage = () => {
                         size="sm"
                         onClick={() => setPending({ kind: 'deliveries', webhook })}
                       >
-                        Deliveries
+                        {t('settings.deliveries')}
                       </Button>
                       <Menu>
                         <MenuTrigger
@@ -227,7 +237,7 @@ export const WebhooksPage = () => {
                               variant="ghost"
                               tone="neutral"
                               size="sm"
-                              aria-label={`Actions for ${webhook.name}`}
+                              aria-label={t('settings.actionsFor', { webhook: webhook.name })}
                             />
                           }
                         >
@@ -245,7 +255,7 @@ export const WebhooksPage = () => {
                                 )
                               }
                             >
-                              Pause
+                              {t('settings.pause')}
                             </MenuItem>
                           ) : (
                             <MenuItem
@@ -258,22 +268,22 @@ export const WebhooksPage = () => {
                                 )
                               }
                             >
-                              Resume
+                              {t('settings.resume')}
                             </MenuItem>
                           )}
                           {own && (
                             <>
                               <MenuItem onClick={() => setPending({ kind: 'edit', webhook })}>
-                                Edit
+                                {t('common.edit')}
                               </MenuItem>
                               <MenuItem onClick={() => act(() => test.mutate(webhook.id))}>
-                                Send test
+                                {t('settings.sendTest')}
                               </MenuItem>
                               <MenuItem onClick={() => setPending({ kind: 'rewind', webhook })}>
-                                Change position
+                                {t('settings.changePosition')}
                               </MenuItem>
                               <MenuItem onClick={() => act(() => rotate.mutate(webhook.id))}>
-                                New signing secret
+                                {t('settings.newSigningSecret')}
                               </MenuItem>
                             </>
                           )}
@@ -283,7 +293,7 @@ export const WebhooksPage = () => {
                             icon={<TrashIcon />}
                             onClick={() => setPending({ kind: 'delete', webhook })}
                           >
-                            Delete
+                            {t('common.delete')}
                           </MenuItem>
                         </MenuContent>
                       </Menu>
@@ -314,17 +324,15 @@ export const WebhooksPage = () => {
         <Dialog open onOpenChange={open => !open && setPending(null)}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>New signing secret</DialogTitle>
-              <DialogDescription>
-                The old secret no longer signs deliveries. Copy this one now; it is not shown again.
-              </DialogDescription>
+              <DialogTitle>{t('settings.newSigningSecret')}</DialogTitle>
+              <DialogDescription>{t('settings.theOldSecretNoLonger')}</DialogDescription>
             </DialogHeader>
             <DialogBody>
               <SecretField secret={pending.secret} />
             </DialogBody>
             <DialogActions>
               <Button type="button" onClick={() => setPending(null)}>
-                Done
+                {t('common.done')}
               </Button>
             </DialogActions>
           </DialogContent>
@@ -336,14 +344,13 @@ export const WebhooksPage = () => {
       >
         <AlertDialogContent>
           <AlertDialogTitle>
-            Delete {pending?.kind === 'delete' ? pending.webhook.name : 'webhook'}?
+            {t('common.delete')}{' '}
+            {pending?.kind === 'delete' ? pending.webhook.name : t('settings.webhook2')}?
           </AlertDialogTitle>
-          <AlertDialogDescription>
-            Nothing more is sent to it. The receiver can still catch up from the change feed.
-          </AlertDialogDescription>
+          <AlertDialogDescription>{t('settings.nothingMoreIsSentTo')}</AlertDialogDescription>
           <AlertDialogActions>
             <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-              Cancel
+              {t('common.cancel')}
             </AlertDialogClose>
             <AlertDialogClose
               render={<Button tone="danger" />}
@@ -351,7 +358,7 @@ export const WebhooksPage = () => {
                 pending?.kind === 'delete' && act(() => remove.mutate(pending.webhook.id))
               }
             >
-              Delete
+              {t('common.delete')}
             </AlertDialogClose>
           </AlertDialogActions>
         </AlertDialogContent>
@@ -365,43 +372,55 @@ const DeliveriesDialog = ({ webhook, onClose }: { webhook: Webhook; onClose: () 
   const deliveries = useQuery(webhookDeliveriesQuery(workspace, webhook.id));
   const describe = (delivery: WebhookDelivery) =>
     delivery.kind === 'ping'
-      ? 'Test'
-      : `${delivery.event_count} event${delivery.event_count === 1 ? '' : 's'} up to ${delivery.last_sequence}`;
+      ? t('settings.test')
+      : t('settings.eventsUpTo', {
+          count: delivery.event_count,
+          sequence: delivery.last_sequence
+        });
 
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle>Deliveries to {webhook.name}</DialogTitle>
-          <DialogDescription>The latest attempts, newest first.</DialogDescription>
+          <DialogTitle>{t('settings.deliveriesTo', { webhook: webhook.name })}</DialogTitle>
+          <DialogDescription>{t('settings.theLatestAttemptsNewestFirst')}</DialogDescription>
         </DialogHeader>
         <DialogBody>
           {deliveries.error && <p role="alert">{errorMessage(deliveries.error)}</p>}
-          {deliveries.data?.length === 0 && <p className={styles.muted}>Nothing sent yet.</p>}
+          {deliveries.data?.length === 0 && (
+            <p className={styles.muted}>{t('settings.nothingSentYet')}</p>
+          )}
           {deliveries.data && deliveries.data.length > 0 && (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>When</TableHead>
-                  <TableHead>What</TableHead>
-                  <TableHead>Result</TableHead>
+                  <TableHead>{t('common.when')}</TableHead>
+                  <TableHead>{t('common.what')}</TableHead>
+                  <TableHead>{t('common.result')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {deliveries.data.map(delivery => (
                   <TableRow key={delivery.id}>
-                    <TableCell>{new Date(delivery.created_at).toLocaleString()}</TableCell>
+                    <TableCell>{format().dateTime(delivery.created_at)}</TableCell>
                     <TableCell>
                       {describe(delivery)}
                       {delivery.attempt > 1 && (
-                        <span className={styles.muted}> · attempt {delivery.attempt}</span>
+                        <span className={styles.muted}>
+                          {' '}
+                          {t('settings.attempt', { attempt: delivery.attempt })}
+                        </span>
                       )}
                     </TableCell>
                     <TableCell>
                       <span className={delivery.succeeded ? undefined : styles.error}>
                         {delivery.succeeded
-                          ? `${delivery.status_code} in ${delivery.duration_ms} ms`
-                          : (delivery.error ?? `Failed (${delivery.status_code})`)}
+                          ? t('settings.inMs', {
+                              status_code: delivery.status_code,
+                              duration_ms: delivery.duration_ms
+                            })
+                          : (delivery.error ??
+                            t('settings.failed', { status_code: delivery.status_code }))}
                       </span>
                     </TableCell>
                   </TableRow>
@@ -412,7 +431,7 @@ const DeliveriesDialog = ({ webhook, onClose }: { webhook: Webhook; onClose: () 
         </DialogBody>
         <DialogActions>
           <Button type="button" onClick={onClose}>
-            Close
+            {t('common.close')}
           </Button>
         </DialogActions>
       </DialogContent>
@@ -450,16 +469,16 @@ const PositionDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Change position</DialogTitle>
+          <DialogTitle>{t('settings.changePosition')}</DialogTitle>
           <DialogDescription>
-            Everything after the position is delivered again. 0 is the very start
-            {head !== undefined && `; the latest is ${head}`}.
+            {t('settings.everythingAfterThePositionIs')}
+            {head !== undefined && t('settings.theLatestIs', { head })}.
           </DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             <Field>
-              <FieldLabel>Position</FieldLabel>
+              <FieldLabel>{t('settings.position')}</FieldLabel>
               <Input
                 type="number"
                 min={0}
@@ -477,7 +496,7 @@ const PositionDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="button"
@@ -486,10 +505,10 @@ const PositionDialog = ({
               disabled={move.isPending}
               onClick={() => move.mutate('head')}
             >
-              Skip to latest
+              {t('settings.skipToLatest')}
             </Button>
             <Button type="submit" disabled={move.isPending || position === ''}>
-              Deliver from here
+              {t('settings.deliverFromHere')}
             </Button>
           </DialogActions>
         </DialogForm>

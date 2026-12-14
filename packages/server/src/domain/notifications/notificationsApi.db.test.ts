@@ -52,6 +52,7 @@ const notify = (userId: string, title: string) => {
       change_request_id: null,
       view_id: null,
       job_run_id: null,
+      params: null,
       title,
       body: 'Soon',
       dedupe_key: id,
@@ -140,5 +141,42 @@ describe('the inbox', () => {
   it('is refused without signing in', async () => {
     const response = await app.request('/api/workspaces/default/notifications');
     expect(response.status).toBe(401);
+  });
+});
+
+describe('the language of notifications', () => {
+  it('words each one for who reads it, and keeps the stored text of older ones', async () => {
+    await db.auth.updateUser(
+      editorId,
+      { ui_language: 'sv', time_zone: 'Europe/Stockholm', format_locale: 'sv-SE' },
+      now
+    );
+    await notify(editorId, 'Stored in English');
+    const id = randomUUID();
+    await db.notifications.createNotification({
+      id,
+      workspace_id: 'default',
+      user_id: editorId,
+      kind: 'asset.rights_expiring',
+      asset_id: null,
+      change_request_id: null,
+      view_id: null,
+      job_run_id: null,
+      title: 'Rights to hood.jpg expire in 2 days',
+      body: '',
+      params: { type: 'asset.rights_expiring', asset: 'hood.jpg', expires: '2026-12-31', days: 2 },
+      dedupe_key: id,
+      read_at: null,
+      created_at: new Date(now.getTime() + 1000)
+    });
+
+    const { items } = await inbox();
+    expect(items.map(item => item.title)).toEqual([
+      'Rättigheterna till hood.jpg går ut om 2 dagar',
+      'Stored in English'
+    ]);
+    expect(items[0]).toMatchObject({
+      body: 'Sista användningsdag är 2026-12-31. Därefter levereras resursen inte längre till kanalerna.'
+    });
   });
 });

@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import {
   isValidPattern,
@@ -30,20 +31,20 @@ const Settings = (props: SettingsProps) => {
       <LengthFields {...props} />
       <div className={styles.row}>
         <Field>
-          <FieldLabel>Pattern (optional)</FieldLabel>
+          <FieldLabel>{t('attributeTypes.patternOptional')}</FieldLabel>
           <Input
             value={draft.pattern}
             placeholder="^[A-Z0-9-]+$"
             onChange={event => change({ pattern: event.target.value })}
           />
           {draft.pattern !== '' && !isValidPattern(draft.pattern) ? (
-            <FieldDescription>Not a valid regular expression</FieldDescription>
+            <FieldDescription>{t('attributeTypes.notAValidRegularExpression')}</FieldDescription>
           ) : (
-            <FieldDescription>The whole value must match this expression</FieldDescription>
+            <FieldDescription>{t('attributeTypes.theWholeValueMustMatch')}</FieldDescription>
           )}
         </Field>
         <Field>
-          <FieldLabel>Message when it does not match</FieldLabel>
+          <FieldLabel>{t('attributeTypes.messageWhenItDoesNot')}</FieldLabel>
           <Input
             value={draft.patternMessage}
             disabled={draft.pattern === ''}
@@ -52,11 +53,11 @@ const Settings = (props: SettingsProps) => {
         </Field>
       </div>
       <Field>
-        <FieldLabel>Format</FieldLabel>
+        <FieldLabel>{t('common.format')}</FieldLabel>
         <Select
           value={draft.format === '' ? 'none' : draft.format}
           items={[
-            { value: 'none', label: 'Any text' },
+            { value: 'none', label: t('attributeTypes.anyText') },
             ...textFormats.map(value => ({
               value,
               label: textFormatLabels[value]
@@ -70,7 +71,7 @@ const Settings = (props: SettingsProps) => {
         >
           <SelectTrigger />
           <SelectContent>
-            <SelectItem value="none">Any text</SelectItem>
+            <SelectItem value="none">{t('attributeTypes.anyText')}</SelectItem>
             {textFormats.map(format => (
               <SelectItem key={format} value={format}>
                 {textFormatLabels[format]}
@@ -78,7 +79,7 @@ const Settings = (props: SettingsProps) => {
             ))}
           </SelectContent>
         </Select>
-        <FieldDescription>Built-in checks, including the check digit of a GTIN.</FieldDescription>
+        <FieldDescription>{t('attributeTypes.builtInChecksIncludingThe')}</FieldDescription>
       </Field>
     </>
   );
@@ -111,6 +112,6 @@ export const textWidget = defineWidget<Config>({
     unique: true,
     severity: true
   },
-  sample: () => ['Recycled polyamide shell', ''],
+  sample: () => [t('attributeTypes.sampleText'), ''],
   grid: textGrid
 });

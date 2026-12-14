@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { EmailConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
+import { translatorFor } from '../../i18n/translator';
 import { createLinkToken, hashLinkToken, PASSWORD_RESET_TTL_MS } from '../auth/authLinks';
 import { recordSecurityEvent } from '../auth/securityEvents';
 import type { AnyJobDefinition, JobContext, JobDefinition } from '../jobs/jobDefinition';
@@ -80,6 +81,8 @@ export const createEmailJobs = (
         db.auth.getUser(found.invited_by)
       ]);
       if (!workspace || !inviter) return { sent: false };
+      // Their own language if they have an account already, else that of who invited them
+      const invitee = await db.auth.getUserByEmail(found.email);
 
       const token = createLinkToken();
       // Stored first, so that the link works as soon as it arrives
@@ -87,7 +90,7 @@ export const createEmailJobs = (
       await send(
         context,
         found.email,
-        inviteEmail({
+        inviteEmail(translatorFor(invitee ?? inviter), {
           inviter: inviter.display_name,
           workspace: workspace.name,
           url: `${publicAppUrl}/accept-invite#${token}`,
@@ -132,7 +135,7 @@ export const createEmailJobs = (
       await send(
         context,
         user.email,
-        passwordResetEmail({
+        passwordResetEmail(translatorFor(user), {
           url: `${publicAppUrl}/reset-password#${token}`,
           minutes: PASSWORD_RESET_TTL_MS / 60_000
         })
@@ -152,7 +155,7 @@ export const createEmailJobs = (
     handler: async context => {
       const user = await db.auth.getUser(context.payload.userId);
       if (!user?.email) return { sent: false };
-      await configured().send(context, user.email, passwordChangedEmail());
+      await configured().send(context, user.email, passwordChangedEmail(translatorFor(user)));
       return { sent: true };
     }
   };

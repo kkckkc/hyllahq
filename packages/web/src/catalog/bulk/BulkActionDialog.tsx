@@ -1,3 +1,5 @@
+import { rich } from '../../i18n/rich';
+import { format, t } from '../../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { isUiEditable } from '@hyllahq/api-types/attributeOwnership';
 import type {
@@ -43,9 +45,24 @@ import styles from './BulkActionDialog.module.css';
 import { changeText, SKIP_LABELS } from './bulkText';
 
 const TABS: { type: BulkActionType; label: string }[] = [
-  { type: 'set', label: 'Set value' },
-  { type: 'fill_empty', label: 'Fill empty' },
-  { type: 'find_replace', label: 'Find & replace' }
+  {
+    type: 'set',
+    get label() {
+      return t('catalog.setValue');
+    }
+  },
+  {
+    type: 'fill_empty',
+    get label() {
+      return t('catalog.fillEmpty');
+    }
+  },
+  {
+    type: 'find_replace',
+    get label() {
+      return t('catalog.findReplace');
+    }
+  }
 ];
 
 const ALL_CHANNELS = ':all';
@@ -115,21 +132,23 @@ export const BulkActionDialog = ({
       value: candidate.id,
       label: isUiEditable(candidate.sources ?? [])
         ? candidate.label
-        : `${candidate.label} (owned upstream)`
+        : t('catalog.ownedUpstream', { attribute: candidate.label })
     }));
   const textChoices = [
-    { value: EVERY, label: 'All text attributes' },
+    { value: EVERY, label: t('catalog.allTextAttributes') },
     ...attributeChoices(attributes.filter(isTextAttribute))
   ];
   const showLocale = draft.type === 'find_replace' || attribute?.localizable === true;
   const showChannel = draft.type === 'find_replace' || attribute?.scopable === true;
   const localeChoices = [
-    ...(draft.type === 'find_replace' ? [{ value: EVERY, label: 'All locales' }] : []),
+    ...(draft.type === 'find_replace' ? [{ value: EVERY, label: t('common.allLocales') }] : []),
     ...localeList.map(candidate => ({ value: candidate.code, label: candidate.label }))
   ];
   const channelChoices = [
-    ...(draft.type === 'find_replace' ? [{ value: ALL_CHANNELS, label: 'All channels' }] : []),
-    { value: unscoped, label: 'Not channel specific' },
+    ...(draft.type === 'find_replace'
+      ? [{ value: ALL_CHANNELS, label: t('catalog.allChannels') }]
+      : []),
+    { value: unscoped, label: t('catalog.notChannelSpecific') },
     ...(channels.data ?? []).map(candidate => ({ value: candidate.code, label: candidate.label }))
   ];
 
@@ -142,30 +161,29 @@ export const BulkActionDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle>Bulk action</DialogTitle>
+          <DialogTitle>{t('catalog.bulkAction')}</DialogTitle>
           <span className={styles.muted}>{selectionLabel}</span>
         </DialogHeader>
         {start.data ? (
           <>
             <DialogBody>
               <p role="status">
-                <strong>{start.data.name}</strong> runs in the background. You will be told in your
-                inbox when it is done, and you can review and undo its changes on the Jobs page.
+                {rich(t('catalog.runsInBackground'), { name: <strong>{start.data.name}</strong> })}
               </p>
             </DialogBody>
             <DialogActions>
               <Button variant="outline" onClick={onClose}>
-                Close
+                {t('common.close')}
               </Button>
               <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: start.data.id }}>
-                <Button>Open in Jobs</Button>
+                <Button>{t('catalog.openInJobs')}</Button>
               </Link>
             </DialogActions>
           </>
         ) : (
           <>
             <DialogBody className={styles.body}>
-              <fieldset className={styles.tabs} aria-label="Action">
+              <fieldset className={styles.tabs} aria-label={t('common.action')}>
                 {TABS.map(tab => (
                   <button
                     key={tab.type}
@@ -183,23 +201,23 @@ export const BulkActionDialog = ({
                 {draft.type === 'find_replace' ? (
                   <>
                     <div className={styles.field}>
-                      <span>Find</span>
+                      <span>{t('catalog.find')}</span>
                       <Input
-                        aria-label="Find"
+                        aria-label={t('catalog.find')}
                         value={draft.find}
                         onChange={event => change({ find: event.target.value })}
                       />
                     </div>
                     <div className={styles.field}>
-                      <span>Replace with</span>
+                      <span>{t('catalog.replaceWith')}</span>
                       <Input
-                        aria-label="Replace with"
+                        aria-label={t('catalog.replaceWith')}
                         value={draft.replace}
                         onChange={event => change({ replace: event.target.value })}
                       />
                     </div>
                     <Choice
-                      label="In"
+                      label={t('catalog.in')}
                       value={draft.findIn || EVERY}
                       items={textChoices}
                       onChange={findIn => change({ findIn: findIn === EVERY ? '' : findIn })}
@@ -207,7 +225,7 @@ export const BulkActionDialog = ({
                   </>
                 ) : (
                   <Choice
-                    label="Attribute"
+                    label={t('common.attribute')}
                     value={draft.attributeId}
                     items={attributeChoices(attributes)}
                     onChange={attributeId => change({ attributeId, value: null })}
@@ -215,7 +233,7 @@ export const BulkActionDialog = ({
                 )}
                 {showLocale && (
                   <Choice
-                    label="Locale"
+                    label={t('common.locale')}
                     value={chosen.locale}
                     items={localeChoices}
                     onChange={next => change({ locale: next })}
@@ -223,7 +241,7 @@ export const BulkActionDialog = ({
                 )}
                 {showChannel && (
                   <Choice
-                    label="Channel"
+                    label={t('common.channel')}
                     value={
                       draft.channel ?? (draft.type === 'find_replace' ? ALL_CHANNELS : unscoped)
                     }
@@ -233,7 +251,7 @@ export const BulkActionDialog = ({
                 )}
                 {draft.type !== 'find_replace' && attribute && (
                   <div className={styles.field}>
-                    <span>Value</span>
+                    <span>{t('catalog.value')}</span>
                     <ValueInput
                       attribute={attribute}
                       draft={valueDraftOf(attribute, draft)}
@@ -250,13 +268,13 @@ export const BulkActionDialog = ({
                     checked={draft.matchCase}
                     onCheckedChange={checked => change({ matchCase: checked === true })}
                   >
-                    Match case
+                    {t('catalog.matchCase')}
                   </Checkbox>
                   <Checkbox
                     checked={draft.wholeValue}
                     onCheckedChange={checked => change({ wholeValue: checked === true })}
                   >
-                    Whole value
+                    {t('catalog.wholeValue')}
                   </Checkbox>
                 </div>
               )}
@@ -265,23 +283,28 @@ export const BulkActionDialog = ({
                   checked={draft.includeOverrides}
                   onCheckedChange={checked => change({ includeOverrides: checked === true })}
                 >
-                  Set on every variant, replacing their own values
+                  {t('catalog.setOnEveryVariantReplacing')}
                 </Checkbox>
               )}
 
               {shown && (
-                <section aria-label="Preview" className={styles.preview}>
+                <section aria-label={t('common.preview')} className={styles.preview}>
                   <p role="status">
                     <strong>{changeText(shown)}</strong>
                     {shown.examined < shown.selected &&
-                      ` Counted over the first ${shown.examined.toLocaleString('en')} of ${shown.selected.toLocaleString('en')} selected records.`}
+                      t('catalog.countedOverTheFirstOf', {
+                        examined: format().number(shown.examined),
+                        selected: format().number(shown.selected)
+                      })}
                   </p>
                   {Object.keys(shown.skipped).length > 0 && (
-                    <ul className={styles.skips} aria-label="Skipped">
+                    <ul className={styles.skips} aria-label={t('common.skipped')}>
                       {Object.entries(shown.skipped).map(([reason, count]) => (
                         <li key={reason}>
-                          {count.toLocaleString('en')} skipped:{' '}
-                          {SKIP_LABELS[reason as BulkSkipReason]}
+                          {t('catalog.skipped2', {
+                            records: format().number(count),
+                            reason: SKIP_LABELS[reason as BulkSkipReason]
+                          })}
                         </li>
                       ))}
                     </ul>
@@ -290,9 +313,9 @@ export const BulkActionDialog = ({
                     <table className={styles.table}>
                       <thead>
                         <tr>
-                          <th>Record</th>
-                          <th>Now</th>
-                          <th>After</th>
+                          <th>{t('common.record')}</th>
+                          <th>{t('common.now')}</th>
+                          <th>{t('catalog.after')}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -315,7 +338,7 @@ export const BulkActionDialog = ({
                               )}
                             </td>
                             <td colSpan={2} className={styles.muted}>
-                              Skipped: {row.message}
+                              {t('catalog.skipped3', { message: row.message })}
                             </td>
                           </tr>
                         ))}
@@ -332,7 +355,7 @@ export const BulkActionDialog = ({
             </DialogBody>
             <DialogActions>
               <Button variant="outline" onClick={onClose}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 variant="outline"
@@ -342,7 +365,7 @@ export const BulkActionDialog = ({
                   if (action) preview.mutate(action);
                 }}
               >
-                {preview.isPending ? 'Checking…' : 'Preview'}
+                {preview.isPending ? t('catalog.checking') : t('common.preview')}
               </Button>
               <Button
                 disabled={
@@ -353,7 +376,7 @@ export const BulkActionDialog = ({
                 }
                 onClick={() => action && start.mutate(action)}
               >
-                {start.isPending ? 'Starting…' : 'Run'}
+                {start.isPending ? t('catalog.starting') : t('catalog.run')}
               </Button>
             </DialogActions>
           </>
@@ -382,7 +405,7 @@ const Choice = ({
   <div className={styles.field}>
     <span>{label}</span>
     <Select value={value} onValueChange={next => onChange(String(next))} items={items}>
-      <SelectTrigger aria-label={label} placeholder="Choose" />
+      <SelectTrigger aria-label={label} placeholder={t('catalog.choose')} />
       <SelectContent>
         {items.map(item => (
           <SelectItem key={item.value} value={item.value}>

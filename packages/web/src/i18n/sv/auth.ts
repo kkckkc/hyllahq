@@ -1,0 +1,50 @@
+import type { en } from '../en/messages';
+import type { Translation } from '../translation';
+
+export const auth: Translation<typeof en.auth> = {
+  emailFromTheInvite: 'E-post, från inbjudan',
+  yourName: 'Ditt namn',
+  createAccountAndJoin: 'Skapa konto och gå med',
+  youAlreadyHaveAnAccount: 'Du har redan ett konto. Logga in för att acceptera.',
+  forgotPassword: 'Glömt lösenordet?',
+  youAreSignedInAs:
+    'Du är inloggad som {{display_name}}. Logga ut och öppna sedan länken i meddelandet igen för att logga in som {{email}}.',
+  join: 'Gå med i {{workspace_name}}',
+  inviteDeclined: 'Inbjudan avböjd',
+  nothingWasCreatedAndThis: 'Inget skapades och länken fungerar inte längre.',
+  inviteNoLongerValid: 'Inbjudan gäller inte längre',
+  thisInviteHasExpiredAsk: 'Inbjudan har gått ut. Be om en ny.',
+  itMayHaveBeenUsed: 'Den kan ha använts, ersatts eller dragits tillbaka. Be om en ny.',
+  signIn: 'Logga in',
+  invite: 'Inbjudan',
+  invitedYouOnTheInvite:
+    '{{invited_by}} bjöd in dig {{formatDate}}. Inbjudan gäller till {{formatDate2}}.',
+  workspace: 'Arbetsyta',
+  declineTheInvite: 'Avböj inbjudan',
+  backToSignIn: 'Tillbaka till inloggningen',
+  checkYourEmail: 'Titta i din e-post',
+  ifHasAnAccountHere:
+    'Om {{email}} har ett konto här är en återställningslänk på väg. Den gäller i 30 minuter och bara en gång.',
+  nothingAfterAFewMinutes: 'Inget efter några minuter? Titta i skräpposten.',
+  resetYourPassword: 'Återställ ditt lösenord',
+  wellEmailYouALink: 'Vi skickar en länk som gäller i 30 minuter.',
+  sendResetLink: 'Skicka återställningslänk',
+  usernameOrEmail: 'Användarnamn eller e-post',
+  hidePassword: 'Dölj lösenordet',
+  showPassword: 'Visa lösenordet',
+  couldNotSignInTry: 'Kunde inte logga in. Försök igen.',
+  signInWith: 'Logga in med',
+  sso: 'SSO',
+  couldNotReachTheServer: 'Kunde inte nå servern',
+  linkNoLongerValid: 'Länken gäller inte längre',
+  aResetLinkWorksFor: 'En återställningslänk gäller i 30 minuter och bara en gång. Be om en ny.',
+  sendANewLink: 'Skicka en ny länk',
+  chooseANewPassword: 'Välj ett nytt lösenord',
+  for: 'För {{email}}',
+  signOutOfAllOther: 'Logga ut från alla andra enheter',
+  saveAndSignIn: 'Spara och logga in',
+  notYou: 'Är det inte du, eller väntade du dig inte detta?',
+  accountInactive: 'Användarkontot är inaktivt',
+  accountExists: 'Det finns redan ett konto med den e-postadressen. Be en administratör om hjälp.',
+  limitedRole: '{{role}} (begränsad)'
+};

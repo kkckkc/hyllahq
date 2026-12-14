@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Category, CategoryTree } from '@hyllahq/api-types/categoriesContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -50,7 +51,7 @@ const Footer = ({
 }) => (
   <DialogActions>
     <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-      Cancel
+      {t('common.cancel')}
     </Button>
     <Button type="submit" disabled={pending || disabled}>
       {submitLabel}
@@ -117,17 +118,13 @@ export const CategoryTreeDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{tree ? tree.label : 'New category tree'}</DialogTitle>
-          <DialogDescription>
-            Trees are independent. A product can be placed in categories of any number of them.
-            Channels choose which trees they use, and a tree in a catalog can only be used by that
-            catalog's channels.
-          </DialogDescription>
+          <DialogTitle>{tree ? tree.label : t('categories.newCategoryTree')}</DialogTitle>
+          <DialogDescription>{t('categories.treesAreIndependentAProduct')}</DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             <Field>
-              <FieldLabel>Name</FieldLabel>
+              <FieldLabel>{t('common.name')}</FieldLabel>
               <Input required value={label} onChange={event => setLabel(event.target.value)} />
             </Field>
             <CodeField code={code} locked={locked} onChange={setCode} />
@@ -138,18 +135,18 @@ export const CategoryTreeDialog = ({
                   checked={master}
                   onChange={event => setMaster(event.target.checked)}
                 />
-                This is the master taxonomy
+                {t('categories.thisIsTheMasterTaxonomy')}
               </label>
             )}
             {showCatalog && (
               <Field>
-                <FieldLabel>Catalog</FieldLabel>
+                <FieldLabel>{t('common.catalog')}</FieldLabel>
                 <select
                   className={styles.select}
                   value={catalogCode}
                   onChange={event => setCatalogCode(event.target.value)}
                 >
-                  <option value="">None, shared by the whole workspace</option>
+                  <option value="">{t('categories.noneSharedByTheWhole')}</option>
                   {catalogs.map(catalog => (
                     <option key={catalog.code} value={catalog.code}>
                       {catalog.label}
@@ -163,7 +160,7 @@ export const CategoryTreeDialog = ({
           <Footer
             pending={save.isPending}
             disabled={label.trim() === '' || (!tree && code === '')}
-            submitLabel={tree ? 'Save' : 'Create'}
+            submitLabel={tree ? t('common.save') : t('common.create')}
             onClose={onClose}
           />
         </DialogForm>
@@ -230,26 +227,24 @@ export const CategoryDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{category ? category.label : 'New category'}</DialogTitle>
-          <DialogDescription>
-            Categories are for navigation. Moving a category moves everything below it.
-          </DialogDescription>
+          <DialogTitle>{category ? category.label : t('categories.newCategory')}</DialogTitle>
+          <DialogDescription>{t('categories.categoriesAreForNavigationMoving')}</DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             <Field>
-              <FieldLabel>Name</FieldLabel>
+              <FieldLabel>{t('common.name')}</FieldLabel>
               <Input required value={label} onChange={event => setLabel(event.target.value)} />
             </Field>
             <CodeField code={code} locked={locked} onChange={setCode} />
             <Field>
-              <FieldLabel>Parent</FieldLabel>
+              <FieldLabel>{t('categories.parent')}</FieldLabel>
               <select
                 className={styles.select}
                 value={parent}
                 onChange={event => setParent(event.target.value)}
               >
-                <option value="">Top level</option>
+                <option value="">{t('categories.topLevel')}</option>
                 {parentOptions.map(({ category: option, depth }) => (
                   <option key={option.id} value={option.id}>
                     {'  '.repeat(depth)}
@@ -263,7 +258,7 @@ export const CategoryDialog = ({
           <Footer
             pending={save.isPending}
             disabled={label.trim() === '' || (!category && code === '')}
-            submitLabel={category ? 'Save' : 'Create'}
+            submitLabel={category ? t('common.save') : t('common.create')}
             onClose={onClose}
           />
         </DialogForm>

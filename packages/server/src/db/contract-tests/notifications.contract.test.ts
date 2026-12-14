@@ -48,6 +48,7 @@ for (const { driver, create, skip } of databases) {
       change_request_id: null,
       view_id: null,
       job_run_id: null,
+      params: null,
       title: 'Rights expire',
       body: 'Soon',
       dedupe_key: randomUUID(),
@@ -63,6 +64,19 @@ for (const { driver, create, skip } of databases) {
       expect(
         await db.notifications.createNotification(note({ dedupe_key: 'k', user_id: bo }))
       ).toBe(true);
+    });
+
+    it('keeps what a notification is about, to word it for its reader', async () => {
+      const params = { type: 'asset.rights_expired', asset: 'hood.jpg', expires: '2026-12-31' };
+      await db.notifications.createNotification(
+        note({ params: params as NotificationDb['params'] })
+      );
+      const { items } = await db.notifications.listNotifications('default', anna, {
+        unreadOnly: false,
+        limit: 1,
+        offset: 0
+      });
+      expect(items[0]!.params).toEqual(params);
     });
 
     it("lists a user's notifications newest first, with counts", async () => {

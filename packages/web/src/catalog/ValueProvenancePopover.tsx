@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { ResolvedValue, ValueProvenance } from '@hyllahq/api-types/valuesContract';
 import { UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
 import { Button } from '@hyllahq/components/Button';
@@ -19,25 +20,25 @@ const ProvenanceDetails = ({ provenance }: { provenance: ValueProvenance }) => {
   const details = describeProvenance(provenance);
   return (
     <dl className={styles.provenance}>
-      <dt>Source</dt>
+      <dt>{t('common.source')}</dt>
       <dd>{details.source}</dd>
-      <dt>By</dt>
+      <dt>{t('catalog.by2')}</dt>
       <dd>{details.writer}</dd>
-      <dt>When</dt>
+      <dt>{t('common.when')}</dt>
       <dd title={details.at}>{details.when}</dd>
       {details.job && (
         <>
-          <dt>Job</dt>
+          <dt>{t('common.job')}</dt>
           <dd>
             <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: details.job }}>
-              View import
+              {t('common.viewImport')}
             </Link>
           </dd>
         </>
       )}
       {details.rawRef && (
         <>
-          <dt>Read from</dt>
+          <dt>{t('catalog.readFrom')}</dt>
           <dd>{details.rawRef}</dd>
         </>
       )}
@@ -60,7 +61,7 @@ const WhyThisValue = ({
   const notes = precedenceNotes(precedence, entityId);
   return (
     <section className={styles.provenanceOther}>
-      <p className={styles.provenanceValue}>Why this value</p>
+      <p className={styles.provenanceValue}>{t('catalog.whyThisValue')}</p>
       <p className={styles.precedencePolicy}>
         {notes.origin}: {notes.policy.map((source, index) => `${index + 1}. ${source}`).join(' · ')}
       </p>
@@ -71,13 +72,13 @@ const WhyThisValue = ({
         tabIndex={0}
       >
         <table>
-          <caption id={captionId}>Values from each source, in the order they were weighed</caption>
+          <caption id={captionId}>{t('catalog.valuesFromEachSourceIn')}</caption>
           <thead>
             <tr>
-              <th scope="col">Source</th>
-              <th scope="col">Value</th>
-              <th scope="col">Rank</th>
-              <th scope="col">Outcome</th>
+              <th scope="col">{t('common.source')}</th>
+              <th scope="col">{t('catalog.value')}</th>
+              <th scope="col">{t('catalog.rank')}</th>
+              <th scope="col">{t('catalog.outcome')}</th>
             </tr>
           </thead>
           <tbody>
@@ -117,7 +118,7 @@ const ReviewActions = ({
   const resolve = useResolveConflict();
   return (
     <div className={styles.reviewActions}>
-      <p className={styles.provenanceValue}>Changed upstream after it was set by hand</p>
+      <p className={styles.provenanceValue}>{t('catalog.changedUpstreamAfterItWas')}</p>
       <div className={styles.reviewButtons}>
         {resolutionActions.map(action => (
           <Button
@@ -137,7 +138,7 @@ const ReviewActions = ({
                     }),
                   onError: error =>
                     toasts.add({
-                      title: 'Could not resolve the conflict',
+                      title: t('common.couldNotResolveTheConflict'),
                       description: errorMessage(error),
                       type: 'danger'
                     })
@@ -169,15 +170,17 @@ export const ValueProvenancePopover = ({
   canResolve?: boolean;
 }) => (
   <Popover>
-    <PopoverTrigger className={styles.chipButton} aria-label="Where this value came from">
+    <PopoverTrigger className={styles.chipButton} aria-label={t('catalog.whereThisValueCameFrom')}>
       {describeProvenance(resolved.provenance).when}
     </PopoverTrigger>
     <PopoverContent size="lg" align="start">
-      <PopoverTitle>Where this value came from</PopoverTitle>
+      <PopoverTitle>{t('catalog.whereThisValueCameFrom')}</PopoverTitle>
       <ProvenanceDetails provenance={resolved.provenance} />
       {resolved.conflicts.map(conflict => (
         <section key={conflict.source} className={styles.provenanceOther}>
-          <p className={styles.provenanceValue}>Also set to {displayValue(conflict.value)}</p>
+          <p className={styles.provenanceValue}>
+            {t('catalog.alsoSetTo', { displayValue: displayValue(conflict.value) })}
+          </p>
           <ProvenanceDetails provenance={conflict.provenance} />
           {canResolve && conflict.conflict_id !== null && conflict.conflict_revision !== null && (
             <ReviewActions

@@ -1,7 +1,9 @@
+import { fromDecimalText, toDecimalText } from '../i18n/decimalText';
+import { format, t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { NumberField } from '@hyllahq/components/NumberField';
 import styles from '../attributes/AttributeDialog.module.css';
-import { numeric, severityOf, textDrafts, textGrid, uniqueOf } from './drafts';
+import { numeric, severityOf, str, textDrafts, textGrid, uniqueOf } from './drafts';
 import { TextInput } from './TextInput';
 import { defineWidget, type InputProps, type SettingsProps } from './widget';
 
@@ -12,7 +14,7 @@ const ValueField = (props: InputProps) => <TextInput {...props} inputMode="decim
 const Settings = ({ draft, change }: SettingsProps) => (
   <div className={styles.row}>
     <NumberField
-      label="Decimal places"
+      label={t('attributeTypes.decimalPlaces')}
       min={0}
       max={10}
       step={1}
@@ -20,14 +22,23 @@ const Settings = ({ draft, change }: SettingsProps) => (
       onValueChange={decimals => change({ decimals: decimals ?? 0 })}
     />
     <span />
-    <NumberField label="Minimum" value={draft.min} onValueChange={min => change({ min })} />
-    <NumberField label="Maximum" value={draft.max} onValueChange={max => change({ max })} />
+    <NumberField
+      label={t('common.minimum2')}
+      value={draft.min}
+      onValueChange={min => change({ min })}
+    />
+    <NumberField
+      label={t('attributeTypes.maximum2')}
+      value={draft.max}
+      onValueChange={max => change({ max })}
+    />
   </div>
 );
 
 export const numberWidget = defineWidget<Config>({
   Input: ValueField,
   ...textDrafts,
+  draftFrom: value => ({ kind: 'text', text: toDecimalText(str(value)) }),
   valueFrom: draft => (draft.kind === 'text' ? numeric(draft.text) : undefined),
   settings: {
     fromConfig: config => ({
@@ -47,9 +58,17 @@ export const numberWidget = defineWidget<Config>({
     unique: true,
     severity: true
   },
-  sample: draft => [(133).toFixed(draft.decimals), ''],
+  sample: draft => [
+    format().number(133, {
+      minimumFractionDigits: draft.decimals,
+      maximumFractionDigits: draft.decimals
+    }),
+    ''
+  ],
   grid: {
     ...textGrid,
-    check: text => (Number.isFinite(Number(text)) ? null : 'Not a number')
+    textOf: value => toDecimalText(str(value)),
+    check: text =>
+      Number.isFinite(Number(fromDecimalText(text))) ? null : t('attributeTypes.notANumber')
   }
 });

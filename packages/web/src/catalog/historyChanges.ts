@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { HistoryChange } from '@hyllahq/api-types/historyContract';
 import { formatValue } from '../audit/auditDiff';
 
@@ -43,8 +44,9 @@ const shownAsset = (value: unknown): string | undefined => {
   const name = String(value['asset_name'] ?? value['asset_id']);
   const role = String(value['role']).replaceAll('_', ' ');
   const channels = Array.isArray(value['channels']) ? value['channels'] : [];
-  const limit = channels.length === 0 ? '' : `, only ${channels.join(', ')}`;
-  return `${name} as ${role}${limit}`;
+  return channels.length === 0
+    ? t('catalog.assetAsRole', { name, role })
+    : t('catalog.assetAsRoleOnly', { name, role, channels: channels.join(', ') });
 };
 
 /** What an `attribute|locale|channel|source` key points at, readable. */
@@ -57,10 +59,10 @@ const addressLabel = (key: string, names: Names) => {
 /** A conflict as a version holds it: its status and, once decided, the two values it was about. */
 const shownConflict = (value: unknown): string | undefined => {
   if (!isRecord(value)) return undefined;
-  if (value['status'] === 'open') return 'Open';
+  if (value['status'] === 'open') return t('catalog.conflictOpen');
   const manual = formatValue(value['manual_value']);
   const upstream = formatValue(value['upstream_value']);
-  return `Dismissed (set by hand: ${manual}, upstream: ${upstream})`;
+  return t('catalog.dismissedConflict', { manual, upstream });
 };
 
 /** One change as a line of text. A created or removed target has no before or no after. */
@@ -80,7 +82,7 @@ export const describeChange = (change: HistoryChange, names: Names): ChangeLine 
     case 'conflict':
       return {
         kind,
-        label: `Conflict: ${addressLabel(key, names)}`,
+        label: t('catalog.conflict', { addressLabel: addressLabel(key, names) }),
         before: shownConflict(old),
         after: shownConflict(next)
       };
@@ -94,28 +96,28 @@ export const describeChange = (change: HistoryChange, names: Names): ChangeLine 
     case 'catalog':
       return {
         kind,
-        label: `Catalog ${key}`,
-        before: present(old, 'In catalog'),
-        after: present(next, 'In catalog')
+        label: t('catalog.catalog2', { key }),
+        before: present(old, t('catalog.inCatalog')),
+        after: present(next, t('catalog.inCatalog'))
       };
     case 'relation':
       return {
         kind,
-        label: 'Relation',
+        label: t('catalog.relation'),
         before: shownRelation(old),
         after: shownRelation(next)
       };
     case 'category':
       return {
         kind,
-        label: 'Category',
+        label: t('catalog.category'),
         before: shownCategory(old),
         after: shownCategory(next)
       };
     case 'asset':
       return {
         kind,
-        label: 'Asset',
+        label: t('catalog.asset'),
         before: shownAsset(old),
         after: shownAsset(next)
       };
@@ -126,7 +128,10 @@ export const describeChange = (change: HistoryChange, names: Names): ChangeLine 
       );
       return {
         kind,
-        label: `Alt text (${locale})${name === '' ? '' : `, ${name}`}`,
+        label:
+          name === ''
+            ? t('catalog.altTextLabel', { locale })
+            : t('catalog.altTextLabelNamed', { locale, name }),
         before: isRecord(old) ? String(old['text']) : undefined,
         after: isRecord(next) ? String(next['text']) : undefined
       };
@@ -134,7 +139,7 @@ export const describeChange = (change: HistoryChange, names: Names): ChangeLine 
     case 'asset_hidden':
       return {
         kind,
-        label: 'Inherited asset',
+        label: t('catalog.inheritedAsset'),
         before: present(old, `${shownAsset(old)} (hidden)`),
         after: present(next, `${shownAsset(next)} (hidden)`)
       };
@@ -142,7 +147,7 @@ export const describeChange = (change: HistoryChange, names: Names): ChangeLine 
       const [system = '', identifier = ''] = key.split('|');
       return {
         kind,
-        label: `Identifier in ${system}`,
+        label: t('catalog.identifierIn', { system }),
         before: present(old, identifier),
         after: present(next, identifier)
       };

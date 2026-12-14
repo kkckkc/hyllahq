@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Locale } from '@hyllahq/api-types/localesContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -71,33 +72,31 @@ export const LocaleDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{locale ? locale.label : 'Add language'}</DialogTitle>
+          <DialogTitle>{locale ? locale.label : t('locales.addLanguage')}</DialogTitle>
           <DialogDescription>
-            {locale
-              ? 'The code cannot change. To use another code, delete the locale while nothing uses it and create it again.'
-              : 'A locale is a language or regional variant that values can be written in, such as en or sv-SE.'}
+            {locale ? t('locales.theCodeCannotChangeTo') : t('locales.aLocaleIsALanguage')}
           </DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             {!locale && (
               <Field>
-                <FieldLabel>Code (for example sv-SE), permanent once created</FieldLabel>
+                <FieldLabel>{t('locales.codeForExampleSvSe')}</FieldLabel>
                 <Input required value={code} onChange={event => setCode(event.target.value)} />
               </Field>
             )}
             <Field>
-              <FieldLabel>Name</FieldLabel>
+              <FieldLabel>{t('common.name')}</FieldLabel>
               <Input required value={label} onChange={event => setLabel(event.target.value)} />
             </Field>
             <Field>
-              <FieldLabel>Fallback, tried when this locale has no value</FieldLabel>
+              <FieldLabel>{t('locales.fallbackTriedWhenThisLocale')}</FieldLabel>
               <select
                 className={styles.select}
                 value={fallback}
                 onChange={event => setFallback(event.target.value)}
               >
-                <option value="">None</option>
+                <option value="">{t('common.none')}</option>
                 {candidates.map(candidate => (
                   <option key={candidate.code} value={candidate.code}>
                     {candidate.label} ({candidate.code})
@@ -113,7 +112,7 @@ export const LocaleDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
@@ -124,7 +123,7 @@ export const LocaleDialog = ({
                 problem !== null
               }
             >
-              {locale ? 'Save' : 'Create'}
+              {locale ? t('common.save') : t('common.create')}
             </Button>
           </DialogActions>
         </DialogForm>

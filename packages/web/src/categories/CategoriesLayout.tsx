@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Category } from '@hyllahq/api-types/categoriesContract';
 import { Button } from '@hyllahq/components/Button';
 import { ChevronDownIcon, ChevronRightIcon, PlusIcon } from '@hyllahq/components/icons';
@@ -65,7 +66,9 @@ const CategoryTree = ({
                 <button
                   type="button"
                   className={styles.chevron}
-                  aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${category.label}`}
+                  aria-label={t(isCollapsed ? 'categories.expand' : 'categories.collapse', {
+                    category: category.label
+                  })}
                   aria-expanded={!isCollapsed}
                   onClick={() => toggle(category.id)}
                 >
@@ -111,7 +114,7 @@ export const CategoriesLayout = () => {
 
   return (
     <SecondaryLayout
-      label="Categories"
+      label={t('common.categories')}
       width="18rem"
       header={
         <div className={styles.picker}>
@@ -127,7 +130,7 @@ export const CategoriesLayout = () => {
                 })
               }
             >
-              <SelectTrigger aria-label="Category tree" size="sm" />
+              <SelectTrigger aria-label={t('common.categoryTree')} size="sm" />
               <SelectContent>
                 {items.map(item => (
                   <SelectItem key={item.value} value={item.value}>
@@ -142,7 +145,7 @@ export const CategoriesLayout = () => {
               variant="ghost"
               tone="neutral"
               size="sm"
-              aria-label="New category tree"
+              aria-label={t('categories.newCategoryTree')}
               onClick={() => setCreating(true)}
             >
               <PlusIcon />

@@ -1,0 +1,77 @@
+import { systemRoles } from './systemRoles';
+import { components } from './components';
+import { account } from './account';
+import { assets } from './assets';
+import { attributes } from './attributes';
+import { attributeTypes } from './attributeTypes';
+import { audit } from './audit';
+import { auth } from './auth';
+import { catalog } from './catalog';
+import { catalogs } from './catalogs';
+import { categories } from './categories';
+import { changes } from './changes';
+import { channels } from './channels';
+import { common } from './common';
+import { completeness } from './completeness';
+import { conflicts } from './conflicts';
+import { criteria } from './criteria';
+import { dev } from './dev';
+import { entities } from './entities';
+import { jobs } from './jobs';
+import { lib } from './lib';
+import { locales } from './locales';
+import { members } from './members';
+import { modelTransfer } from './modelTransfer';
+import { navigation } from './navigation';
+import { notifications } from './notifications';
+import { passwordRules } from './passwordRules';
+import { permissions } from './permissions';
+import { quality } from './quality';
+import { relations } from './relations';
+import { routes } from './routes';
+import { search } from './search';
+import { settings } from './settings';
+import { transfers } from './transfers';
+import { types } from './types';
+import { users } from './users';
+import { workspaces } from './workspaces';
+
+export const sv = {
+  systemRoles,
+  components,
+  account,
+  assets,
+  attributes,
+  attributeTypes,
+  audit,
+  auth,
+  catalog,
+  catalogs,
+  categories,
+  changes,
+  channels,
+  common,
+  completeness,
+  conflicts,
+  criteria,
+  dev,
+  entities,
+  jobs,
+  lib,
+  locales,
+  members,
+  modelTransfer,
+  navigation,
+  notifications,
+  passwordRules,
+  permissions,
+  quality,
+  relations,
+  routes,
+  search,
+  settings,
+  transfers,
+  types,
+  users,
+  workspaces
+};

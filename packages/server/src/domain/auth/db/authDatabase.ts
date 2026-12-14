@@ -19,10 +19,15 @@ export type UserKind = 'person' | 'service';
 
 export type UserDbResult = Required<UserDbCreate> & {
   last_login_at: Date | null;
+  /** The interface language; this and the two below are null until the user has been seen. */
+  ui_language: string | null;
+  time_zone: string | null;
+  format_locale: string | null;
 };
 
 export type UserDbUpdate = Partial<
-  Pick<UserDbCreate, 'email' | 'display_name' | 'is_active' | 'is_admin' | 'password_hash'>
+  Pick<UserDbCreate, 'email' | 'display_name' | 'is_active' | 'is_admin' | 'password_hash'> &
+    Pick<UserDbResult, 'ui_language' | 'time_zone' | 'format_locale'>
 >;
 
 export type SessionOrigin = 'login' | 'dev-switcher';

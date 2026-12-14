@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
 import { importSourceValueSource } from '@hyllahq/api-types/transfersContract';
 import { Button } from '@hyllahq/components/Button';
@@ -11,11 +12,11 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 /** How a source or pattern reads in the list. */
 export const sourceLabel = (source: string) => {
-  if (source === UI_SOURCE) return 'Set by hand';
-  if (source === '*') return 'Any other source';
-  if (source === 'rule:*') return 'Rules';
-  if (source === 'import:*') return 'Any import';
-  if (source === 'import') return 'One-off imports';
+  if (source === UI_SOURCE) return t('attributes.setByHand');
+  if (source === '*') return t('attributes.anyOtherSource');
+  if (source === 'rule:*') return t('attributes.rules');
+  if (source === 'import:*') return t('attributes.anyImport');
+  if (source === 'import') return t('attributes.oneOffImports');
   return source;
 };
 
@@ -52,20 +53,23 @@ export const AttributeSources = ({
     onChange?.(moved);
     const position = moved.indexOf(sources[index]!) + 1;
     setStatus(
-      `${sourceLabel(sources[index]!)} moved to position ${position} of ${moved.length}` +
-        (position === 1 ? ', now the owner' : '')
+      t(position === 1 ? 'attributes.movedNowOwner' : 'attributes.movedToPosition', {
+        source: sourceLabel(sources[index]!),
+        position,
+        total: moved.length
+      })
     );
   };
 
   const remove = (index: number) => {
     const removed = sources[index]!;
     onChange?.(sources.filter((_, other) => other !== index));
-    setStatus(`${sourceLabel(removed)} removed`);
+    setStatus(t('attributes.sourceRemoved', { source: sourceLabel(removed) }));
   };
 
   return (
     <div className={styles.sources}>
-      <ol className={styles.list} aria-label="Sources, highest precedence first">
+      <ol className={styles.list} aria-label={t('attributes.sourcesHighestPrecedenceFirst')}>
         {sources.map((source, index) => (
           <li key={source} className={styles.item}>
             <span className={styles.position}>{index + 1}</span>
@@ -73,13 +77,13 @@ export const AttributeSources = ({
               {sourceLabel(source)}
               {sourceLabel(source) !== source && <span className={styles.code}>{source}</span>}
             </span>
-            {index === 0 && <span className={styles.owner}>Owner</span>}
+            {index === 0 && <span className={styles.owner}>{t('attributes.owner')}</span>}
             {onChange && (
               <span className={styles.actions}>
                 <Button
                   size="sm"
                   variant="ghost"
-                  aria-label={`Move ${sourceLabel(source)} up`}
+                  aria-label={t('attributes.moveUp', { sourceLabel: sourceLabel(source) })}
                   disabled={index === 0}
                   onClick={() => move(index, -1)}
                 >
@@ -88,7 +92,7 @@ export const AttributeSources = ({
                 <Button
                   size="sm"
                   variant="ghost"
-                  aria-label={`Move ${sourceLabel(source)} down`}
+                  aria-label={t('attributes.moveDown', { sourceLabel: sourceLabel(source) })}
                   disabled={index === sources.length - 1}
                   onClick={() => move(index, 1)}
                 >
@@ -98,7 +102,7 @@ export const AttributeSources = ({
                   size="sm"
                   variant="ghost"
                   tone="danger"
-                  aria-label={`Remove ${sourceLabel(source)}`}
+                  aria-label={t('attributes.remove', { sourceLabel: sourceLabel(source) })}
                   disabled={sources.length === 1}
                   onClick={() => remove(index)}
                 >
@@ -115,10 +119,19 @@ export const AttributeSources = ({
           onValueChange={value => {
             if (typeof value !== 'string') return;
             onChange?.([...sources, value]);
-            setStatus(`${sourceLabel(value)} added at position ${sources.length + 1}`);
+            setStatus(
+              t('attributes.sourceAdded', {
+                source: sourceLabel(value),
+                position: sources.length + 1
+              })
+            );
           }}
         >
-          <SelectTrigger size="sm" aria-label="Add a source" placeholder="Add a source…" />
+          <SelectTrigger
+            size="sm"
+            aria-label={t('attributes.addASource')}
+            placeholder={t('attributes.addASource2')}
+          />
           <SelectContent>
             {choices.map(choice => (
               <SelectItem key={choice} value={choice}>

@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import {
   ASSET_LICENCES,
   ASSET_SOURCES,
@@ -59,7 +60,7 @@ export const RightsPanel = ({ asset, canEdit }: { asset: Asset; canEdit: boolean
   const update = useUpdateAsset(workspace);
   const toasts = useToast();
   const badge = rightsBadge(asset);
-  const expiryLabel = asset.kind === 'document' ? 'Valid until' : 'Expires';
+  const expiryLabel = t(asset.kind === 'document' ? 'assets.validUntil' : 'assets.expires');
 
   const save = (change: Record<string, unknown>) =>
     update.mutate(
@@ -67,7 +68,7 @@ export const RightsPanel = ({ asset, canEdit }: { asset: Asset; canEdit: boolean
       {
         onError: error =>
           toasts.add({
-            title: 'Could not save the usage rights',
+            title: t('assets.couldNotSaveTheUsage'),
             description: errorMessage(error)
           })
       }
@@ -81,14 +82,14 @@ export const RightsPanel = ({ asset, canEdit }: { asset: Asset; canEdit: boolean
         </span>
       )}
       <div className={styles.rightsRow}>
-        <span className={styles.label}>Source</span>
+        <span className={styles.label}>{t('common.source')}</span>
         <Select
           items={ASSET_SOURCES.map(value => ({ value, label: SOURCE_LABELS[value] }))}
           value={asset.source}
           disabled={!canEdit}
           onValueChange={value => save({ source: value as AssetSource })}
         >
-          <SelectTrigger aria-label="Source" size="sm" />
+          <SelectTrigger aria-label={t('common.source')} size="sm" />
           <SelectContent>
             {ASSET_SOURCES.map(value => (
               <SelectItem key={value} value={value}>
@@ -99,14 +100,14 @@ export const RightsPanel = ({ asset, canEdit }: { asset: Asset; canEdit: boolean
         </Select>
       </div>
       <div className={styles.rightsRow}>
-        <span className={styles.label}>Licence</span>
+        <span className={styles.label}>{t('assets.licence')}</span>
         <Select
           items={ASSET_LICENCES.map(value => ({ value, label: LICENCE_LABELS[value] }))}
           value={asset.licence}
           disabled={!canEdit}
           onValueChange={value => save({ licence: value as AssetLicence })}
         >
-          <SelectTrigger aria-label="Licence" size="sm" />
+          <SelectTrigger aria-label={t('assets.licence')} size="sm" />
           <SelectContent>
             {ASSET_LICENCES.map(value => (
               <SelectItem key={value} value={value}>
@@ -119,11 +120,17 @@ export const RightsPanel = ({ asset, canEdit }: { asset: Asset; canEdit: boolean
       <TextRight
         asset={asset}
         field="licence_holder"
-        label="Licence holder"
+        label={t('assets.licenceHolder')}
         canEdit={canEdit}
         save={save}
       />
-      <TextRight asset={asset} field="licence_note" label="Note" canEdit={canEdit} save={save} />
+      <TextRight
+        asset={asset}
+        field="licence_note"
+        label={t('assets.note')}
+        canEdit={canEdit}
+        save={save}
+      />
       <div className={styles.rightsRow}>
         <span className={styles.label}>{expiryLabel}</span>
         <Input

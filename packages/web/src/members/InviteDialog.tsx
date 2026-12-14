@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
@@ -44,15 +45,13 @@ export const InviteDialog = ({ onClose }: { onClose: () => void }) => {
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Invite by email</DialogTitle>
-          <DialogDescription>
-            They get a link that works once, for 7 days, and join with these roles when they accept.
-          </DialogDescription>
+          <DialogTitle>{t('members.inviteByEmail')}</DialogTitle>
+          <DialogDescription>{t('members.theyGetALinkThat')}</DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             <Field>
-              <FieldLabel>Email</FieldLabel>
+              <FieldLabel>{t('common.email')}</FieldLabel>
               <Input
                 autoFocus
                 required
@@ -71,10 +70,10 @@ export const InviteDialog = ({ onClose }: { onClose: () => void }) => {
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={invite.isPending || Object.keys(held).length === 0}>
-              Send invite
+              {t('members.sendInvite')}
             </Button>
           </DialogActions>
         </DialogForm>

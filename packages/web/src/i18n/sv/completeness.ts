@@ -1,0 +1,26 @@
+import type { en } from '../en/messages';
+import type { Translation } from '../translation';
+
+export const completeness: Translation<typeof en.completeness> = {
+  shareOfRequiredValuesFilled: 'Andel ifyllda obligatoriska värden per familj, kanal och språk',
+  entityTypeOrFamily: 'entitetstyp eller familj',
+  completenessByFamilyChannelAnd: 'Fullständighet per familj, kanal och språk',
+  recordsScored: '{{records}} poster bedömda',
+  nothingIsRequiredHere: 'Inget krävs här',
+  ofRequiredValuesFilledOf:
+    '{{where}}: {{score}} % av de obligatoriska värdena ifyllda, {{incomplete}} av {{entities}} poster ofullständiga',
+  selectACellToOpen: 'Välj en cell för att öppna de ofullständiga posterna',
+  theShareOfRequiredValues: 'Andelen obligatoriska värden som är ifyllda, per kanal och språk',
+  thereAreNoEntityTypes: 'Det finns inga entitetstyper ännu, så det finns inget att bedöma.',
+  nothingIsScoredYetMark:
+    'Inget bedöms ännu. Markera attribut som obligatoriska för en kanal på entitetstypen eller familjen.',
+  ofValuesFilledOfRecords:
+    'av värdena ifyllda · {{complete}} av {{entities}} poster helt kompletta',
+  under70: 'Under 70 %',
+  nothingScored: 'Inget bedöms ännu. Markera attribut som obligatoriska för en kanal på',
+  cellSummary:
+    '{{channel}} {{locale}}: {{score}} av de obligatoriska värdena ifyllda, {{incomplete}} av {{records}} poster ofullständiga',
+  over95: '95 % eller mer',
+  from85: '85–94 %',
+  from70: '70–84 %'
+};

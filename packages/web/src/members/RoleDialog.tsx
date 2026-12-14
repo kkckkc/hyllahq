@@ -1,9 +1,7 @@
-import {
-  CAPABILITIES,
-  CAPABILITY_INFO,
-  type Capability,
-  capabilityProblem
-} from '@hyllahq/api-types/permissions';
+import { roleLabel } from '../i18n/labels';
+import { capabilityDescription, capabilityLabel } from '../i18n/labels';
+import { t } from '../i18n/i18n';
+import { CAPABILITIES, type Capability, capabilityProblem } from '@hyllahq/api-types/permissions';
 import type { Role } from '@hyllahq/api-types/rolesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
@@ -89,16 +87,13 @@ export const RoleDialog = ({ role, onClose }: { role: Role | null; onClose: () =
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{role ? role.label : 'New role'}</DialogTitle>
-          <DialogDescription>
-            A role is a set of things its members may do. Members can hold several roles, and what
-            they may do adds up.
-          </DialogDescription>
+          <DialogTitle>{role ? roleLabel(role) : t('members.newRole')}</DialogTitle>
+          <DialogDescription>{t('members.aRoleIsASet')}</DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             <Field>
-              <FieldLabel>Name</FieldLabel>
+              <FieldLabel>{t('common.name')}</FieldLabel>
               <Input
                 required
                 autoFocus
@@ -108,7 +103,7 @@ export const RoleDialog = ({ role, onClose }: { role: Role | null; onClose: () =
               />
             </Field>
             <Field>
-              <FieldLabel>Description</FieldLabel>
+              <FieldLabel>{t('common.description')}</FieldLabel>
               <Input
                 maxLength={300}
                 value={description}
@@ -123,9 +118,9 @@ export const RoleDialog = ({ role, onClose }: { role: Role | null; onClose: () =
                     disabled={capability === REQUIRED}
                     onCheckedChange={on => toggle(capability, on)}
                   >
-                    {CAPABILITY_INFO[capability].label}
+                    {capabilityLabel(capability)}
                   </Checkbox>
-                  <div className={styles.roleHint}>{CAPABILITY_INFO[capability].description}</div>
+                  <div className={styles.roleHint}>{capabilityDescription(capability)}</div>
                 </div>
               ))}
             </div>
@@ -137,13 +132,13 @@ export const RoleDialog = ({ role, onClose }: { role: Role | null; onClose: () =
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               disabled={save.isPending || label.trim() === '' || problem !== null}
             >
-              {role ? 'Save' : 'Create'}
+              {role ? t('common.save') : t('common.create')}
             </Button>
           </DialogActions>
         </DialogForm>

@@ -1,6 +1,7 @@
 import { Field as BaseField } from '@base-ui/react/field';
 import type { ComponentProps } from 'react';
 import { cx, type Size, type StyledProps } from './cx';
+import { useLabels } from './LabelsProvider';
 import styles from './Field.module.css';
 
 export const Field = ({
@@ -19,12 +20,15 @@ export const FieldLabel = ({
 }: StyledProps<ComponentProps<typeof BaseField.Label>> & {
   /** Marks the field as optional. Fields are taken to be required otherwise. */
   optional?: boolean;
-}) => (
-  <BaseField.Label {...props} className={cx(styles.label, className)}>
-    {children}
-    {optional && <span className={styles.optional}>(optional)</span>}
-  </BaseField.Label>
-);
+}) => {
+  const labels = useLabels();
+  return (
+    <BaseField.Label {...props} className={cx(styles.label, className)}>
+      {children}
+      {optional && <span className={styles.optional}>{labels.optional}</span>}
+    </BaseField.Label>
+  );
+};
 
 export const FieldDescription = ({
   className,
