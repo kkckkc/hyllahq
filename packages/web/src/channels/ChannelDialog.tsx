@@ -27,10 +27,15 @@ import dialogStyles from '../attributes/AttributeDialog.module.css';
 import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
+import { ChannelFieldMappings, type MappingRow } from './ChannelFieldMappings';
+import { ChannelTemplates, type TemplateRow } from './ChannelTemplates';
 import {
   cleanMappings,
+  cleanTemplates,
   eligibleTrees,
+  mappingDraft,
   mappingProblem,
+  templateDraft,
   nextTreeLink,
   parseCurrencies,
   parseSyndicationLevel,
@@ -69,9 +74,15 @@ export const ChannelDialog = ({
   const links = rows.map(({ tree_code, role }) => ({ tree_code, role }));
   const [levelText, setLevelText] = useState(String(channel?.syndication_level ?? ''));
   const [currencyText, setCurrencyText] = useState((channel?.currency_codes ?? []).join(', '));
-  const [mappingRows, setMappingRows] = useState(() =>
+  const [mappingRows, setMappingRows] = useState<MappingRow[]>(() =>
     (channel?.attribute_mappings ?? []).map(mapping => ({
-      ...mapping,
+      ...mappingDraft(mapping),
+      id: crypto.randomUUID()
+    }))
+  );
+  const [templateRows, setTemplateRows] = useState<TemplateRow[]>(() =>
+    (channel?.templates ?? []).map(template => ({
+      ...templateDraft(template),
       id: crypto.randomUUID()
     }))
   );
@@ -81,13 +92,20 @@ export const ChannelDialog = ({
   const levelResult = parseSyndicationLevel(levelText);
   const level = levelResult.level;
   const currencies = parseCurrencies(currencyText);
-  const mappings = cleanMappings(mappingRows);
-  const problem = levelResult.problem ?? currencies.problem ?? mappingProblem(mappingRows);
-  const attributeChoices = (attributes.data ?? []).filter(
-    attribute => !attribute.archived || mappings.some(m => m.attribute_id === attribute.id)
-  );
-  const changeMapping = (id: string, change: Partial<(typeof mappingRows)[number]>) =>
-    setMappingRows(mappingRows.map(row => (row.id === id ? { ...row, ...change } : row)));
+  const localeCodes = new Set(locales.map(locale => locale.code));
+  const mappings = cleanMappings(mappingRows, attributes.data ?? [], localeCodes);
+  const templates = cleanTemplates(templateRows, localeCodes);
+  const problem =
+    levelResult.problem ??
+    currencies.problem ??
+    (attributes.data ? mappingProblem(mappingRows, templateRows, attributes.data) : null);
+  // The locales of the channel, and any other that already has an override
+  const overridden = new Set([
+    ...selected,
+    ...mappingRows.flatMap(row => Object.keys(row.maps)),
+    ...templateRows.flatMap(row => Object.keys(row.texts))
+  ]);
+  const overrideLocales = locales.filter(locale => overridden.has(locale.code));
   const available = eligibleTrees(trees, catalogCode === '' ? null : catalogCode);
   const nextLink = nextTreeLink(
     links,
@@ -108,7 +126,8 @@ export const ChannelDialog = ({
           category_trees: links,
           syndication_level: level,
           currency_codes: currencies.codes,
-          attribute_mappings: mappings
+          attribute_mappings: mappings,
+          templates
         });
         return;
       }
@@ -121,7 +140,8 @@ export const ChannelDialog = ({
         category_trees: links,
         syndication_level: level,
         currency_codes: currencies.codes,
-        attribute_mappings: mappings
+        attribute_mappings: mappings,
+        templates
       });
     },
     onSuccess: async () => {
@@ -273,66 +293,17 @@ export const ChannelDialog = ({
                 onChange={event => setCurrencyText(event.target.value)}
               />
             </Field>
-            <Fieldset>
-              <FieldsetLegend>{t('channels.attributeMapping')}</FieldsetLegend>
-              <div className={styles.links}>
-                {mappingRows.length === 0 && (
-                  <span className={styles.muted}>{t('channels.attributesKeepTheirOwnIds')}</span>
-                )}
-                {mappingRows.map(row => (
-                  <div key={row.id} className={styles.link}>
-                    <select
-                      aria-label={t('common.attribute')}
-                      className={styles.select}
-                      value={row.attribute_id}
-                      onChange={event =>
-                        changeMapping(row.id, { attribute_id: event.target.value })
-                      }
-                    >
-                      <option value="">{t('channels.chooseAttribute')}</option>
-                      {attributeChoices.map(attribute => (
-                        <option key={attribute.id} value={attribute.id}>
-                          {attribute.label}
-                        </option>
-                      ))}
-                    </select>
-                    <Input
-                      aria-label={t('channels.fieldNameInTheChannel')}
-                      placeholder={t('channels.fieldName')}
-                      value={row.target_field}
-                      onChange={event =>
-                        changeMapping(row.id, { target_field: event.target.value })
-                      }
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      tone="neutral"
-                      size="sm"
-                      onClick={() => setMappingRows(mappingRows.filter(m => m.id !== row.id))}
-                    >
-                      {t('common.remove')}
-                    </Button>
-                  </div>
-                ))}
-                <div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    tone="neutral"
-                    size="sm"
-                    onClick={() =>
-                      setMappingRows([
-                        ...mappingRows,
-                        { attribute_id: '', target_field: '', id: crypto.randomUUID() }
-                      ])
-                    }
-                  >
-                    {t('channels.addMapping')}
-                  </Button>
-                </div>
-              </div>
-            </Fieldset>
+            <ChannelFieldMappings
+              rows={mappingRows}
+              attributes={attributes.data ?? []}
+              locales={overrideLocales}
+              onChange={setMappingRows}
+            />
+            <ChannelTemplates
+              rows={templateRows}
+              locales={overrideLocales}
+              onChange={setTemplateRows}
+            />
             {(problem ?? error) !== null && (
               <p className={dialogStyles.error} role="alert">
                 {problem ?? errorMessage(error)}
@@ -347,6 +318,8 @@ export const ChannelDialog = ({
               type="submit"
               disabled={
                 save.isPending ||
+                // Settings are judged by the types of their attributes
+                !attributes.data ||
                 label.trim() === '' ||
                 (!channel && code === '') ||
                 problem !== null

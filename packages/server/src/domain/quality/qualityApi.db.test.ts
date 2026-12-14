@@ -143,6 +143,7 @@ beforeEach(async () => {
     syndication_level: null,
     currency_codes: [],
     attribute_mappings: [],
+    templates: [],
     created_at: now
   });
 

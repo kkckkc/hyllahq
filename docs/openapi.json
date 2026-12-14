@@ -38684,6 +38684,70 @@
                               "minLength": 1,
                               "maxLength": 100,
                               "description": "The name the channel uses for the attribute; exports use it as the key"
+                            },
+                            "unit": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null,
+                              "description": "The unit a measurement is converted to; null keeps the unit of the value"
+                            },
+                            "decimals": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 6
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null,
+                              "description": "The decimals a converted measurement is rounded to; needs a unit"
+                            },
+                            "value_map": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "default": {},
+                              "description": "The channel's own values for select, multi-select, boolean and text attributes, by option code, `true` or `false`, or the exact text. Other values are sent as they are"
+                            },
+                            "locale_value_maps": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "additionalProperties": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500
+                                },
+                                "additionalProperties": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500
+                                }
+                              },
+                              "default": {},
+                              "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
                             }
                           },
                           "required": [
@@ -38691,7 +38755,46 @@
                             "target_field"
                           ]
                         },
-                        "description": "The channel's own field names for attributes; unmapped attributes keep their id"
+                        "description": "The channel's own field names and values for attributes; unmapped attributes keep their id"
+                      },
+                      "templates": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "target_field": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100,
+                              "description": "The field of the export it fills"
+                            },
+                            "template": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "description": "`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                            },
+                            "locale_templates": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000
+                              },
+                              "default": {},
+                              "description": "Templates for a locale and the locales that fall back to it"
+                            }
+                          },
+                          "required": [
+                            "target_field",
+                            "template"
+                          ]
+                        },
+                        "description": "Fields composed from attribute values"
                       }
                     },
                     "required": [
@@ -38703,7 +38806,8 @@
                       "category_trees",
                       "syndication_level",
                       "currency_codes",
-                      "attribute_mappings"
+                      "attribute_mappings",
+                      "templates"
                     ]
                   }
                 }
@@ -38820,11 +38924,115 @@
                           "minLength": 1,
                           "maxLength": 100,
                           "description": "The name the channel uses for the attribute; exports use it as the key"
+                        },
+                        "unit": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "description": "The unit a measurement is converted to; null keeps the unit of the value"
+                        },
+                        "decimals": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "description": "The decimals a converted measurement is rounded to; needs a unit"
+                        },
+                        "value_map": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          "default": {},
+                          "description": "The channel's own values for select, multi-select, boolean and text attributes, by option code, `true` or `false`, or the exact text. Other values are sent as they are"
+                        },
+                        "locale_value_maps": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            }
+                          },
+                          "default": {},
+                          "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
                         }
                       },
                       "required": [
                         "attribute_id",
                         "target_field"
+                      ]
+                    },
+                    "default": []
+                  },
+                  "templates": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "target_field": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "description": "The field of the export it fills"
+                        },
+                        "template": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2000,
+                          "description": "`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                        },
+                        "locale_templates": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2000
+                          },
+                          "default": {},
+                          "description": "Templates for a locale and the locales that fall back to it"
+                        }
+                      },
+                      "required": [
+                        "target_field",
+                        "template"
                       ]
                     },
                     "default": []
@@ -38930,6 +39138,70 @@
                             "minLength": 1,
                             "maxLength": 100,
                             "description": "The name the channel uses for the attribute; exports use it as the key"
+                          },
+                          "unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "description": "The unit a measurement is converted to; null keeps the unit of the value"
+                          },
+                          "decimals": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "description": "The decimals a converted measurement is rounded to; needs a unit"
+                          },
+                          "value_map": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            },
+                            "default": {},
+                            "description": "The channel's own values for select, multi-select, boolean and text attributes, by option code, `true` or `false`, or the exact text. Other values are sent as they are"
+                          },
+                          "locale_value_maps": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "additionalProperties": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              }
+                            },
+                            "default": {},
+                            "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
                           }
                         },
                         "required": [
@@ -38937,7 +39209,46 @@
                           "target_field"
                         ]
                       },
-                      "description": "The channel's own field names for attributes; unmapped attributes keep their id"
+                      "description": "The channel's own field names and values for attributes; unmapped attributes keep their id"
+                    },
+                    "templates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target_field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "description": "The field of the export it fills"
+                          },
+                          "template": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2000,
+                            "description": "`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                          },
+                          "locale_templates": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000
+                            },
+                            "default": {},
+                            "description": "Templates for a locale and the locales that fall back to it"
+                          }
+                        },
+                        "required": [
+                          "target_field",
+                          "template"
+                        ]
+                      },
+                      "description": "Fields composed from attribute values"
                     }
                   },
                   "required": [
@@ -38949,7 +39260,8 @@
                     "category_trees",
                     "syndication_level",
                     "currency_codes",
-                    "attribute_mappings"
+                    "attribute_mappings",
+                    "templates"
                   ]
                 }
               }
@@ -38961,7 +39273,7 @@
     "/workspaces/{workspace}/channels/{channel}": {
       "patch": {
         "operationId": "channels.update",
-        "description": "The code is fixed. Fields left out are kept. A channel can only use category trees of its own catalog or of the workspace. An attribute and a field name can each be mapped once\n\nAccess: `schema.edit` in the workspace.",
+        "description": "The code is fixed. Fields left out are kept. A channel can only use category trees of its own catalog or of the workspace. An attribute can be mapped once, and a field name can be used once by a mapping or a template\n\nAccess: `schema.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -39065,11 +39377,114 @@
                           "minLength": 1,
                           "maxLength": 100,
                           "description": "The name the channel uses for the attribute; exports use it as the key"
+                        },
+                        "unit": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "description": "The unit a measurement is converted to; null keeps the unit of the value"
+                        },
+                        "decimals": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "description": "The decimals a converted measurement is rounded to; needs a unit"
+                        },
+                        "value_map": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          "default": {},
+                          "description": "The channel's own values for select, multi-select, boolean and text attributes, by option code, `true` or `false`, or the exact text. Other values are sent as they are"
+                        },
+                        "locale_value_maps": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            }
+                          },
+                          "default": {},
+                          "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
                         }
                       },
                       "required": [
                         "attribute_id",
                         "target_field"
+                      ]
+                    }
+                  },
+                  "templates": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "target_field": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "description": "The field of the export it fills"
+                        },
+                        "template": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2000,
+                          "description": "`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                        },
+                        "locale_templates": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2000
+                          },
+                          "default": {},
+                          "description": "Templates for a locale and the locales that fall back to it"
+                        }
+                      },
+                      "required": [
+                        "target_field",
+                        "template"
                       ]
                     }
                   }
@@ -39170,6 +39585,70 @@
                             "minLength": 1,
                             "maxLength": 100,
                             "description": "The name the channel uses for the attribute; exports use it as the key"
+                          },
+                          "unit": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "description": "The unit a measurement is converted to; null keeps the unit of the value"
+                          },
+                          "decimals": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "description": "The decimals a converted measurement is rounded to; needs a unit"
+                          },
+                          "value_map": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            },
+                            "default": {},
+                            "description": "The channel's own values for select, multi-select, boolean and text attributes, by option code, `true` or `false`, or the exact text. Other values are sent as they are"
+                          },
+                          "locale_value_maps": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "additionalProperties": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              }
+                            },
+                            "default": {},
+                            "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
                           }
                         },
                         "required": [
@@ -39177,7 +39656,46 @@
                           "target_field"
                         ]
                       },
-                      "description": "The channel's own field names for attributes; unmapped attributes keep their id"
+                      "description": "The channel's own field names and values for attributes; unmapped attributes keep their id"
+                    },
+                    "templates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target_field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "description": "The field of the export it fills"
+                          },
+                          "template": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 2000,
+                            "description": "`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                          },
+                          "locale_templates": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000
+                            },
+                            "default": {},
+                            "description": "Templates for a locale and the locales that fall back to it"
+                          }
+                        },
+                        "required": [
+                          "target_field",
+                          "template"
+                        ]
+                      },
+                      "description": "Fields composed from attribute values"
                     }
                   },
                   "required": [
@@ -39189,7 +39707,8 @@
                     "category_trees",
                     "syndication_level",
                     "currency_codes",
-                    "attribute_mappings"
+                    "attribute_mappings",
+                    "templates"
                   ]
                 }
               }
@@ -39243,7 +39762,7 @@
     "/workspaces/{workspace}/channels/{channel}/export": {
       "get": {
         "operationId": "channels.export",
-        "description": "Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Variants follow the catalog membership of their root record. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, and prices are limited to the channel currencies\n\nAccess: `data.view` in the workspace.",
+        "description": "Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Variants follow the catalog membership of their root record. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, prices are limited to the channel currencies, measurements are converted to the channel units, values are replaced as the value maps say, and templated fields are filled in\n\nAccess: `data.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -39298,7 +39817,7 @@
                           "type": "string"
                         },
                         "additionalProperties": {},
-                        "description": "Resolved values by the channel field name, or by attribute id when unmapped"
+                        "description": "Values shaped for the channel by the channel field name, or by attribute id when unmapped, and the templated fields"
                       }
                     },
                     "required": [
@@ -60465,20 +60984,126 @@
                             "items": {
                               "type": "object",
                               "properties": {
+                                "target_field": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100,
+                                  "description": "The name the channel uses for the attribute; exports use it as the key"
+                                },
+                                "unit": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "default": null,
+                                  "description": "The unit a measurement is converted to; null keeps the unit of the value"
+                                },
+                                "decimals": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 6
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "default": null,
+                                  "description": "The decimals a converted measurement is rounded to; needs a unit"
+                                },
+                                "value_map": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 500
+                                  },
+                                  "additionalProperties": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 500
+                                  },
+                                  "default": {},
+                                  "description": "The channel's own values for select, multi-select, boolean and text attributes, by option code, `true` or `false`, or the exact text. Other values are sent as they are"
+                                },
+                                "locale_value_maps": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "additionalProperties": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 500
+                                    },
+                                    "additionalProperties": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 500
+                                    }
+                                  },
+                                  "default": {},
+                                  "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
+                                },
                                 "attribute": {
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 200
-                                },
-                                "target_field": {
-                                  "type": "string"
                                 }
                               },
                               "required": [
-                                "attribute",
-                                "target_field"
+                                "target_field",
+                                "attribute"
                               ]
                             }
+                          },
+                          "templates": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "target_field": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100,
+                                  "description": "The field of the export it fills"
+                                },
+                                "template": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 2000,
+                                  "description": "`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                                },
+                                "locale_templates": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "additionalProperties": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 2000
+                                  },
+                                  "default": {},
+                                  "description": "Templates for a locale and the locales that fall back to it"
+                                }
+                              },
+                              "required": [
+                                "target_field",
+                                "template"
+                              ]
+                            },
+                            "default": []
                           },
                           "assets": {
                             "type": "object",
@@ -61776,20 +62401,126 @@
                               "items": {
                                 "type": "object",
                                 "properties": {
+                                  "target_field": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100,
+                                    "description": "The name the channel uses for the attribute; exports use it as the key"
+                                  },
+                                  "unit": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "default": null,
+                                    "description": "The unit a measurement is converted to; null keeps the unit of the value"
+                                  },
+                                  "decimals": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 6
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "default": null,
+                                    "description": "The decimals a converted measurement is rounded to; needs a unit"
+                                  },
+                                  "value_map": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 500
+                                    },
+                                    "additionalProperties": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 500
+                                    },
+                                    "default": {},
+                                    "description": "The channel's own values for select, multi-select, boolean and text attributes, by option code, `true` or `false`, or the exact text. Other values are sent as they are"
+                                  },
+                                  "locale_value_maps": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "additionalProperties": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 500
+                                      },
+                                      "additionalProperties": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 500
+                                      }
+                                    },
+                                    "default": {},
+                                    "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
+                                  },
                                   "attribute": {
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 200
-                                  },
-                                  "target_field": {
-                                    "type": "string"
                                   }
                                 },
                                 "required": [
-                                  "attribute",
-                                  "target_field"
+                                  "target_field",
+                                  "attribute"
                                 ]
                               }
+                            },
+                            "templates": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "target_field": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100,
+                                    "description": "The field of the export it fills"
+                                  },
+                                  "template": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 2000,
+                                    "description": "`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                                  },
+                                  "locale_templates": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "additionalProperties": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 2000
+                                    },
+                                    "default": {},
+                                    "description": "Templates for a locale and the locales that fall back to it"
+                                  }
+                                },
+                                "required": [
+                                  "target_field",
+                                  "template"
+                                ]
+                              },
+                              "default": []
                             },
                             "assets": {
                               "type": "object",
@@ -63278,20 +64009,126 @@
                               "items": {
                                 "type": "object",
                                 "properties": {
+                                  "target_field": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100,
+                                    "description": "The name the channel uses for the attribute; exports use it as the key"
+                                  },
+                                  "unit": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "default": null,
+                                    "description": "The unit a measurement is converted to; null keeps the unit of the value"
+                                  },
+                                  "decimals": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 6
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "default": null,
+                                    "description": "The decimals a converted measurement is rounded to; needs a unit"
+                                  },
+                                  "value_map": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 500
+                                    },
+                                    "additionalProperties": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 500
+                                    },
+                                    "default": {},
+                                    "description": "The channel's own values for select, multi-select, boolean and text attributes, by option code, `true` or `false`, or the exact text. Other values are sent as they are"
+                                  },
+                                  "locale_value_maps": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "additionalProperties": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 500
+                                      },
+                                      "additionalProperties": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 500
+                                      }
+                                    },
+                                    "default": {},
+                                    "description": "Values that replace those of value_map in a locale and the locales that fall back to it"
+                                  },
                                   "attribute": {
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 200
-                                  },
-                                  "target_field": {
-                                    "type": "string"
                                   }
                                 },
                                 "required": [
-                                  "attribute",
-                                  "target_field"
+                                  "target_field",
+                                  "attribute"
                                 ]
                               }
+                            },
+                            "templates": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "target_field": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100,
+                                    "description": "The field of the export it fills"
+                                  },
+                                  "template": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 2000,
+                                    "description": "`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters"
+                                  },
+                                  "locale_templates": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "additionalProperties": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 2000
+                                    },
+                                    "default": {},
+                                    "description": "Templates for a locale and the locales that fall back to it"
+                                  }
+                                },
+                                "required": [
+                                  "target_field",
+                                  "template"
+                                ]
+                              },
+                              "default": []
                             },
                             "assets": {
                               "type": "object",

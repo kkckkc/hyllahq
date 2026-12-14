@@ -126,6 +126,7 @@ beforeEach(async () => {
     syndication_level: null,
     currency_codes: [],
     attribute_mappings: [],
+    templates: [],
     created_at: now
   });
   const type = await call('POST', `${base}/entity-types`, {

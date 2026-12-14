@@ -143,7 +143,21 @@ const buildModel = async (workspace: string) => {
     locale_codes: ['en', 'sv-SE'],
     category_trees: [{ tree_code: 'web', role: 'navigation' }],
     currency_codes: ['SEK'],
-    attribute_mappings: [{ attribute_id: name.id, target_field: 'title' }]
+    attribute_mappings: [
+      {
+        attribute_id: name.id,
+        target_field: 'title',
+        value_map: { Tee: 'T-shirt' },
+        locale_value_maps: { 'sv-SE': { Tee: 'T-tröja' } }
+      }
+    ],
+    templates: [
+      {
+        target_field: 'headline',
+        template: '{name}[ {colour}]',
+        locale_templates: { 'sv-SE': '{colour} {name}' }
+      }
+    ]
   });
   await send('PUT', `/workspaces/${workspace}/channels/shop/assets`, {
     video: 'link',

@@ -311,6 +311,7 @@ for (const { driver, create, skip } of databases) {
         syndication_level: 2,
         currency_codes: [],
         attribute_mappings: [],
+        templates: [],
         created_at: now
       };
       const admin: Access = { isAdmin: true, grants: [] };
@@ -358,6 +359,7 @@ for (const { driver, create, skip } of databases) {
         syndication_level: null,
         currency_codes: [],
         attribute_mappings: [],
+        templates: [],
         created_at: now
       });
       expect((await db.locales.getChannel('default', 'web'))?.syndication_level).toBeNull();

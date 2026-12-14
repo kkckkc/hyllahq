@@ -151,6 +151,7 @@ beforeEach(async () => {
     syndication_level: null,
     currency_codes: [],
     attribute_mappings: [],
+    templates: [],
     created_at: now
   });
   const type = await call('POST', `${base}/entity-types`, {
@@ -393,6 +394,21 @@ describe('roles limited to attribute groups', () => {
     const text = await response.text();
     expect(text).toContain('weight-swe');
     expect(text).not.toContain('"Chair"');
+  });
+
+  it('leaves other attributes out of a templated field', async () => {
+    await db.core.transaction(async tx => {
+      const channel = (await tx.locales.getChannel('default', 'web'))!;
+      await tx.locales.updateChannel('default', 'web', {
+        ...channel,
+        templates: [{ target_field: 'headline', template: 'Item[ {title}]', locale_templates: {} }]
+      });
+    });
+    const { cookie } = await userWith('technical', [{ role: 'editor', attribute_groups: [tech] }]);
+    const response = await call('GET', `${base}/channels/web/export?locale=en`, undefined, cookie);
+    const text = await response.text();
+    expect(text).toContain('"headline":"Item"');
+    expect(text).not.toContain('Chair');
   });
 });
 

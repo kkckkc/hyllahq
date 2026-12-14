@@ -192,6 +192,103 @@ describe('channels', () => {
     expect((await call('GET', `${base}/web/export`)).status).toBe(200);
   });
 
+  it('reshapes the export with value maps, units and templates', async () => {
+    const create = async (path: string, body: object) => {
+      const response = await call('POST', `/workspaces/default/${path}`, body);
+      expect(response.status).toBe(201);
+      return ((await response.json()) as { id: string }).id;
+    };
+    // Values are only accepted for attributes of the groups of the type
+    const group = await create('attribute-groups', { code: 'basics', label: 'Basics' });
+    const attribute = (code: string, type: string, config: object = {}) =>
+      create('attributes', { code, label: code, type, config, group_ids: [group] });
+    const brand = await attribute('brand', 'text');
+    const color = await attribute('color', 'select', {
+      options: [{ code: 'red', label: 'Red' }]
+    });
+    const length = await attribute('length', 'measurement', {
+      family: 'length',
+      default_unit: 'm'
+    });
+    await attribute('tabulated', 'table', { columns: [{ code: 'a', label: 'A', kind: 'text' }] });
+    await db.locales.createLocale({
+      workspace_id: 'default',
+      code: 'sv',
+      label: 'Swedish',
+      fallback_code: null,
+      enabled: true,
+      created_at: new Date()
+    });
+
+    const mapping = { attribute_id: color, target_field: 'colour' };
+    const template = { target_field: 'title', template: '{brand}' };
+    const refused = async (changes: object) => {
+      const response = await call('PATCH', `${base}/web`, changes);
+      expect(response.status).toBe(400);
+    };
+    expect((await createChannel({ code: 'web' })).status).toBe(201);
+    await refused({ attribute_mappings: [{ ...mapping, unit: 'cm' }] });
+    await refused({ attribute_mappings: [{ ...mapping, value_map: { blue: 'Navy' } }] });
+    await refused({
+      attribute_mappings: [{ ...mapping, locale_value_maps: { de: { red: 'r' } } }]
+    });
+    await refused({
+      attribute_mappings: [{ attribute_id: length, target_field: 'l', unit: 'kg' }]
+    });
+    await refused({
+      attribute_mappings: [{ attribute_id: length, target_field: 'l', decimals: 1 }]
+    });
+    await refused({ templates: [{ ...template, template: '{brand' }] });
+    await refused({ templates: [{ ...template, template: '{nope}' }] });
+    await refused({ templates: [{ ...template, template: '{tabulated}' }] });
+    await refused({ templates: [{ ...template, locale_templates: { de: 'x' } }] });
+    await refused({ templates: [template, template] });
+
+    const saved = await call('PATCH', `${base}/web`, {
+      attribute_mappings: [
+        { ...mapping, value_map: { red: 'Crimson' }, locale_value_maps: { sv: { red: 'Röd' } } },
+        { attribute_id: length, target_field: 'size', unit: 'cm', decimals: 0 }
+      ],
+      templates: [{ ...template, template: '{brand}[ {color}], {length}' }]
+    });
+    expect(saved.status).toBe(200);
+    // A field name taken by a mapping is taken for a template sent on its own too
+    await refused({ templates: [{ ...template, target_field: 'colour' }] });
+
+    await create('entity-types', { code: 'product', label: 'Product' });
+    const type = await db.entities.getEntityTypeByCode('default', 'product');
+    await db.entities.setEntityTypeGroups('default', type!.id, [group]);
+    const created = await call('POST', '/workspaces/default/entities', {
+      entity_type_id: type!.id
+    });
+    const { id } = (await created.json()) as { id: string };
+    for (const [attribute_id, value] of [
+      [brand, 'Acme'],
+      [color, 'red'],
+      [length, { amount: 1.234, unit: 'm' }]
+    ]) {
+      const set = await call(
+        'PUT',
+        `/workspaces/default/entities/${id}/values/${attribute_id}/*/*`,
+        { value }
+      );
+      expect(set.status).toBe(200);
+    }
+
+    const exported = async (locale = '') =>
+      (await (await call('GET', `${base}/web/export${locale}`)).json()) as { values: unknown }[];
+    expect((await exported())[0]?.values).toEqual({
+      [brand]: 'Acme',
+      colour: 'Crimson',
+      size: { amount: 123, unit: 'cm' },
+      title: 'Acme Crimson, 123 cm'
+    });
+    expect((await exported('?locale=sv'))[0]?.values).toMatchObject({
+      colour: 'Röd',
+      title: 'Acme Röd, 123 cm'
+    });
+  });
+
   it('lets only administrators make changes', async () => {
     expect((await createChannel({ code: 'web' }, member)).status).toBe(403);
     await createChannel({ code: 'web' });

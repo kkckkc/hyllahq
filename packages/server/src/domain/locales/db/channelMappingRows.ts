@@ -1,0 +1,52 @@
+import { NO_MAPPING_SETTINGS, type MappingSettings } from '@hyllahq/api-types/channelMappings';
+import type { ChannelAttributeMapping, ChannelTemplate } from './localesDatabase';
+
+export type MappingRow = {
+  channel_code: string;
+  attribute_id: string;
+  target_field: string;
+  /** The settings as JSON, or null when the attribute is only renamed */
+  transform: string | null;
+};
+
+export type TemplateRow = {
+  channel_code: string;
+  target_field: string;
+  template: string;
+  locale_templates: string;
+};
+
+export const toMapping = ({
+  attribute_id,
+  target_field,
+  transform
+}: MappingRow): ChannelAttributeMapping => ({
+  attribute_id,
+  target_field,
+  ...NO_MAPPING_SETTINGS,
+  ...(transform === null ? {} : (JSON.parse(transform) as MappingSettings))
+});
+
+export const toTransform = ({
+  unit,
+  decimals,
+  value_map,
+  locale_value_maps
+}: ChannelAttributeMapping) => {
+  const renamedOnly =
+    unit === null &&
+    decimals === null &&
+    Object.keys(value_map).length === 0 &&
+    Object.keys(locale_value_maps).length === 0;
+  return renamedOnly ? null : JSON.stringify({ unit, decimals, value_map, locale_value_maps });
+};
+
+export const toTemplate = ({
+  target_field,
+  template,
+  locale_templates
+}: TemplateRow): ChannelTemplate => ({
+  target_field,
+  template,
+  locale_templates: JSON.parse(locale_templates) as Record<string, string>
+});

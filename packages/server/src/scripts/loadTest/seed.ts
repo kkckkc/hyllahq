@@ -190,6 +190,7 @@ const seedModel = async (db: DatabaseAdapter) => {
     syndication_level: null,
     currency_codes: [],
     attribute_mappings: [],
+    templates: [],
     created_at: now
   });
   await db.requirements.setRequirements(

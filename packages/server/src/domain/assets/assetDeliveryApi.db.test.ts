@@ -172,6 +172,7 @@ beforeEach(async () => {
     syndication_level: null,
     currency_codes: [],
     attribute_mappings: [],
+    templates: [],
     created_at: now
   });
 });
@@ -377,6 +378,7 @@ describe('limiting a link to channels', () => {
       syndication_level: null,
       currency_codes: [],
       attribute_mappings: [],
+      templates: [],
       created_at: now
     });
   });
@@ -674,6 +676,7 @@ describe('rules on assets', () => {
       syndication_level: null,
       currency_codes: [],
       attribute_mappings: [],
+      templates: [],
       created_at: now
     });
     await call('PUT', `${base}/entities/${entityId}/assets/${link}/channels`, {

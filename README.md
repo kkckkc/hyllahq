@@ -502,6 +502,22 @@ the entity or on an ancestor, or overrides one. Definitions are managed under
 `preview-migration` and `apply-migration`. A channel's `syndication_level` decides which level
 `.../channels/{channel}/export` flattens to.
 
+### Channel transformations
+
+A channel's export is reshaped per channel, in this order: prices are limited to its currencies,
+measurements are converted to the `unit` of their mapping (rounded to `decimals`), values are
+replaced by the `value_map` of the mapping (select, multi-select, boolean and text), and attributes
+are renamed to their `target_field`. `templates` then fill further fields from those values:
+
+```
+{brand} {name}[ - {color}]
+```
+
+`{code}` inserts an attribute by its code, `[ ]` is left out when a value inside it is missing, and
+`\` escapes `{ } [ ] \`. A select inserts the option's label unless it is mapped. A field with
+nothing to hold is left out. `locale_value_maps` and `locale_templates` override the defaults in a
+locale and in the locales that fall back to it.
+
 ### Record detail
 
 Opening a record in the catalog shows its values by attribute group, for a chosen locale and
