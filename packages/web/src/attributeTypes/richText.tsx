@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import styles from '../catalog/EntityDetailPage.module.css';
 import { severityOf, textDrafts, textGrid } from './drafts';
@@ -20,7 +21,7 @@ const ValueField = ({ attribute, draft, disabled, lang, onChange }: InputProps) 
   );
 
 const Settings = (props: SettingsProps) => (
-  <LengthFields {...props} maximumLabel="Maximum length (visible characters)" />
+  <LengthFields {...props} maximumLabel={t('attributeTypes.maximumLengthVisibleCharacters')} />
 );
 
 export const richTextWidget = defineWidget<Config>({
@@ -40,6 +41,6 @@ export const richTextWidget = defineWidget<Config>({
     severity: true,
     hidden: true
   },
-  sample: () => ['Lightweight synthetic fill that stays warm when wet…', ''],
+  sample: () => [t('attributeTypes.sampleRichText'), ''],
   grid: textGrid
 });

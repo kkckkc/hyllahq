@@ -1,3 +1,5 @@
+import { ago } from '../lib/ago';
+import { format, t } from '../i18n/i18n';
 import type { ApiToken } from '@hyllahq/api-types/apiTokensContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -19,27 +21,12 @@ import { ApiTokenDialog } from './ApiTokenDialog';
 import { apiTokensQuery } from './apiTokenQueries';
 import { api } from '../lib/apiClient';
 
-const day = (value: string | null) =>
-  value === null ? null : new Date(value).toLocaleDateString();
-
-const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-const ago = (value: string) => {
-  const seconds = Math.round((new Date(value).getTime() - Date.now()) / 1000);
-  const units = [
-    ['day', 86400],
-    ['hour', 3600],
-    ['minute', 60]
-  ] as const;
-  for (const [unit, size] of units) {
-    if (Math.abs(seconds) >= size) return relative.format(Math.round(seconds / size), unit);
-  }
-  return 'just now';
-};
+const day = (value: string | null) => (value === null ? null : format().date(value));
 
 const statusOf = (token: ApiToken) => {
-  if (token.revoked_at !== null) return 'Revoked';
-  if (token.expires_at !== null && new Date(token.expires_at) <= new Date()) return 'Expired';
-  return 'Active';
+  if (token.revoked_at !== null) return 'revoked';
+  if (token.expires_at !== null && new Date(token.expires_at) <= new Date()) return 'expired';
+  return 'active';
 };
 
 export const ApiTokensPage = () => {
@@ -62,23 +49,23 @@ export const ApiTokensPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Settings"
-        title="API tokens"
-        subtitle="Let a system sign in without a person. A token can do no more than you can, and cannot manage your account."
+        eyebrow={t('common.settings')}
+        title={t('common.apiTokens')}
+        subtitle={t('settings.letASystemSignIn')}
       >
-        <Button onClick={() => setCreating(true)}>Create token</Button>
+        <Button onClick={() => setCreating(true)}>{t('settings.createToken')}</Button>
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {tokens.data && tokens.data.length === 0 && (
-        <p className={styles.muted}>You have no API tokens.</p>
+        <p className={styles.muted}>{t('settings.youHaveNoApiTokens')}</p>
       )}
       {tokens.data && tokens.data.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Token</TableHead>
-              <TableHead>Permissions</TableHead>
-              <TableHead>Last used</TableHead>
+              <TableHead>{t('settings.token')}</TableHead>
+              <TableHead>{t('common.permissions')}</TableHead>
+              <TableHead>{t('settings.lastUsed')}</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
@@ -93,7 +80,8 @@ export const ApiTokensPage = () => {
                       <span className={styles.nameText}>{token.name}</span>
                       <code className={styles.prefix}>
                         {token.prefix}…
-                        {token.expires_at !== null && ` · expires ${day(token.expires_at)}`}
+                        {token.expires_at !== null &&
+                          t('settings.expires', { day: day(token.expires_at) })}
                       </code>
                     </span>
                   </TableCell>
@@ -105,18 +93,20 @@ export const ApiTokensPage = () => {
                         </code>
                       ))}
                     </span>
-                    {limits !== '' && <span className={styles.limit}>Limited to {limits}</span>}
+                    {limits !== '' && (
+                      <span className={styles.limit}>{t('settings.limitedTo', { limits })}</span>
+                    )}
                   </TableCell>
                   <TableCell>
                     {token.last_used_at === null ? (
-                      <span className={styles.muted}>Never used</span>
+                      <span className={styles.muted}>{t('settings.neverUsed')}</span>
                     ) : (
-                      `Used ${ago(token.last_used_at)}`
+                      t('settings.used', { ago: ago(token.last_used_at) })
                     )}
                   </TableCell>
                   <TableCell>
                     <span className={styles.actions}>
-                      {status === 'Active' ? (
+                      {status === 'active' ? (
                         <Button
                           variant="ghost"
                           tone="danger"
@@ -126,10 +116,10 @@ export const ApiTokensPage = () => {
                             revoke.mutate(token.id);
                           }}
                         >
-                          Revoke
+                          {t('common.revoke')}
                         </Button>
                       ) : (
-                        <span className={styles.muted}>{status}</span>
+                        <span className={styles.muted}>{t(`settings.tokenStatus_${status}`)}</span>
                       )}
                     </span>
                   </TableCell>

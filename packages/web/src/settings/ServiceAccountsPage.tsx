@@ -1,3 +1,6 @@
+import { roleLabel } from '../i18n/labels';
+import { rich } from '../i18n/rich';
+import { format, t } from '../i18n/i18n';
 import type { ApiToken } from '@hyllahq/api-types/apiTokensContract';
 import type { ServiceAccount } from '@hyllahq/api-types/serviceAccountsContract';
 import { Button } from '@hyllahq/components/Button';
@@ -36,7 +39,7 @@ import { ApiTokenDialog } from './ApiTokenDialog';
 import styles from './ApiTokensPage.module.css';
 import { serviceAccountsQuery, serviceAccountTokensQuery } from './serviceAccountQueries';
 
-const day = (value: string) => new Date(value).toLocaleDateString();
+const day = (value: string) => format().date(value);
 
 const isLive = (token: ApiToken) =>
   token.revoked_at === null &&
@@ -80,16 +83,13 @@ const CreateAccountDialog = ({ onClose }: { onClose: () => void }) => {
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New service account</DialogTitle>
-          <DialogDescription>
-            For a system such as an ERP or a webshop. It is a member of this workspace with the
-            roles you give it, cannot sign in, and uses the tokens you issue for it.
-          </DialogDescription>
+          <DialogTitle>{t('settings.newServiceAccount')}</DialogTitle>
+          <DialogDescription>{t('settings.forASystemSuchAs')}</DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             <Field>
-              <FieldLabel>Name</FieldLabel>
+              <FieldLabel>{t('common.name')}</FieldLabel>
               <Input
                 required
                 maxLength={100}
@@ -107,7 +107,7 @@ const CreateAccountDialog = ({ onClose }: { onClose: () => void }) => {
                   )
                 }
               >
-                {role.label}
+                {roleLabel(role)}
               </Checkbox>
             ))}
             {error !== null && (
@@ -118,13 +118,13 @@ const CreateAccountDialog = ({ onClose }: { onClose: () => void }) => {
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               disabled={create.isPending || name.trim() === '' || chosen.length === 0}
             >
-              Create account
+              {t('settings.createAccount')}
             </Button>
           </DialogActions>
         </DialogForm>
@@ -167,25 +167,28 @@ const TokensDialog = ({ account, onClose }: { account: ServiceAccount; onClose: 
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Tokens of {account.display_name}</DialogTitle>
+          <DialogTitle>{t('settings.tokensOf', { account: account.display_name })}</DialogTitle>
           <DialogDescription>
-            A system signs in with one of these as <code>{account.username}</code>.
+            {rich(t('settings.signsInAs'), { account: <code>{account.username}</code> })}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
           {failure && <p role="alert">{errorMessage(failure)}</p>}
-          {tokens.data?.length === 0 && <p className={styles.muted}>No tokens yet.</p>}
+          {tokens.data?.length === 0 && <p className={styles.muted}>{t('settings.noTokensYet')}</p>}
           {tokens.data?.map(token => (
             <div key={token.id} className={styles.actions}>
               <span className={styles.name}>
                 <span className={styles.nameText}>{token.name}</span>
                 <code className={styles.prefix}>
                   {token.prefix}… · {token.capabilities.join(', ')}
-                  {token.expires_at !== null && ` · expires ${day(token.expires_at)}`}
+                  {token.expires_at !== null &&
+                    t('settings.expires', { day: day(token.expires_at) })}
                 </code>
                 {limitText(token) !== '' && (
                   <span className={styles.limit}>
-                    Limited to {limitText(token, id => groupCodes.get(id) ?? id)}
+                    {t('settings.limitedTo2', {
+                      limitText: limitText(token, id => groupCodes.get(id) ?? id)
+                    })}
                   </span>
                 )}
               </span>
@@ -199,11 +202,11 @@ const TokensDialog = ({ account, onClose }: { account: ServiceAccount; onClose: 
                     revoke.mutate(token.id);
                   }}
                 >
-                  Revoke
+                  {t('common.revoke')}
                 </Button>
               ) : (
                 <span className={styles.muted}>
-                  {token.revoked_at === null ? 'Expired' : 'Revoked'}
+                  {token.revoked_at === null ? t('common.expired') : t('settings.revoked')}
                 </span>
               )}
             </div>
@@ -211,10 +214,10 @@ const TokensDialog = ({ account, onClose }: { account: ServiceAccount; onClose: 
         </DialogBody>
         <DialogActions>
           <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-            Close
+            {t('common.close')}
           </Button>
           <Button type="button" disabled={!account.is_active} onClick={() => setIssuing(true)}>
-            Issue token
+            {t('settings.issueToken')}
           </Button>
         </DialogActions>
       </DialogContent>
@@ -245,23 +248,23 @@ export const ServiceAccountsPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Settings"
-        title="Service accounts"
-        subtitle="Members that are systems, not people. They sign in only with the tokens you issue for them, so an integration does not depend on who set it up."
+        eyebrow={t('common.settings')}
+        title={t('common.serviceAccounts')}
+        subtitle={t('settings.membersThatAreSystemsNot')}
       >
-        <Button onClick={() => setCreating(true)}>Create account</Button>
+        <Button onClick={() => setCreating(true)}>{t('settings.createAccount')}</Button>
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {accounts.data?.length === 0 && (
-        <p className={styles.muted}>This workspace has no service accounts.</p>
+        <p className={styles.muted}>{t('settings.thisWorkspaceHasNoService')}</p>
       )}
       {accounts.data && accounts.data.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Account</TableHead>
-              <TableHead>Roles</TableHead>
-              <TableHead>Tokens</TableHead>
+              <TableHead>{t('settings.account')}</TableHead>
+              <TableHead>{t('common.roles')}</TableHead>
+              <TableHead>{t('settings.tokens')}</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
@@ -273,7 +276,7 @@ export const ServiceAccountsPage = () => {
                     <span className={styles.nameText}>{account.display_name}</span>
                     <code className={styles.prefix}>
                       {account.username}
-                      {!account.is_active && ' · Deactivated'}
+                      {!account.is_active && t('common.deactivated')}
                     </code>
                   </span>
                 </TableCell>
@@ -292,15 +295,18 @@ export const ServiceAccountsPage = () => {
                   </span>
                 </TableCell>
                 <TableCell>
-                  {account.active_tokens} active
+                  {t('settings.active', { active_tokens: account.active_tokens })}
                   {account.last_used_at !== null && (
-                    <span className={styles.muted}> · last used {day(account.last_used_at)}</span>
+                    <span className={styles.muted}>
+                      {' '}
+                      {t('settings.lastUsed2', { day: day(account.last_used_at) })}
+                    </span>
                   )}
                 </TableCell>
                 <TableCell>
                   <span className={styles.actions}>
                     <Button variant="ghost" size="sm" onClick={() => setTokensOf(account)}>
-                      Tokens
+                      {t('settings.tokens')}
                     </Button>
                     <Button
                       variant="ghost"
@@ -314,7 +320,7 @@ export const ServiceAccountsPage = () => {
                         });
                       }}
                     >
-                      {account.is_active ? 'Deactivate' : 'Reactivate'}
+                      {account.is_active ? t('common.deactivate') : t('settings.reactivate')}
                     </Button>
                   </span>
                 </TableCell>

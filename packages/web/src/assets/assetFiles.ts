@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Asset, LocaleFilePurpose } from '@hyllahq/api-types/assetsContract';
 import { fetchWithRefresh } from '../lib/apiClient';
 
@@ -41,7 +42,7 @@ const send = async (method: 'POST' | 'PUT', url: string, file: File): Promise<As
     } | null;
     throw new AssetUploadFailed(
       response.status,
-      body?.message ?? `Upload failed (${response.status})`
+      body?.message ?? t('assets.uploadFailedStatus', { status: String(response.status) })
     );
   }
   return (await response.json()) as Asset;
@@ -67,7 +68,10 @@ const failed = async (response: Response) => {
   const body = (await response.json().catch(() => null)) as {
     message?: string;
   } | null;
-  return new AssetUploadFailed(response.status, body?.message ?? `Failed (${response.status})`);
+  return new AssetUploadFailed(
+    response.status,
+    body?.message ?? t('assets.failed', { status: response.status })
+  );
 };
 
 /** Sets the caption of a video or the language version of a document in a locale. */

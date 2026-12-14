@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import {
   Menu,
   MenuContent,
@@ -46,11 +47,14 @@ export const WorkspaceSwitcher = () => {
 
   return (
     <Menu>
-      <MenuTrigger className={styles.trigger} aria-label={`Switch workspace, current: ${name}`}>
+      <MenuTrigger
+        className={styles.trigger}
+        aria-label={t('routes.switchWorkspaceCurrent', { name })}
+      >
         <WorkspaceAvatar id={workspace} name={name} />
         <span className={styles.text}>
           <span className={styles.name}>{name}</span>
-          <span className={styles.product}>HyllaHQ</span>
+          <span className={styles.product}>{t('routes.hyllahq')}</span>
         </span>
         <span className={styles.chevrons}>
           <ChevronsIcon />
@@ -58,7 +62,7 @@ export const WorkspaceSwitcher = () => {
       </MenuTrigger>
       <MenuContent className={styles.menu}>
         <MenuGroup>
-          <MenuGroupLabel>Your workspaces</MenuGroupLabel>
+          <MenuGroupLabel>{t('routes.yourWorkspaces')}</MenuGroupLabel>
           <MenuRadioGroup
             value={workspace}
             onValueChange={(id: string) =>
@@ -91,12 +95,16 @@ export const WorkspaceSwitcher = () => {
               })
             }
           >
-            Workspace members
+            {t('routes.workspaceMembers')}
           </MenuItem>
         )}
-        <MenuItem onClick={() => navigate({ to: '/workspaces' })}>All workspaces</MenuItem>
+        <MenuItem onClick={() => navigate({ to: '/workspaces' })}>
+          {t('routes.allWorkspaces')}
+        </MenuItem>
         {user?.is_admin && (
-          <MenuItem onClick={() => navigate({ to: '/workspaces/new' })}>Create workspace</MenuItem>
+          <MenuItem onClick={() => navigate({ to: '/workspaces/new' })}>
+            {t('common.createWorkspace')}
+          </MenuItem>
         )}
       </MenuContent>
     </Menu>

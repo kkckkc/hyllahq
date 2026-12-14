@@ -1,3 +1,4 @@
+import { format, t } from '../i18n/i18n';
 import type { ChangeRequest, ChangeRequestItem } from '@hyllahq/api-types/changeRequestsContract';
 import { Button } from '@hyllahq/components/Button';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
@@ -39,12 +40,16 @@ const ItemRow = ({ item }: { item: ChangeRequestItem }) => {
         {scope && <span className={styles.muted}> · {scope}</span>}
       </TableCell>
       <TableCell className={styles.value}>
-        {displayValue(item.current_value) || <span className={styles.muted}>No value</span>}
-        {item.stale && <span className={styles.flag}>Changed since it was proposed</span>}
+        {displayValue(item.current_value) || (
+          <span className={styles.muted}>{t('common.noValue')}</span>
+        )}
+        {item.stale && (
+          <span className={styles.flag}>{t('changes.changedSinceItWasProposed')}</span>
+        )}
       </TableCell>
       <TableCell className={styles.value}>
         {item.value === null ? (
-          <span className={styles.muted}>Remove the value</span>
+          <span className={styles.muted}>{t('changes.removeTheValue')}</span>
         ) : (
           displayValue(item.value)
         )}
@@ -83,7 +88,7 @@ const RequestReview = ({
       },
       onError: error =>
         toasts.add({
-          title: 'Could not update the request',
+          title: t('changes.couldNotUpdateTheRequest'),
           description: errorMessage(error),
           type: 'danger'
         })
@@ -91,12 +96,12 @@ const RequestReview = ({
 
   return (
     <div className={styles.review}>
-      <Table aria-label="Proposed changes">
+      <Table aria-label={t('changes.proposedChanges')}>
         <TableHeader>
           <TableRow>
-            <TableHead>Attribute</TableHead>
-            <TableHead>{status === 'approved' ? 'Before' : 'Now'}</TableHead>
-            <TableHead>Proposed</TableHead>
+            <TableHead>{t('common.attribute')}</TableHead>
+            <TableHead>{status === 'approved' ? t('changes.before') : t('common.now')}</TableHead>
+            <TableHead>{t('changes.proposed')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -107,8 +112,10 @@ const RequestReview = ({
       </Table>
       {(request.data.decision_comment || request.data.decision_token) && (
         <p className={styles.decision}>
-          {request.data.decided_by?.name ?? 'An approver'}
-          {request.data.decision_token ? ` (API token ${request.data.decision_token})` : ''}
+          {request.data.decided_by?.name ?? t('changes.anApprover')}
+          {request.data.decision_token
+            ? t('changes.apiToken', { decision_token: request.data.decision_token })
+            : ''}
           {request.data.decision_comment ? `: ${request.data.decision_comment}` : ''}
         </p>
       )}
@@ -116,8 +123,8 @@ const RequestReview = ({
         <>
           <textarea
             className={styles.comment}
-            aria-label="Comment"
-            placeholder="Comment (needed to reject)"
+            aria-label={t('changes.comment')}
+            placeholder={t('changes.commentNeededToReject')}
             value={comment}
             maxLength={2000}
             onChange={event => setComment(event.target.value)}
@@ -127,9 +134,11 @@ const RequestReview = ({
               variant="outline"
               tone="neutral"
               disabled={act.isPending || comment.trim() === ''}
-              onClick={() => run({ id, action: 'reject', comment: comment.trim() }, 'Rejected')}
+              onClick={() =>
+                run({ id, action: 'reject', comment: comment.trim() }, t('changes.statusRejected'))
+              }
             >
-              Reject
+              {t('changes.reject')}
             </Button>
             <Button
               disabled={act.isPending || state.refused > 0}
@@ -141,11 +150,11 @@ const RequestReview = ({
                     ...(comment.trim() === '' ? {} : { comment: comment.trim() }),
                     overwrite_stale: state.stale > 0
                   },
-                  'Approved and applied'
+                  t('changes.approvedAndApplied')
                 )
               }
             >
-              {state.stale > 0 ? 'Approve and overwrite' : 'Approve'}
+              {state.stale > 0 ? t('changes.approveAndOverwrite') : t('changes.approve')}
             </Button>
           </div>
         </>
@@ -155,9 +164,9 @@ const RequestReview = ({
           {status === 'draft' && (
             <Button
               disabled={act.isPending}
-              onClick={() => run({ id, action: 'submit' }, 'Sent for approval')}
+              onClick={() => run({ id, action: 'submit' }, t('changes.sentForApproval'))}
             >
-              Submit for approval
+              {t('changes.submitForApproval')}
             </Button>
           )}
           {(status === 'draft' || status === 'pending') && (
@@ -165,9 +174,9 @@ const RequestReview = ({
               variant="ghost"
               tone="neutral"
               disabled={act.isPending}
-              onClick={() => run({ id, action: 'withdraw' }, 'Withdrawn')}
+              onClick={() => run({ id, action: 'withdraw' }, t('changes.statusWithdrawn'))}
             >
-              Withdraw
+              {t('changes.withdraw')}
             </Button>
           )}
           {(status === 'rejected' || status === 'withdrawn') && (
@@ -175,9 +184,9 @@ const RequestReview = ({
               variant="outline"
               tone="neutral"
               disabled={act.isPending}
-              onClick={() => run({ id, action: 'reopen' }, 'Back to a draft')}
+              onClick={() => run({ id, action: 'reopen' }, t('changes.backToDraft'))}
             >
-              Reopen as a draft
+              {t('changes.reopenAsADraft')}
             </Button>
           )}
         </div>
@@ -215,10 +224,7 @@ const RequestCard = ({
           {statusLabels[request.status]}
           {request.author && ` · ${request.author.name}`}
           {' · '}
-          {new Date(request.updated_at).toLocaleString(undefined, {
-            dateStyle: 'medium',
-            timeStyle: 'short'
-          })}
+          {format().dateTime(request.updated_at)}
         </span>
         <span className={styles.spacer} />
         <Button
@@ -228,7 +234,7 @@ const RequestCard = ({
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          {open ? 'Hide' : 'Review'}
+          {open ? t('common.hide') : t('changes.review')}
         </Button>
       </div>
       {open && (
@@ -267,9 +273,9 @@ export const ChangesPage = ({
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Data"
-        title="Changes"
-        subtitle="Proposed changes to values. They go live when an approver accepts them."
+        eyebrow={t('changes.data')}
+        title={t('common.changes')}
+        subtitle={t('changes.proposedChangesToValuesThey')}
       />
       {changes.error && <p role="alert">{errorMessage(changes.error)}</p>}
       <div className={styles.filters}>
@@ -282,7 +288,7 @@ export const ChangesPage = ({
             })
           }
         >
-          <SelectTrigger aria-label="Show" size="sm" />
+          <SelectTrigger aria-label={t('common.show')} size="sm" />
           <SelectContent>
             {CHANGE_VIEWS.map(value => (
               <SelectItem key={value} value={value}>
@@ -295,10 +301,12 @@ export const ChangesPage = ({
       {changes.data &&
         (total === 0 ? (
           <p className={styles.muted}>
-            {view === 'awaiting' ? 'Nothing waits for your approval.' : 'No requests match.'}
+            {view === 'awaiting'
+              ? t('changes.nothingWaitsForYourApproval')
+              : t('changes.noRequestsMatch')}
           </p>
         ) : (
-          <ul className={styles.list} aria-label="Change requests">
+          <ul className={styles.list} aria-label={t('changes.changeRequests')}>
             {changes.data.items.map(request => (
               <RequestCard
                 key={request.id}
@@ -311,9 +319,7 @@ export const ChangesPage = ({
         ))}
       {total > CHANGE_PAGE_SIZE && (
         <div className={styles.pager}>
-          <span className={styles.muted}>
-            {first}-{last} of {total}
-          </span>
+          <span className={styles.muted}>{t('common.of', { first, last, total })}</span>
           <Button
             variant="ghost"
             tone="neutral"
@@ -321,7 +327,7 @@ export const ChangesPage = ({
             disabled={page <= 1}
             onClick={() => goTo(page - 1)}
           >
-            Previous
+            {t('common.previous')}
           </Button>
           <Button
             variant="ghost"
@@ -330,7 +336,7 @@ export const ChangesPage = ({
             disabled={last >= total}
             onClick={() => goTo(page + 1)}
           >
-            Next
+            {t('common.next')}
           </Button>
         </div>
       )}

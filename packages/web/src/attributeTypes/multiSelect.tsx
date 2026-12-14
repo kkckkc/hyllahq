@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { NumberField } from '@hyllahq/components/NumberField';
@@ -37,14 +38,14 @@ const Settings = ({ draft, change }: SettingsProps) => (
     <OptionsEditor options={draft.options} onChange={options => change({ options })} />
     <div className={styles.row}>
       <NumberField
-        label="Fewest options"
+        label={t('attributeTypes.fewestOptions')}
         min={1}
         step={1}
         value={draft.minItems}
         onValueChange={minItems => change({ minItems })}
       />
       <NumberField
-        label="Most options"
+        label={t('attributeTypes.mostOptions')}
         min={1}
         step={1}
         value={draft.maxItems}
@@ -79,7 +80,7 @@ export const multiSelectWidget = defineWidget<Config>({
       .filter(option => !option.retired)
       .slice(0, 2)
       .map(option => option.label)
-      .join(', ') || 'Choose options',
+      .join(', ') || t('attributeTypes.chooseOptions'),
     '▾'
   ]
 });

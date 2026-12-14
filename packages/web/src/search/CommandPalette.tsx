@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import {
   type QuickSearchItem,
   isSearchable,
@@ -28,7 +29,7 @@ const GROUP_LIMIT = 8;
 
 const describeRecord = ({ entity_type_label, variant, match }: QuickSearchItem) =>
   [
-    variant ? `${entity_type_label} variant` : entity_type_label,
+    variant ? t('search.variantOf', { type: entity_type_label }) : entity_type_label,
     `${match.label}: ${match.text}${match.locale ? ` (${match.locale})` : ''}`
   ].join(' · ');
 
@@ -64,7 +65,7 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
       label: view.name,
       description: [
         entityTypes.find(type => type.id === view.entity_type_id)?.label,
-        view.owned ? 'your view' : `by ${view.owner_name}`
+        view.owned ? t('search.yourView') : t('search.byOwner', { owner: view.owner_name })
       ]
         .filter(Boolean)
         .join(' · '),
@@ -93,7 +94,10 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
     canView && isSearchable(text)
       ? entityTypes.map(type => ({
           id: `list:${type.id}`,
-          label: `Search all ${type.label.toLocaleLowerCase()} records for “${text}”`,
+          label: t('search.searchAllRecordsFor', {
+            toLocaleLowerCase: type.label.toLocaleLowerCase(),
+            text
+          }),
           mark: '→',
           onSelect: () =>
             void navigate({
@@ -109,7 +113,7 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
       ...entityTypes.map(type => ({
         id: `type:${type.id}`,
         label: type.label,
-        keywords: 'records list',
+        keywords: t('search.keywordsList'),
         open: () =>
           void navigate({
             to: '/$workspace/catalog/$entityTypeId',
@@ -119,7 +123,8 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
       })),
       ...visiblePages(context).map(page => ({
         id: `page:${page.id}`,
-        label: page.section === 'settings' ? `Settings › ${page.label}` : page.label,
+        label:
+          page.section === 'settings' ? t('search.settings', { page: page.label }) : page.label,
         keywords: 'keywords' in page ? page.keywords : undefined,
         open: () => void navigate({ to: page.to, params: { workspace }, search: {} })
       }))
@@ -155,25 +160,25 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
 
   const groups: CommandPaletteGroup[] = (
     actionsOnly
-      ? [{ title: 'Actions', items: actionItems }]
+      ? [{ title: t('common.actions'), items: actionItems }]
       : [
-          { title: 'Saved views', items: viewItems },
-          { title: 'Records', items: recordItems },
-          { title: 'Go to', items: pageItems },
-          { title: 'Actions', items: actionItems },
-          { title: 'Record lists', items: listItems }
+          { title: t('common.savedViews'), items: viewItems },
+          { title: t('common.records'), items: recordItems },
+          { title: t('search.goTo'), items: pageItems },
+          { title: t('common.actions'), items: actionItems },
+          { title: t('search.recordLists'), items: listItems }
         ]
   ).filter(group => group.items.length > 0);
 
   const status = () => {
-    if (records.failed) return 'Record search failed. Try again.';
-    if (records.searching) return 'Searching records…';
+    if (records.failed) return t('search.searchFailed');
+    if (records.searching) return t('search.searching');
     if (canView && !actionsOnly && text !== '' && !isSearchable(text)) {
-      return `Type at least ${MIN_SEARCH_LENGTH} characters to search records.`;
+      return t('search.typeAtLeast', { min: MIN_SEARCH_LENGTH });
     }
-    if (groups.every(group => group.title === 'Record lists'))
-      return 'No matches. Try a SKU, a GTIN or part of a name.';
-    if (records.more) return 'More records match. Keep typing to narrow them down.';
+    if (groups.every(group => group.title === t('search.recordLists')))
+      return t('search.noMatches');
+    if (records.more) return t('search.moreMatch');
     return null;
   };
 
@@ -186,9 +191,9 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
       query={query}
       onQueryChange={setQuery}
       groups={groups}
-      placeholder="Search records, views, settings or actions…"
+      placeholder={t('search.searchRecordsViewsSettingsOr')}
       status={status()}
-      note={canView ? 'Searches all languages' : undefined}
+      note={canView ? t('search.searchesAllLanguages') : undefined}
     />
   );
 };

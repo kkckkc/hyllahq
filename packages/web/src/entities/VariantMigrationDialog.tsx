@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { MigrationReport } from '@hyllahq/api-types/variantDefinitionsContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
@@ -38,15 +39,14 @@ export const VariantMigrationDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Change the variant levels</DialogTitle>
+          <DialogTitle>{t('entities.changeTheVariantLevels')}</DialogTitle>
           <DialogDescription>
-            {report.entity_count} records use these levels, and the change is applied to all of them
-            at once.
+            {t('entities.recordsUseTheseLevelsAnd', { entity_count: report.entity_count })}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
           {report.problems.length === 0 ? (
-            <p>Nothing stored has to change.</p>
+            <p>{t('entities.nothingStoredHasToChange')}</p>
           ) : (
             <ul className={styles.problems}>
               {report.problems.map(problem => (
@@ -58,16 +58,16 @@ export const VariantMigrationDialog = ({
           )}
           {misplaced.length > 0 && (
             <Checkbox checked={discard} onCheckedChange={checked => setDiscard(checked === true)}>
-              Discard the values that no longer belong to their level
+              {t('entities.discardTheValuesThatNo')}
             </Checkbox>
           )}
         </DialogBody>
         <DialogActions>
           <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="button" disabled={!canApply || pending} onClick={() => onApply(discard)}>
-            Apply to {report.entity_count} records
+            {t('entities.applyToRecords', { entity_count: report.entity_count })}
           </Button>
         </DialogActions>
       </DialogContent>

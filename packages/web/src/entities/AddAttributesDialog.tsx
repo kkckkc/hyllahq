@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -21,7 +22,7 @@ export const AddAttributesDialog = ({
   groups,
   value,
   lockedIds,
-  description = 'A family has the attributes of the groups you choose, besides those of the base groups of its entity type. The change is kept when you save the family.',
+  description = t('entities.familyAttributesNote'),
   onApply,
   onClose
 }: {
@@ -39,7 +40,7 @@ export const AddAttributesDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add attributes</DialogTitle>
+          <DialogTitle>{t('entities.addAttributes')}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <DialogForm
@@ -59,9 +60,9 @@ export const AddAttributesDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
-            <Button type="submit">Done</Button>
+            <Button type="submit">{t('common.done')}</Button>
           </DialogActions>
         </DialogForm>
       </DialogContent>

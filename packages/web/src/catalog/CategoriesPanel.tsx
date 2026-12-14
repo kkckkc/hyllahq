@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { CloseIcon, ChevronDownIcon, PlusIcon } from '@hyllahq/components/icons';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
@@ -9,12 +10,7 @@ import { categoriesQuery, categoryTreesQuery } from '../categories/categoryQueri
 import { api } from '../lib/apiClient';
 import { assignableCategories, groupCategories } from './categoryGroups';
 import styles from './ClassificationPanel.module.css';
-import {
-  CategoriesIcon,
-  ClassificationSection,
-  countLabel,
-  ErrorBanner
-} from './ClassificationSection';
+import { CategoriesIcon, ClassificationSection, ErrorBanner } from './ClassificationSection';
 import { entityCategoriesQuery } from './entityClassificationQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
@@ -52,7 +48,7 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
     },
     onError: (error, categoryId) =>
       setFailure({
-        message: `Couldn't add: ${errorMessage(error)}`,
+        message: t('catalog.couldntAdd', { errorMessage: errorMessage(error) }),
         retry: () => add.mutate(categoryId)
       })
   });
@@ -66,14 +62,17 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
       await remove.mutateAsync(categoryId);
     } catch (error) {
       setFailure({
-        message: `Couldn't save: removing ${path} failed (${errorMessage(error)}). Nothing was changed.`,
+        message: t('catalog.couldntSaveRemovingFailedNothing2', {
+          path,
+          errorMessage: errorMessage(error)
+        }),
         retry: () => void removeWithUndo(categoryId, path)
       });
       return;
     }
     await refresh();
     toasts.add({
-      title: `Removed ${path}`,
+      title: t('catalog.removed', { path }),
       actionProps: {
         children: 'Undo',
         onClick: () => add.mutate(categoryId)
@@ -90,8 +89,8 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
     <ClassificationSection
       id="categories-heading"
       icon={<CategoriesIcon />}
-      title="Categories"
-      count={countLabel(total, 'category', 'categories')}
+      title={t('common.categories')}
+      count={t('catalog.categoryCount', { count: total })}
       actions={
         canEdit && (
           <Menu>
@@ -106,7 +105,7 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
               }
             >
               <PlusIcon />
-              Add category
+              {t('common.addCategory')}
               <ChevronDownIcon />
             </MenuTrigger>
             <MenuContent align="end">
@@ -134,8 +133,10 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
     >
       {loadFailure && (
         <ErrorBanner
-          message={`Couldn't load the categories: ${errorMessage(loadFailure)}`}
-          actionLabel="Retry"
+          message={t('catalog.couldntLoadTheCategories', {
+            errorMessage: errorMessage(loadFailure)
+          })}
+          actionLabel={t('catalog.retry')}
           onAction={() => {
             void assigned.refetch();
             void trees.refetch();
@@ -146,7 +147,7 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
       {failure && (
         <ErrorBanner
           message={failure.message}
-          actionLabel="Try again"
+          actionLabel={t('catalog.tryAgain')}
           onAction={() => {
             const { retry } = failure;
             setFailure(null);
@@ -171,8 +172,8 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
                   <button
                     type="button"
                     className={styles.iconButton}
-                    title="Remove"
-                    aria-label={`Remove ${group.tree.label} › ${path}`}
+                    title={t('common.remove')}
+                    aria-label={t('catalog.remove2', { label: group.tree.label, path })}
                     onClick={() =>
                       void removeWithUndo(category.id, `${group.tree.label} › ${path}`)
                     }
@@ -186,7 +187,7 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
         </div>
       ))}
       {groups.length === 0 && !assigned.isPending && (
-        <p className={styles.empty}>This record is not in any category.</p>
+        <p className={styles.empty}>{t('catalog.thisRecordIsNotIn2')}</p>
       )}
     </ClassificationSection>
   );

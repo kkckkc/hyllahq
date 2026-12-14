@@ -71,10 +71,6 @@ export const ErrorBanner = ({
   </div>
 );
 
-/** The singular or plural form with the number, e.g. `1 category` or `3 categories`. */
-export const countLabel = (count: number, one: string, many: string) =>
-  count === 1 ? `1 ${one}` : `${count} ${many}`;
-
 const stroke = {
   width: 15,
   height: 15,

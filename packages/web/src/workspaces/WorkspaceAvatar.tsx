@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { CSSProperties } from 'react';
 import styles from './WorkspaceAvatar.module.css';
 
@@ -27,9 +28,9 @@ export const WorkspaceAvatar = ({
 
 /** What the user is in the workspace, from the standard roles they hold. */
 export const roleSummary = (roles: readonly string[], isAdmin: boolean) => {
-  if (roles.includes('workspace_admin')) return 'Workspace admin';
-  if (roles.includes('editor')) return 'Editor';
-  if (roles.includes('viewer')) return 'Viewer';
-  if (roles.length > 0) return 'Custom role';
-  return isAdmin ? 'Platform admin' : '';
+  if (roles.includes('workspace_admin')) return t('workspaces.roleAdmin');
+  if (roles.includes('editor')) return t('workspaces.roleEditor');
+  if (roles.includes('viewer')) return t('workspaces.roleViewer');
+  if (roles.length > 0) return t('workspaces.roleCustom');
+  return isAdmin ? t('workspaces.rolePlatformAdmin') : '';
 };

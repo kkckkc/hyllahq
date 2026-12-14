@@ -1,0 +1,78 @@
+import { systemRoles } from './systemRoles';
+import { components } from './components';
+import { account } from './account';
+import { passwordRules } from './passwordRules';
+import { criteria } from './criteria';
+import { permissions } from './permissions';
+import { types } from './types';
+import { assets } from './assets';
+import { attributeTypes } from './attributeTypes';
+import { attributes } from './attributes';
+import { audit } from './audit';
+import { auth } from './auth';
+import { catalog } from './catalog';
+import { catalogs } from './catalogs';
+import { categories } from './categories';
+import { changes } from './changes';
+import { channels } from './channels';
+import { common } from './common';
+import { completeness } from './completeness';
+import { conflicts } from './conflicts';
+import { dev } from './dev';
+import { entities } from './entities';
+import { jobs } from './jobs';
+import { lib } from './lib';
+import { locales } from './locales';
+import { members } from './members';
+import { modelTransfer } from './modelTransfer';
+import { navigation } from './navigation';
+import { notifications } from './notifications';
+import { quality } from './quality';
+import { relations } from './relations';
+import { routes } from './routes';
+import { search } from './search';
+import { settings } from './settings';
+import { transfers } from './transfers';
+import { users } from './users';
+import { workspaces } from './workspaces';
+
+/** The English messages, whose keys every other language must have. */
+export const en = {
+  systemRoles,
+  components,
+  account,
+  assets,
+  attributeTypes,
+  attributes,
+  audit,
+  auth,
+  catalog,
+  catalogs,
+  categories,
+  changes,
+  channels,
+  common,
+  completeness,
+  conflicts,
+  dev,
+  entities,
+  jobs,
+  lib,
+  locales,
+  members,
+  modelTransfer,
+  navigation,
+  notifications,
+  quality,
+  relations,
+  routes,
+  search,
+  settings,
+  transfers,
+  users,
+  workspaces,
+  types,
+  permissions,
+  criteria,
+  passwordRules
+};

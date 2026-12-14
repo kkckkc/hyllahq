@@ -723,6 +723,49 @@
                     "can_manage_users": {
                       "type": "boolean",
                       "description": "True for administrators when users are managed here"
+                    },
+                    "ui_language": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "en",
+                            "sv"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Interface language; null until chosen"
+                    },
+                    "time_zone": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "IANA time zone name; null until chosen"
+                    },
+                    "format_locale": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "en-GB",
+                            "en-US",
+                            "sv-SE",
+                            "de-DE"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "How numbers and dates are written; null until chosen"
                     }
                   },
                   "required": [
@@ -733,7 +776,153 @@
                     "auth_provider",
                     "is_admin",
                     "can_change_password",
-                    "can_manage_users"
+                    "can_manage_users",
+                    "ui_language",
+                    "time_zone",
+                    "format_locale"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/me/preferences": {
+      "patch": {
+        "operationId": "session.updatePreferences",
+        "description": "Changes the signed in user's language, time zone and formats\n\nAccess: a signed in person; API tokens are refused.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ui_language": {
+                    "enum": [
+                      "en",
+                      "sv"
+                    ],
+                    "type": "string"
+                  },
+                  "time_zone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "IANA time zone name, such as Europe/Stockholm"
+                  },
+                  "format_locale": {
+                    "enum": [
+                      "en-GB",
+                      "en-US",
+                      "sv-SE",
+                      "de-DE"
+                    ],
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "username": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "display_name": {
+                      "type": "string"
+                    },
+                    "auth_provider": {
+                      "type": "string"
+                    },
+                    "is_admin": {
+                      "type": "boolean"
+                    },
+                    "can_change_password": {
+                      "type": "boolean",
+                      "description": "False when an external identity provider owns the account"
+                    },
+                    "can_manage_users": {
+                      "type": "boolean",
+                      "description": "True for administrators when users are managed here"
+                    },
+                    "ui_language": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "en",
+                            "sv"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Interface language; null until chosen"
+                    },
+                    "time_zone": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "IANA time zone name; null until chosen"
+                    },
+                    "format_locale": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "en-GB",
+                            "en-US",
+                            "sv-SE",
+                            "de-DE"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "How numbers and dates are written; null until chosen"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "username",
+                    "email",
+                    "display_name",
+                    "auth_provider",
+                    "is_admin",
+                    "can_change_password",
+                    "can_manage_users",
+                    "ui_language",
+                    "time_zone",
+                    "format_locale"
                   ]
                 }
               }

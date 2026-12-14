@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { unmetPasswordRules } from '@hyllahq/api-types/passwordPolicy';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
@@ -38,12 +39,10 @@ export const ResetPasswordPage = () => {
 
   if (token === '' || link.data?.status === 'unavailable') {
     return (
-      <AuthCard title="Link no longer valid">
-        <p className={styles.muted}>
-          A reset link works for 30 minutes and only once. Ask for a new one.
-        </p>
+      <AuthCard title={t('auth.linkNoLongerValid')}>
+        <p className={styles.muted}>{t('auth.aResetLinkWorksFor')}</p>
         <Link className={styles.link} to="/forgot-password">
-          Send a new link
+          {t('auth.sendANewLink')}
         </Link>
       </AuthCard>
     );
@@ -57,7 +56,7 @@ export const ResetPasswordPage = () => {
   };
 
   return (
-    <AuthCard title="Choose a new password">
+    <AuthCard title={t('auth.chooseANewPassword')}>
       {link.error && (
         <p className={styles.error} role="alert">
           {errorMessage(link.error)}
@@ -65,10 +64,10 @@ export const ResetPasswordPage = () => {
       )}
       {email && (
         <>
-          <p className={styles.muted}>For {email}</p>
+          <p className={styles.muted}>{t('auth.for', { email })}</p>
           <Form onSubmit={submit}>
             <Field name="password">
-              <FieldLabel>New password</FieldLabel>
+              <FieldLabel>{t('common.newPassword')}</FieldLabel>
               <Input
                 size="lg"
                 type="password"
@@ -80,7 +79,7 @@ export const ResetPasswordPage = () => {
             </Field>
             <PasswordRules password={password} personal={[email]} />
             <Checkbox checked={signOutOthers} onCheckedChange={setSignOutOthers}>
-              Sign out of all other devices
+              {t('auth.signOutOfAllOther')}
             </Checkbox>
             {complete.error && (
               <p className={styles.error} role="alert">
@@ -92,7 +91,7 @@ export const ResetPasswordPage = () => {
               type="submit"
               disabled={complete.isPending || unmetPasswordRules(password, [email]).length > 0}
             >
-              Save and sign in
+              {t('auth.saveAndSignIn')}
             </Button>
           </Form>
         </>

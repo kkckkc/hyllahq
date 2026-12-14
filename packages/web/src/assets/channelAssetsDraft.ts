@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type {
   AssetRule,
   AssetRuleType,
@@ -9,23 +10,45 @@ import { MAX_RENDITION_SIZE } from '@hyllahq/api-types/assetDeliveryContract';
 
 export const FORMAT_LABELS = { webp: 'WebP', jpg: 'JPG', png: 'PNG' } as const;
 export const FIT_LABELS = {
-  inside: 'Fit inside the size',
-  cover: 'Fill the size, cropping'
-} as const;
+  get inside() {
+    return t('assets.fitInside');
+  },
+  get cover() {
+    return t('assets.fitCover');
+  }
+};
 
 export const RULE_TYPE_LABELS: Record<AssetRuleType, string> = {
-  no_images: 'No images',
-  min_count: 'At least',
-  max_count: 'At most',
-  white_background: 'White background'
+  get no_images() {
+    return t('assets.ruleNoImages');
+  },
+  get min_count() {
+    return t('assets.ruleAtLeast');
+  },
+  get max_count() {
+    return t('assets.ruleAtMost');
+  },
+  get white_background() {
+    return t('assets.ruleWhiteBackground');
+  }
 };
 
 export const HELD_BACK_LABELS: Record<HeldBackReason, string> = {
-  not_in_channel: 'Limited to other channels',
-  hidden: 'Hidden on this record',
-  outranked: 'Another asset takes its place',
-  rights_expired: 'Rights have expired',
-  rendition_pending: 'Renditions are being generated'
+  get not_in_channel() {
+    return t('assets.heldNotInChannel');
+  },
+  get hidden() {
+    return t('assets.heldHidden');
+  },
+  get outranked() {
+    return t('assets.heldOutranked');
+  },
+  get rights_expired() {
+    return t('assets.heldRightsExpired');
+  },
+  get rendition_pending() {
+    return t('assets.heldRenditionPending');
+  }
 };
 
 /** A rendition row as it is edited: sizes stay text so a half typed number is not lost. */
@@ -106,17 +129,17 @@ export const parseDraft = (draft: ConfigDraft): ParsedConfig => {
     if (!/^[a-z][a-z0-9_]*$/.test(row.code)) {
       return {
         ok: false,
-        problem: `Use lower case letters, digits and underscores in “${row.code}”, starting with a letter`
+        problem: t('assets.renditionCodeRule', { code: row.code })
       };
     }
     if (max_width === null || max_height === null) {
       return {
         ok: false,
-        problem: `The size of “${row.code}” must be whole pixels from 1 to ${MAX_RENDITION_SIZE}`
+        problem: t('assets.renditionSizeRule', { code: row.code, max: MAX_RENDITION_SIZE })
       };
     }
     if (quality === null) {
-      return { ok: false, problem: `The quality of “${row.code}” must be from 1 to 100` };
+      return { ok: false, problem: t('assets.renditionQualityRule', { code: row.code }) };
     }
     renditions.push({
       code: row.code,
@@ -129,14 +152,14 @@ export const parseDraft = (draft: ConfigDraft): ParsedConfig => {
   }
   const codes = renditions.map(rendition => rendition.code);
   if (new Set(codes).size !== codes.length) {
-    return { ok: false, problem: 'Two renditions have the same code' };
+    return { ok: false, problem: t('assets.duplicateRenditionCode') };
   }
   const rules: AssetRule[] = [];
   for (const row of draft.rules) {
     const counted = row.type === 'min_count' || row.type === 'max_count';
     const count = counted ? wholeNumber(row.count, 0, 1000) : null;
     if (counted && count === null) {
-      return { ok: false, problem: 'A rule on a number of assets needs a whole number' };
+      return { ok: false, problem: t('assets.ruleNeedsNumber') };
     }
     rules.push({ id: row.id, type: row.type, role: row.role, count });
   }
@@ -145,15 +168,16 @@ export const parseDraft = (draft: ConfigDraft): ParsedConfig => {
 
 /** A rule in words, such as “At least 3 assets in gallery”. */
 export const describeRule = (rule: AssetRule, roleLabel: (code: string) => string) => {
-  const where = rule.role === null ? 'in any role' : `in ${roleLabel(rule.role)}`;
+  const where =
+    rule.role === null ? t('assets.inAnyRole') : t('assets.inRole', { role: roleLabel(rule.role) });
   switch (rule.type) {
     case 'no_images':
-      return `No images ${where}`;
+      return t('assets.describeNoImages', { where });
     case 'min_count':
-      return `At least ${rule.count ?? 0} assets ${where}`;
+      return t('assets.describeAtLeast', { count: rule.count ?? 0, where });
     case 'max_count':
-      return `At most ${rule.count ?? 0} assets ${where}`;
+      return t('assets.describeAtMost', { count: rule.count ?? 0, where });
     default:
-      return `White background ${where}`;
+      return t('assets.describeWhiteBackground', { where });
   }
 };

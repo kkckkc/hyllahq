@@ -1,0 +1,104 @@
+import type { Translator } from '../../i18n/translator';
+import { type BulkLabel, bulkLabelText } from '../bulkActions/bulkLabel';
+
+/*
+ * What a notification is about: names, counts and dates, never worded phrases, so that it can be
+ * worded in the language and formats of whoever reads it.
+ */
+export type NotificationParams =
+  | { type: 'change.submitted'; user: string | null; record: string; request: string }
+  | {
+      type: 'change.approved' | 'change.rejected';
+      user: string | null;
+      record: string;
+      comment: string;
+    }
+  | { type: 'view.changed'; view: string; added: number; removed: number; total: number }
+  | { type: 'asset.rights_expiring'; asset: string; expires: string; days: number }
+  | { type: 'asset.rights_expired'; asset: string; expires: string }
+  | {
+      type: 'bulk.finished';
+      label: BulkLabel | string;
+      changed: number;
+      skipped: number;
+      failed: number;
+    }
+  | { type: 'bulk.stopped'; label: BulkLabel | string };
+
+const labelText = (label: BulkLabel | string, translator: Translator) =>
+  typeof label === 'string' ? label : bulkLabelText(label, translator);
+
+/** The title and body of a notification, worded for one reader. */
+export const notificationText = (
+  params: NotificationParams,
+  translator: Translator
+): { title: string; body: string } => {
+  const { t, format } = translator;
+  switch (params.type) {
+    case 'change.submitted':
+      return {
+        title: t('notification.proposed', {
+          user: params.user ?? t('notification.someone'),
+          record: params.record
+        }),
+        body: params.request
+      };
+    case 'change.approved':
+    case 'change.rejected':
+      return {
+        title: t(
+          params.type === 'change.approved' ? 'notification.approved' : 'notification.rejected',
+          { user: params.user ?? t('notification.approver'), record: params.record }
+        ),
+        body: params.comment
+      };
+    case 'view.changed':
+      return {
+        title: t('notification.viewChanged', {
+          view: params.view,
+          total: params.total,
+          changes: [
+            params.added > 0 ? t('notification.viewAdded', { count: params.added }) : null,
+            params.removed > 0 ? t('notification.viewRemoved', { count: params.removed }) : null
+          ]
+            .filter(part => part !== null)
+            .join(', ')
+        }),
+        body: t('notification.viewBody')
+      };
+    case 'asset.rights_expiring':
+      return {
+        title:
+          params.days === 0
+            ? t('notification.rightsExpireToday', { asset: params.asset })
+            : t('notification.rightsExpireIn', { asset: params.asset, count: params.days }),
+        body: t('notification.rightsExpiringBody', { date: format.date(params.expires) })
+      };
+    case 'asset.rights_expired':
+      return {
+        title: t('notification.rightsExpired', { asset: params.asset }),
+        body: t('notification.rightsExpiredBody', { date: format.date(params.expires) })
+      };
+    case 'bulk.finished':
+      return {
+        title: t('notification.bulkFinished', {
+          label: labelText(params.label, translator),
+          parts: [
+            t('notification.bulkChanged', { count: params.changed }),
+            ...(params.skipped > 0
+              ? [t('notification.bulkSkipped', { count: params.skipped })]
+              : []),
+            ...(params.failed > 0
+              ? [t('notification.bulkFailedRecords', { count: params.failed })]
+              : [])
+          ].join(', ')
+        }),
+        body: t('notification.bulkFinishedBody')
+      };
+    case 'bulk.stopped':
+      return {
+        title: t('notification.bulkStopped', { label: labelText(params.label, translator) }),
+        body: t('notification.bulkStoppedBody')
+      };
+  }
+};

@@ -15,11 +15,23 @@
     - @id:hh.access.invitations
       When email is set up, whoever manages a workspace's members can invite people by email with the roles they get.
       An invite works once and expires after 7 days; it can be accepted, declined, resent or revoked. Someone new
-      chooses their name and password; someone with an account for that address signs in to accept.
+      chooses their name and password; someone with an account for that address signs in to accept. The email is
+      written in the invited person's language if they have an account, else in the language of who invited them.
 
     - @id:hh.access.password-reset
       When email is set up, users can ask for a link that lets them choose a new password; it works once, for 30
       minutes, and asking does not reveal whether an account exists. They are told by email that it was changed.
+      Both emails are in the user's language.
+
+    - @id:hh.access.preferences
+      On their account page, each user chooses what only they see. It starts from what their browser asks for.
+      - @id:hh.access.preferences.language
+        The interface, emails, inbox notifications and job names are in English or Swedish. Product content languages
+        are not affected, and error messages from the server are in English.
+      - @id:hh.access.preferences.time-zone
+        Times are shown, and days counted, in the user's time zone. Job schedules are defined in UTC.
+      - @id:hh.access.preferences.formats
+        Numbers and dates are written, and decimals typed, in the format the user picks.
 
     - @id:hh.access.login-protection
       Sign-in is protected by per-account lockout with growing lock durations and per-IP limits; sign-in security

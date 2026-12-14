@@ -18,6 +18,9 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: `http://localhost:${webPort}`,
+    // The app follows the browser until a user has chosen, and the tests read English texts
+    locale: 'en-GB',
+    timezoneId: 'UTC',
     trace: 'retain-on-failure'
   },
   projects: [

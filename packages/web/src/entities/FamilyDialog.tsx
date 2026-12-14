@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Family } from '@hyllahq/api-types/entityTypesContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -61,15 +62,13 @@ export const FamilyDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New family</DialogTitle>
-          <DialogDescription>
-            A family adds groups to the base groups of the entity type, which are always included.
-          </DialogDescription>
+          <DialogTitle>{t('entities.newFamily')}</DialogTitle>
+          <DialogDescription>{t('entities.aFamilyAddsGroupsTo')}</DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             <Field>
-              <FieldLabel>Name</FieldLabel>
+              <FieldLabel>{t('common.name')}</FieldLabel>
               <Input required value={label} onChange={event => setLabel(event.target.value)} />
             </Field>
             <CodeField code={code} locked={locked} onChange={setCode} />
@@ -81,10 +80,10 @@ export const FamilyDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={create.isPending || label.trim() === '' || code === ''}>
-              Create
+              {t('common.create')}
             </Button>
           </DialogActions>
         </DialogForm>

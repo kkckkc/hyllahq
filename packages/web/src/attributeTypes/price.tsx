@@ -1,3 +1,5 @@
+import { fromDecimalText, toDecimalText } from '../i18n/decimalText';
+import { format, t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
@@ -27,7 +29,7 @@ const ValueField = ({ attribute, draft, disabled, onChange }: InputProps) => {
         <div key={index} className={recordStyles.inline}>
           <Input
             inputMode="decimal"
-            aria-label={`${label} amount`}
+            aria-label={t('attributeTypes.amount', { label })}
             disabled={disabled}
             value={row.amount}
             onChange={event => update(index, { amount: event.target.value })}
@@ -38,7 +40,7 @@ const ValueField = ({ attribute, draft, disabled, onChange }: InputProps) => {
               disabled={disabled}
               onValueChange={currency => update(index, { currency: String(currency) })}
             >
-              <SelectTrigger aria-label={`${label} currency`} />
+              <SelectTrigger aria-label={t('attributeTypes.currency', { label })} />
               <SelectContent>
                 {currencies.map(currency => (
                   <SelectItem key={currency} value={currency}>
@@ -49,7 +51,7 @@ const ValueField = ({ attribute, draft, disabled, onChange }: InputProps) => {
             </Select>
           ) : (
             <Input
-              aria-label={`${label} currency`}
+              aria-label={t('attributeTypes.currency', { label })}
               maxLength={3}
               disabled={disabled}
               value={row.currency}
@@ -68,7 +70,7 @@ const ValueField = ({ attribute, draft, disabled, onChange }: InputProps) => {
               })
             }
           >
-            Remove
+            {t('common.remove')}
           </Button>
         </div>
       ))}
@@ -84,7 +86,7 @@ const ValueField = ({ attribute, draft, disabled, onChange }: InputProps) => {
           })
         }
       >
-        Add price
+        {t('attributeTypes.addPrice')}
       </Button>
     </div>
   );
@@ -93,23 +95,23 @@ const ValueField = ({ attribute, draft, disabled, onChange }: InputProps) => {
 const Settings = ({ draft, change }: SettingsProps) => (
   <>
     <Field>
-      <FieldLabel>Accepted currencies</FieldLabel>
+      <FieldLabel>{t('attributeTypes.acceptedCurrencies')}</FieldLabel>
       <Input
-        placeholder="EUR, SEK"
+        placeholder={t('attributeTypes.eurSek')}
         value={draft.currencies}
         onChange={event => change({ currencies: event.target.value })}
       />
-      <FieldDescription>Leave empty to accept any currency.</FieldDescription>
+      <FieldDescription>{t('attributeTypes.leaveEmptyToAcceptAny')}</FieldDescription>
     </Field>
     <div className={styles.row}>
       <NumberField
-        label="Lowest amount"
+        label={t('attributeTypes.lowestAmount')}
         min={0}
         value={draft.min}
         onValueChange={min => change({ min })}
       />
       <NumberField
-        label="Highest amount"
+        label={t('attributeTypes.highestAmount')}
         min={0}
         value={draft.max}
         onValueChange={max => change({ max })}
@@ -124,12 +126,15 @@ export const priceWidget = defineWidget<Config>({
     kind: 'price',
     rows: Array.isArray(value)
       ? value.filter(isRecord).map(row => ({
-          amount: str(row['amount']),
+          amount: toDecimalText(str(row['amount'])),
           currency: str(row['currency'])
         }))
       : []
   }),
-  valueFrom: draft => (draft.kind === 'price' ? draft.rows : undefined),
+  valueFrom: draft =>
+    draft.kind === 'price'
+      ? draft.rows.map(row => ({ ...row, amount: fromDecimalText(row.amount) }))
+      : undefined,
   isEmpty: isEmptyDraft,
   settings: {
     fromConfig: config => ({
@@ -152,5 +157,8 @@ export const priceWidget = defineWidget<Config>({
     Component: Settings,
     severity: true
   },
-  sample: draft => ['129.00', draft.currencies.split(/[\s,]+/)[0]?.toUpperCase() || 'EUR']
+  sample: draft => [
+    format().number(129, { minimumFractionDigits: 2 }),
+    draft.currencies.split(/[\s,]+/)[0]?.toUpperCase() || 'EUR'
+  ]
 });

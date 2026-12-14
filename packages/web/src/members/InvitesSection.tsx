@@ -1,3 +1,4 @@
+import { format, t } from '../i18n/i18n';
 import type { WorkspaceInvite } from '@hyllahq/api-types/invitesContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -28,11 +29,11 @@ const invitesQuery = (workspace: string) =>
   });
 
 const statusText = (invite: WorkspaceInvite) => {
-  if (invite.status === 'declined') return 'Declined';
-  if (invite.status === 'expired') return 'Expired';
-  if (invite.send_failed) return 'The email could not be sent';
-  if (!invite.sent_at) return 'Waiting to be sent';
-  return `Valid until ${new Date(invite.expires_at).toLocaleDateString()}`;
+  if (invite.status === 'declined') return t('members.declined');
+  if (invite.status === 'expired') return t('common.expired');
+  if (invite.send_failed) return t('members.emailNotSent');
+  if (!invite.sent_at) return t('members.waitingToBeSent');
+  return t('assets.validUntilDate', { date: format().date(invite.expires_at) });
 };
 
 /** Invites that have not been accepted; nothing when there are none. */
@@ -55,16 +56,16 @@ export const InvitesSection = ({ roleName }: { roleName: (id: string) => string 
   if (!failure && !invites.data?.length) return null;
 
   return (
-    <section className={styles.section} aria-label="Invites">
-      <h2 className={styles.sectionTitle}>Invites</h2>
+    <section className={styles.section} aria-label={t('members.invites')}>
+      <h2 className={styles.sectionTitle}>{t('members.invites')}</h2>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Email</TableHead>
-            <TableHead>Roles</TableHead>
-            <TableHead>Invited by</TableHead>
-            <TableHead>Status</TableHead>
+            <TableHead>{t('common.email')}</TableHead>
+            <TableHead>{t('common.roles')}</TableHead>
+            <TableHead>{t('members.invitedBy')}</TableHead>
+            <TableHead>{t('common.status')}</TableHead>
             <TableHead />
           </TableRow>
         </TableHeader>
@@ -89,7 +90,7 @@ export const InvitesSection = ({ roleName }: { roleName: (id: string) => string 
                       disabled={resend.isPending}
                       onClick={() => resend.mutate(invite.id)}
                     >
-                      Resend
+                      {t('members.resend')}
                     </Button>
                   )}
                   <Button
@@ -99,7 +100,7 @@ export const InvitesSection = ({ roleName }: { roleName: (id: string) => string 
                     disabled={revoke.isPending}
                     onClick={() => revoke.mutate(invite.id)}
                   >
-                    {invite.status === 'declined' ? 'Dismiss' : 'Revoke'}
+                    {invite.status === 'declined' ? t('common.dismiss') : t('common.revoke')}
                   </Button>
                 </span>
               </TableCell>

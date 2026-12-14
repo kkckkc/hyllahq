@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { EntityAsset } from '@hyllahq/api-types/assetLinksContract';
 import type { LocaleFilePurpose } from '@hyllahq/api-types/assetsContract';
 import { Button } from '@hyllahq/components/Button';
@@ -44,7 +45,7 @@ const LocaleFileRow = ({
       {
         onError: error =>
           toasts.add({
-            title: 'Could not save',
+            title: t('assets.couldNotSave'),
             description: errorMessage(error)
           })
       }
@@ -60,7 +61,7 @@ const LocaleFileRow = ({
               {formatSize(file.size)}
             </a>
           ) : (
-            <span className={styles.missing}>Missing</span>
+            <span className={styles.missing}>{t('common.missing')}</span>
           )}
         </span>
         {canEdit && (
@@ -70,7 +71,12 @@ const LocaleFileRow = ({
               className={styles.hidden}
               type="file"
               accept={FILE_ACCEPT[purpose]}
-              aria-label={`${purpose === 'caption' ? 'Caption' : 'Version'} file for ${locale}`}
+              aria-label={t(
+                purpose === 'caption' ? 'assets.captionFileFor' : 'assets.versionFileFor',
+                {
+                  locale
+                }
+              )}
               onChange={event => {
                 const chosen = event.currentTarget.files?.[0];
                 event.currentTarget.value = '';
@@ -84,7 +90,7 @@ const LocaleFileRow = ({
               disabled={mutation.isPending}
               onClick={() => input.current?.click()}
             >
-              {file ? 'Replace' : 'Upload'}
+              {file ? t('assets.replace') : t('common.upload')}
             </Button>
             {file && (
               <Button
@@ -94,7 +100,7 @@ const LocaleFileRow = ({
                 disabled={mutation.isPending}
                 onClick={() => change(null)}
               >
-                Remove
+                {t('common.remove')}
               </Button>
             )}
           </>
@@ -135,7 +141,7 @@ const AltRow = ({
           defaultValue={own}
           readOnly={!canEdit}
           maxLength={1000}
-          aria-label={`Alt text in ${locale} for ${item.asset.name}`}
+          aria-label={t('assets.altTextInFor', { locale, name: item.asset.name })}
           placeholder={fallback.from === null ? '' : fallback.text}
           onBlur={event => {
             const text = event.currentTarget.value.trim();
@@ -145,7 +151,7 @@ const AltRow = ({
               {
                 onError: error =>
                   toasts.add({
-                    title: 'Could not save alt text',
+                    title: t('assets.couldNotSaveAltText'),
                     description: errorMessage(error)
                   })
               }
@@ -154,7 +160,7 @@ const AltRow = ({
         />
       </div>
       {own === '' && fallback.from !== null && (
-        <span className={styles.hint}>Shows the text of {fallback.from}</span>
+        <span className={styles.hint}>{t('assets.showsTheTextOf', { from: fallback.from })}</span>
       )}
     </li>
   );
@@ -196,10 +202,10 @@ export const LocalisedMetadata = ({
       <summary className={styles.summary}>
         {noun[0]!.toUpperCase() + noun.slice(1)}{' '}
         {missing.length === 0 ? (
-          <span className={styles.complete}>· all {codes.length} locales</span>
+          <span className={styles.complete}>{t('assets.allLocales', { count: codes.length })}</span>
         ) : (
           <span className={styles.missing} data-testid="missing-locales">
-            · missing {missing.join(', ')}
+            {t('assets.missing2', { join: missing.join(', ') })}
           </span>
         )}
       </summary>

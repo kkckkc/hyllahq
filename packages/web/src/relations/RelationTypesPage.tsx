@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import {
   Table,
@@ -42,28 +43,29 @@ export const RelationTypesPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Model"
-        title="Relation types"
-        subtitle={types.data ? `${types.data.length} types` : undefined}
+        eyebrow={t('common.model')}
+        title={t('common.relationTypes')}
+        subtitle={types.data ? t('relations.types', { count: types.data.length }) : undefined}
       >
-        {canEdit && <Button onClick={() => setDialog({ type: null })}>New relation type</Button>}
+        {canEdit && (
+          <Button onClick={() => setDialog({ type: null })}>
+            {t('relations.newRelationType')}
+          </Button>
+        )}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {types.data?.length === 0 && (
-        <p className={styles.muted}>
-          No relation types yet. Create types for associations such as cross-sell, accessory and
-          replacement, and for bundles and kits whose components have a quantity.
-        </p>
+        <p className={styles.muted}>{t('relations.noRelationTypesYetCreate')}</p>
       )}
       {typeList.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Type</TableHead>
-              <TableHead>Source</TableHead>
-              <TableHead>Target</TableHead>
-              <TableHead>Attributes</TableHead>
-              <TableHead>Rules</TableHead>
+              <TableHead>{t('common.type')}</TableHead>
+              <TableHead>{t('common.source')}</TableHead>
+              <TableHead>{t('relations.target')}</TableHead>
+              <TableHead>{t('common.attributes')}</TableHead>
+              <TableHead>{t('common.rules')}</TableHead>
               {canEdit && <TableHead />}
             </TableRow>
           </TableHeader>
@@ -92,9 +94,12 @@ export const RelationTypesPage = () => {
                 </TableCell>
                 <TableCell>{describeFields(type.fields)}</TableCell>
                 <TableCell>
-                  {[type.unique_endpoint_pair && 'Unique pair', type.acyclic && 'No cycles']
+                  {[
+                    type.unique_endpoint_pair && t('relations.uniquePair'),
+                    type.acyclic && t('relations.noCycles')
+                  ]
                     .filter(Boolean)
-                    .join(', ') || 'None'}
+                    .join(', ') || t('common.none')}
                 </TableCell>
                 {canEdit && (
                   <TableCell>
@@ -105,7 +110,7 @@ export const RelationTypesPage = () => {
                         size="sm"
                         onClick={() => setDialog({ type })}
                       >
-                        Edit
+                        {t('common.edit')}
                       </Button>
                       <Button
                         variant="ghost"
@@ -113,7 +118,7 @@ export const RelationTypesPage = () => {
                         size="sm"
                         onClick={() => remove.mutate(type.code)}
                       >
-                        Delete
+                        {t('common.delete')}
                       </Button>
                     </span>
                   </TableCell>

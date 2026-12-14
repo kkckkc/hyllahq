@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type PageId, type PageSection, visiblePages } from '../navigation/pages';
@@ -198,9 +199,9 @@ export const Sidebar = () => {
   const openConflicts = useQuery(openConflictCountQuery(workspace)).data?.open ?? 0;
   const awaitingApproval = useQuery(changeCountQuery(workspace)).data?.awaiting_me ?? 0;
   const counts: Partial<Record<PageId, { value: number; unit: string }>> = {
-    inbox: { value: unreadNotifications, unit: 'unread' },
-    changes: { value: awaitingApproval, unit: 'to approve' },
-    conflicts: { value: openConflicts, unit: 'to review' }
+    inbox: { value: unreadNotifications, unit: t('routes.unitUnread') },
+    changes: { value: awaitingApproval, unit: t('routes.unitToApprove') },
+    conflicts: { value: openConflicts, unit: t('routes.unitToReview') }
   };
   const links = (section: PageSection) =>
     pages
@@ -231,9 +232,9 @@ export const Sidebar = () => {
   return (
     <div className={styles.sidebar}>
       <WorkspaceSwitcher />
-      <nav aria-label="Main" className={styles.menu}>
+      <nav aria-label={t('routes.main')} className={styles.menu}>
         <div className={styles.section}>{links('top')}</div>
-        <Section label="Products">
+        <Section label={t('common.products')}>
           {(entityTypes.data ?? []).map(entityType => (
             <Link
               key={entityType.id}
@@ -247,10 +248,10 @@ export const Sidebar = () => {
           ))}
           {links('products')}
         </Section>
-        <Section label="Model">{links('model')}</Section>
-        <Section label="Distribution">{links('distribution')}</Section>
-        <Section label="Data in & out">{links('data')}</Section>
-        <Section label="System">{links('system')}</Section>
+        <Section label={t('common.model')}>{links('model')}</Section>
+        <Section label={t('routes.distribution')}>{links('distribution')}</Section>
+        <Section label={t('common.dataInOut')}>{links('data')}</Section>
+        <Section label={t('common.system')}>{links('system')}</Section>
       </nav>
       <UserSection />
     </div>

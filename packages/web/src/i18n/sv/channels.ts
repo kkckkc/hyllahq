@@ -1,0 +1,56 @@
+import type { en } from '../en/messages';
+import type { Translation } from '../translation';
+
+export const channels: Translation<typeof en.channels> = {
+  imageRenditions: 'Bildformat',
+  noRenditionsTheChannelReceives: 'Inga bildformat: kanalen får originalbilderna',
+  renditionCode: 'Bildformatets kod',
+  maximumWidthInPixels: 'Största bredd i pixlar',
+  maximumHeightInPixels: 'Största höjd i pixlar',
+  fit: 'Anpassning',
+  addRendition: 'Lägg till bildformat',
+  videoAndDocuments: 'Video och dokument',
+  noRulesOnTheAssets: 'Inga regler för en posts resurser',
+  rule: 'Regel',
+  numberOfAssets: 'Antal resurser',
+  inAnyRole: 'I valfri roll',
+  in: 'I {{role}}',
+  addRule: 'Lägg till regel',
+  assetsFor: 'Resurser för {{channel}}',
+  renditionsAreGeneratedInThe:
+    'Bildformaten skapas i bakgrunden efter en uppladdning och när de ändras. Reglerna räknas in i hur klar en post är för kanalen.',
+  newChannel: 'Ny kanal',
+  aChannelIsAPlace:
+    'En kanal är en plats som katalogen publiceras till, till exempel en webbutik eller en tryckt katalog, med egna språk, valutor, fältnamn och egen syn på varianterna.',
+  nonePublishesTheWholeWorkspace: 'Ingen, publicerar hela arbetsytan',
+  addLocalesFirst: 'Lägg till språk först',
+  noCategoryTrees: 'Inga kategoriträd',
+  addCategoryTree: 'Lägg till kategoriträd',
+  variantLevelPublishedBlankFor: 'Publicerad variantnivå (tomt för roten, 0 och uppåt)',
+  currenciesThreeLetterCodesBlank: 'Valutor (koder på tre bokstäver, tomt för alla)',
+  sekEur: 'SEK, EUR',
+  attributeMapping: 'Attributmappning',
+  attributesKeepTheirOwnIds: 'Attributen behåller sina egna id',
+  chooseAttribute: 'Välj attribut',
+  fieldNameInTheChannel: 'Fältnamn i kanalen',
+  fieldName: 'Fältnamn',
+  addMapping: 'Lägg till mappning',
+  channels2_one: '{{count, num}} kanal',
+  channels2_other: '{{count, num}} kanaler',
+  noChannelsYetAddThe:
+    'Inga kanaler ännu. Lägg till platserna som katalogen publiceras till, till exempel en webbutik eller en tryckt katalog.',
+  currencies: 'Valutor',
+  mappedFields: 'Mappade fält',
+  publishes: 'Publicerar',
+  any: 'Alla',
+  aChannelThatARequirement:
+    'En kanal som ett krav eller ett värde fortfarande använder, eller som är den enda kanalen för en resurslänk, kan inte raderas.',
+  sendTheFile: 'Skicka filen',
+  sendALink: 'Skicka en länk',
+  variantLevelRule: 'Variantnivån måste vara ett heltal, eller tom för roten',
+  mappedOnce: 'Ett attribut kan bara mappas en gång',
+  fieldNameTwice: 'Fältnamnet {{field}} används mer än en gång',
+  levelRoot: 'Rot',
+  level: 'Nivå {{level}}',
+  notACurrency: '{{code}} är inte en valutakod på tre bokstäver'
+};

@@ -1,3 +1,5 @@
+import { type Translator, translatorFor } from '../../i18n/translator';
+import { notificationText } from './notificationParams';
 import { notificationsContract } from '@hyllahq/api-types/notificationsContract';
 import { implement } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
@@ -11,11 +13,13 @@ type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(notificationsContract).$context<Context>().use(enforceAccess);
 
-const toNotification = (row: NotificationDb) => ({
+/** Worded for the reader; a notification made without params keeps its stored English text. */
+const toNotification = (row: NotificationDb, translator: Translator) => ({
   id: row.id,
   kind: row.kind,
-  title: row.title,
-  body: row.body,
+  ...(row.params === null
+    ? { title: row.title, body: row.body }
+    : notificationText(row.params, translator)),
   asset_id: row.asset_id,
   change_request_id: row.change_request_id,
   view_id: row.view_id,
@@ -33,7 +37,8 @@ const router = base.router({
         context.event.context.user.id,
         { unreadOnly: input.unread_only, limit: input.limit, offset: input.offset }
       );
-      return { items: items.map(toNotification), total, unread };
+      const translator = translatorFor(context.event.context.user);
+      return { items: items.map(item => toNotification(item, translator)), total, unread };
     }),
 
     markRead: base.notifications.markRead.handler(async ({ input, context }) => {

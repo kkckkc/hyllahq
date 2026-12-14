@@ -1,3 +1,4 @@
+import { fromDecimalText } from '../i18n/decimalText';
 import type { Draft } from '../attributes/attributeDraft';
 import type { ValueDraft } from '../catalog/valueDraft';
 import type { GridWidget } from './widget';
@@ -11,7 +12,7 @@ export const asList = (value: unknown): string[] =>
   Array.isArray(value) ? value.map(str) : value === undefined || value === null ? [] : [str(value)];
 
 export const numeric = (text: string): unknown => {
-  const parsed = Number(text);
+  const parsed = Number(fromDecimalText(text));
   // Anything else goes as typed, so the server explains what is wrong with it
   return text.trim() !== '' && Number.isFinite(parsed) ? parsed : text;
 };

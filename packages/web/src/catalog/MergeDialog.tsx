@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { MergeChoice, MergePreview, MergeSide } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
@@ -29,19 +30,29 @@ import { axisOptions, variantLabel } from './variantTree';
 
 type Choices = Record<string, MergeSide>;
 
-const counted = (count: number, one: string, many: string) =>
-  count === 0 ? [] : [`${count} ${count === 1 ? one : many}`];
+type MergeCount =
+  | 'catalog.variantsMerged'
+  | 'catalog.variantsMoved'
+  | 'catalog.valuesMoved'
+  | 'catalog.identifiersMoved'
+  | 'catalog.assetLinksMoved'
+  | 'catalog.referencesMoved'
+  | 'catalog.relationsMoved'
+  | 'catalog.categoriesMoved'
+  | 'catalog.catalogsMoved';
+
+const counted = (count: number, key: MergeCount) => (count === 0 ? [] : [t(key, { count })]);
 
 const summaryLines = (summary: MergePreview['summary']) => [
-  ...counted(summary.merged_variants, 'variant merged', 'variants merged'),
-  ...counted(summary.moved_variants, 'variant moved', 'variants moved'),
-  ...counted(summary.values, 'value moved', 'values moved'),
-  ...counted(summary.identifiers, 'external identifier', 'external identifiers'),
-  ...counted(summary.relations, 'relation', 'relations'),
-  ...counted(summary.assets, 'asset link', 'asset links'),
-  ...counted(summary.categories, 'category', 'categories'),
-  ...counted(summary.catalogs, 'catalog', 'catalogs'),
-  ...counted(summary.references, 'reference from another record', 'references from other records')
+  ...counted(summary.merged_variants, 'catalog.variantsMerged'),
+  ...counted(summary.moved_variants, 'catalog.variantsMoved'),
+  ...counted(summary.values, 'catalog.valuesMoved'),
+  ...counted(summary.identifiers, 'catalog.identifiersMoved'),
+  ...counted(summary.relations, 'catalog.relationsMoved'),
+  ...counted(summary.assets, 'catalog.assetLinksMoved'),
+  ...counted(summary.categories, 'catalog.categoriesMoved'),
+  ...counted(summary.catalogs, 'catalog.catalogsMoved'),
+  ...counted(summary.references, 'catalog.referencesMoved')
 ];
 
 /** A side of a choice as text: the asset's name, option labels, or the value itself. */
@@ -72,19 +83,19 @@ const RecordPicker = ({
   return (
     <>
       <Field>
-        <FieldLabel>Find the other record</FieldLabel>
+        <FieldLabel>{t('catalog.findTheOtherRecord')}</FieldLabel>
         <Input
           type="search"
           autoComplete="off"
           spellCheck={false}
-          placeholder="Name, identifier or id"
+          placeholder={t('catalog.nameIdentifierOrId')}
           value={text}
           onChange={event => setText(event.target.value)}
           // Enter must not submit the dialog's form
           onKeyDown={event => event.key === 'Enter' && event.preventDefault()}
         />
       </Field>
-      <ul className={styles.results} aria-label="Matching records">
+      <ul className={styles.results} aria-label={t('catalog.matchingRecords')}>
         {items.map(item => (
           <li key={item.id}>
             <button type="button" className={styles.result} onClick={() => onPick(item)}>
@@ -98,9 +109,9 @@ const RecordPicker = ({
       </ul>
       <p className={styles.muted} role="status">
         {search.failed
-          ? 'The search failed.'
+          ? t('catalog.theSearchFailed')
           : text !== '' && !search.searching && items.length === 0
-            ? 'No other record matches.'
+            ? t('catalog.noOtherRecordMatches')
             : ''}
       </p>
     </>
@@ -183,7 +194,7 @@ export const MergeDialog = ({
     const variant = items.find(item => item.id === choice.entity_id);
     const what =
       choice.kind === 'asset'
-        ? `Asset in the role ${choice.role}`
+        ? t('catalog.assetInRole', { role: choice.role })
         : (attributes.find(attribute => attribute.id === choice.attribute_id)?.label ??
           String(choice.attribute_id));
     const where = [
@@ -198,11 +209,8 @@ export const MergeDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle>Merge records</DialogTitle>
-          <DialogDescription>
-            Combine two records that describe the same thing. One survives; the other’s variants,
-            history and links move to it, and its address leads there. This cannot be undone.
-          </DialogDescription>
+          <DialogTitle>{t('catalog.mergeRecords')}</DialogTitle>
+          <DialogDescription>{t('catalog.combineTwoRecordsThatDescribe')}</DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
@@ -211,9 +219,9 @@ export const MergeDialog = ({
             ) : (
               <>
                 <dl className={styles.pair}>
-                  <dt>Goes away</dt>
+                  <dt>{t('catalog.goesAway')}</dt>
                   <dd>{merged?.title}</dd>
-                  <dt>Survives</dt>
+                  <dt>{t('catalog.survives')}</dt>
                   <dd>{survivor?.title}</dd>
                 </dl>
                 <div className={styles.buttons}>
@@ -226,7 +234,7 @@ export const MergeDialog = ({
                       startOver();
                     }}
                   >
-                    Swap
+                    {t('catalog.swap')}
                   </Button>
                   <Button
                     type="button"
@@ -237,7 +245,7 @@ export const MergeDialog = ({
                       startOver();
                     }}
                   >
-                    Pick another record
+                    {t('catalog.pickAnotherRecord')}
                   </Button>
                 </div>
               </>
@@ -245,7 +253,7 @@ export const MergeDialog = ({
 
             {other !== null && preview.isFetching && !preview.data && (
               <p className={styles.muted} role="status">
-                Comparing…
+                {t('catalog.comparing')}
               </p>
             )}
             {other !== null && preview.isError && (
@@ -259,14 +267,14 @@ export const MergeDialog = ({
                 {preview.data.choices.length > 0 && (
                   <>
                     <div className={styles.buttons}>
-                      <span className={styles.heading}>Pick what to keep</span>
+                      <span className={styles.heading}>{t('catalog.pickWhatToKeep')}</span>
                       <Button
                         type="button"
                         variant="ghost"
                         tone="neutral"
                         onClick={() => pickAll('survivor')}
                       >
-                        All from the survivor
+                        {t('catalog.allFromTheSurvivor')}
                       </Button>
                       <Button
                         type="button"
@@ -274,7 +282,7 @@ export const MergeDialog = ({
                         tone="neutral"
                         onClick={() => pickAll('merged')}
                       >
-                        All from the other
+                        {t('catalog.allFromTheOther')}
                       </Button>
                     </div>
                     {preview.data.choices.map(choice => {
@@ -294,11 +302,11 @@ export const MergeDialog = ({
                           >
                             <Radio value="survivor">
                               {shown(choice, choice.survivor_value, attribute)}
-                              <span className={styles.muted}> · survivor</span>
+                              <span className={styles.muted}> {t('catalog.survivor')}</span>
                             </Radio>
                             <Radio value="merged">
                               {shown(choice, choice.merged_value, attribute)}
-                              <span className={styles.muted}> · other</span>
+                              <span className={styles.muted}> {t('catalog.other')}</span>
                             </Radio>
                           </RadioGroup>
                         </fieldset>
@@ -308,7 +316,7 @@ export const MergeDialog = ({
                 )}
                 {summaryLines(preview.data.summary).length > 0 && (
                   <section>
-                    <h3 className={styles.heading}>What moves</h3>
+                    <h3 className={styles.heading}>{t('catalog.whatMoves')}</h3>
                     <ul>
                       {summaryLines(preview.data.summary).map(line => (
                         <li key={line}>{line}</li>
@@ -318,7 +326,7 @@ export const MergeDialog = ({
                 )}
                 {preview.data.dropped.length > 0 && (
                   <section>
-                    <h3 className={styles.heading}>Left behind</h3>
+                    <h3 className={styles.heading}>{t('catalog.leftBehind')}</h3>
                     <ul>
                       {[...new Set(preview.data.dropped)].map(line => (
                         <li key={line}>{line}</li>
@@ -341,14 +349,14 @@ export const MergeDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               tone="danger"
               disabled={other === null || !preview.data || preview.isFetching || merge.isPending}
             >
-              {merge.isPending ? 'Merging…' : 'Merge records'}
+              {merge.isPending ? t('catalog.merging') : t('catalog.mergeRecords')}
             </Button>
           </DialogActions>
         </DialogForm>

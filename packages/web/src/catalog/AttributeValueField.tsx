@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { ResolvedValue } from '@hyllahq/api-types/valuesContract';
 import { Button } from '@hyllahq/components/Button';
@@ -10,7 +11,10 @@ import { sourceNotes } from './valueOwnership';
 import { ValueProvenancePopover } from './ValueProvenancePopover';
 
 const scopeLabel = (attribute: Attribute) =>
-  [attribute.scopable && 'per channel', attribute.localizable && 'per locale']
+  [
+    attribute.scopable && t('attributes.perChannel'),
+    attribute.localizable && t('catalog.perLocale')
+  ]
     .filter(Boolean)
     .join(' · ');
 
@@ -80,13 +84,13 @@ export const AttributeValueField = ({
         {scopeLabel(attribute) && <span className={styles.chip}>{scopeLabel(attribute)}</span>}
         {lock && <span className={styles.chip}>{lock.label}</span>}
         {sources.from && sources.from !== lock?.label && (
-          <span className={styles.chip}>from {sources.from}</span>
+          <span className={styles.chip}>{t('catalog.from', { from: sources.from })}</span>
         )}
         {sources.conflict && <span className={styles.chip}>{sources.conflict}</span>}
-        {overridden && <span className={styles.chip}>overridden</span>}
-        {fallback && <span className={styles.chip}>fallback</span>}
-        {outdated && <span className={styles.chip}>outdated</span>}
-        {edit && <span className={styles.chip}>unsaved</span>}
+        {overridden && <span className={styles.chip}>{t('catalog.overridden')}</span>}
+        {fallback && <span className={styles.chip}>{t('catalog.fallback')}</span>}
+        {outdated && <span className={styles.chip}>{t('catalog.outdated')}</span>}
+        {edit && <span className={styles.chip}>{t('catalog.unsaved')}</span>}
         {resolved && (
           <ValueProvenancePopover
             resolved={resolved}
@@ -105,45 +109,47 @@ export const AttributeValueField = ({
       {attribute.description !== '' && <FieldDescription>{attribute.description}</FieldDescription>}
       {fallback && (
         <FieldDescription>
-          Shown from {resolved.fallback?.locale ?? resolved.from.locale} / {resolved.from.channel}.
-          Saving sets a value here.
+          {t('catalog.shownFrom')} {resolved.fallback?.locale ?? resolved.from.locale}{' '}
+          {t('catalog.savingSetsAValueHere', { channel: resolved.from.channel })}
         </FieldDescription>
       )}
       {outdated && (
         <FieldDescription>
-          The {resolved.source_locale} text has changed since this was translated.
+          {t('catalog.theTextHasChangedSince', { source_locale: resolved.source_locale })}
         </FieldDescription>
       )}
       {lock && <FieldDescription>{lock.note}</FieldDescription>}
       {sources.conflicts.length > 0 && (
-        <FieldDescription>Also set by {sources.conflicts.join('; ')}.</FieldDescription>
+        <FieldDescription>
+          {t('catalog.alsoSetBy', { join: sources.conflicts.join('; ') })}
+        </FieldDescription>
       )}
       <FieldError match={error !== undefined}>{error}</FieldError>
       {!disabled && lock?.canOverride && (
         <div className={styles.actions}>
           <Button variant="ghost" tone="neutral" size="sm" onClick={onOverride}>
-            Override
+            {t('catalog.override')}
           </Button>
         </div>
       )}
       {!disabled && overridden && !edit && (
         <div className={styles.actions}>
           <Button variant="ghost" tone="neutral" size="sm" onClick={onRemoveOverride}>
-            Remove override
+            {t('catalog.removeOverride')}
           </Button>
         </div>
       )}
       {!disabled && outdated && !edit && (
         <div className={styles.actions}>
           <Button variant="ghost" tone="neutral" size="sm" onClick={onMarkCurrent}>
-            Mark up to date
+            {t('catalog.markUpToDate')}
           </Button>
         </div>
       )}
       {!disabled && edit && (
         <div className={styles.actions}>
           <Button variant="ghost" tone="neutral" size="sm" onClick={onDiscard}>
-            Discard change
+            {t('catalog.discardChange')}
           </Button>
         </div>
       )}

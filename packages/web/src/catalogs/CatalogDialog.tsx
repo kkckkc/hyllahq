@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Catalog } from '@hyllahq/api-types/catalogsContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -59,16 +60,13 @@ export const CatalogDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{catalog ? catalog.label : 'New catalog'}</DialogTitle>
-          <DialogDescription>
-            A catalog groups an assortment and its channels within the workspace, such as the
-            products sold in one country.
-          </DialogDescription>
+          <DialogTitle>{catalog ? catalog.label : t('catalogs.newCatalog')}</DialogTitle>
+          <DialogDescription>{t('catalogs.aCatalogGroupsAnAssortment')}</DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             <Field>
-              <FieldLabel>Name</FieldLabel>
+              <FieldLabel>{t('common.name')}</FieldLabel>
               <Input required value={label} onChange={event => setLabel(event.target.value)} />
             </Field>
             <CodeField code={code} locked={locked} onChange={setCode} />
@@ -80,13 +78,13 @@ export const CatalogDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               disabled={save.isPending || label.trim() === '' || (!catalog && code === '')}
             >
-              {catalog ? 'Save' : 'Create'}
+              {catalog ? t('common.save') : t('common.create')}
             </Button>
           </DialogActions>
         </DialogForm>

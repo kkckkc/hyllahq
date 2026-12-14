@@ -1,13 +1,21 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type { NotificationDb, NotificationsDatabase } from './notificationsDatabase';
 
+const mapNotification = (row: NotificationDb): NotificationDb => ({
+  ...row,
+  params: typeof row.params === 'string' ? JSON.parse(row.params) : row.params
+});
+
 export class PostgresNotificationsDatabase
   extends PostgresDatabaseBase
   implements NotificationsDatabase
 {
   async createNotification(notification: NotificationDb) {
     const result = await this.sql`
-      INSERT INTO notification ${this.sql(notification)}
+      INSERT INTO notification ${this.sql({
+        ...notification,
+        params: notification.params === null ? null : JSON.stringify(notification.params)
+      })}
       ON CONFLICT (user_id, dedupe_key) DO NOTHING
     `.catch(normalizePostgresError);
     return result.count === 1;
@@ -28,7 +36,11 @@ export class PostgresNotificationsDatabase
       ORDER BY created_at DESC, id LIMIT ${options.limit} OFFSET ${options.offset}
     `.catch(normalizePostgresError);
     const { total, unread } = counts[0]!;
-    return { items: [...items], total: options.unreadOnly ? unread : total, unread };
+    return {
+      items: items.map(mapNotification),
+      total: options.unreadOnly ? unread : total,
+      unread
+    };
   }
 
   async markRead(

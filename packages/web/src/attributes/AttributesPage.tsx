@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Input } from '@hyllahq/components/Input';
@@ -15,7 +16,7 @@ import { useState } from 'react';
 import { useCan } from '../auth/workspaceAccess';
 import { PageHeader } from '../routes/PageHeader';
 import styles from './AttributesPage.module.css';
-import { typeLabel } from '../attributeTypes/registry';
+import { typeLabel } from '../i18n/labels';
 import { scopeLabel } from './scopeLabel';
 import { attributeGroupsQuery, attributesQuery, errorMessage } from './attributeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -34,11 +35,11 @@ const AttributeTable = ({
   <Table>
     <TableHeader>
       <TableRow>
-        <TableHead>Attribute</TableHead>
-        <TableHead>Type</TableHead>
-        <TableHead>Group</TableHead>
-        <TableHead>Scope</TableHead>
-        <TableHead>Status</TableHead>
+        <TableHead>{t('common.attribute')}</TableHead>
+        <TableHead>{t('common.type')}</TableHead>
+        <TableHead>{t('attributes.group')}</TableHead>
+        <TableHead>{t('common.scope2')}</TableHead>
+        <TableHead>{t('common.status')}</TableHead>
       </TableRow>
     </TableHeader>
     <TableBody>
@@ -74,7 +75,9 @@ const AttributeTable = ({
               : '—'}
           </TableCell>
           <TableCell className={styles.muted}>{scopeLabel(attribute.scope)}</TableCell>
-          <TableCell className={styles.muted}>{attribute.archived ? 'Archived' : ''}</TableCell>
+          <TableCell className={styles.muted}>
+            {attribute.archived ? t('attributes.archived') : ''}
+          </TableCell>
         </TableRow>
       ))}
     </TableBody>
@@ -120,20 +123,23 @@ export const AttributesPage = ({ groupId }: { groupId?: string }) => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow={group ? 'Attribute group' : 'Model'}
-        title={group?.label ?? 'Attributes'}
+        eyebrow={group ? t('attributes.attributeGroup') : t('common.model')}
+        title={group?.label ?? t('common.attributes')}
         subtitle={
           !attributes.data
             ? undefined
             : groupId === undefined
-              ? `${attributes.data.length} attributes in ${groupList.length} groups`
-              : `${inScope.length} attributes`
+              ? t('attributes.attributesInGroups', {
+                  total: attributes.data.length,
+                  total2: groupList.length
+                })
+              : t('attributes.attributes2', { total: inScope.length })
         }
       >
         <Input
           className={styles.filter}
-          aria-label="Filter attributes"
-          placeholder="Filter by name or code"
+          aria-label={t('attributes.filterAttributes')}
+          placeholder={t('attributes.filterByNameOrCode')}
           value={filter}
           onChange={event => setFilter(event.target.value)}
         />
@@ -147,18 +153,20 @@ export const AttributesPage = ({ groupId }: { groupId?: string }) => {
               })
             }
           >
-            New attribute
+            {t('common.newAttribute')}
           </Button>
         )}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {groups.data && groupId !== undefined && !group && (
-        <p className={styles.empty}>This attribute group does not exist.</p>
+        <p className={styles.empty}>{t('attributes.thisAttributeGroupDoesNot')}</p>
       )}
       {attributes.data && inScope.length === 0 && (groupId === undefined || group) && (
         <p className={styles.empty}>
-          {groupId === undefined ? 'No attributes yet.' : 'No attributes in this group yet.'}
-          {canEdit ? ' Create the first one to get started.' : ''}
+          {groupId === undefined
+            ? t('common.noAttributesYet')
+            : t('attributes.noAttributesInThisGroup')}
+          {canEdit ? t('attributes.createTheFirstOneTo') : ''}
         </p>
       )}
       {shown.length > 0 && (
@@ -176,7 +184,7 @@ export const AttributesPage = ({ groupId }: { groupId?: string }) => {
         />
       )}
       {query && shown.length === 0 && all.length > 0 && (
-        <p className={styles.empty}>No attributes match.</p>
+        <p className={styles.empty}>{t('attributes.noAttributesMatch')}</p>
       )}
     </div>
   );

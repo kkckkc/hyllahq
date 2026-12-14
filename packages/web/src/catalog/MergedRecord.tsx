@@ -1,3 +1,5 @@
+import { rich } from '../i18n/rich';
+import { format, t } from '../i18n/i18n';
 import type { Entity, MergedFrom } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
 import { useQuery } from '@tanstack/react-query';
@@ -5,8 +7,6 @@ import { Link } from '@tanstack/react-router';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { entityTreeQuery } from './entityDetailQueries';
 import styles from './MergedRecord.module.css';
-
-const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** What the address of a merged record shows: where it went, and the way there. */
 export const MergedRecord = ({
@@ -24,12 +24,18 @@ export const MergedRecord = ({
   const survivor = tree.data?.items.find(item => item.id === survivorId)?.title ?? survivorId;
   return (
     <div className={styles.page}>
-      <h1 className={styles.title}>This record isn’t here any more</h1>
+      <h1 className={styles.title}>{t('catalog.thisRecordIsntHereAny')}</h1>
       <p className={styles.text}>
-        {merged.label} was merged into {survivor}
-        {merged.merged_by_name === null ? '' : ` by ${merged.merged_by_name}`} on{' '}
-        <time dateTime={merged.merged_at}>{day.format(new Date(merged.merged_at))}</time>. Its
-        variants, history and links moved with it.
+        {rich(
+          merged.merged_by_name === null
+            ? t('catalog.wasMergedInto', { record: merged.label, survivor })
+            : t('catalog.wasMergedIntoBy', {
+                record: merged.label,
+                survivor,
+                user: merged.merged_by_name
+              }),
+          { date: <time dateTime={merged.merged_at}>{format().date(merged.merged_at)}</time> }
+        )}
       </p>
       <Button
         nativeButton={false}
@@ -40,12 +46,12 @@ export const MergedRecord = ({
           />
         }
       >
-        Go to {survivor}
+        {t('catalog.goTo', { survivor })}
       </Button>
       <p className={styles.text}>
-        Not what you were after?{' '}
+        {t('catalog.notWhatYouWereAfter')}{' '}
         <Link to="/$workspace/catalog/$entityTypeId" params={{ workspace, entityTypeId }}>
-          Search the list
+          {t('catalog.searchTheList')}
         </Link>
       </p>
     </div>

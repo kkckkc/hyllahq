@@ -1,6 +1,8 @@
+import { t } from '../i18n/i18n';
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@hyllahq/components/Menu';
 import { ThemeSubmenu } from '@hyllahq/components/theme/ThemeSubmenu';
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate, useParams } from '@tanstack/react-router';
 import { currentUserQuery } from '../auth/session';
 import { useSignOut } from '../auth/useSignOut';
 import { useState } from 'react';
@@ -25,6 +27,8 @@ export const UserSection = () => {
   const { data: devConfig } = useQuery(devConfigQuery);
 
   const signOut = useSignOut();
+  const navigate = useNavigate();
+  const { workspace } = useParams({ strict: false });
 
   if (!user) return null;
 
@@ -36,18 +40,27 @@ export const UserSection = () => {
             {initials(user.display_name)}
           </span>
           <span className={styles.name}>{user.display_name}</span>
-          {user.is_admin && <span className={styles.role}>Admin</span>}
+          {user.is_admin && <span className={styles.role}>{t('routes.admin')}</span>}
         </MenuTrigger>
         <MenuContent side="top">
+          {workspace !== undefined && (
+            <MenuItem
+              onClick={() => navigate({ to: '/$workspace/account', params: { workspace } })}
+            >
+              {t('account.menuItem')}
+            </MenuItem>
+          )}
           <ThemeSubmenu />
           {devConfig?.userSwitcherEnabled && (
-            <MenuItem onClick={() => setSwitchingUser(true)}>Switch user (dev)</MenuItem>
+            <MenuItem onClick={() => setSwitchingUser(true)}>{t('common.switchUserDev')}</MenuItem>
           )}
           <MenuSeparator />
           {user.can_change_password && (
-            <MenuItem onClick={() => setChangingPassword(true)}>Change password</MenuItem>
+            <MenuItem onClick={() => setChangingPassword(true)}>
+              {t('common.changePassword')}
+            </MenuItem>
           )}
-          <MenuItem onClick={signOut}>Sign out</MenuItem>
+          <MenuItem onClick={signOut}>{t('common.signOut')}</MenuItem>
         </MenuContent>
       </Menu>
       {changingPassword && (

@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -28,7 +29,7 @@ export const EntityTypesIndexPage = () => {
       {entityTypes.error
         ? errorMessage(entityTypes.error)
         : entityTypes.data
-          ? 'No entity types yet.'
+          ? t('entities.noEntityTypesYet')
           : ''}
     </p>
   );
@@ -51,7 +52,7 @@ export const EntityTypePage = ({ entityTypeId }: { entityTypeId: string }) => {
         {failure
           ? errorMessage(failure)
           : entityTypes.data
-            ? 'This entity type does not exist.'
+            ? t('entities.thisEntityTypeDoesNot')
             : ''}
       </p>
     );

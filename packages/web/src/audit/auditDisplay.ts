@@ -1,28 +1,18 @@
+import { format, t } from '../i18n/i18n';
 import type { AuditEntry } from '@hyllahq/api-types/auditContract';
 
-const dayKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-
-/** The day of an event in local time: Today, Yesterday, or the date. */
+/** The day of an event in the user's time zone: Today, Yesterday, or the date. */
 export const dayLabel = (iso: string, now: Date) => {
-  const date = new Date(iso);
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (dayKey(date) === dayKey(now)) return 'Today';
-  if (dayKey(date) === dayKey(yesterday)) return 'Yesterday';
-  return date.toLocaleDateString(undefined, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' })
-  });
+  const { date, dayKey, dayMonth, weekday } = format();
+  const day = dayKey(iso);
+  if (day === dayKey(now)) return t('common.today');
+  if (day === dayKey(new Date(now.getTime() - 86_400_000))) return t('common.yesterday');
+  const shown = day.slice(0, 4) === dayKey(now).slice(0, 4) ? dayMonth(iso) : date(iso);
+  return `${weekday(iso, 'short')} ${shown}`;
 };
 
-/** The time of an event in local time, as hours and minutes. */
-export const timeLabel = (iso: string) =>
-  new Date(iso).toLocaleTimeString(undefined, {
-    hour: '2-digit',
-    minute: '2-digit'
-  });
+/** The time of an event in the user's time zone, as hours and minutes. */
+export const timeLabel = (iso: string) => format().time(iso);
 
 /** Consecutive events of the same day, keeping their order. */
 export const groupByDay = <T extends { created_at: string }>(entries: T[], now: Date) =>

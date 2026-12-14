@@ -1,5 +1,6 @@
+import { t } from '../i18n/i18n';
 import type { QualityCell, QualityCriterion } from '@hyllahq/api-types/qualityContract';
-import { criterionKindLabels } from '@hyllahq/api-types/quality';
+import { criterionKindLabel } from '../i18n/labels';
 
 type Names = {
   attribute: (id: string) => string;
@@ -8,7 +9,7 @@ type Names = {
 
 /** What a criterion asks for, in a few words. */
 export const describeCriterion = (criterion: QualityCriterion, names: Names): string => {
-  const label = criterionKindLabels[criterion.kind];
+  const label = criterionKindLabel(criterion.kind);
   switch (criterion.kind) {
     case 'text_length': {
       const { attribute_id, min, max, unit } = criterion.config;
@@ -16,19 +17,20 @@ export const describeCriterion = (criterion: QualityCriterion, names: Names): st
         min !== undefined && max !== undefined
           ? `${min}–${max}`
           : min !== undefined
-            ? `at least ${min}`
-            : `at most ${max}`;
+            ? t('quality.rangeAtLeast', { value: min })
+            : t('quality.rangeAtMost', { value: max });
       return `${label}: ${names.attribute(attribute_id)}, ${range} ${unit}`;
     }
     case 'image_count': {
       const { min, role_code } = criterion.config;
-      const role = role_code === undefined ? '' : ` in ${names.role(role_code)}`;
-      return `${label}: at least ${min}${role}`;
+      return role_code === undefined
+        ? t('quality.minImages', { label, min })
+        : t('quality.minImagesInRole', { label, min, role: names.role(role_code) });
     }
     case 'spelling': {
       const { attribute_ids } = criterion.config;
       return attribute_ids.length === 0
-        ? `${label}: all text`
+        ? t('quality.allText', { label })
         : `${label}: ${attribute_ids.map(names.attribute).join(', ')}`;
     }
     default:
@@ -41,7 +43,7 @@ export const failedCriteria = (cell: QualityCell, attribute: (id: string) => str
   cell.criteria
     .filter(result => result.fraction !== null && result.fraction < 1)
     .map(result => {
-      const label = criterionKindLabels[result.kind];
+      const label = criterionKindLabel(result.kind);
       return {
         id: result.criterion_id,
         text:
@@ -57,10 +59,8 @@ export const spellingNote = (cell: QualityCell, checker: string): string | undef
     .filter(result => result.kind === 'spelling')
     .map(result => result.status);
   if (statuses.includes('unavailable')) {
-    return 'The spell checker could not be reached; it is tried again later.';
+    return t('quality.checkerUnreachable');
   }
   if (!statuses.includes('unsupported')) return undefined;
-  return checker === 'none'
-    ? 'Spelling is not checked: no spell checker is configured.'
-    : 'Spelling is not checked for this language.';
+  return checker === 'none' ? t('quality.noChecker') : t('quality.languageUnsupported');
 };

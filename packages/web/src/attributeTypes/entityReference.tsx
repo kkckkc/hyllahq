@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { Input } from '@hyllahq/components/Input';
 import { Switch } from '@hyllahq/components/Switch';
@@ -17,8 +18,8 @@ const ValueField = ({ attribute, draft, disabled, onChange }: InputProps) =>
       disabled={disabled}
       placeholder={
         attribute.type === 'entity_reference' && attribute.config.multiple
-          ? 'Record ids, separated by commas'
-          : 'Record id'
+          ? t('attributeTypes.recordIdsSeparatedByCommas')
+          : t('attributeTypes.recordId')
       }
       value={draft.items.join(', ')}
       onChange={event =>
@@ -39,7 +40,7 @@ const Settings = ({ draft, editing, change }: SettingsProps) => {
   return (
     <>
       <fieldset>
-        <legend>Allowed entity types</legend>
+        <legend>{t('attributeTypes.allowedEntityTypes')}</legend>
         {entityTypes.map(entityType => (
           <label key={entityType.code} style={{ display: 'block' }}>
             <input
@@ -62,7 +63,7 @@ const Settings = ({ draft, editing, change }: SettingsProps) => {
         disabled={editing}
         onCheckedChange={multiple => change({ multiple })}
       >
-        Allow several entities
+        {t('attributeTypes.allowSeveralEntities')}
       </Switch>
     </>
   );

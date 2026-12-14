@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Asset, AssetKind } from '@hyllahq/api-types/assetsContract';
 import type { AssetRole } from '@hyllahq/api-types/assetLinksContract';
 import { Button } from '@hyllahq/components/Button';
@@ -57,7 +58,7 @@ const rowOfFile = (
     role: defaultRole(roles, kind),
     levelId,
     status: kind === null ? 'failed' : 'idle',
-    ...(kind === null ? { error: 'Not a type assets can have' } : {})
+    ...(kind === null ? { error: t('assets.notATypeAssetsCan') } : {})
   };
 };
 
@@ -85,12 +86,12 @@ const LibraryPicker = ({
   return (
     <div>
       <label className={styles.blockLabel} htmlFor="library-search">
-        Library
+        {t('assets.library')}
       </label>
       <Input
         id="library-search"
         type="search"
-        placeholder="Search by file name"
+        placeholder={t('assets.searchByFileName')}
         value={search}
         onChange={event => setSearch(event.target.value)}
       />
@@ -99,7 +100,7 @@ const LibraryPicker = ({
           {errorMessage(list.error)}
         </p>
       ) : (list.data?.items.length ?? 0) === 0 && !list.isPending ? (
-        <p className={styles.empty}>No assets match.</p>
+        <p className={styles.empty}>{t('assets.noAssetsMatch')}</p>
       ) : (
         <ul className={styles.picker}>
           {list.data?.items.map(asset => (
@@ -172,7 +173,7 @@ export const AddAssetsDialog = ({
         failures += 1;
         change(row.key, {
           status: 'failed',
-          error: 'No role takes this kind of asset'
+          error: t('assets.noRoleTakesThisKind')
         });
         continue;
       }
@@ -209,12 +210,10 @@ export const AddAssetsDialog = ({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {mode === 'upload' ? 'Upload assets' : 'Link assets from the library'}
+            {mode === 'upload' ? t('assets.uploadAssets') : t('assets.linkAssetsFromTheLibrary')}
           </DialogTitle>
           <DialogDescription>
-            {mode === 'upload'
-              ? 'The files go to the asset library, then are linked in the role and on the level you choose.'
-              : 'Choose assets, then the role and the level for each. An asset can be linked on any number of records.'}
+            {mode === 'upload' ? t('assets.theFilesGoToThe') : t('assets.chooseAssetsThenTheRole')}
           </DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
@@ -241,9 +240,9 @@ export const AddAssetsDialog = ({
                         </span>
                         <span className={styles.rowStatus} role={row.error ? 'alert' : undefined}>
                           {row.status === 'done'
-                            ? 'Linked'
+                            ? t('assets.linked')
                             : row.status === 'working'
-                              ? 'Working…'
+                              ? t('assets.working')
                               : (row.error ??
                                 (row.asset
                                   ? assetFacts(row.asset)
@@ -260,8 +259,8 @@ export const AddAssetsDialog = ({
                       >
                         <SelectTrigger
                           size="sm"
-                          placeholder="Role"
-                          aria-label={`Role of ${row.name}`}
+                          placeholder={t('common.role')}
+                          aria-label={t('assets.roleOf', { row: row.name })}
                         />
                         <SelectContent>
                           {choices.map(choice => (
@@ -277,7 +276,10 @@ export const AddAssetsDialog = ({
                         disabled={locked || row.kind === null}
                         onValueChange={value => change(row.key, { levelId: String(value) })}
                       >
-                        <SelectTrigger size="sm" aria-label={`Level of ${row.name}`} />
+                        <SelectTrigger
+                          size="sm"
+                          aria-label={t('assets.levelOf', { row: row.name })}
+                        />
                         <SelectContent>
                           {levelItems.map(level => (
                             <SelectItem key={level.value} value={level.value}>
@@ -294,10 +296,10 @@ export const AddAssetsDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" disabled={busy} onClick={onClose}>
-              {rows.some(row => row.status === 'done') ? 'Close' : 'Cancel'}
+              {rows.some(row => row.status === 'done') ? t('common.close') : t('common.cancel')}
             </Button>
             <Button type="submit" disabled={busy || ready.length === 0}>
-              {busy ? 'Adding…' : `Add ${ready.length} ${ready.length === 1 ? 'asset' : 'assets'}`}
+              {busy ? t('common.adding') : t('assets.addAssets', { count: ready.length })}
             </Button>
           </DialogActions>
         </DialogForm>

@@ -39,7 +39,7 @@ describe('displayValue', () => {
     expect(displayValue(12)).toBe('12');
     expect(displayValue(true)).toBe('Yes');
     expect(displayValue(['a', 'b'])).toBe('a, b');
-    expect(displayValue({ amount: 20000, unit: 'mm' })).toBe('20000 mm');
+    expect(displayValue({ amount: 20000, unit: 'mm' })).toBe('20,000 mm');
     expect(displayValue(undefined)).toBe('');
   });
 });

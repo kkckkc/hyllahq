@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { type Access, authorize, authorizeSomewhere } from '@hyllahq/api-types/permissions';
 
 export type NavContext = {
@@ -36,117 +37,255 @@ const canManageMembers = ({ access }: NavContext) =>
  * palette both read this, so they offer a user the same pages.
  */
 export const PAGES = [
-  { id: 'home', label: 'Home', section: 'top', to: '/$workspace' },
+  {
+    id: 'home',
+    get label() {
+      return t('navigation.home');
+    },
+    section: 'top',
+    to: '/$workspace'
+  },
   {
     id: 'inbox',
-    label: 'Inbox',
+    get label() {
+      return t('common.inbox');
+    },
     section: 'top',
     to: '/$workspace/inbox',
-    keywords: 'notifications'
+    get keywords() {
+      return t('navigation.keywordsInbox');
+    }
   },
-  { id: 'categories', label: 'Categories', section: 'products', to: '/$workspace/category-trees' },
-  { id: 'assets', label: 'Assets', section: 'products', to: '/$workspace/assets' },
-  { id: 'changes', label: 'Changes', section: 'products', to: '/$workspace/changes' },
-  { id: 'attributes', label: 'Attributes', section: 'model', to: '/$workspace/attributes' },
-  { id: 'entity-types', label: 'Entity types', section: 'model', to: '/$workspace/entity-types' },
+  {
+    id: 'categories',
+    get label() {
+      return t('common.categories');
+    },
+    section: 'products',
+    to: '/$workspace/category-trees'
+  },
+  {
+    id: 'assets',
+    get label() {
+      return t('common.assets');
+    },
+    section: 'products',
+    to: '/$workspace/assets'
+  },
+  {
+    id: 'changes',
+    get label() {
+      return t('common.changes');
+    },
+    section: 'products',
+    to: '/$workspace/changes'
+  },
+  {
+    id: 'attributes',
+    get label() {
+      return t('common.attributes');
+    },
+    section: 'model',
+    to: '/$workspace/attributes'
+  },
+  {
+    id: 'entity-types',
+    get label() {
+      return t('common.entityTypes');
+    },
+    section: 'model',
+    to: '/$workspace/entity-types'
+  },
   {
     id: 'relation-types',
-    label: 'Relation types',
+    get label() {
+      return t('common.relationTypes');
+    },
     section: 'model',
     to: '/$workspace/relation-types'
   },
-  { id: 'asset-roles', label: 'Asset roles', section: 'model', to: '/$workspace/asset-roles' },
-  { id: 'catalogs', label: 'Catalogs', section: 'distribution', to: '/$workspace/catalogs' },
-  { id: 'channels', label: 'Channels', section: 'distribution', to: '/$workspace/channels' },
+  {
+    id: 'asset-roles',
+    get label() {
+      return t('common.assetRoles');
+    },
+    section: 'model',
+    to: '/$workspace/asset-roles'
+  },
+  {
+    id: 'catalogs',
+    get label() {
+      return t('common.catalogs');
+    },
+    section: 'distribution',
+    to: '/$workspace/catalogs'
+  },
+  {
+    id: 'channels',
+    get label() {
+      return t('common.channels');
+    },
+    section: 'distribution',
+    to: '/$workspace/channels'
+  },
   {
     id: 'completeness',
-    label: 'Completeness',
+    get label() {
+      return t('common.completeness');
+    },
     section: 'distribution',
     to: '/$workspace/completeness'
   },
   {
     id: 'quality',
-    label: 'Quality',
+    get label() {
+      return t('common.quality');
+    },
     section: 'distribution',
     to: '/$workspace/quality',
-    keywords: 'score spelling dictionary'
+    get keywords() {
+      return t('navigation.keywordsQuality');
+    }
   },
   {
     id: 'import',
-    label: 'Import',
+    get label() {
+      return t('common.import');
+    },
     section: 'data',
     to: '/$workspace/import',
     visible: canEditRecords,
-    keywords: 'upload csv excel'
+    get keywords() {
+      return t('navigation.keywordsImport');
+    }
   },
   {
     id: 'import-sources',
-    label: 'Import sources',
+    get label() {
+      return t('common.importSources');
+    },
     section: 'data',
     to: '/$workspace/import-sources'
   },
-  { id: 'conflicts', label: 'Conflicts', section: 'data', to: '/$workspace/conflicts' },
-  { id: 'jobs', label: 'Jobs', section: 'data', to: '/$workspace/jobs', keywords: 'export' },
-  { id: 'settings', label: 'Settings', section: 'system', to: '/$workspace/settings' },
+  {
+    id: 'conflicts',
+    get label() {
+      return t('common.conflicts');
+    },
+    section: 'data',
+    to: '/$workspace/conflicts'
+  },
+  {
+    id: 'jobs',
+    get label() {
+      return t('common.jobs');
+    },
+    section: 'data',
+    to: '/$workspace/jobs',
+    get keywords() {
+      return t('navigation.keywordsJobs');
+    }
+  },
+  {
+    id: 'settings',
+    get label() {
+      return t('common.settings');
+    },
+    section: 'system',
+    to: '/$workspace/settings'
+  },
   {
     id: 'languages',
-    label: 'Languages',
+    get label() {
+      return t('common.languages');
+    },
     section: 'settings',
     to: '/$workspace/settings/locales',
-    keywords: 'locales'
+    get keywords() {
+      return t('navigation.keywordsLanguages');
+    }
   },
   {
     id: 'members',
-    label: 'Members & roles',
+    get label() {
+      return t('common.membersRoles');
+    },
     section: 'settings',
     to: '/$workspace/settings/members',
     visible: canManageMembers,
-    keywords: 'access permissions'
+    get keywords() {
+      return t('navigation.keywordsMembers');
+    }
   },
   {
     id: 'service-accounts',
-    label: 'Service accounts',
+    get label() {
+      return t('common.serviceAccounts');
+    },
     section: 'settings',
     to: '/$workspace/settings/service-accounts',
     visible: canManageMembers
   },
   {
     id: 'users',
-    label: 'Users',
+    get label() {
+      return t('common.users');
+    },
     section: 'settings',
     to: '/$workspace/settings/users',
     visible: ({ user }) => user?.can_manage_users === true
   },
   {
     id: 'api-tokens',
-    label: 'API tokens',
+    get label() {
+      return t('common.apiTokens');
+    },
     section: 'settings',
     to: '/$workspace/settings/api-tokens'
   },
-  { id: 'webhooks', label: 'Webhooks', section: 'settings', to: '/$workspace/settings/webhooks' },
+  {
+    id: 'webhooks',
+    get label() {
+      return t('common.webhooks');
+    },
+    section: 'settings',
+    to: '/$workspace/settings/webhooks'
+  },
   {
     id: 'copy-model',
-    label: 'Copy model',
+    get label() {
+      return t('common.copyModel');
+    },
     section: 'settings',
     to: '/$workspace/settings/model',
     visible: ({ access }) => access !== undefined && authorize(access, 'schema.edit'),
-    keywords: 'export import promote workspace configuration'
+    get keywords() {
+      return t('navigation.keywordsCopyModel');
+    }
   },
   {
     id: 'audit-log',
-    label: 'Audit log',
+    get label() {
+      return t('common.auditLog');
+    },
     section: 'settings',
     to: '/$workspace/settings/audit-log',
     visible: ({ access }) => access !== undefined && authorize(access, 'audit.view'),
-    keywords: 'history'
+    get keywords() {
+      return t('navigation.keywordsAuditLog');
+    }
   },
   {
     id: 'system-jobs',
-    label: 'Jobs',
+    get label() {
+      return t('common.jobs');
+    },
     section: 'settings',
     to: '/$workspace/settings/jobs',
     visible: ({ user }) => user?.is_admin === true,
-    keywords: 'schedules'
+    get keywords() {
+      return t('navigation.keywordsSystemJobs');
+    }
   }
 ] as const satisfies readonly Page[];
 

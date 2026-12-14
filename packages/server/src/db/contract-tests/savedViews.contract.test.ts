@@ -118,6 +118,7 @@ for (const { driver, create, skip } of databases) {
         change_request_id: null,
         view_id: own.id,
         job_run_id: null,
+        params: null,
         title: 'Changed',
         body: '',
         dedupe_key: 'k',

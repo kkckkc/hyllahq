@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Catalog } from '@hyllahq/api-types/catalogsContract';
 import {
   AlertDialog,
@@ -52,25 +53,26 @@ export const CatalogsPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Distribution"
-        title="Catalogs"
-        subtitle={catalogs.data ? `${catalogs.data.length} catalogs` : undefined}
+        eyebrow={t('common.distribution')}
+        title={t('common.catalogs')}
+        subtitle={
+          catalogs.data ? t('catalogs.catalogs2', { total: catalogs.data.length }) : undefined
+        }
       >
-        {canEdit && <Button onClick={() => setDialog({ catalog: null })}>New catalog</Button>}
+        {canEdit && (
+          <Button onClick={() => setDialog({ catalog: null })}>{t('catalogs.newCatalog')}</Button>
+        )}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {catalogs.data?.length === 0 && (
-        <p className={styles.muted}>
-          No catalogs yet. A catalog groups an assortment and the channels that publish it, such as
-          the products sold in one country.
-        </p>
+        <p className={styles.muted}>{t('catalogs.noCatalogsYetACatalog')}</p>
       )}
       {catalogList.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Catalog</TableHead>
-              <TableHead>Channels</TableHead>
+              <TableHead>{t('common.catalog')}</TableHead>
+              <TableHead>{t('common.channels')}</TableHead>
               {canEdit && <TableHead />}
             </TableRow>
           </TableHeader>
@@ -82,7 +84,7 @@ export const CatalogsPage = () => {
                 </TableCell>
                 <TableCell>
                   {channelsOf(catalog.code).length === 0 ? (
-                    <span className={styles.muted}>None</span>
+                    <span className={styles.muted}>{t('common.none')}</span>
                   ) : (
                     channelsOf(catalog.code)
                       .map(channel => channel.label)
@@ -98,7 +100,7 @@ export const CatalogsPage = () => {
                         size="sm"
                         onClick={() => setDialog({ catalog })}
                       >
-                        Edit
+                        {t('common.edit')}
                       </Button>
                       <Button
                         variant="ghost"
@@ -109,7 +111,7 @@ export const CatalogsPage = () => {
                           setDeleting(catalog);
                         }}
                       >
-                        Delete
+                        {t('common.delete')}
                       </Button>
                     </span>
                   </TableCell>
@@ -128,19 +130,17 @@ export const CatalogsPage = () => {
       )}
       <AlertDialog open={deleting !== null} onOpenChange={open => !open && setDeleting(null)}>
         <AlertDialogContent>
-          <AlertDialogTitle>Delete {deleting?.label}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            A catalog that a channel still belongs to cannot be deleted.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{t('common.delete2', { deleting: deleting?.label })}</AlertDialogTitle>
+          <AlertDialogDescription>{t('catalogs.aCatalogThatAChannel')}</AlertDialogDescription>
           <AlertDialogActions>
             <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-              Cancel
+              {t('common.cancel')}
             </AlertDialogClose>
             <AlertDialogClose
               render={<Button tone="danger" />}
               onClick={() => deleting && remove.mutate(deleting.code)}
             >
-              Delete
+              {t('common.delete')}
             </AlertDialogClose>
           </AlertDialogActions>
         </AlertDialogContent>

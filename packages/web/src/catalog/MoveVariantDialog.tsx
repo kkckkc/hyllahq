@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { EntityTreeItem } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
@@ -64,25 +65,22 @@ export const MoveVariantDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Move to another parent</DialogTitle>
-          <DialogDescription>
-            The variant keeps its own values and takes everything below it along. Values it inherits
-            will come from the new parent.
-          </DialogDescription>
+          <DialogTitle>{t('catalog.moveToAnotherParent2')}</DialogTitle>
+          <DialogDescription>{t('catalog.theVariantKeepsItsOwn')}</DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             {targets.length === 0 ? (
-              <p>There is no other parent at this level to move to.</p>
+              <p>{t('catalog.thereIsNoOtherParent')}</p>
             ) : (
               <Field>
-                <FieldLabel>New parent</FieldLabel>
+                <FieldLabel>{t('catalog.newParent')}</FieldLabel>
                 <Select
                   items={targets}
                   value={parentId}
                   onValueChange={value => setParentId(String(value))}
                 >
-                  <SelectTrigger aria-label="New parent" />
+                  <SelectTrigger aria-label={t('catalog.newParent')} />
                   <SelectContent>
                     {targets.map(target => (
                       <SelectItem key={target.value} value={target.value}>
@@ -101,10 +99,10 @@ export const MoveVariantDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={parentId === null || move.isPending}>
-              {move.isPending ? 'Moving…' : 'Move'}
+              {move.isPending ? t('catalog.moving') : t('catalog.move')}
             </Button>
           </DialogActions>
         </DialogForm>

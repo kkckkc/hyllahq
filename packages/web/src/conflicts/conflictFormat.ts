@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type {
   ConflictResolution,
   ConflictStatus,
@@ -13,36 +14,58 @@ export const resolutionActions: {
 }[] = [
   {
     resolution: 'accept',
-    label: 'Use upstream',
-    hint: 'Show the upstream value and set the value set by hand aside'
+    get label() {
+      return t('conflicts.useUpstream');
+    },
+    get hint() {
+      return t('conflicts.showTheUpstreamValueAnd');
+    }
   },
   {
     resolution: 'reject',
-    label: 'Keep mine',
-    hint: 'Keep the value set by hand and reject the upstream value until it changes again'
+    get label() {
+      return t('conflicts.keepMine');
+    },
+    get hint() {
+      return t('conflicts.keepTheValueSetBy');
+    }
   },
   {
     resolution: 'dismiss',
-    label: 'Dismiss',
-    hint: 'Keep both and let the precedence of the attribute decide'
+    get label() {
+      return t('common.dismiss');
+    },
+    get hint() {
+      return t('conflicts.keepBothAndLetThe');
+    }
   }
 ];
 
 export const statusLabels: Record<ConflictStatus, string> = {
-  open: 'Open',
-  accepted: 'Upstream used',
-  rejected: 'Kept by hand',
-  dismissed: 'Dismissed',
-  superseded: 'Superseded'
+  get open() {
+    return t('conflicts.statusOpen');
+  },
+  get accepted() {
+    return t('conflicts.statusAccepted');
+  },
+  get rejected() {
+    return t('conflicts.statusRejected');
+  },
+  get dismissed() {
+    return t('conflicts.statusDismissed');
+  },
+  get superseded() {
+    return t('conflicts.statusSuperseded');
+  }
 };
 
 /** The confirmation shown once a conflict is settled. */
 export const resolvedMessage = (resolution: ConflictResolution, source: string) =>
   resolution === 'accept'
-    ? `Now using the value from ${sourceLabel(source)}`
+    ? t('conflicts.nowUsing', { source: sourceLabel(source) })
     : resolution === 'reject'
-      ? 'Kept the value set by hand'
-      : 'Conflict dismissed';
+      ? t('conflicts.keptByHand')
+      : t('conflicts.conflictDismissed');
 
 /** Where on the record the values meet: the locale and channel, or nothing when not scoped. */
 export const conflictScope = (conflict: Pick<ValueConflict, 'locale' | 'channel'>) =>

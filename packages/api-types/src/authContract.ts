@@ -2,6 +2,7 @@ import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { z } from 'zod';
 import { newPasswordSchema } from './usersContract';
+import { formatLocaleSchema, timeZoneSchema, uiLanguageSchema } from './preferences';
 
 /** What the login screen needs to know about the active auth provider. */
 const authConfigSchema = z.object({
@@ -30,7 +31,12 @@ const currentUserSchema = z.object({
   can_change_password: z
     .boolean()
     .describe('False when an external identity provider owns the account'),
-  can_manage_users: z.boolean().describe('True for administrators when users are managed here')
+  can_manage_users: z.boolean().describe('True for administrators when users are managed here'),
+  ui_language: uiLanguageSchema.nullable().describe('Interface language; null until chosen'),
+  time_zone: z.string().nullable().describe('IANA time zone name; null until chosen'),
+  format_locale: formatLocaleSchema
+    .nullable()
+    .describe('How numbers and dates are written; null until chosen')
 });
 
 const tokenSchema = z.string().min(1).max(256).describe('The secret from the emailed link');
@@ -146,6 +152,21 @@ export const authProtectedContract = {
     me: oc
       .meta(access('session'))
       .route({ method: 'GET', path: '/auth/me' })
+      .output(currentUserSchema),
+    updatePreferences: oc
+      .meta(access('session'))
+      .route({
+        method: 'PATCH',
+        path: '/auth/me/preferences',
+        description: "Changes the signed in user's language, time zone and formats"
+      })
+      .input(
+        z.object({
+          ui_language: uiLanguageSchema.optional(),
+          time_zone: timeZoneSchema.optional(),
+          format_locale: formatLocaleSchema.optional()
+        })
+      )
       .output(currentUserSchema),
     changePassword: oc
       .meta(access('session'))

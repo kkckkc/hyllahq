@@ -1,3 +1,5 @@
+import { rich } from '../i18n/rich';
+import { format, t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { Button } from '@hyllahq/components/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -38,11 +40,11 @@ export const QualityPanel = ({
     attributes.find(attribute => attribute.id === id)?.label ?? id;
 
   return (
-    <section className={styles.section} aria-label="Quality">
-      <h2 className={styles.sectionTitle}>Quality</h2>
+    <section className={styles.section} aria-label={t('common.quality')}>
+      <h2 className={styles.sectionTitle}>{t('common.quality')}</h2>
       {data.pending && (
         <p className={styles.muted} role="status">
-          Checking… the scores are being updated.
+          {t('quality.checkingTheScoresAreBeing')}
         </p>
       )}
       {ignore.error && <p role="alert">{errorMessage(ignore.error)}</p>}
@@ -55,7 +57,7 @@ export const QualityPanel = ({
             <li key={`${cell.channel}:${cell.locale}`}>
               {channelLabel}
               {cell.locale === '' ? '' : ` (${cell.locale})`}:{' '}
-              {cell.score === null ? 'not scored' : `${cell.score}%`}
+              {cell.score === null ? t('quality.notScored') : format().percent(cell.score)}
               <ul>
                 {failedCriteria(cell, attributeLabel).map(failed => (
                   <li key={failed.id}>{failed.text}</li>
@@ -66,7 +68,9 @@ export const QualityPanel = ({
                       {attributeLabel(entry.attribute_id)}: “<span lang={cell.locale}>{word}</span>”
                       {suggestions.length > 0 && (
                         <>
-                          , did you mean <span lang={cell.locale}>{suggestions.join(', ')}</span>?
+                          {rich(t('quality.didYouMean'), {
+                            words: <span lang={cell.locale}>{suggestions.join(', ')}</span>
+                          })}
                         </>
                       )}{' '}
                       {canIgnore && (
@@ -76,10 +80,13 @@ export const QualityPanel = ({
                           variant="ghost"
                           tone="neutral"
                           disabled={ignore.isPending}
-                          aria-label={`Add ${word} to the ${cell.locale} dictionary`}
+                          aria-label={t('quality.addToTheDictionary', {
+                            word,
+                            locale: cell.locale
+                          })}
                           onClick={() => ignore.mutate({ word, locale: cell.locale })}
                         >
-                          Add to dictionary
+                          {t('quality.addToDictionary')}
                         </Button>
                       )}
                     </li>

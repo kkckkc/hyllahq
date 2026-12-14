@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Input } from '@hyllahq/components/Input';
 import { useState } from 'react';
 import styles from './EditableTitle.module.css';
@@ -45,7 +46,7 @@ export const EditableTitle = ({
     <button
       type="button"
       className={styles.button}
-      title="Click to rename"
+      title={t('entities.clickToRename')}
       onClick={() => {
         setText(value);
         setEditing(true);

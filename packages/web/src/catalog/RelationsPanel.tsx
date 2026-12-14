@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { RelationOption } from './relationGroups';
 import { Button } from '@hyllahq/components/Button';
 import { CloseIcon, PlusIcon } from '@hyllahq/components/icons';
@@ -11,12 +12,7 @@ import { api } from '../lib/apiClient';
 import { relationTypesQuery } from '../relations/relationQueries';
 import { AddRelationDialog } from './AddRelationDialog';
 import styles from './ClassificationPanel.module.css';
-import {
-  ClassificationSection,
-  countLabel,
-  ErrorBanner,
-  RelationsIcon
-} from './ClassificationSection';
+import { ClassificationSection, ErrorBanner, RelationsIcon } from './ClassificationSection';
 import { entityRelationsQuery } from './entityClassificationQueries';
 import { groupRelations } from './relationGroups';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -63,7 +59,10 @@ export const RelationsPanel = ({
       await remove.mutateAsync(item);
     } catch (error) {
       setFailure({
-        message: `Couldn't save: removing “${item.other_title}” failed (${errorMessage(error)}). Nothing was changed.`,
+        message: t('catalog.couldntSaveRemovingFailedNothing3', {
+          other_title: item.other_title,
+          errorMessage: errorMessage(error)
+        }),
         retry: () => void removeWithUndo(item)
       });
       return;
@@ -71,8 +70,8 @@ export const RelationsPanel = ({
     await refresh();
     const { relation } = item;
     toasts.add({
-      title: `Removed relation to ${item.other_title}`,
-      description: 'Both records stay.',
+      title: t('catalog.removedRelationTo', { other_title: item.other_title }),
+      description: t('catalog.bothRecordsStay'),
       actionProps: {
         children: 'Undo',
         onClick: () =>
@@ -87,7 +86,10 @@ export const RelationsPanel = ({
             })
             .then(refresh, error =>
               setFailure({
-                message: `Couldn't restore the relation to “${item.other_title}”: ${errorMessage(error)}`,
+                message: t('catalog.couldntRestoreTheRelationTo', {
+                  other_title: item.other_title,
+                  errorMessage: errorMessage(error)
+                }),
                 retry: () => void removeWithUndo(item)
               })
             )
@@ -103,8 +105,8 @@ export const RelationsPanel = ({
     <ClassificationSection
       id="relations-heading"
       icon={<RelationsIcon />}
-      title="Relations"
-      count={countLabel(relations.data?.length ?? 0, 'relation', 'relations')}
+      title={t('catalog.relations')}
+      count={t('catalog.relationCount', { count: relations.data?.length ?? 0 })}
       actions={
         canEdit && (
           <Button
@@ -115,15 +117,17 @@ export const RelationsPanel = ({
             onClick={() => setAdding('any')}
           >
             <PlusIcon />
-            Add relation
+            {t('catalog.addRelation')}
           </Button>
         )
       }
     >
       {loadFailure && (
         <ErrorBanner
-          message={`Couldn't load the relations: ${errorMessage(loadFailure)}`}
-          actionLabel="Retry"
+          message={t('catalog.couldntLoadTheRelations', {
+            errorMessage: errorMessage(loadFailure)
+          })}
+          actionLabel={t('catalog.retry')}
           onAction={() => {
             void relations.refetch();
             void types.refetch();
@@ -133,7 +137,7 @@ export const RelationsPanel = ({
       {failure && (
         <ErrorBanner
           message={failure.message}
-          actionLabel="Try again"
+          actionLabel={t('catalog.tryAgain')}
           onAction={() => {
             const { retry } = failure;
             setFailure(null);
@@ -152,7 +156,7 @@ export const RelationsPanel = ({
                 </span>
                 <span className={styles.relationBody}>
                   {item.other === null ? (
-                    <span className={styles.relationTitle}>Restricted record</span>
+                    <span className={styles.relationTitle}>{t('catalog.restrictedRecord')}</span>
                   ) : (
                     <Link
                       to="/$workspace/catalog/$entityTypeId/$entityId"
@@ -180,8 +184,8 @@ export const RelationsPanel = ({
                   <button
                     type="button"
                     className={`${styles.iconButton} ${styles.relationRemove}`}
-                    title="Remove"
-                    aria-label={`Remove relation to ${item.other_title}`}
+                    title={t('common.remove')}
+                    aria-label={t('catalog.removeRelationTo', { other_title: item.other_title })}
                     disabled={remove.isPending}
                     onClick={() => void removeWithUndo(item)}
                   >
@@ -194,7 +198,7 @@ export const RelationsPanel = ({
               <button
                 type="button"
                 className={styles.addCard}
-                aria-label={`Add ${group.label.toLowerCase()} relation`}
+                aria-label={t('catalog.addRelation2', { toLowerCase: group.label.toLowerCase() })}
                 onClick={() =>
                   setAdding({
                     typeCode: group.relations[0]!.relation.type_code,
@@ -202,14 +206,14 @@ export const RelationsPanel = ({
                   })
                 }
               >
-                + Add
+                {t('catalog.add2')}
               </button>
             )}
           </div>
         </div>
       ))}
       {groups.length === 0 && !relations.isPending && (
-        <p className={styles.empty}>This record has no relations.</p>
+        <p className={styles.empty}>{t('catalog.thisRecordHasNoRelations')}</p>
       )}
       {adding !== null && (
         <AddRelationDialog

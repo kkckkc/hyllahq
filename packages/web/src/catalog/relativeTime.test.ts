@@ -13,7 +13,7 @@ describe('relativeTime', () => {
   });
 
   it('shows the date for older changes and nothing for bad input', () => {
-    expect(relativeTime('2026-11-01T08:00:00Z', now)).toBe('2026-11-01');
+    expect(relativeTime('2026-11-01T08:00:00Z', now)).toBe('1 Nov 2026');
     expect(relativeTime('nope', now)).toBe('');
   });
 });

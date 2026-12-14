@@ -1,3 +1,4 @@
+import { format, t } from '../i18n/i18n';
 import type { AuditEntry } from '@hyllahq/api-types/auditContract';
 import { Button } from '@hyllahq/components/Button';
 import { Input } from '@hyllahq/components/Input';
@@ -23,38 +24,180 @@ const KINDS: {
   label: string;
   noun: string;
 }[] = [
-  { value: 'attribute', label: 'Attributes', noun: 'attribute' },
+  {
+    value: 'attribute',
+    get label() {
+      return t('common.attributes');
+    },
+    get noun() {
+      return t('audit.nounAttribute');
+    }
+  },
   {
     value: 'attribute_group',
-    label: 'Attribute groups',
-    noun: 'attribute group'
+    get label() {
+      return t('common.attributeGroups');
+    },
+    get noun() {
+      return t('audit.nounAttributeGroup');
+    }
   },
-  { value: 'entity_type', label: 'Entity types', noun: 'entity type' },
-  { value: 'family', label: 'Families', noun: 'family' },
+  {
+    value: 'entity_type',
+    get label() {
+      return t('common.entityTypes');
+    },
+    get noun() {
+      return t('audit.nounEntityType');
+    }
+  },
+  {
+    value: 'family',
+    get label() {
+      return t('audit.families');
+    },
+    get noun() {
+      return t('audit.nounFamily');
+    }
+  },
   {
     value: 'variant_definition',
-    label: 'Variant definitions',
-    noun: 'variant definition'
+    get label() {
+      return t('audit.variantDefinitions');
+    },
+    get noun() {
+      return t('audit.nounVariantDefinition');
+    }
   },
-  { value: 'entity', label: 'Records', noun: 'record' },
-  { value: 'value', label: 'Values', noun: 'value' },
-  { value: 'member', label: 'Members', noun: 'member' },
-  { value: 'role', label: 'Roles', noun: 'role' },
-  { value: 'import_source', label: 'Import sources', noun: 'import source' },
-  { value: 'channel', label: 'Channels', noun: 'channel' },
-  { value: 'locale', label: 'Locales', noun: 'locale' },
-  { value: 'catalog', label: 'Catalogs', noun: 'catalog' },
-  { value: 'category_tree', label: 'Category trees', noun: 'category tree' },
-  { value: 'category', label: 'Categories', noun: 'category' }
+  {
+    value: 'entity',
+    get label() {
+      return t('common.records');
+    },
+    get noun() {
+      return t('audit.nounRecord');
+    }
+  },
+  {
+    value: 'value',
+    get label() {
+      return t('common.values');
+    },
+    get noun() {
+      return t('audit.nounValue');
+    }
+  },
+  {
+    value: 'member',
+    get label() {
+      return t('common.members');
+    },
+    get noun() {
+      return t('audit.nounMember');
+    }
+  },
+  {
+    value: 'role',
+    get label() {
+      return t('common.roles');
+    },
+    get noun() {
+      return t('audit.nounRole');
+    }
+  },
+  {
+    value: 'import_source',
+    get label() {
+      return t('common.importSources');
+    },
+    get noun() {
+      return t('audit.nounImportSource');
+    }
+  },
+  {
+    value: 'channel',
+    get label() {
+      return t('common.channels');
+    },
+    get noun() {
+      return t('audit.nounChannel');
+    }
+  },
+  {
+    value: 'locale',
+    get label() {
+      return t('common.locales');
+    },
+    get noun() {
+      return t('audit.nounLocale');
+    }
+  },
+  {
+    value: 'catalog',
+    get label() {
+      return t('common.catalogs');
+    },
+    get noun() {
+      return t('audit.nounCatalog');
+    }
+  },
+  {
+    value: 'category_tree',
+    get label() {
+      return t('common.categoryTrees');
+    },
+    get noun() {
+      return t('audit.nounCategoryTree');
+    }
+  },
+  {
+    value: 'category',
+    get label() {
+      return t('common.categories');
+    },
+    get noun() {
+      return t('audit.nounCategory');
+    }
+  }
 ];
 
 const ACTIONS: { value: AuditEntry['action']; label: string }[] = [
-  { value: 'create', label: 'Created' },
-  { value: 'update', label: 'Updated' },
-  { value: 'delete', label: 'Deleted' },
-  { value: 'move', label: 'Moved' },
-  { value: 'migrate', label: 'Migrated' },
-  { value: 'merge', label: 'Merged' }
+  {
+    value: 'create',
+    get label() {
+      return t('audit.created');
+    }
+  },
+  {
+    value: 'update',
+    get label() {
+      return t('common.updated');
+    }
+  },
+  {
+    value: 'delete',
+    get label() {
+      return t('audit.deleted');
+    }
+  },
+  {
+    value: 'move',
+    get label() {
+      return t('audit.moved');
+    }
+  },
+  {
+    value: 'migrate',
+    get label() {
+      return t('audit.migrated');
+    }
+  },
+  {
+    value: 'merge',
+    get label() {
+      return t('audit.merged');
+    }
+  }
 ];
 
 /** The kind of a target as a noun in a sentence, like `attribute group`. */
@@ -65,15 +208,21 @@ const actionLabel = (action: string) =>
 /** The part of the workspace a kind of target belongs to, and whether it is worth singling out. */
 const areaOf = (kind: AuditEntry['target_kind']) =>
   kind === 'member' || kind === 'role'
-    ? { label: 'Permissions', tone: 'info' }
+    ? { label: t('common.permissions'), tone: 'info' }
     : kind === 'entity' || kind === 'value'
-      ? { label: 'Products', tone: 'muted' }
-      : { label: 'Data model', tone: 'muted' };
+      ? { label: t('common.products'), tone: 'muted' }
+      : { label: t('audit.dataModel'), tone: 'muted' };
 
 const ACTOR_KINDS: Record<ActorKind, string> = {
-  person: 'Person',
-  token: 'Token',
-  system: 'System'
+  get person() {
+    return t('audit.actorPerson');
+  },
+  get token() {
+    return t('audit.actorToken');
+  },
+  get system() {
+    return t('audit.actorSystem');
+  }
 };
 
 const keyOf = (entry: AuditEntry) => `${entry.sequence}:${entry.ordinal}`;
@@ -83,7 +232,7 @@ const summaryOf = (entry: AuditEntry) =>
 
 const Changes = ({ entry }: { entry: AuditEntry }) => {
   const fields = changedFields(entry.old_value, entry.new_value);
-  if (fields.length === 0) return <p className={styles.muted}>No field changed</p>;
+  if (fields.length === 0) return <p className={styles.muted}>{t('audit.noFieldChanged')}</p>;
   return (
     <ul className={styles.changes}>
       {fields.map(({ field, before, after }) => (
@@ -103,32 +252,28 @@ const Changes = ({ entry }: { entry: AuditEntry }) => {
 const Details = ({ entry, who }: { entry: AuditEntry; who: string }) => {
   const created = new Date(entry.created_at);
   const facts: [string, string, boolean][] = [
-    ['Target', entry.target_label ?? entry.target_id, false],
-    ['Target id', entry.target_id, true],
+    [t('audit.target'), entry.target_label ?? entry.target_id, false],
+    [t('audit.targetId'), entry.target_id, true],
     ...(entry.entity_id !== null && entry.entity_id !== entry.target_id
-      ? [['Record', entry.entity_id, true] as [string, string, boolean]]
+      ? [[t('audit.record'), entry.entity_id, true] as [string, string, boolean]]
       : []),
     ...(entry.schema_version !== null
-      ? [['Version', String(entry.schema_version), false] as [string, string, boolean]]
+      ? [[t('audit.version'), String(entry.schema_version), false] as [string, string, boolean]]
       : []),
-    ['Source', entry.source, true],
-    ['Event', `#${entry.sequence}.${entry.ordinal}`, true]
+    [t('common.source'), entry.source, true],
+    [t('audit.event'), `#${entry.sequence}.${entry.ordinal}`, true]
   ];
   return (
     <>
       <div className={styles.summary}>
         <span className={styles.summaryTitle}>{summaryOf(entry)}</span>
         <span className={styles.muted}>
-          {created.toLocaleString(undefined, {
-            dateStyle: 'medium',
-            timeStyle: 'short'
-          })}{' '}
-          · {who}
+          {format().dateTime(created)} · {who}
         </span>
         {entry.message && <span>{entry.message}</span>}
       </div>
       <div className={styles.block}>
-        <span className={styles.label}>Change</span>
+        <span className={styles.label}>{t('common.change')}</span>
         <div className={styles.diffCard}>
           <Changes entry={entry} />
         </div>
@@ -186,18 +331,16 @@ export const AuditLogPage = ({
     return (
       <div className={styles.page}>
         <div className={styles.header}>
-          <PageHeader eyebrow="Settings" title="Audit log" />
+          <PageHeader eyebrow={t('common.settings')} title={t('common.auditLog')} />
         </div>
-        <p className={`${styles.muted} ${styles.inset}`}>
-          You do not have access to the audit log.
-        </p>
+        <p className={`${styles.muted} ${styles.inset}`}>{t('audit.youDoNotHaveAccess')}</p>
       </div>
     );
   }
 
   const nameOf = (actor: string | null) =>
     actor === null
-      ? 'System'
+      ? t('common.system')
       : (members.data?.find(member => member.user_id === actor)?.display_name ??
         (actor === user.data?.id ? user.data.display_name : actor));
 
@@ -216,12 +359,12 @@ export const AuditLogPage = ({
     <div className={styles.page}>
       <div className={styles.header}>
         <PageHeader
-          eyebrow="Settings"
-          title="Audit log"
+          eyebrow={t('common.settings')}
+          title={t('common.auditLog')}
           subtitle={
             log.data
-              ? `Changes to the data model, records, members and roles · ${total} changes`
-              : 'Changes to the data model, records, members and roles'
+              ? t('audit.changesToTheDataModel', { total })
+              : t('audit.changesToTheDataModel2')
           }
         />
       </div>
@@ -229,13 +372,13 @@ export const AuditLogPage = ({
         <Input
           className={styles.search}
           type="search"
-          aria-label="Search the audit log"
-          placeholder="Search by name or id…"
+          aria-label={t('audit.searchTheAuditLog')}
+          placeholder={t('audit.searchByNameOrId')}
           value={typed}
           onChange={event => setTyped(event.target.value)}
         />
         <Select
-          items={[{ value: ALL, label: 'Any kind' }, ...KINDS]}
+          items={[{ value: ALL, label: t('audit.anyKind') }, ...KINDS]}
           value={search.kind ?? ALL}
           onValueChange={value =>
             setFilter({
@@ -243,9 +386,9 @@ export const AuditLogPage = ({
             })
           }
         >
-          <SelectTrigger aria-label="Kind" size="sm" />
+          <SelectTrigger aria-label={t('common.kind')} size="sm" />
           <SelectContent>
-            <SelectItem value={ALL}>Any kind</SelectItem>
+            <SelectItem value={ALL}>{t('audit.anyKind')}</SelectItem>
             {KINDS.map(item => (
               <SelectItem key={item.value} value={item.value}>
                 {item.label}
@@ -254,7 +397,7 @@ export const AuditLogPage = ({
           </SelectContent>
         </Select>
         <Select
-          items={[{ value: ALL, label: 'Any action' }, ...ACTIONS]}
+          items={[{ value: ALL, label: t('audit.anyAction') }, ...ACTIONS]}
           value={search.action ?? ALL}
           onValueChange={value =>
             setFilter({
@@ -262,9 +405,9 @@ export const AuditLogPage = ({
             })
           }
         >
-          <SelectTrigger aria-label="Action" size="sm" />
+          <SelectTrigger aria-label={t('common.action')} size="sm" />
           <SelectContent>
-            <SelectItem value={ALL}>Any action</SelectItem>
+            <SelectItem value={ALL}>{t('audit.anyAction')}</SelectItem>
             {ACTIONS.map(item => (
               <SelectItem key={item.value} value={item.value}>
                 {item.label}
@@ -275,7 +418,7 @@ export const AuditLogPage = ({
         {members.data && (
           <Select
             items={[
-              { value: ALL, label: 'Anyone' },
+              { value: ALL, label: t('audit.anyone') },
               ...members.data.map(member => ({
                 value: member.user_id,
                 label: member.display_name
@@ -284,9 +427,9 @@ export const AuditLogPage = ({
             value={search.actor ?? ALL}
             onValueChange={value => setFilter({ actor: value === ALL ? undefined : String(value) })}
           >
-            <SelectTrigger aria-label="Changed by" size="sm" />
+            <SelectTrigger aria-label={t('audit.changedBy')} size="sm" />
             <SelectContent>
-              <SelectItem value={ALL}>Anyone</SelectItem>
+              <SelectItem value={ALL}>{t('audit.anyone')}</SelectItem>
               {members.data.map(member => (
                 <SelectItem key={member.user_id} value={member.user_id}>
                   {member.display_name}
@@ -298,35 +441,35 @@ export const AuditLogPage = ({
         <Input
           className={styles.date}
           type="date"
-          aria-label="From date"
+          aria-label={t('audit.fromDate')}
           value={search.from ?? ''}
           onChange={event => setFilter({ from: event.target.value || undefined })}
         />
         <Input
           className={styles.date}
           type="date"
-          aria-label="To date"
+          aria-label={t('audit.toDate')}
           value={search.to ?? ''}
           onChange={event => setFilter({ to: event.target.value || undefined })}
         />
         {filtered && (
           <Button variant="ghost" tone="neutral" size="sm" onClick={() => onSearchChange({})}>
-            Clear filters
+            {t('common.clearFilters')}
           </Button>
         )}
       </div>
       <div className={styles.body}>
-        <section aria-label="Events" className={styles.list}>
+        <section aria-label={t('common.events')} className={styles.list}>
           {log.error && <p role="alert">{errorMessage(log.error)}</p>}
           {log.data && (
             <>
               <div className={styles.card}>
                 <div className={styles.grid}>
                   <div className={`${styles.row} ${styles.head}`} aria-hidden="true">
-                    <span>When</span>
-                    <span>Who</span>
-                    <span>What</span>
-                    <span>Area</span>
+                    <span>{t('common.when')}</span>
+                    <span>{t('audit.who')}</span>
+                    <span>{t('common.what')}</span>
+                    <span>{t('audit.area')}</span>
                   </div>
                   {groupByDay(items, new Date()).map(group => (
                     <div key={group.day}>
@@ -364,16 +507,14 @@ export const AuditLogPage = ({
                   {total === 0 && (
                     <p className={styles.empty}>
                       {filtered
-                        ? 'No changes match these filters.'
-                        : 'Nothing has been changed yet.'}
+                        ? t('audit.noChangesMatchTheseFilters')
+                        : t('audit.nothingHasBeenChangedYet')}
                     </p>
                   )}
                 </div>
               </div>
               <div className={styles.pager}>
-                <span className={styles.muted}>
-                  {first}-{last} of {total}
-                </span>
+                <span className={styles.muted}>{t('common.of', { first, last, total })}</span>
                 <Button
                   variant="ghost"
                   tone="neutral"
@@ -381,7 +522,7 @@ export const AuditLogPage = ({
                   disabled={page <= 1}
                   onClick={() => goTo(page - 1)}
                 >
-                  Previous
+                  {t('common.previous')}
                 </Button>
                 <Button
                   variant="ghost"
@@ -390,15 +531,15 @@ export const AuditLogPage = ({
                   disabled={last >= total}
                   onClick={() => goTo(page + 1)}
                 >
-                  Next
+                  {t('common.next')}
                 </Button>
               </div>
             </>
           )}
         </section>
         {selected && (
-          <aside aria-label="Event details" className={styles.details}>
-            <span className={styles.eyebrow}>Event</span>
+          <aside aria-label={t('audit.eventDetails')} className={styles.details}>
+            <span className={styles.eyebrow}>{t('audit.event')}</span>
             <Details entry={selected} who={nameOf(selected.actor)} />
           </aside>
         )}

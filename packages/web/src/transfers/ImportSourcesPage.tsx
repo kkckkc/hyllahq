@@ -1,3 +1,5 @@
+import { rich } from '../i18n/rich';
+import { t } from '../i18n/i18n';
 import type { ImportSource } from '@hyllahq/api-types/importSourcesContract';
 import {
   AlertDialog,
@@ -64,12 +66,12 @@ const CreateRecordsFields = ({
   return (
     <>
       <Checkbox checked={value !== null} onCheckedChange={checked => enable(checked)}>
-        Create a record for an identifier no record has
+        {t('transfers.createARecordForAn')}
       </Checkbox>
       {value !== null && (
         <div className={styles.inline}>
           <Field>
-            <FieldLabel>Entity type</FieldLabel>
+            <FieldLabel>{t('common.entityType')}</FieldLabel>
             <select
               className={styles.select}
               value={value.entity_type_id}
@@ -92,7 +94,7 @@ const CreateRecordsFields = ({
             </select>
           </Field>
           <Field>
-            <FieldLabel>Family</FieldLabel>
+            <FieldLabel>{t('common.family')}</FieldLabel>
             <select
               className={styles.select}
               value={value.family_id}
@@ -107,7 +109,7 @@ const CreateRecordsFields = ({
           </Field>
           {(catalogs.data?.length ?? 0) > 0 && (
             <fieldset className={styles.checks}>
-              <legend className={styles.muted}>Catalogs</legend>
+              <legend className={styles.muted}>{t('common.catalogs')}</legend>
               {catalogs.data?.map(catalog => (
                 <Checkbox
                   key={catalog.code}
@@ -165,27 +167,27 @@ const SourceEditor = ({ source, onDone }: { source: ImportSource; onDone: () => 
   });
   const problem =
     name.trim() === ''
-      ? 'Name the source'
+      ? t('transfers.nameTheSource')
       : (mappingProblem(drafts, match) ??
-        (create !== null && create.family_id === '' ? 'Choose the family of new records' : null));
+        (create !== null && create.family_id === '' ? t('transfers.chooseFamily') : null));
   const failure = save.error ?? attributesError;
 
   return (
     <div className={styles.card}>
       <div className={styles.inline}>
         <Field>
-          <FieldLabel>Name</FieldLabel>
+          <FieldLabel>{t('common.name')}</FieldLabel>
           <Input value={name} onChange={event => setName(event.target.value)} />
         </Field>
         <Field>
-          <FieldLabel>Identifier column</FieldLabel>
+          <FieldLabel>{t('transfers.identifierColumn')}</FieldLabel>
           <Input
             value={match.column}
             onChange={event => setMatch({ ...match, column: event.target.value })}
           />
         </Field>
         <Field>
-          <FieldLabel>Identifier system</FieldLabel>
+          <FieldLabel>{t('transfers.identifierSystem')}</FieldLabel>
           <Input
             value={match.system}
             onChange={event => setMatch({ ...match, system: event.target.value })}
@@ -200,10 +202,7 @@ const SourceEditor = ({ source, onDone }: { source: ImportSource; onDone: () => 
           setDrafts(drafts.map((draft, at) => (at === index ? next : draft)))
         }
       />
-      <p className={styles.muted}>
-        Columns are added by importing a file with the source and saving its mapping. Rows are
-        applied again on the next import once the mapping changes.
-      </p>
+      <p className={styles.muted}>{t('transfers.columnsAreAddedByImporting')}</p>
       <CreateRecordsFields value={create} onChange={setCreate} />
       {failure && (
         <p className={styles.error} role="alert">
@@ -213,10 +212,10 @@ const SourceEditor = ({ source, onDone }: { source: ImportSource; onDone: () => 
       {problem && <p className={styles.muted}>{problem}</p>}
       <div className={styles.inline}>
         <Button disabled={problem !== null || save.isPending} onClick={() => save.mutate()}>
-          Save
+          {t('common.save')}
         </Button>
         <Button variant="ghost" tone="neutral" onClick={onDone}>
-          Cancel
+          {t('common.cancel')}
         </Button>
       </div>
     </div>
@@ -230,7 +229,7 @@ const PushEndpoint = ({ source }: { source: ImportSource }) => {
   return (
     <div className={styles.inline}>
       <Field>
-        <FieldLabel>Push endpoint</FieldLabel>
+        <FieldLabel>{t('transfers.pushEndpoint')}</FieldLabel>
         <Input readOnly value={`POST ${url}`} onFocus={event => event.target.select()} />
       </Field>
       <Button
@@ -239,12 +238,9 @@ const PushEndpoint = ({ source }: { source: ImportSource }) => {
         size="sm"
         onClick={() => void navigator.clipboard.writeText(url)}
       >
-        Copy
+        {t('common.copy')}
       </Button>
-      <p className={styles.muted}>
-        Systems with an API token that can edit data send {'{ "records": [ … ] }'}, each record an
-        object with the identifier and the mapped columns as properties.
-      </p>
+      <p className={styles.muted}>{t('transfers.systemsWithAnApiToken')}</p>
     </div>
   );
 };
@@ -269,13 +265,13 @@ export const ImportSourcesPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Data in & out"
-        title="Import sources"
-        subtitle="Upstream systems whose files, or the JSON records they push, are imported with a saved mapping. Each writes its values as its own source, and only rows that changed since its last import are applied."
+        eyebrow={t('common.dataInOut')}
+        title={t('common.importSources')}
+        subtitle={t('transfers.upstreamSystemsWhoseFilesOr')}
       >
         {canImport && (
           <Button onClick={() => navigate({ to: '/$workspace/import', params: { workspace } })}>
-            Import a file
+            {t('transfers.importAFile')}
           </Button>
         )}
       </PageHeader>
@@ -285,9 +281,7 @@ export const ImportSourcesPage = () => {
         </p>
       )}
       {sources.data?.length === 0 && (
-        <p className={styles.muted}>
-          No sources yet. Import a file and save its mapping as a source to reuse it.
-        </p>
+        <p className={styles.muted}>{t('transfers.noSourcesYetImportA')}</p>
       )}
       <div className={styles.sourceList}>
         {sources.data?.map(source =>
@@ -297,7 +291,7 @@ export const ImportSourcesPage = () => {
             <section key={source.id} className={styles.card} aria-label={source.name}>
               <div className={styles.sourceHeader}>
                 <h2 className={styles.sectionTitle}>{source.name}</h2>
-                <span className={styles.mono}>import:{source.code}</span>
+                <span className={styles.mono}>{`import:${source.code}`}</span>
                 <span className={styles.spacer} />
                 {canEdit && (
                   <>
@@ -307,7 +301,7 @@ export const ImportSourcesPage = () => {
                       size="sm"
                       onClick={() => setEditing(source.id)}
                     >
-                      Edit
+                      {t('common.edit')}
                     </Button>
                     <Button
                       variant="ghost"
@@ -318,19 +312,22 @@ export const ImportSourcesPage = () => {
                         setDeleting(source);
                       }}
                     >
-                      Delete
+                      {t('common.delete')}
                     </Button>
                   </>
                 )}
               </div>
               <p className={styles.muted}>
-                {source.columns.length} column
-                {source.columns.length === 1 ? '' : 's'} mapped, records matched on{' '}
-                {source.match.column} as <span className={styles.mono}>{source.match.system}</span>{' '}
-                identifiers.{' '}
+                {rich(
+                  t('transfers.mappedSummary', {
+                    mapped: t('transfers.columnCount', { count: source.columns.length }),
+                    column: source.match.column
+                  }),
+                  { system: <span className={styles.mono}>{source.match.system}</span> }
+                )}{' '}
                 {source.create === null
-                  ? 'Unknown identifiers are reported.'
-                  : 'Unknown identifiers create new records.'}
+                  ? t('transfers.unknownIdentifiersAreReported')
+                  : t('transfers.unknownIdentifiersCreateNewRecords')}
               </p>
               <PushEndpoint source={source} />
             </section>
@@ -339,20 +336,17 @@ export const ImportSourcesPage = () => {
       </div>
       <AlertDialog open={deleting !== null} onOpenChange={open => !open && setDeleting(null)}>
         <AlertDialogContent>
-          <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            The values it imported stay. A source made again with the same code applies every row on
-            its first import.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{t('common.delete2', { deleting: deleting?.name })}</AlertDialogTitle>
+          <AlertDialogDescription>{t('transfers.theValuesItImportedStay')}</AlertDialogDescription>
           <AlertDialogActions>
             <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-              Cancel
+              {t('common.cancel')}
             </AlertDialogClose>
             <AlertDialogClose
               render={<Button tone="danger" />}
               onClick={() => deleting && remove.mutate(deleting.id)}
             >
-              Delete
+              {t('common.delete')}
             </AlertDialogClose>
           </AlertDialogActions>
         </AlertDialogContent>

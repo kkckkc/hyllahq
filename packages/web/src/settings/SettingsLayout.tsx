@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Link } from '@tanstack/react-router';
 import { visiblePages } from '../navigation/pages';
 import { useNavContext } from '../navigation/useNavContext';
@@ -9,7 +10,7 @@ export const SettingsLayout = () => {
   const pages = visiblePages(useNavContext()).filter(page => page.section === 'settings');
 
   return (
-    <SecondaryLayout label="Settings">
+    <SecondaryLayout label={t('common.settings')}>
       {pages.map(page => (
         <Link
           key={page.id}

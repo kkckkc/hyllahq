@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { isSearchable } from '@hyllahq/api-types/entitiesContract';
 import type { RelationType } from '@hyllahq/api-types/relationsContract';
 import { Button } from '@hyllahq/components/Button';
@@ -116,7 +117,7 @@ export const AddRelationDialog = ({
 
   const otherEnd = option
     ? option.otherTypes.length === 0
-      ? 'any kind of record'
+      ? t('catalog.anyKindOfRecord')
       : (entityTypes.data ?? [])
           .filter(type => option.otherTypes.includes(type.code))
           .map(type => type.label)
@@ -129,13 +130,13 @@ export const AddRelationDialog = ({
       <DialogContent>
         <DialogHeader>
           <span className={styles.eyebrow}>{entityTitle}</span>
-          <DialogTitle>Add relation</DialogTitle>
+          <DialogTitle>{t('catalog.addRelation')}</DialogTitle>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
-            {options.length === 0 && <p>No relation type allows this kind of record.</p>}
+            {options.length === 0 && <p>{t('catalog.noRelationTypeAllowsThis')}</p>}
             <Field>
-              <FieldLabel>This record is</FieldLabel>
+              <FieldLabel>{t('catalog.thisRecordIs')}</FieldLabel>
               <Select
                 items={options.map(item => ({
                   value: keyOf(item),
@@ -150,7 +151,7 @@ export const AddRelationDialog = ({
                   setMessage(null);
                 }}
               >
-                <SelectTrigger aria-label="Relation type" />
+                <SelectTrigger aria-label={t('catalog.relationType')} />
                 <SelectContent>
                   {options.map(item => (
                     <SelectItem key={keyOf(item)} value={keyOf(item)}>
@@ -159,11 +160,13 @@ export const AddRelationDialog = ({
                   ))}
                 </SelectContent>
               </Select>
-              {otherEnd && <span className={styles.hint}>The other record is {otherEnd}.</span>}
+              {otherEnd && (
+                <span className={styles.hint}>{t('catalog.theOtherRecordIs', { otherEnd })}</span>
+              )}
             </Field>
             {option && otherTypes.length > 1 && (
               <Field>
-                <FieldLabel>Type of the other record</FieldLabel>
+                <FieldLabel>{t('catalog.typeOfTheOtherRecord')}</FieldLabel>
                 <Select
                   items={otherTypes.map(type => ({
                     value: type.id,
@@ -175,7 +178,7 @@ export const AddRelationDialog = ({
                     setPicked(null);
                   }}
                 >
-                  <SelectTrigger aria-label="Type of the other record" />
+                  <SelectTrigger aria-label={t('catalog.typeOfTheOtherRecord')} />
                   <SelectContent>
                     {otherTypes.map(type => (
                       <SelectItem key={type.id} value={type.id}>
@@ -188,7 +191,7 @@ export const AddRelationDialog = ({
             )}
             {otherType && (
               <Field>
-                <FieldLabel>Other record</FieldLabel>
+                <FieldLabel>{t('catalog.otherRecord')}</FieldLabel>
                 {picked ? (
                   <div className={styles.picked}>
                     <span className={styles.swatch} aria-hidden="true">
@@ -204,7 +207,7 @@ export const AddRelationDialog = ({
                       data-accent=""
                       onClick={() => setPicked(null)}
                     >
-                      Change
+                      {t('common.change')}
                     </button>
                   </div>
                 ) : (
@@ -217,8 +220,10 @@ export const AddRelationDialog = ({
                           aria-expanded="true"
                           aria-controls="relation-results"
                           aria-autocomplete="list"
-                          aria-label="Search records"
-                          placeholder={`Search ${otherType.label} by name or id`}
+                          aria-label={t('catalog.searchRecords')}
+                          placeholder={t('catalog.searchByNameOrId', {
+                            otherType: otherType.label
+                          })}
                           value={q}
                           onChange={event => setQ(event.target.value)}
                         />
@@ -226,7 +231,7 @@ export const AddRelationDialog = ({
                       <div
                         id="relation-results"
                         role="listbox"
-                        aria-label="Matching records"
+                        aria-label={t('catalog.matchingRecords')}
                         className={styles.results}
                       >
                         {candidates.map(item => (
@@ -253,11 +258,11 @@ export const AddRelationDialog = ({
                           </button>
                         ))}
                         {!search.isPending && candidates.length === 0 && (
-                          <span className={styles.hint}>No matching records.</span>
+                          <span className={styles.hint}>{t('catalog.noMatchingRecords')}</span>
                         )}
                       </div>
                     </div>
-                    <span className={styles.hint}>This record is left out of the results.</span>
+                    <span className={styles.hint}>{t('catalog.thisRecordIsLeftOut')}</span>
                   </>
                 )}
               </Field>
@@ -274,8 +279,8 @@ export const AddRelationDialog = ({
                       {field.kind === 'boolean' ? (
                         <Select
                           items={[
-                            { value: 'false', label: 'No' },
-                            { value: 'true', label: 'Yes' }
+                            { value: 'false', label: t('common.no') },
+                            { value: 'true', label: t('common.yes') }
                           ]}
                           value={fieldDrafts[field.key] ?? 'false'}
                           onValueChange={value =>
@@ -287,8 +292,8 @@ export const AddRelationDialog = ({
                         >
                           <SelectTrigger aria-label={field.label} />
                           <SelectContent>
-                            <SelectItem value="false">No</SelectItem>
-                            <SelectItem value="true">Yes</SelectItem>
+                            <SelectItem value="false">{t('common.no')}</SelectItem>
+                            <SelectItem value="true">{t('common.yes')}</SelectItem>
                           </SelectContent>
                         </Select>
                       ) : (
@@ -307,7 +312,7 @@ export const AddRelationDialog = ({
                     </Field>
                   ))}
                 </div>
-                <span className={styles.hint}>* required</span>
+                <span className={styles.hint}>{t('catalog.required')}</span>
               </>
             )}
             {problem !== null && (
@@ -319,10 +324,10 @@ export const AddRelationDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={create.isPending || !option || picked === null}>
-              {create.isPending ? 'Adding…' : 'Add relation'}
+              {create.isPending ? t('common.adding') : t('catalog.addRelation')}
             </Button>
           </DialogActions>
         </DialogForm>

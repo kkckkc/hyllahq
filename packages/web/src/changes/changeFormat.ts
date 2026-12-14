@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type {
   ChangeRequest,
   ChangeRequestItem,
@@ -7,19 +8,37 @@ import type {
 import { unscoped } from '@hyllahq/api-types/valuesContract';
 
 export const statusLabels: Record<ChangeRequestStatus, string> = {
-  draft: 'Draft',
-  pending: 'Waiting for approval',
-  approved: 'Approved',
-  rejected: 'Rejected',
-  withdrawn: 'Withdrawn'
+  get draft() {
+    return t('changes.statusDraft');
+  },
+  get pending() {
+    return t('changes.statusPending');
+  },
+  get approved() {
+    return t('changes.statusApproved');
+  },
+  get rejected() {
+    return t('changes.statusRejected');
+  },
+  get withdrawn() {
+    return t('changes.statusWithdrawn');
+  }
 };
 
 export const viewLabels = {
-  awaiting: 'Waiting for my approval',
-  mine: 'My requests',
-  pending: 'All waiting for approval',
-  all: 'All requests'
-} as const;
+  get awaiting() {
+    return t('changes.viewAwaiting');
+  },
+  get mine() {
+    return t('changes.viewMine');
+  },
+  get pending() {
+    return t('changes.viewPending');
+  },
+  get all() {
+    return t('changes.viewAll');
+  }
+};
 
 /** Where a value sits, or null when it is not scoped by locale or channel. */
 export const itemScope = (item: Pick<ChangeRequestItem, 'locale' | 'channel'>) => {

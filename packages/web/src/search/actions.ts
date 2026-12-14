@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { authorize, authorizeSomewhere } from '@hyllahq/api-types/permissions';
 import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
 import type { Workspace } from '@hyllahq/api-types/workspacesContract';
@@ -37,8 +38,8 @@ export const paletteActions = ({
       ? entityTypes.flatMap(({ id, label }) => [
           {
             id: `new:${id}`,
-            label: `New ${label.toLocaleLowerCase()}`,
-            keywords: 'create add',
+            label: t('search.new', { toLocaleLowerCase: label.toLocaleLowerCase() }),
+            keywords: t('search.keywordsCreate'),
             run: () =>
               void navigate({
                 to: '/$workspace/catalog/$entityTypeId/new',
@@ -47,8 +48,8 @@ export const paletteActions = ({
           },
           {
             id: `grid:${id}`,
-            label: `Bulk edit ${label.toLocaleLowerCase()}`,
-            keywords: 'grid spreadsheet',
+            label: t('search.bulkEdit', { toLocaleLowerCase: label.toLocaleLowerCase() }),
+            keywords: t('search.keywordsGrid'),
             run: () =>
               void navigate({
                 to: '/$workspace/catalog/$entityTypeId/grid',
@@ -62,8 +63,8 @@ export const paletteActions = ({
       ? [
           {
             id: 'new-attribute',
-            label: 'New attribute',
-            keywords: 'create add',
+            label: t('common.newAttribute'),
+            keywords: t('search.keywordsCreate'),
             run: () => void navigate({ to: '/$workspace/attributes/new', params: { workspace } })
           }
         ]
@@ -72,8 +73,8 @@ export const paletteActions = ({
       ? [
           {
             id: 'new-workspace',
-            label: 'New workspace',
-            keywords: 'create add',
+            label: t('search.newWorkspace'),
+            keywords: t('search.keywordsCreate'),
             run: () => void navigate({ to: '/workspaces/new' })
           }
         ]
@@ -82,16 +83,21 @@ export const paletteActions = ({
       .filter(other => other.id !== workspace)
       .map(other => ({
         id: `workspace:${other.id}`,
-        label: `Switch to ${other.name}`,
-        keywords: 'workspace',
+        label: t('search.switchTo', { other: other.name }),
+        keywords: t('search.keywordsWorkspace'),
         run: () => void navigate({ to: '/$workspace', params: { workspace: other.id } })
       })),
     ...(['light', 'dark', 'system'] as const).map(theme => ({
       id: `theme:${theme}`,
-      label: `Use ${theme} theme`,
-      keywords: 'appearance mode',
+      label: t(`search.useTheme_${theme}`),
+      keywords: t('search.keywordsAppearance'),
       run: () => setThemePreference(theme)
     })),
-    { id: 'sign-out', label: 'Sign out', keywords: 'log out', run: signOut }
+    {
+      id: 'sign-out',
+      label: t('common.signOut'),
+      keywords: t('search.keywordsSignOut'),
+      run: signOut
+    }
   ];
 };

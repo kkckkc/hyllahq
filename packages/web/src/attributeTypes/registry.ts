@@ -1,8 +1,5 @@
 import type { AttributeTypeDefinition } from '@hyllahq/api-types/attributeTypes/definition';
-import {
-  findAttributeType,
-  registerAttributeType
-} from '@hyllahq/api-types/attributeTypes/registry';
+import { registerAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import { assetReferenceWidget } from './assetReference';
 import { booleanWidget } from './boolean';
 import { unknownWidget } from './custom';
@@ -47,5 +44,3 @@ export const registerAttributeWidget = <Config, Valid>(
 };
 
 export const widgetOf = (type: string) => widgets.get(type) ?? unknownWidget;
-
-export const typeLabel = (type: string) => findAttributeType(type)?.label ?? type;

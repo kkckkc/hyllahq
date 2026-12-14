@@ -1,17 +1,23 @@
+import { format, t } from '../i18n/i18n';
 import type { Asset, AssetRightsStatus } from '@hyllahq/api-types/assetsContract';
 
 const UNITS = ['KB', 'MB', 'GB', 'TB'];
 
 /** A size in bytes for people: `512 B`, `5.9 MB`, `11 MB`. */
 export const formatSize = (bytes: number) => {
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024) return `${format().number(bytes)} B`;
   let value = bytes / 1024;
   let unit = 0;
   while (value >= 1024 && unit < UNITS.length - 1) {
     value /= 1024;
     unit += 1;
   }
-  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${UNITS[unit]}`;
+  const digits = value < 10 ? 1 : 0;
+  const shown = format().number(value, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits
+  });
+  return `${shown} ${UNITS[unit]}`;
 };
 
 /** A duration as `0:42` or `1:02:05`. */
@@ -55,7 +61,7 @@ export const normalizeTag = (text: string) => {
 
 /** How much an asset is used, as `Not used`, `On 1 record` or `On 3 records`. */
 export const usageText = (count: number) =>
-  count === 0 ? 'Not used' : `On ${count} ${count === 1 ? 'record' : 'records'}`;
+  count === 0 ? t('assets.notUsed') : t('assets.onRecords', { count });
 
 /** What the uploader is told about an asset that looks like one already in the library. */
 export const duplicateWarning = (
@@ -64,38 +70,55 @@ export const duplicateWarning = (
   asset.duplicate_of === null
     ? null
     : {
-        title: `${asset.name} may be a duplicate`,
+        title: t('assets.mayBeADuplicate', { name: asset.name }),
         description:
           asset.duplicate_of.kind === 'exact'
-            ? `It is the same file as ${asset.duplicate_of.name}.`
-            : `It looks like ${asset.duplicate_of.name}.`
+            ? t('assets.itIsTheSameFile', { name: asset.duplicate_of.name })
+            : t('assets.itLooksLike', { name: asset.duplicate_of.name })
       };
 
 /** The badge of an asset whose rights need attention; null when they are in order. */
 export const rightsBadge = (
   asset: Pick<Asset, 'rights_status' | 'expires_at' | 'kind'>
 ): { text: string; status: AssetRightsStatus } | null => {
-  const until = asset.kind === 'document' ? 'Valid until' : 'Expires';
   switch (asset.rights_status) {
     case 'expired':
-      return { text: asset.kind === 'document' ? 'Expired' : 'Rights expired', status: 'expired' };
-    case 'expiring':
-      return { text: `${until} ${asset.expires_at}`, status: 'expiring' };
+      return {
+        text: asset.kind === 'document' ? t('common.expired') : t('assets.rightsExpired'),
+        status: 'expired'
+      };
+    case 'expiring': {
+      const date = asset.expires_at === null ? '' : format().date(asset.expires_at);
+      const key = asset.kind === 'document' ? 'assets.validUntilDate' : 'assets.expiresDate';
+      return { text: t(key, { date }), status: 'expiring' };
+    }
     case 'unknown':
-      return { text: 'Rights unknown', status: 'unknown' };
+      return { text: t('assets.rightsUnknown'), status: 'unknown' };
     default:
       return null;
   }
 };
 
 export const SOURCE_LABELS = {
-  uploaded: 'Uploaded',
-  external_dam: 'External DAM',
-  migrated: 'Migrated'
-} as const;
+  get uploaded() {
+    return t('assets.sourceUploaded');
+  },
+  get external_dam() {
+    return t('assets.sourceExternalDam');
+  },
+  get migrated() {
+    return t('assets.sourceMigrated');
+  }
+};
 
 export const LICENCE_LABELS = {
-  owned: 'Owned',
-  licensed: 'Licensed',
-  unknown: 'Unknown'
-} as const;
+  get owned() {
+    return t('assets.licenceOwned');
+  },
+  get licensed() {
+    return t('assets.licenceLicensed');
+  },
+  get unknown() {
+    return t('common.unknown');
+  }
+};

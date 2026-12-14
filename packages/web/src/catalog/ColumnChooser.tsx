@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
@@ -26,12 +27,12 @@ export const ColumnChooser = ({
   return (
     <>
       <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-        Columns ({visible.length})
+        {t('catalog.columns', { total: visible.length })}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Columns</DialogTitle>
+            <DialogTitle>{t('catalog.columns2')}</DialogTitle>
           </DialogHeader>
           <DialogBody>
             <div className={styles.chooser}>
@@ -47,7 +48,7 @@ export const ColumnChooser = ({
             </div>
           </DialogBody>
           <DialogActions>
-            <Button onClick={() => setOpen(false)}>Done</Button>
+            <Button onClick={() => setOpen(false)}>{t('common.done')}</Button>
           </DialogActions>
         </DialogContent>
       </Dialog>

@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { TransferRun } from '@hyllahq/api-types/transfersContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -81,32 +82,29 @@ export const ExportDialog = ({
       <DialogContent>
         <DialogForm onSubmit={submit}>
           <DialogHeader>
-            <DialogTitle>Export CSV</DialogTitle>
-            <DialogDescription>
-              One row per record, one column per attribute and locale. It runs as a job; download
-              the file from Jobs when it is done.
-            </DialogDescription>
+            <DialogTitle>{t('transfers.exportCsv')}</DialogTitle>
+            <DialogDescription>{t('transfers.oneRowPerRecordOne')}</DialogDescription>
           </DialogHeader>
           <DialogBody>
             {(catalogs.data ?? []).length > 0 && (
               <Field>
-                <FieldLabel>Records</FieldLabel>
+                <FieldLabel>{t('common.records')}</FieldLabel>
                 <select
                   className={styles.select}
                   value={catalog}
                   onChange={event => setCatalog(event.target.value)}
                 >
-                  <option value="">All records</option>
+                  <option value="">{t('common.allRecords')}</option>
                   {(catalogs.data ?? []).map(entry => (
                     <option key={entry.code} value={entry.code}>
-                      In {entry.label}
+                      {t('transfers.in', { entry: entry.label })}
                     </option>
                   ))}
                 </select>
               </Field>
             )}
             <Fieldset>
-              <FieldsetLegend>Attributes</FieldsetLegend>
+              <FieldsetLegend>{t('common.attributes')}</FieldsetLegend>
               <div className={styles.checkList}>
                 {available.map(attribute => (
                   <label key={attribute.id} className={styles.inline}>
@@ -125,9 +123,11 @@ export const ExportDialog = ({
               </div>
             </Fieldset>
             <Fieldset>
-              <FieldsetLegend>Locales of localizable attributes</FieldsetLegend>
+              <FieldsetLegend>{t('transfers.localesOfLocalizableAttributes')}</FieldsetLegend>
               <div className={styles.checks}>
-                {enabledLocales.length === 0 && <span className={styles.muted}>No locales</span>}
+                {enabledLocales.length === 0 && (
+                  <span className={styles.muted}>{t('transfers.noLocales')}</span>
+                )}
                 {enabledLocales.map(locale => (
                   <label key={locale.code} className={styles.inline}>
                     <input
@@ -144,13 +144,13 @@ export const ExportDialog = ({
             </Fieldset>
             {(channels.data ?? []).length > 0 && (
               <Field>
-                <FieldLabel>Channel</FieldLabel>
+                <FieldLabel>{t('common.channel')}</FieldLabel>
                 <select
                   className={styles.select}
                   value={channel}
                   onChange={event => setChannel(event.target.value)}
                 >
-                  <option value="*">None: values for every channel</option>
+                  <option value="*">{t('transfers.noneValuesForEveryChannel')}</option>
                   {(channels.data ?? []).map(entry => (
                     <option key={entry.code} value={entry.code}>
                       {entry.label}
@@ -160,7 +160,7 @@ export const ExportDialog = ({
               </Field>
             )}
             <Field>
-              <FieldLabel>Identifier column (optional), e.g. erp</FieldLabel>
+              <FieldLabel>{t('transfers.identifierColumnOptionalEG')}</FieldLabel>
               <Input value={system} onChange={event => setSystem(event.target.value)} />
             </Field>
             {start.error && (
@@ -171,10 +171,10 @@ export const ExportDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={start.isPending || chosenAttributes.length === 0}>
-              Start export
+              {t('transfers.startExport')}
             </Button>
           </DialogActions>
         </DialogForm>

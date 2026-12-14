@@ -1,3 +1,4 @@
+import { roleDescription, roleLabel } from '../i18n/labels';
 import { scopeProblem } from '@hyllahq/api-types/permissions';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { useQuery } from '@tanstack/react-query';
@@ -45,9 +46,9 @@ export const RolePicker = ({
       {roleList.map(role => (
         <div key={role.id}>
           <Checkbox checked={role.id in held} onCheckedChange={on => toggle(role.id, on)}>
-            {role.label}
+            {roleLabel(role)}
           </Checkbox>
-          <div className={styles.roleHint}>{role.description}</div>
+          <div className={styles.roleHint}>{roleDescription(role)}</div>
           {role.id in held && scopeProblem(role.capabilities) === null && (
             <LimitFields limit={held[role.id]!} onChange={limit => setLimit(role.id, limit)} />
           )}

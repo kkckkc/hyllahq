@@ -1,3 +1,4 @@
+import { t } from '../../i18n/i18n';
 import { useQuery } from '@tanstack/react-query';
 import { Navigate } from '@tanstack/react-router';
 import { useWorkspaceId } from '../../workspaces/currentWorkspace';
@@ -8,7 +9,7 @@ import { viewSearch } from './viewState';
 export const ViewRedirect = ({ viewId }: { viewId: string }) => {
   const workspace = useWorkspaceId();
   const view = useQuery(savedViewQuery(workspace, viewId));
-  if (view.error) return <p role="alert">This view is no longer available.</p>;
+  if (view.error) return <p role="alert">{t('catalog.thisViewIsNoLonger')}</p>;
   if (!view.data) return null;
   return (
     <Navigate

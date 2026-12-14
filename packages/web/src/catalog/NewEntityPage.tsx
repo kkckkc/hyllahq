@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { ownershipLock } from './valueOwnership';
 import {
   type CreateFieldErrors,
@@ -146,18 +147,20 @@ export const NewEntityPage = ({
   return (
     <div className={styles.screen}>
       <header className={styles.topbar}>
-        <nav aria-label="Breadcrumb" className={styles.breadcrumb}>
+        <nav aria-label={t('catalog.breadcrumb')} className={styles.breadcrumb}>
           <Link to="/$workspace/catalog/$entityTypeId" params={{ workspace, entityTypeId }}>
             {entityType.label}
           </Link>
           <span>/</span>
-          <span className={styles.current}>New record</span>
+          <span className={styles.current}>{t('catalog.newRecord')}</span>
         </nav>
       </header>
 
       <section className={styles.hero}>
         <div className={styles.heroTitles}>
-          <h1 className={styles.title}>New {entityType.label.toLowerCase()}</h1>
+          <h1 className={styles.title}>
+            {t('catalog.new', { toLowerCase: entityType.label.toLowerCase() })}
+          </h1>
           <div className={styles.meta}>
             <Select
               items={familyList.map(item => ({
@@ -177,7 +180,7 @@ export const NewEntityPage = ({
                 });
               }}
             >
-              <SelectTrigger aria-label="Family" />
+              <SelectTrigger aria-label={t('common.family')} />
               <SelectContent>
                 {familyList.map(item => (
                   <SelectItem key={item.id} value={item.id}>
@@ -194,7 +197,7 @@ export const NewEntityPage = ({
               value={status}
               onValueChange={value => setStatus(value as EntityStatus)}
             >
-              <SelectTrigger aria-label="Status" />
+              <SelectTrigger aria-label={t('common.status')} />
               <SelectContent>
                 {entityStatuses.map(item => (
                   <SelectItem key={item} value={item}>
@@ -206,7 +209,7 @@ export const NewEntityPage = ({
             {definitionList.length > 0 && (
               <Select
                 items={[
-                  { value: 'none', label: 'No variants' },
+                  { value: 'none', label: t('catalog.noVariants') },
                   ...definitionList.map(item => ({
                     value: item.id,
                     label: item.label
@@ -215,9 +218,9 @@ export const NewEntityPage = ({
                 value={chosenDefinition ?? 'none'}
                 onValueChange={value => setDefinitionId(value === 'none' ? null : String(value))}
               >
-                <SelectTrigger aria-label="Variants" />
+                <SelectTrigger aria-label={t('common.variants')} />
                 <SelectContent>
-                  <SelectItem value="none">No variants</SelectItem>
+                  <SelectItem value="none">{t('catalog.noVariants')}</SelectItem>
                   {definitionList.map(item => (
                     <SelectItem key={item.id} value={item.id}>
                       {item.label}
@@ -230,8 +233,8 @@ export const NewEntityPage = ({
               <Menu>
                 <MenuTrigger render={<Button variant="outline" tone="neutral" size="sm" />}>
                   {catalogCodes.length === 0
-                    ? 'No catalogs'
-                    : `${catalogCodes.length} ${catalogCodes.length === 1 ? 'catalog' : 'catalogs'}`}
+                    ? t('catalog.noCatalogs')
+                    : t('catalog.catalogsMoved', { count: catalogCodes.length })}
                   <ChevronDownIcon />
                 </MenuTrigger>
                 <MenuContent align="start">
@@ -256,18 +259,20 @@ export const NewEntityPage = ({
           </div>
         </div>
         <div className={styles.scope}>
-          <fieldset aria-label="Channel" className={styles.tabs}>
-            {[{ code: ALL_CHANNELS, label: 'No channel' }, ...channelList].map(candidate => (
-              <button
-                key={candidate.code}
-                type="button"
-                aria-pressed={channel === candidate.code}
-                className={styles.tab}
-                onClick={() => setChannel(candidate.code)}
-              >
-                {candidate.label}
-              </button>
-            ))}
+          <fieldset aria-label={t('common.channel')} className={styles.tabs}>
+            {[{ code: ALL_CHANNELS, label: t('catalog.noChannel') }, ...channelList].map(
+              candidate => (
+                <button
+                  key={candidate.code}
+                  type="button"
+                  aria-pressed={channel === candidate.code}
+                  className={styles.tab}
+                  onClick={() => setChannel(candidate.code)}
+                >
+                  {candidate.label}
+                </button>
+              )
+            )}
           </fieldset>
           <Select
             items={localeList.map(item => ({
@@ -277,7 +282,7 @@ export const NewEntityPage = ({
             value={activeLocale}
             onValueChange={value => setLocale(String(value))}
           >
-            <SelectTrigger aria-label="Locale" />
+            <SelectTrigger aria-label={t('common.locale')} />
             <SelectContent>
               {localeList.map(candidate => (
                 <SelectItem key={candidate.code} value={candidate.code}>
@@ -299,7 +304,9 @@ export const NewEntityPage = ({
           onSelect={goToGroup}
         />
         <div ref={setMainElement} className={styles.main}>
-          {sections.length === 0 && <p className={styles.muted}>This family has no attributes.</p>}
+          {sections.length === 0 && (
+            <p className={styles.muted}>{t('catalog.thisFamilyHasNoAttributes')}</p>
+          )}
           {sections.map(section => (
             <section key={section.id} id={groupElementId(section.id)} className={styles.section}>
               <h2 className={styles.sectionTitle}>{section.label}</h2>
@@ -343,7 +350,7 @@ export const NewEntityPage = ({
         {errors['page'] && <span role="alert">{errors['page']}</span>}
         {rejected > 0 && (
           <span role="alert" className={styles.saveError}>
-            {rejected === 1 ? '1 value was' : `${rejected} values were`} rejected, nothing was saved
+            {t('catalog.valuesRejected', { count: rejected })}
           </span>
         )}
         <span className={styles.spacer} />
@@ -358,13 +365,13 @@ export const NewEntityPage = ({
             })
           }
         >
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button
           disabled={create.isPending || (reach !== 'all' && catalogCodes.length === 0)}
           onClick={() => create.mutate()}
         >
-          {create.isPending ? 'Creating…' : 'Create record'}
+          {create.isPending ? t('catalog.creating') : t('catalog.createRecord')}
         </Button>
       </div>
     </div>

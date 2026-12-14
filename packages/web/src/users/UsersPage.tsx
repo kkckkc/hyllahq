@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { ManagedUser } from '@hyllahq/api-types/usersContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -41,10 +42,8 @@ export const UsersPage = () => {
   if (me && !canManage) {
     return (
       <div className={styles.page}>
-        <PageHeader eyebrow="Settings" title="Users" />
-        <p className={styles.muted}>
-          Users are not managed here. Ask an administrator, or use your identity provider.
-        </p>
+        <PageHeader eyebrow={t('common.settings')} title={t('common.users')} />
+        <p className={styles.muted}>{t('users.usersAreNotManagedHere')}</p>
       </div>
     );
   }
@@ -54,21 +53,23 @@ export const UsersPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Settings"
-        title="Users"
-        subtitle={users.data ? `${users.data.length} users` : undefined}
+        eyebrow={t('common.settings')}
+        title={t('common.users')}
+        subtitle={users.data ? t('users.users2', { count: users.data.length }) : undefined}
       >
-        <Button onClick={() => setDialog({ kind: 'edit', user: null })}>New user</Button>
+        <Button onClick={() => setDialog({ kind: 'edit', user: null })}>
+          {t('users.newUser')}
+        </Button>
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {users.data && (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>User</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead>{t('common.user')}</TableHead>
+              <TableHead>{t('common.email')}</TableHead>
+              <TableHead>{t('common.role')}</TableHead>
+              <TableHead>{t('common.status')}</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
@@ -80,9 +81,15 @@ export const UsersPage = () => {
                   <TableCell>
                     {user.display_name} <span className={styles.muted}>{user.username}</span>
                   </TableCell>
-                  <TableCell>{user.email ?? <span className={styles.muted}>None</span>}</TableCell>
-                  <TableCell>{user.is_admin ? 'Platform admin' : 'User'}</TableCell>
-                  <TableCell>{user.is_active ? 'Active' : 'Deactivated'}</TableCell>
+                  <TableCell>
+                    {user.email ?? <span className={styles.muted}>{t('common.none')}</span>}
+                  </TableCell>
+                  <TableCell>
+                    {user.is_admin ? t('users.platformAdmin') : t('common.user')}
+                  </TableCell>
+                  <TableCell>
+                    {user.is_active ? t('common.active2') : t('users.deactivated')}
+                  </TableCell>
                   <TableCell>
                     <span className={styles.actions}>
                       <Button
@@ -91,7 +98,7 @@ export const UsersPage = () => {
                         size="sm"
                         onClick={() => setDialog({ kind: 'edit', user })}
                       >
-                        Edit
+                        {t('common.edit')}
                       </Button>
                       {user.auth_provider === 'local' && (
                         <Button
@@ -100,7 +107,7 @@ export const UsersPage = () => {
                           size="sm"
                           onClick={() => setDialog({ kind: 'password', user })}
                         >
-                          Set password
+                          {t('users.setPassword')}
                         </Button>
                       )}
                       {!isSelf && (
@@ -116,7 +123,7 @@ export const UsersPage = () => {
                             });
                           }}
                         >
-                          {user.is_active ? 'Deactivate' : 'Activate'}
+                          {user.is_active ? t('common.deactivate') : t('users.activate')}
                         </Button>
                       )}
                     </span>

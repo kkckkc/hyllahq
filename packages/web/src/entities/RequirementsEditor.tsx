@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Attribute, AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import type { Requirement } from '@hyllahq/api-types/requirementsContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
@@ -42,14 +43,16 @@ export const RequirementsEditor = ({
   }[];
   onChange: (requirements: Requirement[]) => void;
 }) => {
-  if (channels.length === 0) return <span className={styles.muted}>No channels yet.</span>;
-  if (attributes.length === 0) return <span className={styles.muted}>No attributes yet.</span>;
+  if (channels.length === 0)
+    return <span className={styles.muted}>{t('entities.noChannelsYet')}</span>;
+  if (attributes.length === 0)
+    return <span className={styles.muted}>{t('common.noAttributesYet')}</span>;
 
   return (
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Attribute</TableHead>
+          <TableHead>{t('common.attribute')}</TableHead>
           {extraColumns.map(column => (
             <TableHead key={column.header}>{column.header}</TableHead>
           ))}
@@ -70,7 +73,7 @@ export const RequirementsEditor = ({
               colSpan={channels.length + extraColumns.length + 1}
               className={styles.groupRow}
             >
-              {group?.label ?? 'No group'}
+              {group?.label ?? t('common.noGroup')}
             </TableCell>
           </TableRow>,
           ...members.map(attribute => (
@@ -93,7 +96,10 @@ export const RequirementsEditor = ({
                 return (
                   <TableCell key={channel.code} className={styles.channelColumn}>
                     <Checkbox
-                      aria-label={`${attribute.label} is required in ${channel.label}`}
+                      aria-label={t('entities.isRequiredIn', {
+                        attribute: attribute.label,
+                        channel: channel.label
+                      })}
                       checked={locked || hasRequirement(value, key)}
                       disabled={locked || !editable}
                       onCheckedChange={() => onChange(toggleRequirement(value, key))}

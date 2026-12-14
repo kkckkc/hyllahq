@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import {
   ASSET_RULE_TYPES,
   DELIVERY_MODES,
@@ -37,7 +38,14 @@ import { assetRolesQuery } from '../assets/entityAssetQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
 
-const MODE_LABELS = { file: 'Send the file', link: 'Send a link' } as const;
+const MODE_LABELS = {
+  get file() {
+    return t('channels.sendTheFile');
+  },
+  get link() {
+    return t('channels.sendALink');
+  }
+};
 
 const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void }) => {
   const workspace = useWorkspaceId();
@@ -70,7 +78,7 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
             {errorMessage(config.error)}
           </p>
         ) : (
-          'Loading…'
+          t('common.loading')
         )}
       </DialogBody>
     );
@@ -80,12 +88,10 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
     <DialogForm onSubmit={submit}>
       <DialogBody>
         <Fieldset>
-          <FieldsetLegend>Image renditions</FieldsetLegend>
+          <FieldsetLegend>{t('channels.imageRenditions')}</FieldsetLegend>
           <div className={styles.links}>
             {current.renditions.length === 0 && (
-              <span className={styles.muted}>
-                No renditions: the channel receives the original image files
-              </span>
+              <span className={styles.muted}>{t('channels.noRenditionsTheChannelReceives')}</span>
             )}
             {current.renditions.map(row => {
               const edit = (patch: Partial<typeof row>) =>
@@ -97,12 +103,12 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
               return (
                 <div key={row.key} className={styles.link}>
                   <Input
-                    aria-label="Rendition code"
+                    aria-label={t('channels.renditionCode')}
                     value={row.code}
                     onChange={event => edit({ code: event.target.value })}
                   />
                   <select
-                    aria-label="Format"
+                    aria-label={t('common.format')}
                     className={styles.select}
                     value={row.format}
                     onChange={event => edit({ format: event.target.value as typeof row.format })}
@@ -114,20 +120,20 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
                     ))}
                   </select>
                   <Input
-                    aria-label="Maximum width in pixels"
+                    aria-label={t('channels.maximumWidthInPixels')}
                     inputMode="numeric"
                     value={row.max_width}
                     onChange={event => edit({ max_width: event.target.value })}
                   />
                   ×
                   <Input
-                    aria-label="Maximum height in pixels"
+                    aria-label={t('channels.maximumHeightInPixels')}
                     inputMode="numeric"
                     value={row.max_height}
                     onChange={event => edit({ max_height: event.target.value })}
                   />
                   <select
-                    aria-label="Fit"
+                    aria-label={t('channels.fit')}
                     className={styles.select}
                     value={row.fit}
                     onChange={event => edit({ fit: event.target.value as typeof row.fit })}
@@ -139,7 +145,7 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
                     ))}
                   </select>
                   <Input
-                    aria-label="Quality"
+                    aria-label={t('common.quality')}
                     inputMode="numeric"
                     value={row.quality}
                     onChange={event => edit({ quality: event.target.value })}
@@ -153,7 +159,7 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
                       change({ renditions: current.renditions.filter(r => r.key !== row.key) })
                     }
                   >
-                    Remove
+                    {t('common.remove')}
                   </Button>
                 </div>
               );
@@ -173,17 +179,17 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
                   })
                 }
               >
-                Add rendition
+                {t('channels.addRendition')}
               </Button>
             </div>
           </div>
         </Fieldset>
         <Fieldset>
-          <FieldsetLegend>Video and documents</FieldsetLegend>
+          <FieldsetLegend>{t('channels.videoAndDocuments')}</FieldsetLegend>
           <div className={styles.checks}>
             {(['video', 'document'] as const).map(kind => (
               <label key={kind} className={styles.inline}>
-                {kind === 'video' ? 'Video' : 'Documents'}
+                {kind === 'video' ? t('common.video') : t('common.documents')}
                 <select
                   className={styles.select}
                   value={current[kind]}
@@ -200,10 +206,10 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
           </div>
         </Fieldset>
         <Fieldset>
-          <FieldsetLegend>Rules</FieldsetLegend>
+          <FieldsetLegend>{t('common.rules')}</FieldsetLegend>
           <div className={styles.links}>
             {current.rules.length === 0 && (
-              <span className={styles.muted}>No rules on the assets of a record</span>
+              <span className={styles.muted}>{t('channels.noRulesOnTheAssets')}</span>
             )}
             {current.rules.map(row => {
               const edit = (patch: Partial<typeof row>) =>
@@ -214,7 +220,7 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
               return (
                 <div key={row.id} className={styles.link}>
                   <select
-                    aria-label="Rule"
+                    aria-label={t('channels.rule')}
                     className={styles.select}
                     value={row.type}
                     onChange={event => edit({ type: event.target.value as typeof row.type })}
@@ -227,24 +233,24 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
                   </select>
                   {counted && (
                     <Input
-                      aria-label="Number of assets"
+                      aria-label={t('channels.numberOfAssets')}
                       inputMode="numeric"
                       value={row.count}
                       onChange={event => edit({ count: event.target.value })}
                     />
                   )}
                   <select
-                    aria-label="Role"
+                    aria-label={t('common.role')}
                     className={styles.select}
                     value={row.role ?? ''}
                     onChange={event =>
                       edit({ role: event.target.value === '' ? null : event.target.value })
                     }
                   >
-                    <option value="">In any role</option>
+                    <option value="">{t('channels.inAnyRole')}</option>
                     {(roles.data ?? []).map(role => (
                       <option key={role.code} value={role.code}>
-                        In {role.label}
+                        {t('channels.in', { role: role.label })}
                       </option>
                     ))}
                   </select>
@@ -255,7 +261,7 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
                     size="sm"
                     onClick={() => change({ rules: current.rules.filter(r => r.id !== row.id) })}
                   >
-                    Remove
+                    {t('common.remove')}
                   </Button>
                 </div>
               );
@@ -268,7 +274,7 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
                 size="sm"
                 onClick={() => change({ rules: [...current.rules, newRule()] })}
               >
-                Add rule
+                {t('channels.addRule')}
               </Button>
             </div>
           </div>
@@ -281,10 +287,10 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
       </DialogBody>
       <DialogActions>
         <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button type="submit" disabled={save.isPending}>
-          Save
+          {t('common.save')}
         </Button>
       </DialogActions>
     </DialogForm>
@@ -302,11 +308,8 @@ export const ChannelAssetsDialog = ({
   <Dialog open onOpenChange={open => !open && onClose()}>
     <DialogContent>
       <DialogHeader>
-        <DialogTitle>Assets for {channel.label}</DialogTitle>
-        <DialogDescription>
-          Renditions are generated in the background after an upload and when they change. Rules
-          count towards the readiness of a record for this channel.
-        </DialogDescription>
+        <DialogTitle>{t('channels.assetsFor', { channel: channel.label })}</DialogTitle>
+        <DialogDescription>{t('channels.renditionsAreGeneratedInThe')}</DialogDescription>
       </DialogHeader>
       <Editor channel={channel} onClose={onClose} />
     </DialogContent>

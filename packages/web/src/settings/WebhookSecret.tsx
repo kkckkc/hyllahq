@@ -1,3 +1,5 @@
+import { rich } from '../i18n/rich';
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
@@ -7,7 +9,7 @@ import styles from './WebhooksPage.module.css';
 export const SecretField = ({ secret }: { secret: string }) => (
   <>
     <Field>
-      <FieldLabel>Signing secret</FieldLabel>
+      <FieldLabel>{t('settings.signingSecret')}</FieldLabel>
       <span className={styles.secret}>
         <Input readOnly value={secret} onFocus={event => event.target.select()} />
         <Button
@@ -16,13 +18,12 @@ export const SecretField = ({ secret }: { secret: string }) => (
           tone="neutral"
           onClick={() => void navigator.clipboard.writeText(secret)}
         >
-          Copy
+          {t('common.copy')}
         </Button>
       </span>
     </Field>
     <p className={styles.muted}>
-      Each delivery has an <code>X-HyllaHQ-Signature: t=…,v1=…</code> header: the HMAC-SHA256 of the
-      timestamp, a dot and the body, with this secret. Check it, and refuse old timestamps.
+      {rich(t('settings.signatureHeader'), { header: <code>X-HyllaHQ-Signature: t=…,v1=…</code> })}
     </p>
   </>
 );

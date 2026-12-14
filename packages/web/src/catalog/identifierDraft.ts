@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 const MAX_SYSTEM = 64;
 const MAX_IDENTIFIER = 256;
 
@@ -10,24 +11,24 @@ export const checkIdentifier = (
 ): { ok: true; system: string; identifier: string } | { ok: false; message: string } => {
   const system = draft.system.trim();
   const identifier = draft.identifier.trim();
-  if (system === '') return { ok: false, message: 'Enter the system, for example gtin' };
-  if (identifier === '') return { ok: false, message: 'Enter the identifier' };
+  if (system === '') return { ok: false, message: t('catalog.enterTheSystemForExample') };
+  if (identifier === '') return { ok: false, message: t('catalog.enterTheIdentifier') };
   if (system.length > MAX_SYSTEM) {
     return {
       ok: false,
-      message: `The system can be at most ${MAX_SYSTEM} characters`
+      message: t('catalog.theSystemCanBeAt', { MAX_SYSTEM })
     };
   }
   if (identifier.length > MAX_IDENTIFIER) {
     return {
       ok: false,
-      message: `The identifier can be at most ${MAX_IDENTIFIER} characters`
+      message: t('catalog.theIdentifierCanBeAt', { MAX_IDENTIFIER })
     };
   }
   const same = (item: { system: string; id: string }) =>
     item.system === system && item.id === identifier;
   if (existing.some(item => same(item) && item !== editing)) {
-    return { ok: false, message: 'The record already has this identifier' };
+    return { ok: false, message: t('catalog.theRecordAlreadyHasThis') };
   }
   return { ok: true, system, identifier };
 };

@@ -1,8 +1,5 @@
-import {
-  passwordRuleLabels,
-  passwordRules,
-  unmetPasswordRules
-} from '@hyllahq/api-types/passwordPolicy';
+import { passwordRuleLabel } from '../i18n/labels';
+import { passwordRules, unmetPasswordRules } from '@hyllahq/api-types/passwordPolicy';
 import styles from './PasswordRules.module.css';
 
 /** The rules of a new password, ticked off as it is typed. */
@@ -22,7 +19,7 @@ export const PasswordRules = ({
         return (
           <li key={rule} data-met={met || undefined}>
             <span aria-hidden="true">{met ? '✓' : '·'}</span>
-            {passwordRuleLabels[rule]}
+            {passwordRuleLabel(rule)}
           </li>
         );
       })}

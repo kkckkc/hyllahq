@@ -95,9 +95,23 @@ const grantSchema = z.object({
     .optional()
 });
 
+/** What a bulk action does, so that it can be named in the reader's language. */
+export const bulkLabelSchema = z.object({
+  action: z.discriminatedUnion('type', [
+    z.object({ type: z.literal('replace'), find: z.string(), replace: z.string() }),
+    z.object({ type: z.enum(['set', 'fill_empty']), attribute: z.string() })
+  ]),
+  records: z.number().int(),
+  /** Whether it is the undoing of that action */
+  undo: z.boolean().optional()
+});
+
+export type BulkLabel = z.infer<typeof bulkLabelSchema>;
+
 const runPayload = {
   /** What the run is called on the Jobs page */
   label: z.string(),
+  labelParts: bulkLabelSchema.optional(),
   reach: z.array(grantSchema).nullable().default(null),
   token_grant: grantSchema.nullable().default(null),
   token_id: z.string().nullable().default(null)

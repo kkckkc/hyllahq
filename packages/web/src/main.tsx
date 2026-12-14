@@ -8,6 +8,8 @@ import { StrictMode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { PUBLIC_PATHS } from './auth/publicPaths';
+import { I18nProvider } from './i18n/I18nProvider';
+import { t } from './i18n/i18n';
 import { onDevUserSwitch } from './dev/devUserSwitchEvents';
 import { onSessionExpired } from './lib/apiClient';
 import { queryClient } from './lib/queryClient';
@@ -24,7 +26,7 @@ onDevUserSwitch(initiatedHere => {
   if (reloadingForDevUserSwitch) return;
   reloadingForDevUserSwitch = true;
 
-  flushSync(() => root.render(<p role="status">Switching user…</p>));
+  flushSync(() => root.render(<p role="status">{t('common.switchingUser')}</p>));
   queryClient.clear();
   // A fresh document also discards router state and other account-specific UI state.
   if (initiatedHere) window.location.replace('/');
@@ -42,9 +44,11 @@ root.render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <ToastProvider>
-          <RouterProvider router={router} />
-        </ToastProvider>
+        <I18nProvider>
+          <ToastProvider>
+            <RouterProvider router={router} />
+          </ToastProvider>
+        </I18nProvider>
       </TooltipProvider>
     </QueryClientProvider>
   </StrictMode>

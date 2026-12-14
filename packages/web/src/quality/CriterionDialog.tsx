@@ -1,9 +1,7 @@
+import { criterionKindLabel } from '../i18n/labels';
+import { t } from '../i18n/i18n';
 import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
-import {
-  criterionKindLabels,
-  criterionKinds,
-  type CriterionKind
-} from '@hyllahq/api-types/quality';
+import { criterionKinds, type CriterionKind } from '@hyllahq/api-types/quality';
 import type { QualityCriterion } from '@hyllahq/api-types/qualityContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
@@ -34,12 +32,24 @@ import { criterionOf, draftOf, emptyDraft } from './criterionDraft';
 const EVERY = 'every';
 
 const hints: Record<CriterionKind, string> = {
-  completeness: 'The share of the values the channel requires that are filled.',
-  text_length: 'A text must be long enough, and not too long.',
-  image_count: 'The record must deliver enough images to the channel.',
-  spelling: 'The share of texts without spelling mistakes, in the language of each locale.',
-  rule_warnings: 'The share of values that break no validation rule.',
-  translations_current: 'The share of translations whose source has not changed since.'
+  get completeness() {
+    return t('quality.hintCompleteness');
+  },
+  get text_length() {
+    return t('quality.hintTextLength');
+  },
+  get image_count() {
+    return t('quality.hintImageCount');
+  },
+  get spelling() {
+    return t('quality.hintSpelling');
+  },
+  get rule_warnings() {
+    return t('quality.hintRuleWarnings');
+  },
+  get translations_current() {
+    return t('quality.hintTranslationsCurrent');
+  }
 };
 
 const Choice = ({
@@ -117,24 +127,26 @@ export const CriterionDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{criterion ? 'Change criterion' : 'New criterion'}</DialogTitle>
+          <DialogTitle>
+            {criterion ? t('quality.changeCriterion') : t('quality.newCriterion')}
+          </DialogTitle>
           <DialogDescription>{hints[draft.kind]}</DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             <Choice
-              label="Criterion"
+              label={t('quality.criterion')}
               items={criterionKinds.map(kind => ({
                 value: kind,
-                label: criterionKindLabels[kind]
+                label: criterionKindLabel(kind)
               }))}
               value={draft.kind}
               onChange={kind => change({ kind: kind as CriterionKind, min: null, max: null })}
             />
             <Choice
-              label="Channel"
+              label={t('common.channel')}
               items={[
-                { value: EVERY, label: 'Every channel' },
+                { value: EVERY, label: t('quality.everyChannel') },
                 ...(channels.data ?? []).map(c => ({ value: c.code, label: c.label }))
               ]}
               value={draft.channel === '' ? EVERY : draft.channel}
@@ -143,30 +155,30 @@ export const CriterionDialog = ({
             {draft.kind === 'text_length' && (
               <>
                 <Choice
-                  label="Attribute"
+                  label={t('common.attribute')}
                   items={prose.map(a => ({ value: a.id, label: a.label }))}
                   value={draft.attributeId}
                   onChange={attributeId => change({ attributeId })}
                 />
                 <NumberField
-                  label="At least"
+                  label={t('quality.atLeast')}
                   min={1}
                   step={1}
                   value={draft.min}
                   onValueChange={min => change({ min })}
                 />
                 <NumberField
-                  label="At most"
+                  label={t('quality.atMost')}
                   min={1}
                   step={1}
                   value={draft.max}
                   onValueChange={max => change({ max })}
                 />
                 <Choice
-                  label="Counted in"
+                  label={t('quality.countedIn')}
                   items={[
-                    { value: 'words', label: 'Words' },
-                    { value: 'characters', label: 'Characters' }
+                    { value: 'words', label: t('quality.words') },
+                    { value: 'characters', label: t('quality.characters') }
                   ]}
                   value={draft.unit}
                   onChange={unit => change({ unit: unit as 'words' | 'characters' })}
@@ -176,16 +188,16 @@ export const CriterionDialog = ({
             {draft.kind === 'image_count' && (
               <>
                 <NumberField
-                  label="Images at least"
+                  label={t('quality.imagesAtLeast')}
                   min={1}
                   step={1}
                   value={draft.min ?? 1}
                   onValueChange={min => change({ min })}
                 />
                 <Choice
-                  label="Role"
+                  label={t('common.role')}
                   items={[
-                    { value: EVERY, label: 'Any role' },
+                    { value: EVERY, label: t('quality.anyRole') },
                     ...(roles.data ?? []).map(r => ({ value: r.code, label: r.label }))
                   ]}
                   value={draft.roleCode === '' ? EVERY : draft.roleCode}
@@ -195,10 +207,8 @@ export const CriterionDialog = ({
             )}
             {draft.kind === 'spelling' && (
               <Fieldset>
-                <FieldsetLegend>Attributes</FieldsetLegend>
-                <FieldDescription>
-                  Choose none to check every localizable text. Only localizable texts are checked.
-                </FieldDescription>
+                <FieldsetLegend>{t('common.attributes')}</FieldsetLegend>
+                <FieldDescription>{t('quality.chooseNoneToCheckEvery')}</FieldDescription>
                 {prose
                   .filter(attribute => attribute.localizable)
                   .map(attribute => (
@@ -219,7 +229,7 @@ export const CriterionDialog = ({
               </Fieldset>
             )}
             <NumberField
-              label="Weight"
+              label={t('quality.weight')}
               min={1}
               max={100}
               step={1}
@@ -234,10 +244,10 @@ export const CriterionDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={input === null || save.isPending}>
-              {save.isPending ? 'Saving…' : 'Save'}
+              {save.isPending ? t('common.saving') : t('common.save')}
             </Button>
           </DialogActions>
         </DialogForm>

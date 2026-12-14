@@ -1,3 +1,4 @@
+import { format, t } from '../i18n/i18n';
 import type { AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import {
   AlertDialog,
@@ -60,14 +61,14 @@ export const AttributesLayout = () => {
 
   return (
     <SecondaryLayout
-      label="Attribute groups"
+      label={t('common.attributeGroups')}
       action={
         canEdit && (
           <Button
             variant="ghost"
             tone="neutral"
             size="sm"
-            aria-label="New attribute group"
+            aria-label={t('attributes.newAttributeGroup')}
             onClick={() => setDialog({ group: null })}
           >
             <PlusIcon />
@@ -81,8 +82,10 @@ export const AttributesLayout = () => {
         className={secondaryLinkClass}
         activeOptions={{ exact: true }}
       >
-        All
-        {attributes.data && <SecondaryCount>{attributes.data.length}</SecondaryCount>}
+        {t('common.all')}
+        {attributes.data && (
+          <SecondaryCount>{format().number(attributes.data.length)}</SecondaryCount>
+        )}
       </Link>
       {(groups.data ?? []).map(group => {
         const link = (
@@ -100,7 +103,9 @@ export const AttributesLayout = () => {
           <ContextMenu key={group.id}>
             <ContextMenuTrigger render={<div />}>{link}</ContextMenuTrigger>
             <ContextMenuContent>
-              <ContextMenuItem onClick={() => setDialog({ group })}>Edit</ContextMenuItem>
+              <ContextMenuItem onClick={() => setDialog({ group })}>
+                {t('common.edit')}
+              </ContextMenuItem>
               <ContextMenuItem
                 tone="danger"
                 icon={<TrashIcon />}
@@ -109,7 +114,7 @@ export const AttributesLayout = () => {
                   setRemoving(group);
                 }}
               >
-                Remove
+                {t('common.remove')}
               </ContextMenuItem>
             </ContextMenuContent>
           </ContextMenu>
@@ -130,21 +135,21 @@ export const AttributesLayout = () => {
       )}
       <AlertDialog open={removing !== null} onOpenChange={open => !open && setRemoving(null)}>
         <AlertDialogContent>
-          <AlertDialogTitle>Remove {removing?.label}?</AlertDialogTitle>
+          <AlertDialogTitle>{t('common.remove3', { removing: removing?.label })}</AlertDialogTitle>
           <AlertDialogDescription>
-            Its attributes are kept and become ungrouped.
+            {t('attributes.itsAttributesAreKeptAnd')}
             {remove.error && ` ${errorMessage(remove.error)}`}
           </AlertDialogDescription>
           <AlertDialogActions>
             <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-              Cancel
+              {t('common.cancel')}
             </AlertDialogClose>
             <Button
               tone="danger"
               disabled={remove.isPending}
               onClick={() => removing && remove.mutate(removing)}
             >
-              Remove
+              {t('common.remove')}
             </Button>
           </AlertDialogActions>
         </AlertDialogContent>

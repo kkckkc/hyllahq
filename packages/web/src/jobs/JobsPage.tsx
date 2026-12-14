@@ -1,3 +1,4 @@
+import { format, t } from '../i18n/i18n';
 import type { JobRun } from '@hyllahq/api-types/jobsContract';
 import { Button } from '@hyllahq/components/Button';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
@@ -32,30 +33,30 @@ import styles from './JobsPage.module.css';
 
 const ALL = 'all';
 
-const timestamp = (iso: string | null) => (iso === null ? '–' : iso.slice(0, 19).replace('T', ' '));
+const timestamp = (iso: string | null) => (iso === null ? '–' : format().dateTime(iso));
 const json = (value: unknown) => JSON.stringify(value, null, 2);
 
 const RunDetails = ({ run }: { run: JobRun }) => (
   <div className={styles.details}>
     {run.error && (
       <div>
-        <strong>Error</strong>
+        <strong>{t('jobs.error')}</strong>
         <pre className={`${styles.json} ${styles.failed}`}>{run.error}</pre>
       </div>
     )}
     {run.result && (
       <div>
-        <strong>Result</strong>
+        <strong>{t('common.result')}</strong>
         <pre className={styles.json}>{json(run.result)}</pre>
       </div>
     )}
     <div>
-      <strong>Payload</strong>
+      <strong>{t('jobs.payload')}</strong>
       <pre className={styles.json}>{json(run.payload)}</pre>
     </div>
     <span className={styles.mono}>
-      {run.id} · priority {run.priority}
-      {run.worker_id !== null && ` · worker ${run.worker_id}`}
+      {t('jobs.priority', { run: run.id, priority: run.priority })}
+      {run.worker_id !== null && t('jobs.worker', { worker_id: run.worker_id })}
     </span>
   </div>
 );
@@ -97,8 +98,8 @@ export const JobsPage = ({
   if (!isAdmin) {
     return (
       <div className={styles.page}>
-        <PageHeader eyebrow="Settings" title="Jobs" />
-        <p className={styles.muted}>Only administrators can see jobs.</p>
+        <PageHeader eyebrow={t('common.settings')} title={t('common.jobs')} />
+        <p className={styles.muted}>{t('jobs.onlyAdministratorsCanSeeJobs')}</p>
       </div>
     );
   }
@@ -124,24 +125,24 @@ export const JobsPage = ({
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Settings"
-        title="Jobs"
-        subtitle="Job servers, recurring schedules and the history of runs. Refreshes every few seconds."
+        eyebrow={t('common.settings')}
+        title={t('common.jobs')}
+        subtitle={t('jobs.jobServersRecurringSchedulesAnd')}
       />
       {failure && <p role="alert">{errorMessage(failure)}</p>}
 
       <section className={styles.section}>
-        <h2 className={styles.heading}>Job servers</h2>
+        <h2 className={styles.heading}>{t('jobs.jobServers')}</h2>
         {servers.data?.length === 0 && (
-          <p className={styles.muted}>No job server has reported in.</p>
+          <p className={styles.muted}>{t('jobs.noJobServerHasReported')}</p>
         )}
         {servers.data && servers.data.length > 0 && (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Server</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Last seen</TableHead>
+                <TableHead>{t('jobs.server')}</TableHead>
+                <TableHead>{t('common.status')}</TableHead>
+                <TableHead>{t('jobs.lastSeen')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -154,7 +155,7 @@ export const JobsPage = ({
                         server.status === 'available' ? styles.available : styles.unavailable
                       }
                     >
-                      {server.status === 'available' ? 'Available' : 'Unavailable'}
+                      {server.status === 'available' ? t('jobs.available') : t('jobs.unavailable')}
                     </span>
                   </TableCell>
                   <TableCell>{relativeTime(server.last_seen_at)}</TableCell>
@@ -166,18 +167,20 @@ export const JobsPage = ({
       </section>
 
       <section className={styles.section}>
-        <h2 className={styles.heading}>Schedules</h2>
-        {schedules.data?.length === 0 && <p className={styles.muted}>There are no schedules.</p>}
+        <h2 className={styles.heading}>{t('jobs.schedules')}</h2>
+        {schedules.data?.length === 0 && (
+          <p className={styles.muted}>{t('jobs.thereAreNoSchedules')}</p>
+        )}
         {schedules.data && schedules.data.length > 0 && (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Runs</TableHead>
-                <TableHead>Priority</TableHead>
-                <TableHead>Next run</TableHead>
-                <TableHead>Enabled</TableHead>
+                <TableHead>{t('common.name')}</TableHead>
+                <TableHead>{t('common.type')}</TableHead>
+                <TableHead>{t('jobs.runs')}</TableHead>
+                <TableHead>{t('jobs.priority2')}</TableHead>
+                <TableHead>{t('jobs.nextRun')}</TableHead>
+                <TableHead>{t('jobs.enabled')}</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -193,7 +196,7 @@ export const JobsPage = ({
                   </TableCell>
                   <TableCell>
                     <Switch
-                      aria-label={`${schedule.name} enabled`}
+                      aria-label={t('jobs.enabled2', { schedule: schedule.name })}
                       checked={schedule.enabled}
                       disabled={setEnabled.isPending}
                       onCheckedChange={enabled => setEnabled.mutate({ id: schedule.id, enabled })}
@@ -208,7 +211,7 @@ export const JobsPage = ({
                         disabled={runNow.isPending}
                         onClick={() => runNow.mutate(schedule.id)}
                       >
-                        Run now
+                        {t('jobs.runNow')}
                       </Button>
                     </div>
                   </TableCell>
@@ -220,11 +223,11 @@ export const JobsPage = ({
       </section>
 
       <section className={styles.section}>
-        <h2 className={styles.heading}>Runs</h2>
+        <h2 className={styles.heading}>{t('jobs.runs')}</h2>
         <div className={styles.filters}>
           <Select
             items={[
-              { value: ALL, label: 'Any status' },
+              { value: ALL, label: t('jobs.anyStatus') },
               ...jobRunStatuses.map(status => ({
                 value: status,
                 label: status
@@ -237,9 +240,9 @@ export const JobsPage = ({
               })
             }
           >
-            <SelectTrigger aria-label="Status" size="sm" />
+            <SelectTrigger aria-label={t('common.status')} size="sm" />
             <SelectContent>
-              <SelectItem value={ALL}>Any status</SelectItem>
+              <SelectItem value={ALL}>{t('jobs.anyStatus')}</SelectItem>
               {jobRunStatuses.map(status => (
                 <SelectItem key={status} value={status}>
                   {status}
@@ -249,15 +252,15 @@ export const JobsPage = ({
           </Select>
           <Select
             items={[
-              { value: ALL, label: 'Any type' },
+              { value: ALL, label: t('jobs.anyType') },
               ...types.map(type => ({ value: type, label: type }))
             ]}
             value={search.type ?? ALL}
             onValueChange={value => setFilter({ type: value === ALL ? undefined : String(value) })}
           >
-            <SelectTrigger aria-label="Type" size="sm" />
+            <SelectTrigger aria-label={t('common.type')} size="sm" />
             <SelectContent>
-              <SelectItem value={ALL}>Any type</SelectItem>
+              <SelectItem value={ALL}>{t('jobs.anyType')}</SelectItem>
               {types.map(type => (
                 <SelectItem key={type} value={type}>
                   {type}
@@ -267,7 +270,7 @@ export const JobsPage = ({
           </Select>
           {filtered && (
             <Button variant="ghost" tone="neutral" size="sm" onClick={() => onSearchChange({})}>
-              Clear filters
+              {t('common.clearFilters')}
             </Button>
           )}
         </div>
@@ -276,12 +279,12 @@ export const JobsPage = ({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Planned</TableHead>
-                  <TableHead>Attempts</TableHead>
-                  <TableHead>Progress</TableHead>
-                  <TableHead>Duration</TableHead>
+                  <TableHead>{t('common.type')}</TableHead>
+                  <TableHead>{t('common.status')}</TableHead>
+                  <TableHead>{t('jobs.planned')}</TableHead>
+                  <TableHead>{t('jobs.attempts')}</TableHead>
+                  <TableHead>{t('common.progress')}</TableHead>
+                  <TableHead>{t('jobs.duration')}</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -310,7 +313,7 @@ export const JobsPage = ({
                             aria-expanded={expanded === run.id}
                             onClick={() => setExpanded(expanded === run.id ? null : run.id)}
                           >
-                            {expanded === run.id ? 'Hide' : 'Details'}
+                            {expanded === run.id ? t('common.hide') : t('common.details')}
                           </Button>
                           {(run.status === 'queued' ||
                             (run.status === 'running' && !run.cancel_requested)) && (
@@ -323,7 +326,7 @@ export const JobsPage = ({
                                 setCancelling(run);
                               }}
                             >
-                              Cancel
+                              {t('common.cancel')}
                             </Button>
                           )}
                         </div>
@@ -341,12 +344,12 @@ export const JobsPage = ({
               </TableBody>
             </Table>
             {total === 0 && (
-              <p className={styles.muted}>{filtered ? 'No runs match.' : 'Nothing has run yet.'}</p>
+              <p className={styles.muted}>
+                {filtered ? t('jobs.noRunsMatch') : t('jobs.nothingHasRunYet')}
+              </p>
             )}
             <div className={styles.pager}>
-              <span className={styles.muted}>
-                {first}-{last} of {total}
-              </span>
+              <span className={styles.muted}>{t('common.of', { first, last, total })}</span>
               <Button
                 variant="ghost"
                 tone="neutral"
@@ -354,7 +357,7 @@ export const JobsPage = ({
                 disabled={page <= 1}
                 onClick={() => goTo(page - 1)}
               >
-                Previous
+                {t('common.previous')}
               </Button>
               <Button
                 variant="ghost"
@@ -363,7 +366,7 @@ export const JobsPage = ({
                 disabled={last >= total}
                 onClick={() => goTo(page + 1)}
               >
-                Next
+                {t('common.next')}
               </Button>
             </div>
           </>
@@ -372,15 +375,15 @@ export const JobsPage = ({
 
       <ConfirmDialog
         open={cancelling !== null}
-        title="Cancel run"
+        title={t('jobs.cancelRun')}
         description={
           cancelling?.status === 'running'
-            ? `Stop the running ${cancelling.job_type} run? Work it has saved is kept, and it can be resumed.`
-            : `Cancel the queued ${cancelling?.job_type ?? ''} run?`
+            ? t('jobs.stopTheRunningRunWork', { job_type: cancelling.job_type })
+            : t('jobs.cancelQueuedRun', { job_type: cancelling?.job_type ?? '' })
         }
         error={cancel.error ? errorMessage(cancel.error) : undefined}
         pending={cancel.isPending}
-        confirmLabel="Cancel run"
+        confirmLabel={t('jobs.cancelRun')}
         onConfirm={() => cancelling && cancel.mutate(cancelling.id)}
         onClose={() => setCancelling(null)}
       />

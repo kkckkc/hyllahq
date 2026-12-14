@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { ASSET_CONTENT_TYPES, type AssetKind } from '@hyllahq/api-types/assetsContract';
 import type { AssetRole, EntityAsset } from '@hyllahq/api-types/assetLinksContract';
 
@@ -120,9 +121,15 @@ export const defaultRole = (roles: readonly AssetRole[], kind: AssetKind | null)
 
 /** What a locale is missing on a link: alt text of an image, a caption of a video, a version of a document. */
 export const LOCALISED_NOUN: Record<AssetKind, string> = {
-  image: 'alt text',
-  video: 'captions',
-  document: 'language versions'
+  get image() {
+    return t('assets.nounAltText');
+  },
+  get video() {
+    return t('assets.nounCaptions');
+  },
+  get document() {
+    return t('assets.nounLanguageVersions');
+  }
 };
 
 /** Whether the link has alt text, a caption or a language version in the locale. */

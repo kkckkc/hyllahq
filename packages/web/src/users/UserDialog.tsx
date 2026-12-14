@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { ManagedUser } from '@hyllahq/api-types/usersContract';
 import { unmetPasswordRules } from '@hyllahq/api-types/passwordPolicy';
 import { Button } from '@hyllahq/components/Button';
@@ -70,18 +71,16 @@ export const UserDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{user ? user.display_name : 'New user'}</DialogTitle>
+          <DialogTitle>{user ? user.display_name : t('users.newUser')}</DialogTitle>
           <DialogDescription>
-            {user
-              ? 'The username cannot change.'
-              : 'The user signs in with this username and password, and can change the password later.'}
+            {user ? t('users.theUsernameCannotChange') : t('users.theUserSignsInWith')}
           </DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             {!user && (
               <Field>
-                <FieldLabel>Username</FieldLabel>
+                <FieldLabel>{t('users.username')}</FieldLabel>
                 <Input
                   required
                   autoComplete="off"
@@ -91,7 +90,7 @@ export const UserDialog = ({
               </Field>
             )}
             <Field>
-              <FieldLabel>Name</FieldLabel>
+              <FieldLabel>{t('common.name')}</FieldLabel>
               <Input
                 placeholder={user ? undefined : username}
                 value={displayName}
@@ -99,12 +98,12 @@ export const UserDialog = ({
               />
             </Field>
             <Field>
-              <FieldLabel>Email</FieldLabel>
+              <FieldLabel>{t('common.email')}</FieldLabel>
               <Input type="email" value={email} onChange={event => setEmail(event.target.value)} />
             </Field>
             {!user && (
               <Field>
-                <FieldLabel>Password</FieldLabel>
+                <FieldLabel>{t('common.password')}</FieldLabel>
                 <Input
                   required
                   type="password"
@@ -116,7 +115,7 @@ export const UserDialog = ({
             )}
             {!user && <PasswordRules password={password} personal={personal} />}
             <Checkbox checked={isAdmin} disabled={isSelf} onCheckedChange={setIsAdmin}>
-              Platform administrator (full access to every workspace and to users)
+              {t('users.platformAdministratorFullAccessTo')}
             </Checkbox>
             {error !== null && (
               <p className={dialogStyles.error} role="alert">
@@ -126,13 +125,13 @@ export const UserDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               disabled={save.isPending || (!user && username.trim() === '') || passwordUnacceptable}
             >
-              {user ? 'Save' : 'Create'}
+              {user ? t('common.save') : t('common.create')}
             </Button>
           </DialogActions>
         </DialogForm>

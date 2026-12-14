@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { RelationType } from '@hyllahq/api-types/relationsContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -35,7 +36,7 @@ const EntityTypeChecks = ({
   onChange: (codes: string[]) => void;
 }) => (
   <Fieldset>
-    <FieldsetLegend>{legend} (none checked allows any)</FieldsetLegend>
+    <FieldsetLegend>{t('relations.noneCheckedAllowsAny', { legend })}</FieldsetLegend>
     <div className={styles.checks}>
       {entityTypes.map(entityType => (
         <label key={entityType.code} className={styles.inline}>
@@ -126,38 +127,36 @@ export const RelationTypeDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{type ? type.label : 'New relation type'}</DialogTitle>
+          <DialogTitle>{type ? type.label : t('relations.newRelationType')}</DialogTitle>
           <DialogDescription>
-            {type
-              ? 'Only the names change. To change the structure, delete the type while it has no relations and create it again.'
-              : 'A relation type links two entities in one direction, and can carry attributes such as a quantity.'}
+            {type ? t('relations.onlyTheNamesChangeTo') : t('relations.aRelationTypeLinksTwo')}
           </DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             <Field>
-              <FieldLabel>Name</FieldLabel>
+              <FieldLabel>{t('common.name')}</FieldLabel>
               <Input required value={label} onChange={event => setLabel(event.target.value)} />
             </Field>
             <CodeField code={code} locked={locked} onChange={setCode} />
             <Field>
-              <FieldLabel>Source end reads (for example Accessories)</FieldLabel>
+              <FieldLabel>{t('relations.sourceEndReadsForExample')}</FieldLabel>
               <Input value={sourceLabel} onChange={event => setSourceLabel(event.target.value)} />
             </Field>
             <Field>
-              <FieldLabel>Target end reads (for example Accessory of)</FieldLabel>
+              <FieldLabel>{t('relations.targetEndReadsForExample')}</FieldLabel>
               <Input value={targetLabel} onChange={event => setTargetLabel(event.target.value)} />
             </Field>
             {!type && (
               <>
                 <EntityTypeChecks
-                  legend="Allowed sources"
+                  legend={t('relations.allowedSources')}
                   entityTypes={entityTypes}
                   selected={sources}
                   onChange={setSources}
                 />
                 <EntityTypeChecks
-                  legend="Allowed targets"
+                  legend={t('relations.allowedTargets')}
                   entityTypes={entityTypes}
                   selected={targets}
                   onChange={setTargets}
@@ -168,7 +167,7 @@ export const RelationTypeDialog = ({
                     checked={uniquePair}
                     onChange={event => setUniquePair(event.target.checked)}
                   />
-                  At most one relation between the same two entities
+                  {t('relations.atMostOneRelationBetween')}
                 </label>
                 <label className={styles.inline}>
                   <input
@@ -176,10 +175,10 @@ export const RelationTypeDialog = ({
                     checked={acyclic}
                     onChange={event => setAcyclic(event.target.checked)}
                   />
-                  Cannot form a cycle (for bundles and kits)
+                  {t('relations.cannotFormACycleFor')}
                 </label>
                 <Fieldset variant="section">
-                  <FieldsetLegend>Attributes of each relation</FieldsetLegend>
+                  <FieldsetLegend>{t('relations.attributesOfEachRelation')}</FieldsetLegend>
                   <FieldsetAction>
                     <Button
                       type="button"
@@ -188,20 +187,20 @@ export const RelationTypeDialog = ({
                       size="sm"
                       onClick={() => setFields([...fields, emptyFieldDraft()])}
                     >
-                      Add attribute
+                      {t('relations.addAttribute')}
                     </Button>
                   </FieldsetAction>
                   {fields.map((field, index) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: rows are only edited in place
                     <div key={index} className={styles.fieldRow}>
                       <Input
-                        aria-label="Attribute name"
-                        placeholder="Name, for example Quantity"
+                        aria-label={t('relations.attributeName')}
+                        placeholder={t('relations.nameForExampleQuantity')}
                         value={field.label}
                         onChange={event => updateField(index, { label: event.target.value })}
                       />
                       <select
-                        aria-label="Attribute kind"
+                        aria-label={t('relations.attributeKind')}
                         className={styles.select}
                         value={field.kind}
                         onChange={event =>
@@ -210,15 +209,15 @@ export const RelationTypeDialog = ({
                           })
                         }
                       >
-                        <option value="integer">Whole number</option>
-                        <option value="decimal">Decimal</option>
-                        <option value="text">Text</option>
-                        <option value="boolean">Yes or no</option>
+                        <option value="integer">{t('relations.wholeNumber')}</option>
+                        <option value="decimal">{t('relations.decimal')}</option>
+                        <option value="text">{t('relations.text')}</option>
+                        <option value="boolean">{t('relations.yesOrNo')}</option>
                       </select>
                       {(field.kind === 'integer' || field.kind === 'decimal') && (
                         <Input
-                          aria-label="Minimum"
-                          placeholder="Minimum"
+                          aria-label={t('common.minimum2')}
+                          placeholder={t('common.minimum2')}
                           value={field.min}
                           onChange={event => updateField(index, { min: event.target.value })}
                         />
@@ -233,7 +232,7 @@ export const RelationTypeDialog = ({
                             })
                           }
                         />
-                        Required
+                        {t('common.required')}
                       </label>
                       <Button
                         type="button"
@@ -242,7 +241,7 @@ export const RelationTypeDialog = ({
                         size="sm"
                         onClick={() => setFields(fields.filter((_, at) => at !== index))}
                       >
-                        Remove
+                        {t('common.remove')}
                       </Button>
                     </div>
                   ))}
@@ -257,7 +256,7 @@ export const RelationTypeDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
@@ -265,7 +264,7 @@ export const RelationTypeDialog = ({
                 save.isPending || label.trim() === '' || (!type && code === '') || problem !== null
               }
             >
-              {type ? 'Save' : 'Create'}
+              {type ? t('common.save') : t('common.create')}
             </Button>
           </DialogActions>
         </DialogForm>

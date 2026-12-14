@@ -1,3 +1,5 @@
+import { statusLabel } from './statusLabel';
+import { format, t } from '../i18n/i18n';
 import { isUiEditable } from '@hyllahq/api-types/attributeOwnership';
 import { ownershipLock } from './valueOwnership';
 import { completenessQuery } from '../completeness/completenessQueries';
@@ -75,12 +77,16 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const ALL_CHANNELS = 'all';
 
-const statusLabel = (status: string) => status.charAt(0).toUpperCase() + status.slice(1);
-
 const statusHints: Record<EntityStatus, string> = {
-  draft: 'Being edited, not ready for use',
-  active: 'In use',
-  archived: 'Kept, but no longer in use'
+  get draft() {
+    return t('catalog.hintDraft');
+  },
+  get active() {
+    return t('catalog.hintActive');
+  },
+  get archived() {
+    return t('catalog.hintArchived');
+  }
 };
 
 /** An unsaved edit, with the cell it belongs to so it survives a change of locale or channel. */
@@ -405,14 +411,14 @@ export const EntityDetailPage = ({
       return definition.levels[level - 1]?.axes.includes(attribute.id)
         ? {
             label: 'axis',
-            note: 'Set when the variant was created, and cannot be changed.'
+            note: t('catalog.setWhenTheVariantWas')
           }
         : undefined;
     }
     if (owner > level) {
       return {
-        label: 'set on variants',
-        note: 'This value is set on the variants below, not here.'
+        label: t('catalog.setOnVariants'),
+        note: t('catalog.thisValueIsSetOn')
       };
     }
     const isAxis = definition.levels.some(candidate => candidate.axes.includes(attribute.id));
@@ -425,11 +431,11 @@ export const EntityDetailPage = ({
       canOverride: overridable,
       note: source ? (
         <>
-          Set on {entityLink(source, nameOf(source))}.{' '}
-          {overridable ? 'Override it here, or edit it there.' : 'Edit it there.'}
+          {t('catalog.setOn', { entityLink: entityLink(source, nameOf(source)) })}{' '}
+          {overridable ? t('catalog.overrideItHereOrEdit') : t('catalog.editItThere')}
         </>
       ) : (
-        'Set on a parent. Edit it there.'
+        t('catalog.setOnAParentEdit')
       )
     };
   };
@@ -444,7 +450,7 @@ export const EntityDetailPage = ({
           to="/$workspace/catalog/$entityTypeId"
           params={{ workspace, entityTypeId }}
           className={styles.back}
-          aria-label="Back to the list"
+          aria-label={t('catalog.backToTheList')}
         >
           <svg
             width="15"
@@ -459,9 +465,9 @@ export const EntityDetailPage = ({
             <path d="m15 18-6-6 6-6" />
           </svg>
         </Link>
-        <nav aria-label="Breadcrumb" className={styles.breadcrumb}>
+        <nav aria-label={t('catalog.breadcrumb')} className={styles.breadcrumb}>
           <Link to="/$workspace/catalog/$entityTypeId" params={{ workspace, entityTypeId }}>
-            {entityType?.label ?? 'Records'}
+            {entityType?.label ?? t('common.records')}
           </Link>
           <span>/</span>
           {familyLabel && (
@@ -495,10 +501,10 @@ export const EntityDetailPage = ({
           <>
             <span className={styles.saveState}>
               {pendingCount === 0
-                ? 'No unsaved changes'
+                ? t('catalog.noUnsavedChanges')
                 : pendingCount === 1
-                  ? '1 unsaved change'
-                  : `${pendingCount} unsaved changes`}
+                  ? t('catalog.text1UnsavedChange')
+                  : t('catalog.unsavedChanges', { pendingCount })}
             </span>
             {errors['page'] && (
               <span role="alert" className={styles.saveError}>
@@ -507,7 +513,7 @@ export const EntityDetailPage = ({
             )}
             {Object.keys(errors).some(key => key !== 'page') && (
               <span role="alert" className={styles.saveError}>
-                Some values were rejected
+                {t('catalog.someValuesWereRejected')}
               </span>
             )}
             <Button
@@ -519,23 +525,25 @@ export const EntityDetailPage = ({
                 setErrors({});
               }}
             >
-              Discard
+              {t('common.discard')}
             </Button>
             <Button
               variant="outline"
               tone="neutral"
               disabled={pendingCount === 0 || save.isPending}
-              title="Hold the changes back until an approver accepts them"
+              title={t('catalog.holdTheChangesBackUntil')}
               onClick={() => setDialog('propose')}
             >
-              Propose…
+              {t('catalog.propose')}
             </Button>
             <Button disabled={pendingCount === 0 || save.isPending} onClick={() => save.mutate()}>
-              {save.isPending ? 'Saving…' : 'Save'}
+              {save.isPending ? t('common.saving') : t('common.save')}
             </Button>
             <Menu>
               <MenuTrigger
-                render={<Button variant="outline" tone="neutral" aria-label="More actions" />}
+                render={
+                  <Button variant="outline" tone="neutral" aria-label={t('common.moreActions')} />
+                }
               >
                 <svg
                   width="15"
@@ -551,7 +559,7 @@ export const EntityDetailPage = ({
               </MenuTrigger>
               <MenuContent align="end">
                 <MenuGroup>
-                  <MenuGroupLabel>Status</MenuGroupLabel>
+                  <MenuGroupLabel>{t('common.status')}</MenuGroupLabel>
                   <MenuRadioGroup
                     value={entity.data.status}
                     onValueChange={value => changeStatus.mutate(value as EntityStatus)}
@@ -566,7 +574,7 @@ export const EntityDetailPage = ({
                 <MenuSeparator />
                 <Submenu>
                   <SubmenuTrigger disabled={entity.data.variant_definition_id !== null}>
-                    Change family…
+                    {t('catalog.changeFamily')}
                   </SubmenuTrigger>
                   <MenuContent side="right">
                     <MenuRadioGroup
@@ -592,10 +600,12 @@ export const EntityDetailPage = ({
                       setDialog('move');
                     }}
                   >
-                    Move to another parent…
+                    {t('catalog.moveToAnotherParent')}
                   </MenuItem>
                 )}
-                {level === 0 && <MenuItem onClick={() => setDialog('merge')}>Merge into…</MenuItem>}
+                {level === 0 && (
+                  <MenuItem onClick={() => setDialog('merge')}>{t('catalog.mergeInto')}</MenuItem>
+                )}
                 <MenuSeparator />
                 <MenuItem
                   tone="danger"
@@ -604,7 +614,7 @@ export const EntityDetailPage = ({
                     setDialog('delete');
                   }}
                 >
-                  Delete record…
+                  {t('catalog.deleteRecord')}
                 </MenuItem>
               </MenuContent>
             </Menu>
@@ -620,7 +630,7 @@ export const EntityDetailPage = ({
             {treeItem && level > 0 && (
               <span>· {variantLabel(treeItem, treeItems, attributes.data ?? [])}</span>
             )}
-            {familyLabel && <span>· Family: {familyLabel}</span>}
+            {familyLabel && <span>{t('catalog.family2', { familyLabel })}</span>}
             {(openRequests.data?.length ?? 0) > 0 && (
               <Link
                 to="/$workspace/changes"
@@ -629,8 +639,8 @@ export const EntityDetailPage = ({
                 className={styles.chip}
               >
                 {openRequests.data!.length === 1
-                  ? '1 proposed change'
-                  : `${openRequests.data!.length} proposed changes`}
+                  ? t('catalog.text1ProposedChange')
+                  : t('catalog.proposedChanges', { count: openRequests.data!.length })}
               </Link>
             )}
             <span className={styles.chip}>
@@ -639,7 +649,7 @@ export const EntityDetailPage = ({
             </span>
           </div>
         </div>
-        <nav aria-label="Record sections" className={styles.sections}>
+        <nav aria-label={t('catalog.recordSections')} className={styles.sections}>
           <Link
             to="/$workspace/catalog/$entityTypeId/$entityId"
             params={{ workspace, entityTypeId, entityId }}
@@ -648,7 +658,7 @@ export const EntityDetailPage = ({
             className={styles.section_tab}
             aria-current={tab === 'content' ? 'page' : undefined}
           >
-            Content
+            {t('catalog.content')}
           </Link>
           {inTree && (
             <Link
@@ -659,7 +669,7 @@ export const EntityDetailPage = ({
               className={styles.section_tab}
               aria-current={tab === 'variants' ? 'page' : undefined}
             >
-              Variants <span className={styles.muted}>{treeItems.length - 1}</span>
+              {t('catalog.variants')} <span className={styles.muted}>{treeItems.length - 1}</span>
             </Link>
           )}
           <Link
@@ -670,7 +680,7 @@ export const EntityDetailPage = ({
             className={styles.section_tab}
             aria-current={tab === 'classification' ? 'page' : undefined}
           >
-            Classification
+            {t('catalog.classification')}
           </Link>
           <Link
             to="/$workspace/catalog/$entityTypeId/$entityId"
@@ -680,7 +690,7 @@ export const EntityDetailPage = ({
             className={styles.section_tab}
             aria-current={tab === 'assets' ? 'page' : undefined}
           >
-            Assets{' '}
+            {t('common.assets')}{' '}
             {assetLinks.data && (
               <span className={styles.muted}>
                 {assetLinks.data.filter(link => link.effective).length}
@@ -695,16 +705,16 @@ export const EntityDetailPage = ({
             className={styles.section_tab}
             aria-current={tab === 'history' ? 'page' : undefined}
           >
-            History
+            {t('catalog.history')}
           </Link>
         </nav>
       </section>
 
       {tab === 'content' && (
-        <section aria-label="Editing scope" className={styles.scopeBar}>
+        <section aria-label={t('catalog.editingScope')} className={styles.scopeBar}>
           {inTree && (
             <div className={styles.trail}>
-              <span>Editing</span>
+              <span>{t('catalog.editing')}</span>
               {[...parents.slice().reverse(), ...(treeItem ? [treeItem] : [])].map(
                 (item, index, all) => (
                   <Fragment key={item.id}>
@@ -726,18 +736,20 @@ export const EntityDetailPage = ({
             </div>
           )}
           <span className={styles.spacer} />
-          <fieldset aria-label="Channel" className={styles.tabs}>
-            {[{ code: ALL_CHANNELS, label: 'No channel' }, ...channelList].map(candidate => (
-              <button
-                key={candidate.code}
-                type="button"
-                aria-pressed={channel === candidate.code}
-                className={styles.tab}
-                onClick={() => setChannel(candidate.code)}
-              >
-                {candidate.label}
-              </button>
-            ))}
+          <fieldset aria-label={t('common.channel')} className={styles.tabs}>
+            {[{ code: ALL_CHANNELS, label: t('catalog.noChannel') }, ...channelList].map(
+              candidate => (
+                <button
+                  key={candidate.code}
+                  type="button"
+                  aria-pressed={channel === candidate.code}
+                  className={styles.tab}
+                  onClick={() => setChannel(candidate.code)}
+                >
+                  {candidate.label}
+                </button>
+              )
+            )}
           </fieldset>
           <Select
             items={localeList.map(item => ({
@@ -747,7 +759,7 @@ export const EntityDetailPage = ({
             value={locale}
             onValueChange={value => setLocale(String(value))}
           >
-            <SelectTrigger aria-label="Locale" />
+            <SelectTrigger aria-label={t('common.locale')} />
             <SelectContent>
               {localeList.map(candidate => (
                 <SelectItem key={candidate.code} value={candidate.code}>
@@ -796,8 +808,8 @@ export const EntityDetailPage = ({
           />
           <div ref={setMainElement} className={styles.main}>
             {(completeness.data?.cells.length ?? 0) > 0 && (
-              <section className={styles.section} aria-label="Completeness">
-                <h2 className={styles.sectionTitle}>Completeness</h2>
+              <section className={styles.section} aria-label={t('common.completeness')}>
+                <h2 className={styles.sectionTitle}>{t('common.completeness')}</h2>
                 <ul className={styles.missing}>
                   {completeness.data?.cells.map(cell => {
                     const channelLabel =
@@ -809,17 +821,20 @@ export const EntityDetailPage = ({
                         const name = assetLinks.data?.find(
                           item => item.id === id.slice('asset_alt:'.length)
                         )?.asset.name;
-                        return name === undefined ? 'alt text' : `alt text of ${name}`;
+                        return name === undefined
+                          ? t('assets.nounAltText')
+                          : t('catalog.altTextOf', { name });
                       }
                       // `asset_rule:` and a rule: the assets do not meet it, see the Assets tab
-                      if (id.startsWith('asset_rule:')) return 'an asset rule';
+                      if (id.startsWith('asset_rule:')) return t('catalog.anAssetRule');
                       return attributes.data?.find(attribute => attribute.id === id)?.label ?? id;
                     });
                     return (
                       <li key={`${cell.channel}:${cell.locale}`}>
                         {channelLabel}
-                        {cell.locale === '' ? '' : ` (${cell.locale})`}: {cell.score}%
-                        {missing.length > 0 && `, missing ${missing.join(', ')}`}
+                        {cell.locale === '' ? '' : ` (${cell.locale})`}:{' '}
+                        {format().percent(cell.score)}
+                        {missing.length > 0 && t('catalog.missing', { join: missing.join(', ') })}
                       </li>
                     );
                   })}
@@ -832,8 +847,8 @@ export const EntityDetailPage = ({
               channels={channels.data ?? []}
             />
             {(validation.data?.issues.length ?? 0) > 0 && (
-              <section className={styles.section} aria-label="Needs attention">
-                <h2 className={styles.sectionTitle}>Needs attention</h2>
+              <section className={styles.section} aria-label={t('catalog.needsAttention')}>
+                <h2 className={styles.sectionTitle}>{t('catalog.needsAttention')}</h2>
                 <ul className={styles.missing}>
                   {validation.data?.issues.map(issue => (
                     <li
@@ -846,7 +861,7 @@ export const EntityDetailPage = ({
               </section>
             )}
             {sections.length === 0 && inheritedAttributes.length === 0 && (
-              <p className={styles.muted}>This family has no attributes.</p>
+              <p className={styles.muted}>{t('catalog.thisFamilyHasNoAttributes')}</p>
             )}
             {sections.map(section => (
               <section key={section.id} id={groupElementId(section.id)} className={styles.section}>
@@ -930,11 +945,11 @@ export const EntityDetailPage = ({
               </section>
             ))}
             {inheritedAttributes.length > 0 && (
-              <section aria-label="Inherited values" className={styles.section}>
+              <section aria-label={t('catalog.inheritedValues')} className={styles.section}>
                 <h2 className={styles.sectionTitle}>
-                  Inherited from above{' '}
+                  {t('catalog.inheritedFromAbove')}{' '}
                   <span className={styles.muted}>
-                    · {inheritedAttributes.length} values, read-only here
+                    {t('catalog.valuesReadOnlyHere', { count: inheritedAttributes.length })}
                   </span>
                 </h2>
                 <table className={styles.inherited}>
@@ -952,11 +967,12 @@ export const EntityDetailPage = ({
                         <tr key={attribute.id}>
                           <th scope="row">{attribute.label}</th>
                           <td className={shown === '' ? styles.muted : undefined}>
-                            {shown === '' ? 'No value' : `↓ ${shown}`}
+                            {shown === '' ? t('common.noValue') : `↓ ${shown}`}
                           </td>
                           <td>{source && <span className={styles.chip}>{nameOf(source)}</span>}</td>
                           <td className={styles.inheritedAction}>
-                            {source && entityLink(source, `Edit on ${nameOf(source)}`)}
+                            {source &&
+                              entityLink(source, t('catalog.editOn', { record: nameOf(source) }))}
                           </td>
                         </tr>
                       );
@@ -1005,21 +1021,24 @@ export const EntityDetailPage = ({
       )}
       <ConfirmDialog
         open={nextFamily !== null}
-        title="Change the family?"
-        description={`Values for attributes outside the new family are kept but hidden, and come back if the family is changed back.${pendingCount > 0 ? ' Unsaved changes are discarded.' : ''}`}
+        title={t('catalog.changeTheFamily')}
+        description={[
+          t('catalog.familyChangeHides'),
+          ...(pendingCount > 0 ? [t('catalog.unsavedDiscarded')] : [])
+        ].join(' ')}
         error={changeFamily.error ? errorMessage(changeFamily.error) : undefined}
         pending={changeFamily.isPending}
-        confirmLabel="Change family"
+        confirmLabel={t('catalog.changeFamily2')}
         onConfirm={() => nextFamily && changeFamily.mutate(nextFamily)}
         onClose={() => setNextFamily(null)}
       />
       <ConfirmDialog
         open={dialog === 'delete'}
-        title={`Delete ${title}?`}
-        description="The record is deleted with its values, identifiers, category links and relations."
+        title={t('catalog.delete', { title })}
+        description={t('catalog.theRecordIsDeletedWith')}
         error={remove.error ? errorMessage(remove.error) : undefined}
         pending={remove.isPending}
-        confirmLabel="Delete"
+        confirmLabel={t('common.delete')}
         onConfirm={() => remove.mutate()}
         onClose={() => setDialog(null)}
       />

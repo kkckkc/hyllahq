@@ -274,6 +274,27 @@ describe('invitations', () => {
   });
 });
 
+describe('preferences', () => {
+  const change = (body: unknown, cookie = admin) =>
+    request('PATCH', '/auth/me/preferences', body, cookie);
+
+  it('are empty until chosen, and changed one at a time', async () => {
+    const me = await (await request('GET', '/auth/me', undefined, admin)).json();
+    expect(me).toMatchObject({ ui_language: null, time_zone: null, format_locale: null });
+
+    await change({ time_zone: 'Asia/Tokyo' });
+    const changed = await (await change({ ui_language: 'sv' })).json();
+    expect(changed).toMatchObject({ ui_language: 'sv', time_zone: 'Asia/Tokyo' });
+  });
+
+  it('refuses what cannot be used, and needs a signed in user', async () => {
+    expect((await change({ time_zone: 'Mars/Olympus' })).status).toBe(400);
+    expect((await change({ ui_language: 'tlh' })).status).toBe(400);
+    expect((await change({ format_locale: 'xx-XX' })).status).toBe(400);
+    expect((await change({ ui_language: 'sv' }, '')).status).toBe(401);
+  });
+});
+
 describe('password reset', () => {
   const ask = (email: string) => request('POST', '/auth/password-reset', { email });
 
@@ -321,6 +342,32 @@ describe('password reset', () => {
       password: newPassword
     });
     expect(response.status).toBe(404);
+  });
+
+  it('writes the emails in the language and time zone of the recipient', async () => {
+    const changed = await request(
+      'PATCH',
+      '/auth/me/preferences',
+      { ui_language: 'sv', time_zone: 'Europe/Stockholm', format_locale: 'sv-SE' },
+      admin
+    );
+    expect(await changed.json()).toMatchObject({
+      ui_language: 'sv',
+      time_zone: 'Europe/Stockholm',
+      format_locale: 'sv-SE'
+    });
+
+    await ask('admin@example.com');
+    // To someone without an account, in the language of who invites them
+    await invite('new.person@example.com');
+    await deliver();
+    expect(outbox.map(message => message.subject)).toEqual(
+      expect.arrayContaining([
+        'Återställ ditt lösenord för HyllaHQ',
+        'admin har bjudit in dig till Outdoor'
+      ])
+    );
+    expect(outbox[0]!.html).toContain('<main lang="sv">');
   });
 
   it('stops sending to one address, and then refuses a caller who keeps asking', async () => {

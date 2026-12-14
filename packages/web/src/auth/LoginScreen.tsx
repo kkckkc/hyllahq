@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { Field, FieldError, FieldLabel } from '@hyllahq/components/Field';
 import { Form } from '@hyllahq/components/Form';
@@ -56,12 +57,12 @@ export const PasswordForm = ({
   return (
     <Form onSubmit={submit}>
       <Field name="username">
-        <FieldLabel>Username or email</FieldLabel>
+        <FieldLabel>{t('auth.usernameOrEmail')}</FieldLabel>
         <Input size="lg" autoComplete="username" defaultValue={username} required />
         <FieldError />
       </Field>
       <Field name="password">
-        <FieldLabel>Password</FieldLabel>
+        <FieldLabel>{t('common.password')}</FieldLabel>
         <div className={styles.password}>
           <Input
             size="lg"
@@ -73,7 +74,7 @@ export const PasswordForm = ({
           <button
             type="button"
             className={styles.reveal}
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
             onClick={() => setShowPassword(shown => !shown)}
           >
             <EyeIcon crossed={showPassword} />
@@ -87,7 +88,7 @@ export const PasswordForm = ({
         </p>
       )}
       <Button size="lg" type="submit" disabled={login.isPending}>
-        Sign in
+        {t('auth.signIn')}
       </Button>
     </Form>
   );
@@ -95,9 +96,12 @@ export const PasswordForm = ({
 
 /** Why the identity provider's sign-in did not end in a session, by the `error` in the URL. */
 const signInErrors: Record<string, string> = {
-  inactive: 'User account is inactive',
-  account_exists:
-    'There is already an account with this email address. Ask an administrator for help.'
+  get inactive() {
+    return t('auth.accountInactive');
+  },
+  get account_exists() {
+    return t('auth.accountExists');
+  }
 };
 
 export const LoginScreen = ({ redirectTo, error }: { redirectTo: string; error?: string }) => {
@@ -111,10 +115,10 @@ export const LoginScreen = ({ redirectTo, error }: { redirectTo: string; error?:
   const status = config.error ? 'offline' : config.data ? 'online' : 'checking';
 
   return (
-    <AuthCard title="Sign in" status={status}>
+    <AuthCard title={t('auth.signIn')} status={status}>
       {error && (
         <p className={styles.error} role="alert">
-          {signInErrors[error] ?? 'Could not sign in. Try again.'}
+          {signInErrors[error] ?? t('auth.couldNotSignInTry')}
         </p>
       )}
       {config.data?.kind === 'password' && <PasswordForm onSignedIn={signedIn} />}
@@ -127,17 +131,17 @@ export const LoginScreen = ({ redirectTo, error }: { redirectTo: string; error?:
             )
           }
         >
-          Sign in with {config.data.provider_name ?? 'SSO'}
+          {t('auth.signInWith')} {config.data.provider_name ?? t('auth.sso')}
         </Button>
       )}
       {config.data?.email_enabled && (
         <Link className={styles.link} to="/forgot-password">
-          Forgot password?
+          {t('auth.forgotPassword')}
         </Link>
       )}
       {config.error && (
         <p className={styles.error} role="alert">
-          Could not reach the server
+          {t('auth.couldNotReachTheServer')}
         </p>
       )}
     </AuthCard>

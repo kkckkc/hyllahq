@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { isUiEditable, ownerOf, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type {
@@ -14,7 +15,7 @@ export const ownershipLock = (attribute: Pick<Attribute, 'sources'>) => {
   const owner = ownerOf(attribute.sources);
   return {
     label: owner,
-    note: `Owned by ${owner}, so it is read-only here.`
+    note: t('catalog.ownedBySoItIs', { owner })
   };
 };
 
@@ -31,26 +32,36 @@ export const sourceNotes = (resolved: Pick<ResolvedValue, 'from' | 'conflicts'> 
   return {
     from: handEditWins ? null : resolved.from.source,
     conflict: review
-      ? 'needs review'
+      ? t('catalog.needsReview')
       : others.length === 0
         ? null
         : handEditWins
-          ? `overrides ${others.join(', ')}`
-          : 'conflict',
+          ? t('catalog.overrides', { sources: others.join(', ') })
+          : t('catalog.conflictNote'),
     review,
     conflicts: resolved.conflicts.map(
       conflict =>
-        `${conflict.source === UI_SOURCE ? 'Set by hand' : conflict.source}: ${displayValue(conflict.value)}`
+        `${conflict.source === UI_SOURCE ? t('catalog.setByHand') : conflict.source}: ${displayValue(conflict.value)}`
     )
   };
 };
 
 const outcomeLabels: Record<PrecedenceOutcome, string> = {
-  won: 'Shown',
-  lower_precedence: 'Lower precedence',
-  same_rank_by_name: 'Same precedence, later by name',
-  not_allowed: 'Not allowed to write it',
-  not_active: 'Not active (proposed or rejected)'
+  get won() {
+    return t('catalog.outcomeShown');
+  },
+  get lower_precedence() {
+    return t('catalog.outcomeLowerPrecedence');
+  },
+  get same_rank_by_name() {
+    return t('catalog.outcomeSameRank');
+  },
+  get not_allowed() {
+    return t('catalog.outcomeNotAllowed');
+  },
+  get not_active() {
+    return t('catalog.outcomeNotActive');
+  }
 };
 
 /**
@@ -63,14 +74,14 @@ export const precedenceNotes = (precedence: ValuePrecedence, entityId: string) =
   return {
     origin:
       from.kind === 'attribute'
-        ? 'Set on the attribute'
+        ? t('catalog.setOnTheAttribute')
         : from.kind === 'group'
-          ? `Inherited from the group ${from.code}`
-          : 'The default',
+          ? t('catalog.inheritedFromGroup', { group: from.code })
+          : t('catalog.theDefault'),
     policy: precedence.policy.map(sourceLabel),
     rows: precedence.candidates.map(candidate => {
       const where = [
-        ...(candidate.entity_id === entityId ? [] : ['on a parent']),
+        ...(candidate.entity_id === entityId ? [] : [t('catalog.onAParent')]),
         ...(candidate.locale === '*' ? [] : [candidate.locale]),
         ...(candidate.channel === '*' ? [] : [candidate.channel])
       ];

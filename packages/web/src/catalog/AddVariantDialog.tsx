@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { VariantDefinition } from '@hyllahq/api-types/variantDefinitionsContract';
 import { Button } from '@hyllahq/components/Button';
@@ -88,15 +89,12 @@ export const AddVariantDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add variant</DialogTitle>
-          <DialogDescription>
-            The values that tell this variant apart from its siblings. They are set now and cannot
-            be changed later.
-          </DialogDescription>
+          <DialogTitle>{t('catalog.addVariant')}</DialogTitle>
+          <DialogDescription>{t('catalog.theValuesThatTellThis')}</DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
-            {axes.length === 0 && <p>This level has no axes.</p>}
+            {axes.length === 0 && <p>{t('catalog.thisLevelHasNoAxes')}</p>}
             {axes.map(axis => {
               const options = axisOptions(axis);
               const draft = drafts[axis.id]!;
@@ -150,10 +148,10 @@ export const AddVariantDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={create.isPending || axes.length === 0}>
-              {create.isPending ? 'Adding…' : 'Add variant'}
+              {create.isPending ? t('common.adding') : t('catalog.addVariant')}
             </Button>
           </DialogActions>
         </DialogForm>

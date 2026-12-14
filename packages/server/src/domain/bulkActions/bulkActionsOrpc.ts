@@ -1,3 +1,5 @@
+import { english } from '../../i18n/translator';
+import { type BulkLabelAction, bulkLabelSchema, bulkLabelText, runLabel } from './bulkLabel';
 import {
   BULK_ACTION_PREVIEW_RECORDS,
   BULK_UNDO_JOB_TYPE,
@@ -38,6 +40,12 @@ const base = implement(bulkActionsContract).$context<Context>().use(enforceAcces
 /** How many changes and skips a preview shows. */
 const SAMPLES = 10;
 
+/** The parts of the undo's name, when the action kept its own. */
+const undoParts = (run: JobRunDb) => {
+  const parts = bulkLabelSchema.safeParse(run.payload['labelParts']).data;
+  return parts ? { labelParts: { ...parts, undo: true } } : {};
+};
+
 const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
 
 const requireAttribute = async (db: DatabaseAdapter, workspace: string, id: string) => {
@@ -69,7 +77,11 @@ const requireScope = async (
 };
 
 /** Refuses an action that could not change anything on any record; returns what to call it. */
-const checkAction = async (db: DatabaseAdapter, workspace: string, action: BulkAction) => {
+const checkAction = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  action: BulkAction
+): Promise<BulkLabelAction> => {
   if (action.type === 'find_replace') {
     for (const id of action.attribute_ids) {
       const attribute = await requireAttribute(db, workspace, id);
@@ -77,7 +89,7 @@ const checkAction = async (db: DatabaseAdapter, workspace: string, action: BulkA
         throw badRequest(`Attribute '${attribute.code}' does not hold text`);
       }
     }
-    return `Replace “${action.find}” with “${action.replace}”`;
+    return { type: 'replace', find: action.find, replace: action.replace };
   }
   const attribute = await requireAttribute(db, workspace, action.attribute_id);
   await requireScope(db, workspace, attribute, action);
@@ -95,7 +107,7 @@ const checkAction = async (db: DatabaseAdapter, workspace: string, action: BulkA
     if (error instanceof AttributeValueError) throw badRequest(error.message);
     throw error;
   }
-  return `${action.type === 'set' ? 'Set' : 'Fill empty'} ${attribute.label}`;
+  return { type: action.type, attribute: attribute.label };
 };
 
 /** What the action would do to the first selected records, by rehearsing every write. */
@@ -226,7 +238,7 @@ export const createBulkActionsRouter = (db: DatabaseAdapter) => {
       start: actions.start.handler(async ({ input, context }) => {
         const { workspace, action } = input;
         await requireWorkspace(context.db, workspace);
-        const label = await checkAction(context.db, workspace, action);
+        const what = await checkAction(context.db, workspace, action);
         const access = context.event.context.access!;
         const ids = await resolveSelection(context.db, access, workspace, input.selection);
         const run = await enqueueJob(
@@ -235,7 +247,8 @@ export const createBulkActionsRouter = (db: DatabaseAdapter) => {
           {
             ids,
             action,
-            label: `${label} on ${ids.length.toLocaleString('en')} ${ids.length === 1 ? 'record' : 'records'}`,
+            label: bulkLabelText({ action: what, records: ids.length }, english),
+            labelParts: { action: what, records: ids.length },
             reach: reachAtStart(access, 'bulk'),
             token_grant: null,
             token_id: tokenIdOf(context.event)
@@ -300,7 +313,8 @@ export const createBulkActionsRouter = (db: DatabaseAdapter) => {
             undoJob,
             {
               of: current.id,
-              label: `Undo: ${String(current.payload['label'])}`,
+              label: english.t('job.undo', { label: runLabel(current, english) }),
+              ...undoParts(current),
               reach: reachAtStart(context.event.context.access!, 'bulk'),
               token_grant: null,
               token_id: tokenIdOf(context.event)

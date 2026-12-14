@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type {
   Attribute,
   AttributeGroup,
@@ -201,10 +202,10 @@ export const draftPolicy = (
     /** Where the precedence comes from, in words */
     origin:
       policy.from.kind === 'attribute'
-        ? 'Its own'
+        ? t('attributes.originOwn')
         : group
-          ? `From the group ${group.label}`
-          : 'The default',
+          ? t('attributes.originGroup', { group: group.label })
+          : t('attributes.originDefault'),
     overlap: policyOverlap(draft.sources, policyGroups).map(
       overlapping => policyGroups.find(g => g.id === overlapping.id)?.label ?? overlapping.code
     )

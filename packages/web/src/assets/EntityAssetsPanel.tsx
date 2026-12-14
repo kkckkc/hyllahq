@@ -1,3 +1,5 @@
+import { rich } from '../i18n/rich';
+import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { AssetRole, EntityAsset } from '@hyllahq/api-types/assetLinksContract';
 import type { EntityTreeItem } from '@hyllahq/api-types/entitiesContract';
@@ -35,9 +37,15 @@ import { LocalisedMetadata } from './LocalisedMetadata';
 import styles from './EntityAssetsPanel.module.css';
 
 const STATE_NOTES: Partial<Record<LinkState, string>> = {
-  outranked: 'Not used: a nearer level has its own',
-  'hidden-here': 'Hidden on this level',
-  'hidden-above': 'Hidden on a level above'
+  get outranked() {
+    return t('assets.noteOutranked');
+  },
+  get 'hidden-here'() {
+    return t('assets.noteHiddenHere');
+  },
+  get 'hidden-above'() {
+    return t('assets.noteHiddenAbove');
+  }
 };
 
 /** One linked asset: where it comes from, its role, and what can be done with it here. */
@@ -75,7 +83,8 @@ const Tile = ({
 
   const step = (delta: -1 | 1) => {
     const links = movedWithinRole(items, item.id, delta);
-    if (links) reorder.mutate({ role: item.role, links }, { onError: fail('Could not reorder') });
+    if (links)
+      reorder.mutate({ role: item.role, links }, { onError: fail(t('assets.couldNotReorder')) });
   };
 
   return (
@@ -90,7 +99,11 @@ const Tile = ({
         {item.asset.name}
       </span>
       <span className={styles.facts}>{assetFacts(item.asset)}</span>
-      {item.inherited && <span className={styles.from}>↓ from {levelName(item.entity_id)}</span>}
+      {item.inherited && (
+        <span className={styles.from}>
+          {t('assets.from', { levelName: levelName(item.entity_id) })}
+        </span>
+      )}
       {STATE_NOTES[state] && <span className={styles.note}>{STATE_NOTES[state]}</span>}
       <LinkChannels item={item} entityId={entityId} canEdit={canEdit} />
       <LocalisedMetadata
@@ -111,11 +124,15 @@ const Tile = ({
               onClick={() =>
                 hide.mutate(
                   { link: item.id, hidden: !item.hidden_here },
-                  { onError: fail('Could not change what is hidden') }
+                  { onError: fail(t('assets.couldNotChangeHidden')) }
                 )
               }
             >
-              {item.hidden_above ? 'Hidden above' : item.hidden_here ? 'Show here' : 'Hide here'}
+              {item.hidden_above
+                ? t('assets.hiddenAbove')
+                : item.hidden_here
+                  ? t('assets.showHere')
+                  : t('assets.hideHere')}
             </Button>
           ) : (
             <>
@@ -125,14 +142,14 @@ const Tile = ({
                 onValueChange={value =>
                   move.mutate(
                     { link: item.id, role: String(value) },
-                    { onError: fail('Could not change the role') }
+                    { onError: fail(t('assets.couldNotChangeRole')) }
                   )
                 }
               >
                 <SelectTrigger
                   size="sm"
                   className={styles.roleSelect}
-                  aria-label={`Role of ${item.asset.name}`}
+                  aria-label={t('assets.roleOf2', { name: item.asset.name })}
                 />
                 <SelectContent>
                   {choices.map(choice => (
@@ -146,7 +163,7 @@ const Tile = ({
                 size="sm"
                 variant="ghost"
                 tone="neutral"
-                aria-label={`Move ${item.asset.name} earlier`}
+                aria-label={t('assets.moveEarlier', { name: item.asset.name })}
                 disabled={movedWithinRole(items, item.id, -1) === null || reorder.isPending}
                 onClick={() => step(-1)}
               >
@@ -156,7 +173,7 @@ const Tile = ({
                 size="sm"
                 variant="ghost"
                 tone="neutral"
-                aria-label={`Move ${item.asset.name} later`}
+                aria-label={t('assets.moveLater', { name: item.asset.name })}
                 disabled={movedWithinRole(items, item.id, 1) === null || reorder.isPending}
                 onClick={() => step(1)}
               >
@@ -169,12 +186,13 @@ const Tile = ({
                 disabled={unlink.isPending}
                 onClick={() =>
                   unlink.mutate(item.id, {
-                    onSuccess: () => toasts.add({ title: `Unlinked ${item.asset.name}` }),
-                    onError: fail('Could not unlink')
+                    onSuccess: () =>
+                      toasts.add({ title: t('assets.unlinked', { name: item.asset.name }) }),
+                    onError: fail(t('assets.couldNotUnlink'))
                   })
                 }
               >
-                Unlink
+                {t('assets.unlink')}
               </Button>
             </>
           )}
@@ -185,27 +203,35 @@ const Tile = ({
 };
 
 const summaryText = (section: KindSection) => {
-  const parts = [`${section.own.length} linked here`];
-  if (section.inherited.length > 0) parts.push(`${section.inherited.length} inherited`);
+  const parts = [t('assets.linkedHere', { count: section.own.length })];
+  if (section.inherited.length > 0) {
+    parts.push(t('assets.inheritedCount', { count: section.inherited.length }));
+  }
   return parts.join(' · ');
 };
 
 const EMPTY_TEXT = {
-  image: 'No images linked here or above.',
-  video: 'No video linked here or above.',
-  document: 'No documents linked here or above.'
-} as const;
+  get image() {
+    return t('assets.noImagesLinked');
+  },
+  get video() {
+    return t('assets.noVideoLinked');
+  },
+  get document() {
+    return t('assets.noDocumentsLinked');
+  }
+};
 
 /** What the record has once inheritance, hiding and the one main image per level are applied. */
 const Effective = ({ items, title }: { items: readonly EntityAsset[]; title: string }) => {
   const summary = summaryOf(items);
   return (
-    <aside aria-label="Effective assets" className={styles.summaryPanel}>
-      <h2 className={styles.summaryTitle}>What {title} has</h2>
+    <aside aria-label={t('assets.effectiveAssets')} className={styles.summaryPanel}>
+      <h2 className={styles.summaryTitle}>{t('assets.whatHas', { title })}</h2>
       <div className={styles.summaryBlock}>
-        <span className={styles.summaryLabel}>Images</span>
+        <span className={styles.summaryLabel}>{t('assets.images')}</span>
         {summary.images.length === 0 ? (
-          <p className={styles.mainNote}>No images at any level.</p>
+          <p className={styles.mainNote}>{t('assets.noImagesAtAnyLevel')}</p>
         ) : (
           <ul className={styles.strip}>
             {summary.images.slice(0, 9).map(image => (
@@ -223,21 +249,23 @@ const Effective = ({ items, title }: { items: readonly EntityAsset[]; title: str
         {summary.images.length > 0 && (
           <p className={styles.mainNote}>
             {summary.main
-              ? `Main image: ${summary.main.asset.name}${summary.main.inherited ? ' (inherited)' : ''}.`
-              : 'No main image.'}
+              ? t(summary.main.inherited ? 'assets.mainImageInherited' : 'assets.mainImage', {
+                  name: summary.main.asset.name
+                })
+              : t('assets.noMainImage')}
           </p>
         )}
       </div>
       {(
         [
-          ['Video', summary.videos],
-          ['Documents', summary.documents]
+          [t('common.video'), summary.videos],
+          [t('common.documents'), summary.documents]
         ] as const
       ).map(([label, entries]) => (
         <div key={label} className={styles.summaryBlock}>
           <span className={styles.summaryLabel}>{label}</span>
           {entries.length === 0 ? (
-            <p className={styles.mainNote}>None at any level.</p>
+            <p className={styles.mainNote}>{t('assets.noneAtAnyLevel')}</p>
           ) : (
             <ul className={styles.names}>
               {entries.map(entry => (
@@ -276,8 +304,8 @@ export const EntityAssetsPanel = ({
 
   const levelName = (id: string) => {
     const item = treeItems.find(candidate => candidate.id === id);
-    if (!item) return 'This record';
-    if (item.level === 0) return 'Model';
+    if (!item) return t('assets.thisRecord');
+    if (item.level === 0) return t('common.model');
     return variantLabel(item, treeItems, attributes) || item.title || id;
   };
   // The levels a link can be made on: the record's ancestors, root first, and the record itself
@@ -291,7 +319,8 @@ export const EntityAssetsPanel = ({
   const items = links.data ?? [];
   const roleList = roles.data ?? [];
 
-  if (links.isPending || roles.isPending) return <div className={styles.panel}>Loading…</div>;
+  if (links.isPending || roles.isPending)
+    return <div className={styles.panel}>{t('common.loading')}</div>;
   const failure = links.error ?? roles.error;
   if (failure) {
     return (
@@ -308,8 +337,8 @@ export const EntityAssetsPanel = ({
       <div className={styles.main}>
         <div className={styles.toolbar}>
           <p className={styles.scope}>
-            Linking assets on <strong>{here}</strong>
-            {levels.length > 1 && ' · assets on the levels above are inherited'}
+            {rich(t('assets.linkingAssetsOn'), { record: <strong>{here}</strong> })}
+            {levels.length > 1 && t('assets.assetsOnTheLevelsAbove')}
           </p>
           {canEdit && (
             <>
@@ -318,9 +347,9 @@ export const EntityAssetsPanel = ({
                 tone="neutral"
                 onClick={() => setAdding({ mode: 'library', files: [] })}
               >
-                Link from library
+                {t('assets.linkFromLibrary')}
               </Button>
-              <Button onClick={picker.open}>Upload to {here}</Button>
+              <Button onClick={picker.open}>{t('assets.uploadTo', { here })}</Button>
               {picker.element}
             </>
           )}

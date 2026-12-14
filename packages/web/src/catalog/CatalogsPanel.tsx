@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { ChevronDownIcon, CloseIcon, PlusIcon } from '@hyllahq/components/icons';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
@@ -8,12 +9,7 @@ import { errorMessage } from '../attributes/attributeQueries';
 import { catalogsQuery } from '../catalogs/catalogQueries';
 import { api } from '../lib/apiClient';
 import styles from './ClassificationPanel.module.css';
-import {
-  CatalogsIcon,
-  ClassificationSection,
-  countLabel,
-  ErrorBanner
-} from './ClassificationSection';
+import { CatalogsIcon, ClassificationSection, ErrorBanner } from './ClassificationSection';
 import { entityCatalogsQuery } from './entityClassificationQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
@@ -62,7 +58,7 @@ export const CatalogsPanel = ({
     },
     onError: (error, code) =>
       setFailure({
-        message: `Couldn't add: ${errorMessage(error)}`,
+        message: t('catalog.couldntAdd', { errorMessage: errorMessage(error) }),
         retry: () => add.mutate(code)
       })
   });
@@ -76,14 +72,17 @@ export const CatalogsPanel = ({
       await remove.mutateAsync(code);
     } catch (error) {
       setFailure({
-        message: `Couldn't save: removing ${label} failed (${errorMessage(error)}). Nothing was changed.`,
+        message: t('catalog.couldntSaveRemovingFailedNothing', {
+          label,
+          errorMessage: errorMessage(error)
+        }),
         retry: () => void removeWithUndo(code, label)
       });
       return;
     }
     await refresh();
     toasts.add({
-      title: `Removed from ${label}`,
+      title: t('catalog.removedFrom', { label }),
       actionProps: { children: 'Undo', onClick: () => add.mutate(code) }
     });
   };
@@ -98,8 +97,8 @@ export const CatalogsPanel = ({
     <ClassificationSection
       id="catalogs-heading"
       icon={<CatalogsIcon />}
-      title="Catalogs"
-      count={countLabel(current.length, 'catalog', 'catalogs')}
+      title={t('common.catalogs')}
+      count={t('catalog.catalogCount', { count: current.length })}
       actions={
         editable && (
           <Menu>
@@ -114,7 +113,7 @@ export const CatalogsPanel = ({
               }
             >
               <PlusIcon />
-              Add to catalog
+              {t('catalog.addToCatalog')}
               <ChevronDownIcon />
             </MenuTrigger>
             <MenuContent align="end">
@@ -136,8 +135,8 @@ export const CatalogsPanel = ({
     >
       {loadFailure && (
         <ErrorBanner
-          message={`Couldn't load the catalogs: ${errorMessage(loadFailure)}`}
-          actionLabel="Retry"
+          message={t('catalog.couldntLoadTheCatalogs', { errorMessage: errorMessage(loadFailure) })}
+          actionLabel={t('catalog.retry')}
           onAction={() => {
             void assigned.refetch();
             void catalogs.refetch();
@@ -147,7 +146,7 @@ export const CatalogsPanel = ({
       {failure && (
         <ErrorBanner
           message={failure.message}
-          actionLabel="Try again"
+          actionLabel={t('catalog.tryAgain')}
           onAction={() => {
             const { retry } = failure;
             setFailure(null);
@@ -156,7 +155,7 @@ export const CatalogsPanel = ({
         />
       )}
       {inherited && current.length > 0 && (
-        <p className={styles.empty}>This variant is in the catalogs of its root record.</p>
+        <p className={styles.empty}>{t('catalog.thisVariantIsInThe')}</p>
       )}
       <div className={styles.chips}>
         {current.map(catalog => (
@@ -168,8 +167,8 @@ export const CatalogsPanel = ({
               <button
                 type="button"
                 className={styles.iconButton}
-                title="Remove"
-                aria-label={`Remove from ${catalog.label}`}
+                title={t('common.remove')}
+                aria-label={t('catalog.removeFrom', { catalog: catalog.label })}
                 onClick={() => void removeWithUndo(catalog.code, catalog.label)}
               >
                 <CloseIcon />
@@ -180,9 +179,7 @@ export const CatalogsPanel = ({
       </div>
       {current.length === 0 && !assigned.isPending && (
         <p className={styles.empty}>
-          {inherited
-            ? 'Its root record is not in any catalog.'
-            : 'This record is not in any catalog.'}
+          {inherited ? t('catalog.itsRootRecordIsNot') : t('catalog.thisRecordIsNotIn')}
         </p>
       )}
     </ClassificationSection>

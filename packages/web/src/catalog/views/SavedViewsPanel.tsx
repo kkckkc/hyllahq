@@ -1,3 +1,4 @@
+import { t } from '../../i18n/i18n';
 import type { SavedView } from '@hyllahq/api-types/savedViewsContract';
 import { useQuery } from '@tanstack/react-query';
 import { useWorkspaceId } from '../../workspaces/currentWorkspace';
@@ -36,18 +37,18 @@ export const SavedViewsPanel = ({
   onClear: () => void;
 }) => {
   const groups = [
-    { title: 'My views', items: views.filter(view => view.owned) },
-    { title: 'Shared with the team', items: views.filter(view => !view.owned) }
+    { title: t('catalog.myViews'), items: views.filter(view => view.owned) },
+    { title: t('catalog.sharedWithTheTeam'), items: views.filter(view => !view.owned) }
   ].filter(group => group.items.length > 0);
   return (
-    <nav className={styles.panel} aria-label="Saved views">
+    <nav className={styles.panel} aria-label={t('common.savedViews')}>
       <button
         type="button"
         className={styles.item}
         aria-current={current === undefined}
         onClick={onClear}
       >
-        <span className={styles.itemName}>All records</span>
+        <span className={styles.itemName}>{t('common.allRecords')}</span>
       </button>
       {groups.map(group => (
         <div key={group.title} className={styles.group}>

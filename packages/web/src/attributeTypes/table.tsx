@@ -1,3 +1,5 @@
+import { fromDecimalText, toDecimalText } from '../i18n/decimalText';
+import { t } from '../i18n/i18n';
 import { type Attribute, tableColumnKinds } from '@hyllahq/api-types/attributesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Input } from '@hyllahq/components/Input';
@@ -41,14 +43,17 @@ const parseColumnOptions = (text: string) =>
       };
     });
 
-const tableCell = (value: unknown): string | boolean =>
-  typeof value === 'boolean' ? value : str(value);
+const tableCell = (kind: string, value: unknown): string | boolean => {
+  if (typeof value === 'boolean') return value;
+  return kind === 'decimal' ? toDecimalText(str(value)) : str(value);
+};
 
 const tableCellValue = (kind: string, cell: string | boolean | undefined): unknown => {
   if (kind === 'boolean') return cell === true;
   const text = typeof cell === 'string' ? cell : '';
   if (kind === 'integer') return text.trim() === '' ? undefined : numeric(text);
-  return text.trim() === '' ? undefined : text;
+  if (text.trim() === '') return undefined;
+  return kind === 'decimal' ? fromDecimalText(text) : text;
 };
 
 const ValueField = ({ attribute, draft, disabled, onChange }: InputProps) => {
@@ -122,7 +127,7 @@ const ValueField = ({ attribute, draft, disabled, onChange }: InputProps) => {
               })
             }
           >
-            Remove
+            {t('common.remove')}
           </Button>
         </div>
       ))}
@@ -143,7 +148,7 @@ const ValueField = ({ attribute, draft, disabled, onChange }: InputProps) => {
           })
         }
       >
-        Add row
+        {t('attributeTypes.addRow')}
       </Button>
     </div>
   );
@@ -165,20 +170,20 @@ const ColumnsEditor = ({
         // biome-ignore lint/suspicious/noArrayIndexKey: columns have no stable id until saved
         <div className={styles.option} key={index}>
           <Input
-            aria-label="Column code"
-            placeholder="code"
+            aria-label={t('attributeTypes.columnCode')}
+            placeholder={t('attributeTypes.code')}
             value={column.code}
             readOnly={column.saved}
             onChange={event => update(index, { code: event.target.value })}
           />
           <Input
-            aria-label="Column label"
-            placeholder="Label"
+            aria-label={t('attributeTypes.columnLabel')}
+            placeholder={t('common.label')}
             value={column.label}
             onChange={event => update(index, { label: event.target.value })}
           />
           <select
-            aria-label="Column kind"
+            aria-label={t('attributeTypes.columnKind')}
             value={column.kind}
             disabled={column.saved}
             onChange={event => update(index, { kind: event.target.value as ColumnDraft['kind'] })}
@@ -193,12 +198,12 @@ const ColumnsEditor = ({
             checked={column.required}
             onCheckedChange={required => update(index, { required })}
           >
-            Required
+            {t('common.required')}
           </Switch>
           {column.kind === 'select' && (
             <Input
-              aria-label="Column options"
-              placeholder="small=Small, large=Large"
+              aria-label={t('attributeTypes.columnOptions')}
+              placeholder={t('attributeTypes.smallSmallLargeLarge')}
               value={column.options}
               onChange={event => update(index, { options: event.target.value })}
             />
@@ -206,18 +211,18 @@ const ColumnsEditor = ({
           {(column.kind === 'decimal' || column.kind === 'integer') && (
             <>
               <Input
-                aria-label="Column unit"
-                placeholder="unit, for example g"
+                aria-label={t('attributeTypes.columnUnit')}
+                placeholder={t('attributeTypes.unitForExampleG')}
                 value={column.unit}
                 onChange={event => update(index, { unit: event.target.value })}
               />
               <NumberField
-                label="Minimum"
+                label={t('common.minimum2')}
                 value={column.min}
                 onValueChange={min => update(index, { min })}
               />
               <NumberField
-                label="Maximum"
+                label={t('attributeTypes.maximum2')}
                 value={column.max}
                 onValueChange={max => update(index, { max })}
               />
@@ -226,15 +231,15 @@ const ColumnsEditor = ({
           {column.kind === 'text' && (
             <>
               <NumberField
-                label="Maximum length"
+                label={t('attributeTypes.maximumLength')}
                 min={1}
                 step={1}
                 value={column.maxLength}
                 onValueChange={maxLength => update(index, { maxLength })}
               />
               <Input
-                aria-label="Column pattern"
-                placeholder="pattern, for example ^[SML]$"
+                aria-label={t('attributeTypes.columnPattern')}
+                placeholder={t('attributeTypes.patternForExampleSml')}
                 value={column.pattern}
                 onChange={event => update(index, { pattern: event.target.value })}
               />
@@ -247,7 +252,7 @@ const ColumnsEditor = ({
               type="button"
               variant="ghost"
               tone="neutral"
-              aria-label="Remove column"
+              aria-label={t('attributeTypes.removeColumn')}
               onClick={() => onChange(columns.filter((_, i) => i !== index))}
             >
               ×
@@ -263,7 +268,7 @@ const ColumnsEditor = ({
           size="sm"
           onClick={() => onChange([...columns, emptyColumnDraft()])}
         >
-          Add column
+          {t('attributeTypes.addColumn')}
         </Button>
       </div>
     </div>
@@ -283,7 +288,7 @@ export const tableWidget = defineWidget<Config>({
           .filter(isRecord)
           .map(row =>
             Object.fromEntries(
-              config.columns.map(column => [column.code, tableCell(row[column.code])])
+              config.columns.map(column => [column.code, tableCell(column.kind, row[column.code])])
             )
           )
       : []
@@ -343,5 +348,5 @@ export const tableWidget = defineWidget<Config>({
     Component: Settings,
     severity: true
   },
-  sample: draft => [`${draft.columns.length} columns`, '']
+  sample: draft => [t('attributeTypes.columnCount', { count: draft.columns.length }), '']
 });

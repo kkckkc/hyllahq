@@ -1,3 +1,4 @@
+import { format, t } from '../i18n/i18n';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -42,11 +43,9 @@ export const CompletenessHeatmap = () => {
     <section aria-labelledby="completeness-heading" className={styles.card}>
       <div className={styles.header}>
         <h2 id="completeness-heading" className={styles.title}>
-          Completeness
+          {t('common.completeness')}
         </h2>
-        <span className={styles.muted}>
-          Share of required values filled, per family, channel and locale
-        </span>
+        <span className={styles.muted}>{t('completeness.shareOfRequiredValuesFilled')}</span>
         <span className={styles.grow} />
         {scoredTypes.length > 1 && entityTypeId && (
           <Select
@@ -57,7 +56,7 @@ export const CompletenessHeatmap = () => {
             value={entityTypeId}
             onValueChange={value => setChosen(String(value))}
           >
-            <SelectTrigger aria-label="Entity type" size="sm" />
+            <SelectTrigger aria-label={t('common.entityType')} size="sm" />
             <SelectContent>
               {scoredTypes.map(type => (
                 <SelectItem key={type.id} value={type.id}>
@@ -71,13 +70,13 @@ export const CompletenessHeatmap = () => {
       <div className={styles.body}>
         {failure && <p role="alert">{errorMessage(failure)}</p>}
         {!failure && (!loaded || (entityTypeId && !layout)) && (
-          <p className={styles.muted}>Loading…</p>
+          <p className={styles.muted}>{t('common.loading')}</p>
         )}
         {loaded && scoredTypes.length === 0 && (
           <p className={styles.muted}>
-            Nothing is scored yet. Mark attributes as required for a channel on the{' '}
+            {t('completeness.nothingScored')}{' '}
             <Link to="/$workspace/entity-types" params={{ workspace }}>
-              entity type or family
+              {t('completeness.entityTypeOrFamily')}
             </Link>
             .
           </p>
@@ -87,7 +86,7 @@ export const CompletenessHeatmap = () => {
             <div className={styles.scroll}>
               <table className={styles.table}>
                 <caption className={styles.hidden}>
-                  Completeness by family, channel and locale
+                  {t('completeness.completenessByFamilyChannelAnd')}
                 </caption>
                 <thead>
                   <tr>
@@ -105,11 +104,11 @@ export const CompletenessHeatmap = () => {
                   </tr>
                   <tr>
                     <th scope="col" className={styles.hidden}>
-                      Family
+                      {t('common.family')}
                     </th>
                     {layout.columns.map(({ channel, locale }) => (
                       <th key={`${channel}|${locale}`} scope="col" className={styles.locale}>
-                        {locale === '' ? 'All' : locale}
+                        {locale === '' ? t('common.all') : locale}
                       </th>
                     ))}
                   </tr>
@@ -120,8 +119,11 @@ export const CompletenessHeatmap = () => {
                       <th scope="row">
                         <span className={styles.family}>
                           <span>{row.label}</span>
-                          <span className={styles.records} title={`${row.records} records scored`}>
-                            {row.records}
+                          <span
+                            className={styles.records}
+                            title={t('completeness.recordsScored', { records: row.records })}
+                          >
+                            {format().number(row.records)}
                           </span>
                         </span>
                       </th>
@@ -134,7 +136,7 @@ export const CompletenessHeatmap = () => {
                               <span
                                 className={styles.cell}
                                 data-tier="none"
-                                title="Nothing is required here"
+                                title={t('completeness.nothingIsRequiredHere')}
                               >
                                 –
                               </span>
@@ -156,9 +158,14 @@ export const CompletenessHeatmap = () => {
                               }}
                               className={styles.cell}
                               data-tier={heatTier(cell.score)}
-                              title={`${where}: ${cell.score}% of required values filled, ${incomplete} of ${cell.entities} records incomplete`}
+                              title={t('completeness.ofRequiredValuesFilledOf', {
+                                where,
+                                score: cell.score,
+                                incomplete,
+                                entities: cell.entities
+                              })}
                             >
-                              {cell.score}%
+                              {format().percent(cell.score)}
                             </Link>
                           </td>
                         );
@@ -175,7 +182,7 @@ export const CompletenessHeatmap = () => {
                   {label}
                 </span>
               ))}
-              <span>Select a cell to open the incomplete records</span>
+              <span>{t('completeness.selectACellToOpen')}</span>
             </div>
           </>
         )}

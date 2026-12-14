@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import {
   AlertDialog,
   AlertDialogActions,
@@ -38,7 +39,7 @@ export const ConfirmDialog = ({
       </AlertDialogDescription>
       <AlertDialogActions>
         <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-          Cancel
+          {t('common.cancel')}
         </AlertDialogClose>
         <Button tone="danger" disabled={pending} onClick={onConfirm}>
           {confirmLabel}

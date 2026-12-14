@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -45,20 +46,24 @@ export const VariantLevels = ({
     <>
       <div className={styles.levels}>
         <div className={styles.level}>
-          <span className={styles.levelNumber}>Level 1</span>
-          <span className={styles.levelName}>Root</span>
-          <span className={styles.levelAxis}>Shared content</span>
-          <span className={styles.levelMeta}>{rootCount} attributes</span>
+          <span className={styles.levelNumber}>{t('entities.level1')}</span>
+          <span className={styles.levelName}>{t('entities.root')}</span>
+          <span className={styles.levelAxis}>{t('entities.sharedContent')}</span>
+          <span className={styles.levelMeta}>{t('entities.attributes', { rootCount })}</span>
         </div>
         {levels.map((level, index) => {
           const key = level.axes.join('+');
           const content = (
             <>
-              <span className={styles.levelNumber}>Level {index + 2}</span>
+              <span className={styles.levelNumber}>
+                {t('entities.level')} {index + 2}
+              </span>
               <span className={styles.levelName}>{names(level.axes, attributes)}</span>
-              <span className={styles.levelAxis}>Axis: {names(level.axes, attributes)}</span>
+              <span className={styles.levelAxis}>
+                {t('entities.axis2', { names: names(level.axes, attributes) })}
+              </span>
               <span className={styles.levelMeta}>
-                {level.axes.length + level.attributes.length} attributes
+                {level.axes.length + level.attributes.length} {t('entities.attributes2')}
               </span>
             </>
           );
@@ -67,7 +72,10 @@ export const VariantLevels = ({
               key={key}
               type="button"
               className={styles.level}
-              aria-label={`Edit level ${index + 2}, ${names(level.axes, attributes)}`}
+              aria-label={t('entities.editLevel', {
+                level: index + 2,
+                attributes: names(level.axes, attributes)
+              })}
               onClick={() => setEditing(index)}
             >
               {content}
@@ -86,7 +94,7 @@ export const VariantLevels = ({
             className={styles.add}
             onClick={() => setEditing(levels.length)}
           >
-            <PlusIcon /> Add level
+            <PlusIcon /> {t('entities.addLevel')}
           </Button>
         )}
       </div>
@@ -136,11 +144,10 @@ const LevelDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{existing ? `Level ${index + 2}` : 'New level'}</DialogTitle>
-          <DialogDescription>
-            The axes tell the variants at this level apart, such as colour or size. Each variant
-            sets its own value, and no two siblings can share the same one.
-          </DialogDescription>
+          <DialogTitle>
+            {existing ? t('channels.level', { level: index + 2 }) : t('entities.newLevel')}
+          </DialogTitle>
+          <DialogDescription>{t('entities.theAxesTellTheVariants')}</DialogDescription>
         </DialogHeader>
         <DialogForm
           onSubmit={event => {
@@ -151,9 +158,7 @@ const LevelDialog = ({
         >
           <DialogBody>
             {candidates.length === 0 && (
-              <span className={pageStyles.muted}>
-                No attribute of the family can be an axis. Axes cannot vary by locale or channel.
-              </span>
+              <span className={pageStyles.muted}>{t('entities.noAttributeOfTheFamily')}</span>
             )}
             <div className={pageStyles.checklist}>
               {candidates.map(attribute => (
@@ -178,14 +183,14 @@ const LevelDialog = ({
                   onClose();
                 }}
               >
-                Remove level
+                {t('entities.removeLevel')}
               </Button>
             )}
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={axes.length === 0}>
-              {existing ? 'Done' : 'Add level'}
+              {existing ? t('common.done') : t('entities.addLevel')}
             </Button>
           </DialogActions>
         </DialogForm>

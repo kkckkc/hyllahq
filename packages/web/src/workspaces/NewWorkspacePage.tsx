@@ -1,3 +1,5 @@
+import { rich } from '../i18n/rich';
+import { t } from '../i18n/i18n';
 import { workspaceIdSchema } from '@hyllahq/api-types/workspacesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
@@ -50,14 +52,12 @@ export const NewWorkspacePage = () => {
           <div className={styles.brand}>
             <Brand />
           </div>
-          <h1 className={styles.title}>Create a workspace</h1>
-          <p className={styles.subtitle}>
-            A workspace has its own products, data model, channels and members. It starts empty.
-          </p>
+          <h1 className={styles.title}>{t('workspaces.createAWorkspace')}</h1>
+          <p className={styles.subtitle}>{t('workspaces.aWorkspaceHasItsOwn')}</p>
         </header>
         <Form className={styles.form} onSubmit={submit}>
           <Field>
-            <FieldLabel>Name</FieldLabel>
+            <FieldLabel>{t('common.name')}</FieldLabel>
             <Input
               required
               autoFocus
@@ -67,7 +67,7 @@ export const NewWorkspacePage = () => {
             />
           </Field>
           <Field invalid={idProblem !== null && idProblem !== undefined}>
-            <FieldLabel>Identifier</FieldLabel>
+            <FieldLabel>{t('common.identifier')}</FieldLabel>
             <Input
               required
               maxLength={40}
@@ -75,15 +75,14 @@ export const NewWorkspacePage = () => {
               onChange={event => setTypedId(event.target.value)}
             />
             <FieldDescription>
-              {idProblem ?? (
-                <>
-                  Used in links, such as{' '}
-                  <span className={styles.url}>
-                    {window.location.host}/{id || '…'}/
-                  </span>
-                  . It cannot be changed later.
-                </>
-              )}
+              {idProblem ??
+                rich(t('workspaces.usedInLinks'), {
+                  url: (
+                    <span className={styles.url}>
+                      {window.location.host}/{id || '…'}/
+                    </span>
+                  )
+                })}
             </FieldDescription>
           </Field>
           {create.error && (
@@ -99,13 +98,13 @@ export const NewWorkspacePage = () => {
               // Back to the workspace the user came from
               onClick={() => navigate({ to: '/' })}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               disabled={create.isPending || name.trim() === '' || id === '' || !!idProblem}
             >
-              Create workspace
+              {t('common.createWorkspace')}
             </Button>
           </FormActions>
         </Form>

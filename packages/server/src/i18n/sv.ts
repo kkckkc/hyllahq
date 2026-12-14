@@ -1,0 +1,67 @@
+import type { en } from './en';
+import type { Translation } from './translation';
+
+export const sv: Translation<typeof en> = {
+  email: {
+    invite: {
+      subject: '{{inviter}} har bjudit in dig till {{workspace}}',
+      title: 'Gå med i {{workspace}}',
+      invited: '{{inviter}} har bjudit in dig till arbetsytan {{workspace}} i HyllaHQ.',
+      validity:
+        'Inbjudan gäller till {{date}} och kan användas en gång. Om du inte väntade dig den kan du tacka nej via länken eller bortse från det här meddelandet.',
+      action: 'Visa inbjudan'
+    },
+    reset: {
+      subject: 'Återställ ditt lösenord för HyllaHQ',
+      title: 'Återställ ditt lösenord',
+      validity:
+        'Länken gäller i {{minutes, num}} minuter och bara en gång. Om du inte har bett om den kan du bortse från det här meddelandet: ditt lösenord är oförändrat.',
+      action: 'Välj ett nytt lösenord'
+    },
+    changed: {
+      subject: 'Ditt lösenord för HyllaHQ har ändrats',
+      title: 'Ditt lösenord har ändrats',
+      notYou:
+        'Om det inte var du ska du återställa lösenordet nu och meddela din HyllaHQ-administratör.'
+    }
+  },
+  notification: {
+    someone: 'Någon',
+    approver: 'En granskare',
+    proposed: '{{user}} har föreslagit ändringar av {{record}}',
+    approved: '{{user}} godkände dina ändringar av {{record}}',
+    rejected: '{{user}} avslog dina ändringar av {{record}}',
+    viewChanged: '”{{view}}”: {{changes}}, nu {{total, num}}',
+    viewAdded: '{{count, num}} tillkom',
+    viewRemoved: '{{count, num}} försvann',
+    viewBody: 'Posterna i en sparad vy som du bevakar har ändrats.',
+    rightsExpireToday: 'Rättigheterna till {{asset}} går ut i dag',
+    rightsExpireIn_one: 'Rättigheterna till {{asset}} går ut om {{count, num}} dag',
+    rightsExpireIn_other: 'Rättigheterna till {{asset}} går ut om {{count, num}} dagar',
+    rightsExpiringBody:
+      'Sista användningsdag är {{date}}. Därefter levereras resursen inte längre till kanalerna.',
+    rightsExpired: 'Rättigheterna till {{asset}} har gått ut',
+    rightsExpiredBody:
+      'Sista användningsdag var {{date}}. Resursen hålls tillbaka från leverans till kanalerna.',
+    bulkFinished: '{{label}}: {{parts}}',
+    bulkChanged_one: '{{count, num}} post ändrad',
+    bulkChanged_other: '{{count, num}} poster ändrade',
+    bulkSkipped: '{{count, num}} hoppades över',
+    bulkFailedRecords: '{{count, num}} misslyckades',
+    bulkFinishedBody: 'Se vad som ändrades och hoppades över på sidan Jobb.',
+    bulkStopped: '{{label}} avbröts innan den var klar',
+    bulkStoppedBody: 'Återuppta den på sidan Jobb för att genomföra resten.'
+  },
+  job: {
+    bulkAction: 'Massåtgärd',
+    export: 'Export',
+    import: 'Import',
+    replace_one: 'Ersätt ”{{find}}” med ”{{replace}}” i {{count, num}} post',
+    replace_other: 'Ersätt ”{{find}}” med ”{{replace}}” i {{count, num}} poster',
+    set_one: 'Ange {{attribute}} för {{count, num}} post',
+    set_other: 'Ange {{attribute}} för {{count, num}} poster',
+    fillEmpty_one: 'Fyll i tomma {{attribute}} för {{count, num}} post',
+    fillEmpty_other: 'Fyll i tomma {{attribute}} för {{count, num}} poster',
+    undo: 'Ångra: {{label}}'
+  }
+};

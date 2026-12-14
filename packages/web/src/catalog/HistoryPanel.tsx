@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Button } from '@hyllahq/components/Button';
 import { useToast } from '@hyllahq/components/Toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -24,7 +25,7 @@ const Changes = ({
   changes: Parameters<typeof describeChange>[0][];
   attributeName: (id: string) => string;
 }) => {
-  if (changes.length === 0) return <p className={styles.muted}>Nothing differs.</p>;
+  if (changes.length === 0) return <p className={styles.muted}>{t('catalog.nothingDiffers')}</p>;
   return (
     <ul className={styles.changes}>
       {changes.map(change => {
@@ -78,7 +79,7 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
       setSelected([]);
       setPage(1);
       toasts.add({
-        title: result.sequence === null ? 'Already as it was' : 'Version restored'
+        title: result.sequence === null ? t('catalog.alreadyAsItWas') : t('catalog.versionRestored')
       });
       await queryClient.invalidateQueries({ queryKey: ['entities'] });
       await invalidateAssetData(queryClient, workspace);
@@ -103,7 +104,7 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
   return (
     <div className={styles.panel}>
       <div className={styles.list}>
-        <ul className={styles.items} aria-label="Versions">
+        <ul className={styles.items} aria-label={t('catalog.versions')}>
           {(versions.data?.items ?? []).map(version => (
             <li
               key={version.sequence}
@@ -112,7 +113,7 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
             >
               <input
                 type="checkbox"
-                aria-label={`Select version ${version.sequence}`}
+                aria-label={t('catalog.selectVersion', { sequence: version.sequence })}
                 checked={selected.includes(version.sequence)}
                 onChange={() => toggle(version.sequence)}
               />
@@ -121,22 +122,24 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
                 className={styles.rowText}
                 onClick={() => setSelected([version.sequence])}
               >
-                <span className={styles.sequence}>Version {version.sequence}</span>
+                <span className={styles.sequence}>
+                  {t('catalog.version', { sequence: version.sequence })}
+                </span>
                 <span className={styles.muted}>
-                  {relativeTime(version.created_at)} · {version.change_count}{' '}
-                  {version.change_count === 1 ? 'change' : 'changes'}
+                  {relativeTime(version.created_at)} ·{' '}
+                  {t('catalog.changeCount', { count: version.change_count })}
                   {version.message ? ` · ${version.message}` : ''}
-                  {version.token === null ? '' : ` · API token ${version.token}`}
+                  {version.token === null ? '' : t('catalog.apiToken', { token: version.token })}
                   {version.merged_record === null
                     ? ''
-                    : ` · of merged record ${version.merged_record}`}
+                    : t('catalog.ofMergedRecord', { merged_record: version.merged_record })}
                 </span>
               </button>
             </li>
           ))}
         </ul>
         {versions.isSuccess && total === 0 && (
-          <p className={styles.empty}>This record has no versions yet.</p>
+          <p className={styles.empty}>{t('catalog.thisRecordHasNoVersions')}</p>
         )}
         {pages > 1 && (
           <div className={styles.pager}>
@@ -146,36 +149,32 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
               disabled={page <= 1}
               onClick={() => setPage(page - 1)}
             >
-              Newer
+              {t('catalog.newer')}
             </Button>
-            <span className={styles.muted}>
-              Page {page} of {pages}
-            </span>
+            <span className={styles.muted}>{t('catalog.pageOf', { page, pages })}</span>
             <Button
               variant="ghost"
               tone="neutral"
               disabled={page >= pages}
               onClick={() => setPage(page + 1)}
             >
-              Older
+              {t('catalog.older')}
             </Button>
           </div>
         )}
       </div>
 
-      <section className={styles.detail} aria-label="Version details">
+      <section className={styles.detail} aria-label={t('catalog.versionDetails')}>
         {selected.length === 0 && (
-          <p className={styles.muted}>
-            Select a version to see what it changed, or two to compare them.
-          </p>
+          <p className={styles.muted}>{t('catalog.selectAVersionToSee')}</p>
         )}
         {single !== undefined && (
           <>
             <div className={styles.detailHead}>
-              <h2 className={styles.detailTitle}>Version {single}</h2>
+              <h2 className={styles.detailTitle}>{t('catalog.version2', { single })}</h2>
               {canRestore(single) && (
                 <Button variant="outline" tone="neutral" onClick={() => setRestoring(single)}>
-                  Restore this version
+                  {t('catalog.restoreThisVersion')}
                 </Button>
               )}
             </div>
@@ -186,11 +185,11 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
           <>
             <div className={styles.detailHead}>
               <h2 className={styles.detailTitle}>
-                Version {from} compared with version {to}
+                {t('catalog.versionComparedWithVersion', { from, to })}
               </h2>
               {canRestore(from) && (
                 <Button variant="outline" tone="neutral" onClick={() => setRestoring(from)}>
-                  Restore version {from}
+                  {t('catalog.restoreVersion', { from })}
                 </Button>
               )}
             </div>
@@ -203,11 +202,11 @@ export const HistoryPanel = ({ entityId, canEdit }: { entityId: string; canEdit:
 
       <ConfirmDialog
         open={restoring !== null}
-        title={`Restore version ${restoring}?`}
-        description="The record returns to how it was then. This is saved as a new version, so nothing is lost."
+        title={t('catalog.restoreVersion2', { restoring })}
+        description={t('catalog.theRecordReturnsToHow')}
         error={restore.isError ? errorMessage(restore.error) : undefined}
         pending={restore.isPending}
-        confirmLabel="Restore"
+        confirmLabel={t('catalog.restore')}
         onConfirm={() => restoring !== null && restore.mutate(restoring)}
         onClose={() => {
           setRestoring(null);

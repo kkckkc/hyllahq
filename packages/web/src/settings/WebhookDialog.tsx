@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { EVENT_TOPICS, type EventTopic } from '@hyllahq/api-types/eventsContract';
 import type { Webhook } from '@hyllahq/api-types/webhooksContract';
 import { Button } from '@hyllahq/components/Button';
@@ -29,16 +30,28 @@ import { webhooksQuery } from './webhookQueries';
 
 export const TOPIC_INFO: Record<EventTopic, { label: string; description: string }> = {
   records: {
-    label: 'Records',
-    description: 'Created, changed and deleted records, their catalogs, relations and categories.'
+    get label() {
+      return t('common.records');
+    },
+    get description() {
+      return t('settings.createdChangedAndDeletedRecords');
+    }
   },
   values: {
-    label: 'Values',
-    description: 'Every value that is set, changed or removed.'
+    get label() {
+      return t('common.values');
+    },
+    get description() {
+      return t('settings.everyValueThatIsSet');
+    }
   },
   configuration: {
-    label: 'Configuration',
-    description: 'Attributes, entity types, families, locales, channels, catalogs and categories.'
+    get label() {
+      return t('settings.configuration');
+    },
+    get description() {
+      return t('settings.attributesEntityTypesFamiliesLocales');
+    }
   }
 };
 
@@ -108,12 +121,16 @@ export const WebhookDialog = ({ webhook, onClose }: { webhook?: Webhook; onClose
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {secret ? 'Webhook created' : webhook ? 'Edit webhook' : 'New webhook'}
+            {secret
+              ? t('settings.webhookCreated')
+              : webhook
+                ? t('settings.editWebhook')
+                : t('settings.newWebhook')}
           </DialogTitle>
           <DialogDescription>
             {secret
-              ? 'Copy the signing secret now. It is not shown again.'
-              : 'Changes in this workspace are posted to the URL, in order, and retried until it accepts them. It sees no more than you can.'}
+              ? t('settings.copyTheSigningSecretNow')
+              : t('settings.changesInThisWorkspaceAre')}
           </DialogDescription>
         </DialogHeader>
         {secret ? (
@@ -123,7 +140,7 @@ export const WebhookDialog = ({ webhook, onClose }: { webhook?: Webhook; onClose
             </DialogBody>
             <DialogActions>
               <Button type="button" onClick={onClose}>
-                Done
+                {t('common.done')}
               </Button>
             </DialogActions>
           </>
@@ -131,7 +148,7 @@ export const WebhookDialog = ({ webhook, onClose }: { webhook?: Webhook; onClose
           <DialogForm onSubmit={submit}>
             <DialogBody>
               <Field>
-                <FieldLabel>Name</FieldLabel>
+                <FieldLabel>{t('common.name')}</FieldLabel>
                 <Input
                   required
                   maxLength={100}
@@ -140,17 +157,17 @@ export const WebhookDialog = ({ webhook, onClose }: { webhook?: Webhook; onClose
                 />
               </Field>
               <Field>
-                <FieldLabel>URL</FieldLabel>
+                <FieldLabel>{t('settings.url')}</FieldLabel>
                 <Input
                   required
                   type="url"
-                  placeholder="https://example.com/hyllahq"
+                  placeholder={t('settings.httpsExampleComHyllahq')}
                   value={url}
                   onChange={event => setUrl(event.target.value)}
                 />
               </Field>
               <fieldset className={styles.fieldset}>
-                <legend>Events</legend>
+                <legend>{t('common.events')}</legend>
                 {EVENT_TOPICS.map(topic => (
                   <Checkbox
                     key={topic}
@@ -164,7 +181,7 @@ export const WebhookDialog = ({ webhook, onClose }: { webhook?: Webhook; onClose
               </fieldset>
               {canSeeRecords && (catalogs.data?.length ?? 0) > 0 && (
                 <fieldset className={styles.fieldset}>
-                  <legend>Only records in these catalogs (none for all you can see)</legend>
+                  <legend>{t('settings.onlyRecordsInTheseCatalogs')}</legend>
                   {catalogs.data!.map(catalog => (
                     <Checkbox
                       key={catalog.code}
@@ -180,7 +197,7 @@ export const WebhookDialog = ({ webhook, onClose }: { webhook?: Webhook; onClose
               )}
               {canSeeRecords && (locales.data?.length ?? 0) > 0 && (
                 <fieldset className={styles.fieldset}>
-                  <legend>Only values at these locales (none for all you can see)</legend>
+                  <legend>{t('settings.onlyValuesAtTheseLocales')}</legend>
                   {locales.data!.map(locale => (
                     <Checkbox
                       key={locale.code}
@@ -196,12 +213,12 @@ export const WebhookDialog = ({ webhook, onClose }: { webhook?: Webhook; onClose
               )}
               {!webhook && (
                 <fieldset className={styles.fieldset}>
-                  <legend>Start with</legend>
+                  <legend>{t('settings.startWith')}</legend>
                   <Checkbox
                     checked={start === 'beginning'}
                     onCheckedChange={on => setStart(on ? 'beginning' : 'now')}
                   >
-                    Everything that has changed so far, not only what changes from now on
+                    {t('settings.everythingThatHasChangedSo')}
                   </Checkbox>
                 </fieldset>
               )}
@@ -213,7 +230,7 @@ export const WebhookDialog = ({ webhook, onClose }: { webhook?: Webhook; onClose
             </DialogBody>
             <DialogActions>
               <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 type="submit"
@@ -221,7 +238,7 @@ export const WebhookDialog = ({ webhook, onClose }: { webhook?: Webhook; onClose
                   save.isPending || name.trim() === '' || url.trim() === '' || topics.length === 0
                 }
               >
-                {webhook ? 'Save' : 'Create webhook'}
+                {webhook ? t('common.save') : t('settings.createWebhook')}
               </Button>
             </DialogActions>
           </DialogForm>

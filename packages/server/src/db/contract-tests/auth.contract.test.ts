@@ -52,6 +52,9 @@ for (const { driver, create, skip } of databases) {
 
       expect(created).toEqual({
         ...input,
+        ui_language: null,
+        time_zone: null,
+        format_locale: null,
         kind: 'person',
         service_workspace_id: null,
         last_login_at: null
@@ -165,6 +168,23 @@ for (const { driver, create, skip } of databases) {
       expect(updated?.updated_at).toEqual(later);
       expect((await db.auth.listUsers()).map(u => u.username).sort()).toEqual(['a', 'b']);
       expect(await db.auth.updateUser(randomUUID(), { is_admin: true }, later)).toBeNull();
+    });
+
+    it('keeps the language, time zone and format a user chose', async () => {
+      const { id } = await db.auth.createUser(user({ username: 'a', email: null }));
+      expect(await db.auth.getUser(id)).toMatchObject({
+        ui_language: null,
+        time_zone: null,
+        format_locale: null
+      });
+
+      await db.auth.updateUser(id, { ui_language: 'sv', time_zone: 'Europe/Stockholm' }, now);
+      await db.auth.updateUser(id, { format_locale: 'sv-SE' }, now);
+      expect(await db.auth.getUser(id)).toMatchObject({
+        ui_language: 'sv',
+        time_zone: 'Europe/Stockholm',
+        format_locale: 'sv-SE'
+      });
     });
 
     it('revokes all sessions of a user, and only that user', async () => {

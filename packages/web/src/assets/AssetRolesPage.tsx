@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { ASSET_KINDS, type AssetKind } from '@hyllahq/api-types/assetsContract';
 import type { AssetRole } from '@hyllahq/api-types/assetLinksContract';
 import { Button } from '@hyllahq/components/Button';
@@ -68,7 +69,7 @@ const AssetRoleDialog = ({
         kinds.every(kind => other.kinds.includes(kind))
     )
     .map(other => ({ value: other.code, label: other.label }));
-  const demotions = [{ value: NO_DEMOTION, label: 'Unlink it' }, ...targets];
+  const demotions = [{ value: NO_DEMOTION, label: t('assets.unlinkIt') }, ...targets];
 
   const save = useMutation({
     mutationFn: async () => {
@@ -113,20 +114,18 @@ const AssetRoleDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{role ? role.label : 'New asset role'}</DialogTitle>
-          <DialogDescription>
-            A role says what a linked asset is for, such as a main image or a size chart.
-          </DialogDescription>
+          <DialogTitle>{role ? role.label : t('assets.newAssetRole')}</DialogTitle>
+          <DialogDescription>{t('assets.aRoleSaysWhatA')}</DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             <Field>
-              <FieldLabel>Name</FieldLabel>
+              <FieldLabel>{t('common.name')}</FieldLabel>
               <Input required value={label} onChange={event => setLabel(event.target.value)} />
             </Field>
             <CodeField code={code} locked={locked} onChange={setCode} />
             <Fieldset>
-              <FieldsetLegend>Takes</FieldsetLegend>
+              <FieldsetLegend>{t('assets.takes')}</FieldsetLegend>
               <div className={styles.checks}>
                 {ASSET_KINDS.map(kind => (
                   <label key={kind} className={styles.inline}>
@@ -152,7 +151,7 @@ const AssetRoleDialog = ({
                 checked={single}
                 onChange={event => setSingle(event.target.checked)}
               />
-              One link per level, which a level without its own inherits (for a main image)
+              {t('assets.oneLinkPerLevelWhich')}
             </label>
             {kinds.includes('image') && (
               <label className={styles.inline}>
@@ -161,22 +160,24 @@ const AssetRoleDialog = ({
                   checked={altRequired}
                   onChange={event => setAltRequired(event.target.checked)}
                 />
-                Require alt text in every locale of the channels, for completeness
+                {t('assets.requireAltTextInEvery')}
               </label>
             )}
             {single && (
               <Field>
-                <FieldLabel>When another asset takes its place</FieldLabel>
+                <FieldLabel>{t('assets.whenAnotherAssetTakesIts')}</FieldLabel>
                 <Select
                   items={demotions}
                   value={demoteTo}
                   onValueChange={value => setDemoteTo(String(value))}
                 >
-                  <SelectTrigger aria-label="When another asset takes its place" />
+                  <SelectTrigger aria-label={t('assets.whenAnotherAssetTakesIts')} />
                   <SelectContent>
                     {demotions.map(option => (
                       <SelectItem key={option.value} value={option.value}>
-                        {option.value === NO_DEMOTION ? option.label : `Move it to ${option.label}`}
+                        {option.value === NO_DEMOTION
+                          ? option.label
+                          : t('assets.moveItTo', { option: option.label })}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -191,10 +192,10 @@ const AssetRoleDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={save.isPending || kinds.length === 0}>
-              {save.isPending ? 'Saving…' : 'Save'}
+              {save.isPending ? t('common.saving') : t('common.save')}
             </Button>
           </DialogActions>
         </DialogForm>
@@ -222,20 +223,22 @@ export const AssetRolesPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Model"
-        title="Asset roles"
-        subtitle={roles.data ? `${roles.data.length} roles` : undefined}
+        eyebrow={t('common.model')}
+        title={t('common.assetRoles')}
+        subtitle={roles.data ? t('assets.roles', { count: roles.data.length }) : undefined}
       >
-        {canEdit && <Button onClick={() => setDialog({ role: null })}>New asset role</Button>}
+        {canEdit && (
+          <Button onClick={() => setDialog({ role: null })}>{t('assets.newAssetRole')}</Button>
+        )}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {list.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Role</TableHead>
-              <TableHead>Takes</TableHead>
-              <TableHead>Per level</TableHead>
+              <TableHead>{t('common.role')}</TableHead>
+              <TableHead>{t('assets.takes')}</TableHead>
+              <TableHead>{t('assets.perLevel')}</TableHead>
               {canEdit && <TableHead />}
             </TableRow>
           </TableHeader>
@@ -250,18 +253,18 @@ export const AssetRolesPage = () => {
                 </TableCell>
                 <TableCell>{role.kinds.map(kind => KIND_TITLES[kind]).join(', ')}</TableCell>
                 <TableCell>
-                  {role.single ? 'One, inherited when missing' : 'Any number'}
+                  {role.single ? t('assets.oneInheritedWhenMissing') : t('assets.anyNumber')}
                   {role.alt_required && (
                     <>
                       <br />
-                      <span className={styles.muted}>Alt text required</span>
+                      <span className={styles.muted}>{t('assets.altTextRequired')}</span>
                     </>
                   )}
                   {role.demote_to && (
                     <>
                       <br />
                       <span className={styles.muted}>
-                        A replaced link moves to{' '}
+                        {t('assets.aReplacedLinkMovesTo')}{' '}
                         {list.find(other => other.code === role.demote_to)?.label ?? role.demote_to}
                       </span>
                     </>
@@ -276,7 +279,7 @@ export const AssetRolesPage = () => {
                         size="sm"
                         onClick={() => setDialog({ role })}
                       >
-                        Edit
+                        {t('common.edit')}
                       </Button>
                       <Button
                         variant="ghost"
@@ -284,7 +287,7 @@ export const AssetRolesPage = () => {
                         size="sm"
                         onClick={() => remove.mutate(role.code)}
                       >
-                        Delete
+                        {t('common.delete')}
                       </Button>
                     </span>
                   </TableCell>

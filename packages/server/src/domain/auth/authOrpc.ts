@@ -1,5 +1,6 @@
 import type { TokenPair } from '@hyllahq/api-types/authContract';
 import { authProtectedContract } from '@hyllahq/api-types/authContract';
+import { formatLocaleSchema, uiLanguageSchema } from '@hyllahq/api-types/preferences';
 import { publicContract } from '@hyllahq/api-types/contract';
 import { implement, ORPCError } from '@orpc/server';
 import { getCookie, type H3Event } from 'h3';
@@ -262,26 +263,45 @@ const publicAuthRouter = publicRouter.router({
 
 type ProtectedContext = AppDependencies & { event: AuthenticatedEvent };
 
+const toCurrentUser = (user: UserDbResult, authMode: AppDependencies['config']['authMode']) => {
+  const local = authMode === 'local';
+  return {
+    id: user.id,
+    username: user.username,
+    email: user.email,
+    display_name: user.display_name,
+    auth_provider: user.auth_provider,
+    is_admin: user.is_admin,
+    can_change_password: local && user.auth_provider === 'local',
+    can_manage_users: local && user.is_admin,
+    // Only supported values, in case one has been withdrawn since it was chosen
+    ui_language: uiLanguageSchema.safeParse(user.ui_language).data ?? null,
+    time_zone: user.time_zone,
+    format_locale: formatLocaleSchema.safeParse(user.format_locale).data ?? null
+  };
+};
+
 const protectedRouter = implement(authProtectedContract)
   .$context<ProtectedContext>()
   .use(enforceAccess);
 
 const protectedAuthRouter = protectedRouter.router({
   session: {
-    me: protectedRouter.session.me.handler(({ context }) => {
-      const { user } = context.event.context;
-      const local = context.config.authMode === 'local';
-      return {
-        id: user.id,
-        username: user.username,
-        email: user.email,
-        display_name: user.display_name,
-        auth_provider: user.auth_provider,
-        is_admin: user.is_admin,
-        can_change_password: local && user.auth_provider === 'local',
-        can_manage_users: local && user.is_admin
-      };
-    }),
+    me: protectedRouter.session.me.handler(({ context }) =>
+      toCurrentUser(context.event.context.user, context.config.authMode)
+    ),
+
+    updatePreferences: protectedRouter.session.updatePreferences.handler(
+      async ({ input, context }) => {
+        const user = await context.db.auth.updateUser(
+          context.event.context.user.id,
+          input,
+          new Date()
+        );
+        if (!user) throw new ORPCError('NOT_FOUND', { message: 'User not found' });
+        return toCurrentUser(user, context.config.authMode);
+      }
+    ),
 
     changePassword: protectedRouter.session.changePassword.handler(async ({ input, context }) => {
       const { db, passwordHasher, tokenService } = context;

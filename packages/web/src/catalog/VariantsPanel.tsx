@@ -1,3 +1,5 @@
+import { statusLabel } from './statusLabel';
+import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import type { EntityTree } from '@hyllahq/api-types/entitiesContract';
 import type { VariantDefinition } from '@hyllahq/api-types/variantDefinitionsContract';
@@ -14,8 +16,6 @@ type Adding = {
   parentLevel: number;
   preset: Record<string, string>;
 };
-
-const statusLabel = (status: string) => status.charAt(0).toUpperCase() + status.slice(1);
 
 /** The variants of the record's tree: the tree on the left, and a matrix of the combinations. */
 export const VariantsPanel = ({
@@ -61,12 +61,12 @@ export const VariantsPanel = ({
 
   return (
     <div className={styles.panel}>
-      <nav aria-label="Variant tree" className={styles.tree}>
-        <span className={styles.heading}>Variant tree</span>
+      <nav aria-label={t('catalog.variantTree')} className={styles.tree}>
+        <span className={styles.heading}>{t('catalog.variantTree')}</span>
         {items.map(item => {
           const label =
             item.level === 0
-              ? (item.title ?? 'Model')
+              ? (item.title ?? t('common.model'))
               : variantLabel(item, items, attributes).split(' · ').pop();
           const count = childrenOf(items, item.id).length;
           return (
@@ -93,20 +93,24 @@ export const VariantsPanel = ({
           </h2>
           <span className={styles.muted}>
             {matrix
-              ? `${cells.length} combinations · ${existing} exist · ${cells.length - existing} missing`
-              : `${items.length - 1} variants`}
+              ? t('catalog.matrixSummary', {
+                  combinations: t('catalog.combinationCount', { count: cells.length }),
+                  existing,
+                  missing: cells.length - existing
+                })
+              : t('catalog.variantCount', { count: items.length - 1 })}
           </span>
           <span className={styles.spacer} />
           {canEdit && addUnderCurrent && (
             <Button variant="outline" tone="neutral" onClick={() => setAdding(addUnderCurrent)}>
-              + Add variant
+              {t('catalog.addVariant2')}
             </Button>
           )}
         </div>
 
         {matrix ? (
           <div className={styles.scroll}>
-            <table aria-label="Variant matrix" className={styles.grid}>
+            <table aria-label={t('catalog.variantMatrix')} className={styles.grid}>
               <thead>
                 <tr>
                   <td />
@@ -158,13 +162,15 @@ export const VariantsPanel = ({
                           >
                             <span className={styles.cellTop}>{cell.column}</span>
                             <span>
-                              {cell.parentId === null ? `+ Add ${row.option.label}` : '+ Create'}
+                              {cell.parentId === null
+                                ? t('catalog.add3', { label: row.option.label })
+                                : t('catalog.create')}
                             </span>
                           </button>
                         ) : (
                           <span className={styles.cellLink}>
                             <span className={styles.cellTop}>{cell.column}</span>
-                            <span>Missing</span>
+                            <span>{t('common.missing')}</span>
                           </span>
                         )}
                       </td>
@@ -175,21 +181,18 @@ export const VariantsPanel = ({
             </table>
           </div>
         ) : (
-          <p className={styles.muted}>
-            This definition has no matrix, because it does not have two levels with one choice each.
-            Use the tree to open a variant, and add variants from the record they belong under.
-          </p>
+          <p className={styles.muted}>{t('catalog.thisDefinitionHasNoMatrix')}</p>
         )}
 
         {matrix && (
           <div className={styles.legend}>
             <span>
               <span className={styles.swatch} data-kind="exists" />
-              Exists
+              {t('catalog.exists')}
             </span>
             <span>
               <span className={styles.swatch} data-kind="missing" />
-              Missing combination
+              {t('catalog.missingCombination')}
             </span>
           </div>
         )}

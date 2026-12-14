@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useState } from 'react';
@@ -26,7 +27,7 @@ export const CodeField = ({
   onChange: (code: string) => void;
 }) => (
   <Field>
-    <FieldLabel>Code</FieldLabel>
+    <FieldLabel>{t('common.code')}</FieldLabel>
     <Input
       required
       readOnly={locked}
@@ -36,9 +37,7 @@ export const CodeField = ({
       onChange={event => onChange(event.target.value)}
     />
     <FieldDescription>
-      {locked
-        ? 'The code cannot be changed.'
-        : 'Suggested from the name, and permanent once created.'}
+      {locked ? t('lib.theCodeCannotBeChanged') : t('lib.suggestedFromTheNameAnd')}
     </FieldDescription>
   </Field>
 );

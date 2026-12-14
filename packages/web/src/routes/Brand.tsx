@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import styles from './Brand.module.css';
 
 export const Brand = () => (
@@ -5,6 +6,6 @@ export const Brand = () => (
     <span className={styles.logo} aria-hidden="true">
       H
     </span>
-    HyllaHQ
+    {t('routes.hyllahq')}
   </div>
 );

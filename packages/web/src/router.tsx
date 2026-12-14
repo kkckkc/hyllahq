@@ -1,4 +1,6 @@
+import { t } from './i18n/i18n';
 import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
+import { AccountPage } from './account/AccountPage';
 import { AssetLibraryPage } from './assets/AssetLibraryPage';
 import { type AssetSearch, validateAssetSearch } from './assets/assetQueries';
 import { CatalogsPage } from './catalogs/CatalogsPage';
@@ -380,6 +382,12 @@ const assetRolesRoute = createRoute({
   component: AssetRolesPage
 });
 
+const accountRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: 'account',
+  component: AccountPage
+});
+
 const settingsRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'settings',
@@ -656,6 +664,7 @@ const familyRoute = createRoute({
 });
 
 export const router = createRouter({
+  defaultNotFoundComponent: () => <p>{t('common.notFound')}</p>,
   routeTree: rootRoute.addChildren([
     loginRoute,
     acceptInviteRoute,
@@ -667,6 +676,7 @@ export const router = createRouter({
       newWorkspaceRoute,
       workspaceRoute.addChildren([
         homeRoute,
+        accountRoute,
         catalogRoute,
         gridRoute,
         newEntityRoute,

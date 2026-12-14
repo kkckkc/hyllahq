@@ -67,6 +67,19 @@ Parts are styled by class; variants by data attributes (`data-variant`, `data-to
 Design tokens and both themes are in `src/tokens.css`. Browse the components with `pnpm storybook`
 (http://localhost:6006).
 
+## Interface languages
+
+Each user chooses an interface language, a time zone and a number and date format on their account
+page. Product content languages (locales) are separate.
+
+UI texts are messages in `packages/web/src/i18n/en/<area>.ts`, read with `t('area.key')`; dates and
+numbers are written with `format()`. What the server writes to people (emails, notifications and job
+names) is in `packages/server/src/i18n`. `pnpm lint` fails on text written straight into the UI.
+
+To add a language: add it to `UI_LANGUAGES` in `packages/api-types/src/preferences.ts`, copy the
+Swedish catalogs of both packages (the types and tests require every message), register them in
+`i18n.ts` and `translator.ts`, and name it in `AccountPage.tsx`.
+
 ## API
 
 Everything is available through the REST API under `/api`; the OpenAPI document is at

@@ -1,4 +1,5 @@
 import type { NotificationKind } from '@hyllahq/api-types/notificationsContract';
+import type { NotificationParams } from '../notificationParams';
 
 export type NotificationDb = {
   id: string;
@@ -13,8 +14,10 @@ export type NotificationDb = {
   view_id: string | null;
   /** The bulk action or undo it is about; its run may since have been purged. */
   job_run_id: string | null;
+  /** In English; shown when there are no params to word it from. */
   title: string;
   body: string;
+  params: NotificationParams | null;
   /** What the notification is about, so that it is made once for a user. */
   dedupe_key: string;
   read_at: Date | null;

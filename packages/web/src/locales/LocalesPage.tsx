@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { Locale } from '@hyllahq/api-types/localesContract';
 import {
   AlertDialog,
@@ -62,27 +63,26 @@ export const LocalesPage = () => {
   return (
     <div className={styles.page}>
       <PageHeader
-        eyebrow="Settings"
-        title="Languages"
-        subtitle="Each language falls back along a chain when a value is missing. The chain is used everywhere: editor, assets, feeds."
+        eyebrow={t('common.settings')}
+        title={t('common.languages')}
+        subtitle={t('locales.eachLanguageFallsBackAlong')}
       >
-        {canEdit && <Button onClick={() => setDialog({ locale: null })}>Add language</Button>}
+        {canEdit && (
+          <Button onClick={() => setDialog({ locale: null })}>{t('locales.addLanguage')}</Button>
+        )}
       </PageHeader>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {locales.data?.length === 0 && (
-        <p className={styles.muted}>
-          No locales yet. Add the languages and regions your values are written in, and let each
-          fall back to another, for example sv-FI to sv-SE to en.
-        </p>
+        <p className={styles.muted}>{t('locales.noLocalesYetAddThe')}</p>
       )}
       {localeList.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Code</TableHead>
-              <TableHead>Name</TableHead>
-              <TableHead>Falls back to</TableHead>
-              <TableHead>On</TableHead>
+              <TableHead>{t('common.code')}</TableHead>
+              <TableHead>{t('common.name')}</TableHead>
+              <TableHead>{t('locales.fallsBackTo')}</TableHead>
+              <TableHead>{t('locales.on')}</TableHead>
               {canEdit && <TableHead />}
             </TableRow>
           </TableHeader>
@@ -105,7 +105,7 @@ export const LocalesPage = () => {
                       </code>
                     ))}
                     {locale.fallback_code === null && (
-                      <span className={styles.muted}>base language</span>
+                      <span className={styles.muted}>{t('locales.baseLanguage')}</span>
                     )}
                   </span>
                 </TableCell>
@@ -113,7 +113,7 @@ export const LocalesPage = () => {
                   <Switch
                     size="sm"
                     className={styles.toggle}
-                    aria-label={`${locale.label} enabled`}
+                    aria-label={t('locales.enabled', { locale: locale.label })}
                     checked={locale.enabled}
                     disabled={!canEdit || toggle.isPending}
                     onCheckedChange={enabled => {
@@ -132,14 +132,16 @@ export const LocalesPage = () => {
                               variant="ghost"
                               tone="neutral"
                               size="sm"
-                              aria-label={`Actions for ${locale.label}`}
+                              aria-label={t('locales.actionsFor', { locale: locale.label })}
                             />
                           }
                         >
                           <MoreIcon />
                         </MenuTrigger>
                         <MenuContent align="end">
-                          <MenuItem onClick={() => setDialog({ locale })}>Edit</MenuItem>
+                          <MenuItem onClick={() => setDialog({ locale })}>
+                            {t('common.edit')}
+                          </MenuItem>
                           <MenuItem
                             tone="danger"
                             icon={<TrashIcon />}
@@ -148,7 +150,7 @@ export const LocalesPage = () => {
                               setDeleting(locale);
                             }}
                           >
-                            Delete
+                            {t('common.delete')}
                           </MenuItem>
                         </MenuContent>
                       </Menu>
@@ -170,19 +172,17 @@ export const LocalesPage = () => {
       )}
       <AlertDialog open={deleting !== null} onOpenChange={open => !open && setDeleting(null)}>
         <AlertDialogContent>
-          <AlertDialogTitle>Delete {deleting?.label}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            A locale that a channel, another locale or a value still uses cannot be deleted.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{t('common.delete2', { deleting: deleting?.label })}</AlertDialogTitle>
+          <AlertDialogDescription>{t('locales.aLocaleThatAChannel')}</AlertDialogDescription>
           <AlertDialogActions>
             <AlertDialogClose render={<Button variant="ghost" tone="neutral" />}>
-              Cancel
+              {t('common.cancel')}
             </AlertDialogClose>
             <AlertDialogClose
               render={<Button tone="danger" />}
               onClick={() => deleting && remove.mutate(deleting.code)}
             >
-              Delete
+              {t('common.delete')}
             </AlertDialogClose>
           </AlertDialogActions>
         </AlertDialogContent>

@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { QualityCriterion } from '@hyllahq/api-types/qualityContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -47,26 +48,23 @@ export const CriteriaEditor = ({
   };
   const channelLabel = (code: string | null) =>
     code === null
-      ? 'Every channel'
+      ? t('quality.everyChannel')
       : (channels.data?.find(channel => channel.code === code)?.label ?? code);
   const failure = criteria.error ?? remove.error;
 
   return (
     <section aria-labelledby="quality-criteria" className={styles.section}>
-      <h2 id="quality-criteria">Quality criteria</h2>
-      <p className={styles.muted}>
-        Records of this type are scored from 0 to 100% on these, per channel and locale. A heavier
-        criterion counts for more.
-      </p>
+      <h2 id="quality-criteria">{t('quality.qualityCriteria')}</h2>
+      <p className={styles.muted}>{t('quality.recordsOfThisTypeAre')}</p>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {(criteria.data?.length ?? 0) > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Criterion</TableHead>
-              <TableHead>Channel</TableHead>
-              <TableHead align="end">Weight</TableHead>
-              {editable && <TableHead align="end">Actions</TableHead>}
+              <TableHead>{t('quality.criterion')}</TableHead>
+              <TableHead>{t('common.channel')}</TableHead>
+              <TableHead align="end">{t('quality.weight')}</TableHead>
+              {editable && <TableHead align="end">{t('common.actions')}</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -84,21 +82,21 @@ export const CriteriaEditor = ({
                         size="sm"
                         variant="ghost"
                         tone="neutral"
-                        aria-label={`Change ${description}`}
+                        aria-label={t('quality.change2', { description })}
                         onClick={() => setEditing(criterion)}
                       >
-                        Change
+                        {t('common.change')}
                       </Button>
                       <Button
                         type="button"
                         size="sm"
                         variant="ghost"
                         tone="neutral"
-                        aria-label={`Remove ${description}`}
+                        aria-label={t('quality.remove2', { description })}
                         disabled={remove.isPending}
                         onClick={() => remove.mutate(criterion.id)}
                       >
-                        Remove
+                        {t('common.remove')}
                       </Button>
                     </TableCell>
                   )}
@@ -111,7 +109,7 @@ export const CriteriaEditor = ({
       {editable && (
         <div>
           <Button type="button" variant="outline" tone="neutral" onClick={() => setEditing(null)}>
-            Add criterion
+            {t('quality.addCriterion')}
           </Button>
         </div>
       )}

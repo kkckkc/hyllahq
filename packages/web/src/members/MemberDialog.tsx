@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { MemberCandidate, WorkspaceMember } from '@hyllahq/api-types/membersContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -72,7 +73,7 @@ export const MemberDialog = ({
 
   const save = useMutation({
     mutationFn: () => {
-      if (!userId) throw new Error('Choose a user');
+      if (!userId) throw new Error(t('dev.chooseAUser'));
       return api.members.set({ workspace, user_id: userId, ...toGrantRequest(held) });
     },
     onSuccess: async () => {
@@ -94,18 +95,16 @@ export const MemberDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{member ? label(member) : 'Add user'}</DialogTitle>
+          <DialogTitle>{member ? label(member) : t('members.addUser')}</DialogTitle>
           <DialogDescription>
-            {member
-              ? 'Roles add up: the user can do everything any of their roles allows.'
-              : 'Find a user, then choose their roles in this workspace. Create users under Settings > Users.'}
+            {member ? t('members.rolesAddUpTheUser') : t('members.findAUserThenChoose')}
           </DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             {!member && (
               <Field>
-                <FieldLabel>Search by name, username or email</FieldLabel>
+                <FieldLabel>{t('members.searchByNameUsernameOr')}</FieldLabel>
                 <Input
                   autoFocus
                   autoComplete="off"
@@ -115,7 +114,9 @@ export const MemberDialog = ({
                 <div className={styles.results}>
                   {candidates.data?.length === 0 && (
                     <span className={`${styles.result} ${styles.muted}`}>
-                      {query === '' ? 'Everyone is already here.' : 'No matching users.'}
+                      {query === ''
+                        ? t('members.everyoneIsAlreadyHere')
+                        : t('members.noMatchingUsers')}
                     </span>
                   )}
                   {candidates.data?.map(candidate => (
@@ -144,10 +145,10 @@ export const MemberDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={save.isPending || !userId || heldRoles.length === 0}>
-              {member ? 'Save' : 'Add'}
+              {member ? t('common.save') : t('common.add')}
             </Button>
           </DialogActions>
         </DialogForm>

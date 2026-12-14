@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -74,7 +75,7 @@ export const AttributeGroupDialog = ({
 
   const promote = useMutation({
     mutationFn: () => {
-      if (!group) throw new Error('No group to promote');
+      if (!group) throw new Error(t('attributes.noGroupToPromote'));
       return api.attributeGroups.promote({
         workspace,
         id: group.id,
@@ -97,15 +98,13 @@ export const AttributeGroupDialog = ({
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{group ? group.label : 'New attribute group'}</DialogTitle>
-          <DialogDescription>
-            Groups organise attributes. Deleting a group does not delete its attributes.
-          </DialogDescription>
+          <DialogTitle>{group ? group.label : t('attributes.newAttributeGroup')}</DialogTitle>
+          <DialogDescription>{t('attributes.groupsOrganiseAttributesDeletingA')}</DialogDescription>
         </DialogHeader>
         <DialogForm onSubmit={submit}>
           <DialogBody>
             <Field>
-              <FieldLabel>Name</FieldLabel>
+              <FieldLabel>{t('common.name')}</FieldLabel>
               <Input required value={label} onChange={event => setLabel(event.target.value)} />
             </Field>
             <CodeField code={code} locked={locked} onChange={setCode} />
@@ -114,20 +113,17 @@ export const AttributeGroupDialog = ({
               checked={sources !== null}
               onCheckedChange={on => setSources(on ? [...DEFAULT_SOURCES] : null)}
             >
-              Source precedence for its attributes
+              {t('attributes.sourcePrecedenceForItsAttributes')}
             </Switch>
             {sources !== null && (
               <>
-                <p className={styles.hint}>
-                  Attributes in the group without a precedence of their own follow this one. An
-                  attribute can inherit from only one group.
-                </p>
+                <p className={styles.hint}>{t('attributes.attributesInTheGroupWithout')}</p>
                 <AttributeSources sources={sources} onChange={setSources} />
               </>
             )}
             {group && (
               <p>
-                Scope: {scopeLabel(group.scope)}
+                {t('attributes.scope', { scopeLabel: scopeLabel(group.scope) })}
                 {canPromote(group.scope) && (
                   <Button
                     type="button"
@@ -137,7 +133,7 @@ export const AttributeGroupDialog = ({
                     disabled={promote.isPending}
                     onClick={() => promote.mutate()}
                   >
-                    Promote
+                    {t('attributes.promote')}
                   </Button>
                 )}
               </p>
@@ -150,13 +146,13 @@ export const AttributeGroupDialog = ({
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
               disabled={save.isPending || label.trim() === '' || (!group && code === '')}
             >
-              {group ? 'Save' : 'Create'}
+              {group ? t('common.save') : t('common.create')}
             </Button>
           </DialogActions>
         </DialogForm>

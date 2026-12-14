@@ -1,3 +1,4 @@
+import { format, t } from '../i18n/i18n';
 import type {
   Asset,
   AssetKind,
@@ -62,25 +63,80 @@ const ANY_LOCALE = '';
 export const ACCEPT = '.jpg,.jpeg,.png,.webp,.tif,.tiff,.mp4,.pdf';
 
 const KINDS: { value: AssetKind | undefined; label: string }[] = [
-  { value: undefined, label: 'All' },
-  { value: 'image', label: 'Images' },
-  { value: 'video', label: 'Video' },
-  { value: 'document', label: 'Documents' }
+  {
+    value: undefined,
+    get label() {
+      return t('common.all');
+    }
+  },
+  {
+    value: 'image',
+    get label() {
+      return t('assets.images');
+    }
+  },
+  {
+    value: 'video',
+    get label() {
+      return t('common.video');
+    }
+  },
+  {
+    value: 'document',
+    get label() {
+      return t('common.documents');
+    }
+  }
 ];
 
 const ANY_RIGHTS = 'any';
 
 const RIGHTS_CHOICES: { value: AssetRightsFilter | typeof ANY_RIGHTS; label: string }[] = [
-  { value: ANY_RIGHTS, label: 'Rights: any' },
-  { value: 'expiring', label: 'Expiring soon' },
-  { value: 'expired', label: 'Expired' },
-  { value: 'unknown', label: 'Unknown rights' }
+  {
+    value: ANY_RIGHTS,
+    get label() {
+      return t('assets.rightsAny');
+    }
+  },
+  {
+    value: 'expiring',
+    get label() {
+      return t('assets.expiringSoon');
+    }
+  },
+  {
+    value: 'expired',
+    get label() {
+      return t('common.expired');
+    }
+  },
+  {
+    value: 'unknown',
+    get label() {
+      return t('assets.unknownRights');
+    }
+  }
 ];
 
 const SORTS: { value: AssetSort; label: string }[] = [
-  { value: 'recent', label: 'Recently added' },
-  { value: 'largest', label: 'Largest' },
-  { value: 'used', label: 'Most used' }
+  {
+    value: 'recent',
+    get label() {
+      return t('assets.recentlyAdded');
+    }
+  },
+  {
+    value: 'largest',
+    get label() {
+      return t('assets.largest');
+    }
+  },
+  {
+    value: 'used',
+    get label() {
+      return t('assets.mostUsed');
+    }
+  }
 ];
 
 const Glyph = ({ size, children }: { size: number; children: ReactNode }) => (
@@ -148,7 +204,7 @@ const CardBadge = ({ asset }: { asset: Asset }) => {
       )}
       {asset.duplicate_of !== null && (
         <span className={styles.badge} data-status="duplicate">
-          Possible duplicate
+          {t('assets.possibleDuplicate')}
         </span>
       )}
     </>
@@ -167,8 +223,9 @@ const DuplicateNotice = ({ asset, canEdit }: { asset: Asset; canEdit: boolean })
   return (
     <div className={styles.duplicate} role="note">
       <p>
-        <strong>Possible duplicate.</strong>{' '}
-        {original.kind === 'exact' ? 'The same file as' : 'Looks like'} {original.name}.
+        <strong>{t('assets.possibleDuplicate2')}</strong>{' '}
+        {original.kind === 'exact' ? t('assets.theSameFileAs') : t('assets.looksLike')}{' '}
+        {original.name}.
       </p>
       <span className={styles.duplicatePair}>
         <Preview asset={asset} size="card" />
@@ -177,7 +234,7 @@ const DuplicateNotice = ({ asset, canEdit }: { asset: Asset; canEdit: boolean })
       {canEdit && (
         <div className={styles.duplicateActions}>
           <Button size="sm" onClick={() => setConfirming(true)}>
-            Merge into original
+            {t('assets.mergeIntoOriginal')}
           </Button>
           <Button
             size="sm"
@@ -187,28 +244,30 @@ const DuplicateNotice = ({ asset, canEdit }: { asset: Asset; canEdit: boolean })
             onClick={() =>
               dismiss.mutate(asset, {
                 onError: error =>
-                  toasts.add({ title: 'Could not save', description: errorMessage(error) })
+                  toasts.add({ title: t('assets.couldNotSave'), description: errorMessage(error) })
               })
             }
           >
-            Not a duplicate
+            {t('assets.notADuplicate')}
           </Button>
         </div>
       )}
       <ConfirmDialog
         open={confirming}
-        title={`Merge ${asset.name} into ${original.name}?`}
-        description="Its links to records move to the original, its tags are added to the original, and it is deleted. This cannot be undone."
+        title={t('assets.mergeInto', { asset: asset.name, original: original.name })}
+        description={t('assets.itsLinksToRecordsMove')}
         error={merge.error ? errorMessage(merge.error) : undefined}
         pending={merge.isPending}
-        confirmLabel="Merge"
+        confirmLabel={t('assets.merge')}
         onConfirm={() =>
           merge.mutate(
             { id: asset.id, into: original.id },
             {
               onSuccess: () => {
                 setConfirming(false);
-                toasts.add({ title: `Merged ${asset.name} into ${original.name}` });
+                toasts.add({
+                  title: t('assets.mergedInto', { asset: asset.name, original: original.name })
+                });
               }
             }
           )
@@ -254,7 +313,7 @@ const TagEditor = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
       {
         onError: error =>
           toasts.add({
-            title: 'Could not save the tags',
+            title: t('assets.couldNotSaveTheTags'),
             description: errorMessage(error)
           })
       }
@@ -268,7 +327,9 @@ const TagEditor = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
 
   return (
     <div className={styles.tags}>
-      {asset.tags.length === 0 && !canEdit && <span className={styles.muted}>No tags</span>}
+      {asset.tags.length === 0 && !canEdit && (
+        <span className={styles.muted}>{t('assets.noTags')}</span>
+      )}
       {asset.tags.map(tag => (
         <span key={tag} className={styles.tag}>
           {tag}
@@ -276,7 +337,7 @@ const TagEditor = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
             <button
               type="button"
               className={styles.tagRemove}
-              aria-label={`Remove tag ${tag}`}
+              aria-label={t('assets.removeTag', { tag })}
               onClick={() => save(asset.tags.filter(other => other !== tag))}
             >
               <CloseIcon />
@@ -288,8 +349,8 @@ const TagEditor = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
         <Input
           size="sm"
           className={styles.tagInput}
-          aria-label="Add a tag"
-          placeholder="Add a tag…"
+          aria-label={t('assets.addATag')}
+          placeholder={t('assets.addATag2')}
           value={typed}
           onChange={event => setTyped(event.target.value)}
           onKeyDown={event => {
@@ -324,7 +385,7 @@ const NameField = ({ asset }: { asset: Asset }) => {
         onError: error => {
           setName(asset.name);
           toasts.add({
-            title: 'Could not rename the asset',
+            title: t('assets.couldNotRenameTheAsset'),
             description: errorMessage(error)
           });
         }
@@ -335,7 +396,7 @@ const NameField = ({ asset }: { asset: Asset }) => {
   return (
     <Input
       className={styles.nameInput}
-      aria-label="File name"
+      aria-label={t('assets.fileName')}
       value={name}
       onChange={event => setName(event.target.value)}
       onBlur={save}
@@ -352,7 +413,8 @@ const UsedIn = ({ asset }: { asset: Asset }) => {
   const workspace = useWorkspaceId();
   const usage = useQuery(assetUsageQuery(workspace, asset.id));
   const roles = useQuery(assetRolesQuery(workspace));
-  if (asset.usage_count === 0) return <p className={styles.muted}>Not linked to any record.</p>;
+  if (asset.usage_count === 0)
+    return <p className={styles.muted}>{t('assets.notLinkedToAnyRecord')}</p>;
   if (usage.error) return <p role="alert">{errorMessage(usage.error)}</p>;
   return (
     <>
@@ -371,14 +433,18 @@ const UsedIn = ({ asset }: { asset: Asset }) => {
               {item.title}
             </Link>
             <span className={styles.muted}>
-              {item.level === 0 ? 'Model' : `Variant level ${item.level}`} ·{' '}
-              {roles.data?.find(role => role.code === item.role)?.label ?? item.role}
+              {item.level === 0
+                ? t('common.model')
+                : t('assets.variantLevel', { level: item.level })}{' '}
+              · {roles.data?.find(role => role.code === item.role)?.label ?? item.role}
             </span>
           </li>
         ))}
       </ul>
       {(usage.data?.restricted ?? 0) > 0 && (
-        <p className={styles.muted}>And {usage.data?.restricted} more on records you cannot see.</p>
+        <p className={styles.muted}>
+          {t('assets.andMoreOnRecordsYou', { restricted: usage.data?.restricted })}
+        </p>
       )}
     </>
   );
@@ -395,10 +461,11 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
     replace.mutate(
       { id: asset.id, file },
       {
-        onSuccess: () => toasts.add({ title: `Replaced the file of ${asset.name}` }),
+        onSuccess: () =>
+          toasts.add({ title: t('assets.replacedTheFileOf', { asset: asset.name }) }),
         onError: error =>
           toasts.add({
-            title: 'Could not replace the file',
+            title: t('assets.couldNotReplaceTheFile'),
             description: errorMessage(error)
           })
       }
@@ -406,26 +473,20 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
   });
 
   const facts: [string, string][] = [
-    ['Type', typeLabel(asset.content_type)],
-    ['Size', formatSize(asset.size)],
+    [t('common.type'), typeLabel(asset.content_type)],
+    [t('assets.size'), formatSize(asset.size)],
     ...(asset.width !== null && asset.height !== null
-      ? [['Dimensions', `${asset.width} × ${asset.height} px`] as [string, string]]
+      ? [[t('assets.dimensions'), `${asset.width} × ${asset.height} px`] as [string, string]]
       : []),
     ...(asset.duration_ms !== null
-      ? [['Duration', formatDuration(asset.duration_ms)] as [string, string]]
+      ? [[t('assets.duration'), formatDuration(asset.duration_ms)] as [string, string]]
       : []),
-    [
-      'Uploaded',
-      new Date(asset.created_at).toLocaleString(undefined, {
-        dateStyle: 'medium',
-        timeStyle: 'short'
-      })
-    ],
-    ['Uploaded by', asset.created_by?.display_name ?? 'Unknown']
+    [t('assets.sourceUploaded'), format().dateTime(asset.created_at)],
+    [t('assets.uploadedBy'), asset.created_by?.display_name ?? t('common.unknown')]
   ];
 
   return (
-    <aside aria-label="Asset details" className={styles.details}>
+    <aside aria-label={t('assets.assetDetails')} className={styles.details}>
       <Preview asset={asset} size="large" />
       {canEdit ? <NameField asset={asset} /> : <h2 className={styles.detailsName}>{asset.name}</h2>}
       <DuplicateNotice asset={asset} canEdit={canEdit} />
@@ -438,15 +499,15 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
         ))}
       </dl>
       <div className={styles.block}>
-        <span className={styles.label}>Usage rights</span>
+        <span className={styles.label}>{t('assets.usageRights')}</span>
         <RightsPanel asset={asset} canEdit={canEdit} />
       </div>
       <div className={styles.block}>
-        <span className={styles.label}>Tags</span>
+        <span className={styles.label}>{t('assets.tags')}</span>
         <TagEditor asset={asset} canEdit={canEdit} />
       </div>
       <div className={styles.block}>
-        <span className={styles.label}>Used in</span>
+        <span className={styles.label}>{t('assets.usedIn')}</span>
         <UsedIn asset={asset} />
       </div>
       <div className={styles.actions}>
@@ -458,7 +519,7 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
             disabled={replace.isPending}
             onClick={picker.open}
           >
-            {replace.isPending ? 'Replacing…' : 'Replace file'}
+            {replace.isPending ? t('assets.replacing') : t('common.replaceFile')}
           </Button>
         )}
         <Button
@@ -468,7 +529,7 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
           nativeButton={false}
           render={<a href={assetFileUrl(workspace, asset.id)} download={asset.name} />}
         >
-          Download
+          {t('assets.download')}
         </Button>
         {canEdit && (
           <Button
@@ -477,26 +538,26 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
             tone="danger"
             // A linked asset stays until it is unlinked everywhere
             disabled={asset.usage_count > 0}
-            title={asset.usage_count > 0 ? 'Unlink it from every record to delete it' : undefined}
+            title={asset.usage_count > 0 ? t('assets.unlinkItFromEveryRecord') : undefined}
             onClick={() => setConfirming(true)}
           >
-            Delete
+            {t('common.delete')}
           </Button>
         )}
       </div>
       {picker.element}
       <ConfirmDialog
         open={confirming}
-        title={`Delete ${asset.name}?`}
-        description="The asset is deleted and its file removed from storage. This cannot be undone."
+        title={t('assets.delete2', { asset: asset.name })}
+        description={t('assets.theAssetIsDeletedAnd')}
         error={remove.error ? errorMessage(remove.error) : undefined}
         pending={remove.isPending}
-        confirmLabel="Delete"
+        confirmLabel={t('common.delete')}
         onConfirm={() =>
           remove.mutate(asset, {
             onSuccess: () => {
               setConfirming(false);
-              toasts.add({ title: `Deleted ${asset.name}` });
+              toasts.add({ title: t('assets.deleted', { asset: asset.name }) });
             }
           })
         }
@@ -563,7 +624,7 @@ export const AssetLibraryPage = ({
         if (warning) toasts.add(warning);
       } catch (error) {
         toasts.add({
-          title: `Could not upload ${file.name}`,
+          title: t('assets.couldNotUpload', { file: file.name }),
           description: errorMessage(error)
         });
       }
@@ -572,7 +633,7 @@ export const AssetLibraryPage = ({
     setProgress(null);
     if (uploaded > 0) {
       toasts.add({
-        title: uploaded === 1 ? 'Uploaded 1 file' : `Uploaded ${uploaded} files`
+        title: t('assets.uploadedFiles', { count: uploaded })
       });
     }
   };
@@ -598,12 +659,12 @@ export const AssetLibraryPage = ({
   const toggleChecked = (id: string) =>
     setChecked(all => (all.includes(id) ? all.filter(other => other !== id) : [...all, id]));
   const altChoices = [
-    { value: ANY_LOCALE, label: 'Alt text: any' },
+    { value: ANY_LOCALE, label: t('assets.altTextAny') },
     ...(locales.data ?? [])
       .filter(locale => locale.enabled)
       .map(locale => ({
         value: locale.code,
-        label: `Missing alt text in ${locale.code}`
+        label: t('assets.missingAltTextIn', { locale: locale.code })
       }))
   ];
   const first = total === 0 ? 0 : (page - 1) * ASSET_PAGE_SIZE + 1;
@@ -615,19 +676,22 @@ export const AssetLibraryPage = ({
     <div className={styles.page}>
       <div className={styles.header}>
         <PageHeader
-          eyebrow="Products"
-          title="Asset library"
+          eyebrow={t('assets.products')}
+          title={t('assets.assetLibrary')}
           subtitle={
             assets.data && !filtered
-              ? `${total} ${total === 1 ? 'asset' : 'assets'} · every image, video and document`
-              : 'Every image, video and document'
+              ? t('assets.assetsInLibrary', { count: total })
+              : t('assets.everyImageVideoAndDocument')
           }
         >
           {canEdit && (
             <Button size="sm" disabled={progress !== null} onClick={picker.open}>
               {progress === null
-                ? 'Upload'
-                : `Uploading ${Math.min(progress.done + 1, progress.total)} of ${progress.total}…`}
+                ? t('common.upload')
+                : t('assets.uploadingOf', {
+                    min: Math.min(progress.done + 1, progress.total),
+                    total: progress.total
+                  })}
             </Button>
           )}
         </PageHeader>
@@ -637,13 +701,13 @@ export const AssetLibraryPage = ({
         <Input
           className={styles.search}
           type="search"
-          aria-label="Search assets"
-          placeholder="File name…"
+          aria-label={t('assets.searchAssets')}
+          placeholder={t('assets.fileName2')}
           value={typed}
           onChange={event => setTyped(event.target.value)}
         />
         <fieldset className={styles.kinds}>
-          <legend className={styles.visuallyHidden}>Kind</legend>
+          <legend className={styles.visuallyHidden}>{t('common.kind')}</legend>
           {KINDS.map(kind => (
             <button
               key={kind.label}
@@ -657,7 +721,7 @@ export const AssetLibraryPage = ({
           ))}
         </fieldset>
         <fieldset className={styles.kinds}>
-          <legend className={styles.visuallyHidden}>Clean-up</legend>
+          <legend className={styles.visuallyHidden}>{t('assets.cleanUp')}</legend>
           <button
             type="button"
             className={styles.kind}
@@ -666,7 +730,8 @@ export const AssetLibraryPage = ({
               setFilter({ duplicates: search.duplicates === 'possible' ? undefined : 'possible' })
             }
           >
-            Possible duplicates{counts ? ` (${counts.possible_duplicates})` : ''}
+            {t('assets.possibleDuplicates')}
+            {counts ? ` (${counts.possible_duplicates})` : ''}
           </button>
           <button
             type="button"
@@ -674,7 +739,8 @@ export const AssetLibraryPage = ({
             aria-pressed={search.usage === 'unused'}
             onClick={() => setFilter({ usage: search.usage === 'unused' ? undefined : 'unused' })}
           >
-            Unused{counts ? ` (${counts.unused})` : ''}
+            {t('assets.unused')}
+            {counts ? ` (${counts.unused})` : ''}
           </button>
         </fieldset>
         {altChoices.length > 1 && (
@@ -687,7 +753,7 @@ export const AssetLibraryPage = ({
               })
             }
           >
-            <SelectTrigger aria-label="Missing alt text" size="sm" />
+            <SelectTrigger aria-label={t('assets.missingAltText')} size="sm" />
             <SelectContent>
               {altChoices.map(choice => (
                 <SelectItem key={choice.value} value={choice.value}>
@@ -706,7 +772,7 @@ export const AssetLibraryPage = ({
             })
           }
         >
-          <SelectTrigger aria-label="Usage rights" size="sm" />
+          <SelectTrigger aria-label={t('assets.usageRights')} size="sm" />
           <SelectContent>
             {RIGHTS_CHOICES.map(choice => (
               <SelectItem key={choice.value} value={choice.value}>
@@ -727,10 +793,10 @@ export const AssetLibraryPage = ({
             <ComboboxChipsInput
               className={styles.tagFilter}
               size="sm"
-              aria-label="Tags"
-              placeholder={search.tags ? '' : 'Tags…'}
+              aria-label={t('assets.tags')}
+              placeholder={search.tags ? '' : t('assets.tags2')}
             />
-            <ComboboxContent emptyMessage="No such tag">
+            <ComboboxContent emptyMessage={t('assets.noSuchTag')}>
               {(tag: string) => (
                 <ComboboxItem key={tag} value={tag}>
                   {tag}
@@ -749,7 +815,7 @@ export const AssetLibraryPage = ({
             })
           }
         >
-          <SelectTrigger aria-label="Sort" size="sm" />
+          <SelectTrigger aria-label={t('assets.sort')} size="sm" />
           <SelectContent>
             {SORTS.map(sort => (
               <SelectItem key={sort.value} value={sort.value}>
@@ -760,15 +826,15 @@ export const AssetLibraryPage = ({
         </Select>
       </div>
       <div className={styles.body}>
-        <section aria-label="Assets" className={styles.list}>
+        <section aria-label={t('common.assets')} className={styles.list}>
           {assets.error && <p role="alert">{errorMessage(assets.error)}</p>}
           {assets.data && items.length === 0 && (
             <p className={styles.empty}>
               {filtered
-                ? 'No assets match these filters.'
+                ? t('assets.noAssetsMatchTheseFilters')
                 : canEdit
-                  ? 'No assets yet. Upload images, videos and documents to start the library.'
-                  : 'No assets yet.'}
+                  ? t('assets.noAssetsYetUploadImages')
+                  : t('assets.noAssetsYet')}
             </p>
           )}
           {selecting && items.length > 0 && (
@@ -778,7 +844,7 @@ export const AssetLibraryPage = ({
                 indeterminate={checkedHere.length > 0 && checkedHere.length < items.length}
                 onCheckedChange={all => setChecked(all ? items.map(asset => asset.id) : [])}
               >
-                Select all on this page
+                {t('common.selectAllOnThisPage')}
               </Checkbox>
               <Button
                 size="sm"
@@ -787,8 +853,8 @@ export const AssetLibraryPage = ({
                 onClick={() => setConfirmingBulk(true)}
               >
                 {checkedHere.length === 0
-                  ? 'Delete selected'
-                  : `Delete ${checkedHere.length} selected`}
+                  ? t('assets.deleteSelected')
+                  : t('assets.deleteSelected2', { count: checkedHere.length })}
               </Button>
             </div>
           )}
@@ -813,7 +879,7 @@ export const AssetLibraryPage = ({
                 {selecting && (
                   <Checkbox
                     className={styles.select}
-                    aria-label={`Select ${asset.name}`}
+                    aria-label={t('assets.select', { asset: asset.name })}
                     checked={checked.includes(asset.id)}
                     onCheckedChange={() => toggleChecked(asset.id)}
                   />
@@ -823,9 +889,7 @@ export const AssetLibraryPage = ({
           </div>
           {total > ASSET_PAGE_SIZE && (
             <div className={styles.pager}>
-              <span className={styles.muted}>
-                {first}-{last} of {total}
-              </span>
+              <span className={styles.muted}>{t('common.of', { first, last, total })}</span>
               <Button
                 variant="ghost"
                 tone="neutral"
@@ -833,7 +897,7 @@ export const AssetLibraryPage = ({
                 disabled={page <= 1}
                 onClick={() => goTo(page - 1)}
               >
-                Previous
+                {t('common.previous')}
               </Button>
               <Button
                 variant="ghost"
@@ -842,7 +906,7 @@ export const AssetLibraryPage = ({
                 disabled={last >= total}
                 onClick={() => goTo(page + 1)}
               >
-                Next
+                {t('common.next')}
               </Button>
             </div>
           )}
@@ -851,11 +915,11 @@ export const AssetLibraryPage = ({
       </div>
       <ConfirmDialog
         open={confirmingBulk}
-        title={`Delete ${checkedHere.length} unused ${checkedHere.length === 1 ? 'asset' : 'assets'}?`}
-        description="The assets are deleted and their files removed from storage. This cannot be undone."
+        title={t('assets.deleteUnused', { count: checkedHere.length })}
+        description={t('assets.theAssetsAreDeletedAnd')}
         error={deleteUnused.error ? errorMessage(deleteUnused.error) : undefined}
         pending={deleteUnused.isPending}
-        confirmLabel="Delete"
+        confirmLabel={t('common.delete')}
         onConfirm={() =>
           deleteUnused.mutate(
             checkedHere.map(asset => asset.id),
@@ -864,9 +928,11 @@ export const AssetLibraryPage = ({
                 setConfirmingBulk(false);
                 setChecked([]);
                 toasts.add({
-                  title: `Deleted ${result.deleted.length} ${result.deleted.length === 1 ? 'asset' : 'assets'}`,
+                  title: t('assets.deletedAssets', { count: result.deleted.length }),
                   ...(result.skipped.length > 0
-                    ? { description: `${result.skipped.length} were linked or gone, and kept.` }
+                    ? {
+                        description: t('assets.keptLinkedOrGone', { count: result.skipped.length })
+                      }
                     : {})
                 });
               }

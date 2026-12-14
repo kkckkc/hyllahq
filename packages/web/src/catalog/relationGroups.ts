@@ -1,3 +1,5 @@
+import { fromDecimalText } from '../i18n/decimalText';
+import { format, t } from '../i18n/i18n';
 import type { EntityRelation, RelationType } from '@hyllahq/api-types/relationsContract';
 
 export type RelationGroup = {
@@ -87,21 +89,30 @@ export const relationData = (
     if (field.kind === 'boolean') {
       data[field.key] = text === 'true';
     } else if (text === '') {
-      if (field.required) return { ok: false, message: `${field.label} is required` };
+      if (field.required)
+        return { ok: false, message: t('catalog.fieldRequired', { field: field.label }) };
     } else if (field.kind === 'text') {
       data[field.key] = text;
     } else {
-      const value = Number(text);
+      const value = Number(fromDecimalText(text));
       if (!Number.isFinite(value) || (field.kind === 'integer' && !Number.isInteger(value))) {
         return {
           ok: false,
-          message: `${field.label} must be ${field.kind === 'integer' ? 'a whole number' : 'a number'}`
+          message: t(
+            field.kind === 'integer' ? 'catalog.fieldWholeNumber' : 'catalog.fieldNumber',
+            {
+              field: field.label
+            }
+          )
         };
       }
       if (field.min !== undefined && value < field.min) {
         return {
           ok: false,
-          message: `${field.label} must be at least ${field.min}`
+          message: t('catalog.fieldAtLeast', {
+            field: field.label,
+            min: format().number(field.min)
+          })
         };
       }
       data[field.key] = value;

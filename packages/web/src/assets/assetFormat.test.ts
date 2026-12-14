@@ -96,12 +96,12 @@ describe('rightsBadge', () => {
 
   it('flags expiring, expired and unknown rights', () => {
     expect(badge({ rights_status: 'expiring', expires_at: '2027-01-01' })).toEqual({
-      text: 'Expires 2027-01-01',
+      text: 'Expires 1 Jan 2027',
       status: 'expiring'
     });
     expect(
       badge({ kind: 'document', rights_status: 'expiring', expires_at: '2027-01-01' })?.text
-    ).toBe('Valid until 2027-01-01');
+    ).toBe('Valid until 1 Jan 2027');
     expect(badge({ rights_status: 'expired' })).toEqual({
       text: 'Rights expired',
       status: 'expired'

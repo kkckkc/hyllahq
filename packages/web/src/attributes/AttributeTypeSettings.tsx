@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Switch } from '@hyllahq/components/Switch';
 import { widgetOf } from '../attributeTypes/registry';
 import type { SettingsProps } from '../attributeTypes/widget';
@@ -11,7 +12,7 @@ export const TypeSettings = (props: SettingsProps) => {
       {Component && <Component {...props} />}
       {unique && (
         <Switch checked={draft.unique} onCheckedChange={unique => change({ unique })}>
-          Unique <span>· no other record may hold the same value</span>
+          {t('attributes.unique')} <span>{t('attributes.noOtherRecordMayHold')}</span>
         </Switch>
       )}
       {severity && (
@@ -19,7 +20,7 @@ export const TypeSettings = (props: SettingsProps) => {
           checked={draft.severity === 'warning'}
           onCheckedChange={warning => change({ severity: warning ? 'warning' : 'error' })}
         >
-          Only warn <span>· save values that break a rule and flag the record</span>
+          {t('attributes.onlyWarn')} <span>{t('attributes.saveValuesThatBreakA')}</span>
         </Switch>
       )}
     </>
