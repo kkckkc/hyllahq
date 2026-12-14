@@ -11,6 +11,8 @@ test.beforeEach(async ({ page }) => {
 test('lists the seeded products', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Trail Backpack 30L' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Merino Crew Sweater' })).toBeVisible();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Previous', exact: true })).toBeEnabled();
 });
 
 test('searches records', async ({ page }) => {
@@ -36,7 +38,7 @@ test('narrows the list by facets and keeps them in a saved view', async ({ page 
   await filters.getByRole('checkbox', { name: 'Red' }).click();
   await expect(page.getByRole('link', { name: 'Merino Crew Sweater' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Trail Backpack 30L' })).toHaveCount(0);
-  await expect(page.getByText('1 records')).toBeVisible();
+  await expect(page.getByText('1-1 of 1', { exact: true })).toBeVisible();
   // The other colours stay choosable
   await expect(filters.getByRole('checkbox', { name: 'Blue' })).toBeVisible();
 

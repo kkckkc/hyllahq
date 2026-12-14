@@ -27,6 +27,7 @@ describe('seedDemoRequirements', () => {
 
     const overview = await db.completeness.overview('default', {});
     expect(overview.map(row => `${row.channel}/${row.locale}`)).toContain('web/sv-SE');
+    expect(overview.some(row => row.complete > 0)).toBe(true);
     expect(overview.some(row => row.filled < row.required)).toBe(true);
   });
 

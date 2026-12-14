@@ -154,6 +154,9 @@ export const demoGroups: DemoGroup[] = [
           ['wool', 'Wool'],
           ['polyester', 'Polyester'],
           ['leather', 'Leather'],
+          ['linen', 'Linen'],
+          ['nylon', 'Nylon'],
+          ['aluminium', 'Aluminium'],
           ['steel', 'Steel']
         ])
       },

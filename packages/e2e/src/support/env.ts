@@ -12,6 +12,8 @@ export const authFile = resolve(import.meta.dirname, '../../.auth/admin.json');
 export const e2eEnv: Record<string, string> = {
   NODE_ENV: 'development',
   DB_DRIVER: 'sqlite',
+  STORAGE_DRIVER: 'fs',
+  STORAGE_FS_PATH: resolve(import.meta.dirname, '../../data/e2e-files'),
   SQLITE_PATH: resolve(import.meta.dirname, '../../data/e2e.db'),
   JWT_SECRET: 'e2e-only-secret-that-is-at-least-32-characters',
   DEV_USER_SWITCHER_ENABLED: 'true',

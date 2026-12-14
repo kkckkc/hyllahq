@@ -109,9 +109,9 @@ const storeFile = async (
   storage: FileStorage,
   workspaceId: string,
   body: ReadableStream<Uint8Array>,
-  maxBytes: number
+  maxBytes: number,
+  fileKey: string = randomUUID()
 ): Promise<StoredFile> => {
-  const fileKey = randomUUID();
   const ingest = createIngest(maxBytes);
   await storage.write(workspaceId, ASSET_SCOPE, fileKey, body.pipeThrough(ingest.transform));
   const { size, sha256, contentType } = ingest.result();
@@ -181,9 +181,19 @@ export type UploadRequest = {
 };
 
 /** A new asset from an upload. */
-export const uploadAsset = async (request: UploadRequest): Promise<Asset> => {
+export const uploadAsset = async (
+  request: UploadRequest,
+  /** A reserved key for repeatable bootstrap fixtures. Ordinary uploads generate a new key. */
+  options: { fileKey?: string } = {}
+): Promise<Asset> => {
   const { db, storage, workspaceId, userId } = request;
-  const file = await storeFile(storage, workspaceId, request.body, request.maxBytes);
+  const file = await storeFile(
+    storage,
+    workspaceId,
+    request.body,
+    request.maxBytes,
+    options.fileKey
+  );
   const now = new Date();
   const id = randomUUID();
   // An upload is never refused for being a duplicate; it is flagged, and the uploader warned

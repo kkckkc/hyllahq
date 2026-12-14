@@ -17,9 +17,23 @@ NODE_ENV=development pnpm bootstrap --username admin --password <password>
 pnpm dev
 ```
 
-Bootstrap always starts from scratch: it deletes all data, then creates the admin user and a demo
-set of attribute groups and attributes. Stop `pnpm dev` first, and run it only against a development
-database.
+Bootstrap resets the database, creates the platform administrator with the supplied credentials, and
+loads the demo workspace. Stop `pnpm dev` first and run bootstrap only against a development database.
+
+The demo includes 105 product models plus variants, brand and material records, Retail and Trade
+assortments, three category trees, and English and Swedish values. Four sample photos are available
+in the asset library and on their products when file storage is configured. Bootstrap reuses the
+same storage keys for those photos and skips media with in-memory storage.
+
+The following local accounts all use the demo password `Cedar-trail-62`. Bootstrap prints the
+actual usernames if it needs to add a suffix to avoid a collision.
+
+| Username               | Workspace access                                |
+| ---------------------- | ----------------------------------------------- |
+| `demo-workspace-admin` | Workspace administration                        |
+| `demo-editor`          | Catalog editing                                 |
+| `demo-viewer`          | Read-only catalog access                        |
+| `demo-translator`      | Swedish (`sv-SE`) editing in the Retail catalog |
 
 The web app runs on http://localhost:5180 and proxies `/api` to the server on port 3100.
 
@@ -452,8 +466,8 @@ namespaced code; see [docs/plugins.md](docs/plugins.md). Until
 workspaces can be managed there is one, `default`, shared by all users. See `docs/data-model.md` for
 how products and their values will be stored.
 
-`pnpm bootstrap` loads a demo set of five groups and 26 attributes covering every type, and a
-`product` entity type with a few products, and an apparel family with model, colour and size variants.
+`pnpm bootstrap` loads examples of every core attribute type, including prices, measurements,
+nutrition tables, and references to other records and assets.
 
 ## Entity types and entities
 

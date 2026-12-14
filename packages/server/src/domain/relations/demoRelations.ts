@@ -73,37 +73,30 @@ export const seedDemoRelations = async (db: DatabaseAdapter, workspaceId = 'defa
       });
     }
 
+    const examples = [
+      { type: 'accessory', from: 'ITEM-0001', to: 'ITEM-0013' },
+      { type: 'cross_sell', from: 'ITEM-0001', to: 'ITEM-0002' },
+      { type: 'replacement', from: 'ITEM-0014', to: 'ITEM-0001' },
+      { type: 'bundle', from: 'ITEM-0001', to: 'ITEM-0013', quantity: 1 },
+      { type: 'kit', from: 'ITEM-0001', to: 'ITEM-0002', quantity: 2 },
+      { type: 'kit', from: 'ITEM-0001', to: 'ITEM-0013', quantity: 1 }
+    ];
     let relations = 0;
-    const product = await tx.entities.getEntityTypeByCode(workspaceId, 'product');
-    if (product) {
-      const roots = (
-        await tx.entities.listEntities(workspaceId, {
-          entity_type_id: product.id
-        })
-      )
-        .filter(entity => entity.parent_id === null && entity.status === 'active')
-        .sort((a, b) => a.id.localeCompare(b.id));
-      const link = async (type: string, from: number, to: number, data = {}) => {
-        const source = roots[from];
-        const target = roots[to];
-        if (!source || !target) return;
-        await tx.relations.createRelation({
-          workspace_id: workspaceId,
-          id: randomUUID(),
-          type_code: type,
-          source_entity_id: source.id,
-          target_entity_id: target.id,
-          data,
-          sort_order: 0,
-          created_at: now
-        });
-        relations++;
-      };
-      await link('accessory', 0, 1);
-      await link('cross_sell', 1, 2);
-      await link('replacement', 2, 0);
-      await link('kit', 0, 1, { quantity: 2 });
-      await link('kit', 0, 2, { quantity: 1 });
+    for (const [index, example] of examples.entries()) {
+      const source = await tx.externalIdentifiers.findEntityId(workspaceId, 'erp', example.from);
+      const target = await tx.externalIdentifiers.findEntityId(workspaceId, 'erp', example.to);
+      if (!source || !target) continue;
+      await tx.relations.createRelation({
+        workspace_id: workspaceId,
+        id: randomUUID(),
+        type_code: example.type,
+        source_entity_id: source,
+        target_entity_id: target,
+        data: example.quantity === undefined ? {} : { quantity: example.quantity },
+        sort_order: index,
+        created_at: now
+      });
+      relations++;
     }
     return { types: demoTypes.length, relations };
   });

@@ -35,6 +35,104 @@ describe.each(drivers)('API on $driver', ({ driver, skip }) => {
     expect(found.items.map(item => item.title)).toEqual(['Merino Crew Sweater']);
   });
 
+  it.skipIf(skip)('signs in the demo members with their workspace permissions', async () => {
+    const workspace = 'default';
+    const login = async (username: string) => {
+      const session = await server.anonymous.auth.login({ username, password: 'Cedar-trail-62' });
+      return server.client(session.access_token);
+    };
+
+    const manager = await login('demo-workspace-admin');
+    expect(await manager.members.list({ workspace })).toHaveLength(4);
+    await expect(manager.users.list()).rejects.toMatchObject({ status: 403 });
+
+    const types = await server.api.entityTypes.list({ workspace });
+    const product = types.find(type => type.code === 'product')!;
+    const editor = await login('demo-editor');
+    const created = await editor.entities.create({ workspace, entity_type_id: product.id });
+    await editor.entities.delete({ workspace, id: created.id });
+
+    const viewer = await login('demo-viewer');
+    expect((await viewer.entities.search({ workspace, entity_type_id: product.id })).total).toBe(
+      105
+    );
+    await expect(
+      viewer.entities.create({ workspace, entity_type_id: product.id })
+    ).rejects.toMatchObject({
+      status: 403
+    });
+
+    const attributes = await server.api.attributes.list({ workspace });
+    const name = attributes.find(attribute => attribute.code === 'name')!;
+    const [retail, trade] = await Promise.all(
+      ['Trail Backpack', 'Linen Summer Shirt'].map(q =>
+        server.api.entities.search({ workspace, entity_type_id: product.id, q })
+      )
+    );
+    const translator = await login('demo-translator');
+    const address = {
+      workspace,
+      id: retail!.items[0]!.entity.id,
+      attribute_id: name.id,
+      channel: '*'
+    };
+    expect(await translator.values.get({ ...address, locale: 'sv-SE' })).toMatchObject({
+      value: 'Vandringsryggsäck 30 l'
+    });
+    await expect(translator.values.get({ ...address, locale: 'en' })).rejects.toMatchObject({
+      status: 403
+    });
+    await expect(
+      translator.entities.get({ workspace, id: trade!.items[0]!.entity.id })
+    ).rejects.toMatchObject({
+      status: 404
+    });
+  });
+
+  it.skipIf(skip)('serves the seeded product images and thumbnails', async () => {
+    const workspace = 'default';
+    const { items, total } = await server.api.assets.list({ workspace });
+    expect(total).toBe(4);
+
+    const types = await server.api.entityTypes.list({ workspace });
+    const { items: products } = await server.api.entities.search({
+      workspace,
+      entity_type_id: types.find(type => type.code === 'product')!.id,
+      q: 'Trail Backpack'
+    });
+    const links = await server.api.entityAssets.list({ workspace, id: products[0]!.entity.id });
+    expect(links).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          role: 'main',
+          alt: { en: expect.any(String), 'sv-SE': expect.any(String) }
+        }),
+        expect.objectContaining({ role: 'gallery' })
+      ])
+    );
+
+    const session = await server.anonymous.auth.login({
+      username: 'demo-viewer',
+      password: 'Cedar-trail-62'
+    });
+    for (const asset of items) {
+      for (const [path, contentType] of [
+        ['file', 'image/jpeg'],
+        ['thumbnail', 'image/webp']
+      ]) {
+        const response = await fetch(
+          `${server.url}/api/workspaces/${workspace}/assets/${asset.id}/${path}`,
+          {
+            headers: { authorization: `Bearer ${session.access_token}` }
+          }
+        );
+        expect(response.status).toBe(200);
+        expect(response.headers.get('content-type')).toBe(contentType);
+        expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it.skipIf(skip)('creates, updates and deletes a record', async () => {
     const types = await server.api.entityTypes.list({ workspace: 'default' });
     const product = types.find(type => type.code === 'product')!;

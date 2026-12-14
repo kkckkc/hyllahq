@@ -1,10 +1,12 @@
 import { parseArgs } from 'node:util';
 import { argon2PasswordHasher } from '../auth/argon2PasswordHasher';
-import { loadDbConfig, loadPluginConfig } from '../config';
+import { loadDbConfig, loadPluginConfig, loadStorageConfig } from '../config';
 import { createDatabase } from '../db/factory';
 import { resetDatabase } from '../db/reset';
+import { seedDemoAssets } from '../domain/assets/demoAssets';
 import { seedDemoAttributes } from '../domain/attributes/demoAttributes';
 import { createAdminUser } from '../domain/auth/createAdminUser';
+import { seedDemoUsers } from '../domain/auth/demoUsers';
 import { seedDemoCategories } from '../domain/categories/demoCategories';
 import { seedDemoRelations } from '../domain/relations/demoRelations';
 import { seedDemoLocales } from '../domain/locales/demoLocales';
@@ -14,6 +16,7 @@ import { seedDemoEntityTypes } from '../domain/entities/demoEntityTypes';
 import { plugins } from '../plugins/installed';
 import { installPlugins } from '../plugins/serverPlugin';
 import { syncAllWorkspaces } from '../plugins/syncPlugins';
+import { createStorage } from '../storage/storageFactory';
 
 /** Starts over: deletes all data, then creates the admin user and the demo data. */
 const main = async () => {
@@ -35,18 +38,21 @@ const main = async () => {
     throw new Error('Bootstrap deletes all data and requires NODE_ENV=development');
   }
 
+  const storageConfig = loadStorageConfig(process.env);
+  const storage = storageConfig.driver === 'memory' ? null : await createStorage(storageConfig);
   await resetDatabase(config);
   console.log('Database reset.');
 
   installPlugins(plugins, loadPluginConfig(process.env));
   const db = await createDatabase(config);
   try {
-    await createAdminUser(db, argon2PasswordHasher, {
+    const admin = await createAdminUser(db, argon2PasswordHasher, {
       username,
       password,
       email: values.email ?? process.env['ADMIN_EMAIL']
     });
-    console.log(`Created admin user '${username}'.`);
+    if (!admin) throw new Error('Expected to create the platform administrator after reset');
+    console.log(`Created admin user '${admin.username}'.`);
 
     const seeded = await seedDemoLocales(db);
     console.log(`Added ${seeded.locales} locales and ${seeded.channels} channels.`);
@@ -54,10 +60,24 @@ const main = async () => {
     const { groups, attributes } = await seedDemoAttributes(db);
     console.log(`Added ${groups} attribute groups and ${attributes} attributes.`);
 
-    if (await seedDemoEntityTypes(db)) console.log("Added the 'product' entity type.");
+    if (await seedDemoEntityTypes(db))
+      console.log('Added the product, brand and material entity types.');
 
     const entities = await seedDemoEntities(db);
-    console.log(`Added ${entities} entities.`);
+    console.log(
+      `Added ${entities.products} products, ${entities.variants} variants, ${entities.brands} brands and ${entities.materials} materials.`
+    );
+
+    for (const user of await seedDemoUsers(db, argon2PasswordHasher)) {
+      console.log(`Created demo user '${user.username}' (${user.role}).`);
+    }
+
+    if (storage) {
+      const assets = await seedDemoAssets(db, storage, admin.id);
+      console.log(`Added ${assets} demo assets.`);
+    } else {
+      console.log('Skipped demo media with in-memory storage.');
+    }
 
     const requirements = await seedDemoRequirements(db);
     console.log(`Added ${requirements} required attributes per channel.`);
