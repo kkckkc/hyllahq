@@ -4,6 +4,8 @@ import type { PasswordHasher } from './auth/passwordHasher';
 import type { TokenService } from './auth/tokenService';
 import { isDevUserSwitcherEnabled, type ServerConfig } from './config';
 import type { DatabaseAdapter } from './db/database';
+import { createAiHandler } from './domain/ai/aiOrpc';
+import type { AiModel } from './domain/ai/aiModel';
 import { createAttributesHandler } from './domain/attributes/attributesOrpc';
 import { createEntitiesHandler } from './domain/entities/entitiesOrpc';
 import { createQualityHandler } from './domain/quality/qualityOrpc';
@@ -80,6 +82,8 @@ export type AppDependencies = {
   metrics?: Metrics;
   /** Where uploaded files are kept; in memory when left out, as in tests */
   storage?: FileStorage;
+  /** Asks a model; the configured provider when left out, as outside tests */
+  aiModel?: AiModel;
 };
 
 export const createApp = (deps: AppDependencies) => {
@@ -160,7 +164,8 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createAssetDeliveryHandler(deps.db));
   app.use(createNotificationsHandler(deps.db));
   app.use(createSavedViewsHandler(deps.db));
-  app.use(createExtensionsHandler(deps.db));
+  app.use(createExtensionsHandler(deps));
+  app.use(createAiHandler(deps));
   app.use(createModelTransferHandler(deps.db, storage));
 
   return app;

@@ -1,21 +1,19 @@
+import { aiSource } from '@hyllahq/api-types/attributeOwnership';
 import { extensionsContract } from '@hyllahq/api-types/extensionsContract';
-import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { implement, ORPCError } from '@orpc/server';
+import type { AppDependencies } from '../../app';
 import type { DatabaseAdapter } from '../../db/database';
-import { findAiProvider, findConnector } from '../../plugins/extensions';
+import { findConnector } from '../../plugins/extensions';
 import { listInstalledPlugins } from '../../plugins/serverPlugin';
 import { type AuthenticatedEvent, auditSourceOf, tokenIdOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
-import {
-  aiSource,
-  reviewSuggestion,
-  SuggestionFailedError,
-  SuggestionNotFoundError,
-  SuggestionStateError,
-  suggestValue
-} from '../aiSuggestions/suggestionService';
+import { availableProviders, type AiDependencies } from '../ai/aiProviders';
+import { aiDependencies } from '../ai/aiOrpc';
+import type { AiProposalDb } from '../ai/db/aiDatabase';
+import { orSuggestionHttpError } from '../aiSuggestions/suggestionErrors';
+import { reviewProposal, suggestValue } from '../aiSuggestions/suggestionService';
 import {
   CONNECTOR_JOB_TYPE,
   connectorPayloadSchema,
@@ -23,12 +21,11 @@ import {
 } from '../connectors/connectorJob';
 import type { JobRunDb } from '../jobs/db/jobsDatabase';
 import { enqueueJob } from '../jobs/enqueueJob';
-import type { ValueCandidateDb } from '../values/db/valuesDatabase';
-import { OwnershipError, ValueError, type WriteContext } from '../values/valueService';
+import type { WriteContext } from '../values/valueService';
 import { toApi, toStored } from '../values/valuesOrpc';
 import { viewableValues } from '../workspace/recordAccess';
 
-type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
+type Context = AiDependencies & { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(extensionsContract).$context<Context>().use(enforceAccess);
 
@@ -65,38 +62,21 @@ const toRun = async (db: DatabaseAdapter, run: JobRunDb) => {
   };
 };
 
-const toSuggestion = (candidate: ValueCandidateDb) => ({
-  attribute_id: candidate.attribute_id,
-  locale: toApi(candidate.locale),
-  channel: toApi(candidate.channel),
-  source: candidate.source,
-  state: candidate.state,
-  value: candidate.value,
-  model: candidate.raw_ref
+const toSuggestion = (proposal: AiProposalDb) => ({
+  id: proposal.id,
+  attribute_id: proposal.attribute_id,
+  locale: toApi(proposal.locale),
+  channel: toApi(proposal.channel),
+  source: aiSource(proposal.provider),
+  state:
+    proposal.status === 'accepted'
+      ? ('active' as const)
+      : proposal.status === 'proposed'
+        ? ('proposed' as const)
+        : ('rejected' as const),
+  value: proposal.value,
+  model: proposal.model
 });
-
-const orHttpError = async <T>(promise: Promise<T>) => {
-  try {
-    return await promise;
-  } catch (error) {
-    if (error instanceof SuggestionNotFoundError) {
-      throw new ORPCError('NOT_FOUND', { message: error.message });
-    }
-    if (error instanceof SuggestionStateError) {
-      throw new ORPCError('CONFLICT', { message: error.message });
-    }
-    if (error instanceof SuggestionFailedError) {
-      throw new ORPCError('BAD_GATEWAY', { message: error.message, cause: error.cause });
-    }
-    if (error instanceof OwnershipError) {
-      throw new ORPCError('FORBIDDEN', { message: error.message });
-    }
-    if (error instanceof ValueError || error instanceof AttributeValueError) {
-      throw new ORPCError('BAD_REQUEST', { message: error.message });
-    }
-    throw error;
-  }
-};
 
 type AddressInput = {
   workspace: string;
@@ -127,18 +107,24 @@ const requireAddress = async (db: DatabaseAdapter, input: AddressInput) => {
 
 const review = async (
   context: Context,
-  input: AddressInput & { provider: string },
+  input: AddressInput & { provider: string; overwrite_stale?: boolean },
   decision: 'accept' | 'reject'
 ) => {
   const { address } = await requireAddress(context.db, input);
+  const proposal = await context.db.ai.latestProposal({
+    workspace_id: input.workspace,
+    entity_id: address.entityId,
+    attribute_id: address.attributeId,
+    locale: address.locale,
+    channel: address.channel,
+    provider: input.provider
+  });
+  if (!proposal) throw new ORPCError('NOT_FOUND', { message: 'Suggestion not found' });
   return toSuggestion(
-    await orHttpError(
-      reviewSuggestion(
-        context.db,
-        writeContext(context, input.workspace),
-        { ...address, source: aiSource(input.provider) },
-        decision
-      )
+    await orSuggestionHttpError(
+      reviewProposal(context.db, writeContext(context, input.workspace), proposal.id, decision, {
+        overwriteStale: input.overwrite_stale
+      })
     )
   );
 };
@@ -198,7 +184,12 @@ const router = base.router({
 
     suggest: extensions.suggest.handler(async ({ input, context }) => {
       const { attribute, address } = await requireAddress(context.db, input);
-      const provider = found(findAiProvider(input.provider) ?? null, 'AI provider not found');
+      const provider = found(
+        (await availableProviders(context.db, input.workspace, context)).find(
+          candidate => candidate.code === input.provider
+        ) ?? null,
+        'AI provider not found'
+      );
       const readable = await viewableValues(
         context.db,
         context.event.context.access!,
@@ -206,14 +197,18 @@ const router = base.router({
         input.id
       );
       return toSuggestion(
-        await orHttpError(
+        await orSuggestionHttpError(
           suggestValue(
             context.db,
             writeContext(context, input.workspace),
             provider,
             attribute,
             address,
-            { instructions: input.instructions ?? null, readable }
+            {
+              instructions: input.instructions ?? null,
+              readable,
+              timeoutMs: context.config.timeoutMs
+            }
           )
         )
       );
@@ -228,8 +223,11 @@ const router = base.router({
   }
 });
 
-export const createExtensionsHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({
-    db,
+export const createExtensionsHandler = (deps: AppDependencies) => {
+  const dependencies = aiDependencies(deps);
+  return createOrpcHandler(router, event => ({
+    ...dependencies,
+    db: deps.db,
     event: event as AuthenticatedEvent
   }));
+};

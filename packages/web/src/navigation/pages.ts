@@ -309,6 +309,15 @@ export const PAGES = [
     to: '/$workspace/settings/webhooks'
   },
   {
+    id: 'ai',
+    get label() {
+      return t('ai.title');
+    },
+    section: 'settings',
+    to: '/$workspace/settings/ai',
+    visible: canManageMembers
+  },
+  {
     id: 'copy-model',
     get label() {
       return t('common.copyModel');

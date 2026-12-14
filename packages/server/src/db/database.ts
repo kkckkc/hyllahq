@@ -1,3 +1,4 @@
+import type { AiDatabase } from '../domain/ai/db/aiDatabase';
 import type { AssetDeliveryDatabase } from '../domain/assets/db/assetDeliveryDatabase';
 import type { AssetLinksDatabase } from '../domain/assets/db/assetLinksDatabase';
 import type { AssetsDatabase } from '../domain/assets/db/assetsDatabase';
@@ -72,4 +73,5 @@ export type DatabaseAdapter = {
   notifications: NotificationsDatabase;
   changeRequests: ChangeRequestsDatabase;
   savedViews: SavedViewsDatabase;
+  ai: AiDatabase;
 };

@@ -302,7 +302,8 @@ standalone workspace is the same as one where the UI owns everything.
 
 `value_conflict` records an upstream change that hit a value set by hand, so it can be reviewed.
 
-- An upstream source is any source but `ui` and `rule:*`. When one writes an active value that
+- An upstream source is any source but `ui`, `rule:*` and `ai:*` (an [accepted AI
+suggestion](ai.md) is a person's decision). When one writes an active value that
   differs from its previous one, and an active `ui` candidate at the same address (entity,
   attribute, locale, channel) holds a different value, a conflict is opened in the same
   transaction. A hand edit over an upstream value opens none: that is a choice, not a collision.

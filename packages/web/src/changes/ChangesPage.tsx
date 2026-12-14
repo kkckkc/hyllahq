@@ -14,6 +14,7 @@ import { useToast } from '@hyllahq/components/Toast';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
+import { AiProposalQueue } from '../ai/AiProposalQueue';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCanSomewhere } from '../auth/workspaceAccess';
 import { currentUserQuery } from '../auth/session';
@@ -298,7 +299,9 @@ export const ChangesPage = ({
           </SelectContent>
         </Select>
       </div>
-      {changes.data &&
+      {view === 'suggestions' && <AiProposalQueue />}
+      {view !== 'suggestions' &&
+        changes.data &&
         (total === 0 ? (
           <p className={styles.muted}>
             {view === 'awaiting'
@@ -317,7 +320,7 @@ export const ChangesPage = ({
             ))}
           </ul>
         ))}
-      {total > CHANGE_PAGE_SIZE && (
+      {view !== 'suggestions' && total > CHANGE_PAGE_SIZE && (
         <div className={styles.pager}>
           <span className={styles.muted}>{t('common.of', { first, last, total })}</span>
           <Button

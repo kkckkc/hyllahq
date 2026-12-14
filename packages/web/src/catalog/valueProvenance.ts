@@ -1,11 +1,15 @@
 import { format, t } from '../i18n/i18n';
-import { UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
+import { isAiSource, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
+import { providerLabel } from '../ai/aiFormat';
 import type { ValueProvenance } from '@hyllahq/api-types/valuesContract';
 import { relativeTime } from './relativeTime';
 
-/** A source as people say it: hand edits by name, other sources by their code. */
-export const sourceLabel = (source: string) =>
-  source === UI_SOURCE ? t('catalog.handEdit') : source;
+/** A source as people say it: hand edits and AI by name, other sources by their code. */
+export const sourceLabel = (source: string) => {
+  if (source === UI_SOURCE) return t('catalog.handEdit');
+  if (!isAiSource(source)) return source;
+  return t('ai.sourceAi', { provider: providerLabel(source.slice('ai:'.length)) });
+};
 
 /** Who wrote a value: the user, and the API token when it went through one. */
 export const writerLabel = ({ actor, token }: Pick<ValueProvenance, 'actor' | 'token'>) => {

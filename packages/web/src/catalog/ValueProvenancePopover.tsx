@@ -1,10 +1,13 @@
 import { t } from '../i18n/i18n';
 import type { ResolvedValue, ValueProvenance } from '@hyllahq/api-types/valuesContract';
-import { UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
+import { isAiSource, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
 import { Button } from '@hyllahq/components/Button';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@hyllahq/components/Popover';
 import { useToast } from '@hyllahq/components/Toast';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { recordProposalsQuery } from '../ai/aiQueries';
+import { ModelInput } from '../ai/ModelInput';
 import { errorMessage } from '../attributes/attributeQueries';
 import { resolutionActions, resolvedMessage } from '../conflicts/conflictFormat';
 import { useResolveConflict } from '../conflicts/conflictQueries';
@@ -38,12 +41,30 @@ const ProvenanceDetails = ({ provenance }: { provenance: ValueProvenance }) => {
       )}
       {details.rawRef && (
         <>
-          <dt>{t('catalog.readFrom')}</dt>
+          <dt>{isAiSource(provenance.source) ? t('ai.model') : t('catalog.readFrom')}</dt>
           <dd>{details.rawRef}</dd>
         </>
       )}
     </dl>
   );
+};
+
+/** What the model was given for a value a person accepted, from the proposal it came from. */
+const AcceptedInput = ({
+  resolved
+}: {
+  resolved: Pick<ResolvedValue, 'from' | 'attribute_id'>;
+}) => {
+  const workspace = useWorkspaceId();
+  const { entity_id, locale, channel, source } = resolved.from;
+  const accepted = useQuery(
+    recordProposalsQuery(workspace, entity_id, 'accepted', resolved.attribute_id)
+  );
+  // Newest first, so the first is the one the value came from
+  const proposal = accepted.data?.items.find(
+    item => item.locale === locale && item.channel === channel && `ai:${item.provider}` === source
+  );
+  return proposal ? <ModelInput input={proposal.input} /> : null;
 };
 
 /**
@@ -163,7 +184,10 @@ export const ValueProvenancePopover = ({
   entityId,
   canResolve = false
 }: {
-  resolved: Pick<ResolvedValue, 'provenance' | 'conflicts' | 'precedence'>;
+  resolved: Pick<
+    ResolvedValue,
+    'provenance' | 'conflicts' | 'precedence' | 'from' | 'attribute_id'
+  >;
   /** The record shown */
   entityId: string;
   /** Offers to settle open conflicts between the value set by hand and an upstream one */
@@ -176,6 +200,7 @@ export const ValueProvenancePopover = ({
     <PopoverContent size="lg" align="start">
       <PopoverTitle>{t('catalog.whereThisValueCameFrom')}</PopoverTitle>
       <ProvenanceDetails provenance={resolved.provenance} />
+      {isAiSource(resolved.provenance.source) && <AcceptedInput resolved={resolved} />}
       {resolved.conflicts.map(conflict => (
         <section key={conflict.source} className={styles.provenanceOther}>
           <p className={styles.provenanceValue}>

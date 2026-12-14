@@ -543,6 +543,26 @@
         Users with edit rights can select unused assets and delete them in one step; an asset that has been linked in
         the meantime is kept.
 
+  - @id:hh.ai
+    AI proposes values, and a person decides whether they are used.
+    - @id:hh.ai.provider-config
+      Administrators choose per workspace which model suggests values (OpenAI, an OpenAI-compatible
+      endpoint or OpenRouter), with an API key that is stored encrypted and never shown again, a
+      model, a temperature and instructions for every suggestion. A workspace without a key of its
+      own can use the installation's.
+    - @id:hh.ai.suggest
+      Users who may edit a text, rich text, number, yes/no or select value can ask for a suggestion
+      on the record page, with instructions of their own. The model is given only what the user may
+      read. Nothing changes until the suggestion is accepted.
+    - @id:hh.ai.review
+      Suggestions are accepted or rejected on the record page, or many at once in the AI suggestions
+      view of the Changes page. Accepting replaces a value set by hand or by an earlier suggestion,
+      and is refused if the value has changed since unless the user says to replace it anyway, or if
+      a rule or import with precedence holds it.
+    - @id:hh.ai.provenance
+      A value from a suggestion shows that it came from AI, who accepted it, the model and what the
+      model was given.
+
   - @id:hh.notifications
     Users are told about things that need their attention.
     - @id:hh.notifications.inbox
@@ -724,5 +744,6 @@
     - @id:hh.extensibility.plugin-connectors @status:partial
       Connectors of plugins send records to other systems and take changes back as background runs, started through the
       API.
-    - @id:hh.extensibility.plugin-ai-providers @status:partial
-      AI providers of plugins propose values that show only once a user accepts them, through the API.
+    - @id:hh.extensibility.plugin-ai-providers
+      AI providers of plugins can be asked for values beside the built-in one, and their proposals are
+      reviewed the same way (see hh.ai).

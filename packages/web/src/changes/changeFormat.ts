@@ -35,6 +35,9 @@ export const viewLabels = {
   get pending() {
     return t('changes.viewPending');
   },
+  get suggestions() {
+    return t('ai.suggestions');
+  },
   get all() {
     return t('changes.viewAll');
   }

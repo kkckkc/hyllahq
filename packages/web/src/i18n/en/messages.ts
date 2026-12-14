@@ -1,5 +1,6 @@
 import { systemRoles } from './systemRoles';
 import { components } from './components';
+import { ai } from './ai';
 import { account } from './account';
 import { passwordRules } from './passwordRules';
 import { criteria } from './criteria';
@@ -40,6 +41,7 @@ import { workspaces } from './workspaces';
 export const en = {
   systemRoles,
   components,
+  ai,
   account,
   assets,
   attributeTypes,

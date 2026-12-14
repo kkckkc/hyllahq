@@ -185,7 +185,10 @@ A provider suggests a value for one attribute of a record:
 type PluginAiProvider = {
   code: string;
   label: string;
-  suggest(request: SuggestionRequest, context): Promise<{ value: unknown; model: string }>;
+  suggest(
+    request: SuggestionRequest,
+    context
+  ): Promise<{ value: unknown; model: string; input?: unknown }>;
 };
 ```
 
@@ -195,7 +198,9 @@ values of the record. Only values the user may read are given to the provider.
 `POST .../entities/{id}/values/{attribute}/{locale}/{channel}/suggestions` with
 `{"provider": "example.template"}` stores the answer as a proposal, which does not show until it is
 accepted with `.../suggestions/{provider}/accept`; `/reject` sets it aside. The value is checked as
-any value is, and the model is kept as its provenance. There is no review UI yet.
+any value is. The model, the request and whatever the provider returns as `input` (such as the
+prompt it sent) are kept as its provenance. Plugin providers are offered in the UI beside the
+built-in one; see [AI suggestions](ai.md).
 
 ## Spell checkers
 
