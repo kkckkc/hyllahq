@@ -28,12 +28,12 @@ same storage keys for those photos and skips media with in-memory storage.
 The following local accounts all use the demo password `Cedar-trail-62`. Bootstrap prints the
 actual usernames if it needs to add a suffix to avoid a collision.
 
-| Username | Workspace access |
-| --- | --- |
-| `demo-workspace-admin` | Workspace administration |
-| `demo-editor` | Catalog editing |
-| `demo-viewer` | Read-only catalog access |
-| `demo-translator` | Swedish (`sv-SE`) editing in the Retail catalog |
+| Username               | Workspace access                                |
+| ---------------------- | ----------------------------------------------- |
+| `demo-workspace-admin` | Workspace administration                        |
+| `demo-editor`          | Catalog editing                                 |
+| `demo-viewer`          | Read-only catalog access                        |
+| `demo-translator`      | Swedish (`sv-SE`) editing in the Retail catalog |
 
 The web app runs on http://localhost:5180 and proxies `/api` to the server on port 3100.
 
