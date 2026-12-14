@@ -29,6 +29,21 @@
   text-transform: uppercase;
 }
 
+.chevron {
+  flex: none;
+  transition: transform 120ms;
+
+  .fold[data-expanded="false"] & {
+    transform: rotate(-90deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
+
 .link {
   display: flex;
   align-items: center;
@@ -45,7 +60,8 @@
   }
 
   /* TanStack Router marks the link of the current route */
-  &[data-status="active"] {
+  &[data-status="active"],
+  &[data-current="true"] {
     background: color-mix(in oklab, var(--color-primary-bg) 22%, transparent);
     color: var(--color-foreground-strong);
   }
@@ -78,4 +94,66 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* A merged entry: its link, a button that folds its pages in and out, and the pages */
+.groupHead {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.parent {
+  flex: 1;
+  min-width: 0;
+
+  /* The page itself is lit in the list below it */
+  &[data-status="active"],
+  &[data-current="true"] {
+    background: none;
+    font-weight: 500;
+  }
+
+  &:hover {
+    background: var(--color-background-3);
+  }
+}
+
+.fold {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.875rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-foreground-muted);
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--color-background-3);
+    color: var(--color-foreground-strong);
+  }
+}
+
+.children {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 0.25rem 1.125rem;
+  padding-left: 0.375rem;
+  border-left: var(--border-width) solid var(--color-border-subtle);
 }

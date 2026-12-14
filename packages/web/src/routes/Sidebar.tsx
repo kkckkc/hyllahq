@@ -1,13 +1,19 @@
 import { t } from '../i18n/i18n';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { type PageId, type PageSection, visiblePages } from '../navigation/pages';
+import { Link, useMatchRoute } from '@tanstack/react-router';
+import {
+  type NavEntry,
+  type NavGroupId,
+  type PageId,
+  type PageSection,
+  childLabel,
+  navEntries
+} from '../navigation/pages';
+import { useAttentionCounts } from '../navigation/useAttentionCounts';
 import { useNavContext } from '../navigation/useNavContext';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
-import { unreadNotificationsQuery } from '../notifications/notificationQueries';
-import { changeCountQuery } from '../changes/changeRequestQueries';
-import { openConflictCountQuery } from '../conflicts/conflictQueries';
 import type { ReactNode } from 'react';
+import { useSidebarExpanded } from './useSidebarExpanded';
 import styles from './Sidebar.module.css';
 import { UserSection } from './UserSection';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
@@ -43,13 +49,6 @@ const ProductsIcon = () => (
   </Icon>
 );
 
-const AttributesIcon = () => (
-  <Icon>
-    <path d="M12 2H2v10l9.29 9.29a1 1 0 0 0 1.41 0l8.59-8.59a1 1 0 0 0 0-1.41z" />
-    <circle cx="7" cy="7" r="1" />
-  </Icon>
-);
-
 const EntityTypesIcon = () => (
   <Icon>
     <rect x="3" y="3" width="7" height="7" rx="1" />
@@ -76,32 +75,9 @@ const AssetsIcon = () => (
   </Icon>
 );
 
-const RelationTypesIcon = () => (
-  <Icon>
-    <circle cx="5" cy="12" r="2" />
-    <circle cx="19" cy="6" r="2" />
-    <circle cx="19" cy="18" r="2" />
-    <path d="M7 12l10-5M7 12l10 5" />
-  </Icon>
-);
-
 const CatalogsIcon = () => (
   <Icon>
     <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
-  </Icon>
-);
-
-const ChannelsIcon = () => (
-  <Icon>
-    <path d="M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2M8.1 15.9a5.5 5.5 0 0 1 0-7.8M15.9 8.1a5.5 5.5 0 0 1 0 7.8" />
-    <circle cx="12" cy="12" r="1.5" />
-  </Icon>
-);
-
-const CompletenessIcon = () => (
-  <Icon>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M8 12.5l2.7 2.7L16 9.5" />
   </Icon>
 );
 
@@ -110,35 +86,6 @@ const ImportIcon = () => (
     <path d="M12 3v12" />
     <path d="m7 10 5 5 5-5" />
     <path d="M5 21h14" />
-  </Icon>
-);
-
-const ImportSourcesIcon = () => (
-  <Icon>
-    <ellipse cx="12" cy="5" rx="8" ry="3" />
-    <path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
-    <path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
-  </Icon>
-);
-
-const ChangesIcon = () => (
-  <Icon>
-    <path d="M4 12.5 9 17.5 20 6.5" />
-  </Icon>
-);
-
-const ConflictsIcon = () => (
-  <Icon>
-    <path d="M7 4v10" />
-    <path d="m4 11 3 3 3-3" />
-    <path d="M17 20V10" />
-    <path d="m14 13 3-3 3 3" />
-  </Icon>
-);
-
-const JobsIcon = () => (
-  <Icon>
-    <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
   </Icon>
 );
 
@@ -163,77 +110,151 @@ const SettingsIcon = () => (
   </Icon>
 );
 
-const Section = ({ label, children }: { label: string; children: ReactNode }) => (
+const Chevron = () => (
+  <svg
+    aria-hidden="true"
+    className={styles.chevron}
+    width="10"
+    height="10"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+
+const Section = ({ label, children }: { label?: string; children: ReactNode }) => (
   <div className={styles.section}>
-    <span className={styles.label}>{label}</span>
+    {label !== undefined && <span className={styles.label}>{label}</span>}
     {children}
   </div>
 );
 
-const ICONS: Partial<Record<PageId, () => ReactNode>> = {
+const PAGE_ICONS: Partial<Record<PageId, () => ReactNode>> = {
   home: HomeIcon,
-  inbox: InboxIcon,
   categories: CategoryTreesIcon,
   assets: AssetsIcon,
-  changes: ChangesIcon,
-  attributes: AttributesIcon,
-  'entity-types': EntityTypesIcon,
-  'relation-types': RelationTypesIcon,
-  'asset-roles': AssetsIcon,
-  catalogs: CatalogsIcon,
-  channels: ChannelsIcon,
-  completeness: CompletenessIcon,
-  quality: QualityIcon,
-  import: ImportIcon,
-  'import-sources': ImportSourcesIcon,
-  conflicts: ConflictsIcon,
-  jobs: JobsIcon,
   settings: SettingsIcon
+};
+
+const GROUP_ICONS: Record<NavGroupId, () => ReactNode> = {
+  inbox: InboxIcon,
+  model: EntityTypesIcon,
+  distribution: CatalogsIcon,
+  quality: QualityIcon,
+  data: ImportIcon
+};
+
+const Count = ({ value, unit }: { value: number; unit: string }) =>
+  value > 0 && (
+    <span className={styles.count}>
+      {value}
+      <span className={styles.visuallyHidden}> {unit}</span>
+    </span>
+  );
+
+const EntryLink = ({ entry }: { entry: NavEntry }) => {
+  const workspace = useWorkspaceId();
+  const matchRoute = useMatchRoute();
+  const groups = useSidebarExpanded();
+  const { byPage, total } = useAttentionCounts();
+  if (entry.kind === 'page') {
+    const PageIcon = PAGE_ICONS[entry.page.id];
+    return (
+      <Link
+        to={entry.page.to}
+        params={{ workspace }}
+        search={{}}
+        activeOptions={entry.page.id === 'home' ? { exact: true } : undefined}
+        className={styles.link}
+      >
+        {PageIcon && <PageIcon />}
+        {entry.page.label}
+      </Link>
+    );
+  }
+  const GroupIcon = GROUP_ICONS[entry.group.id];
+  const unit = t('navigation.unitWaiting');
+  if (entry.pages.length === 1) {
+    return (
+      <Link to={entry.to} params={{ workspace }} search={{}} className={styles.link}>
+        <GroupIcon />
+        {entry.group.label}
+        {entry.group.id === 'inbox' && <Count value={total} unit={unit} />}
+      </Link>
+    );
+  }
+  const current = entry.pages.some(page =>
+    matchRoute({ to: page.to, params: { workspace }, fuzzy: true })
+  );
+  // The page the user is on is never hidden
+  const expanded = current || groups.has(entry.group.id);
+  return (
+    <div className={styles.group}>
+      <div className={styles.groupHead}>
+        <Link
+          to={entry.to}
+          params={{ workspace }}
+          search={{}}
+          className={`${styles.link} ${styles.parent}`}
+          data-current={current ? 'true' : undefined}
+        >
+          <GroupIcon />
+          {entry.group.label}
+          {!expanded && entry.group.id === 'inbox' && <Count value={total} unit={unit} />}
+        </Link>
+        <button
+          type="button"
+          className={styles.fold}
+          aria-label={t('navigation.pagesOf', { group: entry.group.label })}
+          aria-expanded={expanded}
+          data-expanded={expanded}
+          disabled={current}
+          onClick={() => groups.toggle(entry.group.id)}
+        >
+          <Chevron />
+        </button>
+      </div>
+      {expanded && (
+        <div className={styles.children}>
+          {entry.pages.map(page => {
+            const count = byPage[page.id];
+            return (
+              <Link
+                key={page.id}
+                to={page.to}
+                params={{ workspace }}
+                search={{}}
+                className={styles.link}
+              >
+                {childLabel(page)}
+                {count !== undefined && <Count value={count.value} unit={count.unit} />}
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 };
 
 export const Sidebar = () => {
   const workspace = useWorkspaceId();
   const entityTypes = useQuery(entityTypesQuery(workspace));
-  const pages = visiblePages(useNavContext());
-  const unreadNotifications = useQuery(unreadNotificationsQuery(workspace)).data ?? 0;
-  const openConflicts = useQuery(openConflictCountQuery(workspace)).data?.open ?? 0;
-  const awaitingApproval = useQuery(changeCountQuery(workspace)).data?.awaiting_me ?? 0;
-  const counts: Partial<Record<PageId, { value: number; unit: string }>> = {
-    inbox: { value: unreadNotifications, unit: t('routes.unitUnread') },
-    changes: { value: awaitingApproval, unit: t('routes.unitToApprove') },
-    conflicts: { value: openConflicts, unit: t('routes.unitToReview') }
-  };
-  const links = (section: PageSection) =>
-    pages
-      .filter(page => page.section === section)
-      .map(page => {
-        const PageIcon = ICONS[page.id];
-        const count = counts[page.id];
-        return (
-          <Link
-            key={page.id}
-            to={page.to}
-            params={{ workspace }}
-            search={{}}
-            activeOptions={page.id === 'home' ? { exact: true } : undefined}
-            className={styles.link}
-          >
-            {PageIcon && <PageIcon />}
-            {page.label}
-            {count !== undefined && count.value > 0 && (
-              <span className={styles.count}>
-                {count.value}
-                <span className={styles.visuallyHidden}> {count.unit}</span>
-              </span>
-            )}
-          </Link>
-        );
-      });
+  const context = useNavContext();
+  const entries = (section: PageSection) =>
+    navEntries(context, section).map(entry => (
+      <EntryLink key={entry.kind === 'page' ? entry.page.id : entry.group.id} entry={entry} />
+    ));
   return (
     <div className={styles.sidebar}>
       <WorkspaceSwitcher />
       <nav aria-label={t('routes.main')} className={styles.menu}>
-        <div className={styles.section}>{links('top')}</div>
+        <Section>{entries('top')}</Section>
         <Section label={t('common.products')}>
           {(entityTypes.data ?? []).map(entityType => (
             <Link
@@ -246,12 +267,10 @@ export const Sidebar = () => {
               {entityType.label}
             </Link>
           ))}
-          {links('products')}
+          {entries('products')}
         </Section>
-        <Section label={t('common.model')}>{links('model')}</Section>
-        <Section label={t('routes.distribution')}>{links('distribution')}</Section>
-        <Section label={t('common.dataInOut')}>{links('data')}</Section>
-        <Section label={t('common.system')}>{links('system')}</Section>
+        <Section label={t('navigation.manage')}>{entries('manage')}</Section>
+        <Section>{entries('system')}</Section>
       </nav>
       <UserSection />
     </div>

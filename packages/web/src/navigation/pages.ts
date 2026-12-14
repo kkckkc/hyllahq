@@ -7,19 +7,59 @@ export type NavContext = {
   user: { is_admin: boolean; can_manage_users: boolean } | undefined;
 };
 
-export type PageSection =
-  | 'top'
-  | 'products'
-  | 'model'
-  | 'distribution'
-  | 'data'
-  | 'system'
-  | 'settings';
+export type PageSection = 'top' | 'products' | 'manage' | 'system' | 'settings';
+
+export type NavGroupId = 'inbox' | 'model' | 'distribution' | 'quality' | 'data';
+
+/** Pages that share one sidebar entry, which folds out to list them. */
+export const NAV_GROUPS = [
+  {
+    id: 'inbox',
+    section: 'top',
+    get label() {
+      return t('common.inbox');
+    }
+  },
+  {
+    id: 'model',
+    section: 'manage',
+    get label() {
+      return t('common.model');
+    }
+  },
+  {
+    id: 'distribution',
+    section: 'manage',
+    get label() {
+      return t('routes.distribution');
+    }
+  },
+  {
+    id: 'quality',
+    section: 'manage',
+    get label() {
+      return t('navigation.dataQuality');
+    }
+  },
+  {
+    id: 'data',
+    section: 'manage',
+    get label() {
+      return t('common.dataInOut');
+    }
+  }
+] as const satisfies readonly { id: NavGroupId; section: PageSection; label: string }[];
+
+export type NavGroup = (typeof NAV_GROUPS)[number];
 
 type Page = {
   id: string;
   label: string;
+  /** A label for the page in the list under its group, when it differs from `label`. */
+  childLabel?: string;
   section: PageSection;
+  /** The sidebar entry the page shares with others; the page then has the section of the group. */
+  group?: NavGroupId;
   to: `/$workspace${string}`;
   /** Left out for a page that everyone in the workspace is shown. */
   visible?: (context: NavContext) => boolean;
@@ -50,11 +90,33 @@ export const PAGES = [
     get label() {
       return t('common.inbox');
     },
+    get childLabel() {
+      return t('navigation.notifications');
+    },
     section: 'top',
+    group: 'inbox',
     to: '/$workspace/inbox',
     get keywords() {
       return t('navigation.keywordsInbox');
     }
+  },
+  {
+    id: 'changes',
+    get label() {
+      return t('common.changes');
+    },
+    section: 'top',
+    group: 'inbox',
+    to: '/$workspace/changes'
+  },
+  {
+    id: 'conflicts',
+    get label() {
+      return t('common.conflicts');
+    },
+    section: 'top',
+    group: 'inbox',
+    to: '/$workspace/conflicts'
   },
   {
     id: 'categories',
@@ -73,19 +135,12 @@ export const PAGES = [
     to: '/$workspace/assets'
   },
   {
-    id: 'changes',
-    get label() {
-      return t('common.changes');
-    },
-    section: 'products',
-    to: '/$workspace/changes'
-  },
-  {
     id: 'attributes',
     get label() {
       return t('common.attributes');
     },
-    section: 'model',
+    section: 'manage',
+    group: 'model',
     to: '/$workspace/attributes'
   },
   {
@@ -93,7 +148,8 @@ export const PAGES = [
     get label() {
       return t('common.entityTypes');
     },
-    section: 'model',
+    section: 'manage',
+    group: 'model',
     to: '/$workspace/entity-types'
   },
   {
@@ -101,7 +157,8 @@ export const PAGES = [
     get label() {
       return t('common.relationTypes');
     },
-    section: 'model',
+    section: 'manage',
+    group: 'model',
     to: '/$workspace/relation-types'
   },
   {
@@ -109,7 +166,8 @@ export const PAGES = [
     get label() {
       return t('common.assetRoles');
     },
-    section: 'model',
+    section: 'manage',
+    group: 'model',
     to: '/$workspace/asset-roles'
   },
   {
@@ -117,7 +175,8 @@ export const PAGES = [
     get label() {
       return t('common.catalogs');
     },
-    section: 'distribution',
+    section: 'manage',
+    group: 'distribution',
     to: '/$workspace/catalogs'
   },
   {
@@ -125,7 +184,8 @@ export const PAGES = [
     get label() {
       return t('common.channels');
     },
-    section: 'distribution',
+    section: 'manage',
+    group: 'distribution',
     to: '/$workspace/channels'
   },
   {
@@ -133,7 +193,8 @@ export const PAGES = [
     get label() {
       return t('common.completeness');
     },
-    section: 'distribution',
+    section: 'manage',
+    group: 'quality',
     to: '/$workspace/completeness'
   },
   {
@@ -141,7 +202,8 @@ export const PAGES = [
     get label() {
       return t('common.quality');
     },
-    section: 'distribution',
+    section: 'manage',
+    group: 'quality',
     to: '/$workspace/quality',
     get keywords() {
       return t('navigation.keywordsQuality');
@@ -152,7 +214,8 @@ export const PAGES = [
     get label() {
       return t('common.import');
     },
-    section: 'data',
+    section: 'manage',
+    group: 'data',
     to: '/$workspace/import',
     visible: canEditRecords,
     get keywords() {
@@ -164,23 +227,17 @@ export const PAGES = [
     get label() {
       return t('common.importSources');
     },
-    section: 'data',
+    section: 'manage',
+    group: 'data',
     to: '/$workspace/import-sources'
-  },
-  {
-    id: 'conflicts',
-    get label() {
-      return t('common.conflicts');
-    },
-    section: 'data',
-    to: '/$workspace/conflicts'
   },
   {
     id: 'jobs',
     get label() {
       return t('common.jobs');
     },
-    section: 'data',
+    section: 'manage',
+    group: 'data',
     to: '/$workspace/jobs',
     get keywords() {
       return t('navigation.keywordsJobs');
@@ -294,3 +351,40 @@ export type PageId = NavPage['id'];
 
 export const visiblePages = (context: NavContext) =>
   PAGES.filter(page => !('visible' in page) || page.visible(context));
+
+export const groupOf = (page: NavPage): NavGroupId | undefined =>
+  'group' in page ? page.group : undefined;
+
+/** The label of a page in the list under its group. */
+export const childLabel = (page: NavPage): string =>
+  'childLabel' in page ? page.childLabel : page.label;
+
+/** The pages of a group the user may see, in the order they are listed. */
+export const groupPages = (context: NavContext, group: NavGroupId) =>
+  visiblePages(context).filter(page => groupOf(page) === group);
+
+export type NavEntry =
+  | { kind: 'page'; page: NavPage }
+  | { kind: 'group'; group: NavGroup; pages: NavPage[]; to: NavPage['to'] };
+
+/**
+ * What the sidebar lists in a section: a page of its own, or one entry for each group with a page
+ * the user may see. A group's entry opens the first of them.
+ */
+export const navEntries = (context: NavContext, section: PageSection): NavEntry[] => {
+  const entries: NavEntry[] = [];
+  const listed = new Set<NavGroupId>();
+  for (const page of visiblePages(context)) {
+    if (page.section !== section) continue;
+    const id = groupOf(page);
+    if (id === undefined) {
+      entries.push({ kind: 'page', page });
+    } else if (!listed.has(id)) {
+      listed.add(id);
+      const group = NAV_GROUPS.find(candidate => candidate.id === id)!;
+      const pages = groupPages(context, id);
+      entries.push({ kind: 'group', group, pages, to: pages[0]!.to });
+    }
+  }
+  return entries;
+};
