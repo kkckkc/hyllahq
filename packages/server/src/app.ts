@@ -22,6 +22,7 @@ import { createExtensionsHandler } from './domain/extensions/extensionsOrpc';
 import { createModelTransferHandler } from './domain/modelTransfer/modelTransferOrpc';
 import { createEventsHandler } from './domain/events/eventsOrpc';
 import { createWebhooksHandler } from './domain/webhooks/webhooksOrpc';
+import { createDeliveriesHandler } from './domain/deliveries/deliveriesOrpc';
 import { createImportSourcesHandler } from './domain/importSources/importSourcesOrpc';
 import { createChannelsHandler } from './domain/channels/channelsOrpc';
 import { createVariantsHandler } from './domain/variants/variantsOrpc';
@@ -152,6 +153,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createImportSourcesHandler(deps.db));
   app.use(createEventsHandler(deps.db));
   app.use(createWebhooksHandler(deps));
+  app.use(createDeliveriesHandler(deps));
   app.use(
     createAssetFilesHandler({
       db: deps.db,

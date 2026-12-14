@@ -611,6 +611,7 @@ export const loadJobServerConfig = (env: Env) => {
     jobRunRetentionDays: values.JOB_RUN_RETENTION_DAYS,
     webhooks: loadWebhookConfig(env),
     spellCheck: loadSpellCheckConfig(env),
-    email: loadEmailConfig(env)
+    email: loadEmailConfig(env),
+    ai: loadAiConfig(env)
   };
 };

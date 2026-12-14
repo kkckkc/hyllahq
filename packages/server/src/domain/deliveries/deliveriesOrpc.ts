@@ -1,0 +1,313 @@
+import { randomUUID } from 'node:crypto';
+import {
+  type DeliveryRun,
+  type DeliveryTarget,
+  deliveriesContract
+} from '@hyllahq/api-types/deliveriesContract';
+import { localesAnywhere } from '@hyllahq/api-types/permissions';
+import { implement, ORPCError } from '@orpc/server';
+import type { AppDependencies } from '../../app';
+import { DatabaseError } from '../../db/databaseError';
+import type { AuthenticatedEvent } from '../../middleware/auth';
+import { enforceAccess } from '../../utils/access';
+import { createOrpcHandler } from '../../utils/orpcHandler';
+import { found, requireWorkspace } from '../../utils/orpcHelpers';
+import { encryptSecret } from '../ai/aiEncryption';
+import { enqueueJob } from '../jobs/enqueueJob';
+import { coversRun, reachAtStart, requiredReach } from '../transfers/runAuthority';
+import { readFileBytes } from '../transfers/transferSupport';
+import { isViewable } from '../workspace/recordAccess';
+import type { DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
+import {
+  DeliveryConfigError,
+  destinationOf,
+  needsSecret,
+  networkProblem,
+  normalizeConfig
+} from './deliveryConfig';
+import { deliveryJobType } from './deliveryJob';
+import { syncDeliverySchedule } from './deliveryScheduling';
+
+type Context = AppDependencies & { event: AuthenticatedEvent };
+
+const base = implement(deliveriesContract).$context<Context>().use(enforceAccess);
+
+const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
+
+const requireChannel = async (context: Context, workspace: string, code: string) => {
+  await requireWorkspace(context.db, workspace);
+  return found(await context.db.locales.getChannel(workspace, code), 'Channel not found');
+};
+
+const requireTarget = async (context: Context, workspace: string, channel: string, id: string) => {
+  await requireChannel(context, workspace, channel);
+  return found(
+    await context.db.deliveries.getTarget(workspace, channel, id),
+    'Delivery target not found'
+  );
+};
+
+const toApiRun = (context: Context, target: DeliveryTargetDb, run: DeliveryRunDb): DeliveryRun => ({
+  id: run.id,
+  target_id: run.target_id,
+  status: run.status,
+  trigger: run.trigger_kind,
+  records: run.records,
+  bytes: run.bytes,
+  file_id: run.file_id,
+  // What the file holds is what the owner could see, so a download needs all of that
+  can_download:
+    run.file_id !== null &&
+    coversRun(context.event.context.access!, requiredReach({ reach: target.reach }), 'data.view'),
+  error: run.error,
+  created_at: run.created_at.toISOString(),
+  started_at: run.started_at?.toISOString() ?? null,
+  finished_at: run.finished_at?.toISOString() ?? null
+});
+
+const toApiTargets = async (
+  context: Context,
+  targets: DeliveryTargetDb[]
+): Promise<DeliveryTarget[]> => {
+  const owners = new Map<string, string>();
+  for (const id of new Set(targets.map(target => target.owner_user_id))) {
+    const user = await context.db.auth.getUser(id);
+    owners.set(id, user?.display_name ?? user?.username ?? id);
+  }
+  return Promise.all(
+    targets.map(async target => {
+      const [lastRun] = await context.db.deliveries.listRuns(target.id, 1);
+      return {
+        id: target.id,
+        workspace: target.workspace_id,
+        channel: target.channel_code,
+        name: target.name,
+        method: target.method,
+        format: target.format,
+        locale: target.locale,
+        config: target.config,
+        has_secret: target.secret_encrypted !== null,
+        enabled: target.enabled,
+        recurrence: target.recurrence,
+        owner: owners.get(target.owner_user_id) ?? target.owner_user_id,
+        last_run: lastRun ? toApiRun(context, target, lastRun) : null,
+        created_at: target.created_at.toISOString(),
+        updated_at: target.updated_at.toISOString()
+      };
+    })
+  );
+};
+
+type TargetInput = Partial<
+  Pick<
+    DeliveryTargetDb,
+    'name' | 'method' | 'format' | 'locale' | 'config' | 'enabled' | 'recurrence'
+  >
+> & { secret?: string | null };
+
+/**
+ * The target to store: what is given, over what is stored, checked. The caller becomes its owner,
+ * so deliveries hold what they can see and no more.
+ */
+const prepareTarget = async (
+  context: Context,
+  workspace: string,
+  channelCode: string,
+  existing: DeliveryTargetDb | null,
+  input: TargetInput
+): Promise<DeliveryTargetDb> => {
+  const channel = await requireChannel(context, workspace, channelCode);
+  const access = context.event.context.access!;
+  const method = input.method ?? existing?.method;
+  if (method === undefined) throw badRequest('A method is required');
+  const locale = input.locale ?? existing?.locale ?? '';
+  if (locale !== '' && !channel.locale_codes.includes(locale)) {
+    throw badRequest('The locale is not one of the locales of the channel');
+  }
+  if (!isViewable(localesAnywhere(access, 'data.view'), locale)) {
+    throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
+  }
+
+  let config: DeliveryTargetDb['config'];
+  try {
+    config = normalizeConfig(method, input.config ?? existing?.config ?? {});
+  } catch (error) {
+    if (error instanceof DeliveryConfigError) throw badRequest(error.message);
+    throw error;
+  }
+  const problem = networkProblem(method, config, context.config.webhooks);
+  if (problem !== null) throw badRequest(problem);
+
+  // A stored credential is only ever sent where it was saved for
+  const sameDestination =
+    existing !== null &&
+    existing.method === method &&
+    destinationOf(existing.method, existing.config) === destinationOf(method, config);
+  let secret = sameDestination ? existing.secret_encrypted : null;
+  if (!needsSecret(method)) {
+    if (typeof input.secret === 'string') throw badRequest('The file method takes no credential');
+  } else if (typeof input.secret === 'string') {
+    const { encryption } = context.config.ai;
+    if (!encryption) {
+      throw badRequest('The installation cannot store credentials: AI_ENCRYPTION_KEY is not set');
+    }
+    secret = encryptSecret(input.secret, encryption);
+  } else if (input.secret === null) {
+    secret = null;
+  } else if (existing?.secret_encrypted != null && !sameDestination) {
+    throw badRequest('Enter the credential again when changing the method or where it is sent');
+  }
+  if (needsSecret(method) && secret === null) {
+    throw badRequest(`The ${method} method needs a credential`);
+  }
+
+  const now = new Date();
+  return {
+    id: existing?.id ?? randomUUID(),
+    workspace_id: workspace,
+    channel_code: channelCode,
+    name: input.name ?? existing?.name ?? '',
+    method,
+    format: input.format ?? existing?.format ?? 'json',
+    locale,
+    config,
+    secret_encrypted: needsSecret(method) ? secret : null,
+    enabled: input.enabled ?? existing?.enabled ?? true,
+    recurrence: input.recurrence === undefined ? (existing?.recurrence ?? null) : input.recurrence,
+    owner_user_id: context.event.context.user.id,
+    reach: reachAtStart(access, 'export'),
+    schedule_id: existing?.schedule_id ?? null,
+    created_at: existing?.created_at ?? now,
+    updated_at: now
+  };
+};
+
+const orNameTaken = async <T>(promise: Promise<T>, name: string): Promise<T> => {
+  try {
+    return await promise;
+  } catch (error) {
+    if (error instanceof DatabaseError && error.code === 'unique') {
+      throw new ORPCError('CONFLICT', {
+        message: `The channel already has a delivery target named ${name}`
+      });
+    }
+    throw error;
+  }
+};
+
+/** Brings the schedule of the target up to date, once it is saved. */
+const syncSchedule = async (context: Context, target: DeliveryTargetDb) => {
+  const scheduleId = await syncDeliverySchedule(context.db, target);
+  if (scheduleId === target.schedule_id) return target;
+  const synced = { ...target, schedule_id: scheduleId };
+  await context.db.deliveries.updateTarget(synced);
+  return synced;
+};
+
+const router = base.router({
+  deliveries: {
+    list: base.deliveries.list.handler(async ({ input, context }) => {
+      await requireChannel(context, input.workspace, input.channel);
+      return toApiTargets(
+        context,
+        await context.db.deliveries.listTargets(input.workspace, input.channel)
+      );
+    }),
+
+    create: base.deliveries.create.handler(async ({ input, context }) => {
+      const { workspace, channel, ...fields } = input;
+      const target = await prepareTarget(context, workspace, channel, null, fields);
+      await orNameTaken(context.db.deliveries.createTarget(target), target.name);
+      const [created] = await toApiTargets(context, [await syncSchedule(context, target)]);
+      return created!;
+    }),
+
+    update: base.deliveries.update.handler(async ({ input, context }) => {
+      const { workspace, channel, id, ...fields } = input;
+      const existing = await requireTarget(context, workspace, channel, id);
+      const target = await prepareTarget(context, workspace, channel, existing, fields);
+      const saved = await orNameTaken(context.db.deliveries.updateTarget(target), target.name);
+      if (!saved) throw new ORPCError('NOT_FOUND', { message: 'Delivery target not found' });
+      const [updated] = await toApiTargets(context, [await syncSchedule(context, target)]);
+      return updated!;
+    }),
+
+    delete: base.deliveries.delete.handler(async ({ input, context }) => {
+      const target = await requireTarget(context, input.workspace, input.channel, input.id);
+      await context.db.core.transaction(async tx => {
+        await tx.deliveries.deleteTarget(input.workspace, input.channel, input.id);
+        if (target.schedule_id !== null) await tx.jobs.deleteSchedule(target.schedule_id);
+      });
+      return { ok: true };
+    }),
+
+    run: base.deliveries.run.handler(async ({ input, context }) => {
+      const target = await requireTarget(context, input.workspace, input.channel, input.id);
+      if (await context.db.deliveries.hasActiveRun(target.id)) {
+        throw new ORPCError('CONFLICT', {
+          message: 'A delivery of this target is already underway'
+        });
+      }
+      const run = await context.db.core.transaction(async tx => {
+        const queued = await enqueueJob(
+          tx,
+          deliveryJobType,
+          { target_id: target.id },
+          { workspaceId: input.workspace, createdBy: context.event.context.user.id }
+        );
+        const created: DeliveryRunDb = {
+          id: randomUUID(),
+          target_id: target.id,
+          job_run_id: queued.id,
+          trigger_kind: 'manual',
+          status: 'queued',
+          records: 0,
+          bytes: 0,
+          file_id: null,
+          error: null,
+          created_at: new Date(),
+          started_at: null,
+          finished_at: null
+        };
+        await tx.deliveries.createRun(created);
+        return created;
+      });
+      return toApiRun(context, target, run);
+    }),
+
+    runs: {
+      list: base.deliveries.runs.list.handler(async ({ input, context }) => {
+        const target = await requireTarget(context, input.workspace, input.channel, input.id);
+        return (await context.db.deliveries.listRuns(target.id, input.limit)).map(run =>
+          toApiRun(context, target, run)
+        );
+      }),
+
+      download: base.deliveries.runs.download.handler(async ({ input, context }) => {
+        const target = await requireTarget(context, input.workspace, input.channel, input.id);
+        const run = found(
+          await context.db.deliveries.getRun(target.id, input.run),
+          'Delivery not found'
+        );
+        if (run.file_id === null) {
+          throw new ORPCError('NOT_FOUND', { message: 'The delivery has no file' });
+        }
+        if (!toApiRun(context, target, run).can_download) {
+          throw new ORPCError('FORBIDDEN', {
+            message: 'You cannot see all the data in this file'
+          });
+        }
+        const file = found(
+          await context.db.jobFiles.getFile(input.workspace, run.file_id),
+          'The file has been removed'
+        );
+        return new File([await readFileBytes(context.db, file.id)], file.name, {
+          type: file.content_type
+        });
+      })
+    }
+  }
+});
+
+export const createDeliveriesHandler = (deps: AppDependencies) =>
+  createOrpcHandler(router, event => ({ ...deps, event: event as AuthenticatedEvent }));

@@ -620,6 +620,14 @@
       compose titles and text from attribute values with templates. Value maps and templates can be overridden per
       locale.
 
+    - @id:hh.integration.channel-deliveries
+      Administrators save delivery targets on a channel that send its shaped export, as JSON or CSV, to a
+      downloadable file, an HTTP endpoint (signed POST), an S3 bucket or an SFTP server. A target is delivered on
+      demand, with Deliver now in the channel's Deliveries panel or through the API, or on a schedule: at an interval,
+      daily or weekly. Each delivery is recorded with its status, record count, size and error, and the panel shows the
+      last status and the history of every target. A delivery holds what the user who saved the target can see and
+      stops if that user is deactivated; credentials are stored encrypted and never shown again.
+
     - @id:hh.integration.external-identifiers
       Records can carry identifiers from external systems (ERP, GTIN, supplier SKU) that are unique per system.
 

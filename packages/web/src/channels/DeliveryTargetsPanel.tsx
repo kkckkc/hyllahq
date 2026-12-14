@@ -1,0 +1,255 @@
+import { t } from '../i18n/i18n';
+import type { Channel } from '@hyllahq/api-types/channelsContract';
+import type { DeliveryRun, DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
+import { Button } from '@hyllahq/components/Button';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle
+} from '@hyllahq/components/Dialog';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@hyllahq/components/Table';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { errorMessage } from '../attributes/attributeQueries';
+import { useCan } from '../auth/workspaceAccess';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import styles from './ChannelsPage.module.css';
+import { METHOD_LABELS, DeliveryTargetDialog } from './DeliveryTargetDialog';
+import { deliveriesQuery, deliveryRunsQuery, useDeliveryMutations } from './deliveryQueries';
+
+const STATUS_LABELS = {
+  get queued() {
+    return t('channels.deliveryQueued');
+  },
+  get running() {
+    return t('channels.deliveryRunning');
+  },
+  get succeeded() {
+    return t('channels.deliverySucceeded');
+  },
+  get failed() {
+    return t('channels.deliveryFailed');
+  }
+};
+
+const RunsTable = ({
+  channel,
+  target,
+  canDownload
+}: {
+  channel: string;
+  target: DeliveryTarget;
+  canDownload: (run: DeliveryRun) => boolean;
+}) => {
+  const workspace = useWorkspaceId();
+  const runs = useQuery(deliveryRunsQuery(workspace, channel, target.id));
+  const { download } = useDeliveryMutations(workspace, channel);
+  const list = runs.data ?? [];
+  return (
+    <DialogBody>
+      {runs.error && <p role="alert">{errorMessage(runs.error)}</p>}
+      {download.error && <p role="alert">{errorMessage(download.error)}</p>}
+      {runs.data && list.length === 0 && (
+        <p className={styles.muted}>{t('channels.noDeliveriesYet')}</p>
+      )}
+      {list.length > 0 && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('common.status')}</TableHead>
+              <TableHead>{t('channels.deliveryStarted')}</TableHead>
+              <TableHead>{t('channels.deliveryRecords')}</TableHead>
+              <TableHead>{t('channels.deliveryDetails')}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {list.map(run => (
+              <TableRow key={run.id}>
+                <TableCell>{STATUS_LABELS[run.status]}</TableCell>
+                <TableCell>{new Date(run.started_at ?? run.created_at).toLocaleString()}</TableCell>
+                <TableCell>{run.records}</TableCell>
+                <TableCell>
+                  {run.error}
+                  {run.file_id !== null && canDownload(run) && (
+                    <Button
+                      variant="ghost"
+                      tone="neutral"
+                      size="sm"
+                      onClick={() => download.mutate({ id: target.id, run: run.id })}
+                    >
+                      {t('channels.downloadDelivery')}
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </DialogBody>
+  );
+};
+
+/** The delivery targets of a channel, their last status and history, and Deliver now. */
+export const DeliveryTargetsPanel = ({
+  channel,
+  onClose
+}: {
+  channel: Channel;
+  onClose: () => void;
+}) => {
+  const workspace = useWorkspaceId();
+  const canEdit = useCan('schema.edit');
+  const targets = useQuery(deliveriesQuery(workspace, channel.code));
+  const { run, remove, toggle } = useDeliveryMutations(workspace, channel.code);
+  const [editing, setEditing] = useState<{ target: DeliveryTarget | null } | null>(null);
+  const [history, setHistory] = useState<DeliveryTarget | null>(null);
+  const failure = targets.error ?? run.error ?? remove.error ?? toggle.error;
+  const list = targets.data ?? [];
+
+  return (
+    <Dialog open onOpenChange={open => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('channels.deliveriesFor', { channel: channel.label })}</DialogTitle>
+          <DialogDescription>{t('channels.deliveriesDescription')}</DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          {failure && <p role="alert">{errorMessage(failure)}</p>}
+          {targets.data && list.length === 0 && (
+            <p className={styles.muted}>{t('channels.noDeliveryTargets')}</p>
+          )}
+          {list.length > 0 && (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('common.name')}</TableHead>
+                  <TableHead>{t('channels.deliveryMethod')}</TableHead>
+                  <TableHead>{t('channels.lastDelivery')}</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {list.map(target => (
+                  <TableRow key={target.id}>
+                    <TableCell>
+                      {target.name}
+                      {!target.enabled && (
+                        <span className={styles.muted}> ({t('channels.deliveryDisabled')})</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {METHOD_LABELS[target.method]} · {target.format.toUpperCase()}
+                    </TableCell>
+                    <TableCell>
+                      {target.last_run === null ? (
+                        <span className={styles.muted}>{t('channels.neverDelivered')}</span>
+                      ) : (
+                        <>
+                          {STATUS_LABELS[target.last_run.status]}
+                          {target.last_run.error && (
+                            <span className={styles.muted}> {target.last_run.error}</span>
+                          )}
+                        </>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <span className={styles.actions}>
+                        <Button
+                          variant="ghost"
+                          tone="neutral"
+                          size="sm"
+                          onClick={() => setHistory(target)}
+                        >
+                          {t('channels.deliveryHistory')}
+                        </Button>
+                        {canEdit && (
+                          <>
+                            <Button
+                              variant="ghost"
+                              tone="neutral"
+                              size="sm"
+                              disabled={run.isPending}
+                              onClick={() => run.mutate(target.id)}
+                            >
+                              {t('channels.deliverNow')}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              tone="neutral"
+                              size="sm"
+                              onClick={() =>
+                                toggle.mutate({ id: target.id, enabled: !target.enabled })
+                              }
+                            >
+                              {target.enabled ? t('channels.disable') : t('channels.enable')}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              tone="neutral"
+                              size="sm"
+                              onClick={() => setEditing({ target })}
+                            >
+                              {t('common.edit')}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              tone="danger"
+                              size="sm"
+                              onClick={() => remove.mutate(target.id)}
+                            >
+                              {t('common.delete')}
+                            </Button>
+                          </>
+                        )}
+                      </span>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+          {canEdit && (
+            <div>
+              <Button size="sm" onClick={() => setEditing({ target: null })}>
+                {t('channels.newDeliveryTarget')}
+              </Button>
+            </div>
+          )}
+        </DialogBody>
+        {editing && (
+          <DeliveryTargetDialog
+            key={editing.target?.id ?? 'new'}
+            channel={channel.code}
+            target={editing.target}
+            onClose={() => setEditing(null)}
+          />
+        )}
+        {history && (
+          <Dialog open onOpenChange={open => !open && setHistory(null)}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{history.name}</DialogTitle>
+              </DialogHeader>
+              <RunsTable
+                channel={channel.code}
+                target={history}
+                canDownload={run => run.can_download}
+              />
+            </DialogContent>
+          </Dialog>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+};

@@ -1,0 +1,398 @@
+import { t } from '../i18n/i18n';
+import {
+  DELIVERY_FORMATS,
+  DELIVERY_METHODS,
+  type DeliveryConfig,
+  type DeliveryMethod,
+  type DeliveryRecurrence,
+  type DeliveryTarget,
+  MIN_DELIVERY_INTERVAL_MINUTES
+} from '@hyllahq/api-types/deliveriesContract';
+import { Button } from '@hyllahq/components/Button';
+import {
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogForm,
+  DialogHeader,
+  DialogTitle
+} from '@hyllahq/components/Dialog';
+import { Field, FieldLabel } from '@hyllahq/components/Field';
+import { Input } from '@hyllahq/components/Input';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { type FormEvent, useState } from 'react';
+import dialogStyles from '../attributes/AttributeDialog.module.css';
+import { errorMessage } from '../attributes/attributeQueries';
+import { api } from '../lib/apiClient';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import styles from './ChannelsPage.module.css';
+
+export const METHOD_LABELS = {
+  get file() {
+    return t('channels.deliveryMethodFile');
+  },
+  get http() {
+    return t('channels.deliveryMethodHttp');
+  },
+  get s3() {
+    return t('channels.deliveryMethodS3');
+  },
+  get sftp() {
+    return t('channels.deliveryMethodSftp');
+  }
+};
+
+type RecurrenceType = 'none' | DeliveryRecurrence['type'];
+
+const WEEKDAYS = [
+  () => t('channels.sunday'),
+  () => t('channels.monday'),
+  () => t('channels.tuesday'),
+  () => t('channels.wednesday'),
+  () => t('channels.thursday'),
+  () => t('channels.friday'),
+  () => t('channels.saturday')
+];
+
+const recurrenceOf = (
+  type: RecurrenceType,
+  minutes: string,
+  time: string,
+  weekday: string
+): DeliveryRecurrence | null => {
+  if (type === 'interval') return { type, minutes: Number(minutes) };
+  if (type === 'daily') return { type, timeUtc: time };
+  if (type === 'weekly') return { type, timeUtc: time, weekdayUtc: Number(weekday) };
+  return null;
+};
+
+const configOf = (method: DeliveryMethod, config: Record<string, string>): DeliveryConfig => {
+  const text = (key: string) => config[key]?.trim() || undefined;
+  if (method === 'http') return { url: text('url') };
+  if (method === 's3') {
+    return {
+      bucket: text('bucket'),
+      prefix: text('prefix'),
+      region: text('region'),
+      endpoint: text('endpoint'),
+      access_key_id: text('access_key_id')
+    };
+  }
+  if (method === 'sftp') {
+    return {
+      host: text('host'),
+      port: text('port') ? Number(text('port')) : undefined,
+      path: text('path'),
+      username: text('username'),
+      host_key_sha256: text('host_key_sha256')
+    };
+  }
+  return {};
+};
+
+const SECRET_LABELS = {
+  get http() {
+    return t('channels.signingSecret');
+  },
+  get s3() {
+    return t('channels.secretAccessKey');
+  },
+  get sftp() {
+    return t('channels.passwordOrPrivateKey');
+  }
+};
+
+const TextField = ({
+  label,
+  value,
+  onChange,
+  required,
+  type
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  required?: boolean;
+  type?: string;
+}) => (
+  <Field>
+    <FieldLabel>{label}</FieldLabel>
+    <Input
+      required={required}
+      type={type}
+      value={value}
+      onChange={event => onChange(event.target.value)}
+    />
+  </Field>
+);
+
+/** Creates or edits where a channel's export is delivered, and when. */
+export const DeliveryTargetDialog = ({
+  channel,
+  target,
+  onClose
+}: {
+  channel: string;
+  target: DeliveryTarget | null;
+  onClose: () => void;
+}) => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  const [name, setName] = useState(target?.name ?? '');
+  const [method, setMethod] = useState<DeliveryMethod>(target?.method ?? 'file');
+  const [format, setFormat] = useState<'json' | 'csv'>(target?.format ?? 'json');
+  const [locale, setLocale] = useState(target?.locale ?? '');
+  const [enabled, setEnabled] = useState(target?.enabled ?? true);
+  const [config, setConfig] = useState<Record<string, string>>(
+    Object.fromEntries(Object.entries(target?.config ?? {}).map(([k, v]) => [k, String(v)]))
+  );
+  const [secret, setSecret] = useState('');
+  const [recurrenceType, setRecurrenceType] = useState<RecurrenceType>(
+    target?.recurrence?.type ?? 'none'
+  );
+  const recurrence = target?.recurrence;
+  const [minutes, setMinutes] = useState(
+    recurrence?.type === 'interval' ? String(recurrence.minutes) : '60'
+  );
+  const [time, setTime] = useState(
+    recurrence && recurrence.type !== 'interval' ? recurrence.timeUtc : '06:00'
+  );
+  const [weekday, setWeekday] = useState(
+    recurrence?.type === 'weekly' ? String(recurrence.weekdayUtc) : '1'
+  );
+
+  const setField = (key: string) => (value: string) => setConfig({ ...config, [key]: value });
+  const field = (key: string) => config[key] ?? '';
+
+  const save = useMutation({
+    mutationFn: () => {
+      const body = {
+        workspace,
+        channel,
+        name,
+        method,
+        format,
+        locale,
+        enabled,
+        config: configOf(method, config),
+        recurrence: recurrenceOf(recurrenceType, minutes, time, weekday)
+      };
+      const secretValue = secret === '' ? undefined : secret;
+      return target
+        ? api.deliveries.update({ ...body, id: target.id, secret: secretValue })
+        : api.deliveries.create({ ...body, secret: secretValue });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['deliveries', workspace] });
+      onClose();
+    }
+  });
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    save.mutate();
+  };
+
+  const secretLabel = method === 'file' ? null : SECRET_LABELS[method];
+  const keepsSecret = target !== null && target.method === method && target.has_secret;
+
+  return (
+    <Dialog open onOpenChange={open => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{target ? target.name : t('channels.newDeliveryTarget')}</DialogTitle>
+          <DialogDescription>{t('channels.deliveryTargetDescription')}</DialogDescription>
+        </DialogHeader>
+        <DialogForm onSubmit={submit}>
+          <DialogBody>
+            <TextField label={t('common.name')} required value={name} onChange={setName} />
+            <Field>
+              <FieldLabel>{t('channels.deliveryMethod')}</FieldLabel>
+              <select
+                className={styles.select}
+                value={method}
+                onChange={event => setMethod(event.target.value as DeliveryMethod)}
+              >
+                {DELIVERY_METHODS.map(value => (
+                  <option key={value} value={value}>
+                    {METHOD_LABELS[value]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field>
+              <FieldLabel>{t('common.format')}</FieldLabel>
+              <select
+                className={styles.select}
+                value={format}
+                onChange={event => setFormat(event.target.value as 'json' | 'csv')}
+              >
+                {DELIVERY_FORMATS.map(value => (
+                  <option key={value} value={value}>
+                    {value.toUpperCase()}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <TextField label={t('common.locale')} value={locale} onChange={setLocale} />
+            {method === 'http' && (
+              <TextField
+                label={t('channels.url')}
+                required
+                type="url"
+                value={field('url')}
+                onChange={setField('url')}
+              />
+            )}
+            {method === 's3' && (
+              <>
+                <TextField
+                  label={t('channels.bucket')}
+                  required
+                  value={field('bucket')}
+                  onChange={setField('bucket')}
+                />
+                <TextField
+                  label={t('channels.region')}
+                  required
+                  value={field('region')}
+                  onChange={setField('region')}
+                />
+                <TextField
+                  label={t('channels.pathPrefix')}
+                  value={field('prefix')}
+                  onChange={setField('prefix')}
+                />
+                <TextField
+                  label={t('channels.customEndpoint')}
+                  type="url"
+                  value={field('endpoint')}
+                  onChange={setField('endpoint')}
+                />
+                <TextField
+                  label={t('channels.accessKeyId')}
+                  required
+                  value={field('access_key_id')}
+                  onChange={setField('access_key_id')}
+                />
+              </>
+            )}
+            {method === 'sftp' && (
+              <>
+                <TextField
+                  label={t('channels.host')}
+                  required
+                  value={field('host')}
+                  onChange={setField('host')}
+                />
+                <TextField
+                  label={t('channels.port')}
+                  type="number"
+                  value={field('port')}
+                  onChange={setField('port')}
+                />
+                <TextField
+                  label={t('channels.directory')}
+                  value={field('path')}
+                  onChange={setField('path')}
+                />
+                <TextField
+                  label={t('channels.username')}
+                  required
+                  value={field('username')}
+                  onChange={setField('username')}
+                />
+                <TextField
+                  label={t('channels.hostKeyFingerprint')}
+                  required
+                  value={field('host_key_sha256')}
+                  onChange={setField('host_key_sha256')}
+                />
+              </>
+            )}
+            {secretLabel !== null && (
+              <Field>
+                <FieldLabel>{secretLabel}</FieldLabel>
+                <Input
+                  type="password"
+                  autoComplete="new-password"
+                  required={!keepsSecret}
+                  placeholder={keepsSecret ? t('channels.secretKept') : undefined}
+                  value={secret}
+                  onChange={event => setSecret(event.target.value)}
+                />
+              </Field>
+            )}
+            <Field>
+              <FieldLabel>{t('channels.schedule')}</FieldLabel>
+              <select
+                className={styles.select}
+                value={recurrenceType}
+                onChange={event => setRecurrenceType(event.target.value as RecurrenceType)}
+              >
+                <option value="none">{t('channels.manualOnly')}</option>
+                <option value="interval">{t('channels.everyFewMinutes')}</option>
+                <option value="daily">{t('channels.everyDay')}</option>
+                <option value="weekly">{t('channels.everyWeek')}</option>
+              </select>
+            </Field>
+            {recurrenceType === 'interval' && (
+              <Field>
+                <FieldLabel>{t('channels.minutesBetween')}</FieldLabel>
+                <Input
+                  type="number"
+                  min={MIN_DELIVERY_INTERVAL_MINUTES}
+                  required
+                  value={minutes}
+                  onChange={event => setMinutes(event.target.value)}
+                />
+              </Field>
+            )}
+            {recurrenceType === 'weekly' && (
+              <Field>
+                <FieldLabel>{t('channels.weekday')}</FieldLabel>
+                <select
+                  className={styles.select}
+                  value={weekday}
+                  onChange={event => setWeekday(event.target.value)}
+                >
+                  {WEEKDAYS.map((label, index) => (
+                    <option key={label()} value={String(index)}>
+                      {label()}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            {(recurrenceType === 'daily' || recurrenceType === 'weekly') && (
+              <TextField label={t('channels.timeUtc')} required value={time} onChange={setTime} />
+            )}
+            <label className={styles.inline}>
+              <input
+                type="checkbox"
+                checked={enabled}
+                onChange={event => setEnabled(event.target.checked)}
+              />
+              {t('channels.deliveryEnabled')}
+            </label>
+            {save.error !== null && (
+              <p className={dialogStyles.error} role="alert">
+                {errorMessage(save.error)}
+              </p>
+            )}
+          </DialogBody>
+          <DialogActions>
+            <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" disabled={save.isPending}>
+              {t('common.save')}
+            </Button>
+          </DialogActions>
+        </DialogForm>
+      </DialogContent>
+    </Dialog>
+  );
+};

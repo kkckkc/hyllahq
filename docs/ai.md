@@ -54,3 +54,10 @@ An `ai:` source is not an upstream source: it raises no [conflicts](data-model.m
 
 `GET .../ai/proposals` lists what the caller may read, and `POST .../ai/proposals/review` accepts or
 rejects up to 100 at once, each on its own.
+
+## Delivery credentials
+
+Channel delivery targets that need a credential (the signing secret of an HTTP push, the secret access
+key of S3, the password or private key of SFTP) are encrypted the same way, with `AI_ENCRYPTION_KEY`.
+Without it, only the downloadable file method can be saved. Changing the key makes stored credentials
+unreadable, and they have to be entered again.

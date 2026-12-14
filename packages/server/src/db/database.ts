@@ -17,6 +17,7 @@ import type { HistoryDatabase } from '../domain/history/db/historyDatabase';
 import type { AuditDatabase } from '../domain/audit/db/auditDatabase';
 import type { AuthDatabase } from '../domain/auth/db/authDatabase';
 import type { EntitiesDatabase } from '../domain/entities/db/entitiesDatabase';
+import type { DeliveriesDatabase } from '../domain/deliveries/db/deliveriesDatabase';
 import type { ExternalIdentifiersDatabase } from '../domain/externalIdentifiers/db/externalIdentifiersDatabase';
 import type { LocalesDatabase } from '../domain/locales/db/localesDatabase';
 import type { JobsDatabase } from '../domain/jobs/db/jobsDatabase';
@@ -55,6 +56,7 @@ export type DatabaseAdapter = {
   conflicts: ConflictsDatabase;
   locales: LocalesDatabase;
   catalogs: CatalogsDatabase;
+  deliveries: DeliveriesDatabase;
   externalIdentifiers: ExternalIdentifiersDatabase;
   variants: VariantsDatabase;
   categories: CategoriesDatabase;

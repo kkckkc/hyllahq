@@ -5,4 +5,6 @@ allowBuilds:
   "@openrouter/sdk": false
   argon2: true
   better-sqlite3: true
+  cpu-features: false
   esbuild: true
+  ssh2: false
