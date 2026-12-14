@@ -1,5 +1,10 @@
 export const navigation = {
   home: 'Home',
+  notifications: 'Notifications',
+  dataQuality: 'Data quality',
+  unitWaiting: 'waiting for you',
+  pagesOf: 'Pages in {{group}}',
+  manage: 'Manage',
   keywordsInbox: 'notifications',
   keywordsQuality: 'score spelling dictionary',
   keywordsImport: 'upload csv excel',

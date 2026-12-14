@@ -6,7 +6,7 @@ test('opens the workspace in the URL and keeps it in links', async ({ page }) =>
   await expect(page).toHaveURL(/\/default$/);
   await page
     .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Attributes' })
+    .getByRole('link', { name: 'Model', exact: true })
     .click();
   await expect(page).toHaveURL(/\/default\/attributes$/);
 });

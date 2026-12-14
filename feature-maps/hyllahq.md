@@ -295,6 +295,14 @@
       A command palette, opened from any workspace page with ⌘K (Ctrl+K), lists saved views, records, pages,
       settings and actions such as creating a record, switching workspace or theme, and signing out. A leading `>` shows actions only. It works from the keyboard and offers each user only what they may
       open or do.
+    - @id:hh.search.sidebar
+      The sidebar lists Home, Inbox, the entity types with Categories and Assets, and one entry each for Model,
+      Distribution, Data quality, Data in & out and Settings. Related pages share one entry that opens the first page
+      of its group and folds out the others as a list below it: Inbox holds notifications, changes and conflicts,
+      Model holds attributes, entity types, relation types and asset roles, Distribution holds catalogs and
+      channels, Data quality holds completeness and quality, and Data in & out holds import, import sources and
+      jobs. Every page keeps its own address, and an entry lists only the pages the user may see. Entries can be
+      folded in and out, and each browser remembers which; the entry holding the current page stays open.
     - @id:hh.search.global
       Products and variants of every type are found by name or any other text value in any language, SKU, GTIN
       or other external identifier, or id. Only values the user may read are matched. Numbers are not searched.
@@ -537,8 +545,9 @@
   - @id:hh.notifications
     Users are told about things that need their attention.
     - @id:hh.notifications.inbox
-      Each user has an inbox per workspace with an unread count in the sidebar. Notifications can be marked read one at
-      a time or all at once, and link to what they are about.
+      Each user has an inbox per workspace. The Inbox entry in the sidebar shows one count of unread notifications,
+      changes awaiting the user and open conflicts, and each page listed under it shows its own. Notifications can be marked read one
+      at a time or all at once, and link to what they are about.
 
   - @id:hh.catalogs
     Catalogs group channels and category trees within a workspace.
@@ -604,7 +613,7 @@
     - @id:hh.integration.conflict-review
       When an import changes a value to something other than the value set by hand at the same place, a conflict is
       raised, so no manual enrichment is overwritten unseen, even where the import owns the attribute and its value is
-      shown. Users review open conflicts on a Conflicts page, counted in the sidebar and linked from the import that
+      shown. Users review open conflicts on a Conflicts page, listed under Inbox, which counts them, and linked from the import that
       raised them, or from the value in the record editor. For each they can use the upstream value (the value set by
       hand is set aside), keep their own (the upstream value is rejected until the source sends a different one), or
       dismiss it and let precedence decide. Using the upstream value is refused, with the reason and nothing
