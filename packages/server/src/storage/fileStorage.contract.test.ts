@@ -26,7 +26,7 @@ const storages: [string, () => Promise<FileStorage>][] = [
   ['memory', async () => createMemoryStorage()]
 ];
 
-// Runs against a real S3-compatible service, such as the MinIO of docker-compose.yml, when
+// Runs against a real S3-compatible service, such as the S3Mock of docker-compose.yml, when
 // TEST_S3_ENDPOINT is set; the bucket must exist. Each test gets its own key prefix.
 const s3Endpoint = process.env['TEST_S3_ENDPOINT'];
 if (s3Endpoint !== undefined) {

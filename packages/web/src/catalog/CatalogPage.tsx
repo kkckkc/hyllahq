@@ -37,7 +37,7 @@ import { selectionOf, useRecordSelection } from './bulk/recordSelection';
 import { filterOf } from './searchFilter';
 import { attributesQuery } from '../attributes/attributeQueries';
 import { ColumnChooser } from './ColumnChooser';
-import { FacetPanel, facetLabel, isFacetAttribute, measureOf } from './FacetPanel';
+import { FacetPanel, facetAttributesOf, facetLabel, measureOf } from './FacetPanel';
 import { fromBaseAmount, withAttributeFilter } from './facetFilters';
 import { PAGE_SIZE, entityFacetQuery, entitySearchQuery } from './entitySearchQueries';
 import { savedViewsQuery } from './views/savedViewQueries';
@@ -177,11 +177,11 @@ export const CatalogPage = ({
     });
   };
 
-  const facetAttributes = (attributes.data ?? []).filter(
-    attribute =>
-      !attribute.archived &&
-      isFacetAttribute(attribute) &&
-      (attribute.scope.kind !== 'entity_type' || attribute.scope.id === entityTypeId)
+  const facetAttributes = facetAttributesOf(
+    attributes.data ?? [],
+    entityType,
+    families.data ?? [],
+    search.family
   );
   // Picking a channel also scores the records for it, in the first of its locales that is readable
   const chooseChannel = (code: string | undefined) => {

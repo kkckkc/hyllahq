@@ -55,6 +55,17 @@ test('narrows the list by facets and keeps them in a saved view', async ({ page 
   await expect(page.getByRole('link', { name: 'Trail Backpack 30L' })).toBeVisible();
 });
 
+test('only shows facets for attributes in use by the entity type families', async ({ page }) => {
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Brand', exact: true })
+    .click();
+  const filters = page.getByRole('region', { name: 'Filters' });
+  await expect(filters.getByText('Category', { exact: true })).toBeVisible();
+  await expect(filters.getByText('Colour', { exact: true })).toHaveCount(0);
+  await expect(filters.getByText('Size', { exact: true })).toHaveCount(0);
+});
+
 test('previews bulk find and replace with the selected channel scope', async ({ page }) => {
   const base = '/api/workspaces/default';
   await expect(page).toHaveURL(/\/catalog\/[^/]+$/);
