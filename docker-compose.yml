@@ -11,33 +11,19 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
 
-  # S3-compatible storage for STORAGE_DRIVER=s3 and the TEST_S3_* contract tests; the console is
-  # at http://localhost:9001 (hyllahq / hyllahq-secret)
-  minio:
-    image: minio/minio
-    command: server /data --console-address ":9001"
+  # S3-compatible storage for STORAGE_DRIVER=s3 and the TEST_S3_* contract tests, on
+  # http://localhost:9090 with the buckets hyllahq and hyllahq-test. It has no console and accepts
+  # any credentials.
+  s3mock:
+    image: adobe/s3mock
     environment:
-      MINIO_ROOT_USER: hyllahq
-      MINIO_ROOT_PASSWORD: hyllahq-secret
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: hyllahq,hyllahq-test
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /s3mockroot
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "9090:9090"
     volumes:
-      - minio-data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 2s
-      timeout: 5s
-      retries: 15
-
-  minio-init:
-    image: minio/mc
-    depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "mc alias set local http://minio:9000 hyllahq hyllahq-secret &&
-      mc mb --ignore-existing local/hyllahq local/hyllahq-test"
+      - s3mock-data:/s3mockroot
 
   # An OpenID Connect provider for AUTH_MODE=oidc; sign in as admin@example.com / password
   dex:
@@ -66,4 +52,4 @@ services:
 
 volumes:
   postgres-data:
-  minio-data:
+  s3mock-data:

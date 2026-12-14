@@ -567,8 +567,8 @@ STORAGE_S3_SECRET_ACCESS_KEY=change-me   # at least 8 characters
 docker compose -f docker-compose.deploy.yml --env-file .env.deploy --profile s3 up -d --build
 ```
 
-For development, `docker compose up -d minio minio-init` starts MinIO on port 9000 (console on 9001)
-with the buckets `hyllahq` and `hyllahq-test`.
+For development, `docker compose up -d s3mock` starts [S3Mock](https://github.com/adobe/S3Mock) on port 9090
+with the buckets `hyllahq` and `hyllahq-test`; it has no console and accepts any credentials.
 
 ## Development
 
@@ -633,7 +633,7 @@ The e2e API tests (`pnpm test:e2e:api`) do not use the template; they start the 
 the database in `TEST_DATABASE_URL`.
 
 The file storage contract tests also cover S3 when `TEST_S3_ENDPOINT` is set; with the compose
-MinIO, `TEST_S3_ENDPOINT=http://localhost:9000 pnpm test`.
+S3Mock, `TEST_S3_ENDPOINT=http://localhost:9090 pnpm test`.
 
 ## License
 

@@ -2,6 +2,7 @@ import { fromDecimalText, toDecimalText } from '../i18n/decimalText';
 import { format, t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
+import type { EntityType, Family } from '@hyllahq/api-types/entityTypesContract';
 import type { EntitySearchFilterInput, FacetValue } from '@hyllahq/api-types/entitiesContract';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { Input } from '@hyllahq/components/Input';
@@ -23,6 +24,31 @@ import {
 const filterOfType = (attribute: Attribute) => findAttributeType(attribute.type)?.filter;
 
 export const isFacetAttribute = (attribute: Attribute) => filterOfType(attribute) !== undefined;
+
+/**
+ * The attributes shown as facets: only active, filterable attributes belonging to a group that
+ * the entity type or any of its families (or the selected family) uses.
+ */
+export const facetAttributesOf = (
+  attributes: readonly Attribute[],
+  entityType: Pick<EntityType, 'id' | 'base_group_ids'>,
+  families: readonly Pick<Family, 'id' | 'group_ids'>[],
+  familyId?: string
+) => {
+  const selected = families.find(family => family.id === familyId);
+  const groupIds = new Set(
+    selected
+      ? [...entityType.base_group_ids, ...selected.group_ids]
+      : [...entityType.base_group_ids, ...families.flatMap(family => family.group_ids)]
+  );
+  return attributes.filter(
+    attribute =>
+      !attribute.archived &&
+      isFacetAttribute(attribute) &&
+      (attribute.scope.kind !== 'entity_type' || attribute.scope.id === entityType.id) &&
+      attribute.group_ids.some(id => groupIds.has(id))
+  );
+};
 
 /** The values of an attribute as a facet or a filter chip names them. */
 export const facetLabel = (attribute: Attribute, value: string) => {
