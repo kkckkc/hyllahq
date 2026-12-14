@@ -22,7 +22,8 @@ describe('demo entities', () => {
     expect(await seedDemoEntities(db)).toEqual(none);
   });
 
-  it('creates products and variants once', async () => {
+  // Seeding the full catalog can exceed Vitest's default timeout on PostgreSQL in CI.
+  it('creates products and variants once', { timeout: 20_000 }, async () => {
     await seedDemoLocales(db);
     await seedDemoAttributes(db);
     await seedDemoEntityTypes(db);
