@@ -1,7 +1,7 @@
-import { findAttributeType } from '@hyllahq/api-types/attributeTypes/registry';
 import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
-import type { ChannelDb } from '../locales/db/localesDatabase';
+import { shapeForChannel } from '../channels/channelTransform';
+import { type ChannelDb, fallbackChain } from '../locales/db/localesDatabase';
 import { readValues } from '../values/valueService';
 import { isViewable, valueReachOf, viewableLocales } from '../workspace/recordAccess';
 
@@ -9,27 +9,6 @@ export type ExportedEntity = {
   entity_id: string;
   level: number;
   values: Record<string, unknown>;
-};
-
-/**
- * Keys values by the channel's field names, with each value shaped by its type for the channel
- * (prices are limited to its currencies). An unmapped attribute keeps its id.
- */
-export const shapeForChannel = (
-  values: Record<string, unknown>,
-  channel: Pick<ChannelDb, 'currency_codes' | 'attribute_mappings'>,
-  types: ReadonlyMap<string, string>
-): Record<string, unknown> => {
-  const fields = new Map(channel.attribute_mappings.map(m => [m.attribute_id, m.target_field]));
-  return Object.fromEntries(
-    Object.entries(values).map(([attributeId, value]) => {
-      const type = findAttributeType(types.get(attributeId) ?? '');
-      return [
-        fields.get(attributeId) ?? attributeId,
-        type?.forChannel ? type.forChannel(value, channel) : value
-      ];
-    })
-  );
 };
 
 /**
@@ -65,12 +44,17 @@ export const flattenToLevel = async (
     return depth;
   };
 
-  const types = new Map(
+  const attributes = new Map(
     (await db.attributes.listAttributes(workspaceId, true)).map(attribute => [
       attribute.id,
-      attribute.type
+      attribute
     ])
   );
+  // Where a channel's overrides are looked for, in the order values are
+  const locales =
+    locale === ''
+      ? []
+      : [locale, ...fallbackChain(await db.locales.listLocales(workspaceId), locale)];
   const reachFor = access === undefined ? undefined : await valueReachOf(db, access, workspaceId);
   const exported: ExportedEntity[] = [];
   for (const entity of entities) {
@@ -99,7 +83,8 @@ export const flattenToLevel = async (
       values: shapeForChannel(
         Object.fromEntries(values.map(value => [value.attribute_id, value.value])),
         channel,
-        types
+        attributes,
+        locales
       )
     });
   }

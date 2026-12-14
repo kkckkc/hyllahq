@@ -52,3 +52,26 @@
   align-items: center;
   gap: 0.5rem;
 }
+
+/* The settings of one mapping, set off from the rows around it */
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding-left: 1rem;
+}
+
+.value {
+  min-width: 8rem;
+}
+
+.template {
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: none;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}

@@ -1,3 +1,4 @@
+import { channelAttributeMappingSchema, channelTemplateSchema } from './channelsContract';
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
@@ -99,7 +100,10 @@ export const modelSectionSchemas = {
     ),
     syndication_level: z.number().int().nonnegative().nullable(),
     currencies: codes,
-    mappings: z.array(z.object({ attribute: code, target_field: z.string() })),
+    mappings: z.array(
+      channelAttributeMappingSchema.omit({ attribute_id: true }).extend({ attribute: code })
+    ),
+    templates: z.array(channelTemplateSchema).default([]),
     assets: z.object({
       video: deliveryModeSchema,
       document: deliveryModeSchema,

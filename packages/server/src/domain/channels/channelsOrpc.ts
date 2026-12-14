@@ -10,16 +10,13 @@ import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { recordAudit, snapshot } from '../audit/auditService';
-import type {
-  ChannelAttributeMapping,
-  ChannelDb,
-  ChannelTreeLink
-} from '../locales/db/localesDatabase';
+import type { ChannelDb, ChannelTreeLink } from '../locales/db/localesDatabase';
 import type { FileStorage } from '../../storage/fileStorage';
 import { recordChannelChange } from '../assets/assetLinkHistory';
 import { removeRenditionFiles } from '../assets/assetRenditionStore';
 import { openChangeSet } from '../history/historyService';
 import { flattenToLevel } from '../variants/flattenExport';
+import { requireMappings, requireTemplates, requireUniqueFields } from './channelFieldRules';
 import { orVariantError } from '../variants/variantTree';
 
 type Context = { db: DatabaseAdapter; storage: FileStorage; event: AuthenticatedEvent };
@@ -42,33 +39,6 @@ const orUnknownLocale = async <T>(promise: Promise<T>): Promise<T> => {
       });
     }
     throw error;
-  }
-};
-
-/** An attribute must exist in the workspace, and a field name serves one attribute. */
-const requireMappings = async (
-  db: DatabaseAdapter,
-  workspace: string,
-  mappings: ChannelAttributeMapping[]
-) => {
-  const attributes = new Set();
-  const fields = new Set();
-  for (const { attribute_id, target_field } of mappings) {
-    if ((await db.attributes.getAttribute(workspace, attribute_id)) === null) {
-      throw new ORPCError('BAD_REQUEST', { message: `Attribute ${attribute_id} was not found` });
-    }
-    if (attributes.has(attribute_id)) {
-      throw new ORPCError('BAD_REQUEST', {
-        message: `Attribute ${attribute_id} is mapped more than once`
-      });
-    }
-    if (fields.has(target_field)) {
-      throw new ORPCError('BAD_REQUEST', {
-        message: `The field name ${target_field} is used for more than one attribute`
-      });
-    }
-    attributes.add(attribute_id);
-    fields.add(target_field);
   }
 };
 
@@ -188,6 +158,7 @@ const router = base.router({
         syndication_level: input.syndication_level,
         currency_codes: uniqueCurrencies(input.currency_codes),
         attribute_mappings: input.attribute_mappings,
+        templates: input.templates,
         created_at: new Date()
       };
       await orConflict(
@@ -196,6 +167,8 @@ const router = base.router({
             await requireCatalog(tx, input.workspace, channel.catalog_code);
             await requireTrees(tx, input.workspace, channel.catalog_code, categoryTrees);
             await requireMappings(tx, input.workspace, channel.attribute_mappings);
+            await requireTemplates(tx, input.workspace, channel.templates);
+            requireUniqueFields(channel.attribute_mappings, channel.templates);
             await tx.locales.createChannel(channel);
             await recordAudit(tx, auditContextOf(context.event, input.workspace), [
               {
@@ -233,6 +206,13 @@ const router = base.router({
           if (input.attribute_mappings) {
             await requireMappings(tx, input.workspace, input.attribute_mappings);
           }
+          if (input.templates) await requireTemplates(tx, input.workspace, input.templates);
+          if (input.attribute_mappings || input.templates) {
+            requireUniqueFields(
+              input.attribute_mappings ?? existing.attribute_mappings,
+              input.templates ?? existing.templates
+            );
+          }
           const updated: ChannelDb = {
             ...existing,
             label: input.label ?? existing.label,
@@ -248,7 +228,8 @@ const router = base.router({
             currency_codes: input.currency_codes
               ? uniqueCurrencies(input.currency_codes)
               : existing.currency_codes,
-            attribute_mappings: input.attribute_mappings ?? existing.attribute_mappings
+            attribute_mappings: input.attribute_mappings ?? existing.attribute_mappings,
+            templates: input.templates ?? existing.templates
           };
           await tx.locales.updateChannel(input.workspace, input.channel, updated);
           await recordAudit(tx, auditContextOf(context.event, input.workspace), [

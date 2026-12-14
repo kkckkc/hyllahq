@@ -32,6 +32,7 @@ const channel = (code: string, catalog_code: string | null) => ({
   syndication_level: null,
   currency_codes: [],
   attribute_mappings: [],
+  templates: [],
   created_at: now
 });
 
@@ -88,7 +89,8 @@ for (const { driver, create, skip } of databases) {
         locale_codes: [],
         syndication_level: null,
         currency_codes: [],
-        attribute_mappings: []
+        attribute_mappings: [],
+        templates: []
       });
       expect(await db.catalogs.isCatalogInUse('default', 'sweden')).toBe(false);
       expect(await db.catalogs.deleteCatalog('default', 'sweden')).toBe(true);

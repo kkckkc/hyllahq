@@ -1,8 +1,12 @@
+import { NO_MAPPING_SETTINGS } from '@hyllahq/api-types/channelMappings';
 import { describe, expect, it } from 'vitest';
 import {
   cleanMappings,
+  cleanTemplates,
   describeLevel,
   eligibleTrees,
+  emptyMapping,
+  type MappingDraft,
   mappingProblem,
   nextTreeLink,
   parseCurrencies,
@@ -89,30 +93,100 @@ describe('parseCurrencies', () => {
   });
 });
 
+const attributes = [
+  { id: 'a', code: 'brand', type: 'text' },
+  { id: 'b', code: 'length', type: 'measurement' },
+  { id: 'c', code: 'photo', type: 'asset_reference' }
+];
+const locales = new Set(['sv']);
+const mapping = (change: Partial<MappingDraft>): MappingDraft => ({ ...emptyMapping(), ...change });
+const entry = (from: string, to: string) => ({ id: `${from}-${to}`, from, to });
+const template = (target_field: string, text: string, sv?: string) => ({
+  target_field,
+  texts: { '': text, ...(sv === undefined ? {} : { sv }) }
+});
+const problemOf = (rows: MappingDraft[], templates = [template('', '')]) =>
+  mappingProblem(rows, templates, attributes);
+
 describe('mappings', () => {
   it('drops incomplete rows and trims field names', () => {
     expect(
-      cleanMappings([
-        { attribute_id: 'a', target_field: ' maker ' },
-        { attribute_id: '', target_field: 'x' },
-        { attribute_id: 'b', target_field: ' ' }
-      ])
-    ).toEqual([{ attribute_id: 'a', target_field: 'maker' }]);
+      cleanMappings(
+        [
+          mapping({ attribute_id: 'a', target_field: ' maker ' }),
+          mapping({ target_field: 'x' }),
+          mapping({ attribute_id: 'b', target_field: ' ' })
+        ],
+        attributes,
+        locales
+      )
+    ).toEqual([{ ...NO_MAPPING_SETTINGS, attribute_id: 'a', target_field: 'maker' }]);
   });
 
-  it('finds an attribute or a field name used twice', () => {
-    expect(mappingProblem([{ attribute_id: 'a', target_field: 'x' }])).toBeNull();
+  it('keeps the settings the attribute and the locales can take', () => {
+    const maps = {
+      '': [entry('Acme', 'ACME'), entry('', 'x')],
+      sv: [entry('Acme', 'Akme')],
+      de: [entry('Acme', 'x')]
+    };
     expect(
-      mappingProblem([
-        { attribute_id: 'a', target_field: 'x' },
-        { attribute_id: 'a', target_field: 'y' }
-      ])
-    ).toMatch(/only once/);
+      cleanMappings(
+        [
+          mapping({ attribute_id: 'a', target_field: 'x', unit: 'cm', maps }),
+          mapping({ attribute_id: 'b', target_field: 'y', unit: 'cm', decimals: '1', maps })
+        ],
+        attributes,
+        locales
+      )
+    ).toMatchObject([
+      {
+        unit: null,
+        value_map: { Acme: 'ACME' },
+        locale_value_maps: { sv: { Acme: 'Akme' } }
+      },
+      { unit: 'cm', decimals: 1, value_map: {}, locale_value_maps: {} }
+    ]);
+  });
+
+  it('finds an attribute or a field name used twice, templates included', () => {
+    const x = mapping({ attribute_id: 'a', target_field: 'x' });
+    expect(problemOf([x])).toBeNull();
+    expect(problemOf([x, mapping({ attribute_id: 'a', target_field: 'y' })])).toMatch(/only once/);
+    expect(problemOf([x, mapping({ attribute_id: 'b', target_field: ' x' })])).toMatch(
+      /x is used more than once/
+    );
+    expect(problemOf([x], [template('x', '{brand}')])).toMatch(/x is used more than once/);
+  });
+
+  it('finds bad decimals, repeated values and settings without a field name', () => {
+    const row = mapping({ attribute_id: 'b', target_field: 'x', unit: 'cm', decimals: '7' });
+    expect(problemOf([row])).toMatch(/0 to 6/);
+    expect(problemOf([{ ...row, target_field: '' }])).toMatch(/field name/);
     expect(
-      mappingProblem([
-        { attribute_id: 'a', target_field: 'x' },
-        { attribute_id: 'b', target_field: ' x' }
+      problemOf([
+        mapping({
+          attribute_id: 'a',
+          target_field: 'x',
+          maps: { '': [entry('a', 'b'), entry('a', 'c')] }
+        })
       ])
-    ).toMatch(/x is used more than once/);
+    ).toMatch(/more than once/);
+  });
+});
+
+describe('templates', () => {
+  it('drops empty rows and overrides', () => {
+    expect(cleanTemplates([template('title', '{brand}', ' '), template('', '')], locales)).toEqual([
+      { target_field: 'title', template: '{brand}', locale_templates: {} }
+    ]);
+  });
+
+  it('explains a template that cannot be saved', () => {
+    expect(problemOf([], [template('title', '{brand}')])).toBeNull();
+    expect(problemOf([], [template('title', '')])).toMatch(/both/);
+    expect(problemOf([], [template('', '{brand}')])).toMatch(/both/);
+    expect(problemOf([], [template('title', '{brand')])).toMatch(/not closed/);
+    expect(problemOf([], [template('title', 'a', '{nope}')])).toMatch(/nope/);
+    expect(problemOf([], [template('title', '{photo}')])).toMatch(/photo/);
   });
 });

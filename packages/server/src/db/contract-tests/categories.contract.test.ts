@@ -156,6 +156,7 @@ for (const { driver, create, skip } of databases) {
           syndication_level: null,
           currency_codes: [],
           attribute_mappings: [],
+          templates: [],
           created_at: now
         });
       }
@@ -181,7 +182,8 @@ for (const { driver, create, skip } of databases) {
         ],
         syndication_level: null,
         currency_codes: [],
-        attribute_mappings: []
+        attribute_mappings: [],
+        templates: []
       });
       expect((await db.locales.getChannel('default', 'web'))?.category_trees).toEqual([
         { tree_code: 'shop', role: 'classification' },
@@ -199,6 +201,7 @@ for (const { driver, create, skip } of databases) {
         syndication_level: null,
         currency_codes: [],
         attribute_mappings: [],
+        templates: [],
         created_at: now
       };
       expect(

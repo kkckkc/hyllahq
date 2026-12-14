@@ -244,7 +244,8 @@
     - @id:hh.localization.channels
       Administrators can manage channels, choose which locales, currencies and category trees each uses, name the
       fields a channel calls its attributes, and set the variant level a channel's export flattens to. A channel's
-      export uses those field names and holds prices in its currencies only.
+      export uses those field names and holds prices in its currencies only. How values are reshaped is described
+      under `hh.integration.channel-transformations`.
 
     - @id:hh.localization.value-addressing
       Localizable and scopable attributes hold separate values per locale and channel, with fallback resolution.
@@ -592,6 +593,12 @@
       A channel exports records the caller can see in its assigned catalog, or across the workspace if it has no
       catalog. Variants follow their root record's catalog membership, and the export is flattened to the channel's
       syndication level.
+
+    - @id:hh.integration.channel-transformations
+      Administrators can reshape what a channel's export holds: rename attributes, replace values of select,
+      multi-select, boolean and text attributes with the channel's own, convert measurements to a chosen unit, and
+      compose titles and text from attribute values with templates. Value maps and templates can be overridden per
+      locale.
 
     - @id:hh.integration.external-identifiers
       Records can carry identifiers from external systems (ERP, GTIN, supplier SKU) that are unique per system.

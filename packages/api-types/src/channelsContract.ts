@@ -14,6 +14,9 @@ export const channelTreeSchema = z.object({
   )
 });
 
+const valueMapSchema = z.record(z.string().min(1).max(500), z.string().min(1).max(500));
+const localeCodeSchema = z.string().min(1);
+
 export const channelAttributeMappingSchema = z.object({
   attribute_id: z.string(),
   target_field: z
@@ -21,7 +24,47 @@ export const channelAttributeMappingSchema = z.object({
     .trim()
     .min(1)
     .max(100)
-    .describe('The name the channel uses for the attribute; exports use it as the key')
+    .describe('The name the channel uses for the attribute; exports use it as the key'),
+  unit: z
+    .string()
+    .min(1)
+    .nullable()
+    .default(null)
+    .describe('The unit a measurement is converted to; null keeps the unit of the value'),
+  decimals: z
+    .number()
+    .int()
+    .min(0)
+    .max(6)
+    .nullable()
+    .default(null)
+    .describe('The decimals a converted measurement is rounded to; needs a unit'),
+  value_map: valueMapSchema
+    .default({})
+    .describe(
+      "The channel's own values for select, multi-select, boolean and text attributes, by option code, `true` or `false`, or the exact text. Other values are sent as they are"
+    ),
+  locale_value_maps: z
+    .record(localeCodeSchema, valueMapSchema)
+    .default({})
+    .describe(
+      'Values that replace those of value_map in a locale and the locales that fall back to it'
+    )
+});
+
+export const channelTemplateSchema = z.object({
+  target_field: z.string().trim().min(1).max(100).describe('The field of the export it fills'),
+  template: z
+    .string()
+    .min(1)
+    .max(2000)
+    .describe(
+      '`{code}` inserts the value of an attribute, `[ ]` is left out when a value inside it is missing, and `\\` escapes these characters'
+    ),
+  locale_templates: z
+    .record(localeCodeSchema, z.string().min(1).max(2000))
+    .default({})
+    .describe('Templates for a locale and the locales that fall back to it')
 });
 
 const currencyCodeSchema = z
@@ -50,7 +93,10 @@ export const channelSchema = z.object({
     ),
   attribute_mappings: z
     .array(channelAttributeMappingSchema)
-    .describe("The channel's own field names for attributes; unmapped attributes keep their id")
+    .describe(
+      "The channel's own field names and values for attributes; unmapped attributes keep their id"
+    ),
+  templates: z.array(channelTemplateSchema).describe('Fields composed from attribute values')
 });
 
 export const exportedEntitySchema = z.object({
@@ -58,7 +104,9 @@ export const exportedEntitySchema = z.object({
   level: z.number().int().describe('The depth of the entity in its variant tree'),
   values: z
     .record(z.string(), z.unknown())
-    .describe('Resolved values by the channel field name, or by attribute id when unmapped')
+    .describe(
+      'Values shaped for the channel by the channel field name, or by attribute id when unmapped, and the templated fields'
+    )
 });
 
 const workspaceParam = z.object({ workspace: z.string() });
@@ -73,6 +121,7 @@ const label = z.string().min(1).max(200);
 const syndicationLevel = z.number().int().nonnegative().nullable();
 const currencyCodes = z.array(currencyCodeSchema);
 const attributeMappings = z.array(channelAttributeMappingSchema);
+const templates = z.array(channelTemplateSchema).max(50);
 const ok = z.object({ ok: z.boolean() });
 const channelParams = workspaceParam.extend({ channel: z.string() });
 
@@ -100,7 +149,8 @@ export const channelsContract = {
           category_trees: z.array(channelTreeSchema).default([]),
           syndication_level: syndicationLevel.default(null),
           currency_codes: currencyCodes.default([]),
-          attribute_mappings: attributeMappings.default([])
+          attribute_mappings: attributeMappings.default([]),
+          templates: templates.default([])
         })
       )
       .output(channelSchema),
@@ -110,7 +160,7 @@ export const channelsContract = {
         method: 'PATCH',
         path: '/workspaces/{workspace}/channels/{channel}',
         description:
-          'The code is fixed. Fields left out are kept. A channel can only use category trees of its own catalog or of the workspace. An attribute and a field name can each be mapped once'
+          'The code is fixed. Fields left out are kept. A channel can only use category trees of its own catalog or of the workspace. An attribute can be mapped once, and a field name can be used once by a mapping or a template'
       })
       .input(
         channelParams.extend({
@@ -120,7 +170,8 @@ export const channelsContract = {
           category_trees: z.array(channelTreeSchema).optional(),
           syndication_level: syndicationLevel.optional(),
           currency_codes: currencyCodes.optional(),
-          attribute_mappings: attributeMappings.optional()
+          attribute_mappings: attributeMappings.optional(),
+          templates: templates.optional()
         })
       )
       .output(channelSchema),
@@ -140,7 +191,7 @@ export const channelsContract = {
         method: 'GET',
         path: '/workspaces/{workspace}/channels/{channel}/export',
         description:
-          'Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Variants follow the catalog membership of their root record. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, and prices are limited to the channel currencies'
+          'Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Variants follow the catalog membership of their root record. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, prices are limited to the channel currencies, measurements are converted to the channel units, values are replaced as the value maps say, and templated fields are filled in'
       })
       .input(channelParams.extend({ locale: z.string().min(1).default('') }))
       .output(z.array(exportedEntitySchema))
@@ -148,3 +199,5 @@ export const channelsContract = {
 };
 
 export type Channel = z.infer<typeof channelSchema>;
+export type ChannelAttributeMapping = z.infer<typeof channelAttributeMappingSchema>;
+export type ChannelTemplate = z.infer<typeof channelTemplateSchema>;

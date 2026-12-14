@@ -565,6 +565,7 @@ describe('value overrides', () => {
       syndication_level: 2,
       currency_codes: [],
       attribute_mappings: [],
+      templates: [],
       created_at: new Date()
     });
     const root = await created({ variant_definition_id: definitionId });
@@ -609,6 +610,7 @@ describe('channel export', () => {
       syndication_level: null,
       currency_codes: [],
       attribute_mappings: [],
+      templates: [],
       created_at: new Date()
     });
 
@@ -636,13 +638,15 @@ describe('channel export', () => {
     const update = await call('PATCH', `${base}/channels/web`, {
       syndication_level: 2,
       currency_codes: [],
-      attribute_mappings: []
+      attribute_mappings: [],
+      templates: []
     });
     expect(await update.json()).toMatchObject({
       code: 'web',
       syndication_level: 2,
       currency_codes: [],
-      attribute_mappings: []
+      attribute_mappings: [],
+      templates: []
     });
     const items = await exported();
     // The sizes, with what they inherit; the plain root ends above the level and is kept
@@ -660,7 +664,8 @@ describe('channel export', () => {
         await call('PATCH', `${base}/channels/missing`, {
           syndication_level: 1,
           currency_codes: [],
-          attribute_mappings: []
+          attribute_mappings: [],
+          templates: []
         })
       ).status
     ).toBe(404);

@@ -1,3 +1,5 @@
+import { NO_MAPPING_SETTINGS } from '@hyllahq/api-types/channelMappings';
+import type { ChannelAttributeMapping } from '../../domain/locales/db/localesDatabase';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fallbackChain } from '../../domain/locales/db/localesDatabase';
 import type { DatabaseAdapter } from '../database';
@@ -106,6 +108,7 @@ for (const { driver, create, skip } of databases) {
         syndication_level: null,
         currency_codes: [],
         attribute_mappings: [],
+        templates: [],
         created_at: now
       });
 
@@ -129,6 +132,7 @@ for (const { driver, create, skip } of databases) {
         syndication_level: null,
         currency_codes: [],
         attribute_mappings: [],
+        templates: [],
         created_at: now
       };
       await db.locales.createChannel(channel);
@@ -142,7 +146,8 @@ for (const { driver, create, skip } of databases) {
             category_trees: [],
             syndication_level: 2,
             currency_codes: [],
-            attribute_mappings: []
+            attribute_mappings: [],
+            templates: []
           })
         )
       ).toBe(true);
@@ -154,7 +159,8 @@ for (const { driver, create, skip } of databases) {
         category_trees: [],
         syndication_level: 2,
         currency_codes: [],
-        attribute_mappings: []
+        attribute_mappings: [],
+        templates: []
       });
       expect(
         await db.core.transaction(tx =>
@@ -165,7 +171,8 @@ for (const { driver, create, skip } of databases) {
             category_trees: [],
             syndication_level: null,
             currency_codes: [],
-            attribute_mappings: []
+            attribute_mappings: [],
+            templates: []
           })
         )
       ).toBe(false);
@@ -179,7 +186,8 @@ for (const { driver, create, skip } of databases) {
               category_trees: [],
               syndication_level: null,
               currency_codes: [],
-              attribute_mappings: []
+              attribute_mappings: [],
+              templates: []
             })
           )
         )
@@ -229,7 +237,10 @@ for (const { driver, create, skip } of databases) {
         category_trees: [],
         syndication_level: null,
         currency_codes: ['SEK', 'EUR'],
-        attribute_mappings: [{ attribute_id: 'a1', target_field: 'manufacturer' }],
+        attribute_mappings: [
+          { ...NO_MAPPING_SETTINGS, attribute_id: 'a1', target_field: 'manufacturer' }
+        ],
+        templates: [],
         created_at: now
       };
       await db.locales.createChannel(channel);
@@ -249,20 +260,34 @@ for (const { driver, create, skip } of databases) {
         syndication_level: null,
         currency_codes: [],
         attribute_mappings: [
-          { attribute_id: 'a1', target_field: 'maker' },
-          { attribute_id: 'a2', target_field: 'colour' }
+          {
+            ...NO_MAPPING_SETTINGS,
+            attribute_id: 'a1',
+            target_field: 'maker',
+            value_map: { Acme: 'ACME' },
+            locale_value_maps: { sv: { Acme: 'Akme' } }
+          },
+          {
+            ...NO_MAPPING_SETTINGS,
+            attribute_id: 'a2',
+            target_field: 'colour',
+            unit: 'cm',
+            decimals: 1
+          }
+        ],
+        templates: [
+          { target_field: 'title', template: '{brand}', locale_templates: { sv: 'Av {brand}' } }
         ]
       };
       await db.core.transaction(tx => tx.locales.updateChannel('default', 'web', changes));
       const updated = await db.locales.getChannel('default', 'web');
       expect(updated?.currency_codes).toEqual([]);
-      expect(updated?.attribute_mappings).toEqual([
-        { attribute_id: 'a2', target_field: 'colour' },
-        { attribute_id: 'a1', target_field: 'maker' }
-      ]);
+      expect(updated?.attribute_mappings).toEqual([...changes.attribute_mappings].reverse());
+      expect(updated?.templates).toEqual(changes.templates);
+      expect((await db.locales.listChannels('default'))[0]?.templates).toEqual(changes.templates);
 
       // A field name serves one attribute, and the attribute must exist
-      const mapped = (mappings: { attribute_id: string; target_field: string }[]) =>
+      const mapped = (mappings: ChannelAttributeMapping[]) =>
         codeOf(
           db.core.transaction(tx =>
             tx.locales.updateChannel('default', 'web', { ...changes, attribute_mappings: mappings })
@@ -270,11 +295,13 @@ for (const { driver, create, skip } of databases) {
         );
       expect(
         await mapped([
-          { attribute_id: 'a1', target_field: 'x' },
-          { attribute_id: 'a2', target_field: 'x' }
+          { ...NO_MAPPING_SETTINGS, attribute_id: 'a1', target_field: 'x' },
+          { ...NO_MAPPING_SETTINGS, attribute_id: 'a2', target_field: 'x' }
         ])
       ).toBe('unique');
-      expect(await mapped([{ attribute_id: 'missing', target_field: 'x' }])).toBe('foreign');
+      expect(
+        await mapped([{ ...NO_MAPPING_SETTINGS, attribute_id: 'missing', target_field: 'x' }])
+      ).toBe('foreign');
 
       expect(await db.core.transaction(tx => tx.locales.deleteChannel('default', 'web'))).toBe(
         true
@@ -294,6 +321,7 @@ for (const { driver, create, skip } of databases) {
         syndication_level: null,
         currency_codes: [],
         attribute_mappings: [],
+        templates: [],
         created_at: now
       });
 
@@ -314,6 +342,7 @@ for (const { driver, create, skip } of databases) {
               syndication_level: null,
               currency_codes: [],
               attribute_mappings: [],
+              templates: [],
               created_at: now
             })
           )

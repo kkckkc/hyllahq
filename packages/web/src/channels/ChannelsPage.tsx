@@ -131,10 +131,10 @@ export const ChannelsPage = () => {
                   )}
                 </TableCell>
                 <TableCell>
-                  {channel.attribute_mappings.length === 0 ? (
+                  {channel.attribute_mappings.length + channel.templates.length === 0 ? (
                     <span className={styles.muted}>{t('common.none')}</span>
                   ) : (
-                    channel.attribute_mappings.length
+                    channel.attribute_mappings.length + channel.templates.length
                   )}
                 </TableCell>
                 <TableCell>{describeLevel(channel.syndication_level)}</TableCell>

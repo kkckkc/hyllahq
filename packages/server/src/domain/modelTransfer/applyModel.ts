@@ -503,11 +503,12 @@ const planSteps = ({
       syndication_level: item.syndication_level,
       currency_codes: item.currencies,
       attribute_mappings: await Promise.all(
-        item.mappings.map(async mapping => ({
-          attribute_id: await lookup.attributeId(mapping.attribute),
-          target_field: mapping.target_field
+        item.mappings.map(async ({ attribute, ...mapping }) => ({
+          ...mapping,
+          attribute_id: await lookup.attributeId(attribute)
         }))
-      )
+      ),
+      templates: item.templates
     };
     const mine = keyed(current, 'channels').get(item.code);
     if (!mine) await api.channels.create({ workspace, code: item.code, ...definition });

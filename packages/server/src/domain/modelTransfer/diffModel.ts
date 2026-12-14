@@ -1,3 +1,4 @@
+import { parseTemplate, placeholdersOf } from '@hyllahq/api-types/channelTemplate';
 import {
   MODEL_SECTIONS,
   type ModelChange,
@@ -88,7 +89,8 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
     locales: sorted(item.locales),
     currencies: sorted(item.currencies),
     category_trees: sortedBy(item.category_trees, link => `${link.tree}/${link.role}`),
-    mappings: sortedBy(item.mappings, mapping => mapping.attribute)
+    mappings: sortedBy(item.mappings, mapping => mapping.attribute),
+    templates: sortedBy(item.templates, template => template.target_field)
   }),
   relation_types: item => ({
     ...item,
@@ -332,6 +334,17 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
         mappings: [
           ...channel.mappings,
           ...mine.mappings.filter(mapping => local.attributes.has(mapping.attribute))
+        ],
+        templates: [
+          ...channel.templates,
+          // Templates that insert an attribute only this workspace has
+          ...mine.templates.filter(
+            template =>
+              !channel.templates.some(t => t.target_field === template.target_field) &&
+              [template.template, ...Object.values(template.locale_templates)].some(text =>
+                placeholdersOf(parseTemplate(text)).some(code => local.attributes.has(code))
+              )
+          )
         ],
         assets: {
           ...channel.assets,

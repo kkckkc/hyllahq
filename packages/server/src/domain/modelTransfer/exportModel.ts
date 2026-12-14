@@ -1,3 +1,4 @@
+import { applicableMapping, overridesFor } from '@hyllahq/api-types/channelMappings';
 import {
   MODEL_FORMAT,
   MODEL_VERSION,
@@ -79,6 +80,8 @@ export const exportModel = async (
 
   const groupById = byId(groups);
   const attributeById = byId(attributes);
+  const attributeTypes = new Map(attributes.map(attribute => [attribute.id, attribute.type]));
+  const localeCodes = new Set(locales.map(locale => locale.code));
   const typeById = byId(types);
   const familyById = byId(families);
 
@@ -132,9 +135,18 @@ export const exportModel = async (
       })),
       syndication_level: channel.syndication_level,
       currencies: channel.currency_codes,
-      mappings: channel.attribute_mappings.map(mapping => ({
-        attribute: attributeCode(mapping.attribute_id),
-        target_field: mapping.target_field
+      // Without settings the attribute can no longer take, which an import would refuse
+      mappings: channel.attribute_mappings.map(mapping => {
+        const { attribute_id, ...settings } = applicableMapping(
+          mapping,
+          attributeTypes.get(mapping.attribute_id) ?? '',
+          localeCodes
+        );
+        return { attribute: attributeCode(attribute_id), ...settings };
+      }),
+      templates: channel.templates.map(template => ({
+        ...template,
+        locale_templates: overridesFor(template.locale_templates, localeCodes)
       })),
       assets: {
         video: assets.video,
