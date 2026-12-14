@@ -28,6 +28,7 @@ import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import { ChannelAssetsDialog } from './ChannelAssetsDialog';
 import { ChannelDialog } from './ChannelDialog';
+import { DeliveryTargetsPanel } from './DeliveryTargetsPanel';
 import { describeLevel, TREE_ROLE_LABELS } from './channelDraft';
 import { channelsQuery } from './channelQueries';
 import styles from './ChannelsPage.module.css';
@@ -45,6 +46,7 @@ export const ChannelsPage = () => {
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [deleting, setDeleting] = useState<Channel | null>(null);
   const [assetsOf, setAssetsOf] = useState<Channel | null>(null);
+  const [deliveriesOf, setDeliveriesOf] = useState<Channel | null>(null);
   const canEdit = useCan('schema.edit');
 
   const remove = useMutation({
@@ -89,7 +91,7 @@ export const ChannelsPage = () => {
               <TableHead>{t('channels.currencies')}</TableHead>
               <TableHead>{t('channels.mappedFields')}</TableHead>
               <TableHead>{t('channels.publishes')}</TableHead>
-              {canEdit && <TableHead />}
+              <TableHead />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -138,39 +140,49 @@ export const ChannelsPage = () => {
                   )}
                 </TableCell>
                 <TableCell>{describeLevel(channel.syndication_level)}</TableCell>
-                {canEdit && (
-                  <TableCell>
-                    <span className={styles.actions}>
-                      <Button
-                        variant="ghost"
-                        tone="neutral"
-                        size="sm"
-                        onClick={() => setDialog({ channel })}
-                      >
-                        {t('common.edit')}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        tone="neutral"
-                        size="sm"
-                        onClick={() => setAssetsOf(channel)}
-                      >
-                        {t('common.assets')}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        tone="danger"
-                        size="sm"
-                        onClick={() => {
-                          remove.reset();
-                          setDeleting(channel);
-                        }}
-                      >
-                        {t('common.delete')}
-                      </Button>
-                    </span>
-                  </TableCell>
-                )}
+                <TableCell>
+                  <span className={styles.actions}>
+                    <Button
+                      variant="ghost"
+                      tone="neutral"
+                      size="sm"
+                      onClick={() => setDeliveriesOf(channel)}
+                    >
+                      {t('channels.deliveries')}
+                    </Button>
+                    {canEdit && (
+                      <>
+                        <Button
+                          variant="ghost"
+                          tone="neutral"
+                          size="sm"
+                          onClick={() => setDialog({ channel })}
+                        >
+                          {t('common.edit')}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          tone="neutral"
+                          size="sm"
+                          onClick={() => setAssetsOf(channel)}
+                        >
+                          {t('common.assets')}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          tone="danger"
+                          size="sm"
+                          onClick={() => {
+                            remove.reset();
+                            setDeleting(channel);
+                          }}
+                        >
+                          {t('common.delete')}
+                        </Button>
+                      </>
+                    )}
+                  </span>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -191,6 +203,13 @@ export const ChannelsPage = () => {
           key={assetsOf.code}
           channel={assetsOf}
           onClose={() => setAssetsOf(null)}
+        />
+      )}
+      {deliveriesOf && (
+        <DeliveryTargetsPanel
+          key={deliveriesOf.code}
+          channel={deliveriesOf}
+          onClose={() => setDeliveriesOf(null)}
         />
       )}
       <AlertDialog open={deleting !== null} onOpenChange={open => !open && setDeleting(null)}>

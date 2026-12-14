@@ -1,0 +1,130 @@
+import type postgres from 'postgres';
+import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
+import type { DeliveriesDatabase, DeliveryRunDb, DeliveryTargetDb } from './deliveriesDatabase';
+
+export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements DeliveriesDatabase {
+  private json(value: unknown) {
+    return value == null ? null : this.sql.json(value as postgres.JSONValue);
+  }
+
+  async listTargets(workspaceId: string, channelCode: string) {
+    return [
+      ...(await this.sql<DeliveryTargetDb[]>`
+        SELECT * FROM delivery_target
+        WHERE workspace_id = ${workspaceId} AND channel_code = ${channelCode}
+        ORDER BY name, id
+      `.catch(normalizePostgresError))
+    ];
+  }
+
+  async getTarget(workspaceId: string, channelCode: string, id: string) {
+    const rows = await this.sql<DeliveryTargetDb[]>`
+      SELECT * FROM delivery_target
+      WHERE workspace_id = ${workspaceId} AND channel_code = ${channelCode} AND id = ${id}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async getTargetById(id: string) {
+    const rows = await this.sql<DeliveryTargetDb[]>`
+      SELECT * FROM delivery_target WHERE id = ${id}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async createTarget(target: DeliveryTargetDb) {
+    await this.sql`
+      INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
+        config, secret_encrypted, enabled, recurrence, owner_user_id, reach, schedule_id,
+        created_at, updated_at)
+      VALUES (${target.id}, ${target.workspace_id}, ${target.channel_code}, ${target.name},
+        ${target.method}, ${target.format}, ${target.locale}, ${this.json(target.config)},
+        ${target.secret_encrypted}, ${target.enabled}, ${this.json(target.recurrence)},
+        ${target.owner_user_id}, ${this.json(target.reach)}, ${target.schedule_id},
+        ${target.created_at}, ${target.updated_at})
+    `.catch(normalizePostgresError);
+  }
+
+  async updateTarget(target: DeliveryTargetDb) {
+    const result = await this.sql`
+      UPDATE delivery_target SET name = ${target.name}, method = ${target.method},
+        format = ${target.format}, locale = ${target.locale}, config = ${this.json(target.config)},
+        secret_encrypted = ${target.secret_encrypted}, enabled = ${target.enabled},
+        recurrence = ${this.json(target.recurrence)}, owner_user_id = ${target.owner_user_id},
+        reach = ${this.json(target.reach)}, schedule_id = ${target.schedule_id},
+        updated_at = ${target.updated_at}
+      WHERE workspace_id = ${target.workspace_id} AND channel_code = ${target.channel_code}
+        AND id = ${target.id}
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
+  async deleteTarget(workspaceId: string, channelCode: string, id: string) {
+    const result = await this.sql`
+      DELETE FROM delivery_target
+      WHERE workspace_id = ${workspaceId} AND channel_code = ${channelCode} AND id = ${id}
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
+  async createRun(run: DeliveryRunDb) {
+    await this.sql`
+      INSERT INTO delivery_run (id, target_id, job_run_id, trigger_kind, status, records, bytes,
+        file_id, error, created_at, started_at, finished_at)
+      VALUES (${run.id}, ${run.target_id}, ${run.job_run_id}, ${run.trigger_kind}, ${run.status},
+        ${run.records}, ${run.bytes}, ${run.file_id}, ${run.error}, ${run.created_at},
+        ${run.started_at}, ${run.finished_at})
+    `.catch(normalizePostgresError);
+  }
+
+  async getRun(targetId: string, id: string) {
+    const rows = await this.sql<DeliveryRunDb[]>`
+      SELECT * FROM delivery_run WHERE target_id = ${targetId} AND id = ${id}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async getRunByJobRun(jobRunId: string) {
+    const rows = await this.sql<DeliveryRunDb[]>`
+      SELECT * FROM delivery_run WHERE job_run_id = ${jobRunId}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async updateRun(run: DeliveryRunDb) {
+    await this.sql`
+      UPDATE delivery_run SET status = ${run.status}, records = ${run.records},
+        bytes = ${run.bytes}, file_id = ${run.file_id}, error = ${run.error},
+        started_at = ${run.started_at}, finished_at = ${run.finished_at}
+      WHERE id = ${run.id}
+    `.catch(normalizePostgresError);
+  }
+
+  async listRuns(targetId: string, limit: number) {
+    return [
+      ...(await this.sql<DeliveryRunDb[]>`
+        SELECT * FROM delivery_run WHERE target_id = ${targetId}
+        ORDER BY created_at DESC, id DESC LIMIT ${limit}
+      `.catch(normalizePostgresError))
+    ];
+  }
+
+  async hasActiveRun(targetId: string) {
+    // A run whose job run was cancelled or lost stays unfinished, but is not active
+    const rows = await this.sql`
+      SELECT 1 FROM delivery_run r LEFT JOIN job_run j ON j.id = r.job_run_id
+      WHERE r.target_id = ${targetId} AND r.status IN ('queued', 'running')
+        AND (r.job_run_id IS NULL OR j.status IN ('queued', 'running'))
+      LIMIT 1
+    `.catch(normalizePostgresError);
+    return rows.length > 0;
+  }
+
+  async deleteRunsBefore(before: Date) {
+    const result = await this.sql`
+      DELETE FROM delivery_run
+      WHERE created_at < ${before} AND status IN ('succeeded', 'failed')
+    `.catch(normalizePostgresError);
+    return result.count;
+  }
+}

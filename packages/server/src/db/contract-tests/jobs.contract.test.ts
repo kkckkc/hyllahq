@@ -193,6 +193,15 @@ for (const { driver, create, skip } of databases) {
       expect(await materializeDueSchedules(db, later(3_600_000))).toBe(0);
     });
 
+    it('deletes a schedule', async () => {
+      await ensureSystemSchedules(db, [schedule], now);
+      const { id } = (await db.jobs.listSchedules())[0]!;
+
+      expect(await db.jobs.deleteSchedule(id)).toBe(true);
+      expect(await db.jobs.deleteSchedule(id)).toBe(false);
+      expect(await db.jobs.getSchedule(id)).toBeNull();
+    });
+
     it('triggers a schedule once while its run is unfinished', async () => {
       await ensureSystemSchedules(db, [schedule], now);
       const { id } = (await db.jobs.listSchedules())[0]!;

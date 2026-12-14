@@ -1,0 +1,37 @@
+import { DELIVERY_JOB_TYPE } from '@hyllahq/api-types/deliveriesContract';
+import type { DatabaseAdapter } from '../../db/database';
+import { ensureSystemSchedules, setScheduleEnabled } from '../jobs/scheduling';
+import type { DeliveryTargetDb } from './db/deliveriesDatabase';
+
+const scheduleName = (targetId: string) => `delivery:${targetId}`;
+
+/**
+ * Makes the job schedule of a target match it: one while the target has a recurrence, enabled as
+ * the target is, and none otherwise. Returns the id of the schedule, or null. Call it outside a
+ * transaction, once the target is saved.
+ */
+export const syncDeliverySchedule = async (
+  db: DatabaseAdapter,
+  target: Pick<DeliveryTargetDb, 'id' | 'recurrence' | 'enabled'>
+): Promise<string | null> => {
+  const name = scheduleName(target.id);
+  if (target.recurrence === null) {
+    const existing = await db.jobs.getScheduleByName(name);
+    if (existing !== null) await db.jobs.deleteSchedule(existing.id);
+    return null;
+  }
+  await ensureSystemSchedules(db, [
+    {
+      name,
+      jobType: DELIVERY_JOB_TYPE,
+      recurrence: target.recurrence,
+      payload: { target_id: target.id }
+    }
+  ]);
+  const schedule = await setScheduleEnabled(
+    db,
+    (await db.jobs.getScheduleByName(name))!.id,
+    target.enabled
+  );
+  return schedule?.id ?? null;
+};

@@ -198,6 +198,14 @@ describe('loadJobServerConfig', () => {
     expect(config.jobRunRetentionDays).toBe(30);
   });
 
+  it('reads the key that stored delivery credentials are decrypted with', () => {
+    expect(loadJobServerConfig({}).ai.encryption).toBeUndefined();
+    expect(loadJobServerConfig({ AI_ENCRYPTION_KEY: 'k'.repeat(32) }).ai.encryption).toEqual({
+      key: 'k'.repeat(32),
+      salt: 'hyllahq-ai'
+    });
+  });
+
   it.each([
     [{ SECURITY_EVENT_RETENTION_DAYS: '0' }, 'SECURITY_EVENT_RETENTION_DAYS'],
     [{ JOB_SERVER_LEASE_DURATION_MS: '1000' }, 'must be greater than']

@@ -5,6 +5,7 @@ import { SqliteRequirementsDatabase } from '../domain/requirements/db/sqliteRequ
 import { SqliteAttributesDatabase } from '../domain/attributes/db/sqliteAttributes';
 import { SqliteAuthDatabase } from '../domain/auth/db/sqliteAuth';
 import { SqliteCatalogsDatabase } from '../domain/catalogs/db/sqliteCatalogs';
+import { SqliteDeliveriesDatabase } from '../domain/deliveries/db/sqliteDeliveries';
 import { SqliteCategoriesDatabase } from '../domain/categories/db/sqliteCategories';
 import { SqliteMergesDatabase } from '../domain/merges/db/sqliteMerges';
 import { SqliteRelationsDatabase } from '../domain/relations/db/sqliteRelations';
@@ -52,6 +53,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   const conflicts = new SqliteConflictsDatabase(db);
   const locales = new SqliteLocalesDatabase(db);
   const catalogs = new SqliteCatalogsDatabase(db);
+  const deliveries = new SqliteDeliveriesDatabase(db);
   const externalIdentifiers = new SqliteExternalIdentifiersDatabase(db);
   const variants = new SqliteVariantsDatabase(db);
   const categories = new SqliteCategoriesDatabase(db);
@@ -90,6 +92,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     conflicts,
     locales,
     catalogs,
+    deliveries,
     externalIdentifiers,
     variants,
     categories,
@@ -146,6 +149,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     conflicts,
     locales,
     catalogs,
+    deliveries,
     externalIdentifiers,
     variants,
     categories,

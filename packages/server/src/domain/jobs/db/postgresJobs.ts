@@ -66,6 +66,13 @@ export class PostgresJobsDatabase extends PostgresDatabaseBase implements JobsDa
     `.catch(normalizePostgresError);
   }
 
+  async deleteSchedule(id: string) {
+    const result = await this.sql`
+      DELETE FROM job_schedule WHERE id = ${id}
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
   async getSchedule(id: string) {
     const rows = await this.sql<JobScheduleDb[]>`
       SELECT * FROM job_schedule WHERE id = ${id}

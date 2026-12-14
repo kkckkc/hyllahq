@@ -39833,6 +39833,1810 @@
         }
       }
     },
+    "/workspaces/{workspace}/channels/{channel}/deliveries": {
+      "get": {
+        "operationId": "deliveries.list",
+        "description": "Access: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "workspace": {
+                        "type": "string"
+                      },
+                      "channel": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "method": {
+                        "enum": [
+                          "file",
+                          "http",
+                          "s3",
+                          "sftp"
+                        ],
+                        "type": "string"
+                      },
+                      "format": {
+                        "enum": [
+                          "json",
+                          "csv"
+                        ],
+                        "type": "string"
+                      },
+                      "locale": {
+                        "type": "string",
+                        "description": "The locale of the values; empty for none"
+                      },
+                      "config": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                            "maxLength": 2000,
+                            "format": "uri"
+                          },
+                          "bucket": {
+                            "type": "string",
+                            "minLength": 3,
+                            "maxLength": 63
+                          },
+                          "prefix": {
+                            "type": "string",
+                            "maxLength": 500,
+                            "description": "Put before the name of the file"
+                          },
+                          "region": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 50
+                          },
+                          "endpoint": {
+                            "type": "string",
+                            "maxLength": 2000,
+                            "format": "uri",
+                            "description": "For S3-compatible services; leave out for AWS S3"
+                          },
+                          "access_key_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "host": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 255
+                          },
+                          "port": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 65535
+                          },
+                          "path": {
+                            "type": "string",
+                            "maxLength": 500,
+                            "description": "The directory the file is put in"
+                          },
+                          "username": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "host_key_sha256": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "description": "The SHA-256 fingerprint of the host key of the server, as `ssh-keygen -lf` prints it (SHA256:...)"
+                          }
+                        }
+                      },
+                      "has_secret": {
+                        "type": "boolean",
+                        "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp. It is never returned"
+                      },
+                      "enabled": {
+                        "type": "boolean",
+                        "description": "A disabled target is not delivered on its schedule"
+                      },
+                      "recurrence": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "const": "interval"
+                                  },
+                                  "minutes": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 525600
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "minutes"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "const": "daily"
+                                  },
+                                  "timeUtc": {
+                                    "type": "string",
+                                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "timeUtc"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "const": "weekly"
+                                  },
+                                  "weekdayUtc": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 6,
+                                    "description": "0 is Sunday"
+                                  },
+                                  "timeUtc": {
+                                    "type": "string",
+                                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "weekdayUtc",
+                                  "timeUtc"
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Null for manual deliveries only"
+                      },
+                      "owner": {
+                        "type": "string",
+                        "description": "The user whose access a delivery uses: who saved the target last"
+                      },
+                      "last_run": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "target_id": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "enum": [
+                                  "queued",
+                                  "running",
+                                  "succeeded",
+                                  "failed"
+                                ],
+                                "type": "string"
+                              },
+                              "trigger": {
+                                "enum": [
+                                  "manual",
+                                  "schedule"
+                                ],
+                                "type": "string"
+                              },
+                              "records": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "Records in the delivery"
+                              },
+                              "bytes": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "The size of what was delivered"
+                              },
+                              "file_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The file kept for a download, for the file method"
+                              },
+                              "can_download": {
+                                "type": "boolean",
+                                "description": "The caller may download the file: they can see all the data it holds"
+                              },
+                              "error": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "created_at": {
+                                "type": "string"
+                              },
+                              "started_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "finished_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "target_id",
+                              "status",
+                              "trigger",
+                              "records",
+                              "bytes",
+                              "file_id",
+                              "can_download",
+                              "error",
+                              "created_at",
+                              "started_at",
+                              "finished_at"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "updated_at": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "workspace",
+                      "channel",
+                      "name",
+                      "method",
+                      "format",
+                      "locale",
+                      "config",
+                      "has_secret",
+                      "enabled",
+                      "recurrence",
+                      "owner",
+                      "last_run",
+                      "created_at",
+                      "updated_at"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "deliveries.create",
+        "description": "The credentials of every method but file need AI_ENCRYPTION_KEY to be set on the server. Private network addresses are refused unless the installation allows them for webhooks\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "method": {
+                    "enum": [
+                      "file",
+                      "http",
+                      "s3",
+                      "sftp"
+                    ],
+                    "type": "string"
+                  },
+                  "format": {
+                    "enum": [
+                      "json",
+                      "csv"
+                    ],
+                    "type": "string",
+                    "default": "json"
+                  },
+                  "locale": {
+                    "type": "string",
+                    "maxLength": 35,
+                    "default": ""
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "url": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "format": "uri"
+                      },
+                      "bucket": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 63
+                      },
+                      "prefix": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "description": "Put before the name of the file"
+                      },
+                      "region": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 50
+                      },
+                      "endpoint": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "format": "uri",
+                        "description": "For S3-compatible services; leave out for AWS S3"
+                      },
+                      "access_key_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "host": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      },
+                      "port": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 65535
+                      },
+                      "path": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "description": "The directory the file is put in"
+                      },
+                      "username": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "host_key_sha256": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "description": "The SHA-256 fingerprint of the host key of the server, as `ssh-keygen -lf` prints it (SHA256:...)"
+                      }
+                    },
+                    "default": {}
+                  },
+                  "secret": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  },
+                  "enabled": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "recurrence": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "interval"
+                              },
+                              "minutes": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 525600
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "minutes"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "daily"
+                              },
+                              "timeUtc": {
+                                "type": "string",
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "timeUtc"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "weekly"
+                              },
+                              "weekdayUtc": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6,
+                                "description": "0 is Sunday"
+                              },
+                              "timeUtc": {
+                                "type": "string",
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "weekdayUtc",
+                              "timeUtc"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  }
+                },
+                "required": [
+                  "name",
+                  "method"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "channel": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "method": {
+                      "enum": [
+                        "file",
+                        "http",
+                        "s3",
+                        "sftp"
+                      ],
+                      "type": "string"
+                    },
+                    "format": {
+                      "enum": [
+                        "json",
+                        "csv"
+                      ],
+                      "type": "string"
+                    },
+                    "locale": {
+                      "type": "string",
+                      "description": "The locale of the values; empty for none"
+                    },
+                    "config": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "maxLength": 2000,
+                          "format": "uri"
+                        },
+                        "bucket": {
+                          "type": "string",
+                          "minLength": 3,
+                          "maxLength": 63
+                        },
+                        "prefix": {
+                          "type": "string",
+                          "maxLength": 500,
+                          "description": "Put before the name of the file"
+                        },
+                        "region": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 50
+                        },
+                        "endpoint": {
+                          "type": "string",
+                          "maxLength": 2000,
+                          "format": "uri",
+                          "description": "For S3-compatible services; leave out for AWS S3"
+                        },
+                        "access_key_id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "host": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 255
+                        },
+                        "port": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 65535
+                        },
+                        "path": {
+                          "type": "string",
+                          "maxLength": 500,
+                          "description": "The directory the file is put in"
+                        },
+                        "username": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "host_key_sha256": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "description": "The SHA-256 fingerprint of the host key of the server, as `ssh-keygen -lf` prints it (SHA256:...)"
+                        }
+                      }
+                    },
+                    "has_secret": {
+                      "type": "boolean",
+                      "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp. It is never returned"
+                    },
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "A disabled target is not delivered on its schedule"
+                    },
+                    "recurrence": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "const": "interval"
+                                },
+                                "minutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 525600
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "minutes"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "const": "daily"
+                                },
+                                "timeUtc": {
+                                  "type": "string",
+                                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "timeUtc"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "const": "weekly"
+                                },
+                                "weekdayUtc": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 6,
+                                  "description": "0 is Sunday"
+                                },
+                                "timeUtc": {
+                                  "type": "string",
+                                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "weekdayUtc",
+                                "timeUtc"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null for manual deliveries only"
+                    },
+                    "owner": {
+                      "type": "string",
+                      "description": "The user whose access a delivery uses: who saved the target last"
+                    },
+                    "last_run": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "target_id": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "enum": [
+                                "queued",
+                                "running",
+                                "succeeded",
+                                "failed"
+                              ],
+                              "type": "string"
+                            },
+                            "trigger": {
+                              "enum": [
+                                "manual",
+                                "schedule"
+                              ],
+                              "type": "string"
+                            },
+                            "records": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Records in the delivery"
+                            },
+                            "bytes": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "The size of what was delivered"
+                            },
+                            "file_id": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The file kept for a download, for the file method"
+                            },
+                            "can_download": {
+                              "type": "boolean",
+                              "description": "The caller may download the file: they can see all the data it holds"
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "created_at": {
+                              "type": "string"
+                            },
+                            "started_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "finished_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "target_id",
+                            "status",
+                            "trigger",
+                            "records",
+                            "bytes",
+                            "file_id",
+                            "can_download",
+                            "error",
+                            "created_at",
+                            "started_at",
+                            "finished_at"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "workspace",
+                    "channel",
+                    "name",
+                    "method",
+                    "format",
+                    "locale",
+                    "config",
+                    "has_secret",
+                    "enabled",
+                    "recurrence",
+                    "owner",
+                    "last_run",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/deliveries/{id}": {
+      "patch": {
+        "operationId": "deliveries.update",
+        "description": "Fields left out are kept; config is replaced as a whole. A stored secret is kept only while the method and where it is sent stay the same, otherwise it must be given again; null removes it. The caller becomes the owner of the target\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "method": {
+                    "enum": [
+                      "file",
+                      "http",
+                      "s3",
+                      "sftp"
+                    ],
+                    "type": "string"
+                  },
+                  "format": {
+                    "enum": [
+                      "json",
+                      "csv"
+                    ],
+                    "type": "string"
+                  },
+                  "locale": {
+                    "type": "string",
+                    "maxLength": 35
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "url": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "format": "uri"
+                      },
+                      "bucket": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 63
+                      },
+                      "prefix": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "description": "Put before the name of the file"
+                      },
+                      "region": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 50
+                      },
+                      "endpoint": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "format": "uri",
+                        "description": "For S3-compatible services; leave out for AWS S3"
+                      },
+                      "access_key_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "host": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                      },
+                      "port": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 65535
+                      },
+                      "path": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "description": "The directory the file is put in"
+                      },
+                      "username": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "host_key_sha256": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "description": "The SHA-256 fingerprint of the host key of the server, as `ssh-keygen -lf` prints it (SHA256:...)"
+                      }
+                    }
+                  },
+                  "secret": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "recurrence": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "interval"
+                              },
+                              "minutes": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 525600
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "minutes"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "daily"
+                              },
+                              "timeUtc": {
+                                "type": "string",
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "timeUtc"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "weekly"
+                              },
+                              "weekdayUtc": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6,
+                                "description": "0 is Sunday"
+                              },
+                              "timeUtc": {
+                                "type": "string",
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "weekdayUtc",
+                              "timeUtc"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "channel": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "method": {
+                      "enum": [
+                        "file",
+                        "http",
+                        "s3",
+                        "sftp"
+                      ],
+                      "type": "string"
+                    },
+                    "format": {
+                      "enum": [
+                        "json",
+                        "csv"
+                      ],
+                      "type": "string"
+                    },
+                    "locale": {
+                      "type": "string",
+                      "description": "The locale of the values; empty for none"
+                    },
+                    "config": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "maxLength": 2000,
+                          "format": "uri"
+                        },
+                        "bucket": {
+                          "type": "string",
+                          "minLength": 3,
+                          "maxLength": 63
+                        },
+                        "prefix": {
+                          "type": "string",
+                          "maxLength": 500,
+                          "description": "Put before the name of the file"
+                        },
+                        "region": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 50
+                        },
+                        "endpoint": {
+                          "type": "string",
+                          "maxLength": 2000,
+                          "format": "uri",
+                          "description": "For S3-compatible services; leave out for AWS S3"
+                        },
+                        "access_key_id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "host": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 255
+                        },
+                        "port": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 65535
+                        },
+                        "path": {
+                          "type": "string",
+                          "maxLength": 500,
+                          "description": "The directory the file is put in"
+                        },
+                        "username": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "host_key_sha256": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "description": "The SHA-256 fingerprint of the host key of the server, as `ssh-keygen -lf` prints it (SHA256:...)"
+                        }
+                      }
+                    },
+                    "has_secret": {
+                      "type": "boolean",
+                      "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp. It is never returned"
+                    },
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "A disabled target is not delivered on its schedule"
+                    },
+                    "recurrence": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "const": "interval"
+                                },
+                                "minutes": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 525600
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "minutes"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "const": "daily"
+                                },
+                                "timeUtc": {
+                                  "type": "string",
+                                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "timeUtc"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "const": "weekly"
+                                },
+                                "weekdayUtc": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 6,
+                                  "description": "0 is Sunday"
+                                },
+                                "timeUtc": {
+                                  "type": "string",
+                                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "weekdayUtc",
+                                "timeUtc"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null for manual deliveries only"
+                    },
+                    "owner": {
+                      "type": "string",
+                      "description": "The user whose access a delivery uses: who saved the target last"
+                    },
+                    "last_run": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "target_id": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "enum": [
+                                "queued",
+                                "running",
+                                "succeeded",
+                                "failed"
+                              ],
+                              "type": "string"
+                            },
+                            "trigger": {
+                              "enum": [
+                                "manual",
+                                "schedule"
+                              ],
+                              "type": "string"
+                            },
+                            "records": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Records in the delivery"
+                            },
+                            "bytes": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "The size of what was delivered"
+                            },
+                            "file_id": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The file kept for a download, for the file method"
+                            },
+                            "can_download": {
+                              "type": "boolean",
+                              "description": "The caller may download the file: they can see all the data it holds"
+                            },
+                            "error": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "created_at": {
+                              "type": "string"
+                            },
+                            "started_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "finished_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "target_id",
+                            "status",
+                            "trigger",
+                            "records",
+                            "bytes",
+                            "file_id",
+                            "can_download",
+                            "error",
+                            "created_at",
+                            "started_at",
+                            "finished_at"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "workspace",
+                    "channel",
+                    "name",
+                    "method",
+                    "format",
+                    "locale",
+                    "config",
+                    "has_secret",
+                    "enabled",
+                    "recurrence",
+                    "owner",
+                    "last_run",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deliveries.delete",
+        "description": "Access: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/deliveries/{id}/run": {
+      "post": {
+        "operationId": "deliveries.run",
+        "description": "Deliver now: queues a delivery and returns its run, which is followed with runs.list. The hook for systems that deliver when something happens, such as a release being published\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "target_id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "queued",
+                        "running",
+                        "succeeded",
+                        "failed"
+                      ],
+                      "type": "string"
+                    },
+                    "trigger": {
+                      "enum": [
+                        "manual",
+                        "schedule"
+                      ],
+                      "type": "string"
+                    },
+                    "records": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Records in the delivery"
+                    },
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The size of what was delivered"
+                    },
+                    "file_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The file kept for a download, for the file method"
+                    },
+                    "can_download": {
+                      "type": "boolean",
+                      "description": "The caller may download the file: they can see all the data it holds"
+                    },
+                    "error": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "started_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "finished_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "target_id",
+                    "status",
+                    "trigger",
+                    "records",
+                    "bytes",
+                    "file_id",
+                    "can_download",
+                    "error",
+                    "created_at",
+                    "started_at",
+                    "finished_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/deliveries/{id}/runs": {
+      "get": {
+        "operationId": "deliveries.runs.list",
+        "description": "Recent deliveries, newest first\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "target_id": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "queued",
+                          "running",
+                          "succeeded",
+                          "failed"
+                        ],
+                        "type": "string"
+                      },
+                      "trigger": {
+                        "enum": [
+                          "manual",
+                          "schedule"
+                        ],
+                        "type": "string"
+                      },
+                      "records": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Records in the delivery"
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "The size of what was delivered"
+                      },
+                      "file_id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The file kept for a download, for the file method"
+                      },
+                      "can_download": {
+                        "type": "boolean",
+                        "description": "The caller may download the file: they can see all the data it holds"
+                      },
+                      "error": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "started_at": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "finished_at": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "target_id",
+                      "status",
+                      "trigger",
+                      "records",
+                      "bytes",
+                      "file_id",
+                      "can_download",
+                      "error",
+                      "created_at",
+                      "started_at",
+                      "finished_at"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/deliveries/{id}/runs/{run}/file": {
+      "get": {
+        "operationId": "deliveries.runs.download",
+        "description": "The file of a delivery by the file method. For callers who can see all the data it holds\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "*/*"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/locales": {
       "get": {
         "operationId": "locales.list",

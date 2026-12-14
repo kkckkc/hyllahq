@@ -115,6 +115,10 @@ export class SqliteJobsDatabase extends SqliteDatabaseBase implements JobsDataba
     );
   }
 
+  async deleteSchedule(id: string) {
+    return this.run('DELETE FROM job_schedule WHERE id = ?', [id]).changes === 1;
+  }
+
   async getSchedule(id: string) {
     return this.get('SELECT * FROM job_schedule WHERE id = ?', [id], mapSchedule);
   }

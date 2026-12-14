@@ -1,8 +1,6 @@
 import { refreshAllCompleteness } from '../completeness/completenessService';
 import { type Channel, channelsContract } from '@hyllahq/api-types/channelsContract';
-import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
-import { isViewable } from '../workspace/recordAccess';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
@@ -15,9 +13,8 @@ import type { FileStorage } from '../../storage/fileStorage';
 import { recordChannelChange } from '../assets/assetLinkHistory';
 import { removeRenditionFiles } from '../assets/assetRenditionStore';
 import { openChangeSet } from '../history/historyService';
-import { flattenToLevel } from '../variants/flattenExport';
+import { exportChannel } from './channelExport';
 import { requireMappings, requireTemplates, requireUniqueFields } from './channelFieldRules';
-import { orVariantError } from '../variants/variantTree';
 
 type Context = { db: DatabaseAdapter; storage: FileStorage; event: AuthenticatedEvent };
 
@@ -265,7 +262,12 @@ const router = base.router({
       const renditions = await context.db.assetDelivery.listRenditions(input.workspace, {
         channel: input.channel
       });
+      const deliveries = await context.db.deliveries.listTargets(input.workspace, input.channel);
       await context.db.core.transaction(async tx => {
+        // The targets go with the channel, but their schedules do not
+        for (const { schedule_id } of deliveries) {
+          if (schedule_id !== null) await tx.jobs.deleteSchedule(schedule_id);
+        }
         await releaseAssetLinks(tx, input.workspace, context.event.context.user.id, input.channel);
         for (const rendition of renditions) {
           await tx.assetDelivery.deleteRendition(
@@ -296,14 +298,7 @@ const router = base.router({
         'Channel not found'
       );
       const locale = input.locale === '*' ? '' : input.locale;
-      if (!isViewable(localesAnywhere(context.event.context.access!, 'data.view'), locale)) {
-        throw new ORPCError('FORBIDDEN', {
-          message: 'You do not have access to this locale'
-        });
-      }
-      return orVariantError(
-        flattenToLevel(context.db, channel, locale, context.event.context.access!)
-      );
+      return exportChannel(context.db, channel, locale, context.event.context.access!);
     })
   }
 });

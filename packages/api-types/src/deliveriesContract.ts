@@ -1,0 +1,226 @@
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+import { access } from './accessMeta';
+
+export const DELIVERY_JOB_TYPE = 'delivery.channel';
+
+export const DELIVERY_METHODS = ['file', 'http', 's3', 'sftp'] as const;
+export const deliveryMethodSchema = z.enum(DELIVERY_METHODS);
+export type DeliveryMethod = z.infer<typeof deliveryMethodSchema>;
+
+export const DELIVERY_FORMATS = ['json', 'csv'] as const;
+export const deliveryFormatSchema = z.enum(DELIVERY_FORMATS);
+export type DeliveryFormat = z.infer<typeof deliveryFormatSchema>;
+
+export const DELIVERY_RUN_STATUSES = ['queued', 'running', 'succeeded', 'failed'] as const;
+export const deliveryRunStatusSchema = z.enum(DELIVERY_RUN_STATUSES);
+export type DeliveryRunStatus = z.infer<typeof deliveryRunStatusSchema>;
+
+export const DELIVERY_TRIGGERS = ['manual', 'schedule'] as const;
+export const deliveryTriggerSchema = z.enum(DELIVERY_TRIGGERS);
+
+/** The shortest time between scheduled deliveries. */
+export const MIN_DELIVERY_INTERVAL_MINUTES = 5;
+
+const timeUtc = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time as HH:mm, in UTC');
+
+export const deliveryRecurrenceSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('interval'),
+    minutes: z.number().int().min(MIN_DELIVERY_INTERVAL_MINUTES).max(525_600)
+  }),
+  z.object({ type: z.literal('daily'), timeUtc }),
+  z.object({
+    type: z.literal('weekly'),
+    weekdayUtc: z.number().int().min(0).max(6).describe('0 is Sunday'),
+    timeUtc
+  })
+]);
+export type DeliveryRecurrence = z.infer<typeof deliveryRecurrenceSchema>;
+
+/**
+ * Where a delivery goes, without its credentials. Which fields are used depends on the method:
+ * http takes url; s3 takes bucket, region, access_key_id and optionally prefix and endpoint; sftp
+ * takes host, port, path (the directory), username and host_key_sha256. Fields a method does not
+ * use are dropped.
+ */
+export const deliveryConfigSchema = z.object({
+  url: z
+    .url({ protocol: /^https?$/ })
+    .max(2000)
+    .optional(),
+  bucket: z.string().trim().min(3).max(63).optional(),
+  prefix: z.string().trim().max(500).optional().describe('Put before the name of the file'),
+  region: z.string().trim().min(1).max(50).optional(),
+  endpoint: z
+    .url({ protocol: /^https?$/ })
+    .max(2000)
+    .optional()
+    .describe('For S3-compatible services; leave out for AWS S3'),
+  access_key_id: z.string().trim().min(1).max(200).optional(),
+  host: z.string().trim().min(1).max(255).optional(),
+  port: z.number().int().min(1).max(65_535).optional(),
+  path: z.string().trim().max(500).optional().describe('The directory the file is put in'),
+  username: z.string().trim().min(1).max(200).optional(),
+  host_key_sha256: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe(
+      'The SHA-256 fingerprint of the host key of the server, as `ssh-keygen -lf` prints it (SHA256:...)'
+    )
+});
+export type DeliveryConfig = z.infer<typeof deliveryConfigSchema>;
+
+export const deliveryRunSchema = z.object({
+  id: z.string(),
+  target_id: z.string(),
+  status: deliveryRunStatusSchema,
+  trigger: deliveryTriggerSchema,
+  records: z.number().int().describe('Records in the delivery'),
+  bytes: z.number().int().describe('The size of what was delivered'),
+  file_id: z.string().nullable().describe('The file kept for a download, for the file method'),
+  can_download: z
+    .boolean()
+    .describe('The caller may download the file: they can see all the data it holds'),
+  error: z.string().nullable(),
+  created_at: z.string(),
+  started_at: z.string().nullable(),
+  finished_at: z.string().nullable()
+});
+export type DeliveryRun = z.infer<typeof deliveryRunSchema>;
+
+export const deliveryTargetSchema = z.object({
+  id: z.string(),
+  workspace: z.string(),
+  channel: z.string(),
+  name: z.string(),
+  method: deliveryMethodSchema,
+  format: deliveryFormatSchema,
+  locale: z.string().describe('The locale of the values; empty for none'),
+  config: deliveryConfigSchema,
+  has_secret: z
+    .boolean()
+    .describe(
+      'Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp. It is never returned'
+    ),
+  enabled: z.boolean().describe('A disabled target is not delivered on its schedule'),
+  recurrence: deliveryRecurrenceSchema.nullable().describe('Null for manual deliveries only'),
+  owner: z.string().describe('The user whose access a delivery uses: who saved the target last'),
+  last_run: deliveryRunSchema.nullable(),
+  created_at: z.string(),
+  updated_at: z.string()
+});
+export type DeliveryTarget = z.infer<typeof deliveryTargetSchema>;
+
+const workspaceParam = z.object({ workspace: z.string() });
+const channelParams = workspaceParam.extend({ channel: z.string() });
+const targetParams = channelParams.extend({ id: z.string() });
+const name = z.string().trim().min(1).max(100);
+const locale = z.string().max(35);
+const secret = z.string().min(1).max(20_000);
+
+/**
+ * Delivery targets send what a channel exports to a file, a URL, an S3 bucket or an SFTP server, on
+ * demand or on a schedule. A delivery holds what the user who saved the target could see.
+ */
+export const deliveriesContract = {
+  deliveries: {
+    list: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/deliveries'
+      })
+      .input(channelParams)
+      .output(z.array(deliveryTargetSchema)),
+    create: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/channels/{channel}/deliveries',
+        successStatus: 201,
+        description:
+          'The credentials of every method but file need AI_ENCRYPTION_KEY to be set on the server. Private network addresses are refused unless the installation allows them for webhooks'
+      })
+      .input(
+        channelParams.extend({
+          name,
+          method: deliveryMethodSchema,
+          format: deliveryFormatSchema.default('json'),
+          locale: locale.default(''),
+          config: deliveryConfigSchema.default({}),
+          secret: secret.optional(),
+          enabled: z.boolean().default(true),
+          recurrence: deliveryRecurrenceSchema.nullable().default(null)
+        })
+      )
+      .output(deliveryTargetSchema),
+    update: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'PATCH',
+        path: '/workspaces/{workspace}/channels/{channel}/deliveries/{id}',
+        description:
+          'Fields left out are kept; config is replaced as a whole. A stored secret is kept only while the method and where it is sent stay the same, otherwise it must be given again; null removes it. The caller becomes the owner of the target'
+      })
+      .input(
+        targetParams.extend({
+          name: name.optional(),
+          method: deliveryMethodSchema.optional(),
+          format: deliveryFormatSchema.optional(),
+          locale: locale.optional(),
+          config: deliveryConfigSchema.optional(),
+          secret: secret.nullable().optional(),
+          enabled: z.boolean().optional(),
+          recurrence: deliveryRecurrenceSchema.nullable().optional()
+        })
+      )
+      .output(deliveryTargetSchema),
+    delete: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/channels/{channel}/deliveries/{id}'
+      })
+      .input(targetParams)
+      .output(z.object({ ok: z.boolean() })),
+    run: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/channels/{channel}/deliveries/{id}/run',
+        description:
+          'Deliver now: queues a delivery and returns its run, which is followed with runs.list. The hook for systems that deliver when something happens, such as a release being published'
+      })
+      .input(targetParams)
+      .output(deliveryRunSchema),
+    runs: {
+      list: oc
+        .meta(access({ capability: 'data.view' }))
+        .route({
+          method: 'GET',
+          path: '/workspaces/{workspace}/channels/{channel}/deliveries/{id}/runs',
+          description: 'Recent deliveries, newest first'
+        })
+        .input(
+          targetParams.extend({
+            limit: z.coerce.number().int().min(1).max(200).default(50)
+          })
+        )
+        .output(z.array(deliveryRunSchema)),
+      download: oc
+        .meta(access({ capability: 'data.view' }))
+        .route({
+          method: 'GET',
+          path: '/workspaces/{workspace}/channels/{channel}/deliveries/{id}/runs/{run}/file',
+          description:
+            'The file of a delivery by the file method. For callers who can see all the data it holds'
+        })
+        .input(targetParams.extend({ run: z.string() }))
+        .output(z.file())
+    }
+  }
+};

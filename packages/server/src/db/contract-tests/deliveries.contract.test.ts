@@ -1,0 +1,230 @@
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type {
+  DeliveryRunDb,
+  DeliveryTargetDb
+} from '../../domain/deliveries/db/deliveriesDatabase';
+import type { DatabaseAdapter } from '../database';
+import { DatabaseError } from '../databaseError';
+import { databases } from './databases';
+
+const now = new Date('2026-01-01T12:00:00.000Z');
+const later = new Date('2026-01-01T13:00:00.000Z');
+
+const codeOf = async (promise: Promise<unknown>) => {
+  try {
+    await promise;
+  } catch (error) {
+    return error instanceof DatabaseError ? error.code : error;
+  }
+  return null;
+};
+
+for (const { driver, create, skip } of databases) {
+  describe.skipIf(skip)(`deliveries (${driver})`, () => {
+    let db: DatabaseAdapter;
+    let dispose: () => Promise<void>;
+    let userId: string;
+
+    beforeEach(async () => {
+      ({ db, dispose } = await create());
+      userId = randomUUID();
+      await db.auth.createUser({
+        id: userId,
+        username: `user_${userId.slice(0, 8)}`,
+        email: null,
+        display_name: 'User',
+        auth_provider: 'local',
+        password_hash: null,
+        is_active: true,
+        is_admin: false,
+        created_at: now,
+        updated_at: now
+      });
+      for (const code of ['web', 'print']) {
+        await db.locales.createChannel({
+          workspace_id: 'default',
+          code,
+          label: code,
+          locale_codes: [],
+          catalog_code: null,
+          category_trees: [],
+          syndication_level: null,
+          currency_codes: [],
+          attribute_mappings: [],
+          templates: [],
+          created_at: now
+        });
+      }
+    });
+
+    afterEach(() => dispose());
+
+    const newTarget = (overrides: Partial<DeliveryTargetDb> = {}): DeliveryTargetDb => ({
+      id: randomUUID(),
+      workspace_id: 'default',
+      channel_code: 'web',
+      name: 'Shop',
+      method: 'http',
+      format: 'json',
+      locale: '',
+      config: { url: 'https://example.com/hook' },
+      secret_encrypted: 'encrypted',
+      enabled: true,
+      recurrence: { type: 'daily', timeUtc: '04:00' },
+      owner_user_id: userId,
+      reach: [{ capabilities: ['data.view'] }],
+      schedule_id: null,
+      created_at: now,
+      updated_at: now,
+      ...overrides
+    });
+
+    const newRun = (target: DeliveryTargetDb, overrides: Partial<DeliveryRunDb> = {}) => ({
+      id: randomUUID(),
+      target_id: target.id,
+      job_run_id: null,
+      trigger_kind: 'manual' as const,
+      status: 'queued' as const,
+      records: 0,
+      bytes: 0,
+      file_id: null,
+      error: null,
+      created_at: now,
+      started_at: null,
+      finished_at: null,
+      ...overrides
+    });
+
+    it('creates, lists, updates and deletes targets', async () => {
+      const target = newTarget();
+      await db.deliveries.createTarget(target);
+      await db.deliveries.createTarget(
+        newTarget({ name: 'Another', recurrence: null, reach: null })
+      );
+      await db.deliveries.createTarget(newTarget({ channel_code: 'print' }));
+
+      expect(await db.deliveries.getTarget('default', 'web', target.id)).toEqual(target);
+      expect(await db.deliveries.getTargetById(target.id)).toEqual(target);
+      expect(await db.deliveries.getTarget('default', 'print', target.id)).toBeNull();
+      expect((await db.deliveries.listTargets('default', 'web')).map(item => item.name)).toEqual([
+        'Another',
+        'Shop'
+      ]);
+
+      const updated = {
+        ...target,
+        name: 'Store',
+        enabled: false,
+        recurrence: { type: 'interval' as const, minutes: 30 },
+        schedule_id: randomUUID(),
+        updated_at: later
+      };
+      expect(await db.deliveries.updateTarget(updated)).toBe(true);
+      expect(await db.deliveries.getTarget('default', 'web', target.id)).toEqual(updated);
+
+      expect(await db.deliveries.deleteTarget('default', 'web', target.id)).toBe(true);
+      expect(await db.deliveries.deleteTarget('default', 'web', target.id)).toBe(false);
+      expect(await db.deliveries.getTargetById(target.id)).toBeNull();
+    });
+
+    it('keeps names unique within a channel', async () => {
+      const target = newTarget();
+      await db.deliveries.createTarget(target);
+
+      expect(await codeOf(db.deliveries.createTarget(newTarget()))).toBe('unique');
+      await db.deliveries.createTarget(newTarget({ channel_code: 'print' }));
+
+      const other = newTarget({ name: 'Other' });
+      await db.deliveries.createTarget(other);
+      expect(await codeOf(db.deliveries.updateTarget({ ...other, name: 'Shop' }))).toBe('unique');
+    });
+
+    it('removes the targets and runs of a deleted channel', async () => {
+      const target = newTarget();
+      await db.deliveries.createTarget(target);
+      const run = newRun(target);
+      await db.deliveries.createRun(run);
+
+      await db.locales.deleteChannel('default', 'web');
+
+      expect(await db.deliveries.getTargetById(target.id)).toBeNull();
+      expect(await db.deliveries.getRun(target.id, run.id)).toBeNull();
+    });
+
+    it('keeps runs, newest first, and follows their state', async () => {
+      const target = newTarget();
+      await db.deliveries.createTarget(target);
+      const first = newRun(target);
+      const second = newRun(target, { created_at: later, trigger_kind: 'schedule' });
+      await db.deliveries.createRun(first);
+      await db.deliveries.createRun(second);
+
+      expect((await db.deliveries.listRuns(target.id, 10)).map(run => run.id)).toEqual([
+        second.id,
+        first.id
+      ]);
+      expect(await db.deliveries.listRuns(target.id, 1)).toEqual([second]);
+      expect(await db.deliveries.hasActiveRun(target.id)).toBe(true);
+
+      const finished = {
+        ...first,
+        status: 'succeeded' as const,
+        records: 3,
+        bytes: 120,
+        started_at: now,
+        finished_at: later
+      };
+      await db.deliveries.updateRun(finished);
+      expect(await db.deliveries.getRun(target.id, first.id)).toEqual(finished);
+      expect(await db.deliveries.getRun(randomUUID(), first.id)).toBeNull();
+
+      await db.deliveries.updateRun({ ...second, status: 'failed', error: 'Refused' });
+      expect(await db.deliveries.hasActiveRun(target.id)).toBe(false);
+    });
+
+    it('finds a run by its job run, and keeps the run when the job run is purged', async () => {
+      const target = newTarget();
+      await db.deliveries.createTarget(target);
+      const jobRunId = randomUUID();
+      await db.core.transaction(tx =>
+        tx.jobs.createRun({
+          id: jobRunId,
+          schedule_id: null,
+          job_type: 'delivery.channel',
+          payload: { target_id: target.id },
+          priority: 5,
+          planned_at: now,
+          created_at: now,
+          max_attempts: 1,
+          dedupe_key: null
+        })
+      );
+      const run = newRun(target, { job_run_id: jobRunId });
+      await db.deliveries.createRun(run);
+
+      expect(await db.deliveries.getRunByJobRun(jobRunId)).toEqual(run);
+      expect(await db.deliveries.getRunByJobRun(randomUUID())).toBeNull();
+      expect(await codeOf(db.deliveries.createRun(newRun(target, { job_run_id: jobRunId })))).toBe(
+        'unique'
+      );
+    });
+
+    it('deletes finished runs created before a time', async () => {
+      const target = newTarget();
+      await db.deliveries.createTarget(target);
+      const old = newRun(target, { status: 'succeeded', finished_at: now });
+      const oldFailed = newRun(target, { status: 'failed', finished_at: now });
+      const oldQueued = newRun(target);
+      const recent = newRun(target, { created_at: later, status: 'succeeded' });
+      for (const run of [old, oldFailed, oldQueued, recent]) {
+        await db.deliveries.createRun(run);
+      }
+
+      expect(await db.deliveries.deleteRunsBefore(new Date('2026-01-01T12:30:00.000Z'))).toBe(2);
+      expect((await db.deliveries.listRuns(target.id, 10)).map(run => run.id).sort()).toEqual(
+        [oldQueued.id, recent.id].sort()
+      );
+    });
+  });
+}

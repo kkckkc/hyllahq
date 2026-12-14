@@ -131,11 +131,17 @@ export const guardedLookup = ((
 const MAX_ERROR_LENGTH = 300;
 
 /**
- * Posts a signed JSON body, and reports how it went. A response in the 2xx range is a success;
- * redirects are not followed. Never throws.
+ * Posts a signed body, JSON unless the content type says otherwise, and reports how it went. A
+ * response in the 2xx range is a success; redirects are not followed. Never throws.
  */
 export const sendWebhook = async (
-  request: { url: string; secret: string; deliveryId: string; body: string },
+  request: {
+    url: string;
+    secret: string;
+    deliveryId: string;
+    body: string;
+    contentType?: string;
+  },
   options: SendOptions
 ): Promise<SendResult> => {
   const started = performance.now();
@@ -158,7 +164,7 @@ export const sendWebhook = async (
       {
         method: 'POST',
         headers: {
-          'content-type': 'application/json',
+          'content-type': request.contentType ?? 'application/json',
           'content-length': Buffer.byteLength(request.body),
           'user-agent': 'HyllaHQ-Webhooks/1',
           [DELIVERY_HEADER]: request.deliveryId,

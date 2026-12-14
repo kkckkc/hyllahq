@@ -142,6 +142,8 @@ export type JobsDatabase = {
   /** Returns false if a schedule with the name exists. */
   createSchedule(schedule: JobScheduleDb): Promise<boolean>;
   updateSchedule(schedule: JobScheduleDb): Promise<void>;
+  /** Its runs are kept, no longer tied to it. False if there is no such schedule. */
+  deleteSchedule(id: string): Promise<boolean>;
   getSchedule(id: string): Promise<JobScheduleDb | null>;
   getScheduleByName(name: string): Promise<JobScheduleDb | null>;
   listSchedules(): Promise<JobScheduleDb[]>;

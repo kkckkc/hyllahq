@@ -1,0 +1,184 @@
+import { randomUUID } from 'node:crypto';
+import { DELIVERY_JOB_TYPE } from '@hyllahq/api-types/deliveriesContract';
+import { ORPCError } from '@orpc/server';
+import { z } from 'zod';
+import type { DatabaseAdapter } from '../../db/database';
+import type { AiConfig, WebhookConfig } from '../../config';
+import { createLogger } from '../../utils/logger';
+import { decryptSecret } from '../ai/aiEncryption';
+import { exportChannel } from '../channels/channelExport';
+import type { JobDefinition } from '../jobs/jobDefinition';
+import { PermanentJobError } from '../jobs/jobRetry';
+import { runAccess } from '../transfers/transferSupport';
+import type { DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
+import { DeliveryError, scrubMessage } from './deliveryErrors';
+import { buildDeliveryFile } from './deliveryOutput';
+import type { DeliverySender } from './senders/deliverySender';
+import { storeDeliveryFile } from './senders/fileSender';
+import { sendHttp } from './senders/httpSender';
+import { sendS3 } from './senders/s3Sender';
+import { sendSftp } from './senders/sftpSender';
+
+const logger = createLogger('deliveries');
+
+export const deliveryPayloadSchema = z.object({ target_id: z.string() });
+export type DeliveryPayload = z.infer<typeof deliveryPayloadSchema>;
+
+/** What starts a delivery: scheduled runs and one-off runs both carry the id of the target. */
+export const deliveryJobType = {
+  type: DELIVERY_JOB_TYPE,
+  payloadSchema: deliveryPayloadSchema
+};
+
+export type DeliverySenders = Record<'http' | 's3' | 'sftp', DeliverySender>;
+
+export const defaultSenders: DeliverySenders = { http: sendHttp, s3: sendS3, sftp: sendSftp };
+
+type Environment = { ai: Pick<AiConfig, 'encryption'>; webhooks: WebhookConfig };
+
+/** A message about a failure that is safe to store and show. */
+const messageOf = (error: unknown) => {
+  if (error instanceof DeliveryError || error instanceof PermanentJobError) return error.message;
+  // Errors about what the owner may export; written for the callers of the API
+  if (error instanceof ORPCError) return error.message;
+  logger.error('A delivery failed unexpectedly', error);
+  return 'The delivery failed unexpectedly';
+};
+
+const isPermanent = (error: unknown) =>
+  error instanceof PermanentJobError ||
+  error instanceof ORPCError ||
+  (error instanceof DeliveryError && error.permanent);
+
+const secretOf = (target: DeliveryTargetDb, env: Environment) => {
+  if (target.secret_encrypted === null) {
+    throw new DeliveryError('The target has no credential stored', true);
+  }
+  if (!env.ai.encryption) {
+    throw new DeliveryError(
+      'The installation cannot read stored credentials: AI_ENCRYPTION_KEY is not set',
+      true
+    );
+  }
+  try {
+    return decryptSecret(target.secret_encrypted, env.ai.encryption);
+  } catch {
+    throw new DeliveryError('The stored credential cannot be read', true);
+  }
+};
+
+/**
+ * Delivers what a channel exports to the target: keeps it as a file, or sends it to the URL, the
+ * bucket or the server. It holds what the owner of the target can see within the reach stored with
+ * it, and stops for good when the owner is no longer active. A run started by a schedule has no
+ * delivery run yet; this makes one.
+ */
+export const createDeliveryJob = (
+  db: DatabaseAdapter,
+  env: Environment,
+  senders: DeliverySenders = defaultSenders
+): JobDefinition<DeliveryPayload> => ({
+  type: DELIVERY_JOB_TYPE,
+  payloadSchema: deliveryPayloadSchema,
+  handler: async context => {
+    const target = await db.deliveries.getTargetById(context.payload.target_id);
+    if (target === null) throw new PermanentJobError('The delivery target is gone');
+
+    let run = await db.deliveries.getRunByJobRun(context.runId);
+    if (run === null) {
+      // A scheduled delivery that was switched off after it was queued
+      if (!target.enabled) return { skipped: 'The target is disabled' };
+      run = {
+        id: randomUUID(),
+        target_id: target.id,
+        job_run_id: context.runId,
+        trigger_kind: 'schedule',
+        status: 'queued',
+        records: 0,
+        bytes: 0,
+        file_id: null,
+        error: null,
+        created_at: new Date(),
+        started_at: null,
+        finished_at: null
+      } satisfies DeliveryRunDb;
+      await db.deliveries.createRun(run);
+    }
+    const started: DeliveryRunDb = {
+      ...run,
+      status: 'running',
+      error: null,
+      started_at: new Date(),
+      finished_at: null
+    };
+    await db.deliveries.updateRun(started);
+
+    try {
+      const { access, userId, workspaceId } = await runAccess(
+        db,
+        target.workspace_id,
+        target.owner_user_id,
+        { reach: target.reach, token_grant: null }
+      );
+      const channel = await db.locales.getChannel(target.workspace_id, target.channel_code);
+      if (channel === null) throw new PermanentJobError('The channel is gone');
+      const entities = await exportChannel(db, channel, target.locale, access);
+      const file = buildDeliveryFile(entities, target.format, channel.code, new Date());
+
+      let fileId: string | null = null;
+      if (target.method === 'file') {
+        fileId = await storeDeliveryFile(db, { workspaceId, runId: context.runId, userId }, file);
+      } else {
+        const secret = secretOf(target, env);
+        try {
+          await senders[target.method]({
+            config: target.config,
+            secret,
+            file,
+            deliveryId: started.id,
+            network: env.webhooks,
+            signal: context.signal
+          });
+        } catch (error) {
+          if (error instanceof DeliveryError) {
+            throw new DeliveryError(scrubMessage(error.message, [secret]), error.permanent);
+          }
+          throw new DeliveryError(
+            scrubMessage((error as Error).message ?? 'The delivery failed', [secret])
+          );
+        }
+      }
+      await db.deliveries.updateRun({
+        ...started,
+        status: 'succeeded',
+        records: file.records,
+        bytes: file.bytes.byteLength,
+        file_id: fileId,
+        finished_at: new Date()
+      });
+      return { records: file.records, bytes: file.bytes.byteLength };
+    } catch (error) {
+      const message = messageOf(error);
+      const permanent = isPermanent(error);
+      // A failure that may pass is queued again until the job gives up, which `onFailed` records
+      await db.deliveries.updateRun({
+        ...started,
+        status: permanent ? 'failed' : 'queued',
+        error: message,
+        finished_at: permanent ? new Date() : null
+      });
+      throw permanent ? new PermanentJobError(message) : new Error(message);
+    }
+  },
+
+  onFailed: async jobRun => {
+    const run = await db.deliveries.getRunByJobRun(jobRun.id);
+    if (run === null || run.status === 'succeeded' || run.status === 'failed') return;
+    await db.deliveries.updateRun({
+      ...run,
+      status: 'failed',
+      error: run.error ?? scrubMessage(jobRun.error ?? 'The delivery failed', []),
+      finished_at: new Date()
+    });
+  }
+});
