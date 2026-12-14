@@ -3,10 +3,11 @@ import type { DatabaseAdapter } from '../../db/database';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { seedDemoAttributes } from '../attributes/demoAttributes';
 import { seedDemoLocales } from '../locales/demoLocales';
-import { demoEntities, demoEntityCount, seedDemoEntities } from './demoEntities';
+import { seedDemoEntities } from './demoEntities';
+import { demoProducts } from './demoProducts';
 import { seedDemoEntityTypes } from './demoEntityTypes';
 
-const total = demoEntityCount;
+const none = { products: 0, variants: 0, brands: 0, materials: 0 };
 
 describe('demo entities', () => {
   let db: DatabaseAdapter;
@@ -18,7 +19,7 @@ describe('demo entities', () => {
   afterEach(() => db.core.close());
 
   it('does nothing without the product type', async () => {
-    expect(await seedDemoEntities(db)).toBe(0);
+    expect(await seedDemoEntities(db)).toEqual(none);
   });
 
   it('creates products and variants once', async () => {
@@ -26,20 +27,29 @@ describe('demo entities', () => {
     await seedDemoAttributes(db);
     await seedDemoEntityTypes(db);
 
-    expect(await seedDemoEntities(db)).toBe(total);
-    expect(await seedDemoEntities(db)).toBe(0);
+    const counts = await seedDemoEntities(db);
+    expect(counts).toEqual({ products: 105, variants: 79, brands: 6, materials: 10 });
+    expect(await seedDemoEntities(db)).toEqual(none);
 
-    const entities = await db.entities.listEntities('default', {});
-    expect(entities).toHaveLength(total);
-    // Two apparel models, with 2 colours and 5 sizes, and 1 colour and 1 size
-    expect(entities.filter(entity => entity.parent_id !== null)).toHaveLength(9);
-    expect(entities.filter(entity => entity.variant_definition_id !== null)).toHaveLength(
-      total - 3
-    );
-    const [first] = entities;
-    expect(await db.externalIdentifiers.listForEntity('default', first!.id)).toHaveLength(1);
-    const [type] = await db.entities.listEntityTypes('default');
-    expect(await db.entities.listFamilies('default', type!.id)).toHaveLength(2);
+    const types = await db.entities.listEntityTypes('default');
+    const [type, brand, material] = types;
+    const entities = await db.entities.listEntities('default', { entity_type_id: type!.id });
+    const roots = entities.filter(entity => entity.parent_id === null);
+    expect(roots).toHaveLength(105);
+    expect(entities.filter(entity => entity.parent_id !== null)).toHaveLength(79);
+    const [first, second, third] = roots;
+    expect(await db.externalIdentifiers.listForEntity('default', first!.id)).toMatchObject([
+      { system: 'erp', id: 'ITEM-0001' }
+    ]);
+    expect(await db.entities.listFamilies('default', type!.id)).toHaveLength(5);
+    for (const [root, expected] of [
+      [first!, ['retail']],
+      [second!, ['retail', 'trade']],
+      [third!, ['trade']]
+    ] as const) {
+      const catalogs = await db.catalogs.listForEntity('default', root.id);
+      expect(catalogs.map(catalog => catalog.code)).toEqual(expected);
+    }
 
     // The short description is overridable, and the first colour of each model overrides it
     const attributes = await db.attributes.listAttributes('default', false);
@@ -51,12 +61,36 @@ describe('demo entities', () => {
     );
     expect(overriding.length).toBeGreaterThan(0);
 
-    // Every product is titled by its name, the first key attribute
-    const { items } = await db.entities.searchEntities('default', {
-      entity_type_id: type!.id,
-      limit: 50,
-      offset: 0
-    });
-    expect(items.map(item => item.title)).toEqual(demoEntities.map(demo => demo.name));
+    const candidates = await db.values.listCandidates('default', [first!.id]);
+    const manufacturer = attributes.find(attribute => attribute.code === 'manufacturer');
+    const madeOf = attributes.find(attribute => attribute.code === 'made_of');
+    const manufacturerId = candidates.find(value => value.attribute_id === manufacturer?.id)?.value;
+    const materialIds = candidates.find(value => value.attribute_id === madeOf?.id)?.value;
+    const names = async (typeId: string) => {
+      const { items } = await db.entities.searchEntities('default', {
+        entity_type_id: typeId,
+        limit: 50,
+        offset: 0
+      });
+      return new Map(items.map(item => [item.entity.id, item.title]));
+    };
+    expect((await names(brand!.id)).get(manufacturerId as string)).toBe('Nordkap');
+    const materialNames = await names(material!.id);
+    expect((materialIds as string[]).map(id => materialNames.get(id))).toEqual([
+      'Ripstop nylon',
+      'Recycled polyester'
+    ]);
+
+    // The catalog search has more than one page of titled product models.
+    const allTitles = [];
+    for (const offset of [0, 50, 100]) {
+      const { items } = await db.entities.searchEntities('default', {
+        entity_type_id: type!.id,
+        limit: 50,
+        offset
+      });
+      allTitles.push(...items.map(item => item.title));
+    }
+    expect(allTitles).toEqual(demoProducts.map(demo => demo.name));
   });
 });

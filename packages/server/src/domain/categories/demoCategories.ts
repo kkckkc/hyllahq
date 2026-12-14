@@ -1,59 +1,78 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from '../../db/database';
+import { demoProducts } from '../entities/demoProducts';
 
-type DemoCategory = { code: string; label: string; children?: DemoCategory[] };
+type DemoCategory = { code: string; label: string; children?: readonly DemoCategory[] };
 
-const masterCategories: DemoCategory[] = [
+const apparel = [
+  { code: 'tops', label: 'Tops' },
+  { code: 'outerwear', label: 'Outerwear' }
+];
+const outdoors = [
+  { code: 'packs', label: 'Packs and bags' },
+  { code: 'drinkware', label: 'Drinkware' },
+  { code: 'camping', label: 'Camp cookware' }
+];
+const home = [
+  { code: 'tools', label: 'Garden tools' },
+  { code: 'storage', label: 'Storage' }
+];
+const pantry = [
+  { code: 'snacks', label: 'Snacks' },
+  { code: 'drinks', label: 'Tea and drinks' }
+];
+
+const trees = [
   {
-    code: 'apparel',
-    label: 'Apparel',
-    children: [
-      { code: 'tops', label: 'Tops' },
-      { code: 'bottoms', label: 'Bottoms' }
+    code: 'master',
+    label: 'Master taxonomy',
+    kind: 'master',
+    categories: [
+      { code: 'apparel', label: 'Apparel', children: apparel },
+      { code: 'outdoor', label: 'Outdoor gear', children: outdoors },
+      { code: 'home', label: 'Home and garden', children: home },
+      { code: 'pantry', label: 'Pantry', children: pantry }
     ]
   },
   {
-    code: 'home',
-    label: 'Home and garden',
-    children: [
-      { code: 'tools', label: 'Tools' },
-      { code: 'storage', label: 'Storage' }
+    code: 'web',
+    label: 'Web shop',
+    kind: 'channel',
+    categories: [
+      { code: 'new_in', label: 'New in' },
+      {
+        code: 'clothing',
+        label: 'Clothing',
+        children: [...apparel, { code: 'tshirts', label: 'T-shirts' }]
+      },
+      { code: 'trail_shop', label: 'On the trail', children: outdoors },
+      { code: 'for_the_home', label: 'For the home', children: home },
+      { code: 'food_and_drink', label: 'Food and drink', children: pantry }
+    ]
+  },
+  {
+    code: 'print',
+    label: 'Print catalogue',
+    kind: 'channel',
+    categories: [
+      { code: 'wear', label: 'What to wear', children: apparel },
+      { code: 'trip', label: 'Trip essentials', children: outdoors },
+      { code: 'household', label: 'The household', children: [...home, ...pantry] }
     ]
   }
-];
+] as const;
 
-const webCategories: DemoCategory[] = [
-  { code: 'new_in', label: 'New in' },
-  {
-    code: 'clothing',
-    label: 'Clothing',
-    children: [{ code: 'tshirts', label: 'T-shirts' }]
-  },
-  { code: 'for_the_home', label: 'For the home' }
-];
-
-/** Which categories the root products of each family are placed in, by `tree/code`. */
-const placements: Record<string, string[]> = {
-  apparel: ['master/tops', 'web/clothing', 'web/new_in'],
-  default: ['master/tools', 'web/for_the_home']
-};
-
-/**
- * Adds a master taxonomy and a web shop tree, and places the demo products in both. Does nothing
- * when the workspace already has category trees. Seed the channels and entities first.
- */
+/** Adds demo trees and classifies active demo products. Seed the channels and entities first. */
 export const seedDemoCategories = async (db: DatabaseAdapter, workspaceId = 'default') =>
   db.core.transaction(async tx => {
     if ((await tx.categories.listTrees(workspaceId)).length > 0) return { trees: 0, categories: 0 };
 
     const now = new Date();
-    const channel = await tx.locales.getChannel(workspaceId, 'web');
     const ids = new Map<string, string>();
     let categories = 0;
-
     const addCategories = async (
       treeCode: string,
-      list: DemoCategory[],
+      list: readonly DemoCategory[],
       parentId: string | null
     ) => {
       for (const [index, item] of list.entries()) {
@@ -70,58 +89,43 @@ export const seedDemoCategories = async (db: DatabaseAdapter, workspaceId = 'def
         });
         ids.set(`${treeCode}/${item.code}`, id);
         categories++;
-        await addCategories(treeCode, item.children ?? [], id);
+        if (item.children) await addCategories(treeCode, item.children, id);
       }
     };
 
-    await tx.categories.createTree({
-      workspace_id: workspaceId,
-      code: 'master',
-      label: 'Master taxonomy',
-      kind: 'master',
-      catalog_code: null,
-      created_at: now
-    });
-    await addCategories('master', masterCategories, null);
-
-    await tx.categories.createTree({
-      workspace_id: workspaceId,
-      code: 'web',
-      label: 'Web shop',
-      kind: 'channel',
-      catalog_code: null,
-      created_at: now
-    });
-    if (channel) {
-      await tx.locales.updateChannel(workspaceId, channel.code, {
-        ...channel,
-        category_trees: [...channel.category_trees, { tree_code: 'web', role: 'navigation' }]
+    for (const tree of trees) {
+      await tx.categories.createTree({
+        workspace_id: workspaceId,
+        code: tree.code,
+        label: tree.label,
+        kind: tree.kind,
+        catalog_code: null,
+        created_at: now
       });
-    }
-    await addCategories('web', webCategories, null);
-
-    const product = await tx.entities.getEntityTypeByCode(workspaceId, 'product');
-    if (product) {
-      const families = new Map(
-        (await tx.entities.listFamilies(workspaceId, product.id)).map(family => [
-          family.id,
-          family.code
-        ])
-      );
-      const roots = (
-        await tx.entities.listEntities(workspaceId, {
-          entity_type_id: product.id
-        })
-      )
-        .filter(entity => entity.parent_id === null)
-        .filter(entity => entity.status === 'active');
-      for (const root of roots) {
-        const family = families.get(root.family_id) === 'apparel' ? 'apparel' : 'default';
-        for (const key of placements[family] ?? []) {
-          const categoryId = ids.get(key);
-          if (categoryId) await tx.categories.addToCategory(workspaceId, root.id, categoryId, now);
-        }
+      await addCategories(tree.code, tree.categories, null);
+      const channel = await tx.locales.getChannel(workspaceId, tree.code);
+      if (tree.kind === 'channel' && channel) {
+        await tx.locales.updateChannel(workspaceId, channel.code, {
+          ...channel,
+          category_trees: [...channel.category_trees, { tree_code: tree.code, role: 'navigation' }]
+        });
       }
     }
-    return { trees: 2, categories };
+
+    for (const [index, demo] of demoProducts.entries()) {
+      if (demo.status !== 'active') continue;
+      const id = await tx.externalIdentifiers.findEntityId(workspaceId, 'erp', demo.erpId);
+      if (!id) continue;
+      const webCategory = demo.name.startsWith('Everyday T-shirt') ? 'tshirts' : demo.category;
+      const placements = [
+        `master/${demo.category}`,
+        `web/${webCategory}`,
+        `print/${demo.category}`
+      ];
+      if (index % 5 === 1) placements.push('web/new_in');
+      for (const placement of placements) {
+        await tx.categories.addToCategory(workspaceId, id, ids.get(placement)!, now);
+      }
+    }
+    return { trees: trees.length, categories };
   });

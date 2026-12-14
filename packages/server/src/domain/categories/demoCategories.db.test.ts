@@ -20,15 +20,14 @@ beforeEach(async () => {
 afterEach(() => db.core.close());
 
 describe('seedDemoCategories', () => {
-  it('adds a master and a channel tree and places the active products', async () => {
+  it('adds a master tree and two channel trees and places the active products', async () => {
     const seeded = await seedDemoCategories(db);
-    expect(seeded.trees).toBe(2);
+    expect(seeded).toEqual({ trees: 3, categories: 40 });
 
     const trees = await db.categories.listTrees('default');
-    expect(trees.map(tree => `${tree.code}:${tree.kind}:${tree.catalog_code}`)).toEqual([
-      'web:channel:null',
-      'master:master:null'
-    ]);
+    expect(trees.map(tree => `${tree.code}:${tree.kind}:${tree.catalog_code}`)).toEqual(
+      expect.arrayContaining(['print:channel:null', 'web:channel:null', 'master:master:null'])
+    );
     expect((await db.locales.getChannel('default', 'web'))?.category_trees).toEqual([
       { tree_code: 'web', role: 'navigation' }
     ]);
@@ -41,7 +40,7 @@ describe('seedDemoCategories', () => {
     for (const root of roots) {
       const placed = await db.categories.listForEntity('default', root.id);
       expect(new Set(placed.map(category => category.tree_code))).toEqual(
-        new Set(['master', 'web'])
+        new Set(['master', 'web', 'print'])
       );
     }
   });

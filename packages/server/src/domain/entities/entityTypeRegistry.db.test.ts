@@ -84,17 +84,22 @@ describe('entity type registry', () => {
 });
 
 describe('demo entity types', () => {
-  it('adds the product type once, with the general group as base group', async () => {
+  it('adds the demo types once, with groups for product and reference records', async () => {
     const db = await createTestDatabase();
     await seedDemoAttributes(db);
 
     expect(await seedDemoEntityTypes(db)).toBe(true);
     expect(await seedDemoEntityTypes(db)).toBe(false);
 
-    const [type] = await db.entities.listEntityTypes('default');
-    expect(type).toMatchObject({ code: 'product', plugin: null });
-    expect(await db.entities.getDefaultFamily('default', type!.id)).not.toBeNull();
-    expect(await db.entities.listEntityTypeGroups('default')).toHaveLength(1);
+    const types = await db.entities.listEntityTypes('default');
+    expect(types.map(type => type.code)).toEqual(['product', 'brand', 'material']);
+    const links = await db.entities.listEntityTypeGroups('default');
+    for (const type of types) {
+      expect(await db.entities.getDefaultFamily('default', type.id)).not.toBeNull();
+      expect(links.filter(link => link.owner_id === type.id)).toHaveLength(
+        type.code === 'product' ? 5 : 1
+      );
+    }
     await db.core.close();
   });
 });

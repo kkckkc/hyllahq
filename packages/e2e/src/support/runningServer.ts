@@ -74,16 +74,19 @@ const createClient = (url: string, token?: string): Api =>
 /** Seeds a fresh database with the demo data and starts the real server against it. */
 export const startServer = async (driver: Driver): Promise<RunningServer> => {
   const port = await freePort();
+  const directory = mkdtempSync(join(tmpdir(), 'hyllahq-e2e-'));
   const env: Record<string, string> = {
     NODE_ENV: 'development',
     DB_DRIVER: driver,
+    STORAGE_DRIVER: 'fs',
+    STORAGE_FS_PATH: join(directory, 'files'),
     JWT_SECRET: 'api-only-secret-that-is-at-least-32-characters',
     PORT: String(port),
     ADMIN_USERNAME: adminUsername,
     ADMIN_PASSWORD: adminPassword,
     ...(driver === 'postgres'
       ? { DATABASE_URL: postgresUrl! }
-      : { SQLITE_PATH: join(mkdtempSync(join(tmpdir(), 'hyllahq-e2e-')), `${randomUUID()}.db`) })
+      : { SQLITE_PATH: join(directory, `${randomUUID()}.db`) })
   };
 
   await run(['bootstrap'], env);

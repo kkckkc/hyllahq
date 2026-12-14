@@ -662,6 +662,12 @@
 
   - @id:hh.operations
     Background processing and administration.
+    - @id:hh.operations.demo-workspace
+      Developers can reset a development database and open a sample workspace with 105 product models,
+      apparel variants, brands and materials, Retail and Trade assortments, three category trees, translated
+      values, and downloadable sample photos with persistent storage. Local demo accounts show workspace
+      administration, editing, read-only access, and catalog- and locale-limited translation.
+
     - @id:hh.operations.jobs
       Background and recurring jobs run on one or more job servers with retries; platform administrators can inspect
       servers, schedules and runs, trigger or enable schedules and cancel queued runs. A Jobs page under Settings shows

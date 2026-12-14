@@ -37,6 +37,9 @@ describe('seedDemoRelations', () => {
     expect(kit?.fields.map(field => field.key)).toEqual(['quantity']);
     expect(kit?.acyclic).toBe(true);
 
+    for (const type of types) {
+      expect((await db.relations.listByType('default', type.code)).length).toBeGreaterThan(0);
+    }
     const kits = await db.relations.listByType('default', 'kit');
     expect(kits.length).toBeGreaterThan(0);
     for (const relation of kits) expect(relation.data['quantity']).toBeGreaterThanOrEqual(1);
