@@ -7,8 +7,6 @@ on:
       records:
         description: Products in the generated catalog
         default: '100000'
-  schedule:
-    - cron: '0 3 * * 1'
 
 permissions:
   contents: read
