@@ -40,9 +40,14 @@ export const useActiveGroup = (sections: { id: string }[]) => {
 
   const goToGroup = (id: string) => {
     setActiveGroup(id);
-    document
-      .getElementById(groupElementId(id))
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const target = document.getElementById(groupElementId(id));
+    if (!target || !mainElement) return;
+    // Scroll only the main area; scrollIntoView would also scroll the ancestors (the whole page).
+    const top =
+      target.getBoundingClientRect().top -
+      mainElement.getBoundingClientRect().top +
+      mainElement.scrollTop;
+    mainElement.scrollTo({ top, behavior: 'smooth' });
   };
 
   return { activeGroup, setMainElement, goToGroup };
