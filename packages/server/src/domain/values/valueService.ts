@@ -650,6 +650,80 @@ const sourceMark = async (
   return sequence === 0 ? null : { source_locale: source, source_sequence: sequence };
 };
 
+type StoredAttribute = { type: string; config: unknown };
+
+const warnsOnly = (attribute: StoredAttribute) =>
+  (attribute.config as { severity?: string }).severity === 'warning';
+
+const parseFor = (attribute: StoredAttribute, raw: unknown, previous: unknown) =>
+  parseAttributeValue(
+    { type: attribute.type, config: attribute.config } as AttributeDefinition,
+    raw,
+    { previous, ...(warnsOnly(attribute) ? { warnings: [] } : {}) }
+  );
+
+/** The checks of a value that need the database, such as that what it references exists. */
+const checkStored = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  attribute: StoredAttribute,
+  value: unknown,
+  previous: unknown
+) => {
+  const problem = await findServerAttributeType(attribute.type)?.checkValue?.(
+    db,
+    workspaceId,
+    value,
+    attribute.config as Record<string, unknown>,
+    previous
+  );
+  if (problem !== undefined) throw new ValueError(problem);
+};
+
+/**
+ * The attribute of an address a source may write: one of the family of an entity that exists,
+ * edited at its level of a variant tree, and varying by the locale and channel given.
+ */
+export const requireWritable = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  address: ValueAddress,
+  {
+    allowAxis = false,
+    enforceOwnership = true
+  }: { allowAxis?: boolean; enforceOwnership?: boolean } = {}
+) => {
+  const attribute = await db.attributes.getAttribute(workspaceId, address.attributeId);
+  if (!attribute) throw new ValueError('Attribute not found');
+  if (enforceOwnership) {
+    checkOwnership(attribute, await policyOf(db, workspaceId, attribute), address.source);
+  }
+  if (!(await db.entities.getEntity(workspaceId, address.entityId))) {
+    throw new ValueError('Entity not found');
+  }
+  if (!(await familyAttributeIds(db, workspaceId, address.entityId)).has(attribute.id)) {
+    throw new ValueError(`Attribute '${attribute.code}' is not part of the family of the entity`);
+  }
+  await checkLevel(db, workspaceId, address.entityId, attribute, allowAxis);
+  await checkScope(db, workspaceId, attribute, address);
+  return attribute;
+};
+
+/**
+ * The value as `setValue` would store it, without storing it; for values held until a person
+ * accepts them. Uniqueness is only checked when the value is set.
+ */
+export const parseForAttribute = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  attribute: StoredAttribute,
+  raw: unknown
+) => {
+  const { value } = parseFor(attribute, raw, undefined);
+  await checkStored(db, workspaceId, attribute, value, undefined);
+  return value;
+};
+
 /**
  * Sets the value one source has for an address. A proposal (`state: 'proposed'`) is stored but
  * does not resolve until it is accepted.
@@ -679,33 +753,14 @@ export const setValue = async (
     enforceOwnership?: boolean;
   } = {}
 ): Promise<boolean> => {
-  const attribute = await db.attributes.getAttribute(context.workspaceId, address.attributeId);
-  if (!attribute) throw new ValueError('Attribute not found');
-  if (enforceOwnership) {
-    checkOwnership(attribute, await policyOf(db, context.workspaceId, attribute), address.source);
-  }
-
-  if (!(await db.entities.getEntity(context.workspaceId, address.entityId))) {
-    throw new ValueError('Entity not found');
-  }
-
-  if (!(await familyAttributeIds(db, context.workspaceId, address.entityId)).has(attribute.id)) {
-    throw new ValueError(`Attribute '${attribute.code}' is not part of the family of the entity`);
-  }
-  await checkLevel(db, context.workspaceId, address.entityId, attribute, allowAxis);
-  const existing = await db.values.getCandidate(keyOf(context.workspaceId, address));
-  await checkScope(db, context.workspaceId, attribute, address);
-
-  const definition = {
-    type: attribute.type,
-    config: attribute.config
-  } as AttributeDefinition;
-  // A warning only flags the record (see validation.check) instead of refusing the value
-  const warnOnly = (attribute.config as { severity?: string }).severity === 'warning';
-  const parsed = parseAttributeValue(definition, raw, {
-    previous: existing?.value,
-    ...(warnOnly ? { warnings: [] } : {})
+  const attribute = await requireWritable(db, context.workspaceId, address, {
+    allowAxis,
+    enforceOwnership
   });
+  const existing = await db.values.getCandidate(keyOf(context.workspaceId, address));
+  // A warning only flags the record (see validation.check) instead of refusing the value
+  const warnOnly = warnsOnly(attribute);
+  const parsed = parseFor(attribute, raw, existing?.value);
   if (
     skipUnchanged &&
     sourceLocale === undefined &&
@@ -727,14 +782,7 @@ export const setValue = async (
     );
     if (conflict !== null) throw new ValueError(conflict);
   }
-  const problem = await findServerAttributeType(attribute.type)?.checkValue?.(
-    db,
-    context.workspaceId,
-    parsed.value,
-    attribute.config,
-    existing?.value
-  );
-  if (problem !== undefined) throw new ValueError(problem);
+  await checkStored(db, context.workspaceId, attribute, parsed.value, existing?.value);
   const mark = await sourceMark(db, context.workspaceId, address, sourceLocale);
 
   await applyChange(db, context, address, options, () => ({

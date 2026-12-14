@@ -59945,6 +59945,10 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "The proposal"
+                    },
                     "attribute_id": {
                       "type": "string"
                     },
@@ -59985,6 +59989,7 @@
                     }
                   },
                   "required": [
+                    "id",
                     "attribute_id",
                     "locale",
                     "channel",
@@ -60060,6 +60065,22 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "overwrite_stale": {
+                    "type": "boolean",
+                    "description": "Accept although the value has changed since it was proposed"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -60068,6 +60089,10 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "The proposal"
+                    },
                     "attribute_id": {
                       "type": "string"
                     },
@@ -60108,6 +60133,7 @@
                     }
                   },
                   "required": [
+                    "id",
                     "attribute_id",
                     "locale",
                     "channel",
@@ -60191,6 +60217,10 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "The proposal"
+                    },
                     "attribute_id": {
                       "type": "string"
                     },
@@ -60231,12 +60261,771 @@
                     }
                   },
                   "required": [
+                    "id",
                     "attribute_id",
                     "locale",
                     "channel",
                     "source",
                     "state",
                     "model"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/ai/config": {
+      "get": {
+        "operationId": "ai.getConfig",
+        "description": "Access: `members.manage` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "provider": {
+                      "enum": [
+                        "openai",
+                        "openrouter"
+                      ],
+                      "type": "string"
+                    },
+                    "has_api_key": {
+                      "type": "boolean",
+                      "description": "Whether the workspace has a key of its own; it is never sent"
+                    },
+                    "base_url": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "model": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "temperature": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "system_prompt": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "can_store_keys": {
+                      "type": "boolean",
+                      "description": "Whether the installation can store workspace keys"
+                    },
+                    "installation_providers": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "openai",
+                          "openrouter"
+                        ],
+                        "type": "string"
+                      },
+                      "description": "The providers the installation has a key for, used when the workspace has none"
+                    },
+                    "available": {
+                      "type": "boolean",
+                      "description": "Whether the built-in provider can be used with these settings"
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "provider",
+                    "has_api_key",
+                    "base_url",
+                    "model",
+                    "temperature",
+                    "system_prompt",
+                    "can_store_keys",
+                    "installation_providers",
+                    "available"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "ai.updateConfig",
+        "description": "Access: `members.manage` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "provider": {
+                    "enum": [
+                      "openai",
+                      "openrouter"
+                    ],
+                    "type": "string"
+                  },
+                  "api_key": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Left out keeps the stored key, null removes it"
+                  },
+                  "base_url": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "An OpenAI-compatible endpoint; only for openai, and needs a workspace key"
+                  },
+                  "model": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "temperature": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 2
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "system_prompt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "provider",
+                  "base_url",
+                  "model",
+                  "temperature",
+                  "system_prompt"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "provider": {
+                      "enum": [
+                        "openai",
+                        "openrouter"
+                      ],
+                      "type": "string"
+                    },
+                    "has_api_key": {
+                      "type": "boolean",
+                      "description": "Whether the workspace has a key of its own; it is never sent"
+                    },
+                    "base_url": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "model": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "temperature": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "system_prompt": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "can_store_keys": {
+                      "type": "boolean",
+                      "description": "Whether the installation can store workspace keys"
+                    },
+                    "installation_providers": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "openai",
+                          "openrouter"
+                        ],
+                        "type": "string"
+                      },
+                      "description": "The providers the installation has a key for, used when the workspace has none"
+                    },
+                    "available": {
+                      "type": "boolean",
+                      "description": "Whether the built-in provider can be used with these settings"
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "provider",
+                    "has_api_key",
+                    "base_url",
+                    "model",
+                    "temperature",
+                    "system_prompt",
+                    "can_store_keys",
+                    "installation_providers",
+                    "available"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/ai/status": {
+      "get": {
+        "operationId": "ai.status",
+        "description": "The AI providers that can be asked for values in the workspace\n\nAccess: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "providers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "types": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The attribute types it can write; null when it does not say"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "label",
+                          "types"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "providers"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/ai/proposals": {
+      "get": {
+        "operationId": "ai.listProposals",
+        "description": "Proposed values the caller may read, newest first\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "attribute_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "proposed",
+                "accepted",
+                "rejected",
+                "replaced"
+              ],
+              "type": "string",
+              "default": "proposed"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "entity": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "entity_type_id": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "entity_type_id",
+                              "title"
+                            ]
+                          },
+                          "attribute": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "label",
+                              "type"
+                            ]
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "provider": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "type": "string"
+                          },
+                          "value": {},
+                          "input": {
+                            "description": "What the model was given: the request and, for a model, the prompt"
+                          },
+                          "status": {
+                            "enum": [
+                              "proposed",
+                              "accepted",
+                              "rejected",
+                              "replaced"
+                            ],
+                            "type": "string"
+                          },
+                          "current_value": {
+                            "description": "What the record shows the caller now; null for nothing"
+                          },
+                          "stale": {
+                            "type": "boolean",
+                            "description": "The record shows something else than when the value was proposed"
+                          },
+                          "can_review": {
+                            "type": "boolean",
+                            "description": "Whether the caller may accept or reject it"
+                          },
+                          "requested_by": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "decided_by": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "decided_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "entity",
+                          "attribute",
+                          "locale",
+                          "channel",
+                          "provider",
+                          "model",
+                          "status",
+                          "stale",
+                          "can_review",
+                          "requested_by",
+                          "created_at",
+                          "decided_by",
+                          "decided_at"
+                        ]
+                      }
+                    },
+                    "next_cursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/ai/proposals/review": {
+      "post": {
+        "operationId": "ai.reviewProposals",
+        "description": "Accepts or rejects proposals, each on its own\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "decision": {
+                    "enum": [
+                      "accept",
+                      "reject"
+                    ],
+                    "type": "string"
+                  },
+                  "overwrite_stale": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "ids",
+                  "decision"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "accepted",
+                              "rejected",
+                              "failed"
+                            ],
+                            "type": "string"
+                          },
+                          "stale": {
+                            "type": "boolean",
+                            "description": "Failed only because the value changed; `overwrite_stale` accepts it"
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "status",
+                          "stale",
+                          "error"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "results"
                   ]
                 }
               }

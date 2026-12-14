@@ -423,6 +423,7 @@ Configuration is read from environment variables:
 | `ASSET_MAX_FILE_BYTES`                                | 209715200                | Largest file that can be uploaded to the asset library                |
 | `SPELLCHECK_PROVIDER`, `LANGUAGETOOL_*`               | `none`                   | See [Quality and spell checking](#quality-and-spell-checking)         |
 | `WEBHOOK_ALLOW_PRIVATE_NETWORKS`                      | `false` in production    | Lets webhooks post to private addresses, such as an internal ERP      |
+| `AI_*`, `OPENAI_*`, `OPENROUTER_*`                    | off                      | Models for AI suggestions, see [AI suggestions](docs/ai.md)           |
 | `WEBHOOK_*`                                           |                          | See [Change events and webhooks](#change-events-and-webhooks)         |
 
 Notes:

@@ -14,6 +14,8 @@ test('creates a record and edits its brand', async ({ page }) => {
   await page.getByLabel('Name', { exact: true }).fill(name);
   await page.getByLabel('Brand', { exact: true }).fill('Nordkap');
   await page.getByRole('button', { name: 'Create record' }).click();
+  // The form to create it has a Brand field too, so wait for the record's own page
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 
   await expect(page.getByLabel('Brand', { exact: true })).toHaveValue('Nordkap');
   await page.getByLabel('Brand', { exact: true }).fill('Solvik');

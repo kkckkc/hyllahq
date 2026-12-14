@@ -4,6 +4,7 @@ import {
   adminUsername,
   authFile,
   e2eEnv,
+  modelPort,
   serverPort,
   webPort
 } from './src/support/env';
@@ -39,6 +40,12 @@ export default defineConfig({
     }
   ],
   webServer: [
+    {
+      command: 'node src/support/modelStub.mjs',
+      url: `http://127.0.0.1:${modelPort}`,
+      reuseExistingServer: false,
+      env: { PORT: String(modelPort) }
+    },
     {
       // Bootstrap starts from scratch, so every run sees the same seeded data
       command: 'pnpm --filter @hyllahq/server bootstrap && pnpm --filter @hyllahq/server start',

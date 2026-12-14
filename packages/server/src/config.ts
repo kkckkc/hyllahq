@@ -177,6 +177,22 @@ const oidcEnvSchema = z.object({
 
 type Env = Record<string, string | undefined>;
 
+const aiEnvSchema = z.object({
+  NODE_ENV: z.string().default('development'),
+  AI_ENCRYPTION_KEY: z
+    .string()
+    .min(32, 'AI_ENCRYPTION_KEY must be at least 32 characters')
+    .optional(),
+  AI_ENCRYPTION_SALT: z.string().default('hyllahq-ai'),
+  AI_ALLOW_PRIVATE_NETWORKS: z.enum(['true', 'false']).optional(),
+  AI_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
+  OPENAI_API_KEY: z.string().trim().optional(),
+  OPENAI_MODEL: z.string().trim().optional(),
+  OPENAI_BASE_URL: z.url({ protocol: /^https?$/ }).optional(),
+  OPENROUTER_API_KEY: z.string().trim().optional(),
+  OPENROUTER_MODEL: z.string().trim().optional()
+});
+
 // Relative SQLite and file storage paths start here, so that every process uses the same files
 const serverPackageDir = resolve(import.meta.dirname, '..');
 
@@ -274,6 +290,48 @@ export type ServerConfig = {
   spellCheck: SpellCheckConfig;
   /** Unset when the server cannot send email: invitations and password resets are then off. */
   email?: EmailConfig;
+  ai: AiConfig;
+};
+
+/** The installation's AI settings; a workspace can bring its own key and model. */
+export type AiConfig = {
+  /** Encrypts the API keys workspaces store; without it none can be stored. */
+  encryption?: { key: string; salt: string };
+  /** Used by workspaces without a key of their own. The key is only sent to this base URL. */
+  openai?: { apiKey: string; model?: string; baseUrl?: string };
+  openrouter?: { apiKey: string; model?: string };
+  /** Whether a workspace's base URL may point at loopback, private and link-local addresses. */
+  allowPrivateNetworks: boolean;
+  /** Whether a workspace's base URL must use https. */
+  requireHttps: boolean;
+  timeoutMs: number;
+};
+
+export const loadAiConfig = (env: Env): AiConfig => {
+  const values = parse(aiEnvSchema, withoutEmpty(env));
+  const isProduction = values.NODE_ENV === 'production';
+  const allowPrivateNetworks = values.AI_ALLOW_PRIVATE_NETWORKS
+    ? values.AI_ALLOW_PRIVATE_NETWORKS === 'true'
+    : !isProduction;
+  return {
+    encryption: values.AI_ENCRYPTION_KEY
+      ? { key: values.AI_ENCRYPTION_KEY, salt: values.AI_ENCRYPTION_SALT }
+      : undefined,
+    openai: values.OPENAI_API_KEY
+      ? {
+          apiKey: values.OPENAI_API_KEY,
+          model: values.OPENAI_MODEL,
+          baseUrl: values.OPENAI_BASE_URL
+        }
+      : undefined,
+    openrouter: values.OPENROUTER_API_KEY
+      ? { apiKey: values.OPENROUTER_API_KEY, model: values.OPENROUTER_MODEL }
+      : undefined,
+    allowPrivateNetworks,
+    // A model on the own network, as Ollama, is commonly reached without TLS
+    requireHttps: isProduction && !allowPrivateNetworks,
+    timeoutMs: values.AI_TIMEOUT_MS
+  };
 };
 
 export const isDevUserSwitcherEnabled = (config: ServerConfig) =>
@@ -530,7 +588,8 @@ export const loadServerConfig = (env: Env): ServerConfig => {
     assets: { maxFileBytes: values.ASSET_MAX_FILE_BYTES },
     webhooks: loadWebhookConfig(env),
     spellCheck: loadSpellCheckConfig(env),
-    email: loadEmailConfig(env)
+    email: loadEmailConfig(env),
+    ai: loadAiConfig(env)
   };
 };
 

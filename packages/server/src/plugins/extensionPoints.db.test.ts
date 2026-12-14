@@ -246,9 +246,14 @@ describe('a suggestion of an AI provider', () => {
     expect(await json(accepted)).toMatchObject({ state: 'active', model: 'echo-1' });
     expect(await shown(id, 'note')).toBe('A suggestion');
 
-    // An accepted value is not replaced by a new proposal
-    expect((await suggest(id)).status).toBe(409);
     expect((await call('POST', `${suggestions(id)}/ext.echo/reject`)).status).toBe(409);
+
+    // A new proposal leaves the accepted value as it is until it is accepted too
+    fixtureCalls.suggestion = 'Another suggestion';
+    expect(await json(suggest(id))).toMatchObject({ state: 'proposed' });
+    expect(await shown(id, 'note')).toBe('A suggestion');
+    await json(call('POST', `${suggestions(id)}/ext.echo/accept`));
+    expect(await shown(id, 'note')).toBe('Another suggestion');
   });
 
   it('can be rejected', async () => {

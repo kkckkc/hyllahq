@@ -1,5 +1,6 @@
 import { systemRoles } from './systemRoles';
 import { components } from './components';
+import { ai } from './ai';
 import { account } from './account';
 import { assets } from './assets';
 import { attributes } from './attributes';
@@ -39,6 +40,7 @@ import { workspaces } from './workspaces';
 export const sv = {
   systemRoles,
   components,
+  ai,
   account,
   assets,
   attributes,

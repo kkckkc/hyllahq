@@ -4,6 +4,7 @@ import type { ResolvedValue } from '@hyllahq/api-types/valuesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@hyllahq/components/Field';
 import type { ReactNode } from 'react';
+import { AiFieldSuggestions } from '../ai/AiFieldSuggestions';
 import styles from './EntityDetailPage.module.css';
 import { ValueInput } from './ValueInput';
 import { type ValueDraft, draftFromValue, valueCell } from './valueDraft';
@@ -125,6 +126,16 @@ export const AttributeValueField = ({
         </FieldDescription>
       )}
       <FieldError match={error !== undefined}>{error}</FieldError>
+      {entityId !== undefined && (
+        <AiFieldSuggestions
+          entityId={entityId}
+          attribute={attribute}
+          locale={cell.locale}
+          channel={cell.channel}
+          canSuggest={!disabled && !locked}
+          hasEdit={edit !== undefined}
+        />
+      )}
       {!disabled && lock?.canOverride && (
         <div className={styles.actions}>
           <Button variant="ghost" tone="neutral" size="sm" onClick={onOverride}>

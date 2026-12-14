@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 // Separate from the development ports and database, so a running `pnpm dev` is left alone
 export const serverPort = 3190;
 export const webPort = 5190;
+export const modelPort = 3191;
 export const adminUsername = 'e2e-admin';
 export const adminPassword = 'orange-kettle-42';
 export const devSwitcherKey = 'a'.repeat(64);
@@ -19,5 +20,8 @@ export const e2eEnv: Record<string, string> = {
   DEV_USER_SWITCHER_ENABLED: 'true',
   DEV_USER_SWITCHER_KEY: devSwitcherKey,
   DEV_USER_SWITCHER_TRUSTED_PROXIES: '127.0.0.1',
+  AI_ENCRYPTION_KEY: 'e2e-only-key-that-is-at-least-32-characters',
+  OPENAI_API_KEY: 'e2e-model-key',
+  OPENAI_BASE_URL: `http://127.0.0.1:${modelPort}/v1`,
   PORT: String(serverPort)
 };

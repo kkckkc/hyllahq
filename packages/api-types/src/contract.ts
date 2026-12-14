@@ -1,5 +1,6 @@
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
+import { aiContract } from './aiContract';
 import { z } from 'zod';
 import { catalogsContract } from './catalogsContract';
 import { categoriesContract } from './categoriesContract';
@@ -95,6 +96,7 @@ export const protectedContract = {
   ...notificationsContract,
   ...savedViewsContract,
   ...extensionsContract,
+  ...aiContract,
   ...modelTransferContract
 };
 

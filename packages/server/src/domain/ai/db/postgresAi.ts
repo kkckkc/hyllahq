@@ -1,0 +1,119 @@
+import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
+import type {
+  AiConfigDb,
+  AiDatabase,
+  AiProposalDb,
+  AiProposalKey,
+  AiProposalQuery
+} from './aiDatabase';
+
+export class PostgresAiDatabase extends PostgresDatabaseBase implements AiDatabase {
+  // sql.json(null) sends SQL NULL; the columns are NOT NULL and expect a JSON null
+  private json(value: unknown) {
+    return this.sql`${JSON.stringify(value ?? null)}::text::jsonb`;
+  }
+
+  async getConfig(workspaceId: string) {
+    const rows = await this.sql<AiConfigDb[]>`
+      SELECT * FROM workspace_ai_config WHERE workspace_id = ${workspaceId}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async saveConfig(config: AiConfigDb) {
+    await this.sql`
+      INSERT INTO workspace_ai_config (workspace_id, enabled, provider, api_key_enc, base_url,
+        model, temperature, system_prompt, updated_at)
+      VALUES (${config.workspace_id}, ${config.enabled}, ${config.provider},
+        ${config.api_key_enc}, ${config.base_url}, ${config.model}, ${config.temperature},
+        ${config.system_prompt}, ${config.updated_at})
+      ON CONFLICT (workspace_id) DO UPDATE SET enabled = excluded.enabled,
+        provider = excluded.provider, api_key_enc = excluded.api_key_enc,
+        base_url = excluded.base_url, model = excluded.model,
+        temperature = excluded.temperature, system_prompt = excluded.system_prompt,
+        updated_at = excluded.updated_at
+    `.catch(normalizePostgresError);
+  }
+
+  async insertProposal(proposal: AiProposalDb) {
+    await this.sql`
+      INSERT INTO ai_proposal (id, workspace_id, entity_id, attribute_id, locale, channel,
+        provider, model, value, input, base_value, status, requested_by, created_at,
+        decided_by, decided_at)
+      VALUES (${proposal.id}, ${proposal.workspace_id}, ${proposal.entity_id},
+        ${proposal.attribute_id}, ${proposal.locale}, ${proposal.channel}, ${proposal.provider},
+        ${proposal.model}, ${this.json(proposal.value)}, ${this.json(proposal.input)},
+        ${this.json(proposal.base_value)}, ${proposal.status}, ${proposal.requested_by},
+        ${proposal.created_at}, ${proposal.decided_by}, ${proposal.decided_at})
+    `.catch(normalizePostgresError);
+  }
+
+  async getProposal(workspaceId: string, id: string) {
+    const rows = await this.sql<AiProposalDb[]>`
+      SELECT * FROM ai_proposal WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async latestProposal(key: AiProposalKey) {
+    const rows = await this.sql<AiProposalDb[]>`
+      SELECT * FROM ai_proposal
+      WHERE workspace_id = ${key.workspace_id} AND entity_id = ${key.entity_id}
+        AND attribute_id = ${key.attribute_id} AND locale = ${key.locale}
+        AND channel = ${key.channel} AND provider = ${key.provider}
+      ORDER BY status = 'proposed' DESC, created_at DESC, id DESC LIMIT 1
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async listProposals(workspaceId: string, query: AiProposalQuery) {
+    const rows = await this.sql<AiProposalDb[]>`
+      SELECT * FROM ai_proposal
+      WHERE workspace_id = ${workspaceId} AND status = ${query.status}
+        ${query.entity_id === undefined ? this.sql`` : this.sql`AND entity_id = ${query.entity_id}`}
+        ${
+          query.attribute_id === undefined
+            ? this.sql``
+            : this.sql`AND attribute_id = ${query.attribute_id}`
+        }
+        ${
+          query.before
+            ? this.sql`AND (created_at, id) < (${query.before.created_at}, ${query.before.id})`
+            : this.sql``
+        }
+      ORDER BY created_at DESC, id DESC LIMIT ${query.limit}
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
+  async closeProposal(
+    workspaceId: string,
+    id: string,
+    status: Exclude<AiProposalDb['status'], 'proposed'>,
+    decidedBy: string | null,
+    at: Date
+  ) {
+    const result = await this.sql`
+      UPDATE ai_proposal SET status = ${status}, decided_by = ${decidedBy}, decided_at = ${at}
+      WHERE workspace_id = ${workspaceId} AND id = ${id} AND status = 'proposed'
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
+  async moveProposals(workspaceId: string, fromEntity: string, toEntity: string, at: Date) {
+    await this.sql`
+      UPDATE ai_proposal SET status = 'replaced', decided_at = ${at}
+      WHERE workspace_id = ${workspaceId} AND entity_id = ${fromEntity} AND status = 'proposed'
+        AND EXISTS (
+          SELECT 1 FROM ai_proposal kept
+          WHERE kept.workspace_id = ai_proposal.workspace_id AND kept.entity_id = ${toEntity}
+            AND kept.attribute_id = ai_proposal.attribute_id AND kept.locale = ai_proposal.locale
+            AND kept.channel = ai_proposal.channel AND kept.provider = ai_proposal.provider
+            AND kept.status = 'proposed')
+    `.catch(normalizePostgresError);
+    await this.sql`
+      UPDATE ai_proposal SET entity_id = ${toEntity}
+      WHERE workspace_id = ${workspaceId} AND entity_id = ${fromEntity}
+    `.catch(normalizePostgresError);
+  }
+}

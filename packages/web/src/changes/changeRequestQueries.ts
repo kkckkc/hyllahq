@@ -6,7 +6,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 export const CHANGE_PAGE_SIZE = 25;
 
 /** Which requests the Changes page lists. */
-export const CHANGE_VIEWS = ['awaiting', 'mine', 'pending', 'all'] as const;
+export const CHANGE_VIEWS = ['awaiting', 'mine', 'pending', 'all', 'suggestions'] as const;
 export type ChangeView = (typeof CHANGE_VIEWS)[number];
 
 export type ChangesSearch = {
@@ -31,7 +31,9 @@ export const changeRequestsQuery = (workspace: string, search: ChangesSearch) =>
         offset: ((search.page ?? 1) - 1) * CHANGE_PAGE_SIZE
       });
     },
-    placeholderData: keepPreviousData
+    placeholderData: keepPreviousData,
+    // AI suggestions are not change requests, and are listed by their own query
+    enabled: search.view !== 'suggestions'
   });
 
 export const changeRequestQuery = (workspace: string, id: string) =>

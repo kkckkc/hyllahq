@@ -1,0 +1,160 @@
+import { SqliteDatabaseBase } from '../../../db/sqliteBase';
+import type {
+  AiConfigDb,
+  AiDatabase,
+  AiProposalDb,
+  AiProposalKey,
+  AiProposalQuery
+} from './aiDatabase';
+
+const mapConfig = (row: Record<string, unknown>): AiConfigDb => ({
+  ...(row as unknown as AiConfigDb),
+  enabled: row['enabled'] === 1,
+  updated_at: new Date(row['updated_at'] as string)
+});
+
+const mapProposal = (row: Record<string, unknown>): AiProposalDb => ({
+  ...(row as unknown as AiProposalDb),
+  value: JSON.parse(row['value'] as string),
+  input: JSON.parse(row['input'] as string),
+  base_value: JSON.parse(row['base_value'] as string),
+  created_at: new Date(row['created_at'] as string),
+  decided_at: row['decided_at'] === null ? null : new Date(row['decided_at'] as string)
+});
+
+export class SqliteAiDatabase extends SqliteDatabaseBase implements AiDatabase {
+  async getConfig(workspaceId: string) {
+    return this.get(
+      'SELECT * FROM workspace_ai_config WHERE workspace_id = ?',
+      [workspaceId],
+      mapConfig
+    );
+  }
+
+  async saveConfig(config: AiConfigDb) {
+    this.run(
+      `INSERT INTO workspace_ai_config (workspace_id, enabled, provider, api_key_enc, base_url,
+         model, temperature, system_prompt, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (workspace_id) DO UPDATE SET enabled = excluded.enabled,
+         provider = excluded.provider, api_key_enc = excluded.api_key_enc,
+         base_url = excluded.base_url, model = excluded.model,
+         temperature = excluded.temperature, system_prompt = excluded.system_prompt,
+         updated_at = excluded.updated_at`,
+      [
+        config.workspace_id,
+        config.enabled ? 1 : 0,
+        config.provider,
+        config.api_key_enc,
+        config.base_url,
+        config.model,
+        config.temperature,
+        config.system_prompt,
+        config.updated_at.toISOString()
+      ]
+    );
+  }
+
+  async insertProposal(proposal: AiProposalDb) {
+    this.run(
+      `INSERT INTO ai_proposal (id, workspace_id, entity_id, attribute_id, locale, channel,
+         provider, model, value, input, base_value, status, requested_by, created_at,
+         decided_by, decided_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        proposal.id,
+        proposal.workspace_id,
+        proposal.entity_id,
+        proposal.attribute_id,
+        proposal.locale,
+        proposal.channel,
+        proposal.provider,
+        proposal.model,
+        JSON.stringify(proposal.value),
+        JSON.stringify(proposal.input),
+        JSON.stringify(proposal.base_value),
+        proposal.status,
+        proposal.requested_by,
+        proposal.created_at.toISOString(),
+        proposal.decided_by,
+        proposal.decided_at?.toISOString() ?? null
+      ]
+    );
+  }
+
+  async getProposal(workspaceId: string, id: string) {
+    return this.get(
+      'SELECT * FROM ai_proposal WHERE workspace_id = ? AND id = ?',
+      [workspaceId, id],
+      mapProposal
+    );
+  }
+
+  async latestProposal(key: AiProposalKey) {
+    return this.get(
+      `SELECT * FROM ai_proposal
+       WHERE workspace_id = ? AND entity_id = ? AND attribute_id = ? AND locale = ?
+         AND channel = ? AND provider = ?
+       ORDER BY status = 'proposed' DESC, created_at DESC, id DESC LIMIT 1`,
+      [key.workspace_id, key.entity_id, key.attribute_id, key.locale, key.channel, key.provider],
+      mapProposal
+    );
+  }
+
+  async listProposals(workspaceId: string, query: AiProposalQuery) {
+    const conditions = ['workspace_id = ?', 'status = ?'];
+    const params: unknown[] = [workspaceId, query.status];
+    if (query.entity_id !== undefined) {
+      conditions.push('entity_id = ?');
+      params.push(query.entity_id);
+    }
+    if (query.attribute_id !== undefined) {
+      conditions.push('attribute_id = ?');
+      params.push(query.attribute_id);
+    }
+    if (query.before) {
+      conditions.push('(created_at, id) < (?, ?)');
+      params.push(query.before.created_at.toISOString(), query.before.id);
+    }
+    return this.all(
+      `SELECT * FROM ai_proposal WHERE ${conditions.join(' AND ')}
+       ORDER BY created_at DESC, id DESC LIMIT ?`,
+      [...params, query.limit],
+      mapProposal
+    );
+  }
+
+  async closeProposal(
+    workspaceId: string,
+    id: string,
+    status: Exclude<AiProposalDb['status'], 'proposed'>,
+    decidedBy: string | null,
+    at: Date
+  ) {
+    return (
+      this.run(
+        `UPDATE ai_proposal SET status = ?, decided_by = ?, decided_at = ?
+         WHERE workspace_id = ? AND id = ? AND status = 'proposed'`,
+        [status, decidedBy, at.toISOString(), workspaceId, id]
+      ).changes === 1
+    );
+  }
+
+  async moveProposals(workspaceId: string, fromEntity: string, toEntity: string, at: Date) {
+    this.run(
+      `UPDATE ai_proposal SET status = 'replaced', decided_at = ?
+       WHERE workspace_id = ? AND entity_id = ? AND status = 'proposed' AND EXISTS (
+         SELECT 1 FROM ai_proposal kept
+         WHERE kept.workspace_id = ai_proposal.workspace_id AND kept.entity_id = ?
+           AND kept.attribute_id = ai_proposal.attribute_id AND kept.locale = ai_proposal.locale
+           AND kept.channel = ai_proposal.channel AND kept.provider = ai_proposal.provider
+           AND kept.status = 'proposed')`,
+      [at.toISOString(), workspaceId, fromEntity, toEntity]
+    );
+    this.run('UPDATE ai_proposal SET entity_id = ? WHERE workspace_id = ? AND entity_id = ?', [
+      toEntity,
+      workspaceId,
+      fromEntity
+    ]);
+  }
+}

@@ -52,11 +52,18 @@ export const ownerOf = (sources: readonly string[]) => sources[0] ?? UI_SOURCE;
 /** The source of values a rule derives. */
 export const isRuleSource = (source: string) => source.startsWith('rule:');
 
+/** The source of values an AI provider proposed and a person accepted. */
+export const aiSource = (provider: string) => `ai:${provider}`;
+
+export const isAiSource = (source: string) => source.startsWith('ai:');
+
 /**
- * A source that brings data from outside, such as an import, as opposed to a hand edit or a rule.
- * A change it makes to a value set by hand is raised as a conflict to review.
+ * A source that brings data from outside, such as an import, as opposed to a hand edit, a rule or
+ * an AI proposal a person accepted. A change it makes to a value set by hand is raised as a
+ * conflict to review.
  */
-export const isUpstreamSource = (source: string) => source !== UI_SOURCE && !isRuleSource(source);
+export const isUpstreamSource = (source: string) =>
+  source !== UI_SOURCE && !isRuleSource(source) && !isAiSource(source);
 
 /** Values of the attribute can be edited by hand only when the UI owns it. */
 export const isUiEditable = (sources: readonly string[]) => ownerOf(sources) === UI_SOURCE;

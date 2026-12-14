@@ -48,6 +48,7 @@ import { parseAttributeFilters } from './catalog/facetFilters';
 import { RecordGridPage } from './catalog/grid/RecordGridPage';
 import { EntityDetailPage } from './catalog/EntityDetailPage';
 import { NewEntityPage } from './catalog/NewEntityPage';
+import { AiSettingsPage } from './ai/AiSettingsPage';
 import { ApiTokensPage } from './settings/ApiTokensPage';
 import { ServiceAccountsPage } from './settings/ServiceAccountsPage';
 import { WebhooksPage } from './settings/WebhooksPage';
@@ -438,6 +439,13 @@ const apiTokensRoute = createRoute({
   component: ApiTokensPage
 });
 
+const aiSettingsRoute = createRoute({
+  beforeLoad: requireCan('members.manage'),
+  getParentRoute: () => settingsRoute,
+  path: '/ai',
+  component: AiSettingsPage
+});
+
 const webhooksRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: '/webhooks',
@@ -711,6 +719,7 @@ export const router = createRouter({
           usersRoute,
           apiTokensRoute,
           webhooksRoute,
+          aiSettingsRoute,
           modelTransferRoute,
           auditLogRoute,
           jobsRoute

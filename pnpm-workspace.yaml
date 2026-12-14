@@ -2,6 +2,7 @@ packages:
   - "packages/*"
 
 allowBuilds:
+  "@openrouter/sdk": false
   argon2: true
   better-sqlite3: true
   esbuild: true

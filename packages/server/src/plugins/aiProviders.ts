@@ -19,6 +19,8 @@ export type Suggestion = {
   value: unknown;
   /** Kept with the value as its provenance */
   model: string;
+  /** What the model was given beyond the request, such as the prompt; kept with the value */
+  input?: unknown;
 };
 
 /**

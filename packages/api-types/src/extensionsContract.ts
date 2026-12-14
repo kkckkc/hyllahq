@@ -44,6 +44,7 @@ export const connectorRunSchema = z.object({
 });
 
 export const suggestionSchema = z.object({
+  id: z.string().describe('The proposal'),
   attribute_id: z.string(),
   locale: scopeSchema,
   channel: scopeSchema,
@@ -115,7 +116,15 @@ export const extensionsContract = {
     acceptSuggestion: oc
       .meta(editsValue)
       .route({ method: 'POST', path: `${valuePath}/suggestions/{provider}/accept` })
-      .input(address.extend({ provider: z.string() }))
+      .input(
+        address.extend({
+          provider: z.string(),
+          overwrite_stale: z
+            .boolean()
+            .optional()
+            .describe('Accept although the value has changed since it was proposed')
+        })
+      )
       .output(suggestionSchema),
     rejectSuggestion: oc
       .meta(editsValue)
