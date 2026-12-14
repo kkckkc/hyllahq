@@ -38,7 +38,7 @@ English and Swedish; a tenth have 3 variants; a category tree; and a catalog hol
 products. Reads run both as an administrator and as a viewer limited to that catalog, because the
 limit adds checks to every query. A last pass runs 10 readers at once; it is reported, not judged.
 
-The `Load test` workflow runs both databases weekly and on demand. It does not block pull requests.
+The `Load test` workflow runs both databases, only when triggered manually.
 
 ## Results
 
