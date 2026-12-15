@@ -7,6 +7,7 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useCan } from '../auth/workspaceAccess';
 import { SecondaryChildren, SecondaryLayout, secondaryLinkClass } from '../routes/SecondaryLayout';
 import { EntityTypeDialog } from './EntityTypeDialog';
+import { EntityTypeIcon } from './EntityTypeIcon';
 import { entityTypesQuery, familiesQuery } from './entityTypeQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
@@ -49,6 +50,7 @@ export const EntityTypesLayout = () => {
             activeOptions={{ exact: true }}
             className={secondaryLinkClass}
           >
+            <EntityTypeIcon icon={entityType.icon} />
             {entityType.label}
           </Link>
           {entityType.id === entityTypeId && (families.data?.length ?? 0) > 0 && (

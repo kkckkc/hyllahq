@@ -15,6 +15,7 @@ import { databases } from './databases';
 const now = new Date('2026-01-01T12:00:00.000Z');
 
 const newType = (overrides: Partial<EntityTypeDb> = {}): EntityTypeDb => ({
+  icon: null,
   id: randomUUID(),
   workspace_id: 'default',
   code: 'product',
@@ -273,6 +274,7 @@ for (const { driver, create, skip } of databases) {
           id: entityType.id,
           workspace_id: 'default',
           label: 'Goods',
+          icon: 'tag',
           sort_order: 2,
           updated_at: later
         })
@@ -280,8 +282,29 @@ for (const { driver, create, skip } of databases) {
       expect(await db.entities.getEntityType('default', entityType.id)).toEqual({
         ...entityType,
         label: 'Goods',
+        icon: 'tag',
         sort_order: 2,
         updated_at: later
+      });
+      await db.entities.updateEntityType({
+        id: entityType.id,
+        workspace_id: 'default',
+        sort_order: 3,
+        updated_at: later
+      });
+      expect(await db.entities.getEntityType('default', entityType.id)).toMatchObject({
+        icon: 'tag',
+        sort_order: 3
+      });
+      await db.entities.updateEntityType({
+        id: entityType.id,
+        workspace_id: 'default',
+        icon: null,
+        updated_at: later
+      });
+      expect(await db.entities.getEntityType('default', entityType.id)).toMatchObject({
+        icon: null,
+        label: 'Goods'
       });
       expect(
         await db.entities.updateFamily({

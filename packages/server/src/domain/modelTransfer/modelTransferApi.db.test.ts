@@ -76,7 +76,11 @@ const buildModel = async (workspace: string) => {
   await post(workspace, '/locales', { code: 'en', label: 'English' });
   await post(workspace, '/locales', { code: 'sv-SE', label: 'Swedish', fallback_code: 'en' });
 
-  const type = await post(workspace, '/entity-types', { code: 'product', label: 'Product' });
+  const type = await post(workspace, '/entity-types', {
+    code: 'product',
+    label: 'Product',
+    icon: 'box'
+  });
   const family = await post(workspace, `/entity-types/${type.id}/families`, {
     code: 'shirt',
     label: 'Shirt'
@@ -229,6 +233,7 @@ describe('copying the model between workspaces', () => {
   it('imports everything into an empty workspace', async () => {
     await buildModel('default');
     const document = await exportOf('default');
+    expect(document.entity_types).toMatchObject([{ code: 'product', icon: 'box' }]);
 
     const planned = await preview('target', document);
     expect(planned.problems).toEqual([]);
@@ -240,6 +245,24 @@ describe('copying the model between workspaces', () => {
     expect(report).toMatchObject({ applied: true, problems: [] });
     expect(await exportOf('target')).toEqual(document);
     expect((await preview('target', document)).changes).toEqual([]);
+  });
+
+  it('preserves icons omitted by older documents and applies explicit changes', async () => {
+    await post('target', '/entity-types', { code: 'brand', label: 'Brand', icon: 'tag' });
+    const document = await exportOf('target');
+    const brand = document.entity_types![0]!;
+    delete brand.icon;
+    expect((await preview('target', document)).changes).toEqual([]);
+
+    brand.icon = 'layers';
+    const report = await apply('target', document);
+    expect(report.applied).toBe(true);
+    expect(report.changes).toMatchObject([{ key: 'brand', fields: ['icon'] }]);
+    expect((await exportOf('target')).entity_types).toMatchObject([{ icon: 'layers' }]);
+
+    brand.icon = null;
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).entity_types).toMatchObject([{ icon: null }]);
   });
 
   it('holds no records, members or secrets', async () => {

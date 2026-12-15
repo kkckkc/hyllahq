@@ -237,13 +237,19 @@ const planSteps = ({
         workspace,
         code: item.code,
         label: item.label,
+        icon: item.icon,
         sort_order: item.sort_order
       });
-    } else if (mine.label !== item.label || mine.sort_order !== item.sort_order) {
+    } else if (
+      mine.label !== item.label ||
+      mine.sort_order !== item.sort_order ||
+      (item.icon !== undefined && mine.icon !== item.icon)
+    ) {
       await api.entityTypes.update({
         workspace,
         id: mine.id,
         label: item.label,
+        icon: item.icon,
         sort_order: item.sort_order
       });
     }

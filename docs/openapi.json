@@ -27535,6 +27535,49 @@
                       "label": {
                         "type": "string"
                       },
+                      "icon": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "box",
+                              "tag",
+                              "layers",
+                              "barcode",
+                              "basket",
+                              "bag",
+                              "cart",
+                              "warehouse",
+                              "truck",
+                              "clipboard",
+                              "grid",
+                              "folder",
+                              "file",
+                              "book",
+                              "image",
+                              "palette",
+                              "shirt",
+                              "shoe",
+                              "watch",
+                              "laptop",
+                              "phone",
+                              "wrench",
+                              "chair",
+                              "lamp",
+                              "plant",
+                              "leaf",
+                              "bottle",
+                              "flask",
+                              "gem",
+                              "ruler"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Navigation icon; null uses the default icon"
+                      },
                       "plugin": {
                         "anyOf": [
                           {
@@ -27580,6 +27623,7 @@
                       "workspace",
                       "code",
                       "label",
+                      "icon",
                       "plugin",
                       "base_group_ids",
                       "default_family_id",
@@ -27624,6 +27668,48 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "icon": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "box",
+                          "tag",
+                          "layers",
+                          "barcode",
+                          "basket",
+                          "bag",
+                          "cart",
+                          "warehouse",
+                          "truck",
+                          "clipboard",
+                          "grid",
+                          "folder",
+                          "file",
+                          "book",
+                          "image",
+                          "palette",
+                          "shirt",
+                          "shoe",
+                          "watch",
+                          "laptop",
+                          "phone",
+                          "wrench",
+                          "chair",
+                          "lamp",
+                          "plant",
+                          "leaf",
+                          "bottle",
+                          "flask",
+                          "gem",
+                          "ruler"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "base_group_ids": {
                     "type": "array",
                     "items": {
@@ -27666,6 +27752,49 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "icon": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "box",
+                            "tag",
+                            "layers",
+                            "barcode",
+                            "basket",
+                            "bag",
+                            "cart",
+                            "warehouse",
+                            "truck",
+                            "clipboard",
+                            "grid",
+                            "folder",
+                            "file",
+                            "book",
+                            "image",
+                            "palette",
+                            "shirt",
+                            "shoe",
+                            "watch",
+                            "laptop",
+                            "phone",
+                            "wrench",
+                            "chair",
+                            "lamp",
+                            "plant",
+                            "leaf",
+                            "bottle",
+                            "flask",
+                            "gem",
+                            "ruler"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Navigation icon; null uses the default icon"
                     },
                     "plugin": {
                       "anyOf": [
@@ -27712,6 +27841,7 @@
                     "workspace",
                     "code",
                     "label",
+                    "icon",
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
@@ -27770,6 +27900,49 @@
                     "label": {
                       "type": "string"
                     },
+                    "icon": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "box",
+                            "tag",
+                            "layers",
+                            "barcode",
+                            "basket",
+                            "bag",
+                            "cart",
+                            "warehouse",
+                            "truck",
+                            "clipboard",
+                            "grid",
+                            "folder",
+                            "file",
+                            "book",
+                            "image",
+                            "palette",
+                            "shirt",
+                            "shoe",
+                            "watch",
+                            "laptop",
+                            "phone",
+                            "wrench",
+                            "chair",
+                            "lamp",
+                            "plant",
+                            "leaf",
+                            "bottle",
+                            "flask",
+                            "gem",
+                            "ruler"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Navigation icon; null uses the default icon"
+                    },
                     "plugin": {
                       "anyOf": [
                         {
@@ -27815,6 +27988,7 @@
                     "workspace",
                     "code",
                     "label",
+                    "icon",
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
@@ -27861,6 +28035,49 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "icon": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "box",
+                          "tag",
+                          "layers",
+                          "barcode",
+                          "basket",
+                          "bag",
+                          "cart",
+                          "warehouse",
+                          "truck",
+                          "clipboard",
+                          "grid",
+                          "folder",
+                          "file",
+                          "book",
+                          "image",
+                          "palette",
+                          "shirt",
+                          "shoe",
+                          "watch",
+                          "laptop",
+                          "phone",
+                          "wrench",
+                          "chair",
+                          "lamp",
+                          "plant",
+                          "leaf",
+                          "bottle",
+                          "flask",
+                          "gem",
+                          "ruler"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Use null to reset the icon"
+                  },
                   "base_group_ids": {
                     "type": "array",
                     "items": {
@@ -27898,6 +28115,49 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "icon": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "box",
+                            "tag",
+                            "layers",
+                            "barcode",
+                            "basket",
+                            "bag",
+                            "cart",
+                            "warehouse",
+                            "truck",
+                            "clipboard",
+                            "grid",
+                            "folder",
+                            "file",
+                            "book",
+                            "image",
+                            "palette",
+                            "shirt",
+                            "shoe",
+                            "watch",
+                            "laptop",
+                            "phone",
+                            "wrench",
+                            "chair",
+                            "lamp",
+                            "plant",
+                            "leaf",
+                            "bottle",
+                            "flask",
+                            "gem",
+                            "ruler"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Navigation icon; null uses the default icon"
                     },
                     "plugin": {
                       "anyOf": [
@@ -27944,6 +28204,7 @@
                     "workspace",
                     "code",
                     "label",
+                    "icon",
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
@@ -64219,6 +64480,48 @@
                             "type": "string",
                             "maxLength": 400
                           },
+                          "icon": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "box",
+                                  "tag",
+                                  "layers",
+                                  "barcode",
+                                  "basket",
+                                  "bag",
+                                  "cart",
+                                  "warehouse",
+                                  "truck",
+                                  "clipboard",
+                                  "grid",
+                                  "folder",
+                                  "file",
+                                  "book",
+                                  "image",
+                                  "palette",
+                                  "shirt",
+                                  "shoe",
+                                  "watch",
+                                  "laptop",
+                                  "phone",
+                                  "wrench",
+                                  "chair",
+                                  "lamp",
+                                  "plant",
+                                  "leaf",
+                                  "bottle",
+                                  "flask",
+                                  "gem",
+                                  "ruler"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "sort_order": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -65635,6 +65938,48 @@
                             "label": {
                               "type": "string",
                               "maxLength": 400
+                            },
+                            "icon": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "box",
+                                    "tag",
+                                    "layers",
+                                    "barcode",
+                                    "basket",
+                                    "bag",
+                                    "cart",
+                                    "warehouse",
+                                    "truck",
+                                    "clipboard",
+                                    "grid",
+                                    "folder",
+                                    "file",
+                                    "book",
+                                    "image",
+                                    "palette",
+                                    "shirt",
+                                    "shoe",
+                                    "watch",
+                                    "laptop",
+                                    "phone",
+                                    "wrench",
+                                    "chair",
+                                    "lamp",
+                                    "plant",
+                                    "leaf",
+                                    "bottle",
+                                    "flask",
+                                    "gem",
+                                    "ruler"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             },
                             "sort_order": {
                               "type": "integer",
@@ -67243,6 +67588,48 @@
                             "label": {
                               "type": "string",
                               "maxLength": 400
+                            },
+                            "icon": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "box",
+                                    "tag",
+                                    "layers",
+                                    "barcode",
+                                    "basket",
+                                    "bag",
+                                    "cart",
+                                    "warehouse",
+                                    "truck",
+                                    "clipboard",
+                                    "grid",
+                                    "folder",
+                                    "file",
+                                    "book",
+                                    "image",
+                                    "palette",
+                                    "shirt",
+                                    "shoe",
+                                    "watch",
+                                    "laptop",
+                                    "phone",
+                                    "wrench",
+                                    "chair",
+                                    "lamp",
+                                    "plant",
+                                    "leaf",
+                                    "bottle",
+                                    "flask",
+                                    "gem",
+                                    "ruler"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             },
                             "sort_order": {
                               "type": "integer",

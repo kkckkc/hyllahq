@@ -215,6 +215,7 @@ export const exportModel = async (
     entity_types: types.map(type => ({
       code: type.code,
       label: type.label,
+      icon: type.icon,
       sort_order: type.sort_order,
       plugin: type.plugin,
       base_groups: (typeGroups.get(type.id) ?? []).map(groupCode),

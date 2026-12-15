@@ -1,5 +1,6 @@
 import { t } from '../i18n/i18n';
 import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
+import type { EntityTypeIconId } from '@hyllahq/api-types/entityTypeIcons';
 import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
@@ -20,6 +21,7 @@ import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { EntityTypeIconField } from './EntityTypeIconField';
 
 /** Creates an entity type, with a default family. Groups and requirements are set on its page. */
 export const EntityTypeDialog = ({
@@ -32,11 +34,12 @@ export const EntityTypeDialog = ({
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const [label, setLabel] = useState('');
+  const [icon, setIcon] = useState<EntityTypeIconId | null>(null);
   const [error, setError] = useState<unknown>(null);
   const { code, setCode, locked } = useCodeDraft(label);
 
   const create = useMutation({
-    mutationFn: () => api.entityTypes.create({ workspace, code, label, base_group_ids: [] }),
+    mutationFn: () => api.entityTypes.create({ workspace, code, label, icon, base_group_ids: [] }),
     onSuccess: async entityType => {
       await Promise.all(
         ['entityTypes', 'families'].map(key => queryClient.invalidateQueries({ queryKey: [key] }))
@@ -66,6 +69,7 @@ export const EntityTypeDialog = ({
               <Input required value={label} onChange={event => setLabel(event.target.value)} />
             </Field>
             <CodeField code={code} locked={locked} onChange={setCode} />
+            <EntityTypeIconField icon={icon} onChange={setIcon} disabled={create.isPending} />
             {error !== null && (
               <p className={dialogStyles.error} role="alert">
                 {errorMessage(error)}

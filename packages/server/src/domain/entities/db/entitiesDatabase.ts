@@ -3,12 +3,14 @@ import type {
   EntityStatus,
   FacetValue
 } from '@hyllahq/api-types/entitiesContract';
+import type { EntityTypeIconId } from '@hyllahq/api-types/entityTypeIcons';
 
 export type EntityTypeDb = {
   id: string;
   workspace_id: string;
   code: string;
   label: string;
+  icon: EntityTypeIconId | null;
   /** The plugin that owns the type; null for types created by users. */
   plugin: string | null;
   sort_order: number;
@@ -185,16 +187,19 @@ export const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, '\\$&')}%`;
 /** An attribute group attached to an entity type (a base group) or to a family. */
 export type GroupLinkDb = { owner_id: string; group_id: string };
 
+export type NewEntityTypeDb = Omit<EntityTypeDb, 'icon'> & Partial<Pick<EntityTypeDb, 'icon'>>;
+
+export type EntityTypeUpdateDb = Pick<EntityTypeDb, 'id' | 'workspace_id' | 'updated_at'> &
+  Partial<Pick<EntityTypeDb, 'label' | 'sort_order' | 'icon'>>;
+
 export type EntitiesDatabase = {
   listEntityTypes(workspaceId: string): Promise<EntityTypeDb[]>;
   getEntityType(workspaceId: string, id: string): Promise<EntityTypeDb | null>;
   getEntityTypeByCode(workspaceId: string, code: string): Promise<EntityTypeDb | null>;
   nextEntityTypeSortOrder(workspaceId: string): Promise<number>;
   /** Throws a DatabaseError with code `unique` when the code is taken. */
-  createEntityType(entityType: EntityTypeDb): Promise<void>;
-  updateEntityType(
-    update: Pick<EntityTypeDb, 'id' | 'workspace_id' | 'label' | 'sort_order' | 'updated_at'>
-  ): Promise<boolean>;
+  createEntityType(entityType: NewEntityTypeDb): Promise<void>;
+  updateEntityType(update: EntityTypeUpdateDb): Promise<boolean>;
   /** Base groups, in group order. */
   listEntityTypeGroups(workspaceId: string): Promise<GroupLinkDb[]>;
   /** Replaces the base groups. Unknown groups throw a `foreign` DatabaseError. */

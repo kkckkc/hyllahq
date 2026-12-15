@@ -49,6 +49,20 @@
   gap: 1.5rem;
 }
 
+.iconField {
+  align-self: flex-start;
+}
+
+.iconOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.typeIcon {
+  flex: none;
+}
+
 .familyHeader {
   display: grid;
   grid-template-columns: 1fr auto auto;
