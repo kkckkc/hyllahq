@@ -69,3 +69,43 @@ export const flattenCategories = <T extends TreeNode>(categories: readonly T[]) 
       .flatMap(category => [{ category, depth }, ...children(category.id, depth + 1)]);
   return children(null, 0);
 };
+
+/** The facets to show: those the user added, and those a filter of the list narrows by. */
+export const shownFacetAttributes = <T extends { id: string }>(
+  candidates: readonly T[],
+  added: readonly string[],
+  filters: readonly AttributeFilter[]
+) =>
+  candidates.filter(
+    attribute =>
+      added.includes(attribute.id) || filters.some(filter => filter.attribute_id === attribute.id)
+  );
+
+/** The ids from a category up to its root, the category itself first. */
+export const categoryPathIds = (categories: readonly TreeNode[], id: string | undefined) => {
+  const byId = new Map(categories.map(category => [category.id, category]));
+  const path: string[] = [];
+  for (
+    let current = id === undefined ? undefined : byId.get(id);
+    current && !path.includes(current.id);
+    current = current.parent_id === null ? undefined : byId.get(current.parent_id)
+  ) {
+    path.push(current.id);
+  }
+  return path;
+};
+
+/** The categories to list: those that are open, with the chain down to them, and no collapsed ones. */
+export const visibleCategories = <T extends TreeNode>(
+  categories: readonly T[],
+  expanded: ReadonlySet<string>
+) => {
+  const flat = flattenCategories(categories);
+  const parentOf = new Map(categories.map(category => [category.id, category.parent_id]));
+  return flat.filter(({ category }) => {
+    for (let parent = parentOf.get(category.id); parent; parent = parentOf.get(parent)) {
+      if (!expanded.has(parent)) return false;
+    }
+    return true;
+  });
+};

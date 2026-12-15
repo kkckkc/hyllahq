@@ -2,29 +2,90 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  padding: 0.875rem 0.625rem;
+  padding: 0.875rem 0.75rem;
   border-top: 1px solid var(--color-border-subtle);
 }
 
-.group {
+.header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.heading {
+  color: var(--color-foreground-strong);
+  font-weight: 600;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.scroll {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  max-height: 70vh;
+  overflow-y: auto;
 }
 
-.title {
-  padding: 0.25rem 0.5rem;
+.groupTitle {
+  padding: 0.75rem 0.25rem 0.125rem;
   color: var(--color-foreground-muted);
   font-size: 0.65625rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.facet {
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.facetHead {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.facetToggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  padding: 0 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-foreground-strong);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
   cursor: pointer;
+}
+
+.chevron {
+  display: inline-flex;
+  color: var(--color-foreground-muted);
+  transition: rotate 0.1s;
+
+  &[data-open="true"] {
+    rotate: 90deg;
+  }
+}
+
+.facetBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0 0.25rem 0.75rem;
 }
 
 .values {
   display: flex;
   flex-direction: column;
   max-height: 16rem;
+  /* Reaches the panel's edge, so that a chosen value's background does, and its text lines up with the heading */
+  margin-inline: -0.25rem;
   overflow-y: auto;
 }
 
@@ -33,7 +94,7 @@
   align-items: center;
   gap: 0.5rem;
   min-height: 1.75rem;
-  padding: 0 0.5rem;
+  padding: 0 0.25rem;
   border: 0;
   border-radius: var(--radius);
   background: transparent;
@@ -46,6 +107,33 @@
     background: var(--color-border);
     color: var(--color-foreground-strong);
   }
+
+  &[data-empty="true"] {
+    color: var(--color-foreground-muted);
+  }
+}
+
+.node {
+  display: flex;
+  align-items: center;
+}
+
+.nodeToggle {
+  display: inline-flex;
+  flex: 0 0 1.125rem;
+  align-items: center;
+  justify-content: center;
+  height: 1.125rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-foreground-muted);
+  cursor: pointer;
+}
+
+.node .value {
+  flex: 1;
+  min-width: 0;
 }
 
 .name {
@@ -58,21 +146,91 @@
 .count {
   color: var(--color-foreground-muted);
   font-size: 0.71875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.more {
+  align-self: flex-start;
+  padding: 0 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary-fg);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
 }
 
 .range {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0 0.5rem;
+  padding: 0 0.25rem;
 
   & input {
     min-width: 0;
   }
 }
 
-.note {
+.segmented {
+  display: flex;
+  margin: 0;
+  min-width: 0;
+  gap: 0.125rem;
+  padding: 0.1875rem;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-background-2);
+
+  & button {
+    flex: 1;
+    height: 1.5rem;
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--color-foreground);
+    font: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+
+    &[aria-pressed="true"] {
+      background: var(--color-border);
+      color: var(--color-foreground-strong);
+    }
+  }
+}
+
+.candidate {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2rem;
   padding: 0 0.5rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-foreground-strong);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:disabled {
+    color: var(--color-foreground-muted);
+    cursor: default;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--color-border-subtle);
+  }
+}
+
+.cta {
+  color: var(--color-foreground-muted);
+  font-size: 0.75rem;
+}
+
+.note {
+  padding: 0 0.25rem;
   color: var(--color-foreground-muted);
   font-size: 0.71875rem;
 }

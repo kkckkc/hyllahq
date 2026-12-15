@@ -40,6 +40,12 @@ export const CloseIcon = () => (
   </Icon>
 );
 
+export const FilterIcon = () => (
+  <Icon>
+    <path d="M2 4h12M4 8h8M6.5 12h3" />
+  </Icon>
+);
+
 export const ChevronDownIcon = () => (
   <Icon>
     <path d="m4 6 4 4 4-4" />

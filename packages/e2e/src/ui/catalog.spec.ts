@@ -32,6 +32,12 @@ test('filters on status', async ({ page }) => {
 
 test('narrows the list by facets and keeps them in a saved view', async ({ page }) => {
   const filters = page.getByRole('region', { name: 'Filters' });
+  // Attributes are added to the panel from a list
+  await filters.getByRole('button', { name: /Add filter on any attribute/ }).click();
+  await page
+    .getByRole('region', { name: 'Add filter' })
+    .getByRole('button', { name: /^Colour/ })
+    .click();
   // Counts records, so a colour of a variant counts its product once
   await filters.getByText('Colour', { exact: true }).click();
   await expect(filters.getByRole('checkbox', { name: 'Red' })).toBeVisible();
@@ -55,6 +61,15 @@ test('narrows the list by facets and keeps them in a saved view', async ({ page 
   await expect(page.getByRole('link', { name: 'Trail Backpack 30L' })).toBeVisible();
 });
 
+test('hides the filters into a button and shows them again', async ({ page }) => {
+  const filters = page.getByRole('region', { name: 'Filters' });
+  await expect(filters).toBeVisible();
+  await filters.getByRole('button', { name: 'Hide filters' }).click();
+  await expect(filters).toHaveCount(0);
+  await page.getByRole('button', { name: 'Filters' }).click();
+  await expect(filters).toBeVisible();
+});
+
 test('only shows facets for attributes in use by the entity type families', async ({ page }) => {
   await page
     .getByRole('navigation', { name: 'Main' })
@@ -62,8 +77,10 @@ test('only shows facets for attributes in use by the entity type families', asyn
     .click();
   const filters = page.getByRole('region', { name: 'Filters' });
   await expect(filters.getByText('Category', { exact: true })).toBeVisible();
-  await expect(filters.getByText('Colour', { exact: true })).toHaveCount(0);
-  await expect(filters.getByText('Size', { exact: true })).toHaveCount(0);
+  await filters.getByRole('button', { name: /Add filter on any attribute/ }).click();
+  const candidates = page.getByRole('region', { name: 'Add filter' });
+  await expect(candidates.getByRole('button', { name: /^Colour/ })).toHaveCount(0);
+  await expect(candidates.getByRole('button', { name: /^Size/ })).toHaveCount(0);
 });
 
 test('previews bulk find and replace with the selected channel scope', async ({ page }) => {
