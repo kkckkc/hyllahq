@@ -30,25 +30,29 @@ export const ViewBar = ({
   entityTypeId,
   view,
   search,
-  onSearchChange
+  onSearchChange,
+  saving,
+  onSavingChange
 }: {
   entityTypeId: string;
   view: SavedView | undefined;
   search: CatalogSearch;
   onSearchChange: (search: CatalogSearch) => void;
+  /** Whether the dialog that saves what the list shows as a new view is open; opened from the page menu */
+  saving: boolean;
+  onSavingChange: (saving: boolean) => void;
 }) => {
   const workspace = useWorkspaceId();
   const isAdmin = useCan('members.manage');
   const { create, update, remove, watch } = useSavedViewMutations(workspace, entityTypeId);
-  const [dialog, setDialog] = useState<'create' | 'edit' | null>(null);
+  const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const shown = { query: filterOf(search), columns: search.columns ?? null };
   const changed = view !== undefined && differsFromView(search, view);
   const failed = update.error ?? watch.error ?? remove.error;
-  const openDialog = (mode: 'create' | 'edit') => {
+  const closeSaving = () => {
     create.reset();
-    update.reset();
-    setDialog(mode);
+    onSavingChange(false);
   };
 
   return (
@@ -86,13 +90,16 @@ export const ViewBar = ({
           {t('catalog.saveChanges')}
         </Button>
       )}
-      {(view === undefined || changed) && (
-        <Button size="sm" variant="outline" tone="neutral" onClick={() => openDialog('create')}>
-          {view ? t('catalog.saveAsNewView') : t('catalog.saveView')}
-        </Button>
-      )}
       {view?.owned && (
-        <Button size="sm" variant="ghost" tone="neutral" onClick={() => openDialog('edit')}>
+        <Button
+          size="sm"
+          variant="ghost"
+          tone="neutral"
+          onClick={() => {
+            update.reset();
+            setEditing(true);
+          }}
+        >
           {t('catalog.renameOrShare')}
         </Button>
       )}
@@ -101,25 +108,25 @@ export const ViewBar = ({
           {t('common.delete')}
         </Button>
       )}
-      {failed && !dialog && (
+      {failed && !editing && !saving && (
         <p role="alert" className={styles.error}>
           {errorMessage(failed)}
         </p>
       )}
 
-      {dialog === 'create' && (
+      {saving && (
         <ViewDialog
           title={t('catalog.saveView')}
           initial={{ name: '', visibility: 'private' }}
           error={create.error}
           pending={create.isPending}
-          onClose={() => setDialog(null)}
+          onClose={closeSaving}
           onSave={fields =>
             create.mutate(
               { ...fields, ...shown },
               {
                 onSuccess: saved => {
-                  setDialog(null);
+                  closeSaving();
                   onSearchChange(viewSearch(saved));
                 }
               }
@@ -127,15 +134,15 @@ export const ViewBar = ({
           }
         />
       )}
-      {dialog === 'edit' && view && (
+      {editing && view && (
         <ViewDialog
           title={t('catalog.renameOrShare')}
           initial={view}
           error={update.error}
           pending={update.isPending}
-          onClose={() => setDialog(null)}
+          onClose={() => setEditing(false)}
           onSave={fields =>
-            update.mutate({ id: view.id, ...fields }, { onSuccess: () => setDialog(null) })
+            update.mutate({ id: view.id, ...fields }, { onSuccess: () => setEditing(false) })
           }
         />
       )}

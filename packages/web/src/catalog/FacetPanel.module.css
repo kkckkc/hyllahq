@@ -154,7 +154,7 @@
   padding: 0 0.25rem;
   border: 0;
   background: transparent;
-  color: var(--color-primary-fg);
+  color: var(--color-primary-bg);
   font: inherit;
   font-size: 0.75rem;
   cursor: pointer;
@@ -233,4 +233,35 @@
   padding: 0 0.25rem;
   color: var(--color-foreground-muted);
   font-size: 0.71875rem;
+}
+
+/* A link in the shape of a button: no box, only the text */
+.clear {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-foreground-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+
+  &:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+}
+
+/* Clearing everything is the main way out of a filtered list, so it takes the accent colour.
+   The accent as text is the primary background; primary-fg is the text that sits on it. */
+.clearAll {
+  color: var(--color-primary-bg);
 }

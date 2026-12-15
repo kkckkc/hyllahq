@@ -450,6 +450,5 @@ export const catalog: Translation<typeof en.catalog> = {
   noAttributeMatches: 'Inget attribut matchar.',
   addedFiltersStayOnThisList:
     'Tillagda filter finns kvar i listan i den här webbläsaren. Spara en vy för att dela dina filter.',
-  any: 'Valfri',
-  showValuesFor: 'Visa värden för'
+  any: 'Valfri'
 };

@@ -9,7 +9,8 @@ import {
 } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
-import { FilterIcon } from '@hyllahq/components/icons';
+import { FilterIcon, MoreIcon } from '@hyllahq/components/icons';
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
 import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import {
@@ -45,6 +46,7 @@ import { PAGE_SIZE, entityFacetQuery, entitySearchQuery } from './entitySearchQu
 import { savedViewsQuery } from './views/savedViewQueries';
 import { SavedViewsPanel } from './views/SavedViewsPanel';
 import { ViewBar } from './views/ViewBar';
+import { differsFromView } from './views/viewState';
 import { viewSearch } from './views/viewState';
 import { relativeTime } from './relativeTime';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -161,6 +163,7 @@ export const CatalogPage = ({
   // Choosing another filter starts the selection over; paging keeps it
   const selection = useRecordSelection(JSON.stringify([entityTypeId, filter]));
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [savingView, setSavingView] = useState(false);
   const [facetsOpen, setFacetsOpen] = useFacetsOpen();
 
   if (!entityType) return null;
@@ -250,6 +253,7 @@ export const CatalogPage = ({
   const clearAll = () =>
     onSearchChange({
       ...search,
+      view: undefined,
       family: undefined,
       category: undefined,
       catalog: undefined,
@@ -272,11 +276,13 @@ export const CatalogPage = ({
   const onPage = pageIds.filter(selection.has).length;
   const selectedCount = selection.all ? total : selection.ids.size;
 
+  const canSaveView = view === undefined || differsFromView(search, view);
+
   return (
     <div className={styles.screen}>
       <div className={styles.bar}>
         {!facetsOpen && (
-          <Button variant="outline" onClick={() => setFacetsOpen(true)}>
+          <Button variant="outline" tone="neutral" onClick={() => setFacetsOpen(true)}>
             <FilterIcon />
             {t('catalog.filters')}
             {facetFilterCount > 0 && <span className={styles.badge}>{facetFilterCount}</span>}
@@ -295,6 +301,57 @@ export const CatalogPage = ({
             {t('catalog.typeAtLeastCharactersTo', { MIN_SEARCH_LENGTH })}
           </span>
         )}
+        <div className={styles.values}>
+          {channels.data && channels.data.length > 0 && (
+            <Select
+              items={[
+                { value: ALL, label: t('catalog.anyChannel') },
+                ...channels.data.map(channel => ({ value: channel.code, label: channel.label }))
+              ]}
+              value={search.channel ?? ALL}
+              onValueChange={value => chooseChannel(value === ALL ? undefined : String(value))}
+            >
+              <SelectTrigger aria-label={t('common.channel')} />
+              <SelectContent>
+                <SelectItem value={ALL}>{t('catalog.anyChannel')}</SelectItem>
+                {channels.data.map(channel => (
+                  <SelectItem key={channel.code} value={channel.code}>
+                    {channel.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          {locales.data && locales.data.length > 0 && (
+            <Select
+              items={[
+                { value: ALL, label: t('catalog.valuesInAnyLocale') },
+                ...locales.data.map(locale => ({
+                  value: locale.code,
+                  label: t('catalog.valuesIn', { locale: locale.label })
+                }))
+              ]}
+              value={search.locale ?? ALL}
+              onValueChange={value =>
+                onSearchChange({
+                  ...search,
+                  locale: value === ALL ? undefined : String(value),
+                  page: undefined
+                })
+              }
+            >
+              <SelectTrigger aria-label={t('catalog.localeOfValues')} />
+              <SelectContent>
+                <SelectItem value={ALL}>{t('catalog.valuesInAnyLocale')}</SelectItem>
+                {locales.data.map(locale => (
+                  <SelectItem key={locale.code} value={locale.code}>
+                    {t('catalog.valuesIn', { locale: locale.label })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
       </div>
       <div className={styles.columns}>
         {facetsOpen && (
@@ -303,7 +360,6 @@ export const CatalogPage = ({
               views={views.data ?? []}
               current={search.view}
               onOpen={opened => onSearchChange(viewSearch(opened))}
-              onClear={() => onSearchChange({})}
             />
             <FacetPanel
               // Another record type has other facets, so what was open is forgotten
@@ -318,7 +374,7 @@ export const CatalogPage = ({
               scoring={scoring}
               locales={locales.data ?? []}
               catalogs={catalogs.data ?? []}
-              anyFilter={facetFilterCount > 0}
+              anyFilter={facetFilterCount > 0 || search.view !== undefined}
               onClearAll={clearAll}
               onHide={() => setFacetsOpen(false)}
             />
@@ -332,20 +388,6 @@ export const CatalogPage = ({
           >
             {canEdit && (
               <Button
-                variant="outline"
-                onClick={() =>
-                  void navigate({
-                    to: '/$workspace/catalog/$entityTypeId/grid',
-                    params: { workspace, entityTypeId },
-                    search
-                  })
-                }
-              >
-                {view ? t('catalog.openInBulkEdit', { total }) : t('catalog.bulkEdit')}
-              </Button>
-            )}
-            {canEdit && (
-              <Button
                 onClick={() =>
                   void navigate({
                     to: '/$workspace/catalog/$entityTypeId/new',
@@ -356,6 +398,37 @@ export const CatalogPage = ({
                 {t('catalog.newRecord')}
               </Button>
             )}
+            {(canEdit || canSaveView) && (
+              <Menu>
+                <MenuTrigger
+                  render={
+                    <Button variant="outline" tone="neutral" aria-label={t('common.moreActions')} />
+                  }
+                >
+                  <MoreIcon />
+                </MenuTrigger>
+                <MenuContent align="end">
+                  {canEdit && (
+                    <MenuItem
+                      onClick={() =>
+                        void navigate({
+                          to: '/$workspace/catalog/$entityTypeId/grid',
+                          params: { workspace, entityTypeId },
+                          search
+                        })
+                      }
+                    >
+                      {view ? t('catalog.openInBulkEdit', { total }) : t('catalog.bulkEdit')}
+                    </MenuItem>
+                  )}
+                  {canSaveView && (
+                    <MenuItem onClick={() => setSavingView(true)}>
+                      {view ? t('catalog.saveAsNewView') : t('catalog.saveView')}
+                    </MenuItem>
+                  )}
+                </MenuContent>
+              </Menu>
+            )}
           </PageHeader>
           {search.view !== undefined && views.data && !view && (
             <p role="alert">{t('catalog.thisViewIsNoLonger')}</p>
@@ -365,6 +438,8 @@ export const CatalogPage = ({
             view={view}
             search={search}
             onSearchChange={onSearchChange}
+            saving={savingView}
+            onSavingChange={setSavingView}
           />
           <div className={styles.filters}>
             <div role="tablist" aria-label={t('common.status')} className={styles.tabs}>
@@ -393,60 +468,8 @@ export const CatalogPage = ({
                 </button>
               ))}
             </div>
-            {((channels.data && channels.data.length > 0) ||
-              (locales.data && locales.data.length > 0)) && (
-              <span className={styles.muted}>{t('catalog.showValuesFor')}</span>
-            )}
-            {channels.data && channels.data.length > 0 && (
-              <Select
-                items={[
-                  { value: ALL, label: t('catalog.anyChannel') },
-                  ...channels.data.map(channel => ({ value: channel.code, label: channel.label }))
-                ]}
-                value={search.channel ?? ALL}
-                onValueChange={value => chooseChannel(value === ALL ? undefined : String(value))}
-              >
-                <SelectTrigger aria-label={t('common.channel')} size="sm" />
-                <SelectContent>
-                  <SelectItem value={ALL}>{t('catalog.anyChannel')}</SelectItem>
-                  {channels.data.map(channel => (
-                    <SelectItem key={channel.code} value={channel.code}>
-                      {channel.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-            {locales.data && locales.data.length > 0 && (
-              <Select
-                items={[
-                  { value: ALL, label: t('catalog.valuesInAnyLocale') },
-                  ...locales.data.map(locale => ({
-                    value: locale.code,
-                    label: t('catalog.valuesIn', { locale: locale.label })
-                  }))
-                ]}
-                value={search.locale ?? ALL}
-                onValueChange={value =>
-                  onSearchChange({
-                    ...search,
-                    locale: value === ALL ? undefined : String(value),
-                    page: undefined
-                  })
-                }
-              >
-                <SelectTrigger aria-label={t('catalog.localeOfValues')} size="sm" />
-                <SelectContent>
-                  <SelectItem value={ALL}>{t('catalog.valuesInAnyLocale')}</SelectItem>
-                  {locales.data.map(locale => (
-                    <SelectItem key={locale.code} value={locale.code}>
-                      {t('catalog.valuesIn', { locale: locale.label })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
             <ColumnChooser
+              className={styles.columnsButton}
               attributes={columnChoices}
               visible={search.columns ?? shownColumns}
               onToggle={toggleColumn}
