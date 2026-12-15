@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  DELIVERY_ALL_REJECTED_MESSAGE,
   type DeliveryRun,
   type DeliveryTarget,
   deliveriesContract
@@ -49,6 +50,18 @@ const requireTarget = async (context: Context, workspace: string, channel: strin
   );
 };
 
+const canReadRejections = (context: Context, run: DeliveryRunDb) => {
+  const access = context.event.context.access!;
+  return run.release_id !== null
+    ? canReadReleases(access)
+    : coversRun(access, requiredReach({ reach: run.validation_reach }), 'data.view');
+};
+
+const rejectedCount = (context: Context, run: DeliveryRunDb) => {
+  if (run.finished_at === null || run.rejected_records === 0) return 0;
+  return canReadRejections(context, run) ? run.rejected_records : null;
+};
+
 const toApiRun = (context: Context, target: DeliveryTargetDb, run: DeliveryRunDb): DeliveryRun => ({
   id: run.id,
   target_id: run.target_id,
@@ -56,6 +69,7 @@ const toApiRun = (context: Context, target: DeliveryTargetDb, run: DeliveryRunDb
   status: run.status,
   trigger: run.trigger_kind,
   records: run.records,
+  rejected_records: rejectedCount(context, run),
   bytes: run.bytes,
   file_id: run.file_id,
   // What the file holds is what the owner could see, so a download needs all of that
@@ -68,7 +82,10 @@ const toApiRun = (context: Context, target: DeliveryTargetDb, run: DeliveryRunDb
           requiredReach({ reach: target.reach }),
           'data.view'
         )),
-  error: run.error,
+  error:
+    run.error === DELIVERY_ALL_REJECTED_MESSAGE && !canReadRejections(context, run)
+      ? 'The delivery failed'
+      : run.error,
   created_at: run.created_at.toISOString(),
   started_at: run.started_at?.toISOString() ?? null,
   finished_at: run.finished_at?.toISOString() ?? null
@@ -95,6 +112,7 @@ const toApiTargets = async (
         format: target.format,
         locale: target.locale,
         config: target.config,
+        validation_rules: target.validation_rules,
         has_secret: target.secret_encrypted !== null,
         enabled: target.enabled,
         recurrence: target.recurrence,
@@ -110,7 +128,14 @@ const toApiTargets = async (
 type TargetInput = Partial<
   Pick<
     DeliveryTargetDb,
-    'name' | 'method' | 'format' | 'locale' | 'config' | 'enabled' | 'recurrence'
+    | 'name'
+    | 'method'
+    | 'format'
+    | 'locale'
+    | 'config'
+    | 'enabled'
+    | 'recurrence'
+    | 'validation_rules'
   >
 > & { secret?: string | null };
 
@@ -180,6 +205,7 @@ const prepareTarget = async (
     format: input.format ?? existing?.format ?? 'json',
     locale,
     config,
+    validation_rules: input.validation_rules ?? existing?.validation_rules ?? [],
     secret_encrypted: needsSecret(method) ? secret : null,
     enabled: input.enabled ?? existing?.enabled ?? true,
     recurrence: input.recurrence === undefined ? (existing?.recurrence ?? null) : input.recurrence,
@@ -298,6 +324,8 @@ const router = base.router({
           trigger_kind: 'manual',
           status: 'queued',
           records: 0,
+          rejected_records: 0,
+          validation_reach: null,
           bytes: 0,
           file_id: null,
           error: null,
@@ -316,6 +344,28 @@ const router = base.router({
         return (await context.db.deliveries.listRuns(target.id, input.limit)).map(run =>
           toApiRun(context, target, run)
         );
+      }),
+
+      rejections: base.deliveries.runs.rejections.handler(async ({ input, context }) => {
+        const { workspace, channel, id, run: runId, limit, offset } = input;
+        const target = await requireTarget(context, workspace, channel, id);
+        const run = found(
+          await context.db.deliveries.getRun(target.id, runId),
+          'Delivery not found'
+        );
+        if (run.finished_at === null || run.rejected_records === 0) {
+          return { items: [], next_offset: null };
+        }
+        if (!canReadRejections(context, run)) {
+          throw new ORPCError('FORBIDDEN', {
+            message: 'You cannot see all the data in this report'
+          });
+        }
+        const items = await context.db.deliveries.listRejections(run.id, limit + 1, offset);
+        return {
+          items: items.slice(0, limit),
+          next_offset: items.length > limit ? offset + limit : null
+        };
       }),
 
       download: base.deliveries.runs.download.handler(async ({ input, context }) => {

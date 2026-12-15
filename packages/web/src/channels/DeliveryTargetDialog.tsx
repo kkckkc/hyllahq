@@ -28,6 +28,7 @@ import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
+import { DeliveryRuleEditor, type DeliveryRuleRow, validationRulesOf } from './DeliveryRuleEditor';
 
 export const METHOD_LABELS = {
   get file() {
@@ -149,6 +150,14 @@ export const DeliveryTargetDialog = ({
     Object.fromEntries(Object.entries(target?.config ?? {}).map(([k, v]) => [k, String(v)]))
   );
   const [secret, setSecret] = useState('');
+  const [rules, setRules] = useState<DeliveryRuleRow[]>(() =>
+    (target?.validation_rules ?? []).map(({ max_length, allowed_values, ...rule }) => ({
+      ...rule,
+      id: crypto.randomUUID(),
+      maximum: max_length === undefined ? '' : String(max_length),
+      values: (allowed_values ?? []).map(value => ({ id: crypto.randomUUID(), value }))
+    }))
+  );
   const [recurrenceType, setRecurrenceType] = useState<RecurrenceType>(
     target?.recurrence?.type ?? 'none'
   );
@@ -177,6 +186,7 @@ export const DeliveryTargetDialog = ({
         locale,
         enabled,
         config: configOf(method, config),
+        validation_rules: validationRulesOf(rules),
         recurrence: recurrenceOf(recurrenceType, minutes, time, weekday)
       };
       const secretValue = secret === '' ? undefined : secret;
@@ -377,6 +387,7 @@ export const DeliveryTargetDialog = ({
               />
               {t('channels.deliveryEnabled')}
             </label>
+            <DeliveryRuleEditor rows={rules} onChange={setRules} />
             {save.error !== null && (
               <p className={dialogStyles.error} role="alert">
                 {errorMessage(save.error)}

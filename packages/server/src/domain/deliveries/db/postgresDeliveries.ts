@@ -1,3 +1,4 @@
+import type { DeliveryRejection } from '@hyllahq/api-types/deliveriesContract';
 import type postgres from 'postgres';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
@@ -42,12 +43,12 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     await this.sql`
       INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
         config, secret_encrypted, enabled, recurrence, owner_user_id, reach, schedule_id,
-        created_at, updated_at)
+        created_at, updated_at, validation_rules)
       VALUES (${target.id}, ${target.workspace_id}, ${target.channel_code}, ${target.name},
         ${target.method}, ${target.format}, ${target.locale}, ${this.json(target.config)},
         ${target.secret_encrypted}, ${target.enabled}, ${this.json(target.recurrence)},
         ${target.owner_user_id}, ${this.json(target.reach)}, ${target.schedule_id},
-        ${target.created_at}, ${target.updated_at})
+        ${target.created_at}, ${target.updated_at}, ${this.json(target.validation_rules)})
     `.catch(normalizePostgresError);
   }
 
@@ -58,7 +59,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
         secret_encrypted = ${target.secret_encrypted}, enabled = ${target.enabled},
         recurrence = ${this.json(target.recurrence)}, owner_user_id = ${target.owner_user_id},
         reach = ${this.json(target.reach)}, schedule_id = ${target.schedule_id},
-        updated_at = ${target.updated_at}
+        updated_at = ${target.updated_at}, validation_rules = ${this.json(target.validation_rules)}
       WHERE workspace_id = ${target.workspace_id} AND channel_code = ${target.channel_code}
         AND id = ${target.id}
     `.catch(normalizePostgresError);
@@ -76,10 +77,10 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
   async createRun(run: DeliveryRunDb) {
     await this.sql`
       INSERT INTO delivery_run (id, target_id, release_id, job_run_id, trigger_kind, status, records, bytes,
-        file_id, error, created_at, started_at, finished_at)
+        file_id, error, created_at, started_at, finished_at, rejected_records, validation_reach)
       VALUES (${run.id}, ${run.target_id}, ${run.release_id}, ${run.job_run_id}, ${run.trigger_kind}, ${run.status},
         ${run.records}, ${run.bytes}, ${run.file_id}, ${run.error}, ${run.created_at},
-        ${run.started_at}, ${run.finished_at})
+        ${run.started_at}, ${run.finished_at}, ${run.rejected_records}, ${this.json(run.validation_reach)})
     `.catch(normalizePostgresError);
   }
 
@@ -101,9 +102,31 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     await this.sql`
       UPDATE delivery_run SET status = ${run.status}, records = ${run.records},
         bytes = ${run.bytes}, file_id = ${run.file_id}, error = ${run.error},
-        started_at = ${run.started_at}, finished_at = ${run.finished_at}
+        started_at = ${run.started_at}, finished_at = ${run.finished_at}, rejected_records = ${run.rejected_records},
+        validation_reach = ${this.json(run.validation_reach)}
       WHERE id = ${run.id}
     `.catch(normalizePostgresError);
+  }
+
+  async replaceRejections(runId: string, rejections: readonly DeliveryRejection[]) {
+    await this.sql`DELETE FROM delivery_rejection WHERE run_id = ${runId}`.catch(
+      normalizePostgresError
+    );
+    if (rejections.length > 0) {
+      await this.sql`
+        INSERT INTO delivery_rejection (run_id, position, details)
+        SELECT ${runId}, position, details
+        FROM jsonb_array_elements(${this.json(rejections)}::jsonb) WITH ORDINALITY AS entries(details, position)
+      `.catch(normalizePostgresError);
+    }
+  }
+
+  async listRejections(runId: string, limit: number, offset: number) {
+    const rows = await this.sql<{ details: DeliveryRejection }[]>`
+      SELECT details FROM delivery_rejection WHERE run_id = ${runId}
+      ORDER BY position LIMIT ${limit} OFFSET ${offset}
+    `.catch(normalizePostgresError);
+    return rows.map(({ details }) => details);
   }
 
   async listRuns(targetId: string, limit: number) {

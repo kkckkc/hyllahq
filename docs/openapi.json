@@ -42032,6 +42032,54 @@
                           }
                         }
                       },
+                      "validation_rules": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "field": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100,
+                              "description": "The name in the shaped export values"
+                            },
+                            "required": {
+                              "type": "boolean",
+                              "default": false
+                            },
+                            "type": {
+                              "enum": [
+                                "string",
+                                "number",
+                                "boolean",
+                                "array",
+                                "object"
+                              ],
+                              "type": "string"
+                            },
+                            "max_length": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "exclusiveMinimum": 0
+                            },
+                            "allowed_values": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 100,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              }
+                            }
+                          },
+                          "required": [
+                            "field"
+                          ]
+                        }
+                      },
                       "has_secret": {
                         "type": "boolean",
                         "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp. It is never returned"
@@ -42156,6 +42204,19 @@
                                 "maximum": 9007199254740991,
                                 "description": "Records in the delivery"
                               },
+                              "rejected_records": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Records held back by validation; null when the caller cannot see the report"
+                              },
                               "bytes": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
@@ -42218,6 +42279,7 @@
                               "status",
                               "trigger",
                               "records",
+                              "rejected_records",
                               "bytes",
                               "file_id",
                               "can_download",
@@ -42248,6 +42310,7 @@
                       "format",
                       "locale",
                       "config",
+                      "validation_rules",
                       "has_secret",
                       "enabled",
                       "recurrence",
@@ -42380,6 +42443,55 @@
                       }
                     },
                     "default": {}
+                  },
+                  "validation_rules": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "description": "The name in the shaped export values"
+                        },
+                        "required": {
+                          "type": "boolean",
+                          "default": false
+                        },
+                        "type": {
+                          "enum": [
+                            "string",
+                            "number",
+                            "boolean",
+                            "array",
+                            "object"
+                          ],
+                          "type": "string"
+                        },
+                        "max_length": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "exclusiveMinimum": 0
+                        },
+                        "allowed_values": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          }
+                        }
+                      },
+                      "required": [
+                        "field"
+                      ]
+                    },
+                    "default": []
                   },
                   "secret": {
                     "type": "string",
@@ -42569,6 +42681,54 @@
                         }
                       }
                     },
+                    "validation_rules": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "description": "The name in the shaped export values"
+                          },
+                          "required": {
+                            "type": "boolean",
+                            "default": false
+                          },
+                          "type": {
+                            "enum": [
+                              "string",
+                              "number",
+                              "boolean",
+                              "array",
+                              "object"
+                            ],
+                            "type": "string"
+                          },
+                          "max_length": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "exclusiveMinimum": 0
+                          },
+                          "allowed_values": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            }
+                          }
+                        },
+                        "required": [
+                          "field"
+                        ]
+                      }
+                    },
                     "has_secret": {
                       "type": "boolean",
                       "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp. It is never returned"
@@ -42693,6 +42853,19 @@
                               "maximum": 9007199254740991,
                               "description": "Records in the delivery"
                             },
+                            "rejected_records": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Records held back by validation; null when the caller cannot see the report"
+                            },
                             "bytes": {
                               "type": "integer",
                               "minimum": -9007199254740991,
@@ -42755,6 +42928,7 @@
                             "status",
                             "trigger",
                             "records",
+                            "rejected_records",
                             "bytes",
                             "file_id",
                             "can_download",
@@ -42785,6 +42959,7 @@
                     "format",
                     "locale",
                     "config",
+                    "validation_rules",
                     "has_secret",
                     "enabled",
                     "recurrence",
@@ -42923,6 +43098,55 @@
                         "description": "The SHA-256 fingerprint of the host key of the server, as `ssh-keygen -lf` prints it (SHA256:...)"
                       }
                     }
+                  },
+                  "validation_rules": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "description": "The name in the shaped export values"
+                        },
+                        "required": {
+                          "type": "boolean",
+                          "default": false
+                        },
+                        "type": {
+                          "enum": [
+                            "string",
+                            "number",
+                            "boolean",
+                            "array",
+                            "object"
+                          ],
+                          "type": "string"
+                        },
+                        "max_length": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "exclusiveMinimum": 0
+                        },
+                        "allowed_values": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          }
+                        }
+                      },
+                      "required": [
+                        "field"
+                      ]
+                    },
+                    "description": "Replaces all validation rules. Send an empty array to clear them"
                   },
                   "secret": {
                     "anyOf": [
@@ -43113,6 +43337,54 @@
                         }
                       }
                     },
+                    "validation_rules": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "field": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "description": "The name in the shaped export values"
+                          },
+                          "required": {
+                            "type": "boolean",
+                            "default": false
+                          },
+                          "type": {
+                            "enum": [
+                              "string",
+                              "number",
+                              "boolean",
+                              "array",
+                              "object"
+                            ],
+                            "type": "string"
+                          },
+                          "max_length": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "exclusiveMinimum": 0
+                          },
+                          "allowed_values": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500
+                            }
+                          }
+                        },
+                        "required": [
+                          "field"
+                        ]
+                      }
+                    },
                     "has_secret": {
                       "type": "boolean",
                       "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp. It is never returned"
@@ -43237,6 +43509,19 @@
                               "maximum": 9007199254740991,
                               "description": "Records in the delivery"
                             },
+                            "rejected_records": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Records held back by validation; null when the caller cannot see the report"
+                            },
                             "bytes": {
                               "type": "integer",
                               "minimum": -9007199254740991,
@@ -43299,6 +43584,7 @@
                             "status",
                             "trigger",
                             "records",
+                            "rejected_records",
                             "bytes",
                             "file_id",
                             "can_download",
@@ -43329,6 +43615,7 @@
                     "format",
                     "locale",
                     "config",
+                    "validation_rules",
                     "has_secret",
                     "enabled",
                     "recurrence",
@@ -43486,6 +43773,19 @@
                       "maximum": 9007199254740991,
                       "description": "Records in the delivery"
                     },
+                    "rejected_records": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Records held back by validation; null when the caller cannot see the report"
+                    },
                     "bytes": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -43548,6 +43848,7 @@
                     "status",
                     "trigger",
                     "records",
+                    "rejected_records",
                     "bytes",
                     "file_id",
                     "can_download",
@@ -43654,6 +43955,19 @@
                         "maximum": 9007199254740991,
                         "description": "Records in the delivery"
                       },
+                      "rejected_records": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Records held back by validation; null when the caller cannot see the report"
+                      },
                       "bytes": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -43716,6 +44030,7 @@
                       "status",
                       "trigger",
                       "records",
+                      "rejected_records",
                       "bytes",
                       "file_id",
                       "can_download",
@@ -43725,6 +44040,184 @@
                       "finished_at"
                     ]
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/deliveries/{id}/runs/{run}/rejections": {
+      "get": {
+        "operationId": "deliveries.runs.rejections",
+        "description": "Records held back by validation, for callers who can see everything the report covers\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "default": 0
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "entity_id": {
+                            "type": "string"
+                          },
+                          "field": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "const": "required"
+                                  }
+                                },
+                                "required": [
+                                  "code"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "const": "type"
+                                  },
+                                  "expected": {
+                                    "enum": [
+                                      "string",
+                                      "number",
+                                      "boolean",
+                                      "array",
+                                      "object"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "expected"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "const": "max_length"
+                                  },
+                                  "limit": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "limit"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "const": "allowed_values"
+                                  }
+                                },
+                                "required": [
+                                  "code"
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "entity_id",
+                          "field",
+                          "reason"
+                        ]
+                      }
+                    },
+                    "next_offset": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_offset"
+                  ]
                 }
               }
             }
