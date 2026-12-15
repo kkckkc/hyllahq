@@ -4,6 +4,18 @@
   grid-template-rows: 100dvh;
   height: 100dvh;
   overflow: hidden;
+  transition: grid-template-columns 120ms;
+
+  /* The sidebar is an icon rail */
+  &[data-collapsed="true"] {
+    grid-template-columns: 3.75rem minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell {
+    transition: none;
+  }
 }
 
 .column {
@@ -29,7 +41,8 @@
 
 /* The sidebar stacks above the content on narrow screens */
 @media (width < 48rem) {
-  .shell {
+  .shell,
+  .shell[data-collapsed="true"] {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;
     height: auto;

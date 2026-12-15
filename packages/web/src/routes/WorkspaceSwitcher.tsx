@@ -16,6 +16,7 @@ import { currentUserQuery } from '../auth/session';
 import { useCan, useCurrentWorkspace, workspacesQuery } from '../auth/workspaceAccess';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { roleSummary, WorkspaceAvatar } from '../workspaces/WorkspaceAvatar';
+import { useSidebarCollapsed } from './useSidebarCollapsed';
 import styles from './WorkspaceSwitcher.module.css';
 
 const ChevronsIcon = () => (
@@ -44,11 +45,13 @@ export const WorkspaceSwitcher = () => {
   const canManageMembers = useCan('members.manage');
   const navigate = useNavigate();
   const name = current?.name ?? workspace;
+  const { collapsed } = useSidebarCollapsed();
 
   return (
     <Menu>
       <MenuTrigger
         className={styles.trigger}
+        data-collapsed={collapsed ? 'true' : undefined}
         aria-label={t('routes.switchWorkspaceCurrent', { name })}
       >
         <WorkspaceAvatar id={workspace} name={name} />

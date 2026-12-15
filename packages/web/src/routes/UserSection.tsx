@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { PasswordDialog } from '../users/PasswordDialog';
 import { DevUserSwitcher } from '../dev/DevUserSwitcher';
 import { devConfigQuery } from '../dev/devQueries';
+import { useSidebarCollapsed } from './useSidebarCollapsed';
 import styles from './UserSection.module.css';
 
 const initials = (name: string) =>
@@ -25,6 +26,7 @@ export const UserSection = () => {
   const [changingPassword, setChangingPassword] = useState(false);
   const [switchingUser, setSwitchingUser] = useState(false);
   const { data: devConfig } = useQuery(devConfigQuery);
+  const { collapsed } = useSidebarCollapsed();
 
   const signOut = useSignOut();
   const navigate = useNavigate();
@@ -35,7 +37,12 @@ export const UserSection = () => {
   return (
     <div className={styles.section}>
       <Menu>
-        <MenuTrigger className={styles.user}>
+        <MenuTrigger
+          className={styles.user}
+          data-collapsed={collapsed ? 'true' : undefined}
+          aria-label={collapsed ? user.display_name : undefined}
+          title={collapsed ? user.display_name : undefined}
+        >
           <span className={styles.avatar} aria-hidden="true">
             {initials(user.display_name)}
           </span>

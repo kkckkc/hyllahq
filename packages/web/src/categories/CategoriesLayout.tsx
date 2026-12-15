@@ -115,7 +115,7 @@ export const CategoriesLayout = () => {
   return (
     <SecondaryLayout
       label={t('common.categories')}
-      width="18rem"
+      width="15rem"
       header={
         <div className={styles.picker}>
           {current && (

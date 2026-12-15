@@ -12,7 +12,16 @@ import {
 import { useAttentionCounts } from '../navigation/useAttentionCounts';
 import { useNavContext } from '../navigation/useNavContext';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
-import type { ReactNode } from 'react';
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuTrigger
+} from '@hyllahq/components/Menu';
+import { useEffect, type ReactNode } from 'react';
+import { useSidebarCollapsed } from './useSidebarCollapsed';
 import { useSidebarExpanded } from './useSidebarExpanded';
 import styles from './Sidebar.module.css';
 import { UserSection } from './UserSection';
@@ -110,6 +119,13 @@ const SettingsIcon = () => (
   </Icon>
 );
 
+const CollapseIcon = () => (
+  <Icon>
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <path d="M9 3v18" />
+  </Icon>
+);
+
 const Chevron = () => (
   <svg
     aria-hidden="true"
@@ -157,13 +173,42 @@ const Count = ({ value, unit }: { value: number; unit: string }) =>
     </span>
   );
 
-const EntryLink = ({ entry }: { entry: NavEntry }) => {
+/** On the rail a count is a dot on the icon; the number is still read out */
+const Dot = ({ value, unit }: { value: number; unit: string }) =>
+  value > 0 && (
+    <span className={styles.dot}>
+      <span className={styles.visuallyHidden}>
+        {value} {unit}
+      </span>
+    </span>
+  );
+
+/** The icon of an entry; a page without one shows the first letter of its label */
+const RailIcon = ({ icon: EntryIcon, label }: { icon?: () => ReactNode; label: string }) =>
+  EntryIcon ? <EntryIcon /> : <span aria-hidden="true">{label.charAt(0)}</span>;
+
+const EntryLink = ({ entry, collapsed }: { entry: NavEntry; collapsed: boolean }) => {
   const workspace = useWorkspaceId();
   const matchRoute = useMatchRoute();
   const groups = useSidebarExpanded();
   const { byPage, total } = useAttentionCounts();
   if (entry.kind === 'page') {
     const PageIcon = PAGE_ICONS[entry.page.id];
+    if (collapsed) {
+      return (
+        <Link
+          to={entry.page.to}
+          params={{ workspace }}
+          search={{}}
+          activeOptions={entry.page.id === 'home' ? { exact: true } : undefined}
+          className={`${styles.link} ${styles.railLink}`}
+          aria-label={entry.page.label}
+          title={entry.page.label}
+        >
+          <RailIcon icon={PageIcon} label={entry.page.label} />
+        </Link>
+      );
+    }
     return (
       <Link
         to={entry.page.to}
@@ -180,6 +225,21 @@ const EntryLink = ({ entry }: { entry: NavEntry }) => {
   const GroupIcon = GROUP_ICONS[entry.group.id];
   const unit = t('navigation.unitWaiting');
   if (entry.pages.length === 1) {
+    if (collapsed) {
+      return (
+        <Link
+          to={entry.to}
+          params={{ workspace }}
+          search={{}}
+          className={`${styles.link} ${styles.railLink}`}
+          aria-label={entry.group.label}
+          title={entry.group.label}
+        >
+          <GroupIcon />
+          {entry.group.id === 'inbox' && <Dot value={total} unit={unit} />}
+        </Link>
+      );
+    }
     return (
       <Link to={entry.to} params={{ workspace }} search={{}} className={styles.link}>
         <GroupIcon />
@@ -191,6 +251,39 @@ const EntryLink = ({ entry }: { entry: NavEntry }) => {
   const current = entry.pages.some(page =>
     matchRoute({ to: page.to, params: { workspace }, fuzzy: true })
   );
+  if (collapsed) {
+    // The pages open in a flyout beside the rail
+    return (
+      <Menu>
+        <MenuTrigger
+          className={`${styles.link} ${styles.railLink}`}
+          data-current={current ? 'true' : undefined}
+          aria-label={entry.group.label}
+          title={entry.group.label}
+        >
+          <GroupIcon />
+          {entry.group.id === 'inbox' && <Dot value={total} unit={unit} />}
+        </MenuTrigger>
+        <MenuContent side="right" align="start">
+          <MenuGroup>
+            <MenuGroupLabel>{entry.group.label}</MenuGroupLabel>
+            {entry.pages.map(page => {
+              const count = byPage[page.id];
+              return (
+                <MenuItem
+                  key={page.id}
+                  render={<Link to={page.to} params={{ workspace }} search={{}} />}
+                >
+                  {childLabel(page)}
+                  {count !== undefined && <Count value={count.value} unit={count.unit} />}
+                </MenuItem>
+              );
+            })}
+          </MenuGroup>
+        </MenuContent>
+      </Menu>
+    );
+  }
   // The page the user is on is never hidden
   const expanded = current || groups.has(entry.group.id);
   return (
@@ -242,16 +335,44 @@ const EntryLink = ({ entry }: { entry: NavEntry }) => {
   );
 };
 
+const SHORTCUT = '[';
+
+/** Toggles the sidebar with `[`, unless the user is typing or holds a modifier. */
+const useCollapseShortcut = (toggle: () => void) => {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== SHORTCUT || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+      ) {
+        return;
+      }
+      event.preventDefault();
+      toggle();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+};
+
 export const Sidebar = () => {
   const workspace = useWorkspaceId();
+  const { collapsed, setCollapsed } = useSidebarCollapsed();
+  useCollapseShortcut(() => setCollapsed(!collapsed));
   const entityTypes = useQuery(entityTypesQuery(workspace));
   const context = useNavContext();
   const entries = (section: PageSection) =>
     navEntries(context, section).map(entry => (
-      <EntryLink key={entry.kind === 'page' ? entry.page.id : entry.group.id} entry={entry} />
+      <EntryLink
+        key={entry.kind === 'page' ? entry.page.id : entry.group.id}
+        entry={entry}
+        collapsed={collapsed}
+      />
     ));
   return (
-    <div className={styles.sidebar}>
+    <div className={styles.sidebar} data-collapsed={collapsed ? 'true' : undefined}>
       <WorkspaceSwitcher />
       <nav aria-label={t('routes.main')} className={styles.menu}>
         <Section>{entries('top')}</Section>
@@ -261,10 +382,12 @@ export const Sidebar = () => {
               key={entityType.id}
               to="/$workspace/catalog/$entityTypeId"
               params={{ workspace, entityTypeId: entityType.id }}
-              className={styles.link}
+              className={`${styles.link} ${collapsed ? styles.railLink : ''}`}
+              aria-label={collapsed ? entityType.label : undefined}
+              title={collapsed ? entityType.label : undefined}
             >
               <ProductsIcon />
-              {entityType.label}
+              {!collapsed && entityType.label}
             </Link>
           ))}
           {entries('products')}
@@ -272,6 +395,22 @@ export const Sidebar = () => {
         <Section label={t('navigation.manage')}>{entries('manage')}</Section>
         <Section>{entries('system')}</Section>
       </nav>
+      <button
+        type="button"
+        className={`${styles.link} ${styles.toggle} ${collapsed ? styles.railLink : ''}`}
+        aria-label={collapsed ? t('navigation.expandSidebar') : undefined}
+        title={collapsed ? t('navigation.expandSidebar') : undefined}
+        aria-keyshortcuts={SHORTCUT}
+        onClick={() => setCollapsed(!collapsed)}
+      >
+        <CollapseIcon />
+        {!collapsed && (
+          <>
+            {t('navigation.collapseSidebar')}
+            <kbd className={styles.key}>{SHORTCUT}</kbd>
+          </>
+        )}
+      </button>
       <UserSection />
     </div>
   );

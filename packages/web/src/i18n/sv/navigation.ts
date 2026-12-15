@@ -7,6 +7,8 @@ export const navigation: Translation<typeof en.navigation> = {
   dataQuality: 'Datakvalitet',
   unitWaiting: 'väntar på dig',
   pagesOf: 'Sidor i {{group}}',
+  collapseSidebar: 'Fäll in sidofältet',
+  expandSidebar: 'Fäll ut sidofältet',
   manage: 'Hantera',
   keywordsInbox: 'aviseringar notiser',
   keywordsQuality: 'poäng stavning ordlista',
