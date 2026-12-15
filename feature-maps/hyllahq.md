@@ -685,6 +685,12 @@
       last status and the history of every target. A delivery holds what the user who saved the target can see and
       stops if that user is deactivated; credentials are stored encrypted and never shown again.
 
+    - @id:hh.integration.delivery-validation
+      Administrators can set rules on a delivery target for required fields, value types, maximum text length and
+      allowed values. Manual and scheduled deliveries and release sends check the shaped export and hold back records
+      that fail a rule. If all records fail, the delivery fails without sending a file. Authorized users can see the
+      count and a report of rejected records with each field and reason in delivery history.
+
     - @id:hh.integration.channel-releases
       Administrators with workspace-wide record access can create a release for one channel and locale from checked
       products or all records matching the catalog filters. A background job captures the shaped channel export of

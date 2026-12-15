@@ -1,6 +1,10 @@
 import { t } from '../i18n/i18n';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
-import type { DeliveryRun, DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
+import {
+  DELIVERY_ALL_REJECTED_MESSAGE,
+  type DeliveryRun,
+  type DeliveryTarget
+} from '@hyllahq/api-types/deliveriesContract';
 import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
@@ -27,6 +31,7 @@ import styles from './ChannelsPage.module.css';
 import { DeliverReleaseDialog, ReleaseHistoryLabel } from './ReleaseDialogs';
 import { METHOD_LABELS, DeliveryTargetDialog } from './DeliveryTargetDialog';
 import { deliveriesQuery, deliveryRunsQuery, useDeliveryMutations } from './deliveryQueries';
+import { DeliveryRejections } from './DeliveryRejections';
 
 const STATUS_LABELS = {
   get queued() {
@@ -43,6 +48,9 @@ const STATUS_LABELS = {
   }
 };
 
+const runError = (error: string | null) =>
+  error === DELIVERY_ALL_REJECTED_MESSAGE ? t('channels.deliveryAllRejected') : error;
+
 const RunsTable = ({
   channel,
   target,
@@ -56,6 +64,18 @@ const RunsTable = ({
   const runs = useQuery(deliveryRunsQuery(workspace, channel, target.id));
   const { download } = useDeliveryMutations(workspace, channel);
   const list = runs.data ?? [];
+  const [report, setReport] = useState<string | null>(null);
+  if (report !== null) {
+    return (
+      <DeliveryRejections
+        workspace={workspace}
+        channel={channel}
+        target={target.id}
+        run={report}
+        onBack={() => setReport(null)}
+      />
+    );
+  }
   return (
     <DialogBody>
       {runs.error && <p role="alert">{errorMessage(runs.error)}</p>}
@@ -86,7 +106,19 @@ const RunsTable = ({
                 <TableCell>{new Date(run.started_at ?? run.created_at).toLocaleString()}</TableCell>
                 <TableCell>{run.records}</TableCell>
                 <TableCell>
-                  {run.error}
+                  {runError(run.error)}
+                  {run.rejected_records !== null && run.rejected_records > 0 && (
+                    <Button
+                      variant="ghost"
+                      tone="neutral"
+                      size="sm"
+                      onClick={() => setReport(run.id)}
+                    >
+                      {t('channels.deliveryViewRejections', {
+                        count: run.rejected_records
+                      })}
+                    </Button>
+                  )}
                   {run.file_id !== null && canDownload(run) && (
                     <Button
                       variant="ghost"
@@ -167,7 +199,7 @@ export const DeliveryTargetsPanel = ({
                         <>
                           {STATUS_LABELS[target.last_run.status]}
                           {target.last_run.error && (
-                            <span className={styles.muted}> {target.last_run.error}</span>
+                            <span className={styles.muted}> {runError(target.last_run.error)}</span>
                           )}
                         </>
                       )}

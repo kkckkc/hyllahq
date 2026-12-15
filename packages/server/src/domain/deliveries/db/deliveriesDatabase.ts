@@ -2,6 +2,8 @@ import type {
   DeliveryConfig,
   DeliveryFormat,
   DeliveryMethod,
+  DeliveryRejection,
+  DeliveryValidationRule,
   DeliveryRunStatus
 } from '@hyllahq/api-types/deliveriesContract';
 import type { JobRecurrence } from '../../jobs/jobRecurrence';
@@ -17,6 +19,7 @@ export type DeliveryTargetDb = {
   /** `''` for no locale. */
   locale: string;
   config: DeliveryConfig;
+  validation_rules: DeliveryValidationRule[];
   /** Encrypted with the installation's key. */
   secret_encrypted: string | null;
   enabled: boolean;
@@ -40,6 +43,9 @@ export type DeliveryRunDb = {
   trigger_kind: 'manual' | 'schedule';
   status: DeliveryRunStatus;
   records: number;
+  rejected_records: number;
+  /** Effective data-view grants when the report was produced. */
+  validation_reach: StoredGrant[] | null;
   bytes: number;
   /** The file kept for a download. */
   file_id: string | null;
@@ -78,6 +84,9 @@ export type DeliveriesDatabase = {
   getRun(targetId: string, id: string): Promise<DeliveryRunDb | null>;
   getRunByJobRun(jobRunId: string): Promise<DeliveryRunDb | null>;
   updateRun(run: DeliveryRunDb): Promise<void>;
+  /** Replace the report in the same transaction as the outcome. */
+  replaceRejections(runId: string, rejections: readonly DeliveryRejection[]): Promise<void>;
+  listRejections(runId: string, limit: number, offset: number): Promise<DeliveryRejection[]>;
   /** Newest first. */
   listRuns(targetId: string, limit: number): Promise<DeliveryRunDb[]>;
   /** The latest finished run of each channel of the workspace, across its targets. */

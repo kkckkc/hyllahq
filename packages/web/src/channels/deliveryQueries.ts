@@ -17,6 +17,19 @@ export const deliveryRunsQuery = (workspace: string, channel: string, id: string
     refetchInterval: 5000
   });
 
+export const deliveryRejectionsQuery = (
+  workspace: string,
+  channel: string,
+  id: string,
+  run: string,
+  offset: number
+) =>
+  queryOptions({
+    queryKey: ['deliveries', workspace, channel, id, 'runs', run, 'rejections', offset],
+    queryFn: () =>
+      api.deliveries.runs.rejections({ workspace, channel, id, run, offset, limit: 50 })
+  });
+
 export const useDeliveryMutations = (workspace: string, channel: string) => {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['deliveries', workspace] });

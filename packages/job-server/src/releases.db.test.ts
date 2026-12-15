@@ -8,13 +8,13 @@ import { loadServerConfig } from '@hyllahq/server/config';
 import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
-import { createDeliveryJob } from '@hyllahq/server/domain/deliveries/deliveryJob';
+import { createDeliveryJob, defaultSenders } from '@hyllahq/server/domain/deliveries/deliveryJob';
 import { PermanentJobError } from '@hyllahq/server/domain/jobs/jobRetry';
 import { createReleaseJob } from '@hyllahq/server/domain/releases/releaseJob';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createJobServer } from './worker';
 
-const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
+const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32), AI_ENCRYPTION_KEY: 'k'.repeat(32) });
 const base = '/workspaces/default';
 const channel = `${base}/channels/web`;
 let db: DatabaseAdapter;
@@ -43,10 +43,15 @@ const json = async <T>(response: Response | Promise<Response>): Promise<T> => {
 
 const post = <T>(path: string, body: unknown) => json<T>(call('POST', path, body));
 
-const runJobs = async (releaseJob = createReleaseJob(db)) => {
+const runJobs = async (
+  releaseJob = createReleaseJob(db),
+  deliveryJob = createDeliveryJob(db, config),
+  now = () => new Date()
+) => {
   const server = createJobServer({
     db,
-    definitions: [releaseJob, createDeliveryJob(db, config)],
+    definitions: [releaseJob, deliveryJob],
+    now,
     id: 'release-worker',
     name: 'Release worker',
     maxConcurrency: 1,
@@ -257,6 +262,27 @@ it('does not expose release metadata or files to users limited to a locale', asy
   const run = await post<DeliveryRun>(`${delivery}/run`, { release_id: release.id });
   await runJobs();
 
+  const blockedTarget = await post<DeliveryTarget>(`${channel}/deliveries`, {
+    name: 'Validated release',
+    method: 'file',
+    locale: 'en',
+    validation_rules: [{ field: 'missing', required: true }]
+  });
+  const blockedDelivery = `${channel}/deliveries/${blockedTarget.id}`;
+  const blockedRun = await post<DeliveryRun>(`${blockedDelivery}/run`, { release_id: release.id });
+  await runJobs();
+  const blockedLive = await post<DeliveryRun>(`${blockedDelivery}/run`, {});
+  await runJobs();
+  const originalTarget = (await db.deliveries.getTargetById(blockedTarget.id))!;
+  await db.deliveries.updateTarget({
+    ...originalTarget,
+    reach: [{ capabilities: ['data.view'], scope: { locales: ['en'] } }]
+  });
+  expect(await db.deliveries.getRun(blockedTarget.id, blockedRun.id)).toMatchObject({
+    status: 'failed',
+    rejected_records: 1
+  });
+
   const adminCookie = cookie;
   const now = new Date();
   const user = await db.auth.createUser({
@@ -294,6 +320,19 @@ it('does not expose release metadata or files to users limited to a locale', asy
   ]);
   expect((await call('GET', `${delivery}/runs/${run.id}/file`)).status).toBe(403);
 
+  expect(await json<DeliveryRun[]>(call('GET', `${blockedDelivery}/runs`))).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: blockedRun.id, rejected_records: null, release_id: null }),
+      expect.objectContaining({ id: blockedLive.id, rejected_records: null, release_id: null })
+    ])
+  );
+  expect((await call('GET', `${blockedDelivery}/runs/${blockedRun.id}/rejections`)).status).toBe(
+    403
+  );
+  expect((await call('GET', `${blockedDelivery}/runs/${blockedLive.id}/rejections`)).status).toBe(
+    403
+  );
+
   cookie = adminCookie;
   const pending = await post<DeliveryRun>(`${delivery}/run`, { release_id: release.id });
   const queuedTarget = (await db.deliveries.getTargetById(target.id))!;
@@ -304,6 +343,126 @@ it('does not expose release metadata or files to users limited to a locale', asy
     file_id: null,
     error: 'The delivery owner no longer has workspace-wide record access'
   });
+});
+
+it('holds back invalid live variants and validates frozen release values', async () => {
+  await json(
+    call('PATCH', channel, {
+      attribute_mappings: [{ attribute_id: attribute, target_field: 'title' }]
+    })
+  );
+  const release = await createRelease([product]);
+  await runJobs();
+  await setName('After capture');
+  const validation_rules = [
+    {
+      field: 'title',
+      required: true,
+      type: 'string',
+      max_length: 13,
+      allowed_values: ['After capture']
+    }
+  ];
+  const target = await post<DeliveryTarget>(`${channel}/deliveries`, {
+    name: 'Validated',
+    method: 'file',
+    locale: 'en',
+    validation_rules
+  });
+  const delivery = `${channel}/deliveries/${target.id}`;
+  expect(target.validation_rules).toEqual(validation_rules);
+  expect(await json(call('PATCH', delivery, { name: 'Validated file' }))).toMatchObject({
+    validation_rules
+  });
+  expect(
+    (
+      await call('PATCH', delivery, {
+        validation_rules: [...validation_rules, ...validation_rules]
+      })
+    ).status
+  ).toBe(400);
+  const frozen = await post<DeliveryRun>(`${delivery}/run`, { release_id: release.id });
+  await runJobs();
+  expect(await db.deliveries.getRun(target.id, frozen.id)).toMatchObject({
+    status: 'failed',
+    records: 0,
+    rejected_records: 1,
+    file_id: null
+  });
+  const frozenReport = `${delivery}/runs/${frozen.id}/rejections`;
+  expect(await json(call('GET', `${frozenReport}?limit=1`))).toEqual({
+    items: [{ entity_id: variant, field: 'title', reason: { code: 'max_length', limit: 13 } }],
+    next_offset: 1
+  });
+  expect(await json(call('GET', `${frozenReport}?limit=1&offset=1`))).toEqual({
+    items: [{ entity_id: variant, field: 'title', reason: { code: 'allowed_values' } }],
+    next_offset: null
+  });
+
+  const live = await post<DeliveryRun>(`${delivery}/run`, {});
+  await runJobs();
+  expect(await db.deliveries.getRun(target.id, live.id)).toMatchObject({
+    status: 'succeeded',
+    records: 2,
+    rejected_records: 1
+  });
+  expect(await json(call('GET', `${delivery}/runs/${live.id}/file`))).toEqual([
+    expect.objectContaining({
+      entity_id: expect.any(String),
+      values: expect.objectContaining({ title: 'After capture' })
+    }),
+    expect.objectContaining({
+      entity_id: expect.any(String),
+      values: expect.objectContaining({ title: 'After capture' })
+    })
+  ]);
+  expect(await json(call('GET', `${delivery}/runs/${live.id}/rejections`))).toEqual({
+    items: [{ entity_id: draft, field: 'title', reason: { code: 'required' } }],
+    next_offset: null
+  });
+  expect(await json(call('PATCH', delivery, { validation_rules: [] }))).toMatchObject({
+    validation_rules: []
+  });
+});
+
+it('replaces the first attempt report when a scheduled delivery retries', async () => {
+  const target = await post<DeliveryTarget>(`${channel}/deliveries`, {
+    name: 'Scheduled webhook',
+    method: 'http',
+    config: { url: 'https://example.com/receive' },
+    secret: 'delivery-signing-secret',
+    locale: 'en',
+    recurrence: { type: 'interval', minutes: 5 },
+    validation_rules: [{ field: attribute, required: true }]
+  });
+  const delivery = `${channel}/deliveries/${target.id}`;
+  const schedule = await db.jobs.getScheduleByName(`delivery:${target.id}`);
+  const start = schedule!.next_occurrence_at;
+  const sent: string[][] = [];
+  const job = createDeliveryJob(db, config, {
+    ...defaultSenders,
+    http: async ({ file }) => {
+      const rows = JSON.parse(file.bytes.toString()) as { entity_id: string }[];
+      sent.push(rows.map(row => row.entity_id));
+      if (sent.length === 1) throw new Error('Try again');
+    }
+  });
+  await runJobs(createReleaseJob(db), job, () => start);
+  const [first] = await json<DeliveryRun[]>(call('GET', `${delivery}/runs`));
+  expect(first).toMatchObject({ trigger: 'schedule', status: 'queued' });
+  expect(sent[0]).not.toContain(draft);
+
+  await json(
+    call('PUT', `${base}/entities/${draft}/values/${attribute}/en/*`, { value: 'Now valid' })
+  );
+  await runJobs(createReleaseJob(db), job, () => new Date(start.getTime() + 61_000));
+  expect(sent[1]).toContain(draft);
+  expect(await db.deliveries.getRun(target.id, first!.id)).toMatchObject({
+    status: 'succeeded',
+    records: 3,
+    rejected_records: 0
+  });
+  expect(await db.deliveries.listRejections(first!.id, 10, 0)).toEqual([]);
 });
 
 it('reuses committed output when a worker retries after capture', async () => {

@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { DELIVERY_JOB_TYPE } from '@hyllahq/api-types/deliveriesContract';
+import {
+  DELIVERY_ALL_REJECTED_MESSAGE,
+  DELIVERY_JOB_TYPE
+} from '@hyllahq/api-types/deliveriesContract';
 import { ORPCError } from '@orpc/server';
 import { z } from 'zod';
 import type { DatabaseAdapter } from '../../db/database';
@@ -7,14 +10,16 @@ import type { AiConfig, WebhookConfig } from '../../config';
 import { createLogger } from '../../utils/logger';
 import { decryptSecret } from '../ai/aiEncryption';
 import { exportChannel } from '../channels/channelExport';
-import type { JobDefinition } from '../jobs/jobDefinition';
+import { type JobDefinition, LeaseLostError } from '../jobs/jobDefinition';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { canReadReleases } from '../releases/releaseAccess';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { runAccess } from '../transfers/transferSupport';
+import { reachAtStart } from '../transfers/runAuthority';
 import type { DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
 import { DeliveryError, scrubMessage } from './deliveryErrors';
 import { buildDeliveryFile } from './deliveryOutput';
+import { validateDelivery } from './deliveryValidation';
 import type { DeliverySender } from './senders/deliverySender';
 import { storeDeliveryFile } from './senders/fileSender';
 import { sendHttp } from './senders/httpSender';
@@ -106,6 +111,8 @@ export const createDeliveryJob = (
         trigger_kind: 'schedule',
         status: 'queued',
         records: 0,
+        rejected_records: 0,
+        validation_reach: null,
         bytes: 0,
         file_id: null,
         error: null,
@@ -119,10 +126,34 @@ export const createDeliveryJob = (
       ...run,
       status: 'running',
       error: null,
+      rejected_records: 0,
+      validation_reach: null,
       started_at: new Date(),
       finished_at: null
     };
     await db.deliveries.updateRun(started);
+
+    let rejections: ReturnType<typeof validateDelivery>['rejections'] = [];
+    let validationReach: DeliveryRunDb['validation_reach'] = null;
+    let rejectedRecords = 0;
+    const saveOutcome = async (
+      result: Pick<DeliveryRunDb, 'status' | 'error' | 'records' | 'bytes'>,
+      store?: (tx: DatabaseAdapter) => Promise<string>
+    ) => {
+      await context.commitChunk(async tx => {
+        const fileId = store === undefined ? null : await store(tx);
+        await tx.deliveries.replaceRejections(started.id, rejections);
+        await tx.deliveries.updateRun({
+          ...started,
+          ...result,
+          file_id: fileId,
+          rejected_records: rejectedRecords,
+          validation_reach: validationReach,
+          finished_at: result.status === 'queued' ? null : new Date()
+        });
+        return { checkpoint: null, done: 0 };
+      });
+    };
 
     try {
       const { access, userId, workspaceId } = await runAccess(
@@ -155,17 +186,22 @@ export const createDeliveryJob = (
         }
         entities = JSON.parse(snapshot) as ExportedEntity[];
       }
+      const validation = validateDelivery(entities, target.validation_rules);
+      rejections = validation.rejections;
+      rejectedRecords = validation.rejectedRecords;
+      if (rejectedRecords > 0) {
+        validationReach = reachAtStart(access, 'export');
+        if (validation.accepted.length === 0)
+          throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
+      }
       const file = buildDeliveryFile(
-        entities,
+        validation.accepted,
         target.format,
         channel.code,
         releaseId === null ? new Date() : started.created_at
       );
 
-      let fileId: string | null = null;
-      if (target.method === 'file') {
-        fileId = await storeDeliveryFile(db, { workspaceId, runId: context.runId, userId }, file);
-      } else {
+      if (target.method !== 'file') {
         const secret = secretOf(target, env);
         try {
           await senders[target.method]({
@@ -185,24 +221,23 @@ export const createDeliveryJob = (
           );
         }
       }
-      await db.deliveries.updateRun({
-        ...started,
-        status: 'succeeded',
-        records: file.records,
-        bytes: file.bytes.byteLength,
-        file_id: fileId,
-        finished_at: new Date()
-      });
+      await saveOutcome(
+        { status: 'succeeded', error: null, records: file.records, bytes: file.bytes.byteLength },
+        target.method === 'file'
+          ? tx => storeDeliveryFile(tx, { workspaceId, runId: context.runId, userId }, file)
+          : undefined
+      );
       return { records: file.records, bytes: file.bytes.byteLength };
     } catch (error) {
+      if (error instanceof LeaseLostError || context.signal.aborted) throw error;
       const message = messageOf(error);
       const permanent = isPermanent(error);
       // A failure that may pass is queued again until the job gives up, which `onFailed` records
-      await db.deliveries.updateRun({
-        ...started,
+      await saveOutcome({
         status: permanent ? 'failed' : 'queued',
         error: message,
-        finished_at: permanent ? new Date() : null
+        records: 0,
+        bytes: 0
       });
       throw permanent ? new PermanentJobError(message) : new Error(message);
     }

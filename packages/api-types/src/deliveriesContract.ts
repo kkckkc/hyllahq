@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { access } from './accessMeta';
 
 export const DELIVERY_JOB_TYPE = 'delivery.channel';
+export const DELIVERY_ALL_REJECTED_MESSAGE = 'No records passed delivery validation';
 
 export const DELIVERY_METHODS = ['file', 'http', 's3', 'sftp'] as const;
 export const deliveryMethodSchema = z.enum(DELIVERY_METHODS);
@@ -74,6 +75,54 @@ export const deliveryConfigSchema = z.object({
 });
 export type DeliveryConfig = z.infer<typeof deliveryConfigSchema>;
 
+export const deliveryValueTypes = ['string', 'number', 'boolean', 'array', 'object'] as const;
+const deliveryValueTypeSchema = z.enum(deliveryValueTypes);
+
+const validationRuleSchema = z
+  .object({
+    field: z.string().trim().min(1).max(100).describe('The name in the shaped export values'),
+    required: z.boolean().default(false),
+    type: deliveryValueTypeSchema.optional(),
+    max_length: z.number().int().positive().optional(),
+    allowed_values: z.array(z.string().min(1).max(500)).min(1).max(100).optional()
+  })
+  .refine(
+    rule =>
+      rule.required ||
+      rule.type !== undefined ||
+      rule.max_length !== undefined ||
+      rule.allowed_values !== undefined,
+    'Add at least one check'
+  )
+  .refine(
+    rule =>
+      (rule.max_length === undefined && rule.allowed_values === undefined) ||
+      rule.type === 'string',
+    'Maximum length and allowed values require the string type'
+  );
+export type DeliveryValidationRule = z.infer<typeof validationRuleSchema>;
+
+const validationRulesSchema = z
+  .array(validationRuleSchema)
+  .max(100)
+  .refine(
+    rules => new Set(rules.map(rule => rule.field)).size === rules.length,
+    'Use each field only once'
+  );
+
+const rejectionReasonSchema = z.discriminatedUnion('code', [
+  z.object({ code: z.literal('required') }),
+  z.object({ code: z.literal('type'), expected: deliveryValueTypeSchema }),
+  z.object({ code: z.literal('max_length'), limit: z.number().int() }),
+  z.object({ code: z.literal('allowed_values') })
+]);
+const deliveryRejectionSchema = z.object({
+  entity_id: z.string(),
+  field: z.string(),
+  reason: rejectionReasonSchema
+});
+export type DeliveryRejection = z.infer<typeof deliveryRejectionSchema>;
+
 export const deliveryRunSchema = z.object({
   id: z.string(),
   target_id: z.string(),
@@ -81,6 +130,12 @@ export const deliveryRunSchema = z.object({
   status: deliveryRunStatusSchema,
   trigger: deliveryTriggerSchema,
   records: z.number().int().describe('Records in the delivery'),
+  rejected_records: z
+    .number()
+    .int()
+    .nonnegative()
+    .nullable()
+    .describe('Records held back by validation; null when the caller cannot see the report'),
   bytes: z.number().int().describe('The size of what was delivered'),
   file_id: z.string().nullable().describe('The file kept for a download, for the file method'),
   can_download: z
@@ -102,6 +157,7 @@ export const deliveryTargetSchema = z.object({
   format: deliveryFormatSchema,
   locale: z.string().describe('The locale of the values; empty for none'),
   config: deliveryConfigSchema,
+  validation_rules: validationRulesSchema,
   has_secret: z
     .boolean()
     .describe(
@@ -153,6 +209,7 @@ export const deliveriesContract = {
           format: deliveryFormatSchema.default('json'),
           locale: locale.default(''),
           config: deliveryConfigSchema.default({}),
+          validation_rules: validationRulesSchema.default([]),
           secret: secret.optional(),
           enabled: z.boolean().default(true),
           recurrence: deliveryRecurrenceSchema.nullable().default(null)
@@ -174,6 +231,9 @@ export const deliveriesContract = {
           format: deliveryFormatSchema.optional(),
           locale: locale.optional(),
           config: deliveryConfigSchema.optional(),
+          validation_rules: validationRulesSchema
+            .optional()
+            .describe('Replaces all validation rules. Send an empty array to clear them'),
           secret: secret.nullable().optional(),
           enabled: z.boolean().optional(),
           recurrence: deliveryRecurrenceSchema.nullable().optional()
@@ -212,6 +272,27 @@ export const deliveriesContract = {
           })
         )
         .output(z.array(deliveryRunSchema)),
+      rejections: oc
+        .meta(access({ capability: 'data.view' }))
+        .route({
+          method: 'GET',
+          path: '/workspaces/{workspace}/channels/{channel}/deliveries/{id}/runs/{run}/rejections',
+          description:
+            'Records held back by validation, for callers who can see everything the report covers'
+        })
+        .input(
+          targetParams.extend({
+            run: z.string(),
+            limit: z.coerce.number().int().min(1).max(100).default(50),
+            offset: z.coerce.number().int().nonnegative().default(0)
+          })
+        )
+        .output(
+          z.object({
+            items: z.array(deliveryRejectionSchema),
+            next_offset: z.number().int().nullable()
+          })
+        ),
       download: oc
         .meta(access({ capability: 'data.view' }))
         .route({

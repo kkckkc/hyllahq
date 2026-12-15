@@ -69,6 +69,7 @@ for (const { driver, create, skip } of databases) {
       format: 'json',
       locale: '',
       config: { url: 'https://example.com/hook' },
+      validation_rules: [],
       secret_encrypted: 'encrypted',
       enabled: true,
       recurrence: { type: 'daily', timeUtc: '04:00' },
@@ -88,6 +89,8 @@ for (const { driver, create, skip } of databases) {
       trigger_kind: 'manual' as const,
       status: 'queued' as const,
       records: 0,
+      rejected_records: 0,
+      validation_reach: null,
       bytes: 0,
       file_id: null,
       error: null,
@@ -95,6 +98,42 @@ for (const { driver, create, skip } of databases) {
       started_at: null,
       finished_at: null,
       ...overrides
+    });
+
+    it('stores target rules and replaces a paginated rejection report', async () => {
+      const validation_rules = [{ field: 'title', required: true }];
+      const target = newTarget({ validation_rules });
+      await db.deliveries.createTarget(target);
+      expect(await db.deliveries.getTargetById(target.id)).toMatchObject({ validation_rules });
+      await db.deliveries.updateTarget({ ...target, validation_rules: [] });
+      expect(await db.deliveries.getTargetById(target.id)).toMatchObject({ validation_rules: [] });
+
+      const run = newRun(target);
+      await db.deliveries.createRun(run);
+      const failures = ['one', 'two'].map(entity_id => ({
+        entity_id,
+        field: 'title',
+        reason: { code: 'required' as const }
+      }));
+      await db.core.transaction(async tx => {
+        await tx.deliveries.replaceRejections(run.id, failures);
+        await tx.deliveries.updateRun({
+          ...run,
+          rejected_records: 2,
+          validation_reach: target.reach
+        });
+      });
+      expect(await db.deliveries.getRun(target.id, run.id)).toMatchObject({
+        rejected_records: 2,
+        validation_reach: target.reach
+      });
+      expect(await db.deliveries.listRejections(run.id, 1, 1)).toEqual(failures.slice(1));
+      await db.core.transaction(tx =>
+        tx.deliveries.replaceRejections(run.id, failures.slice(0, 1))
+      );
+      expect(await db.deliveries.listRejections(run.id, 10, 0)).toEqual(failures.slice(0, 1));
+      await db.deliveries.deleteTarget(target.workspace_id, target.channel_code, target.id);
+      expect(await db.deliveries.listRejections(run.id, 10, 0)).toEqual([]);
     });
 
     it('keeps a completed release immutable after its job expires', async () => {

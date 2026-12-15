@@ -1,3 +1,4 @@
+import type { DeliveryRejection } from '@hyllahq/api-types/deliveriesContract';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type { DeliveriesDatabase, DeliveryRunDb, DeliveryTargetDb } from './deliveriesDatabase';
 
@@ -9,6 +10,7 @@ const parse = (value: unknown) => (value == null ? null : JSON.parse(value as st
 const mapTarget = (row: Record<string, unknown>): DeliveryTargetDb => ({
   ...(row as unknown as DeliveryTargetDb),
   config: parse(row['config']),
+  validation_rules: parse(row['validation_rules']),
   enabled: row['enabled'] === 1,
   recurrence: parse(row['recurrence']),
   reach: parse(row['reach']),
@@ -18,6 +20,7 @@ const mapTarget = (row: Record<string, unknown>): DeliveryTargetDb => ({
 
 const mapRun = (row: Record<string, unknown>): DeliveryRunDb => ({
   ...(row as unknown as DeliveryRunDb),
+  validation_reach: parse(row['validation_reach']),
   created_at: new Date(row['created_at'] as string),
   started_at: date(row['started_at']),
   finished_at: date(row['finished_at'])
@@ -48,8 +51,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     this.run(
       `INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
          config, secret_encrypted, enabled, recurrence, owner_user_id, reach, schedule_id,
-         created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         created_at, updated_at, validation_rules)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         target.id,
         target.workspace_id,
@@ -66,7 +69,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         json(target.reach),
         target.schedule_id,
         target.created_at.toISOString(),
-        target.updated_at.toISOString()
+        target.updated_at.toISOString(),
+        json(target.validation_rules)
       ]
     );
   }
@@ -76,7 +80,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
       this.run(
         `UPDATE delivery_target SET name = ?, method = ?, format = ?, locale = ?, config = ?,
            secret_encrypted = ?, enabled = ?, recurrence = ?, owner_user_id = ?, reach = ?,
-           schedule_id = ?, updated_at = ?
+           schedule_id = ?, updated_at = ?, validation_rules = ?
          WHERE workspace_id = ? AND channel_code = ? AND id = ?`,
         [
           target.name,
@@ -91,6 +95,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
           json(target.reach),
           target.schedule_id,
           target.updated_at.toISOString(),
+          json(target.validation_rules),
           target.workspace_id,
           target.channel_code,
           target.id
@@ -111,8 +116,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
   async createRun(run: DeliveryRunDb) {
     this.run(
       `INSERT INTO delivery_run (id, target_id, release_id, job_run_id, trigger_kind, status, records, bytes,
-         file_id, error, created_at, started_at, finished_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         file_id, error, created_at, started_at, finished_at, rejected_records, validation_reach)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         run.id,
         run.target_id,
@@ -126,7 +131,9 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         run.error,
         run.created_at.toISOString(),
         iso(run.started_at),
-        iso(run.finished_at)
+        iso(run.finished_at),
+        run.rejected_records,
+        json(run.validation_reach)
       ]
     );
   }
@@ -146,7 +153,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
   async updateRun(run: DeliveryRunDb) {
     this.run(
       `UPDATE delivery_run SET status = ?, records = ?, bytes = ?, file_id = ?, error = ?,
-         started_at = ?, finished_at = ?
+         started_at = ?, finished_at = ?, rejected_records = ?, validation_reach = ?
        WHERE id = ?`,
       [
         run.status,
@@ -156,8 +163,28 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         run.error,
         iso(run.started_at),
         iso(run.finished_at),
+        run.rejected_records,
+        json(run.validation_reach),
         run.id
       ]
+    );
+  }
+
+  async replaceRejections(runId: string, rejections: readonly DeliveryRejection[]) {
+    this.run('DELETE FROM delivery_rejection WHERE run_id = ?', [runId]);
+    if (rejections.length > 0) {
+      this.run(
+        'INSERT INTO delivery_rejection (run_id, position, details) SELECT ?, key, value FROM json_each(?)',
+        [runId, json(rejections)]
+      );
+    }
+  }
+
+  async listRejections(runId: string, limit: number, offset: number) {
+    return this.all(
+      'SELECT details FROM delivery_rejection WHERE run_id = ? ORDER BY position LIMIT ? OFFSET ?',
+      [runId, limit, offset],
+      row => parse(row['details']) as DeliveryRejection
     );
   }
 
