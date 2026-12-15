@@ -48,11 +48,15 @@ test('narrows the list by facets and keeps them in a saved view', async ({ page 
   // The other colours stay choosable
   await expect(filters.getByRole('checkbox', { name: 'Blue' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Save view' }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Save view' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox').fill('Red things');
   await dialog.getByRole('button', { name: /save|create/i }).click();
-  await page.getByRole('button', { name: 'All records' }).click();
+  await page
+    .getByRole('region', { name: 'Filters' })
+    .getByRole('button', { name: 'Clear all' })
+    .click();
   await expect(page.getByRole('link', { name: 'Trail Backpack 30L' })).toBeVisible();
   await page.getByRole('button', { name: /^Red things/ }).click();
   await expect(page.getByRole('link', { name: 'Trail Backpack 30L' })).toHaveCount(0);
@@ -147,7 +151,8 @@ test('previews bulk find and replace with the selected channel scope', async ({ 
 });
 
 test('starts bulk find and replace with the grid channel', async ({ page }) => {
-  await page.getByRole('button', { name: 'Bulk edit', exact: true }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Bulk edit', exact: true }).click();
   const gridChannel = page.getByRole('combobox', { name: 'Channel' });
   const dialog = page.getByRole('dialog', { name: 'Bulk action' });
   const openFindReplace = async () => {

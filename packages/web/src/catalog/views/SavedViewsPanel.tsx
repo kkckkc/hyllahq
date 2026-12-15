@@ -28,28 +28,19 @@ const ViewItem = ({
 export const SavedViewsPanel = ({
   views,
   current,
-  onOpen,
-  onClear
+  onOpen
 }: {
   views: readonly SavedView[];
   current: string | undefined;
   onOpen: (view: SavedView) => void;
-  onClear: () => void;
 }) => {
   const groups = [
     { title: t('catalog.myViews'), items: views.filter(view => view.owned) },
     { title: t('catalog.sharedWithTheTeam'), items: views.filter(view => !view.owned) }
   ].filter(group => group.items.length > 0);
+  if (groups.length === 0) return null;
   return (
     <nav className={styles.panel} aria-label={t('common.savedViews')}>
-      <button
-        type="button"
-        className={styles.item}
-        aria-current={current === undefined}
-        onClick={onClear}
-      >
-        <span className={styles.itemName}>{t('common.allRecords')}</span>
-      </button>
       {groups.map(group => (
         <div key={group.title} className={styles.group}>
           <span className={styles.groupTitle}>{group.title}</span>

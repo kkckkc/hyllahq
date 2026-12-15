@@ -446,6 +446,5 @@ export const catalog = {
   noAttributeMatches: 'No attribute matches.',
   addedFiltersStayOnThisList:
     'Added filters stay on this list in this browser. Save a view to share your filters.',
-  any: 'Any',
-  showValuesFor: 'Show values for'
+  any: 'Any'
 };

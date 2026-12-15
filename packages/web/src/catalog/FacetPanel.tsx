@@ -6,7 +6,7 @@ import type { EntityType, Family } from '@hyllahq/api-types/entityTypesContract'
 import type { EntitySearchFilterInput, FacetValue } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
-import { ChevronRightIcon, CloseIcon } from '@hyllahq/components/icons';
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useQueries, useQuery } from '@tanstack/react-query';
@@ -119,15 +119,14 @@ const Facet = ({
           {title}
         </button>
         {selected && (
-          <Button
-            variant="ghost"
-            tone="neutral"
-            size="sm"
+          <button
+            type="button"
+            className={styles.clear}
             aria-label={t('catalog.clearFacet', { facet: title })}
             onClick={onClear}
           >
             {t('catalog.clear')}
-          </Button>
+          </button>
         )}
         {onRemove && (
           <Button
@@ -763,11 +762,14 @@ export const FacetPanel = ({
     <section className={styles.panel} aria-label={t('catalog.filters')}>
       <div className={styles.header}>
         <span className={styles.heading}>{t('catalog.filters')}</span>
-        {anyFilter && (
-          <button type="button" className={styles.more} onClick={onClearAll}>
-            {t('catalog.clearAll')}
-          </button>
-        )}
+        <button
+          type="button"
+          className={`${styles.clear} ${styles.clearAll}`}
+          disabled={!anyFilter}
+          onClick={onClearAll}
+        >
+          {t('catalog.clearAll')}
+        </button>
         <span className={styles.spacer} />
         <Button
           variant="ghost"
@@ -776,7 +778,7 @@ export const FacetPanel = ({
           aria-label={t('catalog.hideFilters')}
           onClick={onHide}
         >
-          <CloseIcon />
+          <ChevronLeftIcon />
         </Button>
       </div>
       <Input

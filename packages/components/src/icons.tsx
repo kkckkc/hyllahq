@@ -46,6 +46,13 @@ export const FilterIcon = () => (
   </Icon>
 );
 
+export const ColumnsIcon = () => (
+  <Icon>
+    <rect x="2" y="3" width="12" height="10" rx="1.5" />
+    <path d="M6 3v10M10 3v10" />
+  </Icon>
+);
+
 export const ChevronDownIcon = () => (
   <Icon>
     <path d="m4 6 4 4 4-4" />
@@ -55,6 +62,12 @@ export const ChevronDownIcon = () => (
 export const ChevronRightIcon = () => (
   <Icon>
     <path d="m6 4 4 4-4 4" />
+  </Icon>
+);
+
+export const ChevronLeftIcon = () => (
+  <Icon>
+    <path d="m10 4-4 4 4 4" />
   </Icon>
 );
 

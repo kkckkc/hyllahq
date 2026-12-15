@@ -2,6 +2,7 @@ import { t } from '../i18n/i18n';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
+import { ColumnsIcon } from '@hyllahq/components/icons';
 import {
   Dialog,
   DialogActions,
@@ -16,17 +17,26 @@ import styles from './ColumnChooser.module.css';
 export const ColumnChooser = ({
   attributes,
   visible,
-  onToggle
+  onToggle,
+  className
 }: {
   attributes: readonly Attribute[];
   /** The ids of the attributes shown */
   visible: readonly string[];
   onToggle: (id: string) => void;
+  className?: string;
 }) => {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <Button
+        variant="outline"
+        tone="neutral"
+        size="sm"
+        className={className}
+        onClick={() => setOpen(true)}
+      >
+        <ColumnsIcon />
         {t('catalog.columns', { total: visible.length })}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
