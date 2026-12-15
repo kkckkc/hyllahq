@@ -8,7 +8,7 @@ import { loadServerConfig } from '@hyllahq/server/config';
 import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
-import { findConnector } from '@hyllahq/server/plugins/extensions';
+import { findConnector, findTranslationService } from '@hyllahq/server/plugins/extensions';
 import { installPlugins } from '@hyllahq/server/plugins/serverPlugin';
 import { syncAllWorkspaces } from '@hyllahq/server/plugins/syncPlugins';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -33,7 +33,18 @@ await new Promise<void>(resolve => {
       body
     });
     response.setHeader('content-type', 'application/json');
-    response.end(JSON.stringify({ records: [], cursor: 'next', done: true }));
+    if (!request.url!.startsWith('/translation-jobs')) {
+      response.end(JSON.stringify({ records: [], cursor: 'next', done: true }));
+    } else if (request.method === 'PUT') {
+      response.end(JSON.stringify({ external_id: 'tms-1' }));
+    } else {
+      response.end(
+        JSON.stringify({
+          status: 'completed',
+          translations: [{ key: 'k', value: 'Paket', details: { translator: 'Anna' } }]
+        })
+      );
+    }
   }).listen(0, '127.0.0.1', resolve);
 });
 const url = `http://127.0.0.1:${(other!.address() as AddressInfo).port}/records`;
@@ -131,6 +142,36 @@ describe('the example plugin', () => {
     expect(received).toMatchObject([
       { method: 'POST', body: '{"records":[]}', authorization: 'Bearer secret' },
       { method: 'GET', url: '/records?cursor=from+here' }
+    ]);
+    other.closeAllConnections();
+  });
+
+  it('sends translation jobs to and asks for them at the configured address', async () => {
+    const { item: service, config: settings } = findTranslationService('example.tms')!;
+    const context = {
+      config: settings,
+      workspaceId: 'default',
+      signal: AbortSignal.timeout(5_000)
+    };
+    const job = {
+      id: 'job-1',
+      name: 'Spring',
+      source_locale: 'en',
+      target_locale: 'sv',
+      segments: []
+    };
+
+    expect(await service.submit(job, context)).toEqual({ external_id: 'tms-1' });
+    expect(await service.poll('tms-1', context)).toEqual({
+      status: 'completed',
+      translations: [{ key: 'k', value: 'Paket', details: { translator: 'Anna' } }]
+    });
+    await service.cancel!('tms-1', context);
+
+    expect(received).toMatchObject([
+      { method: 'PUT', url: '/translation-jobs', body: JSON.stringify(job) },
+      { method: 'GET', url: '/translation-jobs/tms-1' },
+      { method: 'DELETE', url: '/translation-jobs/tms-1', authorization: 'Bearer secret' }
     ]);
     other.closeAllConnections();
   });

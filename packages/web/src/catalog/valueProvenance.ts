@@ -1,12 +1,18 @@
 import { format, t } from '../i18n/i18n';
-import { isAiSource, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
+import { isAiSource, isTranslationSource, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
 import { providerLabel } from '../ai/aiFormat';
 import type { ValueProvenance } from '@hyllahq/api-types/valuesContract';
 import { relativeTime } from './relativeTime';
 
-/** A source as people say it: hand edits and AI by name, other sources by their code. */
+/**
+ * A source as people say it: hand edits, AI and translation services by name, other sources by
+ * their code.
+ */
 export const sourceLabel = (source: string) => {
   if (source === UI_SOURCE) return t('catalog.handEdit');
+  if (isTranslationSource(source)) {
+    return t('translations.sourceService', { service: source.slice('translation:'.length) });
+  }
   if (!isAiSource(source)) return source;
   return t('ai.sourceAi', { provider: providerLabel(source.slice('ai:'.length)) });
 };

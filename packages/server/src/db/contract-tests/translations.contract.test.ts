@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AttributeDb } from '../../domain/attributes/db/attributesDatabase';
 import type { EntityDb } from '../../domain/entities/db/entitiesDatabase';
-import type { TranslationScope } from '../../domain/translations/db/translationsDatabase';
+import type {
+  TranslationJobDb,
+  TranslationJobItemDb,
+  TranslationScope
+} from '../../domain/translations/db/translationsDatabase';
 import { setValue, type WriteContext } from '../../domain/values/valueService';
 import type { DatabaseAdapter } from '../database';
 import { databases } from './databases';
@@ -10,7 +14,12 @@ import { databases } from './databases';
 const now = new Date('2026-01-01T12:00:00.000Z');
 const context: WriteContext = { workspaceId: 'default', actor: null };
 const scope: TranslationScope = { locale: 'sv-SE', sourceLocale: 'en' };
-const todo = { ...scope, statuses: ['missing', 'outdated'] as const, inReview: false, limit: 50 };
+const todo = {
+  ...scope,
+  statuses: ['missing', 'outdated'] as const,
+  stage: 'open' as const,
+  limit: 50
+};
 
 for (const { driver, create, skip } of databases) {
   describe.skipIf(skip)(`translations (${driver})`, () => {
@@ -161,7 +170,8 @@ for (const { driver, create, skip } of databases) {
         total: 3,
         missing: 1,
         outdated: 1,
-        in_review: 0
+        in_review: 0,
+        at_service: 0
       });
 
       const outdated = await db.translations.listQueue('default', {
@@ -223,17 +233,230 @@ for (const { driver, create, skip } of databases) {
       ]);
 
       expect(await db.translations.listQueue('default', todo)).toEqual([]);
-      const inReview = await db.translations.listQueue('default', { ...todo, inReview: true });
+      const inReview = await db.translations.listQueue('default', { ...todo, stage: 'in_review' });
       expect(inReview).toMatchObject([{ entity_id: a, change_request_id: 'request-1' }]);
       expect(await db.translations.counts('default', scope)).toEqual({
         total: 1,
         missing: 0,
         outdated: 0,
-        in_review: 1
+        in_review: 1,
+        at_service: 0
       });
 
       await db.changeRequests.updateRequest({ ...request, status: 'withdrawn' }, 'pending');
       expect(await db.translations.listQueue('default', todo)).toMatchObject([{ entity_id: a }]);
+    });
+
+    describe('jobs sent to a translation service', () => {
+      const job = (id: string, changes: Partial<TranslationJobDb> = {}): TranslationJobDb => ({
+        id,
+        workspace_id: 'default',
+        service: 'ext.memory',
+        name: `Job ${id}`,
+        locale: 'sv-SE',
+        source_locale: 'en',
+        status: 'sending',
+        external_id: null,
+        message: null,
+        created_by: null,
+        created_at: now,
+        updated_at: now,
+        completed_at: null,
+        ...changes
+      });
+      const item = (
+        jobId: string,
+        entityId: string,
+        attributeId: string,
+        changes: Partial<TranslationJobItemDb> = {}
+      ): TranslationJobItemDb => ({
+        job_id: jobId,
+        key: `${entityId}/${attributeId}/*`,
+        workspace_id: 'default',
+        entity_id: entityId,
+        attribute_id: attributeId,
+        locale: 'sv-SE',
+        channel: '',
+        source_value: 'Jacket',
+        source_sequence: 1,
+        status: 'sent',
+        value: null,
+        details: null,
+        change_request_id: null,
+        error: null,
+        returned_at: null,
+        ...changes
+      });
+
+      it('keeps jobs and their values, and lists them newest first', async () => {
+        const name = await attribute('name');
+        const a = await entity('a');
+        const b = await entity('b');
+        const first = job('job-1');
+        const second = job('job-2', { created_at: new Date('2026-01-02T12:00:00.000Z') });
+        await db.translations.insertJob(first, [item(first.id, a, name), item(first.id, b, name)]);
+        await db.translations.insertJob(second, []);
+
+        expect(await db.translations.getJob('default', first.id)).toEqual(first);
+        expect(await db.translations.getJob('other', first.id)).toBeNull();
+        expect((await db.translations.listJobs('default', { limit: 10 })).map(j => j.id)).toEqual([
+          second.id,
+          first.id
+        ]);
+        expect(
+          (
+            await db.translations.listJobs('default', {
+              before: { created_at: second.created_at, id: second.id },
+              limit: 10
+            })
+          ).map(j => j.id)
+        ).toEqual([first.id]);
+        expect(await db.translations.listJobs('default', { locale: 'en', limit: 10 })).toEqual([]);
+        expect(await db.translations.listItems(first.id)).toEqual([
+          item(first.id, a, name),
+          item(first.id, b, name)
+        ]);
+        expect(await db.translations.getItems(first.id, [`${b}/${name}/*`, 'none'])).toEqual([
+          item(first.id, b, name)
+        ]);
+      });
+
+      it('saves a job only from the status it was read in', async () => {
+        const sending = job('job-1');
+        await db.translations.insertJob(sending, []);
+        const started = { ...sending, status: 'in_progress' as const, external_id: 'x-1' };
+
+        expect(await db.translations.updateJob(started, 'sending')).toBe(true);
+        expect(await db.translations.updateJob({ ...started, status: 'failed' }, 'sending')).toBe(
+          false
+        );
+        expect(await db.translations.getJob('default', sending.id)).toEqual(started);
+        expect((await db.translations.listJobsInProgress()).map(j => j.id)).toEqual([sending.id]);
+      });
+
+      it('records what was returned, and counts and closes the rest', async () => {
+        const name = await attribute('name');
+        const a = await entity('a');
+        const b = await entity('b');
+        const c = await entity('c');
+        const sent = job('job-1', { status: 'in_progress' });
+        await db.translations.insertJob(sent, [
+          item(sent.id, a, name),
+          item(sent.id, b, name),
+          item(sent.id, c, name)
+        ]);
+        const returned = {
+          ...item(sent.id, a, name),
+          status: 'applied' as const,
+          value: 'Jacka',
+          details: { translator: 'Anna' },
+          returned_at: now
+        };
+        await db.translations.updateItem(returned);
+        await db.translations.updateItem({
+          ...item(sent.id, b, name),
+          status: 'failed',
+          error: 'Too long'
+        });
+
+        expect(await db.translations.listItems(sent.id, { status: 'applied' })).toEqual([returned]);
+        expect(
+          await db.translations.latestReturned('default', {
+            entity_id: a,
+            attribute_id: name,
+            locale: 'sv-SE',
+            channel: ''
+          })
+        ).toEqual({ job: sent, item: returned });
+        expect(
+          await db.translations.latestReturned('default', {
+            entity_id: b,
+            attribute_id: name,
+            locale: 'sv-SE',
+            channel: ''
+          })
+        ).toBeNull();
+
+        expect(await db.translations.closeSentItems(sent.id, 'cancelled', null)).toBe(1);
+        const counts = await db.translations.countItems([sent.id, 'none']);
+        expect(counts.sort((x, y) => x.status.localeCompare(y.status))).toEqual([
+          { job_id: sent.id, status: 'applied', count: 1 },
+          { job_id: sent.id, status: 'cancelled', count: 1 },
+          { job_id: sent.id, status: 'failed', count: 1 }
+        ]);
+      });
+
+      it('takes values at a service out of the queue until they are returned', async () => {
+        const name = await attribute('name');
+        const a = await entity('a');
+        const b = await entity('b');
+        await set(a, name, 'en', 'Jacket');
+        await set(b, name, 'en', 'Tent');
+        const sent = job('job-1', { status: 'in_progress' });
+        await db.translations.insertJob(sent, [item(sent.id, a, name)]);
+
+        expect((await db.translations.listQueue('default', todo)).map(r => r.entity_id)).toEqual([
+          b
+        ]);
+        const atService = await db.translations.listQueue('default', {
+          ...todo,
+          stage: 'at_service'
+        });
+        expect(atService.map(row => row.entity_id)).toEqual([a]);
+        expect(await db.translations.counts('default', scope)).toEqual({
+          total: 2,
+          missing: 1,
+          outdated: 0,
+          in_review: 0,
+          at_service: 1
+        });
+        // A translation into another locale is not this one
+        expect(
+          await db.translations.counts('default', { locale: 'en', sourceLocale: 'sv-SE' })
+        ).toMatchObject({ at_service: 0 });
+
+        await db.translations.closeSentItems(sent.id, 'cancelled', null);
+        expect((await db.translations.listQueue('default', todo)).map(r => r.entity_id)).toEqual([
+          a,
+          b
+        ]);
+      });
+
+      it('finds the values a change request proposes', async () => {
+        const name = await attribute('name');
+        const a = await entity('a');
+        await db.changeRequests.insertRequest(
+          {
+            id: 'request-1',
+            workspace_id: 'default',
+            entity_id: a,
+            title: 'Translation',
+            status: 'pending',
+            author: null,
+            submitted_at: now,
+            decided_by: null,
+            decision_token: null,
+            decided_at: null,
+            decision_comment: null,
+            created_at: now,
+            updated_at: now
+          },
+          []
+        );
+        const sent = job('job-1', { status: 'in_progress' });
+        const submitted = item(sent.id, a, name, {
+          status: 'submitted',
+          value: 'Jacka',
+          change_request_id: 'request-1',
+          returned_at: now
+        });
+        await db.translations.insertJob(sent, [submitted]);
+
+        expect(await db.translations.listItemsOfRequest('default', 'request-1')).toEqual([
+          submitted
+        ]);
+        expect(await db.translations.listItemsOfRequest('default', 'none')).toEqual([]);
+      });
     });
 
     it('reads what a source was at a change sequence', async () => {

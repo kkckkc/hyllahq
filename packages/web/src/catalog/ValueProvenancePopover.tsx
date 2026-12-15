@@ -1,6 +1,6 @@
 import { t } from '../i18n/i18n';
 import type { ResolvedValue, ValueProvenance } from '@hyllahq/api-types/valuesContract';
-import { isAiSource, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
+import { isAiSource, isTranslationSource, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
 import { Button } from '@hyllahq/components/Button';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@hyllahq/components/Popover';
 import { useToast } from '@hyllahq/components/Toast';
@@ -16,11 +16,14 @@ import { displayValue } from './levelAttributes';
 import { describeProvenance } from './valueProvenance';
 import { precedenceNotes } from './valueOwnership';
 import { useId } from 'react';
+import { ReturnedTranslation } from '../translations/ReturnedTranslation';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 const ProvenanceDetails = ({ provenance }: { provenance: ValueProvenance }) => {
   const workspace = useWorkspaceId();
   const details = describeProvenance(provenance);
+  // The job and reference of a translation are those of its service, shown with it
+  const translated = isTranslationSource(provenance.source);
   return (
     <dl className={styles.provenance}>
       <dt>{t('common.source')}</dt>
@@ -29,7 +32,7 @@ const ProvenanceDetails = ({ provenance }: { provenance: ValueProvenance }) => {
       <dd>{details.writer}</dd>
       <dt>{t('common.when')}</dt>
       <dd title={details.at}>{details.when}</dd>
-      {details.job && (
+      {details.job && !translated && (
         <>
           <dt>{t('common.job')}</dt>
           <dd>
@@ -39,7 +42,7 @@ const ProvenanceDetails = ({ provenance }: { provenance: ValueProvenance }) => {
           </dd>
         </>
       )}
-      {details.rawRef && (
+      {details.rawRef && !translated && (
         <>
           <dt>{isAiSource(provenance.source) ? t('ai.model') : t('catalog.readFrom')}</dt>
           <dd>{details.rawRef}</dd>
@@ -201,6 +204,9 @@ export const ValueProvenancePopover = ({
       <PopoverTitle>{t('catalog.whereThisValueCameFrom')}</PopoverTitle>
       <ProvenanceDetails provenance={resolved.provenance} />
       {isAiSource(resolved.provenance.source) && <AcceptedInput resolved={resolved} />}
+      {isTranslationSource(resolved.provenance.source) && (
+        <ReturnedTranslation resolved={resolved} />
+      )}
       {resolved.conflicts.map(conflict => (
         <section key={conflict.source} className={styles.provenanceOther}>
           <p className={styles.provenanceValue}>

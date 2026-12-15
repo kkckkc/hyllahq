@@ -12,6 +12,7 @@ import { registerSpellChecker } from '../spellcheck/spellCheckerRegistry';
 import type { PluginAiProvider } from './aiProviders';
 import type { PluginConnector } from './connectors';
 import type { PluginRule } from './rules';
+import type { PluginTranslationService } from './translationServices';
 
 /** Codes are given without the plugin prefix, which is added when the item is installed. */
 export type PluginAttributeGroup = { code: string; label: string };
@@ -47,6 +48,7 @@ export type ServerPlugin = {
   rules?: PluginRule[];
   connectors?: PluginConnector[];
   aiProviders?: PluginAiProvider[];
+  translationServices?: PluginTranslationService[];
 };
 
 const installed = new Map<string, { plugin: ServerPlugin; config: unknown }>();
@@ -60,7 +62,8 @@ const checkCodes = (plugin: ServerPlugin) => {
   for (const [kind, items] of [
     ['rule', plugin.rules],
     ['connector', plugin.connectors],
-    ['AI provider', plugin.aiProviders]
+    ['AI provider', plugin.aiProviders],
+    ['translation service', plugin.translationServices]
   ] as const) {
     const seen = new Set<string>();
     for (const { code } of items ?? []) {

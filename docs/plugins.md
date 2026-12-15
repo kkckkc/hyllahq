@@ -9,6 +9,7 @@ A plugin extends HyllaHQ without changing the core. It can add:
 | Rules                                 | Values derived from other values                  |
 | Connectors                            | Moving records to and from other systems          |
 | AI providers                          | Proposing values for a person to accept           |
+| Translation services                  | Sending texts to translation management systems   |
 | Spell checkers                        | Checking the spelling of texts for quality scores |
 
 A plugin is one package that is compiled into the server and the web app. There is no discovery or
@@ -24,7 +25,8 @@ runtime loading: a plugin is added by listing it and rebuilding.
 
 `packages/plugin-example` has one of everything: a `dimensions` attribute type with its input, a
 `parcel` entity type with shipping attributes, a rule that adds up the total weight, a connector for
-JSON over HTTP and an AI provider that drafts a description from a template, without a model.
+JSON over HTTP, an AI provider that drafts a description from a template, without a model, and a
+translation service that sends jobs to a translation management system over JSON.
 
 It is not installed by default. To install it, or a plugin of your own:
 
@@ -201,6 +203,52 @@ accepted with `.../suggestions/{provider}/accept`; `/reject` sets it aside. The 
 any value is. The model, the request and whatever the provider returns as `input` (such as the
 prompt it sent) are kept as its provenance. Plugin providers are offered in the UI beside the
 built-in one; see [AI suggestions](ai.md).
+
+## Translation services
+
+A translation service sends texts to a translation management system and brings the translations
+back:
+
+```ts
+type PluginTranslationService = {
+  code: string;
+  label: string;
+  submit(job: TranslationJobRequest, context): Promise<{ external_id: string }>;
+  poll(
+    external_id: string,
+    context
+  ): Promise<{
+    status: 'in_progress' | 'completed' | 'failed' | 'cancelled';
+    message?: string;
+    translations: { key: string; value: unknown; details?: Record<string, unknown> }[];
+  }>;
+  cancel?(external_id: string, context): Promise<void>;
+};
+```
+
+A user sends a language with `POST /api/workspaces/{workspace}/translations/{locale}/jobs` and
+`{"service": "example.tms"}`, or from the Translations page. The job takes the missing and outdated
+text values of the locale that the user may edit (or the `items` asked for), translated from the
+fallback locale. Values at a service or in review are left out, and the values of a job leave the
+translation queue until they are returned.
+
+- **submit** gets the job with its id, the source and target locale, and one segment per value: a
+  `key`, the record, attribute and channel, the source text, the length limit and some context. It
+  runs on the job server and is tried again after a failure, so use the job id to create the job
+  once.
+- **poll** is called every five minutes for each job in progress, or at once when a user asks to
+  check it. It returns what is translated so far; a key returned before is ignored, so it may
+  return everything each time. Once the status is no longer `in_progress` the job is done and
+  values not returned go back to the queue.
+- **cancel**, when there is one, is called when a user cancels the job.
+
+A returned translation is written as source `translation:<plugin>.<code>` and replaces an outdated
+translation set by hand, as accepting an AI suggestion does; a rule or import with precedence
+stands, and the value is reported as refused on the job. When the locale requires review the
+translation is submitted as a change request instead. The translation records the source as it
+was sent, so it shows as outdated if the source changed while it was at the service. The job,
+who sent it and whatever the service returns as `details` (such as the translator) are kept as
+its provenance, returned by `GET .../translations/provenance`.
 
 ## Spell checkers
 

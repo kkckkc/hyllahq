@@ -15,16 +15,17 @@ import { toApi, toStored } from '../values/valuesOrpc';
 import { entityChain, readValues, setValue, type WriteContext } from '../values/valueService';
 import type {
   TranslationScope,
+  TranslationStage,
   TranslationWorkRow,
   TranslationWorkStatus
 } from './db/translationsDatabase';
 
 const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
 
-const TRANSLATABLE = new Set(['text', 'rich_text']);
+export const TRANSLATABLE = new Set(['text', 'rich_text']);
 
 /** A locale that can be translated into: switched on, with a fallback to translate from. */
-const isTranslatable = (locale: LocaleDb): locale is LocaleDb & { fallback_code: string } =>
+export const isTranslatable = (locale: LocaleDb): locale is LocaleDb & { fallback_code: string } =>
   locale.enabled && locale.fallback_code !== null;
 
 /**
@@ -32,7 +33,7 @@ const isTranslatable = (locale: LocaleDb): locale is LocaleDb & { fallback_code:
  * reach it, or 'all'. Each part may come from a different grant, so this can reach further than any
  * one grant; a save is still checked against the grants themselves.
  */
-const editReachAt = (
+export const editReachAt = (
   access: Access,
   locale: string
 ): { held: boolean; catalogs: 'all' | string[]; groups: 'all' | string[] } => {
@@ -54,7 +55,7 @@ const editReachAt = (
 };
 
 /** What the user may translate into a locale, as a scope for the translations database. */
-const scopeFor = async (
+export const scopeFor = async (
   db: DatabaseAdapter,
   access: Access,
   workspace: string,
@@ -80,7 +81,7 @@ const scopeFor = async (
   };
 };
 
-const requireTranslatable = async (db: DatabaseAdapter, workspace: string, code: string) => {
+export const requireTranslatable = async (db: DatabaseAdapter, workspace: string, code: string) => {
   const locale = await db.locales.getLocale(workspace, code);
   if (locale === null) throw new ORPCError('NOT_FOUND', { message: 'Locale not found' });
   if (!isTranslatable(locale)) {
@@ -136,12 +137,13 @@ const decodeCursor = (cursor: string): Cursor => {
 
 const QUEUE_STATUSES: Record<
   TranslationQueueStatus,
-  { statuses: Exclude<TranslationWorkStatus, 'done'>[]; inReview: boolean }
+  { statuses: Exclude<TranslationWorkStatus, 'done'>[]; stage: TranslationStage }
 > = {
-  todo: { statuses: ['missing', 'outdated'], inReview: false },
-  missing: { statuses: ['missing'], inReview: false },
-  outdated: { statuses: ['outdated'], inReview: false },
-  in_review: { statuses: ['missing', 'outdated'], inReview: true }
+  todo: { statuses: ['missing', 'outdated'], stage: 'open' },
+  missing: { statuses: ['missing'], stage: 'open' },
+  outdated: { statuses: ['outdated'], stage: 'open' },
+  in_review: { statuses: ['missing', 'outdated'], stage: 'in_review' },
+  at_service: { statuses: ['missing', 'outdated'], stage: 'at_service' }
 };
 
 /** One page of values to translate into a locale, with the source and translation of each. */
@@ -180,7 +182,7 @@ export const listQueue = async (
 };
 
 /** The rows of a page as the API returns them, reading what each record holds now. */
-const describe = async (
+export const describe = async (
   db: DatabaseAdapter,
   access: Access,
   workspace: string,

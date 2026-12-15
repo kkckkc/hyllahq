@@ -1,24 +1,23 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
-import { aiSource, isAiSource, sourceRank, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
+import { aiSource } from '@hyllahq/api-types/attributeOwnership';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { Suggestion } from '../../plugins/aiProviders';
 import type { AvailableProvider } from '../ai/aiProviders';
 import type { AiProposalDb } from '../ai/db/aiDatabase';
-import { policyOf } from '../attributes/attributePolicy';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import {
   parseForAttribute,
   readValues,
   requireWritable,
   setValue,
-  setValueState,
   type ValueAddress,
   ValueError,
   type WriteContext
 } from '../values/valueService';
+import { setAsideOutranking } from '../values/setAside';
 import { toApi } from '../values/valuesOrpc';
 
 /** The provider did not give a value that can be proposed. */
@@ -189,46 +188,26 @@ const applyProposal = async (
   context: WriteContext,
   proposal: AiProposalDb
 ) => {
-  const source = aiSource(proposal.provider);
   const address = {
     entityId: proposal.entity_id,
     attributeId: proposal.attribute_id,
     locale: proposal.locale,
     channel: proposal.channel,
-    source
+    source: aiSource(proposal.provider)
   };
-  const attribute = await requireWritable(tx, context.workspaceId, address);
-  const { sources } = await policyOf(tx, context.workspaceId, attribute);
-  const rank = sourceRank(sources, source)!;
-  const inTheWay = (
-    await tx.values.listCandidates(context.workspaceId, [proposal.entity_id])
-  ).filter(candidate => {
-    const other = sourceRank(sources, candidate.source);
-    return (
-      candidate.attribute_id === proposal.attribute_id &&
-      candidate.locale === proposal.locale &&
-      candidate.channel === proposal.channel &&
-      candidate.source !== source &&
-      candidate.state === 'active' &&
-      other !== null &&
-      // Sources of equal rank are ordered by name, as when resolving
-      (other < rank || (other === rank && candidate.source.localeCompare(source) < 0)) &&
-      !isDeepStrictEqual(candidate.value, proposal.value)
-    );
-  });
   const writer = {
     ...context,
     rawRef: proposal.model,
     message: context.message ?? 'Accepted an AI suggestion'
   };
-  for (const candidate of inTheWay) {
-    if (candidate.source !== UI_SOURCE && !isAiSource(candidate.source)) {
-      throw new SuggestionStateError(
-        `The value of '${candidate.source}' has precedence and would still be shown`
-      );
-    }
-    await setValueState(tx, writer, { ...address, source: candidate.source }, 'rejected');
-  }
+  await setAsideOutranking(
+    tx,
+    writer,
+    address,
+    proposal.value,
+    source =>
+      new SuggestionStateError(`The value of '${source}' has precedence and would still be shown`)
+  );
   await setValue(tx, writer, address, proposal.value);
 };
 

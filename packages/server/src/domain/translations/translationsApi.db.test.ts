@@ -213,7 +213,8 @@ describe('translation queue', () => {
       total: 2,
       missing: 1,
       outdated: 1,
-      in_review: 0
+      in_review: 0,
+      at_service: 0
     });
 
     const { items, next_cursor } = await queue('sv-SE');

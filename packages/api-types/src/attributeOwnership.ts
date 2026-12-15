@@ -57,13 +57,25 @@ export const aiSource = (provider: string) => `ai:${provider}`;
 
 export const isAiSource = (source: string) => source.startsWith('ai:');
 
+/** The source of values a translation service returned for a job a person sent it. */
+export const translationSource = (service: string) => `translation:${service}`;
+
+export const isTranslationSource = (source: string) => source.startsWith('translation:');
+
 /**
- * A source that brings data from outside, such as an import, as opposed to a hand edit, a rule or
- * an AI proposal a person accepted. A change it makes to a value set by hand is raised as a
- * conflict to review.
+ * A source that writes on behalf of a person: by hand, an AI proposal they accepted, or a
+ * translation they asked for. A value of one of these can be set aside by a newer one of another.
+ */
+export const isRequestedSource = (source: string) =>
+  source === UI_SOURCE || isAiSource(source) || isTranslationSource(source);
+
+/**
+ * A source that brings data from outside, such as an import, as opposed to a hand edit, a rule,
+ * an AI proposal a person accepted or a translation a person asked for. A change it makes to a
+ * value set by hand is raised as a conflict to review.
  */
 export const isUpstreamSource = (source: string) =>
-  source !== UI_SOURCE && !isRuleSource(source) && !isAiSource(source);
+  !isRequestedSource(source) && !isRuleSource(source);
 
 /** Values of the attribute can be edited by hand only when the UI owns it. */
 export const isUiEditable = (sources: readonly string[]) => ownerOf(sources) === UI_SOURCE;

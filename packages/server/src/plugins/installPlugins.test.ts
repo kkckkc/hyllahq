@@ -48,6 +48,19 @@ describe('installPlugins', () => {
         ]
       },
       {}
+    ],
+    [
+      'a translation service declared twice',
+      {
+        code: 'bad',
+        translationServices: ['t', 't'].map(code => ({
+          code,
+          label: 'T',
+          submit: async () => ({ external_id: 'x' }),
+          poll: async () => ({ status: 'completed' as const, translations: [] })
+        }))
+      },
+      {}
     ]
   ])('refuses %s', (_, plugin, config) => {
     expect(() => installPlugins([plugin], config)).toThrow();

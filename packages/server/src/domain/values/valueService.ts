@@ -45,6 +45,10 @@ export class ValueRevisionError extends Error {}
 /** The attribute's ownership policy does not let the source write it. */
 export class OwnershipError extends ValueError {}
 
+/** Whether an error refuses a value, as opposed to a failure of the system. */
+export const isValueRefusal = (error: Error) =>
+  error instanceof ValueError || error instanceof AttributeValueError;
+
 /**
  * Only the sources the policy that applies to an attribute lists may write it: its own, its
  * group's or the default. Removing a source's own value is always allowed, so a hand edit over an
@@ -737,6 +741,7 @@ export const setValue = async (
     state = 'active',
     allowAxis = false,
     sourceLocale,
+    sourceSequence,
     skipUnchanged = false,
     enforceOwnership = true,
     ...options
@@ -744,6 +749,11 @@ export const setValue = async (
     state?: CandidateState;
     allowAxis?: boolean;
     sourceLocale?: string;
+    /**
+     * With `sourceLocale`: the change sequence of the source the value was translated from, when
+     * that is older than the source now, so that the translation shows as outdated
+     */
+    sourceSequence?: number;
     /** Leaves a candidate that already holds the value, in the state, untouched. */
     skipUnchanged?: boolean;
     /**
@@ -783,7 +793,11 @@ export const setValue = async (
     if (conflict !== null) throw new ValueError(conflict);
   }
   await checkStored(db, context.workspaceId, attribute, parsed.value, existing?.value);
-  const mark = await sourceMark(db, context.workspaceId, address, sourceLocale);
+  const current = await sourceMark(db, context.workspaceId, address, sourceLocale);
+  const mark =
+    current !== null && sourceSequence !== undefined
+      ? { ...current, source_sequence: Math.min(sourceSequence, current.source_sequence) }
+      : current;
 
   await applyChange(db, context, address, options, () => ({
     ...keyOf(context.workspaceId, address),

@@ -2,16 +2,26 @@ import { z } from 'zod';
 import type { SuggestionRequest } from './aiProviders';
 import type { ConnectorRecord, PulledPage } from './connectors';
 import type { ServerPlugin } from './serverPlugin';
+import type { TranslationJobRequest, TranslationJobState } from './translationServices';
 
-/** What the connector and AI provider of the plugin were given, and what they answer. */
+/**
+ * What the connector, AI provider and translation service of the plugin were given, and what they
+ * answer.
+ */
 export const fixtureCalls = {
   pushed: [] as ConnectorRecord[][],
   pages: [] as PulledPage[],
   cursors: [] as unknown[],
   requests: [] as SuggestionRequest[],
   suggestion: 'A suggestion' as unknown,
-  /** Fails the next call of the connector */
+  /** Fails the next call of the connector or translation service */
   failNext: false,
+  /** The jobs the translation service was sent */
+  submitted: [] as TranslationJobRequest[],
+  /** What the next polls of the translation service answer, in turn; the last one repeats */
+  polls: [] as TranslationJobState[],
+  polled: [] as string[],
+  cancelled: [] as string[],
   reset() {
     this.pushed = [];
     this.pages = [];
@@ -19,6 +29,10 @@ export const fixtureCalls = {
     this.requests = [];
     this.suggestion = 'A suggestion';
     this.failNext = false;
+    this.submitted = [];
+    this.polls = [];
+    this.polled = [];
+    this.cancelled = [];
   }
 };
 
@@ -88,6 +102,27 @@ export const fixtureExtensionsPlugin: ServerPlugin = {
         if (index > 0) failIfAsked();
         const page = fixtureCalls.pages[index];
         return page ?? { records: [], cursor: index, done: true };
+      }
+    }
+  ],
+  translationServices: [
+    {
+      code: 'memory',
+      label: 'Memory translations',
+      submit: async job => {
+        failIfAsked();
+        fixtureCalls.submitted.push(job);
+        return { external_id: `ext-${job.id}` };
+      },
+      poll: async external_id => {
+        failIfAsked();
+        fixtureCalls.polled.push(external_id);
+        const state =
+          fixtureCalls.polls.length > 1 ? fixtureCalls.polls.shift() : fixtureCalls.polls[0];
+        return state ?? { status: 'in_progress', translations: [] };
+      },
+      cancel: async external_id => {
+        fixtureCalls.cancelled.push(external_id);
       }
     }
   ],

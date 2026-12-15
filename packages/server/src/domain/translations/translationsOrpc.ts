@@ -7,6 +7,15 @@ import { createOrpcHandler } from '../../utils/orpcHandler';
 import { requireWorkspace } from '../../utils/orpcHelpers';
 import type { Actor } from '../changeRequests/changeRequestService';
 import { orBadRequest, writeContext } from '../values/valuesOrpc';
+import {
+  cancelJob,
+  checkJob,
+  getJob,
+  listJobs,
+  listServices,
+  sendJob,
+  translationProvenance
+} from './translationJobService';
 import { listLanguages, listQueue, saveTranslation } from './translationService';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -43,6 +52,53 @@ const router = base.router({
           input
         )
       );
+    }),
+
+    services: base.translations.services.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      return listServices();
+    }),
+
+    sendJob: base.translations.sendJob.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      return sendJob(
+        context.db,
+        context.event.context.access!,
+        context.event.context.user.id,
+        input.workspace,
+        input
+      );
+    }),
+
+    jobs: base.translations.jobs.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      return listJobs(context.db, context.event.context.access!, input.workspace, input);
+    }),
+
+    job: base.translations.job.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      return getJob(context.db, context.event.context.access!, input.workspace, input.id);
+    }),
+
+    checkJob: base.translations.checkJob.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      return checkJob(
+        context.db,
+        context.event.context.access!,
+        context.event.context.user.id,
+        input.workspace,
+        input.id
+      );
+    }),
+
+    cancelJob: base.translations.cancelJob.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      return cancelJob(context.db, context.event.context.access!, input.workspace, input.id);
+    }),
+
+    provenance: base.translations.provenance.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      return translationProvenance(context.db, input.workspace, input);
     })
   }
 });

@@ -11,8 +11,9 @@ import { type Access, authorize } from '@hyllahq/api-types/permissions';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { writeValues } from '../records/bulkWrite';
+import { applyTranslation } from '../translations/translationApply';
 import { readTitles } from '../variants/variantTree';
-import { keyOf } from '../values/valueService';
+import { isValueRefusal, keyOf } from '../values/valueService';
 import { toApi, toStored } from '../values/valuesOrpc';
 import { toAccess } from '../workspace/access';
 import {
@@ -451,20 +452,52 @@ export const approveRequest = async (
     const approver = await tx.auth.getUser(actor.userId);
     const note = input.comment === undefined || input.comment === '' ? '' : `: ${input.comment}`;
     const token = actor.token ?? null;
-    await writeValues(
-      tx,
-      {
-        workspaceId: actor.workspaceId,
-        actor: actor.userId,
-        token,
-        source: actor.source ?? 'ui',
-        valueProvenance: { actor: request.author ?? actor.userId, token: null },
-        message: `Approved by ${approver?.display_name ?? actor.userId} — ${request.title}${note}`
-      },
-      request.entity_id,
-      toValues(items),
-      false
-    );
+    const message = `Approved by ${approver?.display_name ?? actor.userId} — ${request.title}${note}`;
+    // Translations a service returned are written as its source, with their provenance
+    const translated = await tx.translations.listItemsOfRequest(actor.workspaceId, request.id);
+    const rest: ChangeRequestItemDb[] = [];
+    for (const item of items) {
+      const returned = translated.find(
+        candidate =>
+          candidate.attribute_id === item.attribute_id &&
+          candidate.locale === item.locale &&
+          candidate.channel === item.channel
+      );
+      const job = returned && (await tx.translations.getJob(actor.workspaceId, returned.job_id));
+      if (!returned || !job) {
+        rest.push(item);
+        continue;
+      }
+      try {
+        await applyTranslation(
+          tx,
+          { actor: request.author ?? actor.userId, token, message },
+          job,
+          returned,
+          item.value
+        );
+      } catch (error) {
+        if (!(error instanceof Error) || !isValueRefusal(error)) throw error;
+        throw new ORPCError('BAD_REQUEST', { message: error.message });
+      }
+      await tx.translations.updateItem({ ...returned, status: 'applied', value: item.value });
+    }
+    if (rest.length > 0) {
+      await writeValues(
+        tx,
+        {
+          workspaceId: actor.workspaceId,
+          actor: actor.userId,
+          token,
+          source: actor.source ?? 'ui',
+          valueProvenance: { actor: request.author ?? actor.userId, token: null },
+          message
+        },
+        request.entity_id,
+        toValues(rest),
+        false
+      );
+    }
     const updated = await save(tx, request, {
       status: 'approved',
       decided_by: actor.userId,

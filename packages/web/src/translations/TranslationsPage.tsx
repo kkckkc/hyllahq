@@ -12,6 +12,7 @@ import { type KeyboardEvent, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
 import { PageHeader } from '../routes/PageHeader';
+import { TranslationJobs } from './TranslationJobs';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import {
   translationLanguagesQuery,
@@ -32,7 +33,8 @@ const STATUSES: { id: TranslationQueueStatus; label: () => string }[] = [
   { id: 'todo', label: () => t('translations.todo') },
   { id: 'missing', label: () => t('translations.missing') },
   { id: 'outdated', label: () => t('translations.outdated') },
-  { id: 'in_review', label: () => t('translations.inReview') }
+  { id: 'in_review', label: () => t('translations.inReview') },
+  { id: 'at_service', label: () => t('translations.atService') }
 ];
 
 /** An item in one language; the drafts and the selection are kept by it. */
@@ -54,7 +56,7 @@ const textOf = (value: unknown) => (typeof value === 'string' ? value : '');
 /** The share of a language's values that are translated and up to date, in whole percent. */
 export const translatedPercent = (language: TranslationLanguage) => {
   if (language.total === 0) return 100;
-  const open = language.missing + language.outdated + language.in_review;
+  const open = language.missing + language.outdated + language.in_review + language.at_service;
   return Math.floor(((language.total - open) / language.total) * 100);
 };
 
@@ -130,6 +132,8 @@ export const TranslationsPage = ({
   const length = current && draft !== undefined ? lengthOf(current, draft) : 0;
   const tooLong = max !== null && length > max;
   const inReview = current?.change_request_id != null;
+  // A value at a service is translated there; it shows here only to follow it
+  const atService = status === 'at_service';
   const busy = save.isPending || markCurrent.isPending;
 
   const select = (item: TranslationItem | undefined) => {
@@ -176,7 +180,8 @@ export const TranslationsPage = ({
     });
 
   const saveAndNext = () => {
-    if (!current || !language || busy || inReview || tooLong || draft === undefined) return;
+    if (!current || !language || busy || inReview || atService || tooLong) return;
+    if (draft === undefined) return;
     if (draft.trim() === '') return;
     save.mutate(
       { ...address(), value: draft },
@@ -308,13 +313,17 @@ export const TranslationsPage = ({
                   <span className={styles.queueTitle}>{item.entity.title}</span>
                   <span
                     className={styles.tag}
-                    data-status={item.change_request_id ? 'review' : item.status}
+                    data-status={
+                      atService ? 'service' : item.change_request_id ? 'review' : item.status
+                    }
                   >
-                    {item.change_request_id
-                      ? t('translations.inReview')
-                      : item.status === 'outdated'
-                        ? t('translations.outdated')
-                        : t('translations.missing')}
+                    {atService
+                      ? t('translations.atService')
+                      : item.change_request_id
+                        ? t('translations.inReview')
+                        : item.status === 'outdated'
+                          ? t('translations.outdated')
+                          : t('translations.missing')}
                   </span>
                   <span className={styles.queueField}>
                     {item.attribute.label} ·{' '}
@@ -393,7 +402,7 @@ export const TranslationsPage = ({
                     lang={language.locale}
                     rows={5}
                     value={draft}
-                    readOnly={inReview}
+                    readOnly={inReview || atService}
                     aria-invalid={tooLong || undefined}
                     onChange={event =>
                       setDrafts(previous => ({ ...previous, [currentKey!]: event.target.value }))
@@ -414,7 +423,9 @@ export const TranslationsPage = ({
                   </p>
                 )}
 
-                {inReview ? (
+                {atService ? (
+                  <p className={styles.muted}>{t('translations.withService')}</p>
+                ) : inReview ? (
                   <p className={styles.muted}>
                     {t('translations.waitingForApproval')}{' '}
                     <Link to="/$workspace/changes" params={{ workspace }} search={{ view: 'all' }}>
@@ -454,6 +465,8 @@ export const TranslationsPage = ({
               </section>
             )}
           </div>
+
+          <TranslationJobs language={language} />
         </>
       )}
     </div>
