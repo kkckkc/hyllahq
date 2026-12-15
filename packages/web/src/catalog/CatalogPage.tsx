@@ -170,6 +170,7 @@ export const CatalogPage = ({
   const selection = useRecordSelection(JSON.stringify([entityTypeId, filter]));
   const [bulkOpen, setBulkOpen] = useState(false);
   const [releaseOpen, setReleaseOpen] = useState(false);
+  const [initialRelease, setInitialRelease] = useState<string>();
   const [releaseChannel, setReleaseChannel] = useState<Channel | null>(null);
   const [savingView, setSavingView] = useState(false);
   const [facetsOpen, setFacetsOpen] = useFacetsOpen();
@@ -649,7 +650,8 @@ export const CatalogPage = ({
           channels={channels.data ?? []}
           selection={selectionOf(entityTypeId, selection, filter)}
           selected={selectedCount}
-          onCreated={channel => {
+          onCreated={(channel, release) => {
+            setInitialRelease(release.publication ? release.id : undefined);
             setReleaseOpen(false);
             setReleaseChannel(channel);
           }}
@@ -657,7 +659,11 @@ export const CatalogPage = ({
         />
       )}
       {releaseChannel && (
-        <ReleasesDialog channel={releaseChannel} onClose={() => setReleaseChannel(null)} />
+        <ReleasesDialog
+          channel={releaseChannel}
+          initialRelease={initialRelease}
+          onClose={() => setReleaseChannel(null)}
+        />
       )}
       {bulkOpen && (
         <BulkActionDialog

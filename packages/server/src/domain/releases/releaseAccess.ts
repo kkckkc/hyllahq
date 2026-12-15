@@ -40,3 +40,23 @@ export const captureAccess = async (db: DatabaseAdapter, request: ReleaseRequest
   if (!canReadReleases(access) || !authorize(access, 'schema.edit')) throw denied();
   return access;
 };
+
+export const mayApproveRelease = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  userId: string,
+  role: string
+) => {
+  const user = await db.auth.getUser(userId);
+  if (!user?.is_active) return false;
+  const grants = await db.workspaces.listUserGrants(userId, workspace);
+  return grants.some(
+    grant =>
+      grant.role_id === role &&
+      grant.capabilities.includes('data.view') &&
+      grant.capabilities.includes('data.approve') &&
+      !grant.catalogs.length &&
+      !grant.locales.length &&
+      !grant.attribute_groups.length
+  );
+};

@@ -33,6 +33,21 @@ export class PostgresChangeRequestsDatabase
     await this.insertItems(request.id, items);
   }
 
+  async countPending(
+    workspace: string,
+    entities: readonly string[],
+    channel: string,
+    locales: readonly string[]
+  ) {
+    const [row] = await this.sql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM change_request r
+      WHERE r.workspace_id = ${workspace} AND r.status = 'pending' AND r.entity_id = ANY(${[...entities]}::text[])
+        AND EXISTS (SELECT 1 FROM change_request_item i WHERE i.request_id = r.id
+          AND i.channel IN ('', ${channel}) AND i.locale = ANY(${[...locales]}::text[]))
+    `.catch(normalizePostgresError);
+    return row!.count;
+  }
+
   async getRequest(workspaceId: string, id: string) {
     const rows = await this.sql<ChangeRequestDb[]>`
       SELECT * FROM change_request WHERE workspace_id = ${workspaceId} AND id = ${id}

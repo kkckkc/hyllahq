@@ -697,7 +697,14 @@
       eligible active records and variants as it starts. The release shows when it was captured, the export count and
       how many selected products were excluded. Later edits to records or the channel do not change the release.
       Administrators can manually send a ready release to a matching delivery target and see it in the target's
-      delivery history. Scheduled deliveries continue to send live channel data.
+      delivery history. Scheduled deliveries continue to send live channel data. A release can publish immediately,
+      at a set time or after pending product reviews finish. A pre-check shows channel and target blockers, and
+      publishers can fix or exclude products. Each selected target sends its eligible part of the frozen export.
+      Release details show deliveries and a comparison with the previous published snapshot for the channel and locale.
+
+    - @id:hh.integration.release-signoff
+      A workspace policy can require another member with a designated role to approve the frozen export and its
+      delivery plan, for every release or above a product count. The release records who approved it and when.
 
     - @id:hh.integration.channel-readiness
       A record's Readiness tab shows, for each channel, what keeps it back and what warns, per locale and for every

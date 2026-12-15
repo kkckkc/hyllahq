@@ -25,7 +25,7 @@ export const releaseJobType = {
 export const releaseLocaleMatches = (codes: readonly string[], locale: string) =>
   locale === '' || codes.includes(locale);
 
-const lineageOf = (entity: EntityDb, byId: ReadonlyMap<string, EntityDb>) => {
+export const lineageOf = (entity: EntityDb, byId: ReadonlyMap<string, EntityDb>) => {
   let root = entity;
   let active = root.status === 'active';
   let depth = 0;

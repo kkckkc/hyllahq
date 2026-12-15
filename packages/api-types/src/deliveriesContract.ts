@@ -116,7 +116,7 @@ const rejectionReasonSchema = z.discriminatedUnion('code', [
   z.object({ code: z.literal('max_length'), limit: z.number().int() }),
   z.object({ code: z.literal('allowed_values') })
 ]);
-const deliveryRejectionSchema = z.object({
+export const deliveryRejectionSchema = z.object({
   entity_id: z.string(),
   field: z.string(),
   reason: rejectionReasonSchema

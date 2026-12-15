@@ -18,6 +18,7 @@ import { PermanentJobError } from '../jobs/jobRetry';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { coversRun, reachAtStart, requiredReach } from '../transfers/runAuthority';
 import { canReadReleases, requireReleaseAccess } from '../releases/releaseAccess';
+import { policyApplies } from '../releases/publicationPlan';
 import { readFileBytes, runAccess } from '../transfers/transferSupport';
 import { isViewable } from '../workspace/recordAccess';
 import type { DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
@@ -298,6 +299,15 @@ const router = base.router({
             throw new ORPCError('BAD_REQUEST', {
               message: 'Choose a ready release of the target locale'
             });
+          }
+          if (
+            release.publication !== null ||
+            policyApplies(
+              await tx.releases.getPolicy(workspace),
+              (release.selected_products ?? 0) - (release.excluded_products ?? 0)
+            )
+          ) {
+            throw badRequest('Publish this release through its delivery plan');
           }
           const owner = await runAccess(tx, workspace, target.owner_user_id, {
             reach: target.reach,

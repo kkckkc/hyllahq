@@ -10,8 +10,9 @@ import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { createDeliveryJob, defaultSenders } from '@hyllahq/server/domain/deliveries/deliveryJob';
 import { PermanentJobError } from '@hyllahq/server/domain/jobs/jobRetry';
+import { createPublicationJob } from '@hyllahq/server/domain/releases/publicationJob';
 import { createReleaseJob } from '@hyllahq/server/domain/releases/releaseJob';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createJobServer } from './worker';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32), AI_ENCRYPTION_KEY: 'k'.repeat(32) });
@@ -50,7 +51,7 @@ const runJobs = async (
 ) => {
   const server = createJobServer({
     db,
-    definitions: [releaseJob, deliveryJob],
+    definitions: [releaseJob, deliveryJob, createPublicationJob(db)],
     now,
     id: 'release-worker',
     name: 'Release worker',
@@ -243,7 +244,7 @@ it('leaves no snapshot when the user cancels before the worker commits', async (
   const original = db.core.readSnapshot;
   db.core.readSnapshot = async work => {
     const result = await original(work);
-    await db.jobs.requestCancel(request!.job_run_id, new Date());
+    await db.jobs.requestCancel(request!.job_run_id!, new Date());
     return result;
   };
   await runJobs();
@@ -480,8 +481,244 @@ it('reuses committed output when a worker retries after capture', async () => {
   expect(captured.status).toBe('ready');
   const snapshot = await db.releases.readSnapshot('default', 'web', 'en', release.id);
   await setName('Change before retry');
-  expect(await db.jobs.resumeRun(request!.job_run_id, new Date())).toBe(true);
+  expect(await db.jobs.resumeRun(request!.job_run_id!, new Date())).toBe(true);
   await runJobs();
   expect(await releaseOf(release.id)).toEqual(captured);
   expect(await db.releases.readSnapshot('default', 'web', 'en', release.id)).toBe(snapshot);
+});
+
+const fileTarget = (name: string, rules: unknown[] = []) =>
+  post<DeliveryTarget>(`${channel}/deliveries`, {
+    name,
+    method: 'file',
+    locale: 'en',
+    validation_rules: rules
+  });
+
+const planRelease = (
+  targets: string[],
+  timing: NonNullable<Release['publication']>['options']['timing']
+) =>
+  post<Release>(`${channel}/releases`, {
+    name: 'Planned catalog',
+    locale: 'en',
+    selection: { entity_type_id: typeId, ids: [product, draft] },
+    publication: { timing, targets }
+  });
+
+const confirmRelease = (release: Release) =>
+  post<Release>(`${channel}/releases/${release.id}/confirm`, {
+    revision: release.publication!.revision
+  });
+
+it('checks products by target, refreshes a changed snapshot and delivers only eligible rows', async () => {
+  const ordinary = await fileTarget('Ordinary');
+  const strict = await fileTarget('Strict', [{ field: 'unknown', required: true }]);
+  const release = await planRelease([ordinary.id, strict.id], { mode: 'now' });
+  await runJobs();
+  const checked = await releaseOf(release.id);
+  expect(checked.publication?.state).toBe('checked');
+  expect(checked.publication?.targets).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: ordinary.id, records: 1 }),
+      expect.objectContaining({ id: strict.id, records: 0 })
+    ])
+  );
+  const report = await json<{ total: number; issues: unknown[] }>(
+    call('GET', `${channel}/releases/${release.id}/precheck`)
+  );
+  expect(report.issues).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ product_id: draft, reason: { kind: 'ineligible' } }),
+      expect.objectContaining({
+        product_id: product,
+        target_id: strict.id,
+        reason: expect.objectContaining({ kind: 'validation' })
+      })
+    ])
+  );
+  await setName('Changed after check');
+  await confirmRelease(checked);
+  await runJobs();
+  const refreshed = await releaseOf(release.id);
+  expect(refreshed.publication?.state).toBe('checked');
+  expect(refreshed.captured_at).toBeNull();
+
+  await confirmRelease(refreshed);
+  const ahead = () => new Date(Date.now() + 10_000);
+  for (let count = 0; count < 4; count++) await runJobs(undefined, undefined, ahead);
+  const published = await releaseOf(release.id);
+  expect(published.publication?.state).toBe('partial');
+  expect(published.publication?.published_at).toBeTruthy();
+  expect(await db.deliveries.listRuns(ordinary.id, 10)).toMatchObject([
+    { records: 1, status: 'succeeded' }
+  ]);
+  expect(await db.deliveries.listRuns(strict.id, 10)).toEqual([]);
+  const comparison = await json<{ total: number }>(
+    call('GET', `${channel}/releases/${release.id}/comparison`)
+  );
+  expect(comparison.total).toBe(1);
+
+  await setName('Change for the second release');
+  const next = await planRelease([ordinary.id], { mode: 'now' });
+  await runJobs();
+  await confirmRelease(await releaseOf(next.id));
+  await runJobs();
+  const diff = await json<{ previous_release_id: string; rows: unknown[] }>(
+    call('GET', `${channel}/releases/${next.id}/comparison`)
+  );
+  expect(diff.previous_release_id).toBe(release.id);
+  expect(diff.rows).toMatchObject([{ kind: 'changed', entity_id: variant }]);
+});
+
+it('freezes a scheduled release and enforces a different approver and the legacy send gate', async () => {
+  const target = await fileTarget('Controlled file');
+  const lateTarget = await fileTarget('Late sign-off file');
+  const at = new Date(Date.now() + 3_600_000).toISOString();
+  const role = await post<{ id: string }>(`${base}/roles`, {
+    label: 'Release approver',
+    capabilities: ['workspace.view', 'data.view', 'data.approve']
+  });
+  await json(
+    call('PUT', `${base}/release-policy`, { policy: { role_id: role.id, above_products: null } })
+  );
+  const release = await planRelease([target.id], { mode: 'scheduled', at });
+  await runJobs();
+  await confirmRelease(await releaseOf(release.id));
+  await runJobs();
+  const captured = await releaseOf(release.id);
+  expect(captured.publication?.state).toBe('waiting_approval');
+  expect(captured.captured_at).toBeTruthy();
+  const snapshot = await db.releases.readSnapshot('default', 'web', 'en', release.id);
+  await setName('Changed after confirmation');
+  expect(await db.releases.readSnapshot('default', 'web', 'en', release.id)).toBe(snapshot);
+  const approvePath = `${channel}/releases/${release.id}/approve`;
+  expect(
+    (await call('POST', approvePath, { revision: captured.publication!.revision })).status
+  ).toBe(403);
+  const legacy = await createRelease([product]);
+  await runJobs();
+  expect(
+    (await call('POST', `${channel}/deliveries/${target.id}/run`, { release_id: legacy.id })).status
+  ).toBe(400);
+
+  const lateRelease = await planRelease([lateTarget.id], { mode: 'scheduled', at });
+  await runJobs();
+  await confirmRelease(await releaseOf(lateRelease.id));
+  await runJobs();
+  const late = await releaseOf(lateRelease.id);
+  expect(late.publication?.state).toBe('waiting_approval');
+
+  const now = new Date();
+  const approver = await db.auth.createUser({
+    id: 'release-approver',
+    username: 'approver',
+    display_name: 'Approver',
+    email: null,
+    auth_provider: 'local',
+    password_hash: await argon2PasswordHasher.hash('correct horse'),
+    is_admin: false,
+    is_active: true,
+    created_at: now,
+    updated_at: now
+  });
+  await db.core.transaction(tx =>
+    tx.workspaces.setMemberRoles('default', approver.id, [role.id], now)
+  );
+  const login = await call('POST', '/auth/login', {
+    username: 'approver',
+    password: 'correct horse'
+  });
+  cookie = login.headers
+    .getSetCookie()
+    .map(value => value.split(';')[0])
+    .join('; ');
+  const approved = await post<Release>(approvePath, { revision: captured.publication!.revision });
+  expect(approved.publication).toMatchObject({ state: 'scheduled', approved_by: approver.id });
+  await runJobs();
+  expect(await db.deliveries.listRuns(target.id, 10)).toEqual([]);
+
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(new Date(Date.parse(at) + 60_000));
+    await runJobs();
+    await runJobs();
+    expect(await db.deliveries.listRuns(target.id, 10)).toMatchObject([{ status: 'succeeded' }]);
+    expect(await db.deliveries.listRuns(lateTarget.id, 10)).toEqual([]);
+
+    const lateLogin = await call('POST', '/auth/login', {
+      username: 'approver',
+      password: 'correct horse'
+    });
+    cookie = lateLogin.headers
+      .getSetCookie()
+      .map(value => value.split(';')[0])
+      .join('; ');
+    await post<Release>(`${channel}/releases/${late.id}/approve`, {
+      revision: late.publication!.revision
+    });
+    await runJobs();
+    await runJobs();
+    expect(await db.deliveries.listRuns(lateTarget.id, 10)).toMatchObject([
+      { status: 'succeeded' }
+    ]);
+    expect((await releaseOf(late.id)).publication?.published_at).toBe(new Date().toISOString());
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('waits for relevant submitted reviews and captures when they finish', async () => {
+  const target = await fileTarget('Reviewed file');
+  const submit = async (locale: string) => {
+    const review = await post<{ id: string }>(`${base}/change-requests`, {
+      entity_id: product,
+      title: `Review ${locale}`,
+      items: [{ attribute_id: attribute, locale, channel: '*', value: 'Proposed name' }]
+    });
+    await post(`${base}/change-requests/${review.id}/submit`, {});
+    return review.id;
+  };
+  const relevant = await submit('en');
+  await submit('sv');
+  const release = await planRelease([target.id], { mode: 'after_reviews' });
+  await runJobs();
+  await confirmRelease(await releaseOf(release.id));
+  await runJobs();
+  const waiting = await releaseOf(release.id);
+  expect(waiting.publication).toMatchObject({ state: 'waiting_reviews', pending_reviews: 1 });
+  expect(waiting.captured_at).toBeNull();
+
+  await post(`${base}/change-requests/${relevant}/withdraw`, {});
+  await setName('Ready after review');
+  const ahead = () => new Date(Date.now() + 40_000);
+  for (let count = 0; count < 4; count++) await runJobs(undefined, undefined, ahead);
+  const published = await releaseOf(release.id);
+  expect(published.publication?.state).toBe('published');
+  expect(await db.releases.readSnapshot('default', 'web', 'en', release.id)).toContain(
+    'Ready after review'
+  );
+});
+
+it('holds a changed destination after capture and still delivers to the unchanged target', async () => {
+  const ordinary = await fileTarget('Ordinary');
+  const changed = await fileTarget('Changing');
+  const release = await planRelease([ordinary.id, changed.id], { mode: 'now' });
+  await runJobs();
+  await confirmRelease(await releaseOf(release.id));
+  await runJobs();
+  expect((await releaseOf(release.id)).publication?.state).toBe('scheduled');
+  await json(call('PATCH', `${channel}/deliveries/${changed.id}`, { format: 'csv' }));
+
+  const ahead = () => new Date(Date.now() + 10_000);
+  for (let count = 0; count < 4; count++) await runJobs(undefined, undefined, ahead);
+  expect((await releaseOf(release.id)).publication).toMatchObject({
+    state: 'partial',
+    targets: expect.arrayContaining([
+      expect.objectContaining({ id: ordinary.id, status: 'succeeded' }),
+      expect.objectContaining({ id: changed.id, status: 'failed' })
+    ])
+  });
+  expect(await db.deliveries.listRuns(changed.id, 10)).toEqual([]);
+  expect(await db.deliveries.listRuns(ordinary.id, 10)).toHaveLength(1);
 });

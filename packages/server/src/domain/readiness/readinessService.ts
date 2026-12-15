@@ -89,10 +89,16 @@ export const readinessOf = async (
   db: DatabaseAdapter,
   workspaceId: string,
   id: string,
-  access: Access
+  access: Access,
+  scope?: {
+    channel: string;
+    locale: string;
+    exported: string[];
+    context: Awaited<ReturnType<typeof loadCompletenessContext>>;
+  }
 ): Promise<ChannelReadiness[]> => {
   const tree = await loadRecordTree(db, workspaceId, id);
-  const context = await loadCompletenessContext(db, workspaceId);
+  const context = scope?.context ?? (await loadCompletenessContext(db, workspaceId));
   // The tree shares the root's catalogs, so one reach covers it
   const readable: ValueReach = await viewableValues(db, access, workspaceId, tree.rootId);
   const readableLocales = await viewableLocales(db, access, workspaceId, tree.rootId);
@@ -145,9 +151,13 @@ export const readinessOf = async (
 
   const result: ChannelReadiness[] = [];
   for (const channel of context.channels.toSorted((a, b) => a.label.localeCompare(b.label))) {
+    if (scope !== undefined && scope.channel !== channel.code) continue;
     const level = channel.syndication_level ?? 0;
-    const exported = exportedOf(tree, level);
-    const locales = channelLocales(channel, context.enabled, readableLocales);
+    const exported = scope?.exported ?? exportedOf(tree, level);
+    const locales =
+      scope === undefined
+        ? channelLocales(channel, context.enabled, readableLocales)
+        : [scope.locale];
     const included = channel.catalog_code === null || catalogs.includes(channel.catalog_code);
     if (!included) {
       result.push({
@@ -237,7 +247,7 @@ export const readinessOf = async (
           const at = {
             entity_id: entityId,
             attribute_id: value.attribute_id,
-            locale: localizable && value.from.locale !== '' ? value.from.locale : null
+            locale: localizable ? (scope?.locale ?? value.from.locale) || null : null
           };
           for (const message of errors) {
             issues.push(issueOf({ severity: 'blocking', code: 'invalid', message, ...at }));
