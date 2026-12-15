@@ -85,6 +85,55 @@ export const publicationIssueSchema = z.object({
 });
 export type PublicationIssue = z.infer<typeof publicationIssueSchema>;
 
+const rollbackSelection = z.object({
+  target_ids: z.array(z.string()).min(1).max(100).optional(),
+  product_ids: z.array(z.string()).min(1).max(20000).optional()
+});
+export type RollbackSelection = z.infer<typeof rollbackSelection>;
+
+export const rollbackOperationSchema = z.object({
+  product_id: z.string(),
+  entity_id: z.string(),
+  operation: z.enum(['restore', 'unpublish']),
+  level: z.number().int().nullable(),
+  values: z.record(z.string(), z.unknown()).nullable()
+});
+export type RollbackOperation = z.infer<typeof rollbackOperationSchema>;
+
+const rollbackBlocker = z.enum([
+  'history_unavailable',
+  'target_unavailable',
+  'newer_delivery',
+  'validation_failed',
+  'unknown_product'
+]);
+export type RollbackBlocker = z.infer<typeof rollbackBlocker>;
+
+const rollbackPreviewSchema = z.object({
+  fingerprint: z.string(),
+  titles: z.record(z.string(), z.string().nullable()),
+  blockers: z.number().int(),
+  total: z.number().int(),
+  targets: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      restores: z.number().int(),
+      unpublishes: z.number().int(),
+      blockers: z.number().int()
+    })
+  ),
+  rows: z.array(
+    z.object({
+      target_id: z.string().nullable(),
+      product_id: z.string().nullable(),
+      operation: rollbackOperationSchema.nullable(),
+      blocker: rollbackBlocker.nullable()
+    })
+  )
+});
+export type RollbackPreview = z.infer<typeof rollbackPreviewSchema>;
+
 export const releaseSchema = z.object({
   id: z.string(),
   channel: z.string(),
@@ -98,6 +147,8 @@ export const releaseSchema = z.object({
   excluded_products: z.number().int().nullable(),
   records: z.number().int().nullable(),
   error: z.string().nullable(),
+  published_at: z.iso.datetime().nullable(),
+  rollback: z.object({ source_id: z.string(), reason: z.string() }).optional(),
   publication: publicationSchema.optional()
 });
 export type Release = z.infer<typeof releaseSchema>;
@@ -210,6 +261,40 @@ export const releasesContract = {
           )
         })
       ),
+    rollback: {
+      preview: oc
+        .meta(access({ capability: 'schema.edit' }))
+        .route({ method: 'POST', path: `${path}/{id}/rollback/preview` })
+        .input(releaseParams.extend({ selection: rollbackSelection, ...pagination }))
+        .output(rollbackPreviewSchema),
+      create: oc
+        .meta(access({ capability: 'schema.edit' }))
+        .route({ method: 'POST', path: `${path}/{id}/rollback`, successStatus: 202 })
+        .input(
+          releaseParams.extend({
+            selection: rollbackSelection,
+            fingerprint: z.string().length(64),
+            request_key: z.uuid(),
+            reason: z.string().trim().min(1).max(1000)
+          })
+        )
+        .output(releaseSchema),
+      details: oc
+        .meta(access({ capability: 'data.view' }))
+        .route({ method: 'GET', path: `${path}/{id}/rollback` })
+        .input(releaseParams.extend(pagination))
+        .output(rollbackPreviewSchema),
+      watch: oc
+        .meta(access({ capability: 'data.view', session: true }))
+        .route({ method: 'GET', path: `${path}/channel-watch/subscription` })
+        .input(channelParams)
+        .output(z.object({ watching: z.boolean() })),
+      setWatch: oc
+        .meta(access({ capability: 'data.view', session: true }))
+        .route({ method: 'PUT', path: `${path}/channel-watch/subscription` })
+        .input(channelParams.extend({ watching: z.boolean() }))
+        .output(z.object({ watching: z.boolean() }))
+    },
     policy: {
       get: oc
         .meta(access({ capability: 'members.manage' }))

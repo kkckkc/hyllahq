@@ -706,6 +706,12 @@
       A workspace policy can require another member with a designated role to approve the frozen export and its
       delivery plan, for every release or above a product count. The release records who approved it and when.
 
+    - @id:hh.integration.release-rollback [partial]
+      Administrators can roll back a published release for one channel and locale. They choose the products and
+      delivery targets, preview the versions to restore or rows to unpublish, and record a reason. Rollback creates
+      a new release, follows the workspace sign-off policy and preserves prior releases and catalog drafts. Delivery
+      targets opt in to rollback tracking, and channel watchers are told the outcome in their inbox.
+
     - @id:hh.integration.channel-readiness
       A record's Readiness tab shows, for each channel, what keeps it back and what warns, per locale and for every
       record the channel is sent at its syndication level: required values that are missing (a value a fallback locale

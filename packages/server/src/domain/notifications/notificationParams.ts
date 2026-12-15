@@ -23,7 +23,8 @@ export type NotificationParams =
       skipped: number;
       failed: number;
     }
-  | { type: 'bulk.stopped'; label: BulkLabel | string };
+  | { type: 'bulk.stopped'; label: BulkLabel | string }
+  | { type: 'release.rollback'; outcome: 'published' | 'partial' | 'failed' };
 
 const labelText = (label: BulkLabel | string, translator: Translator) =>
   typeof label === 'string' ? label : bulkLabelText(label, translator);
@@ -94,6 +95,11 @@ export const notificationText = (
           ].join(', ')
         }),
         body: t('notification.bulkFinishedBody')
+      };
+    case 'release.rollback':
+      return {
+        title: t('notification.rollbackTitle'),
+        body: t(`notification.rollback_${params.outcome}`)
       };
     case 'bulk.stopped':
       return {

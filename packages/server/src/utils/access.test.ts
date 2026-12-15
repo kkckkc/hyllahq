@@ -79,6 +79,10 @@ describe('access rules on the contract', () => {
     const ownNotifications = (key: string) => key.startsWith('notifications.');
     // A saved view is its maker's list filter, also when shared; it changes no workspace data
     const ownViews = (key: string) => key.startsWith('savedViews.');
+    const ownChannelWatch = (p: (typeof procedures)[number]) =>
+      p.key === 'releases.rollback.setWatch' &&
+      typeof p.access === 'object' &&
+      p.access.session === true;
     const offenders = procedures.filter(
       p =>
         p.method !== 'GET' &&
@@ -88,7 +92,8 @@ describe('access rules on the contract', () => {
         !readOnlyLookups.includes(p.key) &&
         !ownWebhooks(p.key) &&
         !ownNotifications(p.key) &&
-        !ownViews(p.key)
+        !ownViews(p.key) &&
+        !ownChannelWatch(p)
     );
     expect(offenders.map(p => p.key)).toEqual([]);
   });

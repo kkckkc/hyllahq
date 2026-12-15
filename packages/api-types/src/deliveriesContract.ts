@@ -148,6 +148,9 @@ export const deliveryRunSchema = z.object({
 });
 export type DeliveryRun = z.infer<typeof deliveryRunSchema>;
 
+const rollbackSetupSchema = z.enum(['off', 'track', 'empty']);
+export type RollbackSetup = z.infer<typeof rollbackSetupSchema>;
+
 export const deliveryTargetSchema = z.object({
   id: z.string(),
   workspace: z.string(),
@@ -158,6 +161,7 @@ export const deliveryTargetSchema = z.object({
   locale: z.string().describe('The locale of the values; empty for none'),
   config: deliveryConfigSchema,
   validation_rules: validationRulesSchema,
+  rollback_enabled: z.boolean(),
   has_secret: z
     .boolean()
     .describe(
@@ -210,6 +214,7 @@ export const deliveriesContract = {
           locale: locale.default(''),
           config: deliveryConfigSchema.default({}),
           validation_rules: validationRulesSchema.default([]),
+          rollback: rollbackSetupSchema.optional(),
           secret: secret.optional(),
           enabled: z.boolean().default(true),
           recurrence: deliveryRecurrenceSchema.nullable().default(null)
@@ -234,6 +239,7 @@ export const deliveriesContract = {
           validation_rules: validationRulesSchema
             .optional()
             .describe('Replaces all validation rules. Send an empty array to clear them'),
+          rollback: rollbackSetupSchema.optional(),
           secret: secret.nullable().optional(),
           enabled: z.boolean().optional(),
           recurrence: deliveryRecurrenceSchema.nullable().optional()

@@ -23,6 +23,11 @@ export const en = {
     }
   },
   notification: {
+    rollbackTitle: 'Release rollback finished',
+    rollback_published: 'Rollback delivery completed.',
+    rollback_partial: 'Some rollback deliveries failed.',
+    rollback_failed: 'Rollback delivery failed.',
+
     someone: 'Someone',
     approver: 'An approver',
     proposed: '{{user}} proposed changes to {{record}}',

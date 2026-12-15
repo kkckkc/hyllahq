@@ -42080,6 +42080,9 @@
                           ]
                         }
                       },
+                      "rollback_enabled": {
+                        "type": "boolean"
+                      },
                       "has_secret": {
                         "type": "boolean",
                         "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp. It is never returned"
@@ -42311,6 +42314,7 @@
                       "locale",
                       "config",
                       "validation_rules",
+                      "rollback_enabled",
                       "has_secret",
                       "enabled",
                       "recurrence",
@@ -42492,6 +42496,14 @@
                       ]
                     },
                     "default": []
+                  },
+                  "rollback": {
+                    "enum": [
+                      "off",
+                      "track",
+                      "empty"
+                    ],
+                    "type": "string"
                   },
                   "secret": {
                     "type": "string",
@@ -42729,6 +42741,9 @@
                         ]
                       }
                     },
+                    "rollback_enabled": {
+                      "type": "boolean"
+                    },
                     "has_secret": {
                       "type": "boolean",
                       "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp. It is never returned"
@@ -42960,6 +42975,7 @@
                     "locale",
                     "config",
                     "validation_rules",
+                    "rollback_enabled",
                     "has_secret",
                     "enabled",
                     "recurrence",
@@ -43147,6 +43163,14 @@
                       ]
                     },
                     "description": "Replaces all validation rules. Send an empty array to clear them"
+                  },
+                  "rollback": {
+                    "enum": [
+                      "off",
+                      "track",
+                      "empty"
+                    ],
+                    "type": "string"
                   },
                   "secret": {
                     "anyOf": [
@@ -43385,6 +43409,9 @@
                         ]
                       }
                     },
+                    "rollback_enabled": {
+                      "type": "boolean"
+                    },
                     "has_secret": {
                       "type": "boolean",
                       "description": "Whether a secret is stored: the signing secret of http, the secret access key of s3, the password or private key of sftp. It is never returned"
@@ -43616,6 +43643,7 @@
                     "locale",
                     "config",
                     "validation_rules",
+                    "rollback_enabled",
                     "has_secret",
                     "enabled",
                     "recurrence",
@@ -44592,6 +44620,32 @@
                         }
                       ]
                     },
+                    "published_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rollback": {
+                      "type": "object",
+                      "properties": {
+                        "source_id": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source_id",
+                        "reason"
+                      ]
+                    },
                     "publication": {
                       "type": "object",
                       "properties": {
@@ -44861,7 +44915,8 @@
                     "selected_products",
                     "excluded_products",
                     "records",
-                    "error"
+                    "error",
+                    "published_at"
                   ]
                 }
               }
@@ -45026,6 +45081,32 @@
                           {
                             "type": "null"
                           }
+                        ]
+                      },
+                      "published_at": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "rollback": {
+                        "type": "object",
+                        "properties": {
+                          "source_id": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "source_id",
+                          "reason"
                         ]
                       },
                       "publication": {
@@ -45297,7 +45378,8 @@
                       "selected_products",
                       "excluded_products",
                       "records",
-                      "error"
+                      "error",
+                      "published_at"
                     ]
                   }
                 }
@@ -45427,6 +45509,32 @@
                         {
                           "type": "null"
                         }
+                      ]
+                    },
+                    "published_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rollback": {
+                      "type": "object",
+                      "properties": {
+                        "source_id": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source_id",
+                        "reason"
                       ]
                     },
                     "publication": {
@@ -45698,7 +45806,8 @@
                     "selected_products",
                     "excluded_products",
                     "records",
-                    "error"
+                    "error",
+                    "published_at"
                   ]
                 }
               }
@@ -45917,6 +46026,32 @@
                         }
                       ]
                     },
+                    "published_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rollback": {
+                      "type": "object",
+                      "properties": {
+                        "source_id": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source_id",
+                        "reason"
+                      ]
+                    },
                     "publication": {
                       "type": "object",
                       "properties": {
@@ -46186,7 +46321,8 @@
                     "selected_products",
                     "excluded_products",
                     "records",
-                    "error"
+                    "error",
+                    "published_at"
                   ]
                 }
               }
@@ -46767,6 +46903,32 @@
                         }
                       ]
                     },
+                    "published_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rollback": {
+                      "type": "object",
+                      "properties": {
+                        "source_id": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source_id",
+                        "reason"
+                      ]
+                    },
                     "publication": {
                       "type": "object",
                       "properties": {
@@ -47036,7 +47198,8 @@
                     "selected_products",
                     "excluded_products",
                     "records",
-                    "error"
+                    "error",
+                    "published_at"
                   ]
                 }
               }
@@ -47187,6 +47350,32 @@
                         }
                       ]
                     },
+                    "published_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rollback": {
+                      "type": "object",
+                      "properties": {
+                        "source_id": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source_id",
+                        "reason"
+                      ]
+                    },
                     "publication": {
                       "type": "object",
                       "properties": {
@@ -47456,7 +47645,8 @@
                     "selected_products",
                     "excluded_products",
                     "records",
-                    "error"
+                    "error",
+                    "published_at"
                   ]
                 }
               }
@@ -47607,6 +47797,32 @@
                         }
                       ]
                     },
+                    "published_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rollback": {
+                      "type": "object",
+                      "properties": {
+                        "source_id": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source_id",
+                        "reason"
+                      ]
+                    },
                     "publication": {
                       "type": "object",
                       "properties": {
@@ -47876,7 +48092,8 @@
                     "selected_products",
                     "excluded_products",
                     "records",
-                    "error"
+                    "error",
+                    "published_at"
                   ]
                 }
               }
@@ -48018,6 +48235,1116 @@
                     "previous_release_id",
                     "total",
                     "rows"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/releases/{id}/rollback/preview": {
+      "post": {
+        "operationId": "releases.rollback.preview",
+        "description": "Access: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "selection": {
+                    "type": "object",
+                    "properties": {
+                      "target_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "product_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20000,
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "default": 50
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "default": 0
+                  }
+                },
+                "required": [
+                  "selection"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fingerprint": {
+                      "type": "string"
+                    },
+                    "titles": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "blockers": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "targets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "restores": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "unpublishes": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "blockers": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "restores",
+                          "unpublishes",
+                          "blockers"
+                        ]
+                      }
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "product_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "operation": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "product_id": {
+                                    "type": "string"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "operation": {
+                                    "enum": [
+                                      "restore",
+                                      "unpublish"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "level": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "values": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {}
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "product_id",
+                                  "entity_id",
+                                  "operation",
+                                  "level",
+                                  "values"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "blocker": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "history_unavailable",
+                                  "target_unavailable",
+                                  "newer_delivery",
+                                  "validation_failed",
+                                  "unknown_product"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "target_id",
+                          "product_id",
+                          "operation",
+                          "blocker"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "fingerprint",
+                    "titles",
+                    "blockers",
+                    "total",
+                    "targets",
+                    "rows"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/releases/{id}/rollback": {
+      "post": {
+        "operationId": "releases.rollback.create",
+        "description": "Access: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "selection": {
+                    "type": "object",
+                    "properties": {
+                      "target_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "product_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20000,
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "fingerprint": {
+                    "type": "string",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
+                  "request_key": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "selection",
+                  "fingerprint",
+                  "request_key",
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "channel": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "locale": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "queued",
+                        "capturing",
+                        "ready",
+                        "failed",
+                        "cancelled"
+                      ],
+                      "type": "string"
+                    },
+                    "created_by": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "captured_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "selected_products": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "excluded_products": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "records": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "error": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "published_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rollback": {
+                      "type": "object",
+                      "properties": {
+                        "source_id": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source_id",
+                        "reason"
+                      ]
+                    },
+                    "publication": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "enum": [
+                            "checking",
+                            "checked",
+                            "confirming",
+                            "waiting_reviews",
+                            "waiting_approval",
+                            "scheduled",
+                            "publishing",
+                            "published",
+                            "partial",
+                            "blocked",
+                            "failed",
+                            "cancelled"
+                          ],
+                          "type": "string"
+                        },
+                        "entity_type_id": {
+                          "type": "string"
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "options": {
+                          "type": "object",
+                          "properties": {
+                            "timing": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "mode": {
+                                      "const": "now"
+                                    }
+                                  },
+                                  "required": [
+                                    "mode"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "mode": {
+                                      "const": "scheduled"
+                                    },
+                                    "at": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    }
+                                  },
+                                  "required": [
+                                    "mode",
+                                    "at"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "mode": {
+                                      "const": "after_reviews"
+                                    }
+                                  },
+                                  "required": [
+                                    "mode"
+                                  ]
+                                }
+                              ]
+                            },
+                            "targets": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 100,
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "exclusions": {
+                              "type": "array",
+                              "maxItems": 20000,
+                              "items": {
+                                "type": "string"
+                              },
+                              "default": []
+                            }
+                          },
+                          "required": [
+                            "timing",
+                            "targets"
+                          ]
+                        },
+                        "targets": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "destination": {
+                                "type": "string"
+                              },
+                              "format": {
+                                "enum": [
+                                  "csv",
+                                  "json"
+                                ],
+                                "type": "string"
+                              },
+                              "records": {
+                                "type": "number"
+                              },
+                              "status": {
+                                "enum": [
+                                  "pending",
+                                  "skipped",
+                                  "queued",
+                                  "succeeded",
+                                  "failed"
+                                ],
+                                "type": "string"
+                              },
+                              "run_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "destination",
+                              "format",
+                              "records",
+                              "status",
+                              "run_id"
+                            ]
+                          }
+                        },
+                        "approval_role": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "approval_label": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "approved_by": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "approved_name": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "approved_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "published_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "previous_release_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "pending_reviews": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "error": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "entity_type_id",
+                        "revision",
+                        "options",
+                        "targets",
+                        "approval_role",
+                        "approval_label",
+                        "approved_by",
+                        "approved_name",
+                        "approved_at",
+                        "published_at",
+                        "previous_release_id",
+                        "pending_reviews",
+                        "error"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "channel",
+                    "name",
+                    "locale",
+                    "status",
+                    "created_by",
+                    "created_at",
+                    "captured_at",
+                    "selected_products",
+                    "excluded_products",
+                    "records",
+                    "error",
+                    "published_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "releases.rollback.details",
+        "description": "Access: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "default": 0
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fingerprint": {
+                      "type": "string"
+                    },
+                    "titles": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "blockers": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "targets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "restores": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "unpublishes": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "blockers": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "restores",
+                          "unpublishes",
+                          "blockers"
+                        ]
+                      }
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "target_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "product_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "operation": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "product_id": {
+                                    "type": "string"
+                                  },
+                                  "entity_id": {
+                                    "type": "string"
+                                  },
+                                  "operation": {
+                                    "enum": [
+                                      "restore",
+                                      "unpublish"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "level": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "values": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {}
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "product_id",
+                                  "entity_id",
+                                  "operation",
+                                  "level",
+                                  "values"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "blocker": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "history_unavailable",
+                                  "target_unavailable",
+                                  "newer_delivery",
+                                  "validation_failed",
+                                  "unknown_product"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "target_id",
+                          "product_id",
+                          "operation",
+                          "blocker"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "fingerprint",
+                    "titles",
+                    "blockers",
+                    "total",
+                    "targets",
+                    "rows"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/releases/channel-watch/subscription": {
+      "get": {
+        "operationId": "releases.rollback.watch",
+        "description": "Access: `data.view` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "watching": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "watching"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "releases.rollback.setWatch",
+        "description": "Access: `data.view` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "watching": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "watching"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "watching": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "watching"
                   ]
                 }
               }
@@ -67229,7 +68556,8 @@
                               "change.approved",
                               "change.rejected",
                               "view.changed",
-                              "bulk.finished"
+                              "bulk.finished",
+                              "release.rollback"
                             ],
                             "type": "string"
                           },
@@ -67283,6 +68611,26 @@
                             ],
                             "description": "The bulk action or undo it is about"
                           },
+                          "release_channel": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "release_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "read_at": {
                             "anyOf": [
                               {
@@ -67306,6 +68654,8 @@
                           "change_request_id",
                           "view_id",
                           "job_run_id",
+                          "release_channel",
+                          "release_id",
                           "read_at",
                           "created_at"
                         ]

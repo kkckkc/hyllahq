@@ -6,6 +6,7 @@ import {
   type DeliveryMethod,
   type DeliveryRecurrence,
   type DeliveryTarget,
+  type RollbackSetup,
   MIN_DELIVERY_INTERVAL_MINUTES
 } from '@hyllahq/api-types/deliveriesContract';
 import { Button } from '@hyllahq/components/Button';
@@ -24,6 +25,7 @@ import { Input } from '@hyllahq/components/Input';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
+import { useCan } from '../auth/workspaceAccess';
 import { errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -145,6 +147,9 @@ export const DeliveryTargetDialog = ({
   const [method, setMethod] = useState<DeliveryMethod>(target?.method ?? 'file');
   const [format, setFormat] = useState<'json' | 'csv'>(target?.format ?? 'json');
   const [locale, setLocale] = useState(target?.locale ?? '');
+  const canConfigureRollback = useCan('data.view');
+  const currentRollback = target?.rollback_enabled ? 'track' : 'off';
+  const [rollback, setRollback] = useState<RollbackSetup>(currentRollback);
   const [enabled, setEnabled] = useState(target?.enabled ?? true);
   const [config, setConfig] = useState<Record<string, string>>(
     Object.fromEntries(Object.entries(target?.config ?? {}).map(([k, v]) => [k, String(v)]))
@@ -187,6 +192,7 @@ export const DeliveryTargetDialog = ({
         enabled,
         config: configOf(method, config),
         validation_rules: validationRulesOf(rules),
+        rollback: rollback === currentRollback ? undefined : rollback,
         recurrence: recurrenceOf(recurrenceType, minutes, time, weekday)
       };
       const secretValue = secret === '' ? undefined : secret;
@@ -247,6 +253,22 @@ export const DeliveryTargetDialog = ({
               </select>
             </Field>
             <TextField label={t('common.locale')} value={locale} onChange={setLocale} />
+            {canConfigureRollback && (
+              <Field>
+                <FieldLabel>{t('channels.rollbackTracking')}</FieldLabel>
+                <select
+                  className={styles.select}
+                  value={rollback}
+                  onChange={event => {
+                    setRollback(event.target.value as RollbackSetup);
+                  }}
+                >
+                  <option value="off">{t('channels.rollbackTrackingOff')}</option>
+                  <option value="track">{t('channels.rollbackTrackingOn')}</option>
+                  <option value="empty">{t('channels.rollbackTrackingEmpty')}</option>
+                </select>
+              </Field>
+            )}
             {method === 'http' && (
               <TextField
                 label={t('channels.url')}

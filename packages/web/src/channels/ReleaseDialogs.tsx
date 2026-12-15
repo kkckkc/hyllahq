@@ -25,6 +25,7 @@ import {
 } from '@hyllahq/components/Table';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useCan } from '../auth/workspaceAccess';
 import { errorMessage } from '../attributes/attributeQueries';
 import { format, t } from '../i18n/i18n';
 import { api } from '../lib/apiClient';
@@ -32,6 +33,8 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
 import { useDeliveryMutations } from './deliveryQueries';
 import { PublicationOptionsFields, PublicationPanel, publicationStatus } from './PublicationPanel';
+
+import { RollbackDetails, RollbackPanel } from './RollbackPanel';
 
 const PAGE_SIZE = 25;
 
@@ -79,7 +82,13 @@ export const ReleaseHistoryLabel = ({ channel, id }: { channel: string; id: stri
     queryFn: () => api.releases.get({ workspace, channel, id }),
     staleTime: Infinity
   });
-  return <span>{release.data?.name ?? id}</span>;
+  return (
+    <span>
+      {release.data?.rollback
+        ? t('channels.rollbackName', { name: release.data.name })
+        : (release.data?.name ?? id)}
+    </span>
+  );
 };
 
 export const ReleasesDialog = ({
@@ -93,6 +102,25 @@ export const ReleasesDialog = ({
 }) => {
   const workspace = useWorkspaceId();
   const [detail, setDetail] = useState(initialRelease);
+  const [rollbackOpen, setRollbackOpen] = useState(false);
+  const client = useQueryClient();
+  const canEdit = useCan('schema.edit');
+  const canWatch = useCan('data.view');
+  const watchArgs = { workspace, channel: channel.code };
+  const watchKey = ['release-watch', workspace, channel.code];
+  const watch = useQuery({
+    queryKey: watchKey,
+    queryFn: () => api.releases.rollback.watch(watchArgs),
+    enabled: canWatch
+  });
+  const switchWatch = useMutation({
+    mutationFn: (watching: boolean) => api.releases.rollback.setWatch({ ...watchArgs, watching }),
+    onSuccess: data => client.setQueryData(watchKey, data)
+  });
+  const openRelease = (id: string | undefined) => {
+    setRollbackOpen(false);
+    setDetail(id);
+  };
   const selected = useQuery({
     queryKey: ['releases', workspace, channel.code, detail],
     queryFn: () => api.releases.get({ workspace, channel: channel.code, id: detail! }),
@@ -110,19 +138,56 @@ export const ReleasesDialog = ({
         <DialogBody>
           {detail !== undefined ? (
             <>
-              <Button variant="ghost" onClick={() => setDetail(undefined)}>
+              <Button variant="ghost" onClick={() => openRelease(undefined)}>
                 {t('channels.releases')}
               </Button>
               {selected.error && <p role="alert">{errorMessage(selected.error)}</p>}
-              {selected.data?.publication && (
-                <PublicationPanel
-                  key={detail}
-                  release={{ ...selected.data, publication: selected.data.publication }}
-                />
+              {rollbackOpen && selected.data ? (
+                <>
+                  <Button variant="ghost" onClick={() => setRollbackOpen(false)}>
+                    {t('common.cancel')}
+                  </Button>
+                  <RollbackPanel release={selected.data} onCreated={openRelease} />
+                </>
+              ) : (
+                <>
+                  {selected.data?.publication && (
+                    <PublicationPanel
+                      key={detail}
+                      release={{ ...selected.data, publication: selected.data.publication }}
+                    />
+                  )}
+                  {selected.data?.rollback && (
+                    <RollbackDetails
+                      release={{ ...selected.data, rollback: selected.data.rollback }}
+                      openSource={openRelease}
+                    />
+                  )}
+                  {selected.data &&
+                    !selected.data.rollback &&
+                    canEdit &&
+                    selected.data.published_at !== null &&
+                    (!selected.data.publication ||
+                      ['published', 'partial'].includes(selected.data.publication.state)) && (
+                      <Button onClick={() => setRollbackOpen(true)}>
+                        {t('channels.rollbackRelease')}
+                      </Button>
+                    )}
+                </>
               )}
             </>
           ) : (
             <>
+              {watch.data && (
+                <Button
+                  variant="ghost"
+                  disabled={switchWatch.isPending}
+                  onClick={() => switchWatch.mutate(!watch.data.watching)}
+                >
+                  {t(watch.data.watching ? 'channels.rollbackUnwatch' : 'channels.rollbackWatch')}
+                </Button>
+              )}
+              {switchWatch.error && <p role="alert">{errorMessage(switchWatch.error)}</p>}
               {releases.error && <p role="alert">{errorMessage(releases.error)}</p>}
               {releases.data && items.length === 0 && <p>{t('channels.noReleases')}</p>}
               {items.length > 0 && (
@@ -140,9 +205,11 @@ export const ReleasesDialog = ({
                     {items.map(release => (
                       <TableRow key={release.id}>
                         <TableCell>
-                          {release.publication ? (
-                            <Button variant="ghost" onClick={() => setDetail(release.id)}>
-                              {release.name}
+                          {release.publication || release.published_at !== null ? (
+                            <Button variant="ghost" onClick={() => openRelease(release.id)}>
+                              {release.rollback
+                                ? t('channels.rollbackName', { name: release.name })
+                                : release.name}
                             </Button>
                           ) : (
                             release.name

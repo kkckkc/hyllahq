@@ -26,6 +26,11 @@ export const sv: Translation<typeof en> = {
     }
   },
   notification: {
+    rollbackTitle: 'Återställning av publicering avslutad',
+    rollback_published: 'Leveransen för återställningen slutfördes.',
+    rollback_partial: 'Några återställningsleveranser misslyckades.',
+    rollback_failed: 'Leveransen för återställningen misslyckades.',
+
     someone: 'Någon',
     approver: 'En granskare',
     proposed: '{{user}} har föreslagit ändringar av {{record}}',

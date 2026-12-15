@@ -15,6 +15,8 @@ import type {
   ReleaseSummary
 } from './db/releasesDatabase';
 import { captureAccess, mayApproveRelease } from './releaseAccess';
+import { rollbackGenerationMatches } from './rollbackHistory';
+import { notifyRollback } from './rollbackNotifications';
 import { buildPublication, publicationOf, targetVersion } from './publicationPlan';
 
 const publicationJob = {
@@ -58,6 +60,13 @@ const save = async (
 ) => {
   if (!(await db.releases.updatePublication(workspace, row.id, row.publication_revision, update))) {
     throw new PublicationChanged();
+  }
+  const state = update.data.state;
+  if (
+    update.data.rollback &&
+    (state === 'published' || state === 'partial' || state === 'failed')
+  ) {
+    await notifyRollback(db, workspace, row, state);
   }
   if (update.due !== null) {
     await queuePublication(
@@ -200,6 +209,17 @@ const advanceDelivery = async (
       continue;
     }
     if (await tx.deliveries.hasActiveRun(target.id)) continue;
+    if (
+      planned.rollback &&
+      !rollbackGenerationMatches(
+        await tx.releases.getRollbackState(target.id),
+        target,
+        planned.rollback.generation
+      )
+    ) {
+      planned.status = 'failed';
+      continue;
+    }
     const runId = randomUUID();
     const job = await enqueueJob(
       tx,
@@ -288,10 +308,14 @@ export const createPublicationJob = (db: DatabaseAdapter): JobDefinition<Payload
     const { id, channel, revision } = parsed.data;
     const row = await db.releases.getSummary(run.workspace_id, channel, id);
     const data = row === null ? null : publicationOf(row);
-    if (data !== null) {
-      await db.releases.updatePublication(run.workspace_id, id, revision, {
-        data: { ...data, state: 'failed', error: 'Release preparation or delivery failed' },
-        due: null
+    if (row !== null && data !== null && row.publication_revision === revision) {
+      const workspace = run.workspace_id;
+      await db.core.transaction(async tx => {
+        const updated = await tx.releases.updatePublication(workspace, id, revision, {
+          data: { ...data, state: 'failed', error: 'Release preparation or delivery failed' },
+          due: null
+        });
+        if (updated && data.rollback) await notifyRollback(tx, workspace, row, 'failed');
       });
     }
   }

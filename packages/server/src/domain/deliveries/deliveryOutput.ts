@@ -1,3 +1,4 @@
+import type { RollbackOperation } from '@hyllahq/api-types/releasesContract';
 import type { DeliveryFormat } from '@hyllahq/api-types/deliveriesContract';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { formatCsvRecord, UTF8_BOM } from '../transfers/csv';
@@ -45,5 +46,44 @@ export const buildDeliveryFile = (
     contentType: format === 'csv' ? 'text/csv; charset=utf-8' : 'application/json',
     bytes: Buffer.from(format === 'csv' ? toCsv(entities) : JSON.stringify(entities), 'utf8'),
     records: entities.length
+  };
+};
+
+export const buildRollbackFile = (
+  operations: readonly RollbackOperation[],
+  format: DeliveryFormat,
+  deliveryId: string,
+  releaseId: string
+): DeliveryFile => {
+  const csv = format === 'csv';
+  const content = csv
+    ? UTF8_BOM +
+      formatCsvRecord(['operation', 'entity_id', 'level', 'values_json']) +
+      operations
+        .map(({ operation, entity_id, level, values }) =>
+          formatCsvRecord([
+            operation,
+            entity_id,
+            level === null ? '' : String(level),
+            values === null ? '' : JSON.stringify(values)
+          ])
+        )
+        .join('')
+    : JSON.stringify({
+        version: 1,
+        release_id: releaseId,
+        delivery_id: deliveryId,
+        operations: operations.map(({ operation, entity_id, level, values }) => ({
+          operation,
+          entity_id,
+          level,
+          values
+        }))
+      });
+  return {
+    name: `rollback-v1-${deliveryId}.${format}`,
+    contentType: csv ? 'text/csv; charset=utf-8' : 'application/json',
+    bytes: Buffer.from(content, 'utf8'),
+    records: operations.length
   };
 };

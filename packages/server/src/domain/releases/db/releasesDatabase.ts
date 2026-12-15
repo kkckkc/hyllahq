@@ -1,3 +1,5 @@
+import type { RollbackOperation } from '@hyllahq/api-types/releasesContract';
+import type { ExportedEntity } from '../../variants/flattenExport';
 import type {
   Publication,
   PublicationIssue,
@@ -19,18 +21,21 @@ export type ReleaseRequest = {
   created_at: Date;
   job_run_id: string | null;
   selection: BulkSelection;
+  rollback_source_id?: string;
 };
 
 export type PlannedTarget = PublicationTarget & {
   version: string | null;
   entity_ids: string[];
   rejections: DeliveryRejection[];
+  rollback?: { generation: string; operations: RollbackOperation[] };
 };
 export type PublicationData = Omit<Publication, 'revision' | 'targets' | 'published_at'> & {
   targets: PlannedTarget[];
   issues: PublicationIssue[];
   fingerprint: string | null;
   product_ids: string[];
+  rollback?: { reason: string };
 };
 export type PublicationUpdate = {
   data: PublicationData;
@@ -43,7 +48,8 @@ export type ReleaseCapture = {
   selected_products: number;
   excluded_products: number;
   records: number;
-  snapshot: string;
+  snapshot: string | null;
+  roots?: Record<string, string>;
 };
 
 export type ReleaseSummary = Pick<
@@ -59,6 +65,7 @@ export type ReleaseSummary = Pick<
   publication: string | null;
   publication_revision: number;
   published_at: Date | null;
+  rollback_source_id: string | null;
 };
 
 export type ReleaseFilter = {
@@ -68,7 +75,48 @@ export type ReleaseFilter = {
   limit: number;
 };
 
+export type RollbackTargetState = {
+  destination: string;
+  generation: string;
+  epoch: string;
+  empty: boolean;
+  uncertain_run: string | null;
+  rows: Record<string, { run_id: string; row: ExportedEntity | null }>;
+};
+
+export type ReleaseReceipt = {
+  run_id: string;
+  target_id: string;
+  release_id: string;
+  finished_at: string;
+  epoch: string;
+  destination: string;
+  rows: { product_id: string | null; after: ExportedEntity; before?: ExportedEntity | null }[];
+};
+
+export type RollbackRequest = {
+  source_id: string;
+  user_id: string;
+  request_key: string;
+  release_id: string;
+  fingerprint: string;
+};
+
 export type ReleasesDatabase = {
+  getEntityType(workspace: string, id: string): Promise<string | null>;
+  getRoots(id: string): Promise<Record<string, string>>;
+  getRollbackState(target: string): Promise<RollbackTargetState | null>;
+  setRollbackState(target: string, state: RollbackTargetState | null): Promise<void>;
+  storeReceipt(receipt: ReleaseReceipt): Promise<void>;
+  listReceipts(source: string): Promise<ReleaseReceipt[]>;
+  sentTargets(source: string): Promise<string[]>;
+  reserveRollback(request: RollbackRequest): Promise<boolean>;
+  getRollbackRequest(
+    key: Pick<RollbackRequest, 'source_id' | 'user_id' | 'request_key'>
+  ): Promise<RollbackRequest | null>;
+  watchers(workspace: string, channel: string): Promise<string[]>;
+  setWatch(workspace: string, channel: string, user: string, watch: boolean): Promise<void>;
+
   updatePublication(
     workspace: string,
     id: string,
@@ -104,5 +152,5 @@ export type ReleasesDatabase = {
 
 export const releaseSummaryColumns = `r.id, r.channel_code, r.locale, r.name, r.created_by,
   r.created_at, r.captured_at, r.selected_products, r.excluded_products, r.records,
-  r.publication, r.publication_revision, r.published_at,
+  r.publication, r.publication_revision, r.published_at, r.rollback_source_id,
   j.status AS job_status, j.error AS job_error`;

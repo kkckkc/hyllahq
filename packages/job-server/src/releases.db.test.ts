@@ -1,5 +1,5 @@
 import type { DeliveryRun, DeliveryTarget } from '../../api-types/src/deliveriesContract';
-import type { Release } from '../../api-types/src/releasesContract';
+import type { Release, RollbackPreview } from '../../api-types/src/releasesContract';
 import { createApp } from '@hyllahq/server/app';
 import { argon2PasswordHasher } from '@hyllahq/server/auth/argon2PasswordHasher';
 import { createAuthProvider } from '@hyllahq/server/auth/authProviderRegistry';
@@ -721,4 +721,195 @@ it('holds a changed destination after capture and still delivers to the unchange
   });
   expect(await db.deliveries.listRuns(changed.id, 10)).toEqual([]);
   expect(await db.deliveries.listRuns(ordinary.id, 10)).toHaveLength(1);
+});
+
+const rollbackTarget = (name: string, rollback: 'track' | 'empty', format = 'json') =>
+  post<DeliveryTarget>(`${channel}/deliveries`, {
+    name,
+    method: 'file',
+    locale: 'en',
+    rollback,
+    format
+  });
+
+const publishForRollback = async (target: DeliveryTarget) => {
+  const release = await createRelease([product, draft]);
+  await runJobs();
+  await post<DeliveryRun>(`${channel}/deliveries/${target.id}/run`, { release_id: release.id });
+  await runJobs();
+  return release;
+};
+
+it('restores a delivered variant from frozen history, reuses the rollback request and notifies watchers once', async () => {
+  const target = await rollbackTarget('Tracked file', 'track');
+  await json(call('PUT', `${channel}/releases/channel-watch/subscription`, { watching: true }));
+  await publishForRollback(target);
+  await setName('Wrong release value');
+  const source = await publishForRollback(target);
+  await setName('Unpublished edit');
+  const path = `${channel}/releases/${source.id}/rollback`;
+  const selection = { target_ids: [target.id], product_ids: [product] };
+  const preview = await post<RollbackPreview>(`${path}/preview`, { selection });
+  expect(preview.blockers).toBe(0);
+  expect(preview.rows).toMatchObject([
+    {
+      target_id: target.id,
+      operation: {
+        product_id: product,
+        entity_id: variant,
+        operation: 'restore',
+        values: { [attribute]: 'Before request' }
+      }
+    }
+  ]);
+
+  const input = {
+    selection,
+    fingerprint: preview.fingerprint,
+    request_key: crypto.randomUUID(),
+    reason: 'Wrong value'
+  };
+  const rollback = await post<Release>(path, input);
+  expect((await post<Release>(path, input)).id).toBe(rollback.id);
+  const ahead = () => new Date(Date.now() + 10_000);
+  for (let index = 0; index < 3; index++) await runJobs(undefined, undefined, ahead);
+
+  const result = await releaseOf(rollback.id);
+  expect(result).toMatchObject({
+    rollback: { source_id: source.id, reason: 'Wrong value' },
+    publication: { state: 'published' }
+  });
+  const run = result.publication!.targets[0]!.run_id;
+  const file = await json(call('GET', `${channel}/deliveries/${target.id}/runs/${run}/file`));
+  expect(file).toMatchObject({
+    version: 1,
+    release_id: rollback.id,
+    delivery_id: run,
+    operations: [
+      { operation: 'restore', entity_id: variant, values: { [attribute]: 'Before request' } }
+    ]
+  });
+  const snapshot = await db.releases.readSnapshot('default', 'web', 'en', source.id);
+  expect(JSON.parse(snapshot!)).toMatchObject([{ values: { [attribute]: 'Wrong release value' } }]);
+  expect(await db.values.listCandidates('default', [product])).toContainEqual(
+    expect.objectContaining({ attribute_id: attribute, value: 'Unpublished edit' })
+  );
+
+  const inbox = await json<{ items: unknown[] }>(call('GET', `${base}/notifications`));
+  expect(inbox.items).toMatchObject([
+    { kind: 'release.rollback', release_id: rollback.id, release_channel: 'web' }
+  ]);
+  const old = await post<RollbackPreview>(`${path}/preview`, { selection });
+  expect(old.rows).toMatchObject([{ blocker: 'newer_delivery' }]);
+});
+
+it('sends a removal-only CSV for a known-empty destination and rejects a preview after a live send', async () => {
+  const target = await rollbackTarget('Tracked CSV', 'empty', 'csv');
+  const first = await publishForRollback(target);
+  const path = `${channel}/releases/${first.id}/rollback`;
+  const preview = await post<RollbackPreview>(`${path}/preview`, { selection: {} });
+  expect(preview.rows).toMatchObject([
+    { operation: { operation: 'unpublish', entity_id: variant } }
+  ]);
+  const rollback = await post<Release>(path, {
+    selection: {},
+    fingerprint: preview.fingerprint,
+    request_key: crypto.randomUUID(),
+    reason: 'Withdraw product'
+  });
+  const ahead = () => new Date(Date.now() + 10_000);
+  for (let index = 0; index < 3; index++) await runJobs(undefined, undefined, ahead);
+  const run = (await releaseOf(rollback.id)).publication!.targets[0]!.run_id;
+  const file = await call('GET', `${channel}/deliveries/${target.id}/runs/${run}/file`);
+  expect(file.status).toBe(200);
+  expect(await file.text()).toContain(`unpublish,${variant},,`);
+
+  const newer = await publishForRollback(target);
+  const newerPath = `${channel}/releases/${newer.id}/rollback`;
+  const before = await post<RollbackPreview>(`${newerPath}/preview`, { selection: {} });
+  await post<DeliveryRun>(`${channel}/deliveries/${target.id}/run`, {});
+  await runJobs();
+  const after = await post<RollbackPreview>(`${newerPath}/preview`, { selection: {} });
+  expect(after.rows).toMatchObject([{ blocker: 'history_unavailable' }]);
+  expect(
+    (
+      await call('POST', newerPath, {
+        selection: {},
+        fingerprint: before.fingerprint,
+        request_key: crypto.randomUUID(),
+        reason: 'Stale'
+      })
+    ).status
+  ).toBe(409);
+});
+
+it('requires sign-off and affects only targets whose reviewed destination still matches', async () => {
+  const ordinary = await rollbackTarget('Stable target', 'empty');
+  const changed = await rollbackTarget('Changing target', 'empty');
+  const source = await createRelease([product]);
+  await runJobs();
+  for (const target of [ordinary, changed]) {
+    await post<DeliveryRun>(`${channel}/deliveries/${target.id}/run`, { release_id: source.id });
+    await runJobs();
+  }
+
+  const role = await post<{ id: string }>(`${base}/roles`, {
+    label: 'Rollback approver',
+    capabilities: ['workspace.view', 'data.view', 'data.approve']
+  });
+  await json(
+    call('PUT', `${base}/release-policy`, { policy: { role_id: role.id, above_products: null } })
+  );
+  const path = `${channel}/releases/${source.id}/rollback`;
+  const report = await post<RollbackPreview>(`${path}/preview`, { selection: {} });
+  expect(report.targets).toHaveLength(2);
+  const rollback = await post<Release>(path, {
+    selection: {},
+    fingerprint: report.fingerprint,
+    request_key: crypto.randomUUID(),
+    reason: 'Reviewed correction'
+  });
+  expect(rollback.publication?.state).toBe('waiting_approval');
+  const approve = `${channel}/releases/${rollback.id}/approve`;
+  expect((await call('POST', approve, { revision: rollback.publication!.revision })).status).toBe(
+    403
+  );
+  await json(call('PATCH', `${channel}/deliveries/${changed.id}`, { enabled: false }));
+
+  const now = new Date();
+  const approver = await db.auth.createUser({
+    id: 'rollback-approver',
+    username: 'approver',
+    display_name: 'Approver',
+    email: null,
+    auth_provider: 'local',
+    password_hash: await argon2PasswordHasher.hash('correct horse'),
+    is_admin: false,
+    is_active: true,
+    created_at: now,
+    updated_at: now
+  });
+  await db.core.transaction(tx =>
+    tx.workspaces.setMemberRoles('default', approver.id, [role.id], now)
+  );
+  const login = await call('POST', '/auth/login', {
+    username: 'approver',
+    password: 'correct horse'
+  });
+  cookie = login.headers
+    .getSetCookie()
+    .map(value => value.split(';')[0])
+    .join('; ');
+  await post<Release>(approve, { revision: rollback.publication!.revision });
+  const ahead = () => new Date(Date.now() + 10_000);
+  for (let index = 0; index < 3; index++) await runJobs(undefined, undefined, ahead);
+
+  const result = await releaseOf(rollback.id);
+  expect(result.publication?.state).toBe('partial');
+  expect(result.publication?.targets).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: ordinary.id, status: 'succeeded' }),
+      expect.objectContaining({ id: changed.id, status: 'failed', run_id: null })
+    ])
+  );
 });

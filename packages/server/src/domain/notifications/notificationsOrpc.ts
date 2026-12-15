@@ -24,6 +24,8 @@ const toNotification = (row: NotificationDb, translator: Translator) => ({
   change_request_id: row.change_request_id,
   view_id: row.view_id,
   job_run_id: row.job_run_id,
+  release_channel: row.release_id ? (row.release_channel ?? null) : null,
+  release_id: row.release_id ?? null,
   read_at: row.read_at?.toISOString() ?? null,
   created_at: row.created_at.toISOString()
 });
