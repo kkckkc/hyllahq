@@ -29,7 +29,7 @@
 
 .side {
   display: flex;
-  flex: 0 0 13rem;
+  flex: 0 0 17rem;
   flex-direction: column;
   border-right: 1px solid var(--color-border-subtle);
 }
@@ -138,4 +138,13 @@
   align-items: center;
   justify-content: flex-end;
   gap: 0.75rem;
+}
+
+.badge {
+  margin-inline-start: 0.375rem;
+  padding: 0 0.375rem;
+  border-radius: 0.5rem;
+  background: var(--color-primary-bg);
+  color: var(--color-primary-fg);
+  font-size: 0.6875rem;
 }

@@ -9,6 +9,7 @@ import {
 } from '@hyllahq/api-types/entitiesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
+import { FilterIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import {
@@ -39,6 +40,7 @@ import { attributesQuery } from '../attributes/attributeQueries';
 import { ColumnChooser } from './ColumnChooser';
 import { FacetPanel, facetAttributesOf, facetLabel, measureOf } from './FacetPanel';
 import { fromBaseAmount, withAttributeFilter } from './facetFilters';
+import { useFacetsOpen } from './facetPreferences';
 import { PAGE_SIZE, entityFacetQuery, entitySearchQuery } from './entitySearchQueries';
 import { savedViewsQuery } from './views/savedViewQueries';
 import { SavedViewsPanel } from './views/SavedViewsPanel';
@@ -159,6 +161,7 @@ export const CatalogPage = ({
   // Choosing another filter starts the selection over; paging keeps it
   const selection = useRecordSelection(JSON.stringify([entityTypeId, filter]));
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [facetsOpen, setFacetsOpen] = useFacetsOpen();
 
   if (!entityType) return null;
 
@@ -177,7 +180,7 @@ export const CatalogPage = ({
     });
   };
 
-  const facetAttributes = facetAttributesOf(
+  const facetCandidates = facetAttributesOf(
     attributes.data ?? [],
     entityType,
     families.data ?? [],
@@ -208,6 +211,15 @@ export const CatalogPage = ({
             next: { family: undefined }
           }
         ]),
+    ...(search.catalog === undefined
+      ? []
+      : [
+          {
+            key: 'catalog',
+            label: `${t('common.catalog')}: ${catalogs.data?.find(one => one.code === search.catalog)?.label ?? '…'}`,
+            next: { catalog: undefined }
+          }
+        ]),
     ...(search.category === undefined
       ? []
       : [{ key: 'category', label: t('catalog.category'), next: { category: undefined } }]),
@@ -235,6 +247,22 @@ export const CatalogPage = ({
     })
   ];
 
+  const clearAll = () =>
+    onSearchChange({
+      ...search,
+      family: undefined,
+      category: undefined,
+      catalog: undefined,
+      attributes: undefined,
+      outdated: undefined,
+      completenessChannel: undefined,
+      completenessLocale: undefined,
+      incomplete: undefined,
+      page: undefined
+    });
+  const facetFilterCount =
+    chips.length + (scoring === undefined ? 0 : 1) + (search.outdated === undefined ? 0 : 1);
+
   const view = views.data?.find(candidate => candidate.id === search.view);
   const total = records.data?.total ?? 0;
   const first = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
@@ -247,6 +275,13 @@ export const CatalogPage = ({
   return (
     <div className={styles.screen}>
       <div className={styles.bar}>
+        {!facetsOpen && (
+          <Button variant="outline" onClick={() => setFacetsOpen(true)}>
+            <FilterIcon />
+            {t('catalog.filters')}
+            {facetFilterCount > 0 && <span className={styles.badge}>{facetFilterCount}</span>}
+          </Button>
+        )}
         <Input
           className={styles.search}
           type="search"
@@ -262,24 +297,33 @@ export const CatalogPage = ({
         )}
       </div>
       <div className={styles.columns}>
-        <div className={styles.side}>
-          <SavedViewsPanel
-            views={views.data ?? []}
-            current={search.view}
-            onOpen={opened => onSearchChange(viewSearch(opened))}
-            onClear={() => onSearchChange({})}
-          />
-          <FacetPanel
-            // Another record type has other facets, so what was open is forgotten
-            key={entityTypeId}
-            entityTypeId={entityTypeId}
-            filter={filter}
-            search={search}
-            onSearchChange={onSearchChange}
-            families={families.data ?? []}
-            attributes={facetAttributes}
-          />
-        </div>
+        {facetsOpen && (
+          <div className={styles.side}>
+            <SavedViewsPanel
+              views={views.data ?? []}
+              current={search.view}
+              onOpen={opened => onSearchChange(viewSearch(opened))}
+              onClear={() => onSearchChange({})}
+            />
+            <FacetPanel
+              // Another record type has other facets, so what was open is forgotten
+              key={entityTypeId}
+              entityTypeId={entityTypeId}
+              filter={filter}
+              search={search}
+              onSearchChange={onSearchChange}
+              families={families.data ?? []}
+              candidates={facetCandidates}
+              scorings={scorings}
+              scoring={scoring}
+              locales={locales.data ?? []}
+              catalogs={catalogs.data ?? []}
+              anyFilter={facetFilterCount > 0}
+              onClearAll={clearAll}
+              onHide={() => setFacetsOpen(false)}
+            />
+          </div>
+        )}
         <div className={styles.page}>
           <PageHeader
             eyebrow={t('common.catalog')}
@@ -349,34 +393,9 @@ export const CatalogPage = ({
                 </button>
               ))}
             </div>
-            {catalogs.data && catalogs.data.length > 0 && (
-              <Select
-                items={[
-                  { value: ALL, label: t('catalog.anyCatalog') },
-                  ...catalogs.data.map(catalog => ({
-                    value: catalog.code,
-                    label: catalog.label
-                  }))
-                ]}
-                value={search.catalog ?? ALL}
-                onValueChange={value =>
-                  onSearchChange({
-                    ...search,
-                    catalog: value === ALL ? undefined : String(value),
-                    page: undefined
-                  })
-                }
-              >
-                <SelectTrigger aria-label={t('common.catalog')} size="sm" />
-                <SelectContent>
-                  <SelectItem value={ALL}>{t('catalog.anyCatalog')}</SelectItem>
-                  {catalogs.data.map(catalog => (
-                    <SelectItem key={catalog.code} value={catalog.code}>
-                      {catalog.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            {((channels.data && channels.data.length > 0) ||
+              (locales.data && locales.data.length > 0)) && (
+              <span className={styles.muted}>{t('catalog.showValuesFor')}</span>
             )}
             {channels.data && channels.data.length > 0 && (
               <Select
@@ -427,78 +446,6 @@ export const CatalogPage = ({
                 </SelectContent>
               </Select>
             )}
-            {locales.data && locales.data.length > 0 && (
-              <Select
-                items={[
-                  { value: ALL, label: t('catalog.anyTranslationState') },
-                  ...locales.data.map(locale => ({
-                    value: locale.code,
-                    label: t('catalog.outdatedIn', { locale: locale.label })
-                  }))
-                ]}
-                value={search.outdated ?? ALL}
-                onValueChange={value =>
-                  onSearchChange({
-                    ...search,
-                    outdated: value === ALL ? undefined : String(value),
-                    page: undefined
-                  })
-                }
-              >
-                <SelectTrigger aria-label={t('catalog.outdatedTranslations')} size="sm" />
-                <SelectContent>
-                  <SelectItem value={ALL}>{t('catalog.anyTranslationState')}</SelectItem>
-                  {locales.data.map(locale => (
-                    <SelectItem key={locale.code} value={locale.code}>
-                      {t('catalog.outdatedIn', { locale: locale.label })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-            {scorings.length > 0 && (
-              <Select
-                items={[{ value: ALL, label: t('common.completeness') }, ...scorings]}
-                value={scoring ?? ALL}
-                onValueChange={value => {
-                  const [channel, locale] = String(value).split('|');
-                  onSearchChange({
-                    ...search,
-                    completenessChannel: value === ALL ? undefined : channel,
-                    completenessLocale: value === ALL ? undefined : (locale ?? ''),
-                    incomplete: value === ALL ? undefined : search.incomplete,
-                    page: undefined
-                  });
-                }}
-              >
-                <SelectTrigger aria-label={t('catalog.completenessFor')} size="sm" />
-                <SelectContent>
-                  <SelectItem value={ALL}>{t('common.completeness')}</SelectItem>
-                  {scorings.map(option => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-            {scoring !== undefined && (
-              <Button
-                variant={search.incomplete ? 'solid' : 'ghost'}
-                tone="neutral"
-                size="sm"
-                aria-pressed={search.incomplete === true}
-                onClick={() =>
-                  onSearchChange({
-                    ...search,
-                    incomplete: search.incomplete ? undefined : true,
-                    page: undefined
-                  })
-                }
-              >
-                {t('catalog.incompleteOnly')}
-              </Button>
-            )}
             <ColumnChooser
               attributes={columnChoices}
               visible={search.columns ?? shownColumns}
@@ -519,6 +466,9 @@ export const CatalogPage = ({
                   {chip.label} ×
                 </Button>
               ))}
+              <Button variant="ghost" tone="neutral" size="sm" onClick={clearAll}>
+                {t('catalog.clearAll')}
+              </Button>
             </div>
           )}
           {records.error && <p role="alert">{errorMessage(records.error)}</p>}

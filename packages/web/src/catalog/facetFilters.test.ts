@@ -2,10 +2,13 @@ import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { describe, expect, it } from 'vitest';
 import { facetAttributesOf } from './FacetPanel';
 import {
+  categoryPathIds,
   flattenCategories,
   fromBaseAmount,
   parseAttributeFilters,
+  shownFacetAttributes,
   toBaseAmount,
+  visibleCategories,
   withAttributeFilter
 } from './facetFilters';
 
@@ -123,5 +126,41 @@ describe('the category facet', () => {
       ['a1', 1],
       ['b', 0]
     ]);
+  });
+});
+
+describe('the facets shown', () => {
+  it('are the ones added and the ones a filter narrows by', () => {
+    const candidates = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    expect(shownFacetAttributes(candidates, ['c'], [{ attribute_id: 'a', values: ['x'] }])).toEqual(
+      [{ id: 'a' }, { id: 'c' }]
+    );
+    expect(shownFacetAttributes(candidates, [], [])).toEqual([]);
+  });
+});
+
+describe('category trees', () => {
+  const category = (id: string, parent_id: string | null) => ({
+    id,
+    parent_id,
+    label: id,
+    sort_order: 0
+  });
+  const tree = [category('a', null), category('b', 'a'), category('c', 'b'), category('d', null)];
+
+  it('names the way from a category up to its root', () => {
+    expect(categoryPathIds(tree, 'c')).toEqual(['c', 'b', 'a']);
+    expect(categoryPathIds(tree, 'missing')).toEqual([]);
+    expect(categoryPathIds(tree, undefined)).toEqual([]);
+  });
+
+  it('lists the roots and what is open below them', () => {
+    const ids = (open: string[]) =>
+      visibleCategories(tree, new Set(open)).map(({ category }) => category.id);
+    expect(ids([])).toEqual(['a', 'd']);
+    expect(ids(['a'])).toEqual(['a', 'b', 'd']);
+    // Open only below a closed category stays hidden
+    expect(ids(['b'])).toEqual(['a', 'd']);
+    expect(ids(['a', 'b'])).toEqual(['a', 'b', 'c', 'd']);
   });
 });

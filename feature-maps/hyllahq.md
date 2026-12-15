@@ -318,11 +318,14 @@
       return if the family includes the attribute again.
 
     - @id:hh.catalog.faceted-search
-      Beside the record list, users can narrow records by family, category (with the categories below it) and
-      attribute values: choices for select, multi-select and yes/no attributes, and ranges for numbers,
-      measurements and dates. Values can be read in one locale and channel. A product matches when it or one of its
-      variants does. Status, family, category and choice values show how many records have them, counted with every
-      other filter applied. Filters are kept in the URL and in saved views.
+      Beside the record list, users can narrow records by family, catalog, category (with the categories below it, one
+      category tree at a time), completeness for a channel and locale, outdated translations, and attribute values:
+      choices for select, multi-select and yes/no attributes, and ranges for numbers, measurements and dates. Users
+      add the attributes they filter by from a searchable list; the list is remembered per browser and record type.
+      The filter panel can be hidden into a Filters button that shows how many filters are set. Values can be read in
+      one locale and channel. A product matches when it or one of its variants does. Status, family, category and
+      choice values show how many records have them, counted with every other filter applied. Filters are kept in
+      the URL and in saved views.
 
     - @id:hh.catalog.list-columns
       Users can choose which text, number, date, select and yes/no attributes the record list shows as columns,
