@@ -28,6 +28,7 @@ import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import { ChannelAssetsDialog } from './ChannelAssetsDialog';
 import { ChannelDialog } from './ChannelDialog';
+import { ReleasesDialog } from './ReleaseDialogs';
 import { DeliveryTargetsPanel } from './DeliveryTargetsPanel';
 import { describeLevel, TREE_ROLE_LABELS } from './channelDraft';
 import { channelsQuery } from './channelQueries';
@@ -47,6 +48,8 @@ export const ChannelsPage = () => {
   const [deleting, setDeleting] = useState<Channel | null>(null);
   const [assetsOf, setAssetsOf] = useState<Channel | null>(null);
   const [deliveriesOf, setDeliveriesOf] = useState<Channel | null>(null);
+  const [releasesOf, setReleasesOf] = useState<Channel | null>(null);
+  const canReadReleases = useCan('data.view');
   const canEdit = useCan('schema.edit');
 
   const remove = useMutation({
@@ -150,6 +153,16 @@ export const ChannelsPage = () => {
                     >
                       {t('channels.deliveries')}
                     </Button>
+                    {canReadReleases && (
+                      <Button
+                        variant="ghost"
+                        tone="neutral"
+                        size="sm"
+                        onClick={() => setReleasesOf(channel)}
+                      >
+                        {t('channels.releases')}
+                      </Button>
+                    )}
                     {canEdit && (
                       <>
                         <Button
@@ -203,6 +216,13 @@ export const ChannelsPage = () => {
           key={assetsOf.code}
           channel={assetsOf}
           onClose={() => setAssetsOf(null)}
+        />
+      )}
+      {releasesOf && (
+        <ReleasesDialog
+          key={releasesOf.code}
+          channel={releasesOf}
+          onClose={() => setReleasesOf(null)}
         />
       )}
       {deliveriesOf && (

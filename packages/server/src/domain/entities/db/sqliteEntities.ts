@@ -282,6 +282,14 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
           WHERE p.workspace_id = entity.workspace_id)
         SELECT 1 FROM a WHERE a.parent_id IS NULL AND ${rootConditions.join(' AND ')})`);
     }
+    if (filter.root_ids !== undefined) {
+      conditions.push(`id IN (WITH RECURSIVE m(id) AS (
+        SELECT id FROM entity WHERE workspace_id = ? AND parent_id IS NULL
+          AND id IN (SELECT value FROM json_each(?))
+        UNION SELECT c.id FROM m CROSS JOIN entity c WHERE c.parent_id = m.id AND c.workspace_id = ?)
+        SELECT id FROM m)`);
+      params.push(workspaceId, JSON.stringify(filter.root_ids), workspaceId);
+    }
     if (filter.matching_roots !== undefined) {
       const search = this.searchConditions(workspaceId, filter.matching_roots);
       conditions.push(`id IN (WITH RECURSIVE m(id) AS (

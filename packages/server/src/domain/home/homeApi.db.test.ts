@@ -183,6 +183,7 @@ describe('home channels', () => {
     await db.deliveries.createRun({
       id: randomUUID(),
       target_id: target.id,
+      release_id: null,
       job_run_id: null,
       trigger_kind: 'manual',
       status: 'succeeded',

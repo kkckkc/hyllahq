@@ -83,6 +83,7 @@ for (const { driver, create, skip } of databases) {
     const newRun = (target: DeliveryTargetDb, overrides: Partial<DeliveryRunDb> = {}) => ({
       id: randomUUID(),
       target_id: target.id,
+      release_id: null,
       job_run_id: null,
       trigger_kind: 'manual' as const,
       status: 'queued' as const,
@@ -94,6 +95,63 @@ for (const { driver, create, skip } of databases) {
       started_at: null,
       finished_at: null,
       ...overrides
+    });
+
+    it('keeps a completed release immutable after its job expires', async () => {
+      const jobId = randomUUID();
+      await db.jobs.createRun({
+        id: jobId,
+        schedule_id: null,
+        job_type: 'release.capture',
+        payload: {},
+        priority: 1,
+        planned_at: now,
+        created_at: now,
+        max_attempts: 1,
+        dedupe_key: null
+      });
+      const id = randomUUID();
+      await db.releases.create({
+        id,
+        workspace_id: 'default',
+        channel_code: 'web',
+        locale: '',
+        name: 'Release',
+        created_at: now,
+        created_by: userId,
+        token_id: null,
+        job_run_id: jobId,
+        selection: { entity_type_id: 'product', ids: ['one'] }
+      });
+      expect(await db.releases.getRequest('default', id)).toMatchObject({
+        selection: { ids: ['one'] }
+      });
+      const ready = { ready: true, limit: 10, offset: 0 };
+      expect(await db.releases.list('default', 'web', ready)).toEqual([]);
+      const capture = {
+        captured_at: later,
+        selected_products: 1,
+        excluded_products: 0,
+        records: 1,
+        snapshot: '[{"entity_id":"one","level":0,"values":{"name":"original"}}]'
+      };
+      expect(await db.releases.complete('default', id, jobId, capture)).toBe(true);
+      expect(await db.releases.complete('default', id, jobId, { ...capture, snapshot: '[]' })).toBe(
+        false
+      );
+      expect(await db.releases.list('default', 'web', ready)).toMatchObject([{ id, records: 1 }]);
+      await db.jobs.requestCancel(jobId, now);
+      await db.jobs.deleteFinishedRunsBefore(later);
+      expect(await db.releases.getRequest('default', id)).toBeNull();
+      expect(await db.releases.readSnapshot('default', 'web', '', id)).toBe(capture.snapshot);
+      expect(await db.releases.readSnapshot('default', 'web', 'en', id)).toBeNull();
+
+      const target = newTarget();
+      await db.deliveries.createTarget(target);
+      await db.deliveries.createRun(newRun(target, { release_id: id }));
+      await db.locales.deleteChannel('default', 'web');
+      expect(await db.releases.getSummary('default', 'web', id)).toBeNull();
+      expect(await db.deliveries.listRuns(target.id, 10)).toEqual([]);
     });
 
     it('creates, lists, updates and deletes targets', async () => {

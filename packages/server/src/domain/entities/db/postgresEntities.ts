@@ -194,6 +194,17 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
             AND ce.catalog_code = ${filter.catalog ?? null}))
         ${rootConditions}
       ${
+        filter.root_ids === undefined
+          ? this.sql``
+          : this.sql`AND id IN (
+        WITH RECURSIVE m(id) AS (
+          SELECT id FROM entity WHERE workspace_id = ${workspaceId} AND parent_id IS NULL
+            AND id = ANY(${[...filter.root_ids]}::text[])
+          UNION SELECT c.id FROM entity c JOIN m ON c.parent_id = m.id
+          WHERE c.workspace_id = ${workspaceId}
+        ) SELECT id FROM m)`
+      }
+      ${
         filter.matching_roots === undefined
           ? this.sql``
           : this.sql`AND id IN (WITH RECURSIVE m(id) AS (
