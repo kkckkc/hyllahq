@@ -3,12 +3,73 @@ import type { DatabaseAdapter } from '../../db/database';
 import { shapeForChannel } from '../channels/channelTransform';
 import { type ChannelDb, fallbackChain } from '../locales/db/localesDatabase';
 import { readValues } from '../values/valueService';
-import { isViewable, valueReachOf, viewableLocales } from '../workspace/recordAccess';
+import {
+  isViewable,
+  type ValueReach,
+  valueReachOf,
+  viewableLocales
+} from '../workspace/recordAccess';
 
 export type ExportedEntity = {
   entity_id: string;
   level: number;
   values: Record<string, unknown>;
+};
+
+/**
+ * Whether an entity is exported by a channel that syndicates the level: an entity at the level,
+ * or one above it that has no variants, as its branch ends there.
+ */
+export const isExportedAt = (depth: number, level: number, hasVariants: boolean) =>
+  depth === level || (depth < level && !hasVariants);
+
+/** What shaping a channel's export needs, loaded once for all of its records. */
+export type ExportShaping = Awaited<ReturnType<typeof loadExportShaping>>;
+
+export const loadExportShaping = async (
+  db: DatabaseAdapter,
+  channel: ChannelDb,
+  locale: string
+) => {
+  const workspaceId = channel.workspace_id;
+  const attributes = new Map(
+    (await db.attributes.listAttributes(workspaceId, true)).map(attribute => [
+      attribute.id,
+      attribute
+    ])
+  );
+  // Where a channel's overrides are looked for, in the order values are
+  const locales =
+    locale === ''
+      ? []
+      : [locale, ...fallbackChain(await db.locales.listLocales(workspaceId), locale)];
+  return { channel, locale, attributes, locales };
+};
+
+/**
+ * The values a channel is sent of one entity, inherited values resolved in. A limited user gets
+ * the values within reach, with readable fallbacks for the rest.
+ */
+export const exportEntityValues = async (
+  db: DatabaseAdapter,
+  shaping: ExportShaping,
+  entityId: string,
+  readable?: ValueReach
+) => {
+  const { channel, locale, attributes, locales } = shaping;
+  const values = await readValues(
+    db,
+    channel.workspace_id,
+    entityId,
+    { locale, channel: channel.code },
+    readable ? { readable } : {}
+  );
+  return shapeForChannel(
+    Object.fromEntries(values.map(value => [value.attribute_id, value.value])),
+    channel,
+    attributes,
+    locales
+  );
 };
 
 /**
@@ -44,22 +105,12 @@ export const flattenToLevel = async (
     return depth;
   };
 
-  const attributes = new Map(
-    (await db.attributes.listAttributes(workspaceId, true)).map(attribute => [
-      attribute.id,
-      attribute
-    ])
-  );
-  // Where a channel's overrides are looked for, in the order values are
-  const locales =
-    locale === ''
-      ? []
-      : [locale, ...fallbackChain(await db.locales.listLocales(workspaceId), locale)];
+  const shaping = await loadExportShaping(db, channel, locale);
   const reachFor = access === undefined ? undefined : await valueReachOf(db, access, workspaceId);
   const exported: ExportedEntity[] = [];
   for (const entity of entities) {
     const depth = depthOf(entity.id);
-    if (depth !== level && !(depth < level && !parents.has(entity.id))) continue;
+    if (!isExportedAt(depth, level, parents.has(entity.id))) continue;
     // A user limited to locales gets the records for which the locale is within reach
     if (
       access !== undefined &&
@@ -67,25 +118,10 @@ export const flattenToLevel = async (
     ) {
       continue;
     }
-
-    // A limited user gets the values within reach, with readable fallbacks for the rest
-    const readable = await reachFor?.(entity.id);
-    const values = await readValues(
-      db,
-      workspaceId,
-      entity.id,
-      { locale, channel: channel.code },
-      readable ? { readable } : {}
-    );
     exported.push({
       entity_id: entity.id,
       level: depth,
-      values: shapeForChannel(
-        Object.fromEntries(values.map(value => [value.attribute_id, value.value])),
-        channel,
-        attributes,
-        locales
-      )
+      values: await exportEntityValues(db, shaping, entity.id, await reachFor?.(entity.id))
     });
   }
   return exported;

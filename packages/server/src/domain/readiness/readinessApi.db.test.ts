@@ -1,0 +1,385 @@
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../../app';
+import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
+import { createAuthProvider } from '../../auth/authProviderRegistry';
+import { createJwtTokenService } from '../../auth/jwtTokenService';
+import { loadServerConfig } from '../../config';
+import type { DatabaseAdapter } from '../../db/database';
+import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
+import { createAdminUser } from '../auth/createAdminUser';
+
+const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
+const password = 'correct horse';
+const base = '/workspaces/default';
+const now = new Date();
+
+let db: DatabaseAdapter;
+let app: ReturnType<typeof createApp>;
+let cookie: string;
+let model: string;
+let size: string;
+let other: string;
+let name: string;
+let sku: string;
+
+const call = (method: string, path: string, body?: unknown) =>
+  app.request(`/api${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', cookie },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+
+// Values are only accepted for attributes of the family, so one base group holds them all
+let allGroup: string;
+
+const attribute = async (body: Record<string, unknown>) =>
+  (
+    (await (
+      await call('POST', `${base}/attributes`, {
+        group_ids: [allGroup],
+        ...body
+      })
+    ).json()) as { id: string }
+  ).id;
+
+const path = (entity: string, attributeId: string, locale = '*', channel = '*') =>
+  `${base}/entities/${entity}/values/${attributeId}/${locale}/${channel}`;
+
+beforeEach(async () => {
+  db = await createTestDatabase();
+  await createAdminUser(db, argon2PasswordHasher, {
+    username: 'admin',
+    password
+  });
+  app = createApp({
+    passwordHasher: argon2PasswordHasher,
+    db,
+    config,
+    authProvider: createAuthProvider('local', {
+      db,
+      passwordHasher: argon2PasswordHasher
+    }),
+    tokenService: createJwtTokenService(config.jwt)
+  });
+  const login = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'admin', password })
+  });
+  cookie = login.headers
+    .getSetCookie()
+    .map(c => c.split(';')[0])
+    .join('; ');
+
+  for (const [code, fallback] of [
+    ['en', null],
+    ['sv-SE', 'en']
+  ] as const) {
+    await db.locales.createLocale({
+      workspace_id: 'default',
+      code,
+      label: code,
+      fallback_code: fallback,
+      enabled: true,
+      created_at: now
+    });
+  }
+  await db.locales.createChannel({
+    workspace_id: 'default',
+    code: 'web',
+    label: 'Web',
+    locale_codes: ['en', 'sv-SE'],
+    catalog_code: null,
+    category_trees: [],
+    syndication_level: 1,
+    currency_codes: [],
+    attribute_mappings: [],
+    templates: [],
+    created_at: now
+  });
+
+  const typeId = randomUUID();
+  const familyId = randomUUID();
+  await db.entities.createEntityType({
+    id: typeId,
+    workspace_id: 'default',
+    code: 'product',
+    label: 'Product',
+    plugin: null,
+    sort_order: 0,
+    created_at: now,
+    updated_at: now
+  });
+  await db.entities.createFamily({
+    id: familyId,
+    workspace_id: 'default',
+    entity_type_id: typeId,
+    code: 'default',
+    label: 'Default',
+    is_default: true,
+    sort_order: 0,
+    created_at: now,
+    updated_at: now
+  });
+  allGroup = randomUUID();
+  await db.attributes.createGroup({
+    id: allGroup,
+    workspace_id: 'default',
+    code: 'all',
+    label: 'All',
+    scope_kind: 'global',
+    scope_id: null,
+    sort_order: 0,
+    sources: null,
+    created_at: now,
+    updated_at: now
+  });
+  await db.entities.setEntityTypeGroups('default', typeId, [allGroup]);
+  const entity = async (parent: string | null) => {
+    const id = randomUUID();
+    await db.entities.createEntity({
+      id,
+      workspace_id: 'default',
+      entity_type_id: typeId,
+      family_id: familyId,
+      parent_id: parent,
+      variant_definition_id: null,
+      axis_key: null,
+      status: 'draft',
+      created_at: now,
+      updated_at: now
+    });
+    return id;
+  };
+  model = await entity(null);
+  size = await entity(model);
+  other = await entity(model);
+
+  name = await attribute({
+    code: 'name',
+    label: 'Name',
+    type: 'text',
+    config: {},
+    localizable: true,
+    scopable: true
+  });
+  sku = await attribute({
+    code: 'sku',
+    label: 'SKU',
+    type: 'text',
+    config: {}
+  });
+});
+
+afterEach(() => db.core.close());
+
+type Issue = {
+  severity: string;
+  code: string;
+  attribute_id: string | null;
+  locale: string | null;
+  fallback_locale: string | null;
+  entity_ids: string[];
+  message: string | null;
+  rejection: { id: string; reason: string } | null;
+};
+type Readiness = {
+  channel: string;
+  included: boolean;
+  status: string;
+  level: number;
+  locales: { locale: string; status: string }[];
+  variants: { entity_id: string; status: string }[];
+  issues: Issue[];
+  passed: number;
+};
+
+const readiness = async (entity: string) => {
+  const response = await call('GET', `${base}/entities/${entity}/readiness`);
+  expect(response.status).toBe(200);
+  const { channels } = (await response.json()) as { channels: Readiness[] };
+  return channels.find(channel => channel.channel === 'web')!;
+};
+
+const requireForWeb = async (...attributeIds: string[]) => {
+  const typeId = (await db.entities.getEntity('default', model))!.entity_type_id;
+  await db.requirements.setRequirements(
+    'default',
+    'entity_type',
+    typeId,
+    attributeIds.map(attribute_id => ({ channel: 'web', attribute_id }))
+  );
+};
+
+describe('readiness API', () => {
+  it('reports a missing required value once for the variants it blocks', async () => {
+    await requireForWeb(sku);
+    await call('PUT', path(size, sku), { value: 'S-1' });
+
+    const web = await readiness(model);
+    expect(web.level).toBe(1);
+    expect(web.status).toBe('blocked');
+    expect(web.issues).toEqual([
+      expect.objectContaining({
+        severity: 'blocking',
+        code: 'required',
+        attribute_id: sku,
+        locale: null,
+        entity_ids: [other]
+      })
+    ]);
+    expect(web.variants).toEqual(
+      expect.arrayContaining([
+        { entity_id: size, status: 'ready' },
+        { entity_id: other, status: 'blocked' }
+      ])
+    );
+    expect(web.locales).toEqual([
+      { locale: 'en', status: 'blocked' },
+      { locale: 'sv-SE', status: 'blocked' }
+    ]);
+
+    // From a variant, only what it is sent counts
+    expect((await readiness(size)).status).toBe('ready');
+
+    await call('PUT', path(model, sku), { value: 'M-1' });
+    const ready = await readiness(model);
+    expect(ready.status).toBe('ready');
+    expect(ready.issues).toEqual([]);
+    expect(ready.passed).toBeGreaterThan(0);
+  });
+
+  it('warns about a value that is sent from a fallback locale', async () => {
+    await requireForWeb(name);
+    await call('PUT', path(model, name, 'en', 'web'), { value: 'Chair' });
+
+    const web = await readiness(model);
+    expect(web.status).toBe('warning');
+    expect(web.issues).toEqual([
+      expect.objectContaining({
+        severity: 'warning',
+        code: 'fallback',
+        attribute_id: name,
+        locale: 'sv-SE',
+        fallback_locale: 'en'
+      })
+    ]);
+    expect(web.issues[0]!.entity_ids.toSorted()).toEqual([size, other].toSorted());
+    expect(web.locales).toEqual([
+      { locale: 'en', status: 'ready' },
+      { locale: 'sv-SE', status: 'warning' }
+    ]);
+  });
+
+  it('tells rules that only warn from those a value breaks', async () => {
+    const soft = await attribute({
+      code: 'soft',
+      label: 'Soft',
+      type: 'text',
+      config: { pattern: '^[A-Z]+$', severity: 'warning' }
+    });
+    const hard = await attribute({ code: 'hard', label: 'Hard', type: 'text', config: {} });
+    await call('PUT', path(model, soft), { value: 'lower' });
+    await call('PUT', path(model, hard), { value: 'lower' });
+    // Tightened after the value was saved
+    const tightened = await call('PATCH', `${base}/attributes/${hard}`, {
+      config: { pattern: '^[A-Z]+$' }
+    });
+    expect(tightened.status).toBe(200);
+
+    const web = await readiness(model);
+    expect(web.issues).toEqual([
+      expect.objectContaining({ severity: 'blocking', code: 'invalid', attribute_id: hard }),
+      expect.objectContaining({ severity: 'warning', code: 'rule_warning', attribute_id: soft })
+    ]);
+    expect(web.issues[0]!.entity_ids.toSorted()).toEqual([size, other].toSorted());
+  });
+
+  it('blocks a record the channel rejected until the rejection is replaced or dismissed', async () => {
+    const report = (body: unknown) => call('POST', `${base}/channels/web/rejections`, body);
+
+    expect(
+      (await report({ rejections: [{ entity_id: randomUUID(), reason: 'Unknown' }] })).status
+    ).toBe(400);
+    expect(
+      (
+        await report({
+          rejections: [{ entity_id: size, identifier: { system: 'erp', id: '1' }, reason: 'x' }]
+        })
+      ).status
+    ).toBe(400);
+
+    const first = await report({
+      rejections: [{ entity_id: other, field: sku, locale: 'en', reason: 'GTIN missing' }]
+    });
+    expect(await first.json()).toEqual({ created: 1, cleared: 0 });
+    let web = await readiness(model);
+    expect(web.issues).toEqual([
+      expect.objectContaining({
+        severity: 'blocking',
+        code: 'rejected',
+        attribute_id: sku,
+        locale: 'en',
+        message: 'GTIN missing',
+        entity_ids: [other]
+      })
+    ]);
+    expect(web.locales).toEqual([
+      { locale: 'en', status: 'blocked' },
+      { locale: 'sv-SE', status: 'ready' }
+    ]);
+
+    const again = await report({
+      replace: true,
+      rejections: [{ entity_id: other, reason: 'Product type retired' }]
+    });
+    expect(await again.json()).toEqual({ created: 1, cleared: 1 });
+    web = await readiness(model);
+    expect(web.issues.map(issue => issue.message)).toEqual(['Product type retired']);
+
+    const listed = (await (
+      await call('GET', `${base}/channels/web/rejections?entity_id=${other}`)
+    ).json()) as { id: string }[];
+    expect(listed).toHaveLength(1);
+
+    const dismissed = await call('DELETE', `${base}/entities/${model}/rejections/${listed[0]!.id}`);
+    expect(await dismissed.json()).toEqual({ ok: true });
+    expect((await readiness(model)).issues).toEqual([]);
+    expect(
+      (await call('DELETE', `${base}/entities/${model}/rejections/${listed[0]!.id}`)).status
+    ).toBe(404);
+  });
+
+  it('previews what the channel export holds for a variant', async () => {
+    await call('PUT', path(model, name, 'en', 'web'), { value: 'Chair' });
+    await call('PUT', path(size, sku), { value: 'S-1' });
+
+    const preview = await call(
+      'GET',
+      `${base}/entities/${model}/readiness/preview?channel=web&locale=en&variant=${size}`
+    );
+    expect(preview.status).toBe(200);
+    const { entity_id, values } = (await preview.json()) as {
+      entity_id: string;
+      values: Record<string, unknown>;
+    };
+    expect(entity_id).toBe(size);
+    expect(values).toEqual({ [name]: 'Chair', [sku]: 'S-1' });
+
+    const exported = (await (
+      await call('GET', `${base}/channels/web/export?locale=en`)
+    ).json()) as { entity_id: string; values: unknown }[];
+    expect(exported.find(entry => entry.entity_id === size)?.values).toEqual(values);
+
+    // The model itself is not sent at the variant level
+    expect(
+      (
+        await call(
+          'GET',
+          `${base}/entities/${model}/readiness/preview?channel=web&locale=en&variant=${model}`
+        )
+      ).status
+    ).toBe(400);
+  });
+});

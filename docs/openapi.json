@@ -44972,6 +44972,690 @@
         }
       }
     },
+    "/workspaces/{workspace}/entities/{id}/readiness": {
+      "get": {
+        "operationId": "readiness.get",
+        "description": "For each channel: what blocks the record or warns about it, per locale and per record the channel is sent at its syndication level, the record and the variants below it. Covers required values (with locale fallbacks), rules on values, alt text and rules on assets, and rejections the channel reported. Only values the caller can read are reported\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "channels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "channel": {
+                            "type": "string"
+                          },
+                          "included": {
+                            "type": "boolean",
+                            "description": "False when the record is not in the catalog of the channel, which never sends it"
+                          },
+                          "status": {
+                            "enum": [
+                              "ready",
+                              "warning",
+                              "blocked"
+                            ],
+                            "type": "string"
+                          },
+                          "level": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "The variant level the channel is sent at"
+                          },
+                          "locales": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "locale": {
+                                  "type": "string"
+                                },
+                                "status": {
+                                  "enum": [
+                                    "ready",
+                                    "warning",
+                                    "blocked"
+                                  ],
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "locale",
+                                "status"
+                              ]
+                            }
+                          },
+                          "variants": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "entity_id": {
+                                  "type": "string"
+                                },
+                                "status": {
+                                  "enum": [
+                                    "ready",
+                                    "warning",
+                                    "blocked"
+                                  ],
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "entity_id",
+                                "status"
+                              ]
+                            },
+                            "description": "The records the channel is sent: the variants at its level, or the record itself"
+                          },
+                          "issues": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "severity": {
+                                  "enum": [
+                                    "blocking",
+                                    "warning"
+                                  ],
+                                  "type": "string",
+                                  "description": "A blocking issue keeps the record back"
+                                },
+                                "code": {
+                                  "enum": [
+                                    "required",
+                                    "fallback",
+                                    "invalid",
+                                    "rule_warning",
+                                    "asset_rule",
+                                    "alt_text",
+                                    "rejected"
+                                  ],
+                                  "type": "string"
+                                },
+                                "attribute_id": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The attribute it is about; for a rejection, the one mapped to its field"
+                                },
+                                "locale": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Null when it applies to every locale of the channel"
+                                },
+                                "fallback_locale": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "For fallback: the locale the value comes from"
+                                },
+                                "entity_ids": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "description": "The records the channel is sent that have the issue, at its syndication level"
+                                },
+                                "message": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "What is wrong, for invalid, rule_warning, asset_rule and rejected"
+                                },
+                                "asset_link_id": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "For alt_text: the image link"
+                                },
+                                "asset_rule_id": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "For asset_rule: the rule of the channel"
+                                },
+                                "rejection": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "channel": {
+                                          "type": "string"
+                                        },
+                                        "entity_id": {
+                                          "type": "string"
+                                        },
+                                        "locale": {
+                                          "type": "string",
+                                          "description": "'' when it is not about one locale"
+                                        },
+                                        "field": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ],
+                                          "description": "The field as the channel names it; null for the record"
+                                        },
+                                        "code": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ],
+                                          "description": "The channel's own code for the rejection"
+                                        },
+                                        "reason": {
+                                          "type": "string"
+                                        },
+                                        "created_at": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "channel",
+                                        "entity_id",
+                                        "locale",
+                                        "field",
+                                        "code",
+                                        "reason",
+                                        "created_at"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "severity",
+                                "code",
+                                "attribute_id",
+                                "locale",
+                                "fallback_locale",
+                                "entity_ids",
+                                "message",
+                                "asset_link_id",
+                                "asset_rule_id",
+                                "rejection"
+                              ]
+                            },
+                            "description": "Blocking issues first"
+                          },
+                          "passed": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Required values, alt texts and asset rules that are met"
+                          }
+                        },
+                        "required": [
+                          "channel",
+                          "included",
+                          "status",
+                          "level",
+                          "locales",
+                          "variants",
+                          "issues",
+                          "passed"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "channels"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/readiness/preview": {
+      "get": {
+        "operationId": "readiness.preview",
+        "description": "What the channel is sent of one record at its syndication level, as the channel export holds it. The variant is the record or one in its tree at that level\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": ""
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Defaults to the record"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "entity_id": {
+                      "type": "string"
+                    },
+                    "values": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "required": [
+                    "entity_id",
+                    "values"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/rejections/{rejection}": {
+      "delete": {
+        "operationId": "readiness.dismiss",
+        "description": "Dismisses a rejection of the record or a variant in its tree\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "rejection",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/rejections": {
+      "post": {
+        "operationId": "rejections.report",
+        "description": "Records what the channel refused, such as the response of a feed. With replace, the open rejections of the channel for the records named are removed first, so a full response can be sent again as it is\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rejections": {
+                    "type": "array",
+                    "maxItems": 1000,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "entity_id": {
+                          "type": "string"
+                        },
+                        "identifier": {
+                          "type": "object",
+                          "properties": {
+                            "system": {
+                              "type": "string"
+                            },
+                            "id": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "system",
+                            "id"
+                          ],
+                          "description": "Finds the record by an external identifier instead of entity_id"
+                        },
+                        "locale": {
+                          "type": "string",
+                          "maxLength": 35,
+                          "default": ""
+                        },
+                        "field": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null
+                        },
+                        "code": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null
+                        },
+                        "reason": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        }
+                      },
+                      "required": [
+                        "reason"
+                      ]
+                    }
+                  },
+                  "replace": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "rejections"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "created": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "cleared": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "created",
+                    "cleared"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "rejections.list",
+        "description": "The open rejections of the channel for a record, oldest first\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "channel": {
+                        "type": "string"
+                      },
+                      "entity_id": {
+                        "type": "string"
+                      },
+                      "locale": {
+                        "type": "string",
+                        "description": "'' when it is not about one locale"
+                      },
+                      "field": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The field as the channel names it; null for the record"
+                      },
+                      "code": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The channel's own code for the rejection"
+                      },
+                      "reason": {
+                        "type": "string"
+                      },
+                      "created_at": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "channel",
+                      "entity_id",
+                      "locale",
+                      "field",
+                      "code",
+                      "reason",
+                      "created_at"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/entity-types/{entity_type_id}/quality-criteria": {
       "get": {
         "operationId": "quality.listCriteria",

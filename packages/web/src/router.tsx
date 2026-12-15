@@ -259,27 +259,46 @@ const newEntityRoute = createRoute({
   )
 });
 
+/** The tab of a record, and for the content tab the channel, locale and attribute to open at. */
+type EntitySearch = {
+  tab?: 'variants' | 'classification' | 'assets' | 'readiness' | 'history';
+  channel?: string;
+  locale?: string;
+  attribute?: string;
+};
+
 const entityRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'catalog/$entityTypeId/$entityId',
-  validateSearch: (
-    search: Record<string, unknown>
-  ): { tab?: 'variants' | 'classification' | 'assets' | 'history' } =>
-    search['tab'] === 'variants' ||
-    search['tab'] === 'classification' ||
-    search['tab'] === 'assets' ||
-    search['tab'] === 'history'
-      ? { tab: search['tab'] }
-      : {},
+  validateSearch: (search: Record<string, unknown>): EntitySearch => {
+    const tab = search['tab'];
+    const text = (key: 'channel' | 'locale' | 'attribute'): EntitySearch => {
+      const value = search[key];
+      return typeof value === 'string' && value !== '' ? { [key]: value } : {};
+    };
+    return {
+      ...(tab === 'variants' ||
+      tab === 'classification' ||
+      tab === 'assets' ||
+      tab === 'readiness' ||
+      tab === 'history'
+        ? { tab }
+        : {}),
+      ...text('channel'),
+      ...text('locale'),
+      ...text('attribute')
+    };
+  },
   component: () => {
     const { entityTypeId, entityId } = entityRoute.useParams();
-    const { tab } = entityRoute.useSearch();
+    const { tab, ...focus } = entityRoute.useSearch();
     return (
       <EntityDetailPage
         key={entityId}
         entityTypeId={entityTypeId}
         entityId={entityId}
         tab={tab ?? 'content'}
+        focus={focus}
       />
     );
   }
