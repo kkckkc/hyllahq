@@ -12,6 +12,7 @@ import {
 import { useAttentionCounts } from '../navigation/useAttentionCounts';
 import { useNavContext } from '../navigation/useNavContext';
 import { entityTypesQuery } from '../entities/entityTypeQueries';
+import { EntityTypeIcon } from '../entities/EntityTypeIcon';
 import {
   Menu,
   MenuContent,
@@ -47,14 +48,6 @@ const Icon = ({ children }: { children: ReactNode }) => (
 const HomeIcon = () => (
   <Icon>
     <path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2h-4v-6H10v6H5a2 2 0 0 1-2-2z" />
-  </Icon>
-);
-
-const ProductsIcon = () => (
-  <Icon>
-    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-    <path d="M3.27 6.96 12 12.01l8.73-5.05" />
-    <path d="M12 22.08V12" />
   </Icon>
 );
 
@@ -386,7 +379,7 @@ export const Sidebar = () => {
               aria-label={collapsed ? entityType.label : undefined}
               title={collapsed ? entityType.label : undefined}
             >
-              <ProductsIcon />
+              <EntityTypeIcon icon={entityType.icon} />
               {!collapsed && entityType.label}
             </Link>
           ))}

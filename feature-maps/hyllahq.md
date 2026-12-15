@@ -146,7 +146,8 @@
 
     - @id:hh.model.entity-types
       Administrators can define entity types (such as product or brand) with base attribute groups, and families
-      within each type that add their own groups.
+      within each type that add their own groups. Each entity type can have a navigation icon chosen from a set
+      of catalog icons.
 
     - @id:hh.model.requirements
       Administrators can require attributes per channel on an entity type or family; a family can tighten but not
@@ -298,7 +299,8 @@
       open or do.
     - @id:hh.search.sidebar
       The sidebar lists Home, Inbox, the entity types with Categories and Assets, and one entry each for Model,
-      Distribution, Data quality, Data in & out and Settings. Related pages share one entry that opens the first page
+      Distribution, Data quality, Data in & out and Settings. Entity types show their configured icons in the
+      main sidebar and under Model. Related pages share one entry that opens the first page
       of its group and folds out the others as a list below it: Inbox holds notifications, changes and conflicts,
       Model holds attributes, entity types, relation types and asset roles, Distribution holds catalogs and
       channels, Data quality holds completeness and quality, and Data in & out holds import, import sources and

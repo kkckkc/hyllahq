@@ -142,6 +142,26 @@ describe('entity types API', () => {
     });
   });
 
+  it('sets, preserves and clears an icon', async () => {
+    const type = await json(await createType('brand', { icon: 'tag' }));
+    expect(type['icon']).toBe('tag');
+    const path = `${base}/entity-types/${type.id}`;
+    expect(await json(await call('PATCH', path, { label: 'Brand' }))).toMatchObject({
+      icon: 'tag'
+    });
+    expect((await call('PATCH', path, { icon: 'unknown' })).status).toBe(400);
+    expect((await call('PATCH', path, { icon: 'layers' }, member)).status).toBe(403);
+    expect(await json(await call('PATCH', path, { icon: 'layers' }))).toMatchObject({
+      icon: 'layers'
+    });
+    expect(await json(await call('GET', path))).toMatchObject({ icon: 'layers' });
+    expect(await (await call('GET', `${base}/entity-types`)).json()).toMatchObject([
+      { id: type.id, icon: 'layers' }
+    ]);
+    expect(await json(await call('PATCH', path, { icon: null }))).toMatchObject({ icon: null });
+    expect(await json(await createType('material'))).toMatchObject({ icon: null });
+  });
+
   it('does not let plugin types be changed', async () => {
     const now = new Date();
     await db.entities.createEntityType({
@@ -155,7 +175,7 @@ describe('entity types API', () => {
       updated_at: now
     });
     const response = await call('PATCH', `${base}/entity-types/plugin-type`, {
-      label: 'x'
+      icon: 'tag'
     });
     expect(response.status).toBe(403);
     const family = await call('POST', `${base}/entity-types/plugin-type/families`, {

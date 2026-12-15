@@ -5,6 +5,61 @@ test('shows the seeded attributes', async ({ page }) => {
   await expect(page.getByText('Brand', { exact: true }).first()).toBeVisible();
 });
 
+test('configures an entity type icon for navigation', async ({ page }) => {
+  await page.goto('/default/entity-types');
+  const main = page.getByRole('navigation', { name: 'Main', exact: true });
+  const model = page.getByRole('navigation', { name: 'Entity types', exact: true });
+  const icon = page.getByRole('combobox', { name: 'Icon' });
+  const save = page.getByRole('button', { name: 'Save entity type' });
+  const mainLink = main.getByRole('link', { name: 'Icon test', exact: true });
+  const modelLink = model.getByRole('link', { name: 'Icon test', exact: true });
+  const choose = async (label: string, field = icon) => {
+    await field.click();
+    await page.getByRole('option', { name: label, exact: true }).click();
+  };
+
+  await expect(
+    main.getByRole('link', { name: 'Product', exact: true }).locator('[data-icon="box"]')
+  ).toBeVisible();
+  await expect(
+    main.getByRole('link', { name: 'Brand', exact: true }).locator('[data-icon="tag"]')
+  ).toBeVisible();
+  await expect(
+    main.getByRole('link', { name: 'Material', exact: true }).locator('[data-icon="layers"]')
+  ).toBeVisible();
+
+  await model.getByRole('button', { name: 'New entity type' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New entity type' });
+  await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Icon test');
+  await choose('Folder', dialog.getByRole('combobox', { name: 'Icon' }));
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(mainLink.locator('[data-icon="folder"]')).toBeVisible();
+  await expect(modelLink.locator('[data-icon="folder"]')).toBeVisible();
+
+  await icon.press('Enter');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect(icon).toContainText('Ruler');
+  await page.getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(icon).toContainText('Folder');
+  await expect(save).toBeDisabled();
+
+  await choose('Truck');
+  await save.click();
+  await expect(mainLink.locator('[data-icon="truck"]')).toBeVisible();
+  await page.reload();
+  await expect(icon).toContainText('Truck');
+  await expect(modelLink.locator('[data-icon="truck"]')).toBeVisible();
+
+  await page.keyboard.press('[');
+  await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
+  await expect(mainLink.locator('[data-icon="truck"]')).toBeVisible();
+
+  await choose('Default');
+  await save.click();
+  await expect(mainLink.locator('[data-icon="box"]')).toBeVisible();
+});
+
 test('keeps a localized value when a confirmed attribute save is rejected', async ({ page }) => {
   const base = '/api/workspaces/default';
   const create = async (path: string, data: Record<string, unknown>) => {

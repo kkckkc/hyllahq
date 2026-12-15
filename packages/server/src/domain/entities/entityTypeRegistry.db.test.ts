@@ -92,7 +92,11 @@ describe('demo entity types', () => {
     expect(await seedDemoEntityTypes(db)).toBe(false);
 
     const types = await db.entities.listEntityTypes('default');
-    expect(types.map(type => type.code)).toEqual(['product', 'brand', 'material']);
+    expect(types.map(({ code, icon }) => [code, icon])).toEqual([
+      ['product', 'box'],
+      ['brand', 'tag'],
+      ['material', 'layers']
+    ]);
     const links = await db.entities.listEntityTypeGroups('default');
     for (const type of types) {
       expect(await db.entities.getDefaultFamily('default', type.id)).not.toBeNull();

@@ -93,7 +93,8 @@ export const createEntityTypeRegistry = () => {
           throw new Error(`Entity type '${entityType.fullCode}' belongs to another owner`);
         } else {
           await tx.entities.updateEntityType({
-            ...existing,
+            id: existing.id,
+            workspace_id: workspaceId,
             label: entityType.label,
             updated_at: new Date()
           });

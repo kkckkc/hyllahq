@@ -7,8 +7,10 @@ import type {
   EntityMatchFilter,
   EntitySearchFilter,
   EntityTypeDb,
+  EntityTypeUpdateDb,
   FamilyDb,
   GroupLinkDb,
+  NewEntityTypeDb,
   QuickSearchFilter,
   QuickSearchRow
 } from './entitiesDatabase';
@@ -50,15 +52,16 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
     return rows[0]?.next ?? 0;
   }
 
-  async createEntityType(entityType: EntityTypeDb) {
-    await this.sql`INSERT INTO entity_type ${this.sql(entityType)}`.catch(normalizePostgresError);
+  async createEntityType(entityType: NewEntityTypeDb) {
+    const row = { ...entityType, icon: entityType.icon ?? null };
+    await this.sql`INSERT INTO entity_type ${this.sql(row)}`.catch(normalizePostgresError);
   }
 
-  async updateEntityType(
-    update: Pick<EntityTypeDb, 'id' | 'workspace_id' | 'label' | 'sort_order' | 'updated_at'>
-  ) {
+  async updateEntityType(update: EntityTypeUpdateDb) {
     const result = await this.sql`
-      UPDATE entity_type SET label = ${update.label}, sort_order = ${update.sort_order},
+      UPDATE entity_type SET label = COALESCE(${update.label ?? null}, label),
+        sort_order = COALESCE(${update.sort_order ?? null}, sort_order),
+        icon = CASE WHEN ${update.icon !== undefined} THEN ${update.icon ?? null} ELSE icon END,
         updated_at = ${update.updated_at}
       WHERE workspace_id = ${update.workspace_id} AND id = ${update.id}
     `.catch(normalizePostgresError);
