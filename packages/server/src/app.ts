@@ -39,6 +39,7 @@ import { createValidationHandler } from './domain/validation/validationOrpc';
 import { createChannelReadinessHandler } from './domain/readiness/readinessOrpc';
 import { createValuesHandler } from './domain/values/valuesOrpc';
 import { createChangeRequestsHandler } from './domain/changeRequests/changeRequestsOrpc';
+import { createTranslationsHandler } from './domain/translations/translationsOrpc';
 import { createConflictsHandler } from './domain/conflicts/conflictsOrpc';
 import { createHomeHandler } from './domain/home/homeOrpc';
 import { createMembersHandler } from './domain/workspace/membersOrpc';
@@ -136,6 +137,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createRecordsHandler(deps.db));
   app.use(createValuesHandler(deps.db));
   app.use(createChangeRequestsHandler(deps.db));
+  app.use(createTranslationsHandler(deps.db));
   app.use(createConflictsHandler(deps.db));
   app.use(createValidationHandler(deps.db));
   app.use(createChannelReadinessHandler(deps.db));

@@ -17,5 +17,7 @@ export const locales = {
   actionsFor: 'Actions for {{locale}}',
   aLocaleThatAChannel:
     'A locale that a channel, another locale or a value still uses cannot be deleted.',
-  invalidCode: 'Invalid code'
+  invalidCode: 'Invalid code',
+  reviewTranslations: 'Translations made in the translation queue need approval',
+  reviewed: 'needs review'
 };

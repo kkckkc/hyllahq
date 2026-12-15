@@ -36402,6 +36402,419 @@
         }
       }
     },
+    "/workspaces/{workspace}/translations": {
+      "get": {
+        "operationId": "translations.summary",
+        "description": "The languages the caller can translate into, each with how much is left to do in the records and attributes they may edit\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "total": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Text values to translate into the locale, translated or not"
+                      },
+                      "missing": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Not translated yet, and not in review"
+                      },
+                      "outdated": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Translated before the source changed, and not in review"
+                      },
+                      "in_review": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Missing or outdated, with a translation waiting for approval"
+                      },
+                      "locale": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "source_locale": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$",
+                        "description": "The locale translated from: the fallback of the locale"
+                      },
+                      "review_translations": {
+                        "type": "boolean",
+                        "description": "Translations saved in the queue are submitted for review instead of applied"
+                      }
+                    },
+                    "required": [
+                      "total",
+                      "missing",
+                      "outdated",
+                      "in_review",
+                      "locale",
+                      "label",
+                      "source_locale",
+                      "review_translations"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/translations/{locale}/queue": {
+      "get": {
+        "operationId": "translations.queue",
+        "description": "Values to translate into the locale, by record and attribute: todo lists the missing and outdated ones that are not in review\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "todo",
+                "missing",
+                "outdated",
+                "in_review"
+              ],
+              "type": "string",
+              "default": "todo"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "entity_type_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "next_cursor of the page before"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "entity": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "entity_type_id": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string",
+                                "description": "The first text value of the record; its id when it has none"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "entity_type_id",
+                              "title"
+                            ]
+                          },
+                          "attribute": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "enum": [
+                                  "text",
+                                  "rich_text"
+                                ],
+                                "type": "string"
+                              },
+                              "max_length": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The most characters the value may have"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "label",
+                              "type",
+                              "max_length"
+                            ]
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "status": {
+                            "enum": [
+                              "missing",
+                              "outdated"
+                            ],
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "object",
+                            "properties": {
+                              "locale": {
+                                "type": "string",
+                                "maxLength": 32,
+                                "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+                              },
+                              "value": {
+                                "description": "The source as it is now; null when it has been removed"
+                              }
+                            },
+                            "required": [
+                              "locale"
+                            ]
+                          },
+                          "previous_source": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "value": {}
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "For an outdated translation, the source it was translated from"
+                          },
+                          "translation": {
+                            "description": "The record's own value in the locale now; null when there is none"
+                          },
+                          "change_request_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The pending change request with a translation for the value, if there is one"
+                          }
+                        },
+                        "required": [
+                          "entity",
+                          "attribute",
+                          "channel",
+                          "status",
+                          "source",
+                          "previous_source",
+                          "change_request_id"
+                        ]
+                      }
+                    },
+                    "next_cursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null on the last page"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/translations/{locale}/save": {
+      "post": {
+        "operationId": "translations.save",
+        "description": "Saves a translation from the source locale. When the locale requires review it is submitted to the approvers as a change request instead, and the record stays as it is\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entity_id": {
+                    "type": "string"
+                  },
+                  "attribute_id": {
+                    "type": "string"
+                  },
+                  "channel": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                  },
+                  "value": {}
+                },
+                "required": [
+                  "entity_id",
+                  "attribute_id",
+                  "channel"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "result": {
+                      "enum": [
+                        "applied",
+                        "submitted"
+                      ],
+                      "type": "string"
+                    },
+                    "change_request_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "result",
+                    "change_request_id"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/conflicts": {
       "get": {
         "operationId": "conflicts.list",
@@ -41950,6 +42363,10 @@
                         "type": "boolean",
                         "description": "Switched off locales are no longer offered for editing"
                       },
+                      "review_translations": {
+                        "type": "boolean",
+                        "description": "Translations saved in the translation queue are submitted for review instead of applied"
+                      },
                       "created_at": {
                         "type": "string"
                       }
@@ -41960,6 +42377,7 @@
                       "label",
                       "fallback_code",
                       "enabled",
+                      "review_translations",
                       "created_at"
                     ]
                   }
@@ -42011,6 +42429,10 @@
                       }
                     ],
                     "default": null
+                  },
+                  "review_translations": {
+                    "type": "boolean",
+                    "default": false
                   }
                 },
                 "required": [
@@ -42057,6 +42479,10 @@
                       "type": "boolean",
                       "description": "Switched off locales are no longer offered for editing"
                     },
+                    "review_translations": {
+                      "type": "boolean",
+                      "description": "Translations saved in the translation queue are submitted for review instead of applied"
+                    },
                     "created_at": {
                       "type": "string"
                     }
@@ -42067,6 +42493,7 @@
                     "label",
                     "fallback_code",
                     "enabled",
+                    "review_translations",
                     "created_at"
                   ]
                 }
@@ -42126,6 +42553,9 @@
                   },
                   "enabled": {
                     "type": "boolean"
+                  },
+                  "review_translations": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -42168,6 +42598,10 @@
                       "type": "boolean",
                       "description": "Switched off locales are no longer offered for editing"
                     },
+                    "review_translations": {
+                      "type": "boolean",
+                      "description": "Translations saved in the translation queue are submitted for review instead of applied"
+                    },
                     "created_at": {
                       "type": "string"
                     }
@@ -42178,6 +42612,7 @@
                     "label",
                     "fallback_code",
                     "enabled",
+                    "review_translations",
                     "created_at"
                   ]
                 }

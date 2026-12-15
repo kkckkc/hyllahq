@@ -6,7 +6,14 @@ import {
   toTemplate,
   toTransform
 } from './channelMappingRows';
-import type { ChannelDb, ChannelTreeLink, LocaleDb, LocalesDatabase } from './localesDatabase';
+import type {
+  ChannelDb,
+  ChannelTreeLink,
+  LocaleChanges,
+  LocaleDb,
+  LocaleInput,
+  LocalesDatabase
+} from './localesDatabase';
 
 type ChannelRow = Omit<
   ChannelDb,
@@ -53,18 +60,17 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
     return rows[0] ?? null;
   }
 
-  async createLocale(locale: LocaleDb) {
-    await this.sql`INSERT INTO locale ${this.sql(locale)}`.catch(normalizePostgresError);
+  async createLocale(locale: LocaleInput) {
+    await this
+      .sql`INSERT INTO locale ${this.sql({ ...locale, review_translations: locale.review_translations ?? false })}`.catch(
+      normalizePostgresError
+    );
   }
 
-  async updateLocale(
-    workspaceId: string,
-    code: string,
-    changes: Pick<LocaleDb, 'label' | 'fallback_code' | 'enabled'>
-  ) {
+  async updateLocale(workspaceId: string, code: string, changes: LocaleChanges) {
     const result = await this.sql`
       UPDATE locale SET label = ${changes.label}, fallback_code = ${changes.fallback_code},
-        enabled = ${changes.enabled}
+        enabled = ${changes.enabled}, review_translations = coalesce(${changes.review_translations ?? null}::boolean, review_translations)
       WHERE workspace_id = ${workspaceId} AND code = ${code}
     `.catch(normalizePostgresError);
     return result.count === 1;

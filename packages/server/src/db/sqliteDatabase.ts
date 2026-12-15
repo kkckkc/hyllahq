@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import { SqliteQualityDatabase } from '../domain/quality/db/sqliteQuality';
+import { SqliteTranslationsDatabase } from '../domain/translations/db/sqliteTranslations';
 import { SqliteCompletenessDatabase } from '../domain/completeness/db/sqliteCompleteness';
 import { SqliteRequirementsDatabase } from '../domain/requirements/db/sqliteRequirements';
 import { SqliteAttributesDatabase } from '../domain/attributes/db/sqliteAttributes';
@@ -75,6 +76,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   const savedViews = new SqliteSavedViewsDatabase(db);
   const ai = new SqliteAiDatabase(db);
   const changeRequests = new SqliteChangeRequestsDatabase(db);
+  const translations = new SqliteTranslationsDatabase(db);
 
   // There is a single connection, so transactions are queued rather than interleaved. Statements
   // issued outside a transaction while one is open still become part of it.
@@ -115,6 +117,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     savedViews,
     ai,
     changeRequests,
+    translations,
     core: {
       driver: 'sqlite',
       close: async () => {
@@ -173,6 +176,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     savedViews,
     ai,
     changeRequests,
+    translations,
     core: {
       driver: 'sqlite',
       close: async () => {

@@ -36,6 +36,7 @@ import { routes } from './routes';
 import { search } from './search';
 import { settings } from './settings';
 import { transfers } from './transfers';
+import { translations } from './translations';
 import { users } from './users';
 import { workspaces } from './workspaces';
 
@@ -75,6 +76,7 @@ export const en = {
   search,
   settings,
   transfers,
+  translations,
   users,
   workspaces,
   types,

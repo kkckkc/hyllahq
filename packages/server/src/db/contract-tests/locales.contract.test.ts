@@ -23,6 +23,7 @@ const locale = (code: string, fallback_code: string | null = null) => ({
   label: code,
   fallback_code,
   enabled: true,
+  review_translations: false,
   created_at: now
 });
 
@@ -88,6 +89,23 @@ for (const { driver, create, skip } of databases) {
           })
         )
       ).toBe('foreign');
+
+      // Review of translations is kept when an update leaves it out
+      await db.locales.updateLocale('default', 'sv-SE', {
+        label: 'Swedish',
+        fallback_code: null,
+        enabled: true,
+        review_translations: true
+      });
+      await db.locales.updateLocale('default', 'sv-SE', {
+        label: 'Svenska',
+        fallback_code: null,
+        enabled: true
+      });
+      expect(await db.locales.getLocale('default', 'sv-SE')).toMatchObject({
+        label: 'Svenska',
+        review_translations: true
+      });
 
       expect(await db.locales.deleteLocale('default', 'sv-SE')).toBe(true);
       expect(await db.locales.deleteLocale('default', 'sv-SE')).toBe(false);

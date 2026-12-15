@@ -6,11 +6,19 @@ import {
   toTemplate,
   toTransform
 } from './channelMappingRows';
-import type { ChannelDb, ChannelTreeLink, LocaleDb, LocalesDatabase } from './localesDatabase';
+import type {
+  ChannelDb,
+  ChannelTreeLink,
+  LocaleChanges,
+  LocaleDb,
+  LocaleInput,
+  LocalesDatabase
+} from './localesDatabase';
 
 const mapLocale = (row: Record<string, unknown>): LocaleDb => ({
   ...(row as LocaleDb),
   enabled: row['enabled'] === 1,
+  review_translations: row['review_translations'] === 1,
   created_at: new Date(row['created_at'] as string)
 });
 
@@ -42,30 +50,36 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
     );
   }
 
-  async createLocale(locale: LocaleDb) {
+  async createLocale(locale: LocaleInput) {
     this.run(
-      `INSERT INTO locale (workspace_id, code, label, fallback_code, enabled, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO locale (workspace_id, code, label, fallback_code, enabled, review_translations,
+         created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
         locale.workspace_id,
         locale.code,
         locale.label,
         locale.fallback_code,
         locale.enabled ? 1 : 0,
+        (locale.review_translations ?? false) ? 1 : 0,
         locale.created_at.toISOString()
       ]
     );
   }
 
-  async updateLocale(
-    workspaceId: string,
-    code: string,
-    changes: Pick<LocaleDb, 'label' | 'fallback_code' | 'enabled'>
-  ) {
+  async updateLocale(workspaceId: string, code: string, changes: LocaleChanges) {
     const result = this.run(
-      `UPDATE locale SET label = ?, fallback_code = ?, enabled = ?
+      `UPDATE locale SET label = ?, fallback_code = ?, enabled = ?,
+         review_translations = coalesce(?, review_translations)
        WHERE workspace_id = ? AND code = ?`,
-      [changes.label, changes.fallback_code, changes.enabled ? 1 : 0, workspaceId, code]
+      [
+        changes.label,
+        changes.fallback_code,
+        changes.enabled ? 1 : 0,
+        changes.review_translations === undefined ? null : changes.review_translations ? 1 : 0,
+        workspaceId,
+        code
+      ]
     );
     return result.changes === 1;
   }

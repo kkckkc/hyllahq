@@ -12,6 +12,7 @@ export const navigation: Translation<typeof en.navigation> = {
   manage: 'Hantera',
   keywordsInbox: 'aviseringar notiser',
   keywordsQuality: 'poäng stavning ordlista',
+  keywordsTranslations: 'översätt språk inaktuell saknas',
   keywordsImport: 'ladda upp csv excel',
   keywordsJobs: 'export',
   keywordsLanguages: 'språk översättning',

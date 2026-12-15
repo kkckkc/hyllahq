@@ -96,7 +96,12 @@ export const LocalesPage = () => {
                 <TableCell>
                   <code className={styles.code}>{locale.code}</code>
                 </TableCell>
-                <TableCell>{locale.label}</TableCell>
+                <TableCell>
+                  {locale.label}
+                  {locale.review_translations && (
+                    <span className={styles.reviewed}>{t('locales.reviewed')}</span>
+                  )}
+                </TableCell>
                 <TableCell>
                   <span className={styles.chain}>
                     {fallbackChainOf(localeList, locale.code).map(code => (

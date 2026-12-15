@@ -1,5 +1,6 @@
 import postgres from 'postgres';
 import { PostgresQualityDatabase } from '../domain/quality/db/postgresQuality';
+import { PostgresTranslationsDatabase } from '../domain/translations/db/postgresTranslations';
 import { PostgresCompletenessDatabase } from '../domain/completeness/db/postgresCompleteness';
 import { PostgresRequirementsDatabase } from '../domain/requirements/db/postgresRequirements';
 import { PostgresAttributesDatabase } from '../domain/attributes/db/postgresAttributes';
@@ -57,6 +58,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   merges: new PostgresMergesDatabase(sql),
   requirements: new PostgresRequirementsDatabase(sql),
   completeness: new PostgresCompletenessDatabase(sql),
+  translations: new PostgresTranslationsDatabase(sql),
   quality: new PostgresQualityDatabase(sql),
   audit: new PostgresAuditDatabase(sql),
   history: new PostgresHistoryDatabase(sql),
@@ -129,6 +131,7 @@ export const createPostgresDatabase = async (
     merges: new PostgresMergesDatabase(sql),
     requirements: new PostgresRequirementsDatabase(sql),
     completeness: new PostgresCompletenessDatabase(sql),
+    translations: new PostgresTranslationsDatabase(sql),
     quality: new PostgresQualityDatabase(sql),
     audit: new PostgresAuditDatabase(sql),
     history: new PostgresHistoryDatabase(sql),

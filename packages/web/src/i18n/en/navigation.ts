@@ -9,6 +9,7 @@ export const navigation = {
   manage: 'Manage',
   keywordsInbox: 'notifications',
   keywordsQuality: 'score spelling dictionary',
+  keywordsTranslations: 'translate language locale outdated missing',
   keywordsImport: 'upload csv excel',
   keywordsJobs: 'export',
   keywordsLanguages: 'locales',

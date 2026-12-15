@@ -88,6 +88,7 @@ const router = base.router({
         label: input.label,
         fallback_code: input.fallback_code,
         enabled: true,
+        review_translations: input.review_translations,
         created_at: new Date()
       };
       await orConflict(
@@ -109,7 +110,8 @@ const router = base.router({
         ...existing,
         label: input.label ?? existing.label,
         fallback_code: fallback,
-        enabled: input.enabled ?? existing.enabled
+        enabled: input.enabled ?? existing.enabled,
+        review_translations: input.review_translations ?? existing.review_translations
       };
       await context.db.core.transaction(async tx => {
         await tx.locales.updateLocale(input.workspace, existing.code, updated);

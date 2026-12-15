@@ -1,0 +1,132 @@
+import { SqliteDatabaseBase } from '../../../db/sqliteBase';
+import type {
+  TranslationCounts,
+  TranslationQueueFilter,
+  TranslationScope,
+  TranslationsDatabase,
+  TranslationWorkRow
+} from './translationsDatabase';
+
+/**
+ * The values a scope covers with where each stands, as the common table `work`, and the
+ * parameters it takes in order.
+ */
+const workTable = (workspaceId: string, scope: TranslationScope) => {
+  const params: unknown[] = [];
+  const conditions: string[] = [];
+  if (scope.entityTypeId !== undefined) {
+    conditions.push('e.entity_type_id = ?');
+    params.push(scope.entityTypeId);
+  }
+  if (scope.inCatalogs !== undefined) {
+    // The records of the catalogs and their variants, worked out once rather than per record
+    conditions.push(`e.id IN (WITH RECURSIVE d(id) AS (
+      SELECT ce.entity_id FROM catalog_entity ce
+        WHERE ce.workspace_id = ? AND ce.catalog_code IN (SELECT value FROM json_each(?))
+      UNION SELECT c.id FROM d CROSS JOIN entity c
+        WHERE c.parent_id = d.id AND c.workspace_id = ?) SELECT id FROM d)`);
+    params.push(workspaceId, JSON.stringify(scope.inCatalogs), workspaceId);
+  }
+  if (scope.attributeIds !== undefined) {
+    conditions.push('s.attribute_id IN (SELECT value FROM json_each(?))');
+    params.push(JSON.stringify(scope.attributeIds));
+  }
+  const sql = `WITH src AS (
+      SELECT v.entity_id, v.attribute_id, v.channel FROM value_candidate v
+      WHERE v.workspace_id = ? AND v.locale = ? AND v.state = 'active'
+      UNION
+      SELECT o.entity_id, o.attribute_id, o.channel FROM outdated_translation o
+      WHERE o.workspace_id = ? AND o.locale = ?
+    ),
+    work AS (
+      SELECT s.entity_id, e.entity_type_id, s.attribute_id, s.channel,
+        CASE
+          WHEN EXISTS (SELECT 1 FROM outdated_translation o
+            WHERE o.workspace_id = ? AND o.entity_id = s.entity_id
+              AND o.attribute_id = s.attribute_id AND o.locale = ? AND o.channel = s.channel)
+            THEN 'outdated'
+          WHEN EXISTS (SELECT 1 FROM value_candidate t
+            WHERE t.workspace_id = ? AND t.entity_id = s.entity_id
+              AND t.attribute_id = s.attribute_id AND t.locale = ? AND t.channel = s.channel
+              AND t.state = 'active')
+            THEN 'done'
+          ELSE 'missing'
+        END AS status,
+        (SELECT r.id FROM change_request r
+          JOIN change_request_item ci ON ci.request_id = r.id
+          WHERE r.workspace_id = ? AND r.entity_id = s.entity_id AND r.status = 'pending'
+            AND ci.attribute_id = s.attribute_id AND ci.locale = ? AND ci.channel = s.channel
+          ORDER BY r.created_at DESC, r.id LIMIT 1) AS change_request_id
+      FROM src s
+      JOIN entity e ON e.workspace_id = ? AND e.id = s.entity_id
+      JOIN attribute a ON a.workspace_id = ? AND a.id = s.attribute_id
+      WHERE e.status <> 'archived' AND a.archived = 0 AND a.localizable = 1
+        AND a.type IN ('text', 'rich_text')${conditions.map(condition => ` AND ${condition}`).join('')}
+    )`;
+  const { locale, sourceLocale } = scope;
+  return {
+    sql,
+    params: [
+      ...[workspaceId, sourceLocale, workspaceId, locale],
+      ...[workspaceId, locale, workspaceId, locale, workspaceId, locale],
+      ...[workspaceId, workspaceId],
+      ...params
+    ]
+  };
+};
+
+export class SqliteTranslationsDatabase extends SqliteDatabaseBase implements TranslationsDatabase {
+  async listQueue(workspaceId: string, filter: TranslationQueueFilter) {
+    const work = workTable(workspaceId, filter);
+    const params = [...work.params, JSON.stringify(filter.statuses)];
+    let after = '';
+    if (filter.after !== undefined) {
+      after = 'AND (entity_id, attribute_id, channel) > (?, ?, ?)';
+      params.push(filter.after.entity_id, filter.after.attribute_id, filter.after.channel);
+    }
+    params.push(filter.limit);
+    return this.all<TranslationWorkRow>(
+      `${work.sql}
+       SELECT * FROM work
+       WHERE status IN (SELECT value FROM json_each(?))
+         AND change_request_id IS ${filter.inReview ? 'NOT ' : ''}NULL ${after}
+       ORDER BY entity_id, attribute_id, channel LIMIT ?`,
+      params,
+      row => row as TranslationWorkRow
+    );
+  }
+
+  async counts(workspaceId: string, scope: TranslationScope) {
+    const work = workTable(workspaceId, scope);
+    return this.get<TranslationCounts>(
+      `${work.sql}
+       SELECT COUNT(*) AS total,
+         COALESCE(SUM(status = 'missing' AND change_request_id IS NULL), 0) AS missing,
+         COALESCE(SUM(status = 'outdated' AND change_request_id IS NULL), 0) AS outdated,
+         COALESCE(SUM(status <> 'done' AND change_request_id IS NOT NULL), 0) AS in_review
+       FROM work`,
+      work.params
+    )!;
+  }
+
+  async sourceAt(
+    workspaceId: string,
+    chain: readonly string[],
+    attributeId: string,
+    locale: string,
+    channel: string,
+    sequence: number
+  ) {
+    return this.get(
+      `SELECT c.new_value FROM value_change c
+       JOIN change_set s ON s.id = c.change_set_id
+       WHERE s.workspace_id = ? AND c.entity_id IN (SELECT value FROM json_each(?))
+         AND c.attribute_id = ? AND c.locale = ? AND c.channel IN (?, '') AND s.sequence <= ?
+       ORDER BY s.sequence DESC, c.ordinal DESC LIMIT 1`,
+      [workspaceId, JSON.stringify(chain), attributeId, locale, channel, sequence],
+      row => ({
+        value: row['new_value'] === null ? null : JSON.parse(row['new_value'] as string)
+      })
+    );
+  }
+}

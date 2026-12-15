@@ -5,6 +5,7 @@ import { AssetLibraryPage } from './assets/AssetLibraryPage';
 import { type AssetSearch, validateAssetSearch } from './assets/assetQueries';
 import { CatalogsPage } from './catalogs/CatalogsPage';
 import { CompletenessPage } from './completeness/CompletenessPage';
+import { type TranslationsSearch, TranslationsPage } from './translations/TranslationsPage';
 import { QualityPage } from './quality/QualityPage';
 import { ChannelsPage } from './channels/ChannelsPage';
 import { AttributeEditorPage } from './attributes/AttributeEditorPage';
@@ -590,6 +591,30 @@ const completenessRoute = createRoute({
   component: CompletenessPage
 });
 
+const translationsRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: 'translations',
+  validateSearch: (search: Record<string, unknown>): TranslationsSearch => {
+    const status = (['missing', 'outdated', 'in_review'] as const).find(
+      candidate => candidate === search['status']
+    );
+    const locale = search['locale'];
+    return {
+      ...(typeof locale === 'string' && locale !== '' ? { locale } : {}),
+      ...(status ? { status } : {})
+    };
+  },
+  component: () => {
+    const navigate = translationsRoute.useNavigate();
+    return (
+      <TranslationsPage
+        search={translationsRoute.useSearch()}
+        onSearchChange={search => navigate({ search, replace: true })}
+      />
+    );
+  }
+});
+
 const qualityRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'quality',
@@ -724,6 +749,7 @@ export const router = createRouter({
         catalogsRoute,
         channelsRoute,
         completenessRoute,
+        translationsRoute,
         qualityRoute,
         transfersRoute,
         importRoute,
