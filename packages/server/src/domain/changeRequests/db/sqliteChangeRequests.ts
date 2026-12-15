@@ -68,6 +68,22 @@ export class SqliteChangeRequestsDatabase
     this.insertItems(request.id, items);
   }
 
+  async countPending(
+    workspace: string,
+    entities: readonly string[],
+    channel: string,
+    locales: readonly string[]
+  ) {
+    const row = this.get<{ count: number }>(
+      `SELECT count(*) AS count FROM change_request r WHERE r.workspace_id = ? AND r.status = 'pending'
+       AND r.entity_id IN (SELECT value FROM json_each(?))
+       AND EXISTS (SELECT 1 FROM change_request_item i WHERE i.request_id = r.id
+         AND i.channel IN ('', ?) AND i.locale IN (SELECT value FROM json_each(?)))`,
+      [workspace, JSON.stringify(entities), channel, JSON.stringify(locales)]
+    );
+    return row!.count;
+  }
+
   async getRequest(workspaceId: string, id: string) {
     return (
       this.get(

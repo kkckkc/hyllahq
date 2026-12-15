@@ -1,7 +1,7 @@
 import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import type { DeliveryTarget } from '@hyllahq/api-types/deliveriesContract';
-import type { Release } from '@hyllahq/api-types/releasesContract';
+import type { PublicationOptions, Release } from '@hyllahq/api-types/releasesContract';
 import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
@@ -31,6 +31,7 @@ import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
 import { useDeliveryMutations } from './deliveryQueries';
+import { PublicationOptionsFields, PublicationPanel, publicationStatus } from './PublicationPanel';
 
 const PAGE_SIZE = 25;
 
@@ -81,7 +82,23 @@ export const ReleaseHistoryLabel = ({ channel, id }: { channel: string; id: stri
   return <span>{release.data?.name ?? id}</span>;
 };
 
-export const ReleasesDialog = ({ channel, onClose }: { channel: Channel; onClose: () => void }) => {
+export const ReleasesDialog = ({
+  channel,
+  initialRelease,
+  onClose
+}: {
+  channel: Channel;
+  initialRelease?: string;
+  onClose: () => void;
+}) => {
+  const workspace = useWorkspaceId();
+  const [detail, setDetail] = useState(initialRelease);
+  const selected = useQuery({
+    queryKey: ['releases', workspace, channel.code, detail],
+    queryFn: () => api.releases.get({ workspace, channel: channel.code, id: detail! }),
+    enabled: detail !== undefined,
+    refetchInterval: 1000
+  });
   const releases = useReleases(channel.code);
   const items = releases.data?.pages.flat() ?? [];
   return (
@@ -91,50 +108,81 @@ export const ReleasesDialog = ({ channel, onClose }: { channel: Channel; onClose
           <DialogTitle>{t('channels.releasesFor', { channel: channel.label })}</DialogTitle>
         </DialogHeader>
         <DialogBody>
-          {releases.error && <p role="alert">{errorMessage(releases.error)}</p>}
-          {releases.data && items.length === 0 && <p>{t('channels.noReleases')}</p>}
-          {items.length > 0 && (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('common.name')}</TableHead>
-                  <TableHead>{t('common.locale')}</TableHead>
-                  <TableHead>{t('common.status')}</TableHead>
-                  <TableHead>{t('channels.releaseCapturedAt')}</TableHead>
-                  <TableHead>{t('channels.deliveryRecords')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map(release => (
-                  <TableRow key={release.id}>
-                    <TableCell>{release.name}</TableCell>
-                    <TableCell>{localeLabel(release.locale)}</TableCell>
-                    <TableCell>
-                      {releaseStatus(release.status)}
-                      {release.error && <p>{release.error}</p>}
-                    </TableCell>
-                    <TableCell>
-                      {release.captured_at === null ? null : format().dateTime(release.captured_at)}
-                    </TableCell>
-                    <TableCell>
-                      {release.records === null ? null : format().number(release.records)}
-                      {release.excluded_products !== null && release.excluded_products > 0 && (
-                        <p>{t('channels.releaseExcluded', { count: release.excluded_products })}</p>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-          {releases.hasNextPage && (
-            <Button
-              variant="ghost"
-              disabled={releases.isFetchingNextPage}
-              onClick={() => void releases.fetchNextPage()}
-            >
-              {t('channels.moreReleases')}
-            </Button>
+          {detail !== undefined ? (
+            <>
+              <Button variant="ghost" onClick={() => setDetail(undefined)}>
+                {t('channels.releases')}
+              </Button>
+              {selected.error && <p role="alert">{errorMessage(selected.error)}</p>}
+              {selected.data?.publication && (
+                <PublicationPanel
+                  key={detail}
+                  release={{ ...selected.data, publication: selected.data.publication }}
+                />
+              )}
+            </>
+          ) : (
+            <>
+              {releases.error && <p role="alert">{errorMessage(releases.error)}</p>}
+              {releases.data && items.length === 0 && <p>{t('channels.noReleases')}</p>}
+              {items.length > 0 && (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t('common.name')}</TableHead>
+                      <TableHead>{t('common.locale')}</TableHead>
+                      <TableHead>{t('common.status')}</TableHead>
+                      <TableHead>{t('channels.releaseCapturedAt')}</TableHead>
+                      <TableHead>{t('channels.deliveryRecords')}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {items.map(release => (
+                      <TableRow key={release.id}>
+                        <TableCell>
+                          {release.publication ? (
+                            <Button variant="ghost" onClick={() => setDetail(release.id)}>
+                              {release.name}
+                            </Button>
+                          ) : (
+                            release.name
+                          )}
+                        </TableCell>
+                        <TableCell>{localeLabel(release.locale)}</TableCell>
+                        <TableCell>
+                          {release.publication
+                            ? publicationStatus(release.publication.state)
+                            : releaseStatus(release.status)}
+                          {release.error && <p>{release.error}</p>}
+                        </TableCell>
+                        <TableCell>
+                          {release.captured_at === null
+                            ? null
+                            : format().dateTime(release.captured_at)}
+                        </TableCell>
+                        <TableCell>
+                          {release.records === null ? null : format().number(release.records)}
+                          {release.excluded_products !== null && release.excluded_products > 0 && (
+                            <p>
+                              {t('channels.releaseExcluded', { count: release.excluded_products })}
+                            </p>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+              {releases.hasNextPage && (
+                <Button
+                  variant="ghost"
+                  disabled={releases.isFetchingNextPage}
+                  onClick={() => void releases.fetchNextPage()}
+                >
+                  {t('channels.moreReleases')}
+                </Button>
+              )}
+            </>
           )}
         </DialogBody>
       </DialogContent>
@@ -152,7 +200,7 @@ export const CreateReleaseDialog = ({
   channels: readonly Channel[];
   selection: BulkSelection;
   selected: number;
-  onCreated: (channel: Channel) => void;
+  onCreated: (channel: Channel, release: Release) => void;
   onClose: () => void;
 }) => {
   const workspace = useWorkspaceId();
@@ -161,18 +209,30 @@ export const CreateReleaseDialog = ({
   const [channelCode, setChannelCode] = useState(channels[0]?.code ?? '');
   const channel = channels.find(item => item.code === channelCode);
   const [locale, setLocale] = useState(channel?.locale_codes[0] ?? '');
+  const [options, setOptions] = useState<PublicationOptions>({
+    timing: { mode: 'now' },
+    targets: [],
+    exclusions: []
+  });
   const create = useMutation({
-    mutationFn: (selectedChannel: Channel) =>
+    mutationFn: ({
+      selectedChannel,
+      publication
+    }: {
+      selectedChannel: Channel;
+      publication?: PublicationOptions;
+    }) =>
       api.releases.create({
         workspace,
         channel: selectedChannel.code,
         name,
         locale,
-        selection
+        selection,
+        publication
       }),
-    onSuccess: (_release, selectedChannel) => {
+    onSuccess: (release, { selectedChannel }) => {
       void client.invalidateQueries({ queryKey: ['releases', workspace, selectedChannel.code] });
-      onCreated(selectedChannel);
+      onCreated(selectedChannel, release);
     }
   });
 
@@ -188,7 +248,8 @@ export const CreateReleaseDialog = ({
         <DialogForm
           onSubmit={event => {
             event.preventDefault();
-            if (channel) create.mutate(channel);
+            if (channel && options.targets.length > 0)
+              create.mutate({ selectedChannel: channel, publication: options });
           }}
         >
           <DialogBody>
@@ -212,6 +273,7 @@ export const CreateReleaseDialog = ({
                 onChange={event => {
                   const code = event.target.value;
                   setChannelCode(code);
+                  setOptions({ ...options, targets: [] });
                   setLocale(channels.find(item => item.code === code)?.locale_codes[0] ?? '');
                 }}
               >
@@ -228,7 +290,10 @@ export const CreateReleaseDialog = ({
                 className={styles.select}
                 aria-label={t('common.locale')}
                 value={locale}
-                onChange={event => setLocale(event.target.value)}
+                onChange={event => {
+                  setLocale(event.target.value);
+                  setOptions({ ...options, targets: [] });
+                }}
               >
                 <option value="">{localeLabel('')}</option>
                 {channel?.locale_codes.map(code => (
@@ -238,13 +303,32 @@ export const CreateReleaseDialog = ({
                 ))}
               </select>
             </Field>
+            <PublicationOptionsFields
+              channel={channelCode}
+              locale={locale}
+              options={options}
+              onChange={setOptions}
+            />
           </DialogBody>
           <DialogActions>
             <Button type="button" variant="ghost" onClick={onClose} disabled={create.isPending}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" disabled={!channel || name.trim() === '' || create.isPending}>
-              {t('channels.createRelease')}
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={!channel || name.trim() === '' || create.isPending}
+              onClick={() => channel && create.mutate({ selectedChannel: channel })}
+            >
+              {t('channels.publicationCaptureOnly')}
+            </Button>
+            <Button
+              type="submit"
+              disabled={
+                !channel || name.trim() === '' || create.isPending || options.targets.length === 0
+              }
+            >
+              {t('channels.publicationCheck')}
             </Button>
           </DialogActions>
         </DialogForm>

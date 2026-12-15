@@ -1,0 +1,442 @@
+import type {
+  Publication,
+  PublicationIssue,
+  PublicationOptions,
+  Release
+} from '@hyllahq/api-types/releasesContract';
+import { Button } from '@hyllahq/components/Button';
+import { Field, FieldLabel } from '@hyllahq/components/Field';
+import { Input } from '@hyllahq/components/Input';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@hyllahq/components/Table';
+import { Link } from '@tanstack/react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { errorMessage } from '../attributes/attributeQueries';
+import { currentUserQuery } from '../auth/session';
+import { useCan, useCurrentWorkspace } from '../auth/workspaceAccess';
+import { format, t } from '../i18n/i18n';
+import { api } from '../lib/apiClient';
+import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import styles from './ChannelsPage.module.css';
+import { reasonLabel } from './DeliveryRejections';
+import { deliveriesQuery, useDeliveryMutations } from './deliveryQueries';
+
+export const publicationStatus = (state: Publication['state']) =>
+  t(`channels.publication_${state}`);
+
+const localTime = (iso: string) => {
+  const date = new Date(iso);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
+
+export const PublicationOptionsFields = ({
+  channel,
+  locale,
+  options,
+  onChange
+}: {
+  channel: string;
+  locale: string;
+  options: PublicationOptions;
+  onChange: (options: PublicationOptions) => void;
+}) => {
+  const workspace = useWorkspaceId();
+  const targets = useQuery({ ...deliveriesQuery(workspace, channel), enabled: channel !== '' });
+  const choices = targets.data?.filter(target => target.enabled && target.locale === locale) ?? [];
+  return (
+    <>
+      {targets.error && <p role="alert">{errorMessage(targets.error)}</p>}
+      <Field>
+        <FieldLabel>{t('channels.publicationTiming')}</FieldLabel>
+        <select
+          className={styles.select}
+          value={options.timing.mode}
+          onChange={event => {
+            const mode = event.target.value;
+            const timing =
+              mode === 'scheduled'
+                ? ({ mode, at: '' } as const)
+                : mode === 'after_reviews'
+                  ? ({ mode } as const)
+                  : ({ mode: 'now' } as const);
+            onChange({ ...options, timing });
+          }}
+        >
+          <option value="now">{t('channels.publicationNow')}</option>
+          <option value="scheduled">{t('channels.publicationAt')}</option>
+          <option value="after_reviews">{t('channels.publicationAfterReviews')}</option>
+        </select>
+      </Field>
+      {options.timing.mode === 'scheduled' && (
+        <Field>
+          <FieldLabel>{t('channels.publicationLocalTime')}</FieldLabel>
+          <Input
+            type="datetime-local"
+            required
+            value={options.timing.at === '' ? '' : localTime(options.timing.at)}
+            onChange={event =>
+              onChange({
+                ...options,
+                timing: {
+                  mode: 'scheduled',
+                  at: event.target.value === '' ? '' : new Date(event.target.value).toISOString()
+                }
+              })
+            }
+          />
+        </Field>
+      )}
+      <fieldset>
+        <legend>{t('channels.publicationTargets')}</legend>
+        {targets.data && choices.length === 0 && <p>{t('channels.publicationNoTargets')}</p>}
+        {choices.map(target => (
+          <label key={target.id}>
+            <input
+              type="checkbox"
+              checked={options.targets.includes(target.id)}
+              onChange={event => {
+                const selected = event.target.checked
+                  ? [...options.targets, target.id]
+                  : options.targets.filter(id => id !== target.id);
+                onChange({ ...options, targets: selected });
+              }}
+            />
+            {target.name}
+          </label>
+        ))}
+      </fieldset>
+    </>
+  );
+};
+
+const issueReason = ({ reason }: PublicationIssue) => {
+  switch (reason.kind) {
+    case 'excluded':
+      return t('channels.publicationExcluded');
+    case 'ineligible':
+      return t('channels.publicationIneligible');
+    case 'validation':
+      return `${reason.rejection.field} · ${reasonLabel(reason.rejection.reason)}`;
+    case 'readiness': {
+      const issue = reason.issue;
+      const attribute = issue.attribute_id ?? t('common.record');
+      switch (issue.code) {
+        case 'required':
+          return t('readiness.required', { attribute });
+        case 'fallback':
+          return t('readiness.fallback', { attribute, locale: issue.locale ?? '' });
+        case 'invalid':
+          return issue.message ?? t('readiness.invalid', { attribute });
+        case 'rule_warning':
+          return issue.message ?? t('readiness.ruleWarning', { attribute });
+        case 'asset_rule':
+          return issue.message ?? t('readiness.assetRule');
+        case 'alt_text':
+          return t('readiness.altText', { locale: issue.locale ?? '' });
+        case 'rejected':
+          return issue.message ?? t('readiness.rejected');
+      }
+    }
+  }
+};
+
+const PAGE = 25;
+
+const PublicationComparison = ({
+  channel,
+  id,
+  revision
+}: {
+  channel: string;
+  id: string;
+  revision: number;
+}) => {
+  const workspace = useWorkspaceId();
+  const [offset, setOffset] = useState(0);
+  const comparison = useQuery({
+    queryKey: ['release-comparison', workspace, channel, id, revision, offset],
+    queryFn: () => api.releases.compare({ workspace, channel, id, offset, limit: PAGE })
+  });
+  return (
+    <>
+      <h3>{t('channels.publicationComparison')}</h3>
+      {comparison.error && <p role="alert">{errorMessage(comparison.error)}</p>}
+      {comparison.data?.previous_release_id === null && <p>{t('channels.publicationFirst')}</p>}
+      {comparison.data?.rows.map(row => (
+        <details key={row.entity_id}>
+          <summary>
+            {row.entity_id} · {t(`channels.publicationDiff_${row.kind}`)}
+          </summary>
+          {row.before && (
+            <>
+              <p>{t('channels.publicationPreviousValues')}</p>
+              <pre>{JSON.stringify(row.before, null, 2)}</pre>
+            </>
+          )}
+          {row.after && (
+            <>
+              <p>{t('channels.publicationCurrentValues')}</p>
+              <pre>{JSON.stringify(row.after, null, 2)}</pre>
+            </>
+          )}
+        </details>
+      ))}
+      <Pagination offset={offset} total={comparison.data?.total ?? 0} onChange={setOffset} />
+    </>
+  );
+};
+
+const Pagination = ({
+  offset,
+  total,
+  onChange
+}: {
+  offset: number;
+  total: number;
+  onChange: (offset: number) => void;
+}) => (
+  <div>
+    {offset > 0 && (
+      <Button variant="ghost" onClick={() => onChange(Math.max(0, offset - PAGE))}>
+        {t('channels.publicationPreviousPage')}
+      </Button>
+    )}
+    {offset + PAGE < total && (
+      <Button variant="ghost" onClick={() => onChange(offset + PAGE)}>
+        {t('channels.publicationNextPage')}
+      </Button>
+    )}
+  </div>
+);
+
+export const PublicationPanel = ({
+  release
+}: {
+  release: Release & { publication: Publication };
+}) => {
+  const workspace = useWorkspaceId();
+  const client = useQueryClient();
+  const plan = release.publication;
+  const [offset, setOffset] = useState(0);
+  const [options, setOptions] = useState(plan.options);
+  const [showComparison, setShowComparison] = useState(false);
+  const currentUser = useQuery(currentUserQuery);
+  const currentWorkspace = useCurrentWorkspace();
+  const canEdit = useCan('schema.edit');
+  const mayApprove = useCan('data.approve');
+  const ownsRelease = currentUser.data?.id === release.created_by;
+  const canApprove =
+    mayApprove &&
+    !ownsRelease &&
+    plan.approval_role !== null &&
+    currentWorkspace?.roles.includes(plan.approval_role);
+  const editable =
+    canEdit &&
+    ownsRelease &&
+    release.captured_at === null &&
+    ['checked', 'blocked', 'failed', 'waiting_reviews'].includes(plan.state);
+  const ready = plan.targets.some(target => target.records > 0);
+  const args = { workspace, channel: release.channel, id: release.id };
+  const report = useQuery({
+    queryKey: ['publication-issues', args, plan.revision, offset],
+    queryFn: () => api.releases.issues({ ...args, offset, limit: PAGE })
+  });
+  const action = useMutation({
+    mutationFn: (command: 'check' | 'confirm' | 'approve' | 'cancel') => {
+      const input = { ...args, revision: plan.revision };
+      return command === 'check'
+        ? api.releases.check({ ...input, options })
+        : api.releases[command](input);
+    },
+    onSuccess: () => {
+      setOffset(0);
+      return client.invalidateQueries({ queryKey: ['releases', workspace, release.channel] });
+    }
+  });
+  const { download } = useDeliveryMutations(workspace, release.channel);
+  const changed = JSON.stringify(options) !== JSON.stringify(plan.options);
+  const failure = action.error ?? report.error ?? download.error;
+  return (
+    <>
+      <h3>{release.name}</h3>
+      <p role="status">{publicationStatus(plan.state)}</p>
+      {failure && <p role="alert">{errorMessage(failure)}</p>}
+      {plan.error && (
+        <p role="alert">
+          {t(
+            plan.error === 'stale_precheck'
+              ? 'channels.publicationChanged'
+              : 'channels.publicationJobError'
+          )}
+        </p>
+      )}
+      {plan.options.timing.mode === 'scheduled' && (
+        <p>
+          {t('channels.publicationPlannedFor', { date: format().dateTime(plan.options.timing.at) })}
+        </p>
+      )}
+      {plan.published_at !== null && (
+        <p>{t('channels.publicationSentAt', { date: format().dateTime(plan.published_at) })}</p>
+      )}
+      {plan.pending_reviews > 0 && (
+        <p>{t('channels.publicationReviewCount', { count: plan.pending_reviews })}</p>
+      )}
+      {plan.approval_role && (
+        <p>{t('channels.publicationRole', { role: plan.approval_label ?? plan.approval_role })}</p>
+      )}
+      {plan.approved_by && plan.approved_at && (
+        <p>
+          {t('channels.publicationApprovedBy', {
+            user: plan.approved_name ?? plan.approved_by,
+            date: format().dateTime(plan.approved_at)
+          })}
+        </p>
+      )}
+      {plan.targets.length > 0 && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('channels.publicationTargets')}</TableHead>
+              <TableHead>{t('channels.deliveryRecords')}</TableHead>
+              <TableHead>{t('common.status')}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {plan.targets.map(target => (
+              <TableRow key={target.id}>
+                <TableCell>
+                  {target.name} · {target.format.toUpperCase()}{' '}
+                  {target.destination === 'file' ? '' : target.destination}
+                </TableCell>
+                <TableCell>{format().number(target.records)}</TableCell>
+                <TableCell>
+                  {t(`channels.publicationTarget_${target.status}`)}
+                  {target.status === 'succeeded' &&
+                    target.run_id &&
+                    target.destination === 'file' && (
+                      <Button
+                        variant="ghost"
+                        onClick={() => download.mutate({ id: target.id, run: target.run_id! })}
+                      >
+                        {t('channels.downloadDelivery')}
+                      </Button>
+                    )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {report.data && report.data.issues.length > 0 && (
+        <>
+          <h3>{t('readiness.issues')}</h3>
+          <ul>
+            {report.data.issues.map(issue => (
+              <li key={JSON.stringify(issue)}>
+                <Link
+                  to="/$workspace/catalog/$entityTypeId/$entityId"
+                  params={{
+                    workspace,
+                    entityTypeId: plan.entity_type_id,
+                    entityId: issue.entity_id
+                  }}
+                >
+                  {report.data?.titles[issue.entity_id] ??
+                    report.data?.titles[issue.product_id] ??
+                    issue.entity_id}
+                </Link>
+                {' · '}
+                {issueReason(issue)}
+                {issue.target_id && (
+                  <>
+                    {' '}
+                    {' · '}
+                    {plan.targets.find(target => target.id === issue.target_id)?.name}
+                  </>
+                )}
+                {editable && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={options.exclusions.includes(issue.product_id)}
+                      onChange={event => {
+                        const exclusions = event.target.checked
+                          ? [...options.exclusions, issue.product_id]
+                          : options.exclusions.filter(id => id !== issue.product_id);
+                        setOptions({ ...options, exclusions });
+                      }}
+                    />
+                    {t('channels.publicationExclude')}
+                  </label>
+                )}
+              </li>
+            ))}
+          </ul>
+          <Pagination offset={offset} total={report.data.total} onChange={setOffset} />
+        </>
+      )}
+      {editable && (
+        <>
+          <PublicationOptionsFields
+            channel={release.channel}
+            locale={release.locale}
+            options={options}
+            onChange={setOptions}
+          />
+          <Button
+            variant="ghost"
+            disabled={
+              action.isPending ||
+              options.targets.length === 0 ||
+              (options.timing.mode === 'scheduled' && options.timing.at === '')
+            }
+            onClick={() => action.mutate('check')}
+          >
+            {t('readiness.checkAgain')}
+          </Button>
+        </>
+      )}
+      {editable && plan.state === 'checked' && (
+        <Button
+          disabled={
+            action.isPending || changed || (!ready && plan.options.timing.mode !== 'after_reviews')
+          }
+          onClick={() => action.mutate('confirm')}
+        >
+          {t('channels.publicationConfirm')}
+        </Button>
+      )}
+      {canApprove && plan.state === 'waiting_approval' && (
+        <Button disabled={action.isPending} onClick={() => action.mutate('approve')}>
+          {t('channels.publicationApprove')}
+        </Button>
+      )}
+      {canEdit &&
+        !plan.targets.some(target => target.run_id !== null) &&
+        plan.state !== 'cancelled' && (
+          <Button
+            variant="ghost"
+            disabled={action.isPending}
+            onClick={() => action.mutate('cancel')}
+          >
+            {t('channels.publicationCancel')}
+          </Button>
+        )}
+      {release.captured_at !== null && (
+        <Button variant="ghost" onClick={() => setShowComparison(!showComparison)}>
+          {t('channels.publicationComparison')}
+        </Button>
+      )}
+      {showComparison && (
+        <PublicationComparison channel={release.channel} id={release.id} revision={plan.revision} />
+      )}
+    </>
+  );
+};

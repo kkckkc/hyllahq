@@ -12,7 +12,8 @@ import { decryptSecret } from '../ai/aiEncryption';
 import { exportChannel } from '../channels/channelExport';
 import { type JobDefinition, LeaseLostError } from '../jobs/jobDefinition';
 import { PermanentJobError } from '../jobs/jobRetry';
-import { canReadReleases } from '../releases/releaseAccess';
+import { canReadReleases, captureAccess, mayApproveRelease } from '../releases/releaseAccess';
+import { policyApplies, publicationOf, targetVersion } from '../releases/publicationPlan';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { runAccess } from '../transfers/transferSupport';
 import { reachAtStart } from '../transfers/runAuthority';
@@ -101,26 +102,35 @@ export const createDeliveryJob = (
     }
     if (run?.status === 'succeeded') return { records: run.records, bytes: run.bytes };
     if (run === null) {
-      // A scheduled delivery that was switched off after it was queued
-      if (!target.enabled) return { skipped: 'The target is disabled' };
-      run = {
-        id: randomUUID(),
-        target_id: target.id,
-        release_id: null,
-        job_run_id: context.runId,
-        trigger_kind: 'schedule',
-        status: 'queued',
-        records: 0,
-        rejected_records: 0,
-        validation_reach: null,
-        bytes: 0,
-        file_id: null,
-        error: null,
-        created_at: new Date(),
-        started_at: null,
-        finished_at: null
-      } satisfies DeliveryRunDb;
-      await db.deliveries.createRun(run);
+      run = await db.core.transaction(async tx => {
+        const current = await tx.deliveries.getTarget(
+          target.workspace_id,
+          target.channel_code,
+          target.id,
+          true
+        );
+        if (!current?.enabled || (await tx.deliveries.hasActiveRun(target.id))) return null;
+        const queued = {
+          id: randomUUID(),
+          target_id: target.id,
+          release_id: null,
+          job_run_id: context.runId,
+          trigger_kind: 'schedule',
+          status: 'queued',
+          records: 0,
+          rejected_records: 0,
+          validation_reach: null,
+          bytes: 0,
+          file_id: null,
+          error: null,
+          created_at: new Date(),
+          started_at: null,
+          finished_at: null
+        } satisfies DeliveryRunDb;
+        await tx.deliveries.createRun(queued);
+        return queued;
+      });
+      if (run === null) return { skipped: 'The target is disabled or has a delivery underway' };
     }
     const started: DeliveryRunDb = {
       ...run,
@@ -141,7 +151,11 @@ export const createDeliveryJob = (
       store?: (tx: DatabaseAdapter) => Promise<string>
     ) => {
       await context.commitChunk(async tx => {
+        const finishedAt = new Date();
         const fileId = store === undefined ? null : await store(tx);
+        if (result.status === 'succeeded' && releaseId !== null) {
+          await tx.releases.markPublished(releaseId, finishedAt);
+        }
         await tx.deliveries.replaceRejections(started.id, rejections);
         await tx.deliveries.updateRun({
           ...started,
@@ -149,7 +163,7 @@ export const createDeliveryJob = (
           file_id: fileId,
           rejected_records: rejectedRecords,
           validation_reach: validationReach,
-          finished_at: result.status === 'queued' ? null : new Date()
+          finished_at: result.status === 'queued' ? null : finishedAt
         });
         return { checkpoint: null, done: 0 };
       });
@@ -165,6 +179,7 @@ export const createDeliveryJob = (
       const channel = await db.locales.getChannel(target.workspace_id, target.channel_code);
       if (channel === null) throw new PermanentJobError('The channel is gone');
       let entities: ExportedEntity[];
+      let checkedPlan: ReturnType<typeof validateDelivery> | undefined;
       if (releaseId === null) {
         entities = await exportChannel(db, channel, target.locale, access);
       } else {
@@ -185,8 +200,48 @@ export const createDeliveryJob = (
           );
         }
         entities = JSON.parse(snapshot) as ExportedEntity[];
+        const row = await db.releases.getSummary(workspaceId, channel.code, releaseId);
+        if (row === null) throw new PermanentJobError('The release is unavailable');
+        const publication = publicationOf(row);
+        if (publication === null) {
+          if (
+            policyApplies(
+              await db.releases.getPolicy(workspaceId),
+              (row.selected_products ?? 0) - (row.excluded_products ?? 0)
+            )
+          ) {
+            throw new PermanentJobError('Publish this release through its delivery plan');
+          }
+        } else {
+          const planned = publication.targets.find(
+            item => item.run_id === started.id && item.id === target.id
+          );
+          const request = await db.releases.getRequest(workspaceId, releaseId);
+          if (!request || !planned || planned.version !== targetVersion(target)) {
+            throw new PermanentJobError('The approved delivery target changed');
+          }
+          await captureAccess(db, request, new Date());
+          if (
+            publication.approval_role !== null &&
+            (publication.approved_by === null ||
+              !(await mayApproveRelease(
+                db,
+                workspaceId,
+                publication.approved_by,
+                publication.approval_role
+              )))
+          ) {
+            throw new PermanentJobError('Release sign-off is no longer valid');
+          }
+          const ids = new Set(planned.entity_ids);
+          checkedPlan = {
+            accepted: entities.filter(entity => ids.has(entity.entity_id)),
+            rejections: planned.rejections,
+            rejectedRecords: new Set(planned.rejections.map(item => item.entity_id)).size
+          };
+        }
       }
-      const validation = validateDelivery(entities, target.validation_rules);
+      const validation = checkedPlan ?? validateDelivery(entities, target.validation_rules);
       rejections = validation.rejections;
       rejectedRecords = validation.rejectedRecords;
       if (rejectedRecords > 0) {

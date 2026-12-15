@@ -136,6 +136,72 @@ for (const { driver, create, skip } of databases) {
       expect(await db.deliveries.listRejections(run.id, 10, 0)).toEqual([]);
     });
 
+    it('tracks a publication revision and its due time independently of job retention', async () => {
+      const id = randomUUID();
+      await db.releases.create({
+        id,
+        workspace_id: 'default',
+        channel_code: 'web',
+        locale: '',
+        name: 'Planned release',
+        created_at: now,
+        created_by: userId,
+        token_id: null,
+        job_run_id: null,
+        selection: { entity_type_id: 'product', ids: ['one'] }
+      });
+      const data = {
+        state: 'checking' as const,
+        entity_type_id: 'product',
+        options: { timing: { mode: 'now' as const }, targets: ['target'], exclusions: [] },
+        targets: [],
+        issues: [],
+        product_ids: [],
+        fingerprint: null,
+        approval_role: null,
+        approval_label: null,
+        approved_by: null,
+        approved_name: null,
+        approved_at: null,
+        previous_release_id: null,
+        pending_reviews: 0,
+        error: null
+      };
+      expect(await db.releases.updatePublication('default', id, 0, { data, due: later })).toBe(
+        true
+      );
+      expect(await db.releases.updatePublication('default', id, 0, { data, due: now })).toBe(false);
+      expect(await db.releases.duePublications(now, 10)).toEqual([]);
+      expect(await db.releases.duePublications(later, 10)).toEqual([
+        { workspace_id: 'default', channel_code: 'web', id }
+      ]);
+      const capture = {
+        captured_at: later,
+        selected_products: 1,
+        excluded_products: 0,
+        records: 1,
+        snapshot: '[]'
+      };
+      expect(
+        await db.releases.updatePublication('default', id, 1, { data, due: null, capture })
+      ).toBe(true);
+      expect(
+        await db.releases.list('default', 'web', { ready: true, offset: 0, limit: 10 })
+      ).toEqual([]);
+      expect(await db.releases.duePublications(later, 10)).toEqual([]);
+      expect(await db.releases.previousPublished('default', 'web', '', 'next')).toBeNull();
+      await db.releases.markPublished(id, later);
+      expect(await db.releases.previousPublished('default', 'web', '', 'next')).toBe(id);
+      expect(await db.releases.getPolicy('default')).toBeNull();
+      await db.releases.setPolicy('default', { role_id: 'approver', above_products: 10 });
+      expect(await db.releases.getPolicy('default')).toEqual({
+        role_id: 'approver',
+        above_products: 10
+      });
+      await db.releases.setPolicy('default', null);
+      expect(await db.releases.getPolicy('default')).toBeNull();
+    });
+
     it('keeps a completed release immutable after its job expires', async () => {
       const jobId = randomUUID();
       await db.jobs.createRun({

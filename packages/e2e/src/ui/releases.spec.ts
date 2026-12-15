@@ -3,6 +3,7 @@ import { createJobServer } from '../../../job-server/src/worker';
 import { loadServerConfig } from '../../../server/src/config';
 import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
 import { createDeliveryJob } from '../../../server/src/domain/deliveries/deliveryJob';
+import { createPublicationJob } from '../../../server/src/domain/releases/publicationJob';
 import { createReleaseJob } from '../../../server/src/domain/releases/releaseJob';
 import { e2eEnv } from '../support/env';
 
@@ -10,7 +11,11 @@ const runJobs = async () => {
   const db = createSqliteDatabase(e2eEnv['SQLITE_PATH']!);
   const server = createJobServer({
     db,
-    definitions: [createReleaseJob(db), createDeliveryJob(db, loadServerConfig(e2eEnv))],
+    definitions: [
+      createReleaseJob(db),
+      createPublicationJob(db),
+      createDeliveryJob(db, loadServerConfig(e2eEnv))
+    ],
     id: 'release-e2e',
     name: 'Release test worker',
     maxConcurrency: 1,
@@ -33,6 +38,10 @@ test('creates a release from the catalog and downloads it through a delivery tar
   page
 }) => {
   await page.goto('/');
+  const target = await page.request.post('/api/workspaces/default/channels/web/deliveries', {
+    data: { name: 'Web file', method: 'file', locale: 'en' }
+  });
+  expect(target.ok()).toBe(true);
   await page
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Product', exact: true })
@@ -43,41 +52,22 @@ test('creates a release from the catalog and downloads it through a delivery tar
   await creation.getByRole('textbox', { name: 'Name' }).fill('Trail release');
   await creation.getByRole('combobox', { name: 'Channel' }).selectOption('web');
   await creation.getByRole('combobox', { name: 'Locale' }).selectOption('en');
-  await creation.getByRole('button', { name: 'Create release' }).click();
+  await creation.getByRole('checkbox', { name: 'Web file' }).check();
+  await creation.getByRole('button', { name: 'Check products' }).click();
 
   const history = page.getByRole('dialog', { name: 'Releases for Web shop' });
-  const release = history.getByRole('row').filter({ hasText: 'Trail release' });
-  await expect(release.getByText('Queued', { exact: true })).toBeVisible();
+  await expect(history.getByText('Checking products', { exact: true })).toBeVisible();
   await runJobs();
-  await expect(release.getByText('Ready', { exact: true })).toBeVisible();
-
-  const target = await page.request.post('/api/workspaces/default/channels/web/deliveries', {
-    data: { name: 'Web file', method: 'file', locale: 'en' }
-  });
-  expect(target.ok()).toBe(true);
-  await page.goto('/default/channels');
-  await page
-    .getByRole('row')
-    .filter({ hasText: 'Web shop' })
-    .getByRole('button', { name: 'Deliveries' })
-    .click();
-  const targetRow = page.getByRole('row').filter({ hasText: 'Web file' });
-  await targetRow.getByRole('button', { name: 'Deliver release' }).click();
-  const send = page.getByRole('dialog', { name: 'Deliver release' });
-  await send.getByRole('combobox', { name: 'Releases' }).selectOption({
-    value: (await send.getByRole('option', { name: /^Trail release/ }).getAttribute('value'))!
-  });
-  await send.getByRole('button', { name: 'Deliver release' }).click();
-  await expect(send).toBeHidden();
-  await runJobs();
-
-  await targetRow.getByRole('button', { name: 'History' }).click();
-  const sent = page
-    .getByRole('dialog', { name: 'Web file' })
-    .getByRole('row')
-    .filter({ hasText: 'Trail release' });
+  await expect(history.getByText('Ready to confirm', { exact: true })).toBeVisible();
+  await history.getByRole('button', { name: 'Confirm publication' }).click();
+  await expect
+    .poll(async () => {
+      await runJobs();
+      return history.getByRole('button', { name: 'Download' }).count();
+    })
+    .toBe(1);
   const download = page.waitForEvent('download');
-  await sent.getByRole('button', { name: 'Download' }).click();
+  await history.getByRole('button', { name: 'Download' }).click();
   expect((await download).suggestedFilename()).toMatch(/\.json$/);
 });
 

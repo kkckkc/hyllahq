@@ -1,0 +1,248 @@
+import { createHash } from 'node:crypto';
+import { setImmediate } from 'node:timers/promises';
+import type { PublicationIssue, ReleasePolicy } from '@hyllahq/api-types/releasesContract';
+import type { DatabaseAdapter } from '../../db/database';
+import { MODEL_READS, withCachedReads } from '../../db/cachedReads';
+import { resolveSelection } from '../bulkActions/selection';
+import { loadCompletenessContext } from '../completeness/completenessService';
+import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
+import { validateDelivery } from '../deliveries/deliveryValidation';
+import type { EntityDb } from '../entities/db/entitiesDatabase';
+import { PermanentJobError } from '../jobs/jobRetry';
+import { readinessOf } from '../readiness/readinessService';
+import {
+  type ExportedEntity,
+  exportEntityValues,
+  isExportedAt,
+  loadExportShaping
+} from '../variants/flattenExport';
+import { captureAccess } from './releaseAccess';
+import { lineageOf, releaseLocaleMatches } from './releaseJob';
+import type { PlannedTarget, PublicationData, ReleaseRequest } from './db/releasesDatabase';
+
+const stableJson = (value: unknown) =>
+  JSON.stringify(value, (_key, item: unknown) => {
+    if (item === null || typeof item !== 'object' || Array.isArray(item)) return item;
+    return Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b)));
+  });
+
+const fingerprint = (value: unknown) =>
+  createHash('sha256').update(stableJson(value)).digest('hex');
+
+export const targetVersion = (target: DeliveryTargetDb) =>
+  fingerprint([
+    target.id,
+    target.locale,
+    target.enabled,
+    target.method,
+    target.format,
+    target.config,
+    target.secret_encrypted,
+    target.validation_rules,
+    target.owner_user_id,
+    target.reach
+  ]);
+
+const describeTarget = ({ method, config }: DeliveryTargetDb) => {
+  switch (method) {
+    case 'file':
+      return 'file';
+    case 'http': {
+      const url = new URL(config.url!);
+      return url.origin + url.pathname;
+    }
+    case 's3':
+      return [config.endpoint, config.bucket, config.prefix].filter(Boolean).join('/');
+    case 'sftp':
+      return [config.host, config.port, config.path].filter(Boolean).join(':');
+  }
+};
+
+export const policyApplies = (policy: ReleasePolicy, products: number) =>
+  policy !== null && (policy.above_products === null || products > policy.above_products);
+
+export const publicationOf = (row: { publication: string | null }) =>
+  row.publication === null ? null : (JSON.parse(row.publication) as PublicationData);
+
+export const buildPublication = async (
+  tx: DatabaseAdapter,
+  request: ReleaseRequest,
+  plan: PublicationData,
+  signal: AbortSignal
+) => {
+  const db = withCachedReads(tx, MODEL_READS);
+  const at = new Date();
+  const access = await captureAccess(db, request, at);
+  const { workspace_id: workspace, channel_code: code, locale, selection } = request;
+  const channel = await db.locales.getChannel(workspace, code);
+  if (!channel || !releaseLocaleMatches(channel.locale_codes, locale)) {
+    throw new PermanentJobError('The channel or its release locale is gone');
+  }
+
+  const products =
+    plan.state === 'waiting_reviews'
+      ? plan.product_ids
+      : await resolveSelection(db, access, workspace, selection);
+  const excluded = new Set(plan.options.exclusions);
+  const selected = new Set(products.filter(id => !excluded.has(id)));
+  const entities = await db.entities.listEntities(workspace, {
+    entity_type_id: selection.entity_type_id,
+    root_ids: [...selected],
+    root_catalog: channel.catalog_code ?? undefined
+  });
+  const byId = new Map(entities.map(entity => [entity.id, entity]));
+  const parents = new Set(entities.map(entity => entity.parent_id));
+  const shaping = await loadExportShaping(db, channel, locale);
+  const issues: PublicationIssue[] = [];
+  const exported = new Map<string, EntityDb[]>();
+  const rootByEntity = new Map<string, string>();
+  const reviewIds = new Set<string>();
+  for (const entity of entities) {
+    const { active, root, depth } = lineageOf(entity, byId);
+    if (!active || !isExportedAt(depth, channel.syndication_level ?? 0, parents.has(entity.id)))
+      continue;
+    const group = exported.get(root) ?? [];
+    group.push(entity);
+    exported.set(root, group);
+    rootByEntity.set(entity.id, root);
+    for (
+      let ancestor: EntityDb | undefined = entity;
+      ancestor;
+      ancestor = byId.get(ancestor.parent_id ?? '')
+    ) {
+      reviewIds.add(ancestor.id);
+    }
+  }
+  const pending =
+    plan.options.timing.mode === 'after_reviews'
+      ? await db.changeRequests.countPending(workspace, [...reviewIds], code, [
+          '',
+          ...shaping.locales
+        ])
+      : 0;
+  if (pending > 0 && plan.state === 'waiting_reviews') return { pending } as const;
+
+  const completeness = await loadCompletenessContext(db, workspace);
+  const rows: ExportedEntity[] = [];
+  for (const [index, product] of products.entries()) {
+    if (index % 25 === 0) await setImmediate();
+    signal.throwIfAborted();
+    const group = exported.get(product);
+    if (!group || !selected.has(product)) {
+      issues.push({
+        product_id: product,
+        entity_id: product,
+        target_id: null,
+        reason: { kind: excluded.has(product) ? 'excluded' : 'ineligible' }
+      });
+      continue;
+    }
+    const [readiness] = await readinessOf(db, workspace, product, access, {
+      channel: code,
+      locale,
+      exported: group.map(entity => entity.id),
+      context: completeness
+    });
+    for (const issue of readiness?.issues ?? []) {
+      for (const entity_id of issue.entity_ids) {
+        issues.push({
+          product_id: product,
+          entity_id,
+          target_id: null,
+          reason: { kind: 'readiness', issue: { ...issue, entity_ids: [entity_id] } }
+        });
+      }
+    }
+    if (readiness?.status === 'blocked') continue;
+    for (const entity of group) {
+      rows.push({
+        entity_id: entity.id,
+        level: lineageOf(entity, byId).depth,
+        values: await exportEntityValues(db, shaping, entity.id)
+      });
+    }
+  }
+  rows.sort((a, b) => a.entity_id.localeCompare(b.entity_id));
+
+  const targets: PlannedTarget[] = [];
+  const sent = new Set<string>();
+  for (const id of [...new Set(plan.options.targets)].sort()) {
+    const target = await db.deliveries.getTarget(workspace, code, id);
+    const available = target?.enabled && target.locale === locale;
+    const validation = available ? validateDelivery(rows, target.validation_rules) : null;
+    const rejected = new Set(validation?.rejections.map(row => rootByEntity.get(row.entity_id)));
+    const accepted = available
+      ? rows.filter(row => !rejected.has(rootByEntity.get(row.entity_id)))
+      : [];
+    for (const rejection of validation?.rejections ?? []) {
+      issues.push({
+        product_id: rootByEntity.get(rejection.entity_id)!,
+        entity_id: rejection.entity_id,
+        target_id: id,
+        reason: { kind: 'validation', rejection }
+      });
+    }
+    for (const row of accepted) sent.add(row.entity_id);
+    targets.push({
+      id,
+      name: target?.name ?? plan.targets.find(item => item.id === id)?.name ?? id,
+      destination: target === null ? '' : describeTarget(target),
+      format: target?.format ?? 'json',
+      records: accepted.length,
+      status: !available ? 'failed' : accepted.length > 0 ? 'pending' : 'skipped',
+      run_id: null,
+      version: available ? targetVersion(target) : null,
+      entity_ids: accepted.map(row => row.entity_id),
+      rejections: validation?.rejections ?? []
+    });
+  }
+  const snapshot = rows.filter(row => sent.has(row.entity_id));
+  const sentProducts = new Set(snapshot.map(row => rootByEntity.get(row.entity_id)));
+  const policy = await db.releases.getPolicy(workspace);
+  const approval_role =
+    policy !== null && policyApplies(policy, sentProducts.size) ? policy.role_id : null;
+  const approval_label =
+    approval_role === null
+      ? null
+      : ((await db.workspaces.getRole(workspace, approval_role))?.label ?? null);
+  return {
+    pending,
+    products,
+    targets,
+    issues,
+    fingerprint: fingerprint([products, targets, issues, snapshot]),
+    capture: {
+      captured_at: at,
+      selected_products: products.length,
+      excluded_products: products.length - sentProducts.size,
+      records: snapshot.length,
+      snapshot: JSON.stringify(snapshot)
+    },
+    approval_role,
+    approval_label,
+    previous_release_id: await db.releases.previousPublished(workspace, code, locale, request.id)
+  };
+};
+
+export const comparePublication = (current: ExportedEntity[], previous: ExportedEntity[]) => {
+  const before = new Map(previous.map(row => [row.entity_id, row]));
+  const after = new Map(current.map(row => [row.entity_id, row]));
+  return [...new Set([...before.keys(), ...after.keys()])].sort().flatMap(entity_id => {
+    const old = before.get(entity_id);
+    const next = after.get(entity_id);
+    if (stableJson(old) === stableJson(next)) return [];
+    return [
+      {
+        entity_id,
+        kind:
+          old === undefined
+            ? ('added' as const)
+            : next === undefined
+              ? ('removed' as const)
+              : ('changed' as const),
+        before: old?.values ?? null,
+        after: next?.values ?? null
+      }
+    ];
+  });
+};

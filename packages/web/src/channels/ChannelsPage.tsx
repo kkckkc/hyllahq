@@ -29,6 +29,7 @@ import { PageHeader } from '../routes/PageHeader';
 import { ChannelAssetsDialog } from './ChannelAssetsDialog';
 import { ChannelDialog } from './ChannelDialog';
 import { ReleasesDialog } from './ReleaseDialogs';
+import { ReleasePolicyDialog } from './ReleasePolicyDialog';
 import { DeliveryTargetsPanel } from './DeliveryTargetsPanel';
 import { describeLevel, TREE_ROLE_LABELS } from './channelDraft';
 import { channelsQuery } from './channelQueries';
@@ -51,6 +52,8 @@ export const ChannelsPage = () => {
   const [releasesOf, setReleasesOf] = useState<Channel | null>(null);
   const canReadReleases = useCan('data.view');
   const canEdit = useCan('schema.edit');
+  const canManagePolicy = useCan('members.manage');
+  const [policyOpen, setPolicyOpen] = useState(false);
 
   const remove = useMutation({
     mutationFn: (code: string) => api.channels.delete({ workspace, channel: code }),
@@ -75,6 +78,11 @@ export const ChannelsPage = () => {
           channels.data ? t('channels.channels2', { count: channels.data.length }) : undefined
         }
       >
+        {canManagePolicy && (
+          <Button variant="ghost" onClick={() => setPolicyOpen(true)}>
+            {t('channels.publicationPolicy')}
+          </Button>
+        )}
         {canEdit && (
           <Button onClick={() => setDialog({ channel: null })}>{t('channels.newChannel')}</Button>
         )}
@@ -218,6 +226,7 @@ export const ChannelsPage = () => {
           onClose={() => setAssetsOf(null)}
         />
       )}
+      {policyOpen && <ReleasePolicyDialog onClose={() => setPolicyOpen(false)} />}
       {releasesOf && (
         <ReleasesDialog
           key={releasesOf.code}

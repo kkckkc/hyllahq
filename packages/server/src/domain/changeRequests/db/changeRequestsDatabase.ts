@@ -40,6 +40,12 @@ export type ChangeRequestFilter = {
 
 /** Proposed changes to values. No method opens a transaction. */
 export type ChangeRequestsDatabase = {
+  countPending(
+    workspace: string,
+    entities: readonly string[],
+    channel: string,
+    locales: readonly string[]
+  ): Promise<number>;
   insertRequest(request: ChangeRequestDb, items: ChangeRequestItemDb[]): Promise<void>;
   getRequest(workspaceId: string, id: string): Promise<ChangeRequestDb | null>;
   listItems(requestId: string): Promise<ChangeRequestItemDb[]>;
