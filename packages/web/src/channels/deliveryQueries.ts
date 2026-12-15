@@ -22,7 +22,8 @@ export const useDeliveryMutations = (workspace: string, channel: string) => {
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['deliveries', workspace] });
   return {
     run: useMutation({
-      mutationFn: (id: string) => api.deliveries.run({ workspace, channel, id }),
+      mutationFn: ({ id, releaseId }: { id: string; releaseId?: string }) =>
+        api.deliveries.run({ workspace, channel, id, release_id: releaseId }),
       onSuccess: refresh
     }),
     remove: useMutation({

@@ -9,6 +9,8 @@ import { decryptSecret } from '../ai/aiEncryption';
 import { exportChannel } from '../channels/channelExport';
 import type { JobDefinition } from '../jobs/jobDefinition';
 import { PermanentJobError } from '../jobs/jobRetry';
+import { canReadReleases } from '../releases/releaseAccess';
+import type { ExportedEntity } from '../variants/flattenExport';
 import { runAccess } from '../transfers/transferSupport';
 import type { DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
 import { DeliveryError, scrubMessage } from './deliveryErrors';
@@ -21,7 +23,10 @@ import { sendSftp } from './senders/sftpSender';
 
 const logger = createLogger('deliveries');
 
-export const deliveryPayloadSchema = z.object({ target_id: z.string() });
+export const deliveryPayloadSchema = z.object({
+  target_id: z.string(),
+  release_id: z.string().optional()
+});
 export type DeliveryPayload = z.infer<typeof deliveryPayloadSchema>;
 
 /** What starts a delivery: scheduled runs and one-off runs both carry the id of the target. */
@@ -85,12 +90,18 @@ export const createDeliveryJob = (
     if (target === null) throw new PermanentJobError('The delivery target is gone');
 
     let run = await db.deliveries.getRunByJobRun(context.runId);
+    const releaseId = context.payload.release_id ?? null;
+    if (releaseId !== (run?.release_id ?? null)) {
+      throw new PermanentJobError('The delivery no longer has its selected release');
+    }
+    if (run?.status === 'succeeded') return { records: run.records, bytes: run.bytes };
     if (run === null) {
       // A scheduled delivery that was switched off after it was queued
       if (!target.enabled) return { skipped: 'The target is disabled' };
       run = {
         id: randomUUID(),
         target_id: target.id,
+        release_id: null,
         job_run_id: context.runId,
         trigger_kind: 'schedule',
         status: 'queued',
@@ -122,8 +133,34 @@ export const createDeliveryJob = (
       );
       const channel = await db.locales.getChannel(target.workspace_id, target.channel_code);
       if (channel === null) throw new PermanentJobError('The channel is gone');
-      const entities = await exportChannel(db, channel, target.locale, access);
-      const file = buildDeliveryFile(entities, target.format, channel.code, new Date());
+      let entities: ExportedEntity[];
+      if (releaseId === null) {
+        entities = await exportChannel(db, channel, target.locale, access);
+      } else {
+        if (!canReadReleases(access)) {
+          throw new PermanentJobError(
+            'The delivery owner no longer has workspace-wide record access'
+          );
+        }
+        const snapshot = await db.releases.readSnapshot(
+          workspaceId,
+          channel.code,
+          target.locale,
+          releaseId
+        );
+        if (snapshot === null) {
+          throw new PermanentJobError(
+            'The release is unavailable for the target channel or locale'
+          );
+        }
+        entities = JSON.parse(snapshot) as ExportedEntity[];
+      }
+      const file = buildDeliveryFile(
+        entities,
+        target.format,
+        channel.code,
+        releaseId === null ? new Date() : started.created_at
+      );
 
       let fileId: string | null = null;
       if (target.method === 'file') {

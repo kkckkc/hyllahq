@@ -21,6 +21,7 @@ import {
   viewWatchSchedule
 } from '@hyllahq/server/domain/savedViews/viewWatchJob';
 import { createConnectorJob } from '@hyllahq/server/domain/connectors/connectorJob';
+import { createReleaseJob } from '@hyllahq/server/domain/releases/releaseJob';
 import { createDeliveryJob } from '@hyllahq/server/domain/deliveries/deliveryJob';
 import { createBulkActionJobs } from '@hyllahq/server/domain/bulkActions/bulkJobs';
 import { createQualityEvaluator } from '@hyllahq/server/domain/quality/qualityEvaluator';
@@ -57,6 +58,7 @@ const main = async () => {
       createViewWatchJob(db),
       createConnectorJob(db),
       createDeliveryJob(db, config),
+      createReleaseJob(db),
       ...createEmailJobs(db, config.email && createEmailSender(config.email))
     ]
   });

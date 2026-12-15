@@ -2,6 +2,30 @@ import type { en } from '../en/messages';
 import type { Translation } from '../translation';
 
 export const channels: Translation<typeof en.channels> = {
+  releases: 'Utgåvor',
+  releasesFor: 'Utgåvor för {{channel}}',
+  createRelease: 'Skapa utgåva',
+  releaseDescription_one:
+    '{{count, num}} vald produkt. Jobbet sparar aktiva poster när det startar.',
+  releaseDescription_other:
+    '{{count, num}} valda produkter. Jobbet sparar aktiva poster när det startar.',
+  releaseNeedsChannel: 'Lägg till en kanal för att skapa en utgåva.',
+  releaseNoLocale: 'Inget språk',
+  releaseQueued: 'I kö',
+  releaseCapturing: 'Sparar utgåva',
+  releaseReady: 'Klar',
+  releaseFailed: 'Misslyckades',
+  releaseCancelled: 'Avbruten',
+  releaseCapturedAt: 'Sparad',
+  releaseExcluded_one: '{{count, num}} produkt utelämnades',
+  releaseExcluded_other: '{{count, num}} produkter utelämnades',
+  releaseSource: 'Utgåva',
+  noReleases: 'Inga utgåvor än.',
+  moreReleases: 'Fler utgåvor',
+  deliverRelease: 'Leverera utgåva',
+  deliverReleaseTo: 'Välj en utgåva att skicka till {{target}} ({{locale}}).',
+  noReadyReleases: 'Inga klara utgåvor för det här språket.',
+  chooseRelease: 'Välj en utgåva',
   imageRenditions: 'Bildformat',
   noRenditionsTheChannelReceives: 'Inga bildformat: kanalen får originalbilderna',
   renditionCode: 'Bildformatets kod',

@@ -33,12 +33,16 @@ import type { EventsDatabase } from '../domain/events/db/eventsDatabase';
 import type { WebhooksDatabase } from '../domain/webhooks/db/webhooksDatabase';
 import type { WorkspaceDatabase } from '../domain/workspace/db/workspaceDatabase';
 
+import type { ReleasesDatabase } from '../domain/releases/db/releasesDatabase';
+
 export type CoreDatabase = {
   driver: 'postgres' | 'sqlite';
   close(): Promise<void>;
   /** Resolves when the database answers a trivial query; rejects otherwise. Used for readiness. */
   ping(): Promise<void>;
   transaction<T>(callback: (db: DatabaseAdapter) => Promise<T>): Promise<T>;
+  /** Reads from one consistent view for the duration of the callback. */
+  readSnapshot<T>(callback: (db: DatabaseAdapter) => Promise<T>): Promise<T>;
   /** Only available on the adapter passed to a transaction callback. */
   savepoint<T>(callback: (db: DatabaseAdapter) => Promise<T>): Promise<T>;
 };
@@ -59,6 +63,7 @@ export type DatabaseAdapter = {
   locales: LocalesDatabase;
   catalogs: CatalogsDatabase;
   deliveries: DeliveriesDatabase;
+  releases: ReleasesDatabase;
   rejections: RejectionsDatabase;
   externalIdentifiers: ExternalIdentifiersDatabase;
   variants: VariantsDatabase;

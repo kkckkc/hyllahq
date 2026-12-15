@@ -26,9 +26,11 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { localesAnywhere } from '@hyllahq/api-types/permissions';
-import { useAccess, useCanSomewhere } from '../auth/workspaceAccess';
+import { useAccess, useCan, useCanSomewhere } from '../auth/workspaceAccess';
 import { entityTypesQuery, familiesQuery } from '../entities/entityTypeQueries';
 import { catalogsQuery } from '../catalogs/catalogQueries';
+import type { Channel } from '@hyllahq/api-types/channelsContract';
+import { CreateReleaseDialog, ReleasesDialog } from '../channels/ReleaseDialogs';
 import { channelsQuery } from '../channels/channelQueries';
 import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
@@ -106,6 +108,10 @@ export const CatalogPage = ({
   const workspace = useWorkspaceId();
   // Creating a record is for those who may edit in some catalog
   const canEdit = useCanSomewhere('data.edit');
+  const canManageChannels = useCan('schema.edit');
+  const canReadWorkspace = useCan('data.view');
+  const canRelease = canManageChannels && canReadWorkspace;
+  const canSelect = canEdit || canRelease;
   const navigate = useNavigate();
   const entityTypes = useQuery(entityTypesQuery(workspace));
   const entityType = entityTypes.data?.find(type => type.id === entityTypeId);
@@ -163,6 +169,8 @@ export const CatalogPage = ({
   // Choosing another filter starts the selection over; paging keeps it
   const selection = useRecordSelection(JSON.stringify([entityTypeId, filter]));
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [releaseOpen, setReleaseOpen] = useState(false);
+  const [releaseChannel, setReleaseChannel] = useState<Channel | null>(null);
   const [savingView, setSavingView] = useState(false);
   const [facetsOpen, setFacetsOpen] = useFacetsOpen();
 
@@ -497,7 +505,7 @@ export const CatalogPage = ({
           {records.error && <p role="alert">{errorMessage(records.error)}</p>}
           {records.data && (
             <>
-              {canEdit && selectedCount > 0 && (
+              {canSelect && selectedCount > 0 && (
                 <div className={styles.selection} role="status">
                   <span>{t('catalog.selected', { total: format().number(selectedCount) })}</span>
                   {!selection.all && total > selection.ids.size && (
@@ -505,9 +513,16 @@ export const CatalogPage = ({
                       {t('catalog.selectAllMatching', { total: format().number(total) })}
                     </Button>
                   )}
-                  <Button size="sm" onClick={() => setBulkOpen(true)}>
-                    {t('catalog.bulkAction')}
-                  </Button>
+                  {canEdit && (
+                    <Button size="sm" onClick={() => setBulkOpen(true)}>
+                      {t('catalog.bulkAction')}
+                    </Button>
+                  )}
+                  {canRelease && (
+                    <Button size="sm" onClick={() => setReleaseOpen(true)}>
+                      {t('channels.createRelease')}
+                    </Button>
+                  )}
                   <Button variant="ghost" tone="neutral" size="sm" onClick={selection.clear}>
                     {t('catalog.clear')}
                   </Button>
@@ -516,7 +531,7 @@ export const CatalogPage = ({
               <Table>
                 <TableHeader>
                   <TableRow>
-                    {canEdit && (
+                    {canSelect && (
                       <TableHead>
                         <Checkbox
                           aria-label={t('common.selectAllOnThisPage')}
@@ -540,7 +555,7 @@ export const CatalogPage = ({
                   {records.data.items.map(
                     ({ entity, title, family_label, values, completeness }) => (
                       <TableRow key={entity.id}>
-                        {canEdit && (
+                        {canSelect && (
                           <TableCell>
                             <Checkbox
                               aria-label={t('catalog.select', { title })}
@@ -629,6 +644,21 @@ export const CatalogPage = ({
           )}
         </div>
       </div>
+      {releaseOpen && selectedCount > 0 && (
+        <CreateReleaseDialog
+          channels={channels.data ?? []}
+          selection={selectionOf(entityTypeId, selection, filter)}
+          selected={selectedCount}
+          onCreated={channel => {
+            setReleaseOpen(false);
+            setReleaseChannel(channel);
+          }}
+          onClose={() => setReleaseOpen(false)}
+        />
+      )}
+      {releaseChannel && (
+        <ReleasesDialog channel={releaseChannel} onClose={() => setReleaseChannel(null)} />
+      )}
       {bulkOpen && (
         <BulkActionDialog
           entityTypeId={entityTypeId}

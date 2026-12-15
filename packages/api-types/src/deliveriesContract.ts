@@ -77,6 +77,7 @@ export type DeliveryConfig = z.infer<typeof deliveryConfigSchema>;
 export const deliveryRunSchema = z.object({
   id: z.string(),
   target_id: z.string(),
+  release_id: z.string().nullable().describe('The release sent, when visible to the caller'),
   status: deliveryRunStatusSchema,
   trigger: deliveryTriggerSchema,
   records: z.number().int().describe('Records in the delivery'),
@@ -193,9 +194,9 @@ export const deliveriesContract = {
         method: 'POST',
         path: '/workspaces/{workspace}/channels/{channel}/deliveries/{id}/run',
         description:
-          'Deliver now: queues a delivery and returns its run, which is followed with runs.list. The hook for systems that deliver when something happens, such as a release being published'
+          'Queues a live delivery or sends a ready release of the target’s channel and locale. Returns the run, which is followed with runs.list'
       })
-      .input(targetParams)
+      .input(targetParams.extend({ release_id: z.string().optional() }))
       .output(deliveryRunSchema),
     runs: {
       list: oc

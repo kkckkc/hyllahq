@@ -33,8 +33,47 @@ import { SqliteAssetDeliveryDatabase } from '../domain/assets/db/sqliteAssetDeli
 import { SqliteAssetLinksDatabase } from '../domain/assets/db/sqliteAssetLinks';
 import { SqliteAssetsDatabase } from '../domain/assets/db/sqliteAssets';
 import { SqliteWorkspaceDatabase } from '../domain/workspace/db/sqliteWorkspace';
+import { SqliteReleasesDatabase } from '../domain/releases/db/sqliteReleases';
 import type { DatabaseAdapter } from './database';
 import { runSqliteMigrations } from './migrate';
+
+const sqliteRepositories = (db: Database.Database): Omit<DatabaseAdapter, 'core'> => ({
+  auth: new SqliteAuthDatabase(db),
+  apiTokens: new SqliteApiTokensDatabase(db),
+  jobs: new SqliteJobsDatabase(db),
+  jobFiles: new SqliteJobFilesDatabase(db),
+  importSources: new SqliteImportSourcesDatabase(db),
+  workspaces: new SqliteWorkspaceDatabase(db),
+  attributes: new SqliteAttributesDatabase(db),
+  entities: new SqliteEntitiesDatabase(db),
+  values: new SqliteValuesDatabase(db),
+  conflicts: new SqliteConflictsDatabase(db),
+  locales: new SqliteLocalesDatabase(db),
+  catalogs: new SqliteCatalogsDatabase(db),
+  deliveries: new SqliteDeliveriesDatabase(db),
+  rejections: new SqliteRejectionsDatabase(db),
+  externalIdentifiers: new SqliteExternalIdentifiersDatabase(db),
+  variants: new SqliteVariantsDatabase(db),
+  categories: new SqliteCategoriesDatabase(db),
+  relations: new SqliteRelationsDatabase(db),
+  merges: new SqliteMergesDatabase(db),
+  requirements: new SqliteRequirementsDatabase(db),
+  completeness: new SqliteCompletenessDatabase(db),
+  quality: new SqliteQualityDatabase(db),
+  audit: new SqliteAuditDatabase(db),
+  history: new SqliteHistoryDatabase(db),
+  events: new SqliteEventsDatabase(db),
+  webhooks: new SqliteWebhooksDatabase(db),
+  assets: new SqliteAssetsDatabase(db),
+  assetLinks: new SqliteAssetLinksDatabase(db),
+  assetDelivery: new SqliteAssetDeliveryDatabase(db),
+  notifications: new SqliteNotificationsDatabase(db),
+  savedViews: new SqliteSavedViewsDatabase(db),
+  ai: new SqliteAiDatabase(db),
+  changeRequests: new SqliteChangeRequestsDatabase(db),
+  translations: new SqliteTranslationsDatabase(db),
+  releases: new SqliteReleasesDatabase(db)
+});
 
 export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   const db = new Database(path);
@@ -43,40 +82,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   db.pragma('busy_timeout = 5000');
   runSqliteMigrations(db);
 
-  const auth = new SqliteAuthDatabase(db);
-  const apiTokens = new SqliteApiTokensDatabase(db);
-  const jobs = new SqliteJobsDatabase(db);
-  const jobFiles = new SqliteJobFilesDatabase(db);
-  const importSources = new SqliteImportSourcesDatabase(db);
-  const workspaces = new SqliteWorkspaceDatabase(db);
-  const attributes = new SqliteAttributesDatabase(db);
-  const entities = new SqliteEntitiesDatabase(db);
-  const values = new SqliteValuesDatabase(db);
-  const conflicts = new SqliteConflictsDatabase(db);
-  const locales = new SqliteLocalesDatabase(db);
-  const catalogs = new SqliteCatalogsDatabase(db);
-  const deliveries = new SqliteDeliveriesDatabase(db);
-  const rejections = new SqliteRejectionsDatabase(db);
-  const externalIdentifiers = new SqliteExternalIdentifiersDatabase(db);
-  const variants = new SqliteVariantsDatabase(db);
-  const categories = new SqliteCategoriesDatabase(db);
-  const relations = new SqliteRelationsDatabase(db);
-  const merges = new SqliteMergesDatabase(db);
-  const requirements = new SqliteRequirementsDatabase(db);
-  const completeness = new SqliteCompletenessDatabase(db);
-  const quality = new SqliteQualityDatabase(db);
-  const audit = new SqliteAuditDatabase(db);
-  const history = new SqliteHistoryDatabase(db);
-  const events = new SqliteEventsDatabase(db);
-  const webhooks = new SqliteWebhooksDatabase(db);
-  const assets = new SqliteAssetsDatabase(db);
-  const assetLinks = new SqliteAssetLinksDatabase(db);
-  const assetDelivery = new SqliteAssetDeliveryDatabase(db);
-  const notifications = new SqliteNotificationsDatabase(db);
-  const savedViews = new SqliteSavedViewsDatabase(db);
-  const ai = new SqliteAiDatabase(db);
-  const changeRequests = new SqliteChangeRequestsDatabase(db);
-  const translations = new SqliteTranslationsDatabase(db);
+  const repositories = sqliteRepositories(db);
 
   // There is a single connection, so transactions are queued rather than interleaved. Statements
   // issued outside a transaction while one is open still become part of it.
@@ -84,40 +90,7 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
   let savepointCounter = 0;
 
   const inTransaction: DatabaseAdapter = {
-    auth,
-    apiTokens,
-    jobs,
-    jobFiles,
-    importSources,
-    workspaces,
-    attributes,
-    entities,
-    values,
-    conflicts,
-    locales,
-    catalogs,
-    deliveries,
-    rejections,
-    externalIdentifiers,
-    variants,
-    categories,
-    relations,
-    merges,
-    requirements,
-    completeness,
-    quality,
-    audit,
-    history,
-    events,
-    webhooks,
-    assets,
-    assetLinks,
-    assetDelivery,
-    notifications,
-    savedViews,
-    ai,
-    changeRequests,
-    translations,
+    ...repositories,
     core: {
       driver: 'sqlite',
       close: async () => {
@@ -127,6 +100,9 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
         db.prepare('SELECT 1').get();
       },
       transaction: async callback => callback(inTransaction),
+      readSnapshot: async () => {
+        throw new Error('Start a read snapshot on the root database adapter');
+      },
       savepoint: async callback => {
         const name = `savepoint_${savepointCounter++}`;
         db.exec(`SAVEPOINT ${name}`);
@@ -142,41 +118,8 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
     }
   };
 
-  return {
-    auth,
-    apiTokens,
-    jobs,
-    jobFiles,
-    importSources,
-    workspaces,
-    attributes,
-    entities,
-    values,
-    conflicts,
-    locales,
-    catalogs,
-    deliveries,
-    rejections,
-    externalIdentifiers,
-    variants,
-    categories,
-    relations,
-    merges,
-    requirements,
-    completeness,
-    quality,
-    audit,
-    history,
-    events,
-    webhooks,
-    assets,
-    assetLinks,
-    assetDelivery,
-    notifications,
-    savedViews,
-    ai,
-    changeRequests,
-    translations,
+  const adapter: DatabaseAdapter = {
+    ...repositories,
     core: {
       driver: 'sqlite',
       close: async () => {
@@ -187,6 +130,29 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
       },
       savepoint: async () => {
         throw new Error('Savepoints require a transaction-bound database adapter');
+      },
+      readSnapshot: async callback => {
+        if (path === ':memory:') return adapter.core.transaction(callback);
+        const reader = new Database(path, { readonly: true, fileMustExist: true });
+        try {
+          reader.exec('BEGIN');
+          const snapshot: DatabaseAdapter = {
+            ...sqliteRepositories(reader),
+            core: {
+              ...inTransaction.core,
+              ping: async () => {
+                reader.prepare('SELECT 1').get();
+              },
+              transaction: async work => work(snapshot),
+              savepoint: async () => {
+                throw new Error('Savepoints are unavailable in read snapshots');
+              }
+            }
+          };
+          return await callback(snapshot);
+        } finally {
+          reader.close();
+        }
       },
       transaction: async callback => {
         const previous = transactionTail;
@@ -209,4 +175,5 @@ export const createSqliteDatabase = (path: string): DatabaseAdapter => {
       }
     }
   };
+  return adapter;
 };
