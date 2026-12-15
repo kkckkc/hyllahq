@@ -302,3 +302,100 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.tag[data-status="service"],
+.tag[data-status="job-sending"],
+.tag[data-status="job-in_progress"] {
+  --tone: var(--review);
+}
+
+.tag[data-status="job-completed"] {
+  --tone: var(--color-primary-fg);
+}
+
+.tag[data-status="job-cancelled"] {
+  --tone: var(--color-foreground-muted);
+}
+
+.select {
+  padding: 0.375rem 0.5rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.jobs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.jobsHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.jobsTitle {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.jobList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 0.5rem;
+}
+
+.job {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 0.375rem);
+  background: var(--color-surface);
+  font-size: 0.8125rem;
+}
+
+.jobTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.jobName {
+  overflow: hidden;
+  color: var(--color-foreground-strong);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jobMeta {
+  color: var(--color-foreground-muted);
+  font-size: 0.75rem;
+}
+
+.jobMessage {
+  margin: 0;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.jobActions {
+  display: flex;
+  gap: 0.25rem;
+}

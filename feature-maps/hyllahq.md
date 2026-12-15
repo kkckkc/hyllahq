@@ -262,7 +262,7 @@
       records, attributes and locales the user can edit are listed.
       - @id:hh.localization.translation-queue.progress
         Each language shows how much of it is translated and up to date. A queue lists values that are missing,
-        outdated or in review, with a filter for each status.
+        outdated, in review or at a translation service, with a filter for each status.
       - @id:hh.localization.translation-queue.side-by-side
         Each value is shown with its source next to the translation. For an outdated translation, the words
         added to or removed from the source since it was translated are marked. A translation that still holds
@@ -273,6 +273,22 @@
       - @id:hh.localization.translation-queue.review
         When a language requires review, a translation saved in the queue is submitted for approval as a change
         request. The record stays as it is, and the value is listed as in review until the request is decided.
+
+    - @id:hh.localization.translation-services
+      Users can send what is left to translate into a language to a translation service that a plugin adds, from
+      the Translations page or the API, and get the translations back without typing them in.
+      - @id:hh.localization.translation-services.jobs
+        A job takes the missing and outdated values the user may edit, optionally of one entity type, and they
+        leave the queue while the service works on them. Each job shows its status and how many values were
+        returned, are waiting or were refused; it can be checked at once or cancelled, which puts the values not
+        returned back in the queue.
+      - @id:hh.localization.translation-services.return
+        Returned translations are written to the records as they arrive, replacing outdated translations, or
+        submitted for approval when the language requires review. A translation whose source changed while it
+        was at the service shows as outdated.
+      - @id:hh.localization.translation-services.provenance
+        A returned translation shows which service and job it came from, who sent it, when it was returned,
+        the source it was translated from and what the service told about it, such as the translator.
 
     - @id:hh.localization.completeness
       Every record is scored for each channel and locale as the share of the values its channels require that are
@@ -814,6 +830,9 @@
     - @id:hh.extensibility.plugin-connectors @status:partial
       Connectors of plugins send records to other systems and take changes back as background runs, started through the
       API.
+    - @id:hh.extensibility.plugin-translation-services
+      Translation services of plugins are sent jobs of values to translate and asked for the translations until
+      the jobs are done (see hh.localization.translation-services).
     - @id:hh.extensibility.plugin-ai-providers
       AI providers of plugins can be asked for values beside the built-in one, and their proposals are
       reviewed the same way (see hh.ai).

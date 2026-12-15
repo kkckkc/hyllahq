@@ -1,5 +1,10 @@
 import type { TranslationQueueStatus } from '@hyllahq/api-types/translationsContract';
-import { infiniteQueryOptions, queryOptions, useMutation } from '@tanstack/react-query';
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  useMutation,
+  useQueryClient
+} from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
@@ -62,5 +67,73 @@ export const useMarkCurrent = () => {
         locale,
         channel
       })
+  });
+};
+
+/** The translation services plugins add; empty when there are none. */
+export const translationServicesQuery = (workspace: string) =>
+  queryOptions({
+    queryKey: [...translationsKey(workspace), 'services'],
+    queryFn: () => api.translations.services({ workspace }),
+    staleTime: Number.POSITIVE_INFINITY
+  });
+
+/** How often jobs a service is working on are read again while they are shown. */
+const JOB_REFRESH_MS = 15_000;
+
+export const translationJobsQuery = (workspace: string, locale: string | undefined) =>
+  queryOptions({
+    queryKey: [...translationsKey(workspace), 'jobs', locale ?? null],
+    queryFn: () => api.translations.jobs({ workspace, locale: locale!, limit: 10 }),
+    enabled: locale !== undefined,
+    refetchInterval: query =>
+      query.state.data?.items.some(job => job.status === 'sending' || job.status === 'in_progress')
+        ? JOB_REFRESH_MS
+        : false
+  });
+
+/** Where the latest translation a service returned for a value came from. */
+export const translationProvenanceQuery = (
+  workspace: string,
+  { locale, entity_id, attribute_id, channel }: TranslationAddress
+) =>
+  queryOptions({
+    queryKey: [
+      ...translationsKey(workspace),
+      'provenance',
+      entity_id,
+      attribute_id,
+      locale,
+      channel
+    ],
+    queryFn: () =>
+      api.translations.provenance({ workspace, entity_id, attribute_id, locale, channel })
+  });
+
+/** Sends the values still to translate into a language to a translation service. */
+export const useSendTranslationJob = () => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: {
+      locale: string;
+      service: string;
+      name?: string;
+      entity_type_id?: string;
+    }) => api.translations.sendJob({ workspace, ...input }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: translationsKey(workspace) })
+  });
+};
+
+/** Asks the service for a job now, or cancels it. */
+export const useTranslationJobAction = () => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: 'check' | 'cancel' }) =>
+      action === 'check'
+        ? api.translations.checkJob({ workspace, id })
+        : api.translations.cancelJob({ workspace, id }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: translationsKey(workspace) })
   });
 };

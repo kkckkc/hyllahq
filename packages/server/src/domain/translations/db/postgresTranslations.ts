@@ -1,9 +1,16 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
   TranslationCounts,
+  TranslationJobDb,
+  TranslationJobItemCount,
+  TranslationJobItemDb,
+  TranslationJobItemStatus,
+  TranslationJobQuery,
+  TranslationJobStatus,
   TranslationQueueFilter,
   TranslationScope,
   TranslationsDatabase,
+  TranslationStage,
   TranslationWorkRow
 } from './translationsDatabase';
 
@@ -41,7 +48,11 @@ export class PostgresTranslationsDatabase
             WHERE r.workspace_id = ${workspaceId} AND r.entity_id = s.entity_id
               AND r.status = 'pending' AND ci.attribute_id = s.attribute_id
               AND ci.locale = ${locale} AND ci.channel = s.channel
-            ORDER BY r.created_at DESC, r.id LIMIT 1) AS change_request_id
+            ORDER BY r.created_at DESC, r.id LIMIT 1) AS change_request_id,
+          EXISTS (SELECT 1 FROM translation_job_item j
+            WHERE j.workspace_id = ${workspaceId} AND j.entity_id = s.entity_id
+              AND j.attribute_id = s.attribute_id AND j.locale = ${locale}
+              AND j.channel = s.channel AND j.status = 'sent') AS at_service
         FROM src s
         JOIN entity e ON e.workspace_id = ${workspaceId} AND e.id = s.entity_id
         JOIN attribute a ON a.workspace_id = ${workspaceId} AND a.id = s.attribute_id
@@ -67,13 +78,34 @@ export class PostgresTranslationsDatabase
       )`;
   }
 
+  /** Which rows of `work` are at a stage. */
+  private stage(stage: TranslationStage) {
+    const sql = this.sql;
+    switch (stage) {
+      case 'open':
+        return sql`(change_request_id IS NULL AND NOT at_service)`;
+      case 'at_service':
+        return sql`at_service`;
+      case 'in_review':
+        return sql`(change_request_id IS NOT NULL AND NOT at_service)`;
+    }
+  }
+
+  // sql.json(null) sends SQL NULL; source_value is NOT NULL and expects a JSON null
+  private json(value: unknown) {
+    return this.sql`${JSON.stringify(value ?? null)}::text::jsonb`;
+  }
+
+  private nullableJson(value: unknown) {
+    return value === null || value === undefined ? null : this.json(value);
+  }
+
   async listQueue(workspaceId: string, filter: TranslationQueueFilter) {
     const sql = this.sql;
     const rows = await sql<TranslationWorkRow[]>`
       ${this.work(workspaceId, filter)}
-      SELECT * FROM work
-      WHERE status = ANY(${[...filter.statuses]}::text[])
-        AND change_request_id IS ${filter.inReview ? sql`NOT NULL` : sql`NULL`}
+      SELECT entity_id, entity_type_id, attribute_id, channel, status, change_request_id FROM work
+      WHERE status = ANY(${[...filter.statuses]}::text[]) AND ${this.stage(filter.stage)}
         ${
           filter.after === undefined
             ? sql``
@@ -90,11 +122,12 @@ export class PostgresTranslationsDatabase
     const rows = await this.sql<TranslationCounts[]>`
       ${this.work(workspaceId, scope)}
       SELECT COUNT(*)::int AS total,
-        COUNT(*) FILTER (WHERE status = 'missing' AND change_request_id IS NULL)::int AS missing,
-        COUNT(*) FILTER (WHERE status = 'outdated' AND change_request_id IS NULL)::int
-          AS outdated,
-        COUNT(*) FILTER (WHERE status <> 'done' AND change_request_id IS NOT NULL)::int
-          AS in_review
+        COUNT(*) FILTER (WHERE status = 'missing' AND ${this.stage('open')})::int AS missing,
+        COUNT(*) FILTER (WHERE status = 'outdated' AND ${this.stage('open')})::int AS outdated,
+        COUNT(*) FILTER (WHERE status <> 'done' AND ${this.stage('in_review')})::int
+          AS in_review,
+        COUNT(*) FILTER (WHERE status <> 'done' AND ${this.stage('at_service')})::int
+          AS at_service
       FROM work
     `.catch(normalizePostgresError);
     return rows[0]!;
@@ -117,5 +150,143 @@ export class PostgresTranslationsDatabase
       ORDER BY s.sequence DESC, c.ordinal DESC LIMIT 1
     `.catch(normalizePostgresError);
     return rows[0] === undefined ? null : { value: rows[0].new_value };
+  }
+
+  async insertJob(job: TranslationJobDb, items: readonly TranslationJobItemDb[]) {
+    const sql = this.sql;
+    await sql`
+      INSERT INTO translation_job (id, workspace_id, service, name, locale, source_locale, status,
+        external_id, message, created_by, created_at, updated_at, completed_at)
+      VALUES (${job.id}, ${job.workspace_id}, ${job.service}, ${job.name}, ${job.locale},
+        ${job.source_locale}, ${job.status}, ${job.external_id}, ${job.message},
+        ${job.created_by}, ${job.created_at}, ${job.updated_at}, ${job.completed_at})
+    `.catch(normalizePostgresError);
+    for (const item of items) {
+      await sql`
+        INSERT INTO translation_job_item (job_id, key, workspace_id, entity_id, attribute_id,
+          locale, channel, source_value, source_sequence, status, value, details,
+          change_request_id, error, returned_at)
+        VALUES (${item.job_id}, ${item.key}, ${item.workspace_id}, ${item.entity_id},
+          ${item.attribute_id}, ${item.locale}, ${item.channel}, ${this.json(item.source_value)},
+          ${item.source_sequence}, ${item.status}, ${this.nullableJson(item.value)},
+          ${this.nullableJson(item.details)}, ${item.change_request_id}, ${item.error},
+          ${item.returned_at})
+      `.catch(normalizePostgresError);
+    }
+  }
+
+  async getJob(workspaceId: string, id: string) {
+    const rows = await this.sql<TranslationJobDb[]>`
+      SELECT * FROM translation_job WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async listJobs(workspaceId: string, query: TranslationJobQuery) {
+    const sql = this.sql;
+    const rows = await sql<TranslationJobDb[]>`
+      SELECT * FROM translation_job
+      WHERE workspace_id = ${workspaceId}
+        ${query.locale === undefined ? sql`` : sql`AND locale = ${query.locale}`}
+        ${
+          query.before === undefined
+            ? sql``
+            : sql`AND (created_at, id) < (${query.before.created_at}, ${query.before.id})`
+        }
+      ORDER BY created_at DESC, id DESC LIMIT ${query.limit}
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
+  async listJobsInProgress() {
+    const rows = await this.sql<TranslationJobDb[]>`
+      SELECT * FROM translation_job WHERE status = 'in_progress' ORDER BY created_at, id
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
+  async updateJob(job: TranslationJobDb, previousStatus: TranslationJobStatus) {
+    const result = await this.sql`
+      UPDATE translation_job SET name = ${job.name}, status = ${job.status},
+        external_id = ${job.external_id}, message = ${job.message}, updated_at = ${job.updated_at},
+        completed_at = ${job.completed_at}
+      WHERE workspace_id = ${job.workspace_id} AND id = ${job.id} AND status = ${previousStatus}
+    `.catch(normalizePostgresError);
+    return result.count > 0;
+  }
+
+  async listItems(
+    jobId: string,
+    filter: { status?: TranslationJobItemStatus; limit?: number } = {}
+  ) {
+    const sql = this.sql;
+    const rows = await sql<TranslationJobItemDb[]>`
+      SELECT * FROM translation_job_item
+      WHERE job_id = ${jobId}
+        ${filter.status === undefined ? sql`` : sql`AND status = ${filter.status}`}
+      ORDER BY key
+      ${filter.limit === undefined ? sql`` : sql`LIMIT ${filter.limit}`}
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
+  async getItems(jobId: string, keys: readonly string[]) {
+    const rows = await this.sql<TranslationJobItemDb[]>`
+      SELECT * FROM translation_job_item
+      WHERE job_id = ${jobId} AND key = ANY(${[...keys]}::text[]) ORDER BY key
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
+  async updateItem(item: TranslationJobItemDb) {
+    await this.sql`
+      UPDATE translation_job_item SET status = ${item.status},
+        value = ${this.nullableJson(item.value)}, details = ${this.nullableJson(item.details)},
+        change_request_id = ${item.change_request_id}, error = ${item.error},
+        returned_at = ${item.returned_at}
+      WHERE job_id = ${item.job_id} AND key = ${item.key}
+    `.catch(normalizePostgresError);
+  }
+
+  async closeSentItems(jobId: string, status: 'failed' | 'cancelled', error: string | null) {
+    const result = await this.sql`
+      UPDATE translation_job_item SET status = ${status}, error = ${error}
+      WHERE job_id = ${jobId} AND status = 'sent'
+    `.catch(normalizePostgresError);
+    return result.count;
+  }
+
+  async countItems(jobIds: readonly string[]) {
+    const rows = await this.sql<TranslationJobItemCount[]>`
+      SELECT job_id, status, COUNT(*)::int AS count FROM translation_job_item
+      WHERE job_id = ANY(${[...jobIds]}::text[]) GROUP BY job_id, status
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
+  async listItemsOfRequest(workspaceId: string, requestId: string) {
+    const rows = await this.sql<TranslationJobItemDb[]>`
+      SELECT * FROM translation_job_item
+      WHERE workspace_id = ${workspaceId} AND change_request_id = ${requestId}
+      ORDER BY job_id, key
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
+  async latestReturned(
+    workspaceId: string,
+    address: { entity_id: string; attribute_id: string; locale: string; channel: string }
+  ) {
+    const rows = await this.sql<TranslationJobItemDb[]>`
+      SELECT * FROM translation_job_item
+      WHERE workspace_id = ${workspaceId} AND entity_id = ${address.entity_id}
+        AND attribute_id = ${address.attribute_id} AND locale = ${address.locale}
+        AND channel = ${address.channel} AND status IN ('applied', 'submitted')
+      ORDER BY returned_at DESC, job_id DESC LIMIT 1
+    `.catch(normalizePostgresError);
+    const item = rows[0];
+    if (item === undefined) return null;
+    const job = await this.getJob(workspaceId, item.job_id);
+    return job === null ? null : { job, item };
   }
 }

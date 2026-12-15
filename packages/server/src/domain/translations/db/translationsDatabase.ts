@@ -31,10 +31,15 @@ export type TranslationScope = {
   attributeIds?: readonly string[];
 };
 
+/**
+ * Where a value still to translate is in the work: `open` to translate, `at_service` sent to a
+ * translation service that has not returned it, `in_review` proposed by a pending change request.
+ */
+export type TranslationStage = 'open' | 'at_service' | 'in_review';
+
 export type TranslationQueueFilter = TranslationScope & {
   statuses: readonly Exclude<TranslationWorkStatus, 'done'>[];
-  /** True for only the values a pending change request proposes, false for only the others. */
-  inReview: boolean;
+  stage: TranslationStage;
   /** Continues after this value, in the order of the list. */
   after?: Pick<TranslationWorkRow, 'entity_id' | 'attribute_id' | 'channel'>;
   limit: number;
@@ -49,6 +54,73 @@ export type TranslationCounts = {
   outdated: number;
   /** Missing or outdated, with a translation waiting for approval */
   in_review: number;
+  /** Missing or outdated, sent to a translation service that has not returned it */
+  at_service: number;
+};
+
+export type TranslationJobStatus = 'sending' | 'in_progress' | 'completed' | 'failed' | 'cancelled';
+
+/** A job sent to a translation service, translating values of one locale from its fallback. */
+export type TranslationJobDb = {
+  id: string;
+  workspace_id: string;
+  /** The full code of the service, `<plugin>.<code>` */
+  service: string;
+  name: string;
+  locale: string;
+  source_locale: string;
+  status: TranslationJobStatus;
+  /** The id the service knows the job by; null until it is sent */
+  external_id: string | null;
+  /** What the service said last, such as why it failed */
+  message: string | null;
+  created_by: string | null;
+  created_at: Date;
+  updated_at: Date;
+  completed_at: Date | null;
+};
+
+/**
+ * Where a value of a job stands: `sent` and not returned yet, `applied` to the record, `submitted`
+ * for review as a change request, `failed` when it could not be written or the job failed, or
+ * `cancelled` with the job before it was returned.
+ */
+export type TranslationJobItemStatus = 'sent' | 'applied' | 'submitted' | 'failed' | 'cancelled';
+
+export type TranslationJobItemDb = {
+  job_id: string;
+  key: string;
+  workspace_id: string;
+  entity_id: string;
+  attribute_id: string;
+  locale: string;
+  /** `''` when not channel specific */
+  channel: string;
+  /** The source value as it was sent */
+  source_value: unknown;
+  /** The change sequence of the source when it was sent */
+  source_sequence: number;
+  status: TranslationJobItemStatus;
+  /** The translation returned; null until then */
+  value: unknown;
+  /** What the service told about the translation, kept as its provenance */
+  details: Record<string, unknown> | null;
+  change_request_id: string | null;
+  error: string | null;
+  returned_at: Date | null;
+};
+
+export type TranslationJobItemCount = {
+  job_id: string;
+  status: TranslationJobItemStatus;
+  count: number;
+};
+
+export type TranslationJobQuery = {
+  locale?: string;
+  /** Only jobs created before this one, newest first */
+  before?: { created_at: Date; id: string };
+  limit: number;
 };
 
 export type TranslationsDatabase = {
@@ -68,4 +140,37 @@ export type TranslationsDatabase = {
     channel: string,
     sequence: number
   ): Promise<{ value: unknown } | null>;
+
+  insertJob(job: TranslationJobDb, items: readonly TranslationJobItemDb[]): Promise<void>;
+  getJob(workspaceId: string, id: string): Promise<TranslationJobDb | null>;
+  /** Newest first. */
+  listJobs(workspaceId: string, query: TranslationJobQuery): Promise<TranslationJobDb[]>;
+  /** The jobs of every workspace that a service is working on, oldest first. */
+  listJobsInProgress(): Promise<TranslationJobDb[]>;
+  /** Saves the job if its status still matches what the caller read. */
+  updateJob(job: TranslationJobDb, previousStatus: TranslationJobStatus): Promise<boolean>;
+  /** The items of a job in key order, optionally only those of a status. */
+  listItems(
+    jobId: string,
+    filter?: { status?: TranslationJobItemStatus; limit?: number }
+  ): Promise<TranslationJobItemDb[]>;
+  getItems(jobId: string, keys: readonly string[]): Promise<TranslationJobItemDb[]>;
+  updateItem(item: TranslationJobItemDb): Promise<void>;
+  /** Moves every item of a job still at the service to another status. Returns how many. */
+  closeSentItems(
+    jobId: string,
+    status: Extract<TranslationJobItemStatus, 'failed' | 'cancelled'>,
+    error: string | null
+  ): Promise<number>;
+  countItems(jobIds: readonly string[]): Promise<TranslationJobItemCount[]>;
+  /** The items whose translation a change request proposes. */
+  listItemsOfRequest(workspaceId: string, requestId: string): Promise<TranslationJobItemDb[]>;
+  /**
+   * The latest translation returned for a value, applied or submitted for review, with its job;
+   * null when no service returned one.
+   */
+  latestReturned(
+    workspaceId: string,
+    address: { entity_id: string; attribute_id: string; locale: string; channel: string }
+  ): Promise<{ job: TranslationJobDb; item: TranslationJobItemDb } | null>;
 };

@@ -2,6 +2,7 @@ import type { PluginAiProvider } from '@hyllahq/server/plugins/aiProviders';
 import type { PluginConnector } from '@hyllahq/server/plugins/connectors';
 import type { PluginRule } from '@hyllahq/server/plugins/rules';
 import type { ServerPlugin } from '@hyllahq/server/plugins/serverPlugin';
+import type { PluginTranslationService } from '@hyllahq/server/plugins/translationServices';
 import { z } from 'zod';
 import { type Dimensions, dimensionsType } from './definition';
 
@@ -83,6 +84,44 @@ const jsonConnector: PluginConnector<ExampleConfig> = {
   }
 };
 
+const translationStateSchema = z.object({
+  status: z.enum(['in_progress', 'completed', 'failed', 'cancelled']),
+  message: z.string().optional(),
+  translations: z.array(
+    z.object({
+      key: z.string(),
+      value: z.unknown(),
+      details: z.record(z.string(), z.unknown()).optional()
+    })
+  )
+});
+
+/** Where the translation jobs of the other system are, beside the address of the connector. */
+const jobUrl = (config: ExampleConfig, id?: string) =>
+  new URL(`translation-jobs${id === undefined ? '' : `/${encodeURIComponent(id)}`}`, urlOf(config));
+
+/** Sends jobs to a translation management system over JSON, and asks for them until done. */
+const jsonTranslations: PluginTranslationService<ExampleConfig> = {
+  code: 'tms',
+  label: 'Translation management (JSON)',
+  submit: async (job, { config, signal }) => {
+    // The id of the job lets the other system create it once when it is sent again
+    const response = await request(jobUrl(config), config, {
+      method: 'PUT',
+      body: JSON.stringify(job),
+      signal
+    });
+    return z.object({ external_id: z.string() }).parse(await response.json());
+  },
+  poll: async (external_id, { config, signal }) => {
+    const response = await request(jobUrl(config, external_id), config, { signal });
+    return translationStateSchema.parse(await response.json());
+  },
+  cancel: async (external_id, { config, signal }) => {
+    await request(jobUrl(config, external_id), config, { method: 'DELETE', signal });
+  }
+};
+
 /** Drafts a description from what the record holds. A real provider would ask a model. */
 const templateProvider: PluginAiProvider<ExampleConfig> = {
   code: 'template',
@@ -148,5 +187,6 @@ export const examplePlugin: ServerPlugin = {
   entityTypes: [{ code: 'parcel', label: 'Parcel', baseGroups: ['example.shipping'] }],
   rules: [totalWeight],
   connectors: [jsonConnector],
-  aiProviders: [templateProvider]
+  aiProviders: [templateProvider],
+  translationServices: [jsonTranslations]
 };

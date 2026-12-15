@@ -4,7 +4,13 @@ import { access } from './accessMeta';
 import { localeCodeSchema } from './localesContract';
 import { scopeSchema } from './valuesContract';
 
-export const TRANSLATION_QUEUE_STATUSES = ['todo', 'missing', 'outdated', 'in_review'] as const;
+export const TRANSLATION_QUEUE_STATUSES = [
+  'todo',
+  'missing',
+  'outdated',
+  'in_review',
+  'at_service'
+] as const;
 export const translationQueueStatusSchema = z.enum(TRANSLATION_QUEUE_STATUSES);
 export type TranslationQueueStatus = z.infer<typeof translationQueueStatusSchema>;
 
@@ -15,7 +21,11 @@ const countsSchema = z.object({
   in_review: z
     .number()
     .int()
-    .describe('Missing or outdated, with a translation waiting for approval')
+    .describe('Missing or outdated, with a translation waiting for approval'),
+  at_service: z
+    .number()
+    .int()
+    .describe('Missing or outdated, sent to a translation service that has not returned it')
 });
 
 export const translationLanguageSchema = countsSchema.extend({
@@ -67,6 +77,100 @@ export type TranslationItem = z.infer<typeof translationItemSchema>;
 
 const workspaceParam = z.object({ workspace: z.string() });
 const localeParams = workspaceParam.extend({ locale: localeCodeSchema });
+const jobParams = workspaceParam.extend({ id: z.string() });
+
+/** The most values one job to a translation service takes. */
+export const MAX_TRANSLATION_JOB_VALUES = 5000;
+
+export const translationServiceSchema = z.object({
+  code: z.string().describe('The code of the service, `<plugin>.<code>`'),
+  label: z.string()
+});
+
+export const TRANSLATION_JOB_STATUSES = [
+  'sending',
+  'in_progress',
+  'completed',
+  'failed',
+  'cancelled'
+] as const;
+export const translationJobStatusSchema = z.enum(TRANSLATION_JOB_STATUSES);
+export type TranslationJobStatus = z.infer<typeof translationJobStatusSchema>;
+
+const personSchema = z.object({ id: z.string(), name: z.string() }).nullable();
+
+export const translationJobSchema = z.object({
+  id: z.string(),
+  service: z.string(),
+  service_label: z
+    .string()
+    .nullable()
+    .describe('The label of the service; null when its plugin is no longer installed'),
+  name: z.string(),
+  locale: localeCodeSchema,
+  source_locale: localeCodeSchema,
+  status: translationJobStatusSchema.describe(
+    'sending: being sent to the service; in_progress: the service is translating; completed, ' +
+      'failed or cancelled: done, with what was returned until then kept'
+  ),
+  external_id: z.string().nullable().describe('The id the service knows the job by'),
+  message: z.string().nullable().describe('What the service said last, such as why it failed'),
+  created_by: personSchema,
+  created_at: z.string(),
+  updated_at: z.string(),
+  completed_at: z.string().nullable(),
+  items: z
+    .object({
+      total: z.number().int(),
+      sent: z.number().int().describe('Not returned yet'),
+      applied: z.number().int().describe('Returned and written to the record'),
+      submitted: z.number().int().describe('Returned and submitted for review'),
+      failed: z.number().int().describe('Not written, see failed_items of the job'),
+      cancelled: z.number().int().describe('Not returned before the job was cancelled')
+    })
+    .describe('The values of the job by where they stand')
+});
+
+export type TranslationJob = z.infer<typeof translationJobSchema>;
+
+export const translationJobDetailSchema = translationJobSchema.extend({
+  failed_items: z
+    .array(
+      z.object({
+        entity_id: z.string(),
+        attribute_id: z.string(),
+        channel: scopeSchema,
+        error: z.string().nullable()
+      })
+    )
+    .describe('Values that could not be written, at most 100')
+});
+
+export type TranslationJobDetail = z.infer<typeof translationJobDetailSchema>;
+
+export const translationProvenanceSchema = z
+  .object({
+    job_id: z.string(),
+    job_name: z.string(),
+    service: z.string(),
+    service_label: z.string().nullable(),
+    external_id: z.string().nullable(),
+    requested_by: personSchema.describe('Who sent the job'),
+    returned_at: z.string(),
+    status: z
+      .enum(['applied', 'submitted'])
+      .describe('Written to the record, or submitted for review as a change request'),
+    change_request_id: z.string().nullable(),
+    source_locale: localeCodeSchema,
+    source_value: z.unknown().describe('The source as it was sent'),
+    details: z
+      .record(z.string(), z.unknown())
+      .nullable()
+      .describe('What the service told about the translation, such as the translator or engine')
+  })
+  .describe('Where a translation returned by a translation service came from');
+
+export type TranslationProvenance = z.infer<typeof translationProvenanceSchema>;
 
 /**
  * Work through translations one language at a time. A language can be translated when it has a
@@ -137,6 +241,105 @@ export const translationsContract = {
           result: z.enum(['applied', 'submitted']),
           change_request_id: z.string().nullable()
         })
+      ),
+    services: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/translations/services',
+        description: 'The translation services that plugins add, which values can be sent to'
+      })
+      .input(workspaceParam)
+      .output(z.array(translationServiceSchema)),
+    sendJob: oc
+      .meta(access({ capability: 'data.edit', locale: 'locale' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/translations/{locale}/jobs',
+        description:
+          'Sends values to translate into the locale to a translation service, as one job. ' +
+          `Without items, every missing and outdated value the caller may edit is sent (at most ${MAX_TRANSLATION_JOB_VALUES}); ` +
+          'values already at a service or in review are left out. The job server sends the job ' +
+          'and then checks it regularly, writing translations as they are returned'
+      })
+      .input(
+        localeParams.extend({
+          service: z.string(),
+          name: z.string().trim().min(1).max(200).optional(),
+          entity_type_id: z.string().optional(),
+          items: z
+            .array(
+              z.object({ entity_id: z.string(), attribute_id: z.string(), channel: scopeSchema })
+            )
+            .min(1)
+            .max(MAX_TRANSLATION_JOB_VALUES)
+            .optional()
+            .describe('Only these values, each of which must be missing or outdated')
+        })
       )
+      .output(translationJobSchema),
+    jobs: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/translations/jobs',
+        description: 'Jobs sent to translation services, newest first'
+      })
+      .input(
+        workspaceParam.extend({
+          locale: localeCodeSchema.optional(),
+          cursor: z.string().optional().describe('next_cursor of the page before'),
+          limit: z.coerce.number().int().min(1).max(100).default(20)
+        })
+      )
+      .output(
+        z.object({
+          items: z.array(translationJobSchema),
+          next_cursor: z.string().nullable().describe('Null on the last page')
+        })
+      ),
+    job: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({ method: 'GET', path: '/workspaces/{workspace}/translations/jobs/{id}' })
+      .input(jobParams)
+      .output(translationJobDetailSchema),
+    checkJob: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/translations/jobs/{id}/check',
+        description: 'Asks the service for the job now instead of at the next regular check'
+      })
+      .input(jobParams)
+      .output(translationJobSchema),
+    cancelJob: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/translations/jobs/{id}/cancel',
+        description:
+          'Stops a job that is not done. Translations returned until then are kept; the values ' +
+          'not returned go back to the queue'
+      })
+      .input(jobParams)
+      .output(translationJobSchema),
+    provenance: oc
+      .meta(access({ capability: 'data.view', entity: ['entity_id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/translations/provenance',
+        description:
+          'Where the latest translation a service returned for a value came from; 404 when no ' +
+          'service returned one'
+      })
+      .input(
+        workspaceParam.extend({
+          entity_id: z.string(),
+          attribute_id: z.string(),
+          locale: localeCodeSchema,
+          channel: scopeSchema
+        })
+      )
+      .output(translationProvenanceSchema)
   }
 };

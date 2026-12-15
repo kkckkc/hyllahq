@@ -21,6 +21,11 @@ import {
   viewWatchSchedule
 } from '@hyllahq/server/domain/savedViews/viewWatchJob';
 import { createConnectorJob } from '@hyllahq/server/domain/connectors/connectorJob';
+import {
+  createTranslationPollJob,
+  createTranslationSendJob,
+  translationPollSchedule
+} from '@hyllahq/server/domain/translations/translationJobs';
 import { createReleaseJob } from '@hyllahq/server/domain/releases/releaseJob';
 import { createDeliveryJob } from '@hyllahq/server/domain/deliveries/deliveryJob';
 import { createBulkActionJobs } from '@hyllahq/server/domain/bulkActions/bulkJobs';
@@ -44,7 +49,8 @@ const main = async () => {
     ...maintenanceSchedules,
     assetRightsSchedule,
     assetPhashSchedule,
-    viewWatchSchedule
+    viewWatchSchedule,
+    translationPollSchedule
   ]);
 
   const server = createJobServer({
@@ -57,6 +63,8 @@ const main = async () => {
       ...createAssetJobs(db, storage),
       createViewWatchJob(db),
       createConnectorJob(db),
+      createTranslationSendJob(db),
+      createTranslationPollJob(db),
       createDeliveryJob(db, config),
       createReleaseJob(db),
       ...createEmailJobs(db, config.email && createEmailSender(config.email))
