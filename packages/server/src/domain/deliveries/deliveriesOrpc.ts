@@ -13,9 +13,11 @@ import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { encryptSecret } from '../ai/aiEncryption';
+import { PermanentJobError } from '../jobs/jobRetry';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { coversRun, reachAtStart, requiredReach } from '../transfers/runAuthority';
-import { readFileBytes } from '../transfers/transferSupport';
+import { canReadReleases, requireReleaseAccess } from '../releases/releaseAccess';
+import { readFileBytes, runAccess } from '../transfers/transferSupport';
 import { isViewable } from '../workspace/recordAccess';
 import type { DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
 import {
@@ -50,6 +52,7 @@ const requireTarget = async (context: Context, workspace: string, channel: strin
 const toApiRun = (context: Context, target: DeliveryTargetDb, run: DeliveryRunDb): DeliveryRun => ({
   id: run.id,
   target_id: run.target_id,
+  release_id: canReadReleases(context.event.context.access!) ? run.release_id : null,
   status: run.status,
   trigger: run.trigger_kind,
   records: run.records,
@@ -58,7 +61,13 @@ const toApiRun = (context: Context, target: DeliveryTargetDb, run: DeliveryRunDb
   // What the file holds is what the owner could see, so a download needs all of that
   can_download:
     run.file_id !== null &&
-    coversRun(context.event.context.access!, requiredReach({ reach: target.reach }), 'data.view'),
+    (run.release_id !== null
+      ? canReadReleases(context.event.context.access!)
+      : coversRun(
+          context.event.context.access!,
+          requiredReach({ reach: target.reach }),
+          'data.view'
+        )),
   error: run.error,
   created_at: run.created_at.toISOString(),
   started_at: run.started_at?.toISOString() ?? null,
@@ -242,22 +251,49 @@ const router = base.router({
     }),
 
     run: base.deliveries.run.handler(async ({ input, context }) => {
-      const target = await requireTarget(context, input.workspace, input.channel, input.id);
-      if (await context.db.deliveries.hasActiveRun(target.id)) {
-        throw new ORPCError('CONFLICT', {
-          message: 'A delivery of this target is already underway'
-        });
-      }
-      const run = await context.db.core.transaction(async tx => {
+      const { workspace, channel, id, release_id } = input;
+      return context.db.core.transaction(async tx => {
+        const target = found(
+          await tx.deliveries.getTarget(workspace, channel, id, true),
+          'Delivery target not found'
+        );
+        if (await tx.deliveries.hasActiveRun(target.id)) {
+          throw new ORPCError('CONFLICT', {
+            message: 'A delivery of this target is already underway'
+          });
+        }
+        if (release_id !== undefined) {
+          requireReleaseAccess(context.event.context.access!);
+          const release = found(
+            await tx.releases.getSummary(workspace, channel, release_id),
+            'Release not found'
+          );
+          if (release.captured_at === null || release.locale !== target.locale) {
+            throw new ORPCError('BAD_REQUEST', {
+              message: 'Choose a ready release of the target locale'
+            });
+          }
+          const owner = await runAccess(tx, workspace, target.owner_user_id, {
+            reach: target.reach,
+            token_grant: null
+          }).catch(error => {
+            if (error instanceof PermanentJobError) {
+              throw new ORPCError('FORBIDDEN', { message: error.message });
+            }
+            throw error;
+          });
+          requireReleaseAccess(owner.access);
+        }
         const queued = await enqueueJob(
           tx,
           deliveryJobType,
-          { target_id: target.id },
+          { target_id: target.id, release_id },
           { workspaceId: input.workspace, createdBy: context.event.context.user.id }
         );
         const created: DeliveryRunDb = {
           id: randomUUID(),
           target_id: target.id,
+          release_id: release_id ?? null,
           job_run_id: queued.id,
           trigger_kind: 'manual',
           status: 'queued',
@@ -270,9 +306,8 @@ const router = base.router({
           finished_at: null
         };
         await tx.deliveries.createRun(created);
-        return created;
+        return toApiRun(context, target, created);
       });
-      return toApiRun(context, target, run);
     }),
 
     runs: {

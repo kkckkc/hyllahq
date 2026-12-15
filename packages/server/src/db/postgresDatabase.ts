@@ -33,6 +33,7 @@ import { PostgresAssetLinksDatabase } from '../domain/assets/db/postgresAssetLin
 import { PostgresAssetsDatabase } from '../domain/assets/db/postgresAssets';
 import { PostgresWebhooksDatabase } from '../domain/webhooks/db/postgresWebhooks';
 import { PostgresWorkspaceDatabase } from '../domain/workspace/db/postgresWorkspace';
+import { PostgresReleasesDatabase } from '../domain/releases/db/postgresReleases';
 import type { DatabaseAdapter } from './database';
 import { runPostgresMigrations } from './migrate';
 
@@ -50,6 +51,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   locales: new PostgresLocalesDatabase(sql),
   catalogs: new PostgresCatalogsDatabase(sql),
   deliveries: new PostgresDeliveriesDatabase(sql),
+  releases: new PostgresReleasesDatabase(sql),
   rejections: new PostgresRejectionsDatabase(sql),
   externalIdentifiers: new PostgresExternalIdentifiersDatabase(sql),
   variants: new PostgresVariantsDatabase(sql),
@@ -80,6 +82,9 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
       await sql`SELECT 1`;
     },
     transaction: async callback => callback(transactionAdapter(sql)),
+    readSnapshot: async () => {
+      throw new Error('Start a read snapshot on the root database adapter');
+    },
     savepoint: async <T>(callback: (db: DatabaseAdapter) => Promise<T>) =>
       (await sql.savepoint(savepoint => callback(transactionAdapter(savepoint)))) as T
   }
@@ -123,6 +128,7 @@ export const createPostgresDatabase = async (
     locales: new PostgresLocalesDatabase(sql),
     catalogs: new PostgresCatalogsDatabase(sql),
     deliveries: new PostgresDeliveriesDatabase(sql),
+    releases: new PostgresReleasesDatabase(sql),
     rejections: new PostgresRejectionsDatabase(sql),
     externalIdentifiers: new PostgresExternalIdentifiersDatabase(sql),
     variants: new PostgresVariantsDatabase(sql),
@@ -153,6 +159,12 @@ export const createPostgresDatabase = async (
       savepoint: async () => {
         throw new Error('Savepoints require a transaction-bound database adapter');
       },
+      readSnapshot: async <T>(callback: (db: DatabaseAdapter) => Promise<T>) =>
+        (
+          await sql.begin('ISOLATION LEVEL REPEATABLE READ READ ONLY', async tx => ({
+            value: await callback(transactionAdapter(tx))
+          }))
+        ).value as T,
       transaction: async <T>(callback: (db: DatabaseAdapter) => Promise<T>) =>
         (
           await sql.begin(async tx => ({

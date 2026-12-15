@@ -34,6 +34,7 @@ export type DeliveryTargetDb = {
 export type DeliveryRunDb = {
   id: string;
   target_id: string;
+  release_id: string | null;
   /** Null once the job run has been purged. */
   job_run_id: string | null;
   trigger_kind: 'manual' | 'schedule';
@@ -58,7 +59,12 @@ export type LatestDeliveryDb = {
 export type DeliveriesDatabase = {
   /** By name. */
   listTargets(workspaceId: string, channelCode: string): Promise<DeliveryTargetDb[]>;
-  getTarget(workspaceId: string, channelCode: string, id: string): Promise<DeliveryTargetDb | null>;
+  getTarget(
+    workspaceId: string,
+    channelCode: string,
+    id: string,
+    forUpdate?: boolean
+  ): Promise<DeliveryTargetDb | null>;
   /** For the job, which only knows the id. */
   getTargetById(id: string): Promise<DeliveryTargetDb | null>;
   /** Throws a `unique` DatabaseError when the channel has a target of the name. */

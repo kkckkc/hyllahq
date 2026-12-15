@@ -1,0 +1,130 @@
+import { setImmediate } from 'node:timers/promises';
+import { RELEASE_JOB_TYPE } from '@hyllahq/api-types/releasesContract';
+import { ORPCError } from '@orpc/server';
+import { z } from 'zod';
+import { MODEL_READS, withCachedReads } from '../../db/cachedReads';
+import type { DatabaseAdapter } from '../../db/database';
+import { resolveSelection } from '../bulkActions/selection';
+import type { EntityDb } from '../entities/db/entitiesDatabase';
+import type { JobDefinition } from '../jobs/jobDefinition';
+import { CancelledJobError, PermanentJobError } from '../jobs/jobRetry';
+import {
+  type ExportedEntity,
+  exportEntityValues,
+  isExportedAt,
+  loadExportShaping
+} from '../variants/flattenExport';
+import type { ReleaseCapture, ReleaseRequest } from './db/releasesDatabase';
+import { captureAccess } from './releaseAccess';
+
+export const releaseJobType = {
+  type: RELEASE_JOB_TYPE,
+  payloadSchema: z.object({ release_id: z.string() })
+};
+
+export const releaseLocaleMatches = (codes: readonly string[], locale: string) =>
+  locale === '' || codes.includes(locale);
+
+const lineageOf = (entity: EntityDb, byId: ReadonlyMap<string, EntityDb>) => {
+  let root = entity;
+  let active = root.status === 'active';
+  let depth = 0;
+  while (root.parent_id !== null) {
+    root = byId.get(root.parent_id)!;
+    active &&= root.status === 'active';
+    depth++;
+  }
+  return { root: root.id, active, depth };
+};
+
+const capture = async (
+  tx: DatabaseAdapter,
+  request: ReleaseRequest,
+  signal: AbortSignal
+): Promise<ReleaseCapture> => {
+  const at = new Date();
+  const db = withCachedReads(tx, MODEL_READS);
+  const access = await captureAccess(db, request, at);
+  const { workspace_id: workspace, channel_code, locale, selection } = request;
+  const channel = await db.locales.getChannel(workspace, channel_code);
+  if (!channel || !releaseLocaleMatches(channel.locale_codes, locale)) {
+    throw new PermanentJobError('The channel or its release locale is gone');
+  }
+
+  const roots =
+    selection.ids === undefined
+      ? await resolveSelection(db, access, workspace, selection)
+      : [...new Set(selection.ids)];
+  const entities = await db.entities.listEntities(workspace, {
+    entity_type_id: selection.entity_type_id,
+    root_ids: roots,
+    root_catalog: channel.catalog_code ?? undefined
+  });
+  const byId = new Map(entities.map(entity => [entity.id, entity]));
+  const parents = new Set(entities.map(entity => entity.parent_id));
+  const shaping = await loadExportShaping(db, channel, locale);
+  const included = new Set<string>();
+  const exported: ExportedEntity[] = [];
+  for (const [index, entity] of entities.entries()) {
+    // Let SQLite's worker service its heartbeats during an otherwise synchronous series of reads.
+    if (index % 100 === 0) await setImmediate();
+    signal.throwIfAborted();
+    const { root, depth, active } = lineageOf(entity, byId);
+    if (!active || !isExportedAt(depth, channel.syndication_level ?? 0, parents.has(entity.id))) {
+      continue;
+    }
+    exported.push({
+      entity_id: entity.id,
+      level: depth,
+      values: await exportEntityValues(db, shaping, entity.id)
+    });
+    included.add(root);
+  }
+  if (exported.length === 0) {
+    throw new PermanentJobError('The selection has no active records that this channel exports');
+  }
+  return {
+    captured_at: at,
+    selected_products: roots.length,
+    excluded_products: roots.length - included.size,
+    records: exported.length,
+    snapshot: JSON.stringify(exported)
+  };
+};
+
+export const createReleaseJob = (
+  db: DatabaseAdapter
+): JobDefinition<z.infer<typeof releaseJobType.payloadSchema>> => ({
+  ...releaseJobType,
+  handler: async context => {
+    const {
+      workspaceId,
+      runId,
+      signal,
+      payload: { release_id: id }
+    } = context;
+    if (workspaceId === null) throw new PermanentJobError('The release has no workspace');
+    const request = await db.releases.getRequest(workspaceId, id);
+    if (request?.job_run_id !== runId) throw new PermanentJobError('The release is gone');
+    if (context.checkpoint === id) return null;
+
+    const captured = await db.core
+      .readSnapshot(tx => capture(tx, request, signal))
+      .catch(error => {
+        if (error instanceof ORPCError) throw new PermanentJobError(error.message);
+        throw error;
+      });
+    await context.commitChunk(async tx => {
+      if ((await tx.jobs.getRunForUpdate(runId))?.cancel_requested_at != null) {
+        throw new CancelledJobError();
+      }
+      signal.throwIfAborted();
+      await captureAccess(tx, request, new Date());
+      if (!(await tx.releases.complete(workspaceId, id, runId, captured))) {
+        throw new PermanentJobError('The release could not be completed');
+      }
+      return { checkpoint: id, done: captured.records, total: captured.records };
+    });
+    return { records: captured.records };
+  }
+});

@@ -24,6 +24,7 @@ import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
+import { DeliverReleaseDialog, ReleaseHistoryLabel } from './ReleaseDialogs';
 import { METHOD_LABELS, DeliveryTargetDialog } from './DeliveryTargetDialog';
 import { deliveriesQuery, deliveryRunsQuery, useDeliveryMutations } from './deliveryQueries';
 
@@ -67,6 +68,7 @@ const RunsTable = ({
           <TableHeader>
             <TableRow>
               <TableHead>{t('common.status')}</TableHead>
+              <TableHead>{t('channels.releaseSource')}</TableHead>
               <TableHead>{t('channels.deliveryStarted')}</TableHead>
               <TableHead>{t('channels.deliveryRecords')}</TableHead>
               <TableHead>{t('channels.deliveryDetails')}</TableHead>
@@ -76,6 +78,11 @@ const RunsTable = ({
             {list.map(run => (
               <TableRow key={run.id}>
                 <TableCell>{STATUS_LABELS[run.status]}</TableCell>
+                <TableCell>
+                  {run.release_id === null ? null : (
+                    <ReleaseHistoryLabel channel={channel} id={run.release_id} />
+                  )}
+                </TableCell>
                 <TableCell>{new Date(run.started_at ?? run.created_at).toLocaleString()}</TableCell>
                 <TableCell>{run.records}</TableCell>
                 <TableCell>
@@ -110,10 +117,12 @@ export const DeliveryTargetsPanel = ({
 }) => {
   const workspace = useWorkspaceId();
   const canEdit = useCan('schema.edit');
+  const canReadReleases = useCan('data.view');
   const targets = useQuery(deliveriesQuery(workspace, channel.code));
   const { run, remove, toggle } = useDeliveryMutations(workspace, channel.code);
   const [editing, setEditing] = useState<{ target: DeliveryTarget | null } | null>(null);
   const [history, setHistory] = useState<DeliveryTarget | null>(null);
+  const [releaseTarget, setReleaseTarget] = useState<DeliveryTarget | null>(null);
   const failure = targets.error ?? run.error ?? remove.error ?? toggle.error;
   const list = targets.data ?? [];
 
@@ -180,10 +189,20 @@ export const DeliveryTargetsPanel = ({
                               tone="neutral"
                               size="sm"
                               disabled={run.isPending}
-                              onClick={() => run.mutate(target.id)}
+                              onClick={() => run.mutate({ id: target.id })}
                             >
                               {t('channels.deliverNow')}
                             </Button>
+                            {canReadReleases && (
+                              <Button
+                                variant="ghost"
+                                tone="neutral"
+                                size="sm"
+                                onClick={() => setReleaseTarget(target)}
+                              >
+                                {t('channels.deliverRelease')}
+                              </Button>
+                            )}
                             <Button
                               variant="ghost"
                               tone="neutral"
@@ -234,6 +253,9 @@ export const DeliveryTargetsPanel = ({
             target={editing.target}
             onClose={() => setEditing(null)}
           />
+        )}
+        {releaseTarget && (
+          <DeliverReleaseDialog target={releaseTarget} onClose={() => setReleaseTarget(null)} />
         )}
         {history && (
           <Dialog open onOpenChange={open => !open && setHistory(null)}>

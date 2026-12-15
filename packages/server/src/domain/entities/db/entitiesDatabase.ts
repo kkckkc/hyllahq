@@ -59,6 +59,8 @@ export type EntityFilter = {
   in_catalogs?: readonly string[];
   /** Only the roots this search matches, and every variant below them. */
   matching_roots?: EntityMatchFilter;
+  /** Only the named roots and their variants. */
+  root_ids?: readonly string[];
 };
 
 /**

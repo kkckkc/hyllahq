@@ -110,12 +110,13 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
 
   async createRun(run: DeliveryRunDb) {
     this.run(
-      `INSERT INTO delivery_run (id, target_id, job_run_id, trigger_kind, status, records, bytes,
+      `INSERT INTO delivery_run (id, target_id, release_id, job_run_id, trigger_kind, status, records, bytes,
          file_id, error, created_at, started_at, finished_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         run.id,
         run.target_id,
+        run.release_id,
         run.job_run_id,
         run.trigger_kind,
         run.status,

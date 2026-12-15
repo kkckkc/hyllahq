@@ -685,6 +685,14 @@
       last status and the history of every target. A delivery holds what the user who saved the target can see and
       stops if that user is deactivated; credentials are stored encrypted and never shown again.
 
+    - @id:hh.integration.channel-releases
+      Administrators with workspace-wide record access can create a release for one channel and locale from checked
+      products or all records matching the catalog filters. A background job captures the shaped channel export of
+      eligible active records and variants as it starts. The release shows when it was captured, the export count and
+      how many selected products were excluded. Later edits to records or the channel do not change the release.
+      Administrators can manually send a ready release to a matching delivery target and see it in the target's
+      delivery history. Scheduled deliveries continue to send live channel data.
+
     - @id:hh.integration.channel-readiness
       A record's Readiness tab shows, for each channel, what keeps it back and what warns, per locale and for every
       record the channel is sent at its syndication level: required values that are missing (a value a fallback locale

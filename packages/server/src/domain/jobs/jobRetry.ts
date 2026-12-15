@@ -8,6 +8,14 @@ export class PermanentJobError extends Error {
   }
 }
 
+/** Thrown when a handler observes a cancellation before committing its work. */
+export class CancelledJobError extends Error {
+  constructor() {
+    super('Cancelled');
+    this.name = 'CancelledJobError';
+  }
+}
+
 /** The wait after the given (1-based) attempt failed. */
 export const retryDelayMs = (attempt: number) =>
   RETRY_DELAYS_MS[Math.min(Math.max(attempt, 1), RETRY_DELAYS_MS.length) - 1]!;

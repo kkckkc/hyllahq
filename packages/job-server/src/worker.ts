@@ -6,7 +6,11 @@ import {
   type JobChunk,
   LeaseLostError
 } from '@hyllahq/server/domain/jobs/jobDefinition';
-import { PermanentJobError, retryDelayMs } from '@hyllahq/server/domain/jobs/jobRetry';
+import {
+  CancelledJobError,
+  PermanentJobError,
+  retryDelayMs
+} from '@hyllahq/server/domain/jobs/jobRetry';
 import {
   materializeDueSchedules,
   recoverExpiredRuns
@@ -182,7 +186,10 @@ export const createJobServer = (options: JobServerOptions) => {
 
       if (givenUp === 'lease lost') {
         logger.warn(`Lost the lease for ${label}; leaving it to lease recovery`);
-      } else if (givenUp === 'cancelled') {
+      } else if (
+        givenUp === 'cancelled' ||
+        (outcome && !outcome.ok && outcome.error instanceof CancelledJobError)
+      ) {
         await settle({ status: 'cancelled', error: 'Cancelled' });
         logger.info(`Cancelled ${label}`);
       } else if (givenUp === 'timeout' || !outcome) {
