@@ -20,6 +20,11 @@ export const localeSchema = z.object({
     .nullable()
     .describe('The locale tried next when this one has no value'),
   enabled: z.boolean().describe('Switched off locales are no longer offered for editing'),
+  review_translations: z
+    .boolean()
+    .describe(
+      'Translations saved in the translation queue are submitted for review instead of applied'
+    ),
   created_at: z.string()
 });
 
@@ -46,7 +51,8 @@ export const localesContract = {
         workspaceParam.extend({
           code: localeCodeSchema,
           label,
-          fallback_code: localeCodeSchema.nullable().default(null)
+          fallback_code: localeCodeSchema.nullable().default(null),
+          review_translations: z.boolean().default(false)
         })
       )
       .output(localeSchema),
@@ -61,7 +67,8 @@ export const localesContract = {
         localeParams.extend({
           label: label.optional(),
           fallback_code: localeCodeSchema.nullable().optional(),
-          enabled: z.boolean().optional()
+          enabled: z.boolean().optional(),
+          review_translations: z.boolean().optional()
         })
       )
       .output(localeSchema),

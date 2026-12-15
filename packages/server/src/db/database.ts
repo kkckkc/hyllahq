@@ -27,6 +27,7 @@ import type { ImportSourcesDatabase } from '../domain/importSources/db/importSou
 import type { ChangeRequestsDatabase } from '../domain/changeRequests/db/changeRequestsDatabase';
 import type { ConflictsDatabase } from '../domain/conflicts/db/conflictsDatabase';
 import type { VariantsDatabase } from '../domain/variants/db/variantsDatabase';
+import type { TranslationsDatabase } from '../domain/translations/db/translationsDatabase';
 import type { ValuesDatabase } from '../domain/values/db/valuesDatabase';
 import type { EventsDatabase } from '../domain/events/db/eventsDatabase';
 import type { WebhooksDatabase } from '../domain/webhooks/db/webhooksDatabase';
@@ -76,6 +77,7 @@ export type DatabaseAdapter = {
   assetDelivery: AssetDeliveryDatabase;
   notifications: NotificationsDatabase;
   changeRequests: ChangeRequestsDatabase;
+  translations: TranslationsDatabase;
   savedViews: SavedViewsDatabase;
   ai: AiDatabase;
 };

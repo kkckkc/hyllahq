@@ -34,6 +34,7 @@ import { routes } from './routes';
 import { search } from './search';
 import { settings } from './settings';
 import { transfers } from './transfers';
+import { translations } from './translations';
 import { types } from './types';
 import { users } from './users';
 import { workspaces } from './workspaces';
@@ -75,6 +76,7 @@ export const sv = {
   search,
   settings,
   transfers,
+  translations,
   types,
   users,
   workspaces

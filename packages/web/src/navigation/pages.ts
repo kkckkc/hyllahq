@@ -198,6 +198,19 @@ export const PAGES = [
     to: '/$workspace/completeness'
   },
   {
+    id: 'translations',
+    get label() {
+      return t('translations.title');
+    },
+    section: 'manage',
+    group: 'quality',
+    to: '/$workspace/translations',
+    visible: canEditRecords,
+    get keywords() {
+      return t('navigation.keywordsTranslations');
+    }
+  },
+  {
     id: 'quality',
     get label() {
       return t('common.quality');

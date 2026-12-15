@@ -1,6 +1,7 @@
 import { t } from '../i18n/i18n';
 import type { Locale } from '@hyllahq/api-types/localesContract';
 import { Button } from '@hyllahq/components/Button';
+import { Checkbox } from '@hyllahq/components/Checkbox';
 import {
   Dialog,
   DialogActions,
@@ -22,7 +23,7 @@ import { fallbackCandidates, localeCodeProblem } from './localeDraft';
 import styles from './LocalesPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
-/** Creates a locale, or changes the label and fallback of an existing one. */
+/** Creates a locale, or changes the label, fallback and translation review of an existing one. */
 export const LocaleDialog = ({
   locale,
   locales,
@@ -38,6 +39,7 @@ export const LocaleDialog = ({
   const [code, setCode] = useState(locale?.code ?? '');
   const [label, setLabel] = useState(locale?.label ?? '');
   const [fallback, setFallback] = useState(locale?.fallback_code ?? '');
+  const [review, setReview] = useState(locale?.review_translations ?? false);
   const [error, setError] = useState<unknown>(null);
   const problem = locale ? null : localeCodeProblem(code);
   const candidates = fallbackCandidates(locales, locale?.code ?? '');
@@ -50,11 +52,18 @@ export const LocaleDialog = ({
           workspace,
           locale: locale.code,
           label,
-          fallback_code
+          fallback_code,
+          review_translations: review
         });
         return;
       }
-      await api.locales.create({ workspace, code, label, fallback_code });
+      await api.locales.create({
+        workspace,
+        code,
+        label,
+        fallback_code,
+        review_translations: review
+      });
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['locales'] });
@@ -104,6 +113,9 @@ export const LocaleDialog = ({
                 ))}
               </select>
             </Field>
+            <Checkbox checked={review} onCheckedChange={setReview}>
+              {t('locales.reviewTranslations')}
+            </Checkbox>
             {(problem ?? error) !== null && (
               <p className={dialogStyles.error} role="alert">
                 {problem ?? errorMessage(error)}

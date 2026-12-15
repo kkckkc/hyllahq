@@ -104,7 +104,9 @@ describe('locales', () => {
       enabled: false
     });
     const on = await call('PATCH', `${base}/sv-SE`, { enabled: true });
-    expect(await on.json()).toMatchObject({ enabled: true });
+    expect(await on.json()).toMatchObject({ enabled: true, review_translations: false });
+    const reviewed = await call('PATCH', `${base}/sv-SE`, { review_translations: true });
+    expect(await reviewed.json()).toMatchObject({ enabled: true, review_translations: true });
 
     expect((await call('DELETE', `${base}/sv-SE`)).status).toBe(200);
     expect((await call('DELETE', `${base}/sv-SE`)).status).toBe(404);

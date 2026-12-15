@@ -31,7 +31,7 @@ export const toStored = (scope: string) => (scope === unscoped ? '' : scope);
 export const toApi = (scope: string) => (scope === '' ? unscoped : scope);
 
 /** Who writes through this call: the user, and the API token when it is a token call. */
-const writeContext = (context: Context, workspaceId: string): WriteContext => ({
+export const writeContext = (context: Context, workspaceId: string): WriteContext => ({
   workspaceId,
   actor: context.event.context.user.id,
   token: tokenIdOf(context.event),
@@ -137,7 +137,7 @@ const toApiValues = async (db: DatabaseAdapter, values: ReadValue[]) => {
 };
 
 /** Service errors are about what the caller asked for. */
-const orBadRequest = async <T>(promise: Promise<T>) => {
+export const orBadRequest = async <T>(promise: Promise<T>) => {
   try {
     return await promise;
   } catch (error) {

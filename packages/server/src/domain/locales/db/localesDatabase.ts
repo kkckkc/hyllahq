@@ -8,8 +8,18 @@ export type LocaleDb = {
   fallback_code: string | null;
   /** Switched off locales are not offered for editing; their values and fallbacks stay */
   enabled: boolean;
+  /** Translations saved in the translation queue are submitted for review instead of applied */
+  review_translations: boolean;
   created_at: Date;
 };
+
+/** A locale to store; it does not require review unless it says so. */
+export type LocaleInput = Omit<LocaleDb, 'review_translations'> &
+  Partial<Pick<LocaleDb, 'review_translations'>>;
+
+/** What an update changes; whether translations need review stays as it is when left out. */
+export type LocaleChanges = Pick<LocaleDb, 'label' | 'fallback_code' | 'enabled'> &
+  Partial<Pick<LocaleDb, 'review_translations'>>;
 
 export type ChannelTreeLink = {
   tree_code: string;
@@ -51,13 +61,9 @@ export type LocalesDatabase = {
   listLocales(workspaceId: string): Promise<LocaleDb[]>;
   getLocale(workspaceId: string, code: string): Promise<LocaleDb | null>;
   /** Throws a DatabaseError with code `unique` when the code is taken, `foreign` for an unknown fallback. */
-  createLocale(locale: LocaleDb): Promise<void>;
-  /** Changes the label, fallback and whether the locale is enabled. Throws a DatabaseError with code `foreign` for an unknown fallback. False when the locale does not exist. */
-  updateLocale(
-    workspaceId: string,
-    code: string,
-    changes: Pick<LocaleDb, 'label' | 'fallback_code' | 'enabled'>
-  ): Promise<boolean>;
+  createLocale(locale: LocaleInput): Promise<void>;
+  /** Changes the label, fallback, whether the locale is enabled and whether translations need review. Throws a DatabaseError with code `foreign` for an unknown fallback. False when the locale does not exist. */
+  updateLocale(workspaceId: string, code: string, changes: LocaleChanges): Promise<boolean>;
   /** True when a channel, another locale's fallback or a stored value refers to the locale. */
   isLocaleInUse(workspaceId: string, code: string): Promise<boolean>;
   /** False when the locale does not exist. Throws a DatabaseError with code `foreign` when a channel or fallback still refers to it. */

@@ -64,7 +64,11 @@ describe('groupPages', () => {
       'catalogs',
       'channels'
     ]);
-    expect(groupPages(admin, 'quality').map(page => page.id)).toEqual(['completeness', 'quality']);
+    expect(groupPages(admin, 'quality').map(page => page.id)).toEqual([
+      'completeness',
+      'translations',
+      'quality'
+    ]);
     expect(groupPages(admin, 'data').map(page => page.id)).toEqual([
       'import',
       'import-sources',

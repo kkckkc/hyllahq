@@ -239,7 +239,8 @@
     - @id:hh.localization.locales
       Administrators can manage locales, each with a fallback locale, so missing translations resolve along a
       fallback chain. A locale can be switched off, which stops record editors and new channel links from offering it
-      without touching its values.
+      without touching its values. A locale can require translations made in the translation queue to be approved
+      (see `hh.localization.translation-queue.review`).
 
     - @id:hh.localization.channels
       Administrators can manage channels, choose which locales, currencies and category trees each uses, name the
@@ -253,6 +254,24 @@
     - @id:hh.localization.outdated-translations
       Translations are flagged as outdated when their source value changes, and records with outdated translations
       can be found.
+
+    - @id:hh.localization.translation-queue
+      Users work through the text and rich text values to translate one target language at a time, on a
+      Translations page under Data quality. Each language is translated from its fallback locale, and only the
+      records, attributes and locales the user can edit are listed.
+      - @id:hh.localization.translation-queue.progress
+        Each language shows how much of it is translated and up to date. A queue lists values that are missing,
+        outdated or in review, with a filter for each status.
+      - @id:hh.localization.translation-queue.side-by-side
+        Each value is shown with its source next to the translation. For an outdated translation, the words
+        added to or removed from the source since it was translated are marked. A translation that still holds
+        can be kept as it is.
+      - @id:hh.localization.translation-queue.length-limits
+        The length limit of the attribute is counted while typing, and a translation over it cannot be saved.
+        Keyboard shortcuts save and move to the next value, skip, or go back.
+      - @id:hh.localization.translation-queue.review
+        When a language requires review, a translation saved in the queue is submitted for approval as a change
+        request. The record stays as it is, and the value is listed as in review until the request is decided.
 
     - @id:hh.localization.completeness
       Every record is scored for each channel and locale as the share of the values its channels require that are
