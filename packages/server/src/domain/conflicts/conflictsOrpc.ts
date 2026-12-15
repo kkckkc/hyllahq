@@ -32,7 +32,11 @@ const base = implement(conflictsContract).$context<Context>().use(enforceAccess)
 const accessOf = (context: Context) => context.event.context.access!;
 
 /** The conflicts on values the user can read: on records, locales and attributes in reach. */
-const readable = async (context: Context, workspace: string, conflicts: ConflictDb[]) => {
+export const readableConflicts = async (
+  context: Context,
+  workspace: string,
+  conflicts: ConflictDb[]
+) => {
   const groups = await groupsByAttribute(context.db, workspace);
   const visible: ConflictDb[] = [];
   for (const conflict of conflicts) {
@@ -149,7 +153,7 @@ const router = base.router({
     list: conflicts.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const { workspace, limit, offset, ...filter } = input;
-      const visible = await readable(
+      const visible = await readableConflicts(
         context,
         workspace,
         await context.db.conflicts.listConflicts(workspace, filter)
@@ -171,7 +175,7 @@ const router = base.router({
         status: 'open',
         ...(input.job === undefined ? {} : { job: input.job })
       });
-      return { open: (await readable(context, input.workspace, open)).length };
+      return { open: (await readableConflicts(context, input.workspace, open)).length };
     }),
 
     resolve: conflicts.resolve.handler(async ({ input, context }) => {

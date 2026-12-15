@@ -40,6 +40,7 @@ import { createChannelReadinessHandler } from './domain/readiness/readinessOrpc'
 import { createValuesHandler } from './domain/values/valuesOrpc';
 import { createChangeRequestsHandler } from './domain/changeRequests/changeRequestsOrpc';
 import { createConflictsHandler } from './domain/conflicts/conflictsOrpc';
+import { createHomeHandler } from './domain/home/homeOrpc';
 import { createMembersHandler } from './domain/workspace/membersOrpc';
 import { createRolesHandler } from './domain/workspace/rolesOrpc';
 import { createServiceAccountsHandler } from './domain/serviceAccounts/serviceAccountsOrpc';
@@ -139,6 +140,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createValidationHandler(deps.db));
   app.use(createChannelReadinessHandler(deps.db));
   app.use(createCompletenessHandler(deps.db));
+  app.use(createHomeHandler(deps.db));
   app.use(createQualityHandler(deps.db, deps.config.spellCheck.provider));
   app.use(createExternalIdentifiersHandler(deps.db));
   app.use(createCategoriesHandler(deps.db));

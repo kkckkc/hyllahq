@@ -1,11 +1,28 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
+  ChannelValidityRow,
   CompletenessDatabase,
   CompletenessFamilyRow,
   CompletenessOverviewFilter,
   CompletenessOverviewRow,
   CompletenessRow
 } from './completenessDatabase';
+
+/**
+ * The records of the catalogs and their variants, worked out once rather than per record. CROSS JOIN
+ * finds the variants by their parent.
+ */
+const IN_CATALOGS = `e.id IN (WITH RECURSIVE d(id) AS (
+  SELECT ce.entity_id FROM catalog_entity ce
+    WHERE ce.workspace_id = ? AND ce.catalog_code IN (SELECT value FROM json_each(?))
+  UNION SELECT c.id FROM d CROSS JOIN entity c
+    WHERE c.parent_id = d.id AND c.workspace_id = ?) SELECT id FROM d)`;
+
+const inCatalogsParams = (workspaceId: string, catalogs: readonly string[]) => [
+  workspaceId,
+  JSON.stringify(catalogs),
+  workspaceId
+];
 
 export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements CompletenessDatabase {
   async replaceForEntity(workspaceId: string, entityId: string, rows: CompletenessRow[]) {
@@ -67,14 +84,8 @@ export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements Co
       params.push(filter.family_id);
     }
     if (filter.in_catalogs !== undefined) {
-      // The records of the catalogs and their variants, worked out once rather than per record.
-      // CROSS JOIN finds the variants by their parent.
-      conditions.push(`e.id IN (WITH RECURSIVE d(id) AS (
-        SELECT ce.entity_id FROM catalog_entity ce
-          WHERE ce.workspace_id = ? AND ce.catalog_code IN (SELECT value FROM json_each(?))
-        UNION SELECT c.id FROM d CROSS JOIN entity c
-          WHERE c.parent_id = d.id AND c.workspace_id = ?) SELECT id FROM d)`);
-      params.push(workspaceId, JSON.stringify(filter.in_catalogs), workspaceId);
+      conditions.push(IN_CATALOGS);
+      params.push(...inCatalogsParams(workspaceId, filter.in_catalogs));
     }
     const family = byFamily ? 'e.entity_type_id, e.family_id, ' : '';
     return this.all<CompletenessOverviewRow & Partial<CompletenessFamilyRow>>(
@@ -101,6 +112,50 @@ export class SqliteCompletenessDatabase extends SqliteDatabaseBase implements Co
         filled: Number(row['filled'])
       })
     );
+  }
+
+  async channelValidity(
+    workspaceId: string,
+    channels: readonly { code: string; catalog_code: string | null }[],
+    filter: Pick<CompletenessOverviewFilter, 'in_catalogs'>
+  ) {
+    const rows: ChannelValidityRow[] = [];
+    for (const channel of channels) {
+      const conditions = ["e.status <> 'archived'"];
+      const params: unknown[] = [workspaceId, workspaceId, channel.code];
+      for (const catalogs of [
+        channel.catalog_code === null ? undefined : [channel.catalog_code],
+        filter.in_catalogs
+      ]) {
+        if (catalogs === undefined) continue;
+        conditions.push(IN_CATALOGS);
+        params.push(...inCatalogsParams(workspaceId, catalogs));
+      }
+      const row = this.get(
+        `SELECT COUNT(*) AS records,
+                COALESCE(SUM(CASE WHEN incomplete = 0 AND rejected = 0 THEN 1 ELSE 0 END), 0) AS valid,
+                COALESCE(SUM(rejected), 0) AS rejected
+         FROM (
+           SELECT MAX(CASE WHEN c.filled < c.required THEN 1 ELSE 0 END) AS incomplete,
+                  EXISTS (SELECT 1 FROM channel_rejection r
+                          WHERE r.workspace_id = ? AND r.entity_id = e.id
+                            AND r.channel_code = c.channel) AS rejected
+           FROM completeness c
+           JOIN entity e ON e.workspace_id = c.workspace_id AND e.id = c.entity_id
+           WHERE c.workspace_id = ? AND c.channel = ? AND ${conditions.join(' AND ')}
+           GROUP BY e.id, c.channel
+         )`,
+        params,
+        result => ({
+          channel: channel.code,
+          records: Number(result['records']),
+          valid: Number(result['valid']),
+          rejected: Number(result['rejected'])
+        })
+      );
+      if (row) rows.push(row);
+    }
+    return rows;
   }
 
   async deleteAll(workspaceId: string) {

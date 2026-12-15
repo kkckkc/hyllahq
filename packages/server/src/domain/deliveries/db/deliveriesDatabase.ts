@@ -48,6 +48,12 @@ export type DeliveryRunDb = {
   finished_at: Date | null;
 };
 
+export type LatestDeliveryDb = {
+  channel_code: string;
+  target_name: string;
+  run: DeliveryRunDb;
+};
+
 /** No method opens a transaction. */
 export type DeliveriesDatabase = {
   /** By name. */
@@ -68,6 +74,8 @@ export type DeliveriesDatabase = {
   updateRun(run: DeliveryRunDb): Promise<void>;
   /** Newest first. */
   listRuns(targetId: string, limit: number): Promise<DeliveryRunDb[]>;
+  /** The latest finished run of each channel of the workspace, across its targets. */
+  latestRunByChannel(workspaceId: string): Promise<LatestDeliveryDb[]>;
   /** Whether a delivery of the target is queued or running. */
   hasActiveRun(targetId: string): Promise<boolean>;
   /** Deletes the finished runs created before the given time. */
