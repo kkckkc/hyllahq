@@ -53,3 +53,14 @@
   color: var(--color-foreground-muted);
   font-size: 0.72rem;
 }
+
+/* On the icon rail only the avatar is left */
+.user[data-collapsed="true"] {
+  justify-content: center;
+  width: auto;
+
+  & .name,
+  & .role {
+    display: none;
+  }
+}

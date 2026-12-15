@@ -66,3 +66,14 @@
     font-weight: 500;
   }
 }
+
+/* On the icon rail only the avatar is left */
+.trigger[data-collapsed="true"] {
+  justify-content: center;
+  width: auto;
+
+  & .text,
+  & .chevrons {
+    display: none;
+  }
+}

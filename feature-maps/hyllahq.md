@@ -304,6 +304,9 @@
       channels, Data quality holds completeness and quality, and Data in & out holds import, import sources and
       jobs. Every page keeps its own address, and an entry lists only the pages the user may see. Entries can be
       folded in and out, and each browser remembers which; the entry holding the current page stays open.
+      The whole sidebar can be collapsed to a narrow icon rail with a button at its foot or the `[` key: entries
+      show as icons with a dot for waiting items, and grouped entries open their pages in a flyout beside the rail.
+      Each browser remembers the choice; narrow screens always show the full sidebar.
     - @id:hh.search.global
       Products and variants of every type are found by name or any other text value in any language, SKU, GTIN
       or other external identifier, or id. Only values the user may read are matched. Numbers are not searched.
