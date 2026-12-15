@@ -106,19 +106,26 @@ for (const { driver, create, skip } of databases) {
     });
 
     it('clears the rejections of a channel for some records', async () => {
+      // The survivors share a timestamp and sort by id in reverse insertion order.
+      const keptForPrint = rejection({
+        id: '20000000-0000-4000-8000-000000000000',
+        channel_code: 'print'
+      });
+      const keptForOtherRecord = rejection({
+        id: '10000000-0000-4000-8000-000000000000',
+        entity_id: second
+      });
       await db.rejections.createRejections([
         rejection(),
         rejection(),
-        rejection({ channel_code: 'print' }),
-        rejection({ entity_id: second })
+        keptForPrint,
+        keptForOtherRecord
       ]);
       expect(await db.rejections.clearRejections('default', 'web', [first])).toBe(2);
       expect(await db.rejections.clearRejections('default', 'web', [])).toBe(0);
       const left = await db.rejections.listRejections('default', [first, second]);
-      expect(left.map(r => [r.entity_id, r.channel_code])).toEqual([
-        [first, 'print'],
-        [second, 'web']
-      ]);
+      expect(left).toHaveLength(2);
+      expect(left).toEqual(expect.arrayContaining([keptForPrint, keptForOtherRecord]));
     });
 
     it('deletes one rejection', async () => {

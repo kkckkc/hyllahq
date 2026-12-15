@@ -7,8 +7,10 @@ import type {
   EntityMatchFilter,
   EntitySearchFilter,
   EntityTypeDb,
+  EntityTypeUpdateDb,
   FamilyDb,
   GroupLinkDb,
+  NewEntityTypeDb,
   QuickSearchFilter,
   QuickSearchRow
 } from './entitiesDatabase';
@@ -78,16 +80,17 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     return row?.next ?? 0;
   }
 
-  async createEntityType(entityType: EntityTypeDb) {
+  async createEntityType(entityType: NewEntityTypeDb) {
     this.run(
-      `INSERT INTO entity_type (id, workspace_id, code, label, plugin, sort_order, created_at,
+      `INSERT INTO entity_type (id, workspace_id, code, label, icon, plugin, sort_order, created_at,
          updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         entityType.id,
         entityType.workspace_id,
         entityType.code,
         entityType.label,
+        entityType.icon ?? null,
         entityType.plugin,
         entityType.sort_order,
         entityType.created_at.toISOString(),
@@ -96,15 +99,17 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     );
   }
 
-  async updateEntityType(
-    update: Pick<EntityTypeDb, 'id' | 'workspace_id' | 'label' | 'sort_order' | 'updated_at'>
-  ) {
+  async updateEntityType(update: EntityTypeUpdateDb) {
     const result = this.run(
-      `UPDATE entity_type SET label = ?, sort_order = ?, updated_at = ?
+      `UPDATE entity_type
+       SET label = COALESCE(?, label), sort_order = COALESCE(?, sort_order),
+           icon = CASE WHEN ? THEN ? ELSE icon END, updated_at = ?
        WHERE workspace_id = ? AND id = ?`,
       [
-        update.label,
-        update.sort_order,
+        update.label ?? null,
+        update.sort_order ?? null,
+        update.icon === undefined ? 0 : 1,
+        update.icon ?? null,
         update.updated_at.toISOString(),
         update.workspace_id,
         update.id

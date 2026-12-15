@@ -291,6 +291,8 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
       return [
         {
           ...type,
+          // Documents exported before icons were added leave the target's choice alone.
+          icon: type.icon === undefined ? (mine?.icon ?? null) : type.icon,
           base_groups: withLocal(type.base_groups, mine?.base_groups, local.groups),
           requirements: localRequirements(mine?.requirements, type.requirements)
         }

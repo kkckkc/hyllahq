@@ -6,6 +6,7 @@ import { sourcesSchema } from './attributeOwnership';
 import { assetRuleTypeSchema, deliveryModeSchema, renditionSchema } from './assetDeliveryContract';
 import { assetKindSchema } from './assetsContract';
 import { capabilitySchema } from './permissions';
+import { entityTypeIconSchema } from './entityTypeIcons';
 import { criterionKinds } from './quality';
 import { columnMappingSchema, matchSchema } from './transfersContract';
 
@@ -57,6 +58,7 @@ export const modelSectionSchemas = {
   entity_types: z.object({
     code,
     label,
+    icon: entityTypeIconSchema.nullable().optional(),
     sort_order: sortOrder,
     plugin: z.string().nullable(),
     base_groups: codes,

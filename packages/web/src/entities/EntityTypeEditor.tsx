@@ -1,6 +1,7 @@
 import { t } from '../i18n/i18n';
 import type { AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
+import type { EntityTypeIconId } from '@hyllahq/api-types/entityTypeIcons';
 import type { Requirement } from '@hyllahq/api-types/requirementsContract';
 import { Button } from '@hyllahq/components/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,8 +13,9 @@ import { CriteriaEditor } from '../quality/CriteriaEditor';
 import { PageHeader } from '../routes/PageHeader';
 import { AddAttributesDialog } from './AddAttributesDialog';
 import { EditableTitle } from './EditableTitle';
+import { EntityTypeIconField } from './EntityTypeIconField';
 import { hasRequirement } from './entityTypeDraft';
-import { channelsQuery, typeRequirementsQuery } from './entityTypeQueries';
+import { channelsQuery, entityTypesQuery, typeRequirementsQuery } from './entityTypeQueries';
 import styles from './EntityTypesPage.module.css';
 import { RequirementsEditor } from './RequirementsEditor';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -41,17 +43,20 @@ export const EntityTypeEditor = ({
   const editable = canEdit && entityType.plugin === null;
 
   const [labelDraft, setLabelDraft] = useState<string | null>(null);
+  const [iconDraft, setIconDraft] = useState<EntityTypeIconId | null>();
   const [groupDraft, setGroupDraft] = useState<string[] | null>(null);
   const [requirementDraft, setRequirementDraft] = useState<Requirement[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
   const label = labelDraft ?? entityType.label;
+  const icon = iconDraft === undefined ? entityType.icon : iconDraft;
   const groupIds = groupDraft ?? entityType.base_group_ids;
   const requirements = requirementDraft ?? saved.data ?? [];
 
   const savedRequirements = saved.data ?? [];
   const labelChanged = label.trim() !== '' && label !== entityType.label;
+  const iconChanged = icon !== entityType.icon;
   const groupsChanged =
     groupDraft !== null &&
     [...groupDraft].sort().join() !== [...entityType.base_group_ids].sort().join();
@@ -59,10 +64,11 @@ export const EntityTypeEditor = ({
     requirementDraft !== null &&
     (requirementDraft.length !== savedRequirements.length ||
       requirementDraft.some(requirement => !hasRequirement(savedRequirements, requirement)));
-  const dirty = labelChanged || groupsChanged || requirementsChanged;
+  const dirty = labelChanged || iconChanged || groupsChanged || requirementsChanged;
 
   const discard = () => {
     setLabelDraft(null);
+    setIconDraft(undefined);
     setGroupDraft(null);
     setRequirementDraft(null);
     setError(null);
@@ -70,13 +76,15 @@ export const EntityTypeEditor = ({
 
   const save = useMutation({
     mutationFn: async () => {
-      if (labelChanged || groupsChanged) {
+      if (labelChanged || iconChanged || groupsChanged) {
         await api.entityTypes.update({
           workspace,
           id: entityType.id,
           ...(labelChanged && { label }),
+          ...(iconChanged && { icon }),
           ...(groupsChanged && { base_group_ids: groupIds })
         });
+        await queryClient.invalidateQueries({ queryKey: entityTypesQuery(workspace).queryKey });
       }
       if (requirementsChanged) {
         await api.requirements.setForEntityType({
@@ -88,9 +96,7 @@ export const EntityTypeEditor = ({
     },
     onSuccess: async () => {
       await Promise.all(
-        ['entityTypes', 'families', 'requirements'].map(key =>
-          queryClient.invalidateQueries({ queryKey: [key] })
-        )
+        ['families', 'requirements'].map(key => queryClient.invalidateQueries({ queryKey: [key] }))
       );
       discard();
     },
@@ -145,6 +151,12 @@ export const EntityTypeEditor = ({
           {warning}
         </p>
       ))}
+      <EntityTypeIconField
+        className={styles.iconField}
+        icon={icon}
+        onChange={setIconDraft}
+        disabled={!editable || save.isPending}
+      />
       <section aria-label={t('entities.requiredInEveryFamilyPer')} className={styles.section}>
         <p className={styles.muted}>{t('entities.everyFamilyIncludesTheAttributes')}</p>
         <RequirementsEditor

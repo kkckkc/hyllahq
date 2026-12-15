@@ -169,6 +169,27 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     );
   }
 
+  async latestRunByChannel(workspaceId: string) {
+    return this.all(
+      `SELECT * FROM (
+         SELECT r.*, t.channel_code, t.name AS target_name,
+                ROW_NUMBER() OVER (PARTITION BY t.channel_code
+                                   ORDER BY r.finished_at DESC, r.rowid DESC) AS position
+         FROM delivery_run r JOIN delivery_target t ON t.id = r.target_id
+         WHERE t.workspace_id = ? AND r.finished_at IS NOT NULL
+       ) WHERE position = 1 ORDER BY channel_code`,
+      [workspaceId],
+      row => {
+        const { channel_code, target_name, position: _position, ...run } = row;
+        return {
+          channel_code: channel_code as string,
+          target_name: target_name as string,
+          run: mapRun(run)
+        };
+      }
+    );
+  }
+
   async hasActiveRun(targetId: string) {
     // A run whose job run was cancelled or lost stays unfinished, but is not active
     return (

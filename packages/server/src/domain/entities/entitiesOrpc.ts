@@ -240,6 +240,7 @@ const router = base.router({
             workspaceId: input.workspace,
             code: input.code,
             label: input.label,
+            icon: input.icon,
             plugin: null,
             baseGroupIds: input.base_group_ids,
             ...(input.sort_order === undefined ? {} : { sortOrder: input.sort_order })
@@ -294,16 +295,21 @@ const router = base.router({
             current.id
           ) ?? [];
         const before = await typeGroups();
-        const updated = {
-          ...current,
-          label: input.label ?? current.label,
-          sort_order: input.sort_order ?? current.sort_order,
+        await tx.entities.updateEntityType({
+          id: current.id,
+          workspace_id: input.workspace,
+          label: input.label,
+          sort_order: input.sort_order,
+          icon: input.icon,
           updated_at: new Date()
-        };
-        await tx.entities.updateEntityType(updated);
+        });
         if (input.base_group_ids !== undefined) {
           await tx.entities.setEntityTypeGroups(input.workspace, current.id, input.base_group_ids);
         }
+        const updated = found(
+          await tx.entities.getEntityType(input.workspace, current.id),
+          'Entity type not found'
+        );
         await recordAudit(tx, auditContext(context, input.workspace), [
           {
             kind: 'entity_type',

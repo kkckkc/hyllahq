@@ -27535,6 +27535,49 @@
                       "label": {
                         "type": "string"
                       },
+                      "icon": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "box",
+                              "tag",
+                              "layers",
+                              "barcode",
+                              "basket",
+                              "bag",
+                              "cart",
+                              "warehouse",
+                              "truck",
+                              "clipboard",
+                              "grid",
+                              "folder",
+                              "file",
+                              "book",
+                              "image",
+                              "palette",
+                              "shirt",
+                              "shoe",
+                              "watch",
+                              "laptop",
+                              "phone",
+                              "wrench",
+                              "chair",
+                              "lamp",
+                              "plant",
+                              "leaf",
+                              "bottle",
+                              "flask",
+                              "gem",
+                              "ruler"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Navigation icon; null uses the default icon"
+                      },
                       "plugin": {
                         "anyOf": [
                           {
@@ -27580,6 +27623,7 @@
                       "workspace",
                       "code",
                       "label",
+                      "icon",
                       "plugin",
                       "base_group_ids",
                       "default_family_id",
@@ -27624,6 +27668,48 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "icon": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "box",
+                          "tag",
+                          "layers",
+                          "barcode",
+                          "basket",
+                          "bag",
+                          "cart",
+                          "warehouse",
+                          "truck",
+                          "clipboard",
+                          "grid",
+                          "folder",
+                          "file",
+                          "book",
+                          "image",
+                          "palette",
+                          "shirt",
+                          "shoe",
+                          "watch",
+                          "laptop",
+                          "phone",
+                          "wrench",
+                          "chair",
+                          "lamp",
+                          "plant",
+                          "leaf",
+                          "bottle",
+                          "flask",
+                          "gem",
+                          "ruler"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "base_group_ids": {
                     "type": "array",
                     "items": {
@@ -27666,6 +27752,49 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "icon": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "box",
+                            "tag",
+                            "layers",
+                            "barcode",
+                            "basket",
+                            "bag",
+                            "cart",
+                            "warehouse",
+                            "truck",
+                            "clipboard",
+                            "grid",
+                            "folder",
+                            "file",
+                            "book",
+                            "image",
+                            "palette",
+                            "shirt",
+                            "shoe",
+                            "watch",
+                            "laptop",
+                            "phone",
+                            "wrench",
+                            "chair",
+                            "lamp",
+                            "plant",
+                            "leaf",
+                            "bottle",
+                            "flask",
+                            "gem",
+                            "ruler"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Navigation icon; null uses the default icon"
                     },
                     "plugin": {
                       "anyOf": [
@@ -27712,6 +27841,7 @@
                     "workspace",
                     "code",
                     "label",
+                    "icon",
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
@@ -27770,6 +27900,49 @@
                     "label": {
                       "type": "string"
                     },
+                    "icon": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "box",
+                            "tag",
+                            "layers",
+                            "barcode",
+                            "basket",
+                            "bag",
+                            "cart",
+                            "warehouse",
+                            "truck",
+                            "clipboard",
+                            "grid",
+                            "folder",
+                            "file",
+                            "book",
+                            "image",
+                            "palette",
+                            "shirt",
+                            "shoe",
+                            "watch",
+                            "laptop",
+                            "phone",
+                            "wrench",
+                            "chair",
+                            "lamp",
+                            "plant",
+                            "leaf",
+                            "bottle",
+                            "flask",
+                            "gem",
+                            "ruler"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Navigation icon; null uses the default icon"
+                    },
                     "plugin": {
                       "anyOf": [
                         {
@@ -27815,6 +27988,7 @@
                     "workspace",
                     "code",
                     "label",
+                    "icon",
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
@@ -27861,6 +28035,49 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "icon": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "box",
+                          "tag",
+                          "layers",
+                          "barcode",
+                          "basket",
+                          "bag",
+                          "cart",
+                          "warehouse",
+                          "truck",
+                          "clipboard",
+                          "grid",
+                          "folder",
+                          "file",
+                          "book",
+                          "image",
+                          "palette",
+                          "shirt",
+                          "shoe",
+                          "watch",
+                          "laptop",
+                          "phone",
+                          "wrench",
+                          "chair",
+                          "lamp",
+                          "plant",
+                          "leaf",
+                          "bottle",
+                          "flask",
+                          "gem",
+                          "ruler"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Use null to reset the icon"
+                  },
                   "base_group_ids": {
                     "type": "array",
                     "items": {
@@ -27898,6 +28115,49 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "icon": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "box",
+                            "tag",
+                            "layers",
+                            "barcode",
+                            "basket",
+                            "bag",
+                            "cart",
+                            "warehouse",
+                            "truck",
+                            "clipboard",
+                            "grid",
+                            "folder",
+                            "file",
+                            "book",
+                            "image",
+                            "palette",
+                            "shirt",
+                            "shoe",
+                            "watch",
+                            "laptop",
+                            "phone",
+                            "wrench",
+                            "chair",
+                            "lamp",
+                            "plant",
+                            "leaf",
+                            "bottle",
+                            "flask",
+                            "gem",
+                            "ruler"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Navigation icon; null uses the default icon"
                     },
                     "plugin": {
                       "anyOf": [
@@ -27944,6 +28204,7 @@
                     "workspace",
                     "code",
                     "label",
+                    "icon",
                     "plugin",
                     "base_group_ids",
                     "default_family_id",
@@ -45400,6 +45661,319 @@
                   "required": [
                     "cells"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/home/attention": {
+      "get": {
+        "operationId": "home.attention",
+        "description": "How many things wait for the caller, counting only what the caller can see\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "change_requests": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Pending change requests the caller may approve"
+                    },
+                    "ai_proposals": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "AI proposals the caller may read, counted up to 1000"
+                    },
+                    "conflicts": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Open conflicts the caller can read"
+                    },
+                    "rejected_records": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Records the caller can view with an open rejection, counted once for each channel that rejected them"
+                    },
+                    "licences_expiring": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Assets whose rights expire within 30 days"
+                    }
+                  },
+                  "required": [
+                    "change_requests",
+                    "ai_proposals",
+                    "conflicts",
+                    "rejected_records",
+                    "licences_expiring"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/home/channels": {
+      "get": {
+        "operationId": "home.channels",
+        "description": "For each channel, how many of the records the caller can view are valid and rejected, and its latest delivery\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "channel": {
+                        "type": "string"
+                      },
+                      "records": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Records the caller can view that the channel is sent, from its catalog"
+                      },
+                      "valid": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Of those, records complete in every locale of the channel and without a rejection"
+                      },
+                      "rejected": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Of those, records with an open rejection"
+                      },
+                      "last_delivery": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "target": {
+                                "type": "string",
+                                "description": "The name of the delivery target"
+                              },
+                              "status": {
+                                "enum": [
+                                  "queued",
+                                  "running",
+                                  "succeeded",
+                                  "failed"
+                                ],
+                                "type": "string"
+                              },
+                              "records": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "finished_at": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "target",
+                              "status",
+                              "records",
+                              "finished_at"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The latest finished delivery to any target of the channel"
+                      }
+                    },
+                    "required": [
+                      "channel",
+                      "records",
+                      "valid",
+                      "rejected",
+                      "last_delivery"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/home/activity": {
+      "get": {
+        "operationId": "home.activity",
+        "description": "Recent changes the caller can see, newest first. What a background job changed is one item\n\nAccess: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 15
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "import",
+                          "bulk",
+                          "job",
+                          "record",
+                          "configuration"
+                        ],
+                        "type": "string",
+                        "description": "import, bulk or job: everything a background job changed; record: a change to records by a person or a token; configuration: a change to the model or settings"
+                      },
+                      "type": {
+                        "type": "string",
+                        "description": "The type of the first event, such as record.created"
+                      },
+                      "occurred_at": {
+                        "type": "string",
+                        "description": "When the latest change of the item was made"
+                      },
+                      "actor": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The name of the user or API token, null for the system"
+                      },
+                      "records": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Records changed that the caller can see"
+                      },
+                      "subject": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "description": "record, or the kind of definition such as attribute"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "entity_type_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "For a record: its type"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "label",
+                          "entity_type_id"
+                        ],
+                        "description": "The first record or definition changed"
+                      },
+                      "job": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The job run, for import, bulk and job"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind",
+                      "type",
+                      "occurred_at",
+                      "actor",
+                      "records",
+                      "subject",
+                      "job"
+                    ]
+                  }
                 }
               }
             }
@@ -64341,6 +64915,48 @@
                             "type": "string",
                             "maxLength": 400
                           },
+                          "icon": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "box",
+                                  "tag",
+                                  "layers",
+                                  "barcode",
+                                  "basket",
+                                  "bag",
+                                  "cart",
+                                  "warehouse",
+                                  "truck",
+                                  "clipboard",
+                                  "grid",
+                                  "folder",
+                                  "file",
+                                  "book",
+                                  "image",
+                                  "palette",
+                                  "shirt",
+                                  "shoe",
+                                  "watch",
+                                  "laptop",
+                                  "phone",
+                                  "wrench",
+                                  "chair",
+                                  "lamp",
+                                  "plant",
+                                  "leaf",
+                                  "bottle",
+                                  "flask",
+                                  "gem",
+                                  "ruler"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "sort_order": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -65757,6 +66373,48 @@
                             "label": {
                               "type": "string",
                               "maxLength": 400
+                            },
+                            "icon": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "box",
+                                    "tag",
+                                    "layers",
+                                    "barcode",
+                                    "basket",
+                                    "bag",
+                                    "cart",
+                                    "warehouse",
+                                    "truck",
+                                    "clipboard",
+                                    "grid",
+                                    "folder",
+                                    "file",
+                                    "book",
+                                    "image",
+                                    "palette",
+                                    "shirt",
+                                    "shoe",
+                                    "watch",
+                                    "laptop",
+                                    "phone",
+                                    "wrench",
+                                    "chair",
+                                    "lamp",
+                                    "plant",
+                                    "leaf",
+                                    "bottle",
+                                    "flask",
+                                    "gem",
+                                    "ruler"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             },
                             "sort_order": {
                               "type": "integer",
@@ -67365,6 +68023,48 @@
                             "label": {
                               "type": "string",
                               "maxLength": 400
+                            },
+                            "icon": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "box",
+                                    "tag",
+                                    "layers",
+                                    "barcode",
+                                    "basket",
+                                    "bag",
+                                    "cart",
+                                    "warehouse",
+                                    "truck",
+                                    "clipboard",
+                                    "grid",
+                                    "folder",
+                                    "file",
+                                    "book",
+                                    "image",
+                                    "palette",
+                                    "shirt",
+                                    "shoe",
+                                    "watch",
+                                    "laptop",
+                                    "phone",
+                                    "wrench",
+                                    "chair",
+                                    "lamp",
+                                    "plant",
+                                    "leaf",
+                                    "bottle",
+                                    "flask",
+                                    "gem",
+                                    "ruler"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             },
                             "sort_order": {
                               "type": "integer",

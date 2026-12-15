@@ -146,7 +146,8 @@
 
     - @id:hh.model.entity-types
       Administrators can define entity types (such as product or brand) with base attribute groups, and families
-      within each type that add their own groups.
+      within each type that add their own groups. Each entity type can have a navigation icon chosen from a set
+      of catalog icons.
 
     - @id:hh.model.requirements
       Administrators can require attributes per channel on an entity type or family; a family can tighten but not
@@ -291,6 +292,20 @@
         The home page shows completeness as a heatmap of families by channel and locale for an entity type, with
         each cell opening the incomplete records of that family.
 
+  - @id:hh.home
+    The home page of a workspace shows what needs the user, beside the completeness heatmap
+    (see hh.localization.completeness.home), counting only what the user may see.
+    - @id:hh.home.attention
+      Cards count the reviews waiting for the user (change requests they may approve and AI suggestions), open
+      conflicts, records a channel rejected and assets whose licence expires within 30 days, each opening the
+      items. Cards with nothing waiting are left out.
+    - @id:hh.home.channel-health
+      Each channel shows the share of its records that are valid (complete in every locale of the channel and not
+      rejected), how many it rejected and its latest delivery.
+    - @id:hh.home.activity
+      Recent activity lists the latest changes to records and settings, and each import, bulk edit or other
+      background job as one line, opening the record or the job.
+
   - @id:hh.quality
     Content quality is measured beyond completeness.
     - @id:hh.quality.criteria
@@ -317,7 +332,8 @@
       open or do.
     - @id:hh.search.sidebar
       The sidebar lists Home, Inbox, the entity types with Categories and Assets, and one entry each for Model,
-      Distribution, Data quality, Data in & out and Settings. Related pages share one entry that opens the first page
+      Distribution, Data quality, Data in & out and Settings. Entity types show their configured icons in the
+      main sidebar and under Model. Related pages share one entry that opens the first page
       of its group and folds out the others as a list below it: Inbox holds notifications, changes and conflicts,
       Model holds attributes, entity types, relation types and asset roles, Distribution holds catalogs and
       channels, Data quality holds completeness and quality, and Data in & out holds import, import sources and

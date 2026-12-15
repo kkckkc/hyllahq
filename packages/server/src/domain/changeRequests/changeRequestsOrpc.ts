@@ -149,7 +149,7 @@ const one = async (db: DatabaseAdapter, actor: Actor, row: RequestRow) =>
   (await toApiRequests(db, actor, [row], true))[0]!;
 
 /** The requests on records the actor can read, narrowed to the ones that wait for them if asked. */
-const visibleRequests = async (
+export const visibleRequests = async (
   db: DatabaseAdapter,
   actor: Actor,
   filter: {

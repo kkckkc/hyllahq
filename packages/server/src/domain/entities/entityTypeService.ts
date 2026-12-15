@@ -6,6 +6,7 @@ export type NewEntityType = {
   workspaceId: string;
   code: string;
   label: string;
+  icon?: EntityTypeDb['icon'];
   plugin: string | null;
   baseGroupIds: string[];
   sortOrder?: number;
@@ -25,6 +26,7 @@ export const createEntityTypeWithDefaultFamily = async (
     workspace_id: input.workspaceId,
     code: input.code,
     label: input.label,
+    icon: input.icon ?? null,
     plugin: input.plugin,
     sort_order: input.sortOrder ?? (await tx.entities.nextEntityTypeSortOrder(input.workspaceId)),
     created_at: now,
