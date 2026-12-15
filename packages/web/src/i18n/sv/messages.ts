@@ -14,6 +14,7 @@ import { changes } from './changes';
 import { channels } from './channels';
 import { common } from './common';
 import { completeness } from './completeness';
+import { readiness } from './readiness';
 import { conflicts } from './conflicts';
 import { criteria } from './criteria';
 import { dev } from './dev';
@@ -54,6 +55,7 @@ export const sv = {
   channels,
   common,
   completeness,
+  readiness,
   conflicts,
   criteria,
   dev,

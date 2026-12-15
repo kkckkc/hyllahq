@@ -33,6 +33,7 @@ import { membersContract } from './membersContract';
 import { modelTransferContract } from './modelTransferContract';
 import { localesContract } from './localesContract';
 import { qualityContract } from './qualityContract';
+import { readinessContract } from './readinessContract';
 import { recordsContract } from './recordsContract';
 import { relationsContract } from './relationsContract';
 import { rolesContract } from './rolesContract';
@@ -83,6 +84,7 @@ export const protectedContract = {
   ...requirementsContract,
   ...validationContract,
   ...completenessContract,
+  ...readinessContract,
   ...qualityContract,
   ...auditContract,
   ...historyContract,

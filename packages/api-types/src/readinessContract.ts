@@ -1,0 +1,167 @@
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+import { access } from './accessMeta';
+
+export const READINESS_STATUSES = ['ready', 'warning', 'blocked'] as const;
+export const readinessStatusSchema = z.enum(READINESS_STATUSES);
+export type ReadinessStatus = z.infer<typeof readinessStatusSchema>;
+
+/**
+ * What an issue is about. required: a value the channel requires is missing; fallback: it is
+ * missing in the locale but a fallback locale supplies it; invalid: a value breaks a rule;
+ * rule_warning: a value breaks a rule that only warns; asset_rule: the assets do not meet a rule
+ * of the channel; alt_text: an image lacks alt text; rejected: the channel refused the record.
+ */
+export const READINESS_ISSUE_CODES = [
+  'required',
+  'fallback',
+  'invalid',
+  'rule_warning',
+  'asset_rule',
+  'alt_text',
+  'rejected'
+] as const;
+export const readinessIssueCodeSchema = z.enum(READINESS_ISSUE_CODES);
+export type ReadinessIssueCode = z.infer<typeof readinessIssueCodeSchema>;
+
+export const rejectionSchema = z.object({
+  id: z.string(),
+  channel: z.string(),
+  entity_id: z.string(),
+  locale: z.string().describe("'' when it is not about one locale"),
+  field: z.string().nullable().describe('The field as the channel names it; null for the record'),
+  code: z.string().nullable().describe("The channel's own code for the rejection"),
+  reason: z.string(),
+  created_at: z.string()
+});
+export type Rejection = z.infer<typeof rejectionSchema>;
+
+export const readinessIssueSchema = z.object({
+  severity: z.enum(['blocking', 'warning']).describe('A blocking issue keeps the record back'),
+  code: readinessIssueCodeSchema,
+  attribute_id: z
+    .string()
+    .nullable()
+    .describe('The attribute it is about; for a rejection, the one mapped to its field'),
+  locale: z.string().nullable().describe('Null when it applies to every locale of the channel'),
+  fallback_locale: z.string().nullable().describe('For fallback: the locale the value comes from'),
+  entity_ids: z
+    .array(z.string())
+    .describe('The records the channel is sent that have the issue, at its syndication level'),
+  message: z
+    .string()
+    .nullable()
+    .describe('What is wrong, for invalid, rule_warning, asset_rule and rejected'),
+  asset_link_id: z.string().nullable().describe('For alt_text: the image link'),
+  asset_rule_id: z.string().nullable().describe('For asset_rule: the rule of the channel'),
+  rejection: rejectionSchema.nullable()
+});
+export type ReadinessIssue = z.infer<typeof readinessIssueSchema>;
+
+export const channelReadinessSchema = z.object({
+  channel: z.string(),
+  included: z
+    .boolean()
+    .describe('False when the record is not in the catalog of the channel, which never sends it'),
+  status: readinessStatusSchema,
+  level: z.number().int().describe('The variant level the channel is sent at'),
+  locales: z.array(z.object({ locale: z.string(), status: readinessStatusSchema })),
+  variants: z
+    .array(z.object({ entity_id: z.string(), status: readinessStatusSchema }))
+    .describe('The records the channel is sent: the variants at its level, or the record itself'),
+  issues: z.array(readinessIssueSchema).describe('Blocking issues first'),
+  passed: z.number().int().describe('Required values, alt texts and asset rules that are met')
+});
+export type ChannelReadiness = z.infer<typeof channelReadinessSchema>;
+
+const entityParams = z.object({ workspace: z.string(), id: z.string() });
+const rejectionInput = z
+  .object({
+    entity_id: z.string().optional(),
+    identifier: z
+      .object({ system: z.string(), id: z.string() })
+      .optional()
+      .describe('Finds the record by an external identifier instead of entity_id'),
+    locale: z.string().max(35).default(''),
+    field: z.string().trim().min(1).max(200).nullable().default(null),
+    code: z.string().trim().min(1).max(100).nullable().default(null),
+    reason: z.string().trim().min(1).max(1000)
+  })
+  .refine(
+    rejection => (rejection.entity_id === undefined) !== (rejection.identifier === undefined),
+    {
+      message: 'Give either entity_id or identifier'
+    }
+  );
+
+/**
+ * Whether a record is ready for each channel, and what each channel was refused. Rejections are
+ * reported by the channel or a connector and block the record until replaced or dismissed.
+ */
+export const readinessContract = {
+  readiness: {
+    get: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/readiness',
+        description:
+          'For each channel: what blocks the record or warns about it, per locale and per record the channel is sent at its syndication level, the record and the variants below it. Covers required values (with locale fallbacks), rules on values, alt text and rules on assets, and rejections the channel reported. Only values the caller can read are reported'
+      })
+      .input(entityParams)
+      .output(z.object({ channels: z.array(channelReadinessSchema) })),
+    preview: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/readiness/preview',
+        description:
+          'What the channel is sent of one record at its syndication level, as the channel export holds it. The variant is the record or one in its tree at that level'
+      })
+      .input(
+        entityParams.extend({
+          channel: z.string(),
+          locale: z.string().default(''),
+          variant: z.string().optional().describe('Defaults to the record')
+        })
+      )
+      .output(z.object({ entity_id: z.string(), values: z.record(z.string(), z.unknown()) })),
+    dismiss: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/entities/{id}/rejections/{rejection}',
+        description: 'Dismisses a rejection of the record or a variant in its tree'
+      })
+      .input(entityParams.extend({ rejection: z.string() }))
+      .output(z.object({ ok: z.boolean() }))
+  },
+  rejections: {
+    report: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/channels/{channel}/rejections',
+        description:
+          'Records what the channel refused, such as the response of a feed. With replace, the open rejections of the channel for the records named are removed first, so a full response can be sent again as it is'
+      })
+      .input(
+        z.object({
+          workspace: z.string(),
+          channel: z.string(),
+          rejections: z.array(rejectionInput).max(1000),
+          replace: z.boolean().default(false)
+        })
+      )
+      .output(z.object({ created: z.number().int(), cleared: z.number().int() })),
+    list: oc
+      .meta(access({ capability: 'data.view', entity: ['entity_id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/rejections',
+        description: 'The open rejections of the channel for a record, oldest first'
+      })
+      .input(z.object({ workspace: z.string(), channel: z.string(), entity_id: z.string() }))
+      .output(z.array(rejectionSchema))
+  }
+};

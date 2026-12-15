@@ -3,6 +3,9 @@ import { format, t } from '../i18n/i18n';
 import { isUiEditable } from '@hyllahq/api-types/attributeOwnership';
 import { ownershipLock } from './valueOwnership';
 import { completenessQuery } from '../completeness/completenessQueries';
+import type { ContentFocus } from './readinessFix';
+import { blockingCount, ReadinessPanel } from './ReadinessPanel';
+import { readinessQuery } from './readinessQueries';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { type EntityStatus, entityStatuses } from '@hyllahq/api-types/entitiesContract';
@@ -22,7 +25,7 @@ import {
 } from '@hyllahq/components/Menu';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   attributeGroupsQuery,
   attributesQuery,
@@ -120,11 +123,14 @@ const recordTitle = (
 export const EntityDetailPage = ({
   entityTypeId,
   entityId,
-  tab
+  tab,
+  focus = {}
 }: {
   entityTypeId: string;
   entityId: string;
-  tab: 'content' | 'variants' | 'classification' | 'assets' | 'history';
+  tab: 'content' | 'variants' | 'classification' | 'assets' | 'readiness' | 'history';
+  /** Where the content tab opens, such as from an issue on the Readiness tab. */
+  focus?: ContentFocus;
 }) => {
   const workspace = useWorkspaceId();
   const entity = useQuery(entityQuery(workspace, entityId));
@@ -132,6 +138,8 @@ export const EntityDetailPage = ({
   const validation = useQuery(validationQuery(workspace, entityId));
   const assetLinks = useQuery(entityAssetsQuery(workspace, entityId));
   const completeness = useQuery(completenessQuery(workspace, entityId));
+  const readiness = useQuery(readinessQuery(workspace, entityId));
+  const blocking = blockingCount(readiness.data?.channels ?? []);
   const entityTypes = useQuery(entityTypesQuery(workspace));
   const families = useQuery(familiesQuery(workspace, entityTypeId));
   const locales = useQuery(localesQuery(workspace));
@@ -148,8 +156,13 @@ export const EntityDetailPage = ({
     enabled: entity.data !== undefined && entity.data.variant_definition_id !== null
   });
 
-  const [channel, setChannel] = useState(ALL_CHANNELS);
-  const [locale, setLocale] = useState<string | null>(null);
+  const [channel, setChannel] = useState(focus.channel ?? ALL_CHANNELS);
+  const [locale, setLocale] = useState<string | null>(focus.locale ?? null);
+  // A link to a value opens the content tab at its channel and locale
+  useEffect(() => {
+    if (focus.channel !== undefined) setChannel(focus.channel);
+    if (focus.locale !== undefined) setLocale(focus.locale);
+  }, [focus.channel, focus.locale]);
 
   const channelList = channels.data ?? [];
   const selectedChannel = channelList.find(candidate => candidate.code === channel);
@@ -214,6 +227,7 @@ export const EntityDetailPage = ({
       await queryClient.invalidateQueries({
         queryKey: ['values', workspace, entityId]
       });
+      await queryClient.invalidateQueries({ queryKey: ['values', workspace, 'readiness'] });
       await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
     },
     onError: failure => setErrors({ page: errorMessage(failure) })
@@ -250,6 +264,7 @@ export const EntityDetailPage = ({
       await queryClient.invalidateQueries({
         queryKey: ['values', workspace, entityId]
       });
+      await queryClient.invalidateQueries({ queryKey: ['values', workspace, 'readiness'] });
       await queryClient.invalidateQueries({ queryKey: ['entities', 'search'] });
     },
     onError: failure => setErrors({ page: errorMessage(failure) })
@@ -353,6 +368,18 @@ export const EntityDetailPage = ({
       });
   }, [familyAttributes, levels, level]);
   const { activeGroup, setMainElement, goToGroup } = useActiveGroup(sections);
+  // ...and shows the group of its attribute, once the groups are laid out
+  const focusedGroup = sections.find(section =>
+    section.attributes.some(attribute => attribute.id === focus.attribute)
+  )?.id;
+  const shownFocus = useRef<string | null>(null);
+  useEffect(() => {
+    if (tab !== 'content' || focusedGroup === undefined) return;
+    const key = `${focus.attribute}:${focusedGroup}`;
+    if (shownFocus.current === key) return;
+    shownFocus.current = key;
+    requestAnimationFrame(() => goToGroup(focusedGroup));
+  });
 
   const byAttribute = useMemo(
     () => new Map((values.data ?? []).map(value => [value.attribute_id, value])),
@@ -700,6 +727,27 @@ export const EntityDetailPage = ({
           <Link
             to="/$workspace/catalog/$entityTypeId/$entityId"
             params={{ workspace, entityTypeId, entityId }}
+            search={{ tab: 'readiness' }}
+            activeOptions={{ exact: true }}
+            className={styles.section_tab}
+            aria-current={tab === 'readiness' ? 'page' : undefined}
+          >
+            {t('readiness.tab')}
+            {blocking > 0 && (
+              <>
+                {' '}
+                <span
+                  className={styles.issueCount}
+                  title={t('readiness.tabBlocking', { count: blocking })}
+                >
+                  {format().number(blocking)}
+                </span>
+              </>
+            )}
+          </Link>
+          <Link
+            to="/$workspace/catalog/$entityTypeId/$entityId"
+            params={{ workspace, entityTypeId, entityId }}
             search={{ tab: 'history' }}
             activeOptions={{ exact: true }}
             className={styles.section_tab}
@@ -773,6 +821,16 @@ export const EntityDetailPage = ({
 
       {tab === 'history' ? (
         <HistoryPanel entityId={entityId} canEdit={canEdit} />
+      ) : tab === 'readiness' ? (
+        <ReadinessPanel
+          entityId={entityId}
+          entityTypeId={entityTypeId}
+          tree={tree.data}
+          definition={definition ?? undefined}
+          attributes={attributes.data ?? []}
+          channels={channelList}
+          canEdit={canEditValues}
+        />
       ) : tab === 'assets' ? (
         <EntityAssetsPanel
           entityId={entityId}

@@ -6,6 +6,7 @@ import { PostgresAttributesDatabase } from '../domain/attributes/db/postgresAttr
 import { PostgresAuthDatabase } from '../domain/auth/db/postgresAuth';
 import { PostgresCatalogsDatabase } from '../domain/catalogs/db/postgresCatalogs';
 import { PostgresDeliveriesDatabase } from '../domain/deliveries/db/postgresDeliveries';
+import { PostgresRejectionsDatabase } from '../domain/rejections/db/postgresRejections';
 import { PostgresCategoriesDatabase } from '../domain/categories/db/postgresCategories';
 import { PostgresMergesDatabase } from '../domain/merges/db/postgresMerges';
 import { PostgresRelationsDatabase } from '../domain/relations/db/postgresRelations';
@@ -48,6 +49,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   locales: new PostgresLocalesDatabase(sql),
   catalogs: new PostgresCatalogsDatabase(sql),
   deliveries: new PostgresDeliveriesDatabase(sql),
+  rejections: new PostgresRejectionsDatabase(sql),
   externalIdentifiers: new PostgresExternalIdentifiersDatabase(sql),
   variants: new PostgresVariantsDatabase(sql),
   categories: new PostgresCategoriesDatabase(sql),
@@ -119,6 +121,7 @@ export const createPostgresDatabase = async (
     locales: new PostgresLocalesDatabase(sql),
     catalogs: new PostgresCatalogsDatabase(sql),
     deliveries: new PostgresDeliveriesDatabase(sql),
+    rejections: new PostgresRejectionsDatabase(sql),
     externalIdentifiers: new PostgresExternalIdentifiersDatabase(sql),
     variants: new PostgresVariantsDatabase(sql),
     categories: new PostgresCategoriesDatabase(sql),

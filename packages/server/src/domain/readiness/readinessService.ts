@@ -1,0 +1,302 @@
+import type { Access } from '@hyllahq/api-types/permissions';
+import type { ChannelReadiness, Rejection } from '@hyllahq/api-types/readinessContract';
+import type { DatabaseAdapter } from '../../db/database';
+import { loadChannelDelivery } from '../assets/channelAssetService';
+import {
+  ALT_MISSING_PREFIX,
+  isEmpty,
+  loadCompletenessContext,
+  RULE_MISSING_PREFIX,
+  scoreEntity
+} from '../completeness/completenessService';
+import type { EntityDb } from '../entities/db/entitiesDatabase';
+import type { ChannelDb } from '../locales/db/localesDatabase';
+import type { ChannelRejectionDb } from '../rejections/db/rejectionsDatabase';
+import { ruleIssues } from '../validation/valueIssues';
+import { entityChain, type ReadValue, readValues, subtree } from '../values/valueService';
+import { isExportedAt } from '../variants/flattenExport';
+import {
+  isViewable,
+  recordCatalogs,
+  type ValueReach,
+  viewableLocales,
+  viewableValues
+} from '../workspace/recordAccess';
+import {
+  appliesToLocale,
+  issueOf,
+  mergeIssues,
+  type RecordIssue,
+  statusOf
+} from './readinessIssues';
+
+export const toApiRejection = (rejection: ChannelRejectionDb): Rejection => ({
+  id: rejection.id,
+  channel: rejection.channel_code,
+  entity_id: rejection.entity_id,
+  locale: rejection.locale,
+  field: rejection.field,
+  code: rejection.code,
+  reason: rejection.reason,
+  created_at: rejection.created_at.toISOString()
+});
+
+/** The record's place in its tree: its ancestors, and the records below it with their depth. */
+export type RecordTree = Awaited<ReturnType<typeof loadRecordTree>>;
+
+export const loadRecordTree = async (db: DatabaseAdapter, workspaceId: string, id: string) => {
+  const chain = await entityChain(db, workspaceId, id);
+  const rootId = chain[chain.length - 1]!;
+  const depth = chain.length - 1;
+  const below = new Map<string, EntityDb>();
+  for (const entityId of await subtree(db, workspaceId, id)) {
+    below.set(entityId, (await db.entities.getEntity(workspaceId, entityId))!);
+  }
+  const depths = new Map<string, number>([[id, depth]]);
+  const depthOf = (entityId: string): number => {
+    const known = depths.get(entityId);
+    if (known !== undefined) return known;
+    const result = depthOf(below.get(entityId)!.parent_id!) + 1;
+    depths.set(entityId, result);
+    return result;
+  };
+  const parents = new Set([...below.values()].flatMap(entity => entity.parent_id ?? []));
+  return { id, chain, rootId, depth, below, depthOf, parents };
+};
+
+/**
+ * The records a channel that syndicates the level is sent of the record: those below it, itself
+ * included, that the export holds, or the ancestor at the level when the record is below it.
+ */
+export const exportedOf = (tree: RecordTree, level: number): string[] => {
+  if (tree.depth > level) return [tree.chain[tree.chain.length - 1 - level]!];
+  return [...tree.below.keys()].filter(id =>
+    isExportedAt(tree.depthOf(id), level, tree.parents.has(id))
+  );
+};
+
+/** The enabled locales of the channel the caller can read on the record; `''` when it has none. */
+const channelLocales = (channel: ChannelDb, enabled: Set<string>, readable: 'all' | string[]) => {
+  const locales = channel.locale_codes.filter(code => enabled.has(code)).toSorted();
+  return locales.length === 0 ? [''] : locales.filter(locale => isViewable(readable, locale));
+};
+
+/**
+ * Whether the record is ready for each channel: what blocks it or warns about it in every record
+ * the channel is sent of it, per locale. Only what the caller can read is reported.
+ */
+export const readinessOf = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  id: string,
+  access: Access
+): Promise<ChannelReadiness[]> => {
+  const tree = await loadRecordTree(db, workspaceId, id);
+  const context = await loadCompletenessContext(db, workspaceId);
+  // The tree shares the root's catalogs, so one reach covers it
+  const readable: ValueReach = await viewableValues(db, access, workspaceId, tree.rootId);
+  const readableLocales = await viewableLocales(db, access, workspaceId, tree.rootId);
+  const catalogs = (await recordCatalogs(db, workspaceId, tree.rootId)) ?? [];
+
+  const entities = new Map<string, EntityDb>();
+  const entityOf = async (entityId: string) => {
+    const known = entities.get(entityId) ?? tree.below.get(entityId);
+    if (known !== undefined) return known;
+    const entity = (await db.entities.getEntity(workspaceId, entityId))!;
+    entities.set(entityId, entity);
+    return entity;
+  };
+  const scores = new Map<string, Awaited<ReturnType<typeof scoreEntity>>>();
+  const scoreOf = async (entityId: string) => {
+    const known = scores.get(entityId);
+    if (known !== undefined) return known;
+    const rows = await scoreEntity(db, workspaceId, await entityOf(entityId), context);
+    scores.set(entityId, rows);
+    return rows;
+  };
+  const values = new Map<string, Promise<ReadValue[]>>();
+  const valuesOf = (entityId: string, locale: string, channel: string) => {
+    const key = `${entityId}\u0000${locale}\u0000${channel}`;
+    const known = values.get(key);
+    if (known !== undefined) return known;
+    const loaded = readValues(db, workspaceId, entityId, { locale, channel }, { readable });
+    values.set(key, loaded);
+    return loaded;
+  };
+  // A value is checked once, however many records inherit it or locales fall back to it
+  const checked = new Map<string, Promise<{ errors: string[]; warnings: string[] }>>();
+  const checkValue = (value: ReadValue) => {
+    const { entity_id, locale, channel } = value.from;
+    const key = `${entity_id}\u0000${value.attribute_id}\u0000${locale}\u0000${channel}`;
+    const known = checked.get(key);
+    if (known !== undefined) return known;
+    const attribute = context.attributes.get(value.attribute_id);
+    const result =
+      attribute === undefined
+        ? Promise.resolve({ errors: [], warnings: [] })
+        : ruleIssues(db, workspaceId, entity_id, attribute, {
+            value: value.value,
+            locale,
+            channel
+          });
+    checked.set(key, result);
+    return result;
+  };
+
+  const result: ChannelReadiness[] = [];
+  for (const channel of context.channels.toSorted((a, b) => a.label.localeCompare(b.label))) {
+    const level = channel.syndication_level ?? 0;
+    const exported = exportedOf(tree, level);
+    const locales = channelLocales(channel, context.enabled, readableLocales);
+    const included = channel.catalog_code === null || catalogs.includes(channel.catalog_code);
+    if (!included) {
+      result.push({
+        channel: channel.code,
+        included,
+        status: 'ready',
+        level,
+        locales: locales.map(locale => ({ locale, status: 'ready' })),
+        variants: exported.map(entity_id => ({ entity_id, status: 'ready' })),
+        issues: [],
+        passed: 0
+      });
+      continue;
+    }
+
+    const issues: RecordIssue[] = [];
+    let passed = 0;
+    for (const entityId of exported) {
+      // Required values, alt text and rules on assets, as completeness scores them
+      const rows = (await scoreOf(entityId)).filter(
+        row => row.channel === channel.code && (row.locale === '' || locales.includes(row.locale))
+      );
+      const ruleMessages = new Map<string, string>();
+      if (rows.some(row => row.missing.some(id => id.startsWith(RULE_MISSING_PREFIX)))) {
+        const delivery = await loadChannelDelivery(
+          db,
+          workspaceId,
+          entityId,
+          channel.code,
+          locales[0] ?? ''
+        );
+        for (const { rule, message } of delivery.rules) ruleMessages.set(rule.id, message);
+      }
+      for (const row of rows) {
+        passed += row.filled;
+        for (const missing of row.missing) {
+          if (missing.startsWith(ALT_MISSING_PREFIX)) {
+            issues.push(
+              issueOf({
+                severity: 'warning',
+                code: 'alt_text',
+                entity_id: entityId,
+                locale: row.locale || null,
+                asset_link_id: missing.slice(ALT_MISSING_PREFIX.length)
+              })
+            );
+          } else if (missing.startsWith(RULE_MISSING_PREFIX)) {
+            const ruleId = missing.slice(RULE_MISSING_PREFIX.length);
+            issues.push(
+              issueOf({
+                severity: 'blocking',
+                code: 'asset_rule',
+                entity_id: entityId,
+                asset_rule_id: ruleId,
+                message: ruleMessages.get(ruleId) ?? null
+              })
+            );
+          } else {
+            const attribute = context.attributes.get(missing);
+            if (attribute === undefined) continue;
+            const locale = attribute.localizable && row.locale !== '' ? row.locale : null;
+            // The export still holds a value a fallback locale supplies
+            const sent = (await valuesOf(entityId, row.locale, channel.code)).find(
+              value => value.attribute_id === missing
+            );
+            const fallback = sent !== undefined && !isEmpty(sent.value) ? sent.fallback : null;
+            issues.push(
+              issueOf({
+                severity: fallback === null ? 'blocking' : 'warning',
+                code: fallback === null ? 'required' : 'fallback',
+                entity_id: entityId,
+                attribute_id: missing,
+                locale,
+                fallback_locale: fallback?.locale ?? null
+              })
+            );
+          }
+        }
+      }
+
+      // Rules the values that would be sent break
+      for (const locale of locales) {
+        for (const value of await valuesOf(entityId, locale, channel.code)) {
+          if (isEmpty(value.value)) continue;
+          const { errors, warnings } = await checkValue(value);
+          const localizable = context.attributes.get(value.attribute_id)?.localizable === true;
+          const at = {
+            entity_id: entityId,
+            attribute_id: value.attribute_id,
+            locale: localizable && value.from.locale !== '' ? value.from.locale : null
+          };
+          for (const message of errors) {
+            issues.push(issueOf({ severity: 'blocking', code: 'invalid', message, ...at }));
+          }
+          for (const message of warnings) {
+            issues.push(issueOf({ severity: 'warning', code: 'rule_warning', message, ...at }));
+          }
+        }
+      }
+    }
+
+    // What the channel refused
+    const fields = new Map(channel.attribute_mappings.map(m => [m.target_field, m.attribute_id]));
+    for (const rejection of await db.rejections.listRejections(
+      workspaceId,
+      exported,
+      channel.code
+    )) {
+      const field = rejection.field;
+      const attributeId =
+        field === null
+          ? null
+          : (fields.get(field) ?? (context.attributes.has(field) ? field : null));
+      issues.push(
+        issueOf({
+          severity: 'blocking',
+          code: 'rejected',
+          entity_id: rejection.entity_id,
+          attribute_id: attributeId,
+          locale: rejection.locale || null,
+          message: rejection.reason,
+          rejection: toApiRejection(rejection)
+        })
+      );
+    }
+
+    const visible = mergeIssues(
+      issues.filter(
+        issue =>
+          (issue.locale === null || locales.includes(issue.locale)) &&
+          (issue.attribute_id === null || readable(issue.attribute_id, issue.locale ?? ''))
+      )
+    );
+    result.push({
+      channel: channel.code,
+      included,
+      status: statusOf(visible),
+      level,
+      locales: locales.map(locale => ({
+        locale,
+        status: statusOf(visible.filter(issue => appliesToLocale(issue, locale)))
+      })),
+      variants: exported.map(entity_id => ({
+        entity_id,
+        status: statusOf(visible.filter(issue => issue.entity_ids.includes(entity_id)))
+      })),
+      issues: visible,
+      passed
+    });
+  }
+  return result;
+};

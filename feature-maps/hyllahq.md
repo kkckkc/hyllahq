@@ -634,6 +634,19 @@
       last status and the history of every target. A delivery holds what the user who saved the target can see and
       stops if that user is deactivated; credentials are stored encrypted and never shown again.
 
+    - @id:hh.integration.channel-readiness
+      A record's Readiness tab shows, for each channel, what keeps it back and what warns, per locale and for every
+      record the channel is sent at its syndication level: required values that are missing (a value a fallback locale
+      supplies only warns), values that break a rule, missing alt text, asset rules that are not met and rejections the
+      channel reported. Issues shared by several variants are listed once, each links to where it is fixed, and a
+      colour × size grid or list shows which variants are ready. A preview shows what the channel receives of a chosen
+      variant and locale, exactly as its export holds it.
+
+    - @id:hh.integration.channel-rejections
+      A channel or connector reports through the API what the channel refused of a record (by id or external
+      identifier, with locale, field, code and reason). A rejection blocks the record in the channel's readiness until
+      a new report replaces it or a user with edit rights dismisses it.
+
     - @id:hh.integration.external-identifiers
       Records can carry identifiers from external systems (ERP, GTIN, supplier SKU) that are unique per system.
 

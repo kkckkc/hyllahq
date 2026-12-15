@@ -1,0 +1,36 @@
+import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '../lib/apiClient';
+
+/**
+ * Whether the record is ready for each channel. Keyed under the values so that saving refreshes
+ * it, and never fresh for long, as edits to the variants below change it too.
+ */
+export const readinessQuery = (workspace: string, entityId: string) =>
+  queryOptions({
+    queryKey: ['values', workspace, 'readiness', entityId],
+    queryFn: () => api.readiness.get({ workspace, id: entityId }),
+    staleTime: 0
+  });
+
+/** What the channel is sent of one record in a locale. */
+export const readinessPreviewQuery = (
+  workspace: string,
+  entityId: string,
+  channel: string,
+  locale: string,
+  variant: string
+) =>
+  queryOptions({
+    queryKey: ['values', workspace, 'readinessPreview', entityId, channel, locale, variant],
+    queryFn: () => api.readiness.preview({ workspace, id: entityId, channel, locale, variant }),
+    staleTime: 0
+  });
+
+export const useDismissRejection = (workspace: string, entityId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (rejection: string) =>
+      api.readiness.dismiss({ workspace, id: entityId, rejection }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['values', workspace, 'readiness'] })
+  });
+};
