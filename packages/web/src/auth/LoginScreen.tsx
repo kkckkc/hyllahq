@@ -58,7 +58,13 @@ export const PasswordForm = ({
     <Form onSubmit={submit}>
       <Field name="username">
         <FieldLabel>{t('auth.usernameOrEmail')}</FieldLabel>
-        <Input size="lg" autoComplete="username" defaultValue={username} required />
+        <Input
+          size="lg"
+          autoComplete="username"
+          defaultValue={username}
+          autoFocus={!username}
+          required
+        />
         <FieldError />
       </Field>
       <Field name="password">
