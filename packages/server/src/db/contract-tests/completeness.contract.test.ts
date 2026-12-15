@@ -169,6 +169,75 @@ for (const { driver, create, skip } of databases) {
       ]);
     });
 
+    it('counts the valid and rejected records of each channel, in its catalog and the filter', async () => {
+      const channel = async (code: string, catalog: string | null) =>
+        db.locales.createChannel({
+          workspace_id: 'default',
+          code,
+          label: code,
+          catalog_code: catalog,
+          locale_codes: [],
+          category_trees: [],
+          syndication_level: null,
+          currency_codes: [],
+          attribute_mappings: [],
+          templates: [],
+          created_at: now
+        });
+      for (const code of ['shop', 'outlet']) {
+        await db.catalogs.createCatalog({
+          workspace_id: 'default',
+          code,
+          label: code,
+          created_at: now
+        });
+      }
+      await channel('web', null);
+      await channel('store', 'shop');
+      const third = await entity('active');
+      const archived = await entity('archived');
+      await db.catalogs.addToCatalog('default', first, 'shop', now);
+      await db.catalogs.addToCatalog('default', second, 'outlet', now);
+      const rows = (filled: number) =>
+        ['web', 'store'].flatMap(code => [
+          { channel: code, locale: 'en', required: 1, filled: 1, missing: [] },
+          { channel: code, locale: 'sv', required: 1, filled, missing: filled ? [] : ['a'] }
+        ]);
+      // first: complete but rejected by web; second: complete; third: incomplete in sv
+      await db.completeness.replaceForEntity('default', first, rows(1));
+      await db.completeness.replaceForEntity('default', second, rows(1));
+      await db.completeness.replaceForEntity('default', third, rows(0));
+      await db.completeness.replaceForEntity('default', archived, rows(1));
+      await db.rejections.createRejections(
+        [first, first, archived].map(entityId => ({
+          id: randomUUID(),
+          workspace_id: 'default',
+          channel_code: 'web',
+          entity_id: entityId,
+          locale: '',
+          field: null,
+          code: null,
+          reason: 'Refused',
+          created_at: now
+        }))
+      );
+      const channels = [
+        { code: 'web', catalog_code: null },
+        { code: 'store', catalog_code: 'shop' }
+      ];
+
+      expect(await db.completeness.channelValidity('default', channels, {})).toEqual([
+        { channel: 'web', records: 3, valid: 1, rejected: 1 },
+        { channel: 'store', records: 1, valid: 1, rejected: 0 }
+      ]);
+      expect(
+        await db.completeness.channelValidity('default', channels, { in_catalogs: ['outlet'] })
+      ).toEqual([
+        { channel: 'web', records: 1, valid: 1, rejected: 0 },
+        { channel: 'store', records: 0, valid: 0, rejected: 0 }
+      ]);
+    });
+
     it('splits the totals by family', async () => {
       const otherFamily = randomUUID();
       await db.entities.createFamily({

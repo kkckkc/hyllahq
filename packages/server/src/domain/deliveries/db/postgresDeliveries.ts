@@ -1,6 +1,11 @@
 import type postgres from 'postgres';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
-import type { DeliveriesDatabase, DeliveryRunDb, DeliveryTargetDb } from './deliveriesDatabase';
+import type {
+  DeliveriesDatabase,
+  DeliveryRunDb,
+  DeliveryTargetDb,
+  LatestDeliveryDb
+} from './deliveriesDatabase';
 
 export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements DeliveriesDatabase {
   private json(value: unknown) {
@@ -107,6 +112,20 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
         ORDER BY created_at DESC, id DESC LIMIT ${limit}
       `.catch(normalizePostgresError))
     ];
+  }
+
+  async latestRunByChannel(workspaceId: string): Promise<LatestDeliveryDb[]> {
+    const rows = await this.sql<(DeliveryRunDb & { channel_code: string; target_name: string })[]>`
+      SELECT DISTINCT ON (t.channel_code) r.*, t.channel_code, t.name AS target_name
+      FROM delivery_run r JOIN delivery_target t ON t.id = r.target_id
+      WHERE t.workspace_id = ${workspaceId} AND r.finished_at IS NOT NULL
+      ORDER BY t.channel_code, r.finished_at DESC, r.id DESC
+    `.catch(normalizePostgresError);
+    return rows.map(({ channel_code, target_name, ...run }) => ({
+      channel_code,
+      target_name,
+      run
+    }));
   }
 
   async hasActiveRun(targetId: string) {

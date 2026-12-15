@@ -210,6 +210,25 @@ for (const { driver, create, skip } of databases) {
       );
     });
 
+    it('finds the latest finished run of each channel across its targets', async () => {
+      const shop = newTarget();
+      const feed = newTarget({ name: 'Feed' });
+      const print = newTarget({ channel_code: 'print' });
+      for (const target of [shop, feed, print]) await db.deliveries.createTarget(target);
+      const older = newRun(shop, { status: 'succeeded', finished_at: now, records: 4 });
+      const newer = newRun(feed, { status: 'failed', finished_at: later, error: 'Down' });
+      const running = newRun(shop, { status: 'running', started_at: later });
+      for (const run of [older, newer, running]) await db.deliveries.createRun(run);
+
+      expect(await db.deliveries.latestRunByChannel('default')).toEqual([
+        { channel_code: 'web', target_name: 'Feed', run: newer }
+      ]);
+      await db.deliveries.createRun(newRun(print, { status: 'succeeded', finished_at: now }));
+      expect(
+        (await db.deliveries.latestRunByChannel('default')).map(row => row.channel_code)
+      ).toEqual(['print', 'web']);
+    });
+
     it('deletes finished runs created before a time', async () => {
       const target = newTarget();
       await db.deliveries.createTarget(target);

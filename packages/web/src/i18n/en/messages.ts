@@ -18,6 +18,7 @@ import { changes } from './changes';
 import { channels } from './channels';
 import { common } from './common';
 import { completeness } from './completeness';
+import { home } from './home';
 import { readiness } from './readiness';
 import { conflicts } from './conflicts';
 import { dev } from './dev';
@@ -56,6 +57,7 @@ export const en = {
   channels,
   common,
   completeness,
+  home,
   readiness,
   conflicts,
   dev,

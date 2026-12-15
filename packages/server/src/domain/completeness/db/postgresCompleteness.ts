@@ -1,5 +1,6 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
+  ChannelValidityRow,
   CompletenessDatabase,
   CompletenessFamilyRow,
   CompletenessOverviewFilter,
@@ -60,20 +61,55 @@ export class PostgresCompletenessDatabase
             : this.sql`AND e.entity_type_id = ${filter.entity_type_id}`
         }
         ${filter.family_id === undefined ? this.sql`` : this.sql`AND e.family_id = ${filter.family_id}`}
-        ${
-          filter.in_catalogs === undefined
-            ? this.sql``
-            : // The records of the catalogs and their variants, worked out once rather than per record
-              this.sql`AND e.id IN (WITH RECURSIVE d(id) AS (
-            SELECT ce.entity_id FROM catalog_entity ce
-              WHERE ce.workspace_id = ${workspaceId}
-                AND ce.catalog_code = ANY(${[...filter.in_catalogs]}::text[])
-            UNION SELECT c.id FROM d JOIN entity c ON c.parent_id = d.id
-              WHERE c.workspace_id = ${workspaceId}) SELECT id FROM d)`
-        }
+        ${this.inCatalogs(workspaceId, filter.in_catalogs)}
       GROUP BY ${family} c.channel, c.locale ORDER BY ${family} c.channel, c.locale
     `.catch(normalizePostgresError);
     return [...rows];
+  }
+
+  /** The records of the catalogs and their variants, worked out once rather than per record. */
+  private inCatalogs(workspaceId: string, catalogs: readonly string[] | undefined) {
+    return catalogs === undefined
+      ? this.sql``
+      : this.sql`AND e.id IN (WITH RECURSIVE d(id) AS (
+          SELECT ce.entity_id FROM catalog_entity ce
+            WHERE ce.workspace_id = ${workspaceId} AND ce.catalog_code = ANY(${[...catalogs]}::text[])
+          UNION SELECT c.id FROM d JOIN entity c ON c.parent_id = d.id
+            WHERE c.workspace_id = ${workspaceId}) SELECT id FROM d)`;
+  }
+
+  async channelValidity(
+    workspaceId: string,
+    channels: readonly { code: string; catalog_code: string | null }[],
+    filter: Pick<CompletenessOverviewFilter, 'in_catalogs'>
+  ) {
+    const rows: ChannelValidityRow[] = [];
+    for (const channel of channels) {
+      const [row] = await this.sql<Omit<ChannelValidityRow, 'channel'>[]>`
+        SELECT COUNT(*)::int AS records,
+               COALESCE(SUM(CASE WHEN NOT incomplete AND NOT rejected THEN 1 ELSE 0 END), 0)::int
+                 AS valid,
+               COALESCE(SUM(CASE WHEN rejected THEN 1 ELSE 0 END), 0)::int AS rejected
+        FROM (
+          SELECT BOOL_OR(c.filled < c.required) AS incomplete,
+                 EXISTS (SELECT 1 FROM channel_rejection r
+                         WHERE r.workspace_id = ${workspaceId} AND r.entity_id = e.id
+                           AND r.channel_code = ${channel.code}) AS rejected
+          FROM completeness c
+          JOIN entity e ON e.workspace_id = c.workspace_id AND e.id = c.entity_id
+          WHERE c.workspace_id = ${workspaceId} AND c.channel = ${channel.code}
+            AND e.status <> 'archived'
+            ${this.inCatalogs(
+              workspaceId,
+              channel.catalog_code === null ? undefined : [channel.catalog_code]
+            )}
+            ${this.inCatalogs(workspaceId, filter.in_catalogs)}
+          GROUP BY e.id
+        ) scored
+      `.catch(normalizePostgresError);
+      if (row) rows.push({ channel: channel.code, ...row });
+    }
+    return rows;
   }
 
   async deleteAll(workspaceId: string) {

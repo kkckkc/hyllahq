@@ -39,7 +39,7 @@ const base = implement(transfersContract).$context<Context>().use(enforceAccess)
 const SAMPLE_ROWS = 5;
 const KIND_PREFIXES: TransferKind[] = ['import', 'export', 'bulk'];
 
-const kindOf = (run: JobRunDb): TransferKind | null => {
+export const kindOf = (run: JobRunDb): TransferKind | null => {
   if (run.job_type === IMPORT_JOB_TYPE) return 'import';
   if (run.job_type === EXPORT_JOB_TYPE) return 'export';
   return run.job_type === BULK_APPLY_JOB_TYPE || run.job_type === BULK_UNDO_JOB_TYPE

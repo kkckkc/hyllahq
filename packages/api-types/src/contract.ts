@@ -24,6 +24,7 @@ import { changeRequestsContract } from './changeRequestsContract';
 import { conflictsContract } from './conflictsContract';
 import { deliveriesContract } from './deliveriesContract';
 import { historyContract } from './historyContract';
+import { homeContract } from './homeContract';
 import { jobsContract } from './jobsContract';
 import { transfersContract } from './transfersContract';
 import { importSourcesContract } from './importSourcesContract';
@@ -84,6 +85,7 @@ export const protectedContract = {
   ...requirementsContract,
   ...validationContract,
   ...completenessContract,
+  ...homeContract,
   ...readinessContract,
   ...qualityContract,
   ...auditContract,
