@@ -492,6 +492,12 @@
       asset records its kind, file name, type, size, image dimensions or video duration, and who uploaded it and
       when; images get a thumbnail.
 
+    - @id:hh.assets.bulk-link
+      Users with edit rights can link many files at once by naming them `<identifier>_<role>-<number>`, with an
+      identifier from a chosen external system, a chosen separator and a default role for names without one. A preview
+      shows the record and role each name matches, where roles can be chosen and files left out, before anything is
+      uploaded. A file the library already has is linked instead of added again, and failures are shown per file.
+
     - @id:hh.assets.manage
       Users with edit rights can rename and tag an asset, replace its file, and delete it, which removes the file
       from storage. Anyone who can view data can download an asset's file. Files can be kept on disk or in
@@ -783,6 +789,12 @@
       it a variant under that parent, with its axis values from the mapped axis columns, so a whole variant tree can be
       imported; parents must come earlier in the file or exist already. A record that already exists is never moved to
       another parent, and unresolved parents are reported per row.
+
+    - @id:hh.assets.import-urls
+      A column of an import can give the URLs of files to link on each record in a chosen asset role, separated by
+      `|`. After the values are imported, a background job fetches the files, reuses those the library already has and
+      links them; it reports failures per row and URL. Only http and https addresses on public networks are fetched,
+      including after redirects.
 
     - @id:hh.integration.json-sources
       Upstream systems can push JSON records through a saved import source with an API token. Each record names its

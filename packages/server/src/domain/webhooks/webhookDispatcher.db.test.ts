@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { WebhookConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
+import { guardedLookup, isPrivateAddress } from '../../utils/safeFetch';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { recordAudit } from '../audit/auditService';
 import { recordChanges } from '../history/historyService';
@@ -12,8 +13,6 @@ import { retryDelayMs } from './webhookDelivery';
 import { createWebhookDispatcher } from './webhookDispatcher';
 import {
   DELIVERY_HEADER,
-  guardedLookup,
-  isPrivateAddress,
   SIGNATURE_HEADER,
   sendWebhook,
   signWebhook,

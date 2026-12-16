@@ -7,7 +7,8 @@ import { createOpenaiChatCompletions } from '@tanstack/ai-openai';
 import { createOpenRouterText } from '@tanstack/ai-openrouter';
 import type { AiConfig } from '../../config';
 import { createLogger } from '../../utils/logger';
-import { guardedLookup, webhookUrlProblem } from '../webhooks/webhookSender';
+import { guardedLookup } from '../../utils/safeFetch';
+import { webhookUrlProblem } from '../webhooks/webhookSender';
 import { AiEncryptionError, decryptSecret } from './aiEncryption';
 import type { AiConfigDb } from './db/aiDatabase';
 

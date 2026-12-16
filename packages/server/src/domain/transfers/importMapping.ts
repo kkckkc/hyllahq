@@ -9,12 +9,14 @@ import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import { unprotectField } from './csv';
 import {
   type AttributeColumn,
+  isAssetColumn,
   isAttributeColumn,
   isCategoryColumn,
   isParentColumn,
   isRelationColumn
 } from './columnKinds';
 import { cellToValue } from './csvValues';
+import type { Cell } from './importRecords';
 
 /** A cell that the mapping of its column cannot turn into a value; reported on its record. */
 export class MappingError extends Error {
@@ -53,6 +55,19 @@ export const list = (cell: string) =>
     .split(CSV_LIST_SEPARATOR)
     .map(item => item.trim())
     .filter(item => item !== '');
+
+/** The items of a cell that lists codes, identifiers or URLs; empty for an empty cell. */
+export const cellItems = (cell: Cell): string[] => {
+  if (cell.kind === 'csv') return list(unprotectField(cell.text));
+  if (cell.kind === 'absent') return [];
+  const { value } = cell;
+  if (typeof value === 'string') return list(value);
+  if (Array.isArray(value) && value.every(item => typeof item === 'string')) {
+    return (value as string[]).map(item => item.trim()).filter(item => item !== '');
+  }
+  if (value === null) return [];
+  throw new MappingError('unknown_reference', 'Expected a text or a list of texts');
+};
 
 /** The option codes of upstream codes, through a value map. */
 const translateCodes = (map: Record<string, string>, codes: readonly string[]) =>
@@ -179,6 +194,12 @@ export const checkMapping = async (db: DatabaseAdapter, workspaceId: string, map
     if (isRelationColumn(column)) {
       const type = await db.relations.getType(workspaceId, column.relation_type_code);
       if (type === null) throw problem(`relation type ${column.relation_type_code} not found`);
+      continue;
+    }
+    if (isAssetColumn(column)) {
+      if ((await db.assetLinks.getRole(workspaceId, column.role_code)) === null) {
+        throw problem(`asset role ${column.role_code} not found`);
+      }
       continue;
     }
     if (isParentColumn(column)) {

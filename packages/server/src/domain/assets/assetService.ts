@@ -180,12 +180,21 @@ export type UploadRequest = {
   body: ReadableStream<Uint8Array>;
 };
 
-/** A new asset from an upload. */
-export const uploadAsset = async (
-  request: UploadRequest,
+export type IngestOptions = {
   /** A reserved key for repeatable bootstrap fixtures. Ordinary uploads generate a new key. */
-  options: { fileKey?: string } = {}
-): Promise<Asset> => {
+  fileKey?: string;
+  /** Answer with the asset that already has the same file, instead of adding a copy. */
+  reuseExact?: boolean;
+};
+
+const readAsset = async (db: DatabaseAdapter, workspaceId: string, id: string) =>
+  (await toAssets(db, workspaceId, [(await db.assets.getAsset(workspaceId, id))!]))[0]!;
+
+/** A new asset from an upload, or with `reuseExact` the one that has the file already. */
+export const ingestAsset = async (
+  request: UploadRequest,
+  options: IngestOptions = {}
+): Promise<{ asset: Asset; reused: boolean }> => {
   const { db, storage, workspaceId, userId } = request;
   const file = await storeFile(
     storage,
@@ -201,8 +210,14 @@ export const uploadAsset = async (
     ...file,
     excludeId: null
   });
-  await recording(storage, workspaceId, file, () =>
+  const existing = await recording(storage, workspaceId, file, () =>
     db.core.transaction(async tx => {
+      if (options.reuseExact) {
+        // Under the workspace write lock, so that the same file is not added twice at once
+        await openChangeSet(tx, { workspaceId, actor: userId });
+        const same = await tx.assets.findAssetBySha256(workspaceId, file.sha256, null);
+        if (same !== null) return same.id;
+      }
       await tx.assets.createAsset({
         ...file,
         duplicate_of: duplicate?.id ?? null,
@@ -224,10 +239,21 @@ export const uploadAsset = async (
       });
       // The renditions channels take are made in the background
       if (file.kind === 'image') await enqueueRenditions(tx, workspaceId, id);
+      return null;
     })
   );
-  return (await toAssets(db, workspaceId, [(await db.assets.getAsset(workspaceId, id))!]))[0]!;
+  if (existing !== null) {
+    await removeFiles(storage, workspaceId, file);
+    return { asset: await readAsset(db, workspaceId, existing), reused: true };
+  }
+  return { asset: await readAsset(db, workspaceId, id), reused: false };
 };
+
+/** A new asset from an upload. */
+export const uploadAsset = async (
+  request: UploadRequest,
+  options: Pick<IngestOptions, 'fileKey'> = {}
+): Promise<Asset> => (await ingestAsset(request, options)).asset;
 
 /** A new file of a kind that a role the asset is linked in does not take. */
 export class AssetKindConflict extends Error {}

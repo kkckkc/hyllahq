@@ -61,6 +61,7 @@ export const sv: Translation<typeof en> = {
     bulkAction: 'Massåtgärd',
     export: 'Export',
     import: 'Import',
+    assetFetch: 'Filer till {{file}}',
     replace_one: 'Ersätt ”{{find}}” med ”{{replace}}” i {{count, num}} post',
     replace_other: 'Ersätt ”{{find}}” med ”{{replace}}” i {{count, num}} poster',
     set_one: 'Ange {{attribute}} för {{count, num}} post',

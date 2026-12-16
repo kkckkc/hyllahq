@@ -9,6 +9,8 @@ export type CategoryColumn = Extract<ColumnMapping, { kind: 'category' }>;
 export type RelationColumn = Extract<ColumnMapping, { kind: 'relation' }>;
 export type ParentColumn = Extract<ColumnMapping, { kind: 'parent' }>;
 
+export type AssetColumn = Extract<ColumnMapping, { kind: 'asset' }>;
+
 /** A column without a kind maps an attribute value; saved sources predate the other kinds. */
 export const isAttributeColumn = (column: ColumnMapping): column is AttributeColumn =>
   column.kind === undefined || column.kind === 'attribute';
@@ -18,6 +20,9 @@ export const isRelationColumn = (column: ColumnMapping): column is RelationColum
   column.kind === 'relation';
 export const isParentColumn = (column: ColumnMapping): column is ParentColumn =>
   column.kind === 'parent';
+
+export const isAssetColumn = (column: ColumnMapping): column is AssetColumn =>
+  column.kind === 'asset';
 
 /** A column with the defaults its schema gives, which saved sources may lack. */
 export const withDefaults = (column: ColumnMapping) => {

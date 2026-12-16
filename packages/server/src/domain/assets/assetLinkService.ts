@@ -135,6 +135,35 @@ export const linkAsset = async (
   return link;
 };
 
+/** A link that cannot be made; the message can be shown to the user. */
+export class LinkRefused extends Error {}
+
+/**
+ * Links an asset on a record in a role unless it is linked there already, for links made in bulk.
+ * `changes` is asked for only when there is something to link. Run it in a transaction, and
+ * rescore the record afterwards.
+ */
+export const linkIfAbsent = async (
+  tx: DatabaseAdapter,
+  target: { workspaceId: string; entityId: string; assetId: string; roleCode: string },
+  changes: () => Promise<LinkContext>
+): Promise<'linked' | 'already_linked'> => {
+  const { workspaceId, entityId, assetId, roleCode } = target;
+  const role = await tx.assetLinks.getRole(workspaceId, roleCode);
+  if (role === null) throw new LinkRefused(`There is no asset role '${roleCode}'`);
+  const asset = await tx.assets.getAsset(workspaceId, assetId);
+  if (asset === null) throw new LinkRefused('The asset is gone');
+  if (!role.kinds.includes(asset.kind)) {
+    throw new LinkRefused(`The role '${role.code}' does not take a ${asset.kind}`);
+  }
+  const own = await tx.assetLinks.listLinks(workspaceId, [entityId]);
+  if (own.some(link => link.asset_id === assetId && link.role_code === role.code)) {
+    return 'already_linked';
+  }
+  await linkAsset(tx, await changes(), entityId, assetId, role);
+  return 'linked';
+};
+
 /** Moves a link to another role, last in it, making room first in a single role. */
 export const moveLink = async (
   tx: DatabaseAdapter,

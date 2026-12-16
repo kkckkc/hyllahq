@@ -65,11 +65,22 @@ export const parentColumnSchema = z.object({
   system: systemSchema
 });
 
+/**
+ * Cells hold the URLs of files to link on the record in the role, several separated by `|`. The
+ * files are fetched after the values are imported, and linked; what is linked stays.
+ */
+export const assetColumnSchema = z.object({
+  kind: z.literal('asset'),
+  column: columnHeader,
+  role_code: z.string().min(1).describe('The asset role the files are linked in')
+});
+
 /** The mappings that are not attribute values. */
 export const linkColumnSchema = z.discriminatedUnion('kind', [
   categoryColumnSchema,
   relationColumnSchema,
-  parentColumnSchema
+  parentColumnSchema,
+  assetColumnSchema
 ]);
 
 export const columnMappingSchema = z.union([attributeColumnSchema, linkColumnSchema]);
@@ -189,6 +200,16 @@ export const exportPayloadSchema = exportSpecSchema.extend({
   token_grant: grantSchema.nullable().default(null)
 });
 
+/** The run that fetches the files an import named by URL. */
+export const ASSET_FETCH_JOB_TYPE = 'import.assets';
+
+export const assetFetchPayloadSchema = importPayloadSchema.extend({
+  import_run_id: z.string(),
+  /** The name of the imported file */
+  file_name: z.string()
+});
+export type AssetFetchPayload = z.infer<typeof assetFetchPayloadSchema>;
+
 export const transferKindSchema = z.enum(['import', 'export', 'bulk']);
 const transferStatusSchema = z.enum(['queued', 'running', 'succeeded', 'failed', 'cancelled']);
 
@@ -253,7 +274,8 @@ const recordErrorSchema = z.object({
     .describe(
       'e.g. missing_identifier, unknown_record, invalid_value, unmapped_value, ' +
         'unknown_reference, create_failed, forbidden, unknown_category, ' +
-        'unknown_relation_target, relation_failed, unknown_parent, parent_mismatch, variant_failed'
+        'unknown_relation_target, relation_failed, unknown_parent, parent_mismatch, ' +
+        'variant_failed, asset_fetch_failed, asset_rejected, asset_link_failed'
     ),
   message: z.string()
 });

@@ -1,4 +1,9 @@
-import { assetLinksContract } from '@hyllahq/api-types/assetLinksContract';
+import {
+  assetLinksContract,
+  type BulkLinkResult,
+  type FileMatchResult
+} from '@hyllahq/api-types/assetLinksContract';
+import { ASSET_CONTENT_TYPES } from '@hyllahq/api-types/assetsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
@@ -14,10 +19,14 @@ import { openChangeSet } from '../history/historyService';
 import { entityChain } from '../values/valueService';
 import { entityDepth, readTitles } from '../variants/variantTree';
 import { valueReachesOf, viewableLocales, visibleTo } from '../workspace/recordAccess';
+import { recordRights } from '../transfers/transferSupport';
+import { matchFileName } from './assetFileMatch';
 import { recordHiddenChange, recordLinkChange } from './assetLinkHistory';
 import {
   LinkConflict,
+  LinkRefused,
   linkAsset,
+  linkIfAbsent,
   listEntityAssets,
   moveLink,
   removeLink,
@@ -132,7 +141,200 @@ const requireEntity = async (db: DatabaseAdapter, workspace: string, id: string)
   return found(await db.entities.getEntity(workspace, id), 'Entity not found');
 };
 
+const EXTENSION_TYPES: Record<string, keyof typeof ASSET_CONTENT_TYPES> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
+  mp4: 'video/mp4',
+  pdf: 'application/pdf'
+};
+
+/** The kind a file name promises; the upload itself goes by the content of the file. */
+const kindOfName = (name: string) => {
+  const type = EXTENSION_TYPES[name.slice(name.lastIndexOf('.') + 1).toLowerCase()];
+  return type === undefined ? null : ASSET_CONTENT_TYPES[type];
+};
+
 const router = base.router({
+  assetBulkLinks: {
+    preview: base.assetBulkLinks.preview.handler(async ({ input, context }) => {
+      const { workspace, system, separator, default_role, names } = input;
+      const { db, event } = context;
+      const access = event.context.access!;
+      await requireWorkspace(db, workspace);
+      const roles = await db.assetLinks.listRoles(workspace);
+      const byCode = new Map(roles.map(role => [role.code, role]));
+      if (default_role !== null && !byCode.has(default_role)) {
+        throw badRequest(`There is no asset role '${default_role}'`);
+      }
+      const lookups = new Map<string, Promise<string | null>>();
+      const findEntityId = (key: string) => {
+        let lookup = lookups.get(key);
+        if (lookup === undefined) {
+          lookup = db.externalIdentifiers.findEntityId(workspace, system, key);
+          lookups.set(key, lookup);
+        }
+        return lookup;
+      };
+      const matches = [];
+      for (const name of names) {
+        matches.push({
+          name,
+          match: await matchFileName(name, {
+            separator,
+            roles,
+            defaultRole: default_role,
+            findEntityId
+          })
+        });
+      }
+
+      const ids = [
+        ...new Set(matches.flatMap(({ match }) => ('entityId' in match ? [match.entityId] : [])))
+      ];
+      const loaded = await Promise.all(ids.map(id => db.entities.getEntity(workspace, id)));
+      const seen = new Set(
+        (
+          await visibleTo(
+            db,
+            access,
+            loaded.flatMap(entity => (entity ? [entity] : []))
+          )
+        ).map(entity => entity.id)
+      );
+      const titles = await readTitles(
+        db,
+        workspace,
+        [...seen],
+        await valueReachesOf(db, access, workspace, [...seen])
+      );
+      const links = new Map<string, AssetLinkDb[]>();
+      const assetNames = new Map<string, string | null>();
+      /** Whether the record has an asset of this file name in the role already. */
+      const isLinked = async (entityId: string, role: string, name: string) => {
+        const own = links.get(entityId) ?? (await db.assetLinks.listLinks(workspace, [entityId]));
+        links.set(entityId, own);
+        for (const link of own.filter(candidate => candidate.role_code === role)) {
+          if (!assetNames.has(link.asset_id)) {
+            const asset = await db.assets.getAsset(workspace, link.asset_id);
+            assetNames.set(link.asset_id, asset?.name ?? null);
+          }
+          if (assetNames.get(link.asset_id) === name) return true;
+        }
+        return false;
+      };
+
+      const results: FileMatchResult[] = [];
+      for (const { name, match } of matches) {
+        const result: FileMatchResult = {
+          name,
+          identifier: match.identifier,
+          entity_id: null,
+          title: null,
+          role: null,
+          order: 0,
+          status: 'unknown_record'
+        };
+        results.push(result);
+        if (!('entityId' in match)) {
+          result.status = match.status;
+          continue;
+        }
+        // A record the caller cannot see is as good as none
+        if (!seen.has(match.entityId)) continue;
+        result.entity_id = match.entityId;
+        result.title = titles.get(match.entityId) ?? match.entityId;
+        if (match.status === 'matched') {
+          result.role = match.roleCode;
+          result.order = match.order;
+        }
+        const role = result.role === null ? undefined : byCode.get(result.role);
+        const kind = kindOfName(name);
+        const rights = await recordRights(db, access, workspace, match.entityId, 'data.edit');
+        result.status = !rights.record
+          ? 'forbidden'
+          : kind === null
+            ? 'unsupported_type'
+            : role === undefined
+              ? match.status === 'unknown_role'
+                ? 'unknown_role'
+                : 'no_role'
+              : !role.kinds.includes(kind)
+                ? 'role_kind_mismatch'
+                : (await isLinked(match.entityId, role.code, name))
+                  ? 'already_linked'
+                  : 'ok';
+      }
+      return results;
+    }),
+
+    link: base.assetBulkLinks.link.handler(async ({ input, context }) => {
+      const { workspace, items } = input;
+      const { db, event } = context;
+      const actor = event.context.user.id;
+      await requireWorkspace(db, workspace);
+      return db.core.transaction(async tx => {
+        // Opened by the first link, so that a request that links nothing is no version
+        let changeSet: LinkContext['changeSet'] | undefined;
+        const changes = async (): Promise<LinkContext> => {
+          changeSet ??= await openChangeSet(tx, { workspaceId: workspace, actor });
+          return { workspaceId: workspace, actor, changeSet };
+        };
+        const results: BulkLinkResult[] = [];
+        const linked = new Set<string>();
+        const single = new Set(
+          (await tx.assetLinks.listRoles(workspace)).flatMap(role =>
+            role.single ? [role.code] : []
+          )
+        );
+        /** Records and single roles that an item has taken. */
+        const taken = new Set<string>();
+        for (const item of items) {
+          const slot = `${item.entity_id}:${item.role}`;
+          try {
+            const entity = await tx.entities.getEntity(workspace, item.entity_id);
+            const rights =
+              entity &&
+              (await recordRights(
+                tx,
+                event.context.access!,
+                workspace,
+                item.entity_id,
+                'data.edit'
+              ));
+            if (!rights?.record) throw new LinkRefused('You do not have access to this record');
+            if (taken.has(slot)) {
+              throw new LinkRefused(`The role '${item.role}' takes one file per record`);
+            }
+            const status = await tx.core.savepoint(savepoint =>
+              linkIfAbsent(
+                savepoint,
+                {
+                  workspaceId: workspace,
+                  entityId: item.entity_id,
+                  assetId: item.asset_id,
+                  roleCode: item.role
+                },
+                changes
+              )
+            );
+            if (status === 'linked') linked.add(item.entity_id);
+            if (single.has(item.role)) taken.add(slot);
+            results.push({ status, message: null });
+          } catch (error) {
+            if (!(error instanceof LinkRefused || error instanceof DatabaseError)) throw error;
+            results.push({ status: 'error', message: error.message });
+          }
+        }
+        if (linked.size > 0) await refreshCompletenessBelow(tx, workspace, [...linked]);
+        return results;
+      });
+    })
+  },
+
   assetRoles: {
     list: base.assetRoles.list.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
