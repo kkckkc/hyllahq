@@ -7,6 +7,7 @@ import type { SystemSchedule } from './scheduling';
 type Retention = {
   securityEventRetentionDays: number;
   jobRunRetentionDays: number;
+  auditRetentionDays?: number | undefined;
   webhooks: { deliveryRetentionDays: number };
 };
 
@@ -26,6 +27,15 @@ export const createMaintenanceJobs = (
     handler: async () => {
       await purgeExpiredLoginData(db, retention.securityEventRetentionDays);
       return null;
+    }
+  },
+  {
+    type: 'audit.purge',
+    payloadSchema: noPayload,
+    handler: async () => {
+      const days = retention.auditRetentionDays;
+      if (days === undefined) return { deleted: 0 };
+      return { deleted: await db.audit.deleteBefore(new Date(Date.now() - days * 86_400_000)) };
     }
   },
   {
@@ -69,6 +79,11 @@ export const maintenanceSchedules: SystemSchedule[] = [
     jobType: 'auth.purge-login-data',
     recurrence: { type: 'interval', minutes: 60 },
     runOnCreate: true
+  },
+  {
+    name: 'purge-audit-log',
+    jobType: 'audit.purge',
+    recurrence: { type: 'daily', timeUtc: '03:15' }
   },
   {
     name: 'purge-job-history',

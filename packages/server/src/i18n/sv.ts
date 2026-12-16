@@ -65,11 +65,21 @@ export const sv: Translation<typeof en> = {
     bulkStoppedBody: 'Återuppta den på sidan Jobb för att genomföra resten.',
     jobFailed: '{{job}} misslyckades',
     jobFailedBody: 'Se vad som gick fel på sidan Jobb.',
+    security_login_locked: 'Inloggningen för {{user}} har spärrats efter misslyckade försök',
+    security_refresh_token_reused: 'En förbrukad inloggningsnyckel för {{user}} användes igen',
+    security_api_token_new_location:
+      'API-nyckeln {{token}} för {{user}} användes från en ny adress',
+    securityFrom: 'Från {{ip}}. Se ändringsloggen.',
+    securityBody: 'Se ändringsloggen.',
+    auditExportReady_one: 'Export av ändringsloggen med {{count, num}} händelse är klar',
+    auditExportReady_other: 'Export av ändringsloggen med {{count, num}} händelser är klar',
+    auditExportReadyBody: 'Ladda ner den från ändringsloggen.',
     channelRejected_one: '{{channel}} avvisade {{count, num}} post',
     channelRejected_other: '{{channel}} avvisade {{count, num}} poster',
     channelRejectedBody: 'Orsakerna visas på varje post.'
   },
   job: {
+    auditExport: 'Export av ändringsloggen',
     bulkAction: 'Massåtgärd',
     delivery: 'Leveransen',
     release: 'Publiceringen',

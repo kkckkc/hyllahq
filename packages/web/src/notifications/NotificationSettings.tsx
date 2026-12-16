@@ -30,7 +30,8 @@ const eventLabels: Record<NotificationEvent, () => string> = {
   job_finished: () => t('notifications.eventJobFinished'),
   view_changes: () => t('notifications.eventViewChanges'),
   asset_rights: () => t('notifications.eventAssetRights'),
-  release_rollback: () => t('notifications.eventReleaseRollback')
+  release_rollback: () => t('notifications.eventReleaseRollback'),
+  security_alerts: () => t('notifications.eventSecurityAlerts')
 };
 
 /** Plugins name their own channels. */

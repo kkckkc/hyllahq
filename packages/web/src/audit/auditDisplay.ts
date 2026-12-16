@@ -27,5 +27,9 @@ export const groupByDay = <T extends { created_at: string }>(entries: T[], now: 
 export type ActorKind = 'person' | 'token' | 'system';
 
 /** Whether a person, an API token or the system made the change. */
-export const actorKind = (entry: Pick<AuditEntry, 'actor' | 'source'>): ActorKind =>
-  entry.source === 'api-token' ? 'token' : entry.actor === null ? 'system' : 'person';
+export const actorKind = (entry: Pick<AuditEntry, 'actor' | 'source' | 'token'>): ActorKind =>
+  entry.source === 'api-token' || entry.token !== null
+    ? 'token'
+    : entry.actor === null
+      ? 'system'
+      : 'person';

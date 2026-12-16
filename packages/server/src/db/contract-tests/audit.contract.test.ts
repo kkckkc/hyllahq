@@ -133,14 +133,87 @@ for (const { driver, create, skip } of databases) {
       expect((await db.audit.listEntries({ ...filter, workspaceId: 'other' })).total).toBe(0);
     });
 
-    it('deletes events from before a date', async () => {
-      await changeSet('c1', null, day(1));
-      await changeSet('c2', null, day(5));
-      await db.audit.insertEvents([event('c1'), event('c2', { target_id: 'a2' })]);
+    const securityEvent = async (id: string, at: Date, workspaceId = 'default') => {
+      await db.auth.createSecurityEvent({
+        id,
+        occurred_at: at,
+        type: 'login_locked',
+        username: 'anna',
+        user_id: 'u1',
+        client_ip: '10.0.0.9'
+      });
+      await db.auth.linkSecurityEvent(id, { workspaceId, userId: 'u1' });
+    };
 
-      expect(await db.audit.deleteBefore(day(3))).toBe(1);
+    it('lists security events of the workspace among the changes', async () => {
+      await changeSet('c1', 'u2', day(1));
+      await changeSet('c3', 'u2', day(3));
+      await db.audit.insertEvents([event('c1'), event('c3', { schema_version: 2 })]);
+      await securityEvent('s2', day(2));
+      await db.workspaces.createWorkspace({ id: 'other', name: 'Other', created_at: day(1) });
+      await securityEvent('s4', day(4), 'other');
+
+      const { items, total } = await db.audit.listEntries(filter);
+      expect(total).toBe(3);
+      expect(items.map(item => item.id)).toEqual(['c3:0', 's2', 'c1:0']);
+      expect(items[1]).toMatchObject({
+        sequence: null,
+        action: null,
+        target_kind: 'security',
+        security_type: 'login_locked',
+        target_label: 'anna',
+        actor: 'u1',
+        client_ip: '10.0.0.9',
+        created_at: day(2)
+      });
+
+      const ids = async (more: object) =>
+        (await db.audit.listEntries({ ...filter, ...more })).items.map(item => item.id);
+      expect(await ids({ kind: 'security' })).toEqual(['s2']);
+      expect(await ids({ kind: 'attribute' })).toEqual(['c3:0', 'c1:0']);
+      expect(await ids({ action: 'create' })).toEqual(['c3:0', 'c1:0']);
+      expect(await ids({ actor: 'u1' })).toEqual(['s2']);
+      expect(await ids({ q: '10.0.0' })).toEqual(['s2']);
+    });
+
+    it('continues after an entry, also between entries of the same time', async () => {
+      await changeSet('c1', null, day(1));
+      await changeSet('c2', null, day(1));
+      await db.audit.insertEvents([
+        event('c1'),
+        event('c1', { ordinal: 1, target_id: 'a2' }),
+        event('c2', { target_id: 'a3' })
+      ]);
+      await securityEvent('s1', day(1));
+      await securityEvent('s2', day(1));
+
+      const all = (await db.audit.listEntries(filter)).items;
+      const walked = [];
+      for (let after: (typeof all)[number] | undefined; ; ) {
+        const [next] = (await db.audit.listEntries({ ...filter, limit: 1, after })).items;
+        if (!next) break;
+        walked.push(next.id);
+        after = next;
+      }
+      expect(walked).toEqual(all.map(item => item.id));
+      expect(walked).toHaveLength(5);
+    });
+
+    it('deletes events from before a date, keeping the latest version of a definition', async () => {
+      await changeSet('c1', null, day(1));
+      await changeSet('c2', null, day(2));
+      await changeSet('c5', null, day(5));
+      await db.audit.insertEvents([
+        event('c1'),
+        event('c1', { ordinal: 1, target_kind: 'value', schema_version: null }),
+        event('c2', { schema_version: 2 }),
+        event('c5', { target_id: 'a2' })
+      ]);
+
+      expect(await db.audit.deleteBefore(day(3))).toBe(2);
       const { items } = await db.audit.listEntries(filter);
-      expect(items.map(item => item.target_id)).toEqual(['a2']);
+      expect(items.map(item => item.id)).toEqual(['c5:0', 'c2:0']);
+      expect(await db.audit.nextSchemaVersion('default', 'attribute', 'a1')).toBe(3);
     });
   });
 }

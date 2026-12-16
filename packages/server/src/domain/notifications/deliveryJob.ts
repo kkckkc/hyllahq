@@ -21,7 +21,8 @@ const readerOf = async (db: DatabaseAdapter, notification: NotificationDb) => {
   const user = await db.auth.getUser(userId);
   if (!user?.is_active) return null;
   const access = toAccess(user, await db.workspaces.listUserGrants(userId, workspaceId));
-  if (!authorizeSomewhere(access, 'data.view')) return null;
+  const needed = notification.kind === 'security.alert' ? 'members.manage' : 'data.view';
+  if (!authorizeSomewhere(access, needed)) return null;
   if (notification.kind === 'comment.mention' || notification.kind === 'comment.reply') {
     const thread = notification.comment_thread_id;
     if (!thread || !(await canSeeThread(db, { workspaceId, userId, access }, thread))) return null;

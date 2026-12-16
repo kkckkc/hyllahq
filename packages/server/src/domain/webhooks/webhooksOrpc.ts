@@ -92,9 +92,10 @@ const checkLimits = async (
   }
 };
 
-const securityEvent = (context: Context, type: SecurityEventType) => {
+const securityEvent = (context: Context, workspaceId: string, type: SecurityEventType) => {
   const { user } = context.event.context;
   return recordSecurityEvent(context.db, {
+    workspaceId,
     type,
     username: user.username,
     user_id: user.id,
@@ -167,7 +168,7 @@ const router = base.router({
         updated_at: now
       };
       await db.webhooks.createWebhook(webhook);
-      await securityEvent(context, 'webhook_created');
+      await securityEvent(context, input.workspace, 'webhook_created');
       return { ...toApiWebhook(webhook), secret: webhook.secret };
     }),
 
@@ -213,7 +214,7 @@ const router = base.router({
     delete: base.webhooks.delete.handler(async ({ input, context }) => {
       await requireWebhook(context, input.workspace, input.id, 'moderate');
       if (!(await context.db.webhooks.deleteWebhook(input.workspace, input.id))) throw notFound();
-      await securityEvent(context, 'webhook_deleted');
+      await securityEvent(context, input.workspace, 'webhook_deleted');
       return { ok: true };
     }),
 
@@ -221,7 +222,7 @@ const router = base.router({
       const existing = await requireWebhook(context, input.workspace, input.id, 'own');
       const secret = generateWebhookSecret();
       await save(context, { ...existing, secret, updated_at: new Date() });
-      await securityEvent(context, 'webhook_secret_rotated');
+      await securityEvent(context, input.workspace, 'webhook_secret_rotated');
       return { secret };
     }),
 

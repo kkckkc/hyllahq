@@ -391,6 +391,21 @@ and the sequence is the position a consumer resumes from.
   `WEBHOOK_ALLOW_PRIVATE_NETWORKS=true`, which is the default outside production. Attempts are kept
   for `WEBHOOK_DELIVERY_RETENTION_DAYS`.
 
+### Audit log, security events and alerts
+
+- `GET /api/workspaces/{workspace}/audit` lists changes and security events together, newest first
+  (`audit.view`). A security event is shown in every workspace its user is a member of, or in the one
+  it concerns, such as that of an API token. Events that concern no workspace, such as a failed
+  sign-in for an unknown name, are only in the server log.
+- A locked sign-in, a refresh token presented twice and an API token used from a new address also
+  notify the workspace's administrators (`members.manage`), in the inbox and by email.
+- The filtered log is downloaded as CSV or JSON lines: up to 5,000 entries at once from
+  `…/audit/export`, above that by a job started with `POST …/audit/exports`.
+- Changes are kept for good unless `AUDIT_RETENTION_DAYS` is set; the latest version of each
+  definition is always kept. Security events are kept for `SECURITY_EVENT_RETENTION_DAYS`. The change
+  feed reads the same data, so a consumer that resumes from before the cutoff misses older
+  configuration events, and may see the creation of a record as an update.
+
 ## Deployment
 
 The `Dockerfile` builds one image that serves the web app and the API on port 3100 and also runs the

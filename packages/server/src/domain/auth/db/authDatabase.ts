@@ -66,6 +66,7 @@ export type SecurityEventType =
   | 'api_token_created'
   | 'api_token_revoked'
   | 'api_token_rejected'
+  | 'api_token_new_location'
   | 'webhook_created'
   | 'webhook_deleted'
   | 'webhook_secret_rotated'
@@ -182,6 +183,14 @@ export type AuthDatabase = {
   deleteStaleThrottles(before: Date): Promise<void>;
 
   createSecurityEvent(event: SecurityEventCreateDb): Promise<void>;
+  /**
+   * Shows the event in the audit log of the workspace given, or else of every workspace the user
+   * is a member of. Returns the workspaces.
+   */
+  linkSecurityEvent(
+    eventId: string,
+    to: { workspaceId?: string | undefined; userId: string | null }
+  ): Promise<string[]>;
   /** Oldest first. */
   listSecurityEvents(): Promise<SecurityEventDb[]>;
   deleteSecurityEventsBefore(before: Date): Promise<void>;

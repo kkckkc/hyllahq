@@ -38,5 +38,7 @@ export const notifications = {
   eventJobFinished: 'A bulk action of mine finishes',
   eventViewChanges: 'A saved view I watch changes',
   eventAssetRights: 'Asset rights expire',
-  eventReleaseRollback: 'A rollback on a channel I watch finishes'
+  eventReleaseRollback: 'A rollback on a channel I watch finishes',
+  eventSecurityAlerts: 'Security alerts for this workspace',
+  openExport: 'Show the export'
 };

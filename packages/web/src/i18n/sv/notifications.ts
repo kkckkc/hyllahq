@@ -41,5 +41,7 @@ export const notifications: Translation<typeof en.notifications> = {
   eventJobFinished: 'En av mina massåtgärder blir klar',
   eventViewChanges: 'En sparad vy som jag bevakar ändras',
   eventAssetRights: 'Rättigheter till resurser går ut',
-  eventReleaseRollback: 'En återställning i en kanal som jag bevakar avslutas'
+  eventReleaseRollback: 'En återställning i en kanal som jag bevakar avslutas',
+  eventSecurityAlerts: 'Säkerhetslarm för arbetsytan',
+  openExport: 'Visa exporten'
 };

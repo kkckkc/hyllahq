@@ -57730,7 +57730,7 @@
     "/workspaces/{workspace}/audit": {
       "get": {
         "operationId": "audit.list",
-        "description": "Changes to data and configuration, newest first. Requires the audit.view capability.\n\nAccess: `audit.view` in the workspace.",
+        "description": "Changes to data and configuration and security events, newest first. Requires the audit.view capability.\n\nAccess: `audit.view` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -57769,7 +57769,8 @@
                 "locale",
                 "catalog",
                 "category_tree",
-                "category"
+                "category",
+                "security"
               ],
               "type": "string"
             },
@@ -57879,15 +57880,34 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "id": {
+                            "type": "string"
+                          },
                           "sequence": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null for security events"
                           },
                           "ordinal": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null for security events"
                           },
                           "created_at": {
                             "type": "string"
@@ -57953,7 +57973,8 @@
                               "locale",
                               "catalog",
                               "category_tree",
-                              "category"
+                              "category",
+                              "security"
                             ],
                             "type": "string"
                           },
@@ -57971,15 +57992,69 @@
                             ]
                           },
                           "action": {
-                            "enum": [
-                              "create",
-                              "update",
-                              "delete",
-                              "move",
-                              "migrate",
-                              "merge"
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "create",
+                                  "update",
+                                  "delete",
+                                  "move",
+                                  "migrate",
+                                  "merge"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
                             ],
-                            "type": "string"
+                            "description": "Null for security events"
+                          },
+                          "security_type": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "login_succeeded",
+                                  "login_failed",
+                                  "login_locked",
+                                  "refresh_token_reused",
+                                  "user_created",
+                                  "user_updated",
+                                  "user_deactivated",
+                                  "password_changed",
+                                  "api_token_created",
+                                  "api_token_revoked",
+                                  "api_token_rejected",
+                                  "api_token_new_location",
+                                  "webhook_created",
+                                  "webhook_deleted",
+                                  "webhook_secret_rotated",
+                                  "invite_created",
+                                  "invite_revoked",
+                                  "invite_accepted",
+                                  "invite_declined",
+                                  "password_reset_requested",
+                                  "password_reset_completed",
+                                  "identity_linked"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "What a security event was"
+                          },
+                          "client_ip": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The address a security event came from"
                           },
                           "schema_version": {
                             "anyOf": [
@@ -58008,6 +58083,7 @@
                           "new_value": {}
                         },
                         "required": [
+                          "id",
                           "sequence",
                           "ordinal",
                           "created_at",
@@ -58020,6 +58096,8 @@
                           "target_id",
                           "target_label",
                           "action",
+                          "security_type",
+                          "client_ip",
                           "schema_version",
                           "entity_id"
                         ]
@@ -58029,12 +58107,482 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "retention_days": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "How long changes are kept; null when they are kept for good"
                     }
                   },
                   "required": [
                     "items",
-                    "total"
+                    "total",
+                    "retention_days"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/audit/export": {
+      "get": {
+        "operationId": "audit.exportNow",
+        "description": "The filtered log as a file. Refused above 5000 entries; start an export job instead.\n\nAccess: `audit.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Matches the label and id of the target"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "attribute",
+                "attribute_group",
+                "entity_type",
+                "family",
+                "variant_definition",
+                "entity",
+                "value",
+                "member",
+                "role",
+                "import_source",
+                "channel",
+                "locale",
+                "catalog",
+                "category_tree",
+                "category",
+                "security"
+              ],
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "create",
+                "update",
+                "delete",
+                "move",
+                "migrate",
+                "merge"
+              ],
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "actor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "User id"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "target_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "entity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "ISO timestamp, inclusive"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "ISO timestamp, inclusive"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "csv",
+                "jsonl"
+              ],
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "*/*"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/audit/exports": {
+      "post": {
+        "operationId": "audit.exports.create",
+        "description": "Starts a job that writes the filtered log to a file\n\nAccess: `audit.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string",
+                    "description": "Matches the label and id of the target"
+                  },
+                  "kind": {
+                    "enum": [
+                      "attribute",
+                      "attribute_group",
+                      "entity_type",
+                      "family",
+                      "variant_definition",
+                      "entity",
+                      "value",
+                      "member",
+                      "role",
+                      "import_source",
+                      "channel",
+                      "locale",
+                      "catalog",
+                      "category_tree",
+                      "category",
+                      "security"
+                    ],
+                    "type": "string"
+                  },
+                  "action": {
+                    "enum": [
+                      "create",
+                      "update",
+                      "delete",
+                      "move",
+                      "migrate",
+                      "merge"
+                    ],
+                    "type": "string"
+                  },
+                  "actor": {
+                    "type": "string",
+                    "description": "User id"
+                  },
+                  "target_id": {
+                    "type": "string"
+                  },
+                  "entity_id": {
+                    "type": "string"
+                  },
+                  "from": {
+                    "type": "string",
+                    "description": "ISO timestamp, inclusive"
+                  },
+                  "to": {
+                    "type": "string",
+                    "description": "ISO timestamp, inclusive"
+                  },
+                  "format": {
+                    "enum": [
+                      "csv",
+                      "jsonl"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "format"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "queued",
+                        "running",
+                        "succeeded",
+                        "failed",
+                        "cancelled"
+                      ],
+                      "type": "string"
+                    },
+                    "done": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "file": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "size": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "size"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "done",
+                    "total",
+                    "file"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/audit/exports/{id}": {
+      "get": {
+        "operationId": "audit.exports.get",
+        "description": "An export job you started\n\nAccess: `audit.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "queued",
+                        "running",
+                        "succeeded",
+                        "failed",
+                        "cancelled"
+                      ],
+                      "type": "string"
+                    },
+                    "done": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "file": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "size": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "size"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "done",
+                    "total",
+                    "file"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/audit/exports/{id}/file": {
+      "get": {
+        "operationId": "audit.exports.download",
+        "description": "The file of a finished export you started\n\nAccess: `audit.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "*/*"
                 }
               }
             }
@@ -71350,7 +71898,9 @@
                               "comment.mention",
                               "comment.reply",
                               "job.failed",
-                              "channel.rejected"
+                              "channel.rejected",
+                              "security.alert",
+                              "audit.export_ready"
                             ],
                             "type": "string"
                           },
@@ -71603,7 +72153,8 @@
                               "job_finished",
                               "view_changes",
                               "asset_rights",
-                              "release_rollback"
+                              "release_rollback",
+                              "security_alerts"
                             ],
                             "type": "string"
                           },
@@ -71672,7 +72223,8 @@
                             "job_finished",
                             "view_changes",
                             "asset_rights",
-                            "release_rollback"
+                            "release_rollback",
+                            "security_alerts"
                           ],
                           "type": "string"
                         },
@@ -71742,7 +72294,8 @@
                               "job_finished",
                               "view_changes",
                               "asset_rights",
-                              "release_rollback"
+                              "release_rollback",
+                              "security_alerts"
                             ],
                             "type": "string"
                           },

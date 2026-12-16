@@ -1,65 +1,122 @@
-import { auditContract, type AuditEntry } from '@hyllahq/api-types/auditContract';
-import { implement } from '@orpc/server';
+import {
+  AUDIT_DIRECT_EXPORT_LIMIT,
+  AUDIT_EXPORT_JOB_TYPE,
+  type AuditExport,
+  type AuditExportFormat,
+  auditContract
+} from '@hyllahq/api-types/auditContract';
+import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
-import { requireWorkspace } from '../../utils/orpcHelpers';
-import type { AuditEntryDb } from './db/auditDatabase';
+import { found, requireWorkspace } from '../../utils/orpcHelpers';
+import type { JobRunDb } from '../jobs/db/jobsDatabase';
+import { enqueueJob } from '../jobs/enqueueJob';
+import { readFileBytes } from '../transfers/transferSupport';
+import {
+  createExportWriter,
+  EXPORT_CONTENT_TYPES,
+  exportFileName,
+  exportHeader,
+  toEntry,
+  toFilter
+} from './auditExport';
+import { createAuditExportJob } from './auditExportJob';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(auditContract).$context<Context>().use(enforceAccess);
 
-const toEntry = (entry: AuditEntryDb): AuditEntry => ({
-  sequence: entry.sequence,
-  ordinal: entry.ordinal,
-  created_at: entry.created_at.toISOString(),
-  actor: entry.actor,
-  token: entry.token,
-  job: entry.job,
-  source: entry.source,
-  message: entry.message,
-  target_kind: entry.target_kind,
-  target_id: entry.target_id,
-  target_label: entry.target_label,
-  action: entry.action,
-  schema_version: entry.schema_version,
-  entity_id: entry.entity_id,
-  old_value: entry.old_value,
-  new_value: entry.new_value
-});
-
-/** An unparseable date is ignored rather than failing the whole search. */
-const toDate = (iso: string | undefined) => {
-  const date = iso === undefined ? undefined : new Date(iso);
-  return date && !Number.isNaN(date.getTime()) ? date : undefined;
+const toExport = async (db: DatabaseAdapter, run: JobRunDb): Promise<AuditExport> => {
+  const file = await db.jobFiles.getRunFile(run.id, 'export');
+  return {
+    id: run.id,
+    status: run.status,
+    done: run.progress_done,
+    total: run.progress_total,
+    // Until the run succeeds the file is only part of the log
+    file: run.status === 'succeeded' && file ? { name: file.name, size: file.size } : null
+  };
 };
 
-const router = base.router({
-  audit: {
-    list: base.audit.list.handler(async ({ context, input }) => {
-      await requireWorkspace(context.db, input.workspace);
-      const { items, total } = await context.db.audit.listEntries({
-        workspaceId: input.workspace,
-        q: input.q?.trim() || undefined,
-        kind: input.kind,
-        action: input.action,
-        actor: input.actor,
-        targetId: input.target_id,
-        entityId: input.entity_id,
-        from: toDate(input.from),
-        to: toDate(input.to),
-        limit: input.limit,
-        offset: input.offset
-      });
-      return { items: items.map(toEntry), total };
-    })
+/** An export the caller started; others, and runs of other kinds, are not found. */
+const requireExport = async (context: Context, workspace: string, id: string) => {
+  await requireWorkspace(context.db, workspace);
+  const run = await context.db.jobs.getRun(id);
+  if (
+    run === null ||
+    run.job_type !== AUDIT_EXPORT_JOB_TYPE ||
+    run.workspace_id !== workspace ||
+    run.created_by !== context.event.context.user.id
+  ) {
+    throw new ORPCError('NOT_FOUND', { message: 'Export not found' });
   }
-});
+  return run;
+};
 
-export const createAuditHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({
+const createRouter = (db: DatabaseAdapter, retentionDays: number | undefined) => {
+  const exportJob = createAuditExportJob(db);
+
+  return base.router({
+    audit: {
+      list: base.audit.list.handler(async ({ context, input }) => {
+        await requireWorkspace(context.db, input.workspace);
+        const { items, total } = await context.db.audit.listEntries(
+          toFilter(input.workspace, input, { limit: input.limit, offset: input.offset })
+        );
+        return { items: items.map(toEntry), total, retention_days: retentionDays ?? null };
+      }),
+      exportNow: base.audit.exportNow.handler(async ({ context, input }) => {
+        await requireWorkspace(context.db, input.workspace);
+        const format: AuditExportFormat = input.format;
+        const { items, total } = await context.db.audit.listEntries(
+          toFilter(input.workspace, input, { limit: AUDIT_DIRECT_EXPORT_LIMIT })
+        );
+        if (total > AUDIT_DIRECT_EXPORT_LIMIT) {
+          throw new ORPCError('BAD_REQUEST', {
+            message: `The log has more than ${AUDIT_DIRECT_EXPORT_LIMIT} entries; start an export job`
+          });
+        }
+        const text = exportHeader(format) + (await createExportWriter(format)(context.db, items));
+        return new File([text], exportFileName(format), { type: EXPORT_CONTENT_TYPES[format] });
+      }),
+      exports: {
+        create: base.audit.exports.create.handler(async ({ context, input }) => {
+          await requireWorkspace(context.db, input.workspace);
+          const { workspace, format, ...filter } = input;
+          const now = new Date().toISOString();
+          const to = filter.to !== undefined && filter.to < now ? filter.to : now;
+          const run = await enqueueJob(
+            context.db,
+            exportJob,
+            { format, filter: { ...filter, to } },
+            { workspaceId: workspace, createdBy: context.event.context.user.id }
+          );
+          return toExport(context.db, run);
+        }),
+        get: base.audit.exports.get.handler(async ({ context, input }) =>
+          toExport(context.db, await requireExport(context, input.workspace, input.id))
+        ),
+        download: base.audit.exports.download.handler(async ({ context, input }) => {
+          const run = await requireExport(context, input.workspace, input.id);
+          const file = found(
+            run.status === 'succeeded'
+              ? await context.db.jobFiles.getRunFile(run.id, 'export')
+              : null,
+            'The export has no file'
+          );
+          return new File([await readFileBytes(context.db, file.id)], file.name, {
+            type: file.content_type
+          });
+        })
+      }
+    }
+  });
+};
+
+export const createAuditHandler = (db: DatabaseAdapter, retentionDays?: number) =>
+  createOrpcHandler(createRouter(db, retentionDays), event => ({
     db,
     event: event as AuthenticatedEvent
   }));

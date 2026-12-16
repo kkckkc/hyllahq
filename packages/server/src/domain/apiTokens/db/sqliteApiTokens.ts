@@ -80,4 +80,18 @@ export class SqliteApiTokensDatabase extends SqliteDatabaseBase implements ApiTo
     );
     return result.changes === 1;
   }
+
+  async addTokenIp(id: string, ip: string, at: Date) {
+    const added = this.run(
+      `INSERT INTO api_token_ip (token_id, ip, first_seen_at) VALUES (?, ?, ?)
+       ON CONFLICT DO NOTHING`,
+      [id, ip, at.toISOString()]
+    );
+    if (added.changes === 0) return 'known';
+    const { count } = this.get<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM api_token_ip WHERE token_id = ?',
+      [id]
+    )!;
+    return count > 1 ? 'new' : 'first';
+  }
 }

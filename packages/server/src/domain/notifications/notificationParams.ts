@@ -32,7 +32,15 @@ export type NotificationParams =
   | { type: 'bulk.stopped'; label: BulkLabel | string }
   | { type: 'release.rollback'; outcome: 'published' | 'partial' | 'failed' }
   | { type: 'job.failed'; job: string }
-  | { type: 'channel.rejected'; channel: string; count: number };
+  | { type: 'channel.rejected'; channel: string; count: number }
+  | {
+      type: 'security.alert';
+      event: 'login_locked' | 'refresh_token_reused' | 'api_token_new_location';
+      user: string;
+      ip: string | null;
+      token: string | null;
+    }
+  | { type: 'audit.export_ready'; count: number };
 
 const JOB_NAMES: Record<string, MessageKey> = {
   'import.csv-values': 'job.import',
@@ -43,7 +51,8 @@ const JOB_NAMES: Record<string, MessageKey> = {
   'release.publication': 'job.release',
   connector_run: 'job.connector',
   'translations.send': 'job.translation',
-  'translations.poll': 'job.translation'
+  'translations.poll': 'job.translation',
+  'audit.export': 'job.auditExport'
 };
 
 const labelText = (label: BulkLabel | string, translator: Translator) =>
@@ -134,6 +143,21 @@ export const notificationText = (
       return {
         title: t('notification.channelRejected', { channel: params.channel, count: params.count }),
         body: t('notification.channelRejectedBody')
+      };
+    case 'security.alert':
+      return {
+        title: t(`notification.security_${params.event}`, {
+          user: params.user,
+          token: params.token ?? ''
+        }),
+        body: params.ip
+          ? t('notification.securityFrom', { ip: params.ip })
+          : t('notification.securityBody')
+      };
+    case 'audit.export_ready':
+      return {
+        title: t('notification.auditExportReady', { count: params.count }),
+        body: t('notification.auditExportReadyBody')
       };
     case 'release.rollback':
       return {

@@ -122,6 +122,7 @@ export const issueApiToken = async (
   await db.core.transaction(async tx => {
     await tx.apiTokens.createToken(token);
     await recordSecurityEvent(tx, {
+      workspaceId: token.workspace_id,
       type: 'api_token_created',
       username: owner.username,
       user_id: owner.id,

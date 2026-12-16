@@ -27,7 +27,16 @@ export const NotificationLinks = ({ item }: { item: Notification }) => {
           {t('notifications.showInChanges')}
         </Link>
       )}
-      {item.job_run_id !== null && (
+      {item.kind === 'audit.export_ready' && item.job_run_id !== null && (
+        <Link
+          to="/$workspace/settings/audit-log"
+          params={{ workspace }}
+          search={{ export: item.job_run_id }}
+        >
+          {t('notifications.openExport')}
+        </Link>
+      )}
+      {item.kind !== 'audit.export_ready' && item.job_run_id !== null && (
         <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: item.job_run_id }}>
           {t(
             item.kind === 'job.failed' ? 'notifications.showTheJob' : 'notifications.showTheChanges'

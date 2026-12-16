@@ -59,8 +59,9 @@ const redeem = async (tx: DatabaseAdapter, invite: InviteDb, user: UserDbResult)
   }
 };
 
-const accepted = (db: DatabaseAdapter, user: UserDbResult) =>
+const accepted = (db: DatabaseAdapter, workspaceId: string, user: UserDbResult) =>
   recordSecurityEvent(db, {
+    workspaceId,
     type: 'invite_accepted',
     username: user.username,
     user_id: user.id,
@@ -104,7 +105,7 @@ export const acceptInviteAsNewUser = async (
     await redeem(tx, invite, created);
     return created;
   });
-  await accepted(db, user);
+  await accepted(db, invite.workspace_id, user);
   return { user, workspaceId: invite.workspace_id };
 };
 
@@ -121,7 +122,7 @@ export const acceptInviteAsUser = async (
     });
   }
   await db.core.transaction(tx => redeem(tx, invite, user));
-  await accepted(db, user);
+  await accepted(db, invite.workspace_id, user);
   return { workspaceId: invite.workspace_id };
 };
 
@@ -129,6 +130,7 @@ export const declineInvite = async (db: DatabaseAdapter, token: string) => {
   const invite = await requireOpenInvite(db, token);
   if (!(await db.auth.closeInvite(invite.id, 'declined'))) throw unavailable();
   await recordSecurityEvent(db, {
+    workspaceId: invite.workspace_id,
     type: 'invite_declined',
     username: invite.email,
     user_id: null,

@@ -10,6 +10,7 @@ import { currentUserQuery } from '../auth/session';
 import { useCan } from '../auth/workspaceAccess';
 import { membersQuery } from '../members/memberQueries';
 import { PageHeader } from '../routes/PageHeader';
+import { AuditExportPanel } from './AuditExportPanel';
 import { AUDIT_PAGE_SIZE, type AuditSearch, auditQuery } from './auditQueries';
 import { changedFields, formatValue } from './auditDiff';
 import { type ActorKind, actorKind, groupByDay, timeLabel } from './auditDisplay';
@@ -158,10 +159,44 @@ const KINDS: {
     get noun() {
       return t('audit.nounCategory');
     }
+  },
+  {
+    value: 'security',
+    get label() {
+      return t('audit.securityEvents');
+    },
+    get noun() {
+      return t('audit.nounSecurityEvent');
+    }
   }
 ];
 
-const ACTIONS: { value: AuditEntry['action']; label: string }[] = [
+const SECURITY_LABELS: Record<NonNullable<AuditEntry['security_type']>, () => string> = {
+  login_succeeded: () => t('audit.securityLoginSucceeded'),
+  login_failed: () => t('audit.securityLoginFailed'),
+  login_locked: () => t('audit.securityLoginLocked'),
+  refresh_token_reused: () => t('audit.securityRefreshTokenReused'),
+  user_created: () => t('audit.securityUserCreated'),
+  user_updated: () => t('audit.securityUserUpdated'),
+  user_deactivated: () => t('audit.securityUserDeactivated'),
+  password_changed: () => t('audit.securityPasswordChanged'),
+  api_token_created: () => t('audit.securityTokenCreated'),
+  api_token_revoked: () => t('audit.securityTokenRevoked'),
+  api_token_rejected: () => t('audit.securityTokenRejected'),
+  api_token_new_location: () => t('audit.securityTokenNewLocation'),
+  webhook_created: () => t('audit.securityWebhookCreated'),
+  webhook_deleted: () => t('audit.securityWebhookDeleted'),
+  webhook_secret_rotated: () => t('audit.securityWebhookSecretRotated'),
+  invite_created: () => t('audit.securityInviteCreated'),
+  invite_revoked: () => t('audit.securityInviteRevoked'),
+  invite_accepted: () => t('audit.securityInviteAccepted'),
+  invite_declined: () => t('audit.securityInviteDeclined'),
+  password_reset_requested: () => t('audit.securityResetRequested'),
+  password_reset_completed: () => t('audit.securityResetCompleted'),
+  identity_linked: () => t('audit.securityIdentityLinked')
+};
+
+const ACTIONS: { value: NonNullable<AuditEntry['action']>; label: string }[] = [
   {
     value: 'create',
     get label() {
@@ -205,13 +240,24 @@ const kindNoun = (kind: string) => KINDS.find(item => item.value === kind)?.noun
 const actionLabel = (action: string) =>
   ACTIONS.find(item => item.value === action)?.label ?? action;
 
+/** What happened to what, or what the security event was and whom it is about. */
+const whatOf = (entry: AuditEntry) =>
+  entry.security_type !== null
+    ? { verb: SECURITY_LABELS[entry.security_type](), target: entry.target_label }
+    : {
+        verb: `${actionLabel(entry.action ?? '')} ${kindNoun(entry.target_kind)}`,
+        target: entry.target_label ?? entry.target_id
+      };
+
 /** The part of the workspace a kind of target belongs to, and whether it is worth singling out. */
 const areaOf = (kind: AuditEntry['target_kind']) =>
-  kind === 'member' || kind === 'role'
-    ? { label: t('common.permissions'), tone: 'info' }
-    : kind === 'entity' || kind === 'value'
-      ? { label: t('common.products'), tone: 'muted' }
-      : { label: t('audit.dataModel'), tone: 'muted' };
+  kind === 'security'
+    ? { label: t('audit.security'), tone: 'info' }
+    : kind === 'member' || kind === 'role'
+      ? { label: t('common.permissions'), tone: 'info' }
+      : kind === 'entity' || kind === 'value'
+        ? { label: t('common.products'), tone: 'muted' }
+        : { label: t('audit.dataModel'), tone: 'muted' };
 
 const ACTOR_KINDS: Record<ActorKind, string> = {
   get person() {
@@ -225,10 +271,10 @@ const ACTOR_KINDS: Record<ActorKind, string> = {
   }
 };
 
-const keyOf = (entry: AuditEntry) => `${entry.sequence}:${entry.ordinal}`;
-
-const summaryOf = (entry: AuditEntry) =>
-  `${actionLabel(entry.action)} ${kindNoun(entry.target_kind)} ${entry.target_label ?? entry.target_id}`;
+const summaryOf = (entry: AuditEntry) => {
+  const { verb, target } = whatOf(entry);
+  return `${verb} ${target ?? ''}`;
+};
 
 const Changes = ({ entry }: { entry: AuditEntry }) => {
   const fields = changedFields(entry.old_value, entry.new_value);
@@ -260,8 +306,15 @@ const Details = ({ entry, who }: { entry: AuditEntry; who: string }) => {
     ...(entry.schema_version !== null
       ? [[t('audit.version'), String(entry.schema_version), false] as [string, string, boolean]]
       : []),
+    ...(entry.client_ip !== null
+      ? [[t('audit.ipAddress'), entry.client_ip, true] as [string, string, boolean]]
+      : []),
     [t('common.source'), entry.source, true],
-    [t('audit.event'), `#${entry.sequence}.${entry.ordinal}`, true]
+    [
+      t('audit.event'),
+      entry.sequence === null ? entry.id : `#${entry.sequence}.${entry.ordinal}`,
+      true
+    ]
   ];
   return (
     <>
@@ -272,12 +325,14 @@ const Details = ({ entry, who }: { entry: AuditEntry; who: string }) => {
         </span>
         {entry.message && <span>{entry.message}</span>}
       </div>
-      <div className={styles.block}>
-        <span className={styles.label}>{t('common.change')}</span>
-        <div className={styles.diffCard}>
-          <Changes entry={entry} />
+      {entry.security_type === null && (
+        <div className={styles.block}>
+          <span className={styles.label}>{t('common.change')}</span>
+          <div className={styles.diffCard}>
+            <Changes entry={entry} />
+          </div>
         </div>
-      </div>
+      )}
       <dl className={styles.facts}>
         {facts.map(([term, value, mono]) => (
           <div key={term} className={styles.fact}>
@@ -310,6 +365,7 @@ export const AuditLogPage = ({
   const page = search.page ?? 1;
   const q = search.q ?? '';
   const [selectedKey, setSelectedKey] = useState<string | undefined>(undefined);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const [typed, setTyped] = useState(q);
   useEffect(() => setTyped(q), [q]);
@@ -338,22 +394,27 @@ export const AuditLogPage = ({
     );
   }
 
-  const nameOf = (actor: string | null) =>
-    actor === null
-      ? t('common.system')
-      : (members.data?.find(member => member.user_id === actor)?.display_name ??
-        (actor === user.data?.id ? user.data.display_name : actor));
+  const nameOf = (entry: AuditEntry) => {
+    const { actor } = entry;
+    if (actor === null) return t('common.system');
+    const known =
+      members.data?.find(member => member.user_id === actor)?.display_name ??
+      (actor === user.data?.id ? user.data.display_name : undefined);
+    // A security event names whom it is about, who may not be a member any more
+    return known ?? (actor === entry.target_id ? (entry.target_label ?? actor) : actor);
+  };
 
   const total = log.data?.total ?? 0;
   const first = total === 0 ? 0 : (page - 1) * AUDIT_PAGE_SIZE + 1;
   const last = Math.min(page * AUDIT_PAGE_SIZE, total);
   const goTo = (next: number) => onSearchChange({ ...search, page: next <= 1 ? undefined : next });
-  const filtered = Object.keys(search).some(key => key !== 'page');
+  const filtered = Object.keys(search).some(key => key !== 'page' && key !== 'export');
+  const retention = log.data?.retention_days;
   const setFilter = (changes: Partial<AuditSearch>) =>
     onSearchChange({ ...search, ...changes, page: undefined });
 
   const items = log.data?.items ?? [];
-  const selected = items.find(entry => keyOf(entry) === selectedKey) ?? items[0];
+  const selected = items.find(entry => entry.id === selectedKey) ?? items[0];
 
   return (
     <div className={styles.page}>
@@ -363,11 +424,36 @@ export const AuditLogPage = ({
           title={t('common.auditLog')}
           subtitle={
             log.data
-              ? t('audit.changesToTheDataModel', { total })
+              ? [
+                  t('audit.changesToTheDataModel', { total }),
+                  retention ? t('audit.keptFor', { days: retention }) : null
+                ]
+                  .filter(part => part !== null)
+                  .join(' · ')
               : t('audit.changesToTheDataModel2')
           }
         />
+        <Button
+          variant="ghost"
+          tone="neutral"
+          size="sm"
+          aria-expanded={exportOpen || search.export !== undefined}
+          onClick={() => {
+            if (search.export !== undefined) onSearchChange({ ...search, export: undefined });
+            setExportOpen(!(exportOpen || search.export !== undefined));
+          }}
+        >
+          {t('audit.export')}
+        </Button>
       </div>
+      {(exportOpen || search.export !== undefined) && (
+        <AuditExportPanel
+          workspace={workspace}
+          search={search}
+          runId={search.export}
+          onStarted={runId => onSearchChange({ ...search, export: runId })}
+        />
+      )}
       <div className={styles.filters}>
         <Input
           className={styles.search}
@@ -401,7 +487,7 @@ export const AuditLogPage = ({
           value={search.action ?? ALL}
           onValueChange={value =>
             setFilter({
-              action: value === ALL ? undefined : (value as AuditEntry['action'])
+              action: value === ALL ? undefined : (value as NonNullable<AuditEntry['action']>)
             })
           }
         >
@@ -479,22 +565,21 @@ export const AuditLogPage = ({
                         const area = areaOf(entry.target_kind);
                         return (
                           <button
-                            key={keyOf(entry)}
+                            key={entry.id}
                             type="button"
                             className={`${styles.row} ${styles.event}`}
                             aria-pressed={entry === selected}
-                            onClick={() => setSelectedKey(keyOf(entry))}
+                            onClick={() => setSelectedKey(entry.id)}
                           >
                             <span className={styles.time}>{timeLabel(entry.created_at)}</span>
                             <span className={styles.who}>
                               <span className={styles.pill} data-kind={kind}>
                                 {ACTOR_KINDS[kind]}
                               </span>
-                              <span className={styles.name}>{nameOf(entry.actor)}</span>
+                              <span className={styles.name}>{nameOf(entry)}</span>
                             </span>
                             <span className={styles.what}>
-                              {actionLabel(entry.action)} {kindNoun(entry.target_kind)}{' '}
-                              <strong>{entry.target_label ?? entry.target_id}</strong>
+                              {whatOf(entry).verb} <strong>{whatOf(entry).target}</strong>
                             </span>
                             <span className={styles.area} data-tone={area.tone}>
                               {area.label}
@@ -540,7 +625,7 @@ export const AuditLogPage = ({
         {selected && (
           <aside aria-label={t('audit.eventDetails')} className={styles.details}>
             <span className={styles.eyebrow}>{t('audit.event')}</span>
-            <Details entry={selected} who={nameOf(selected.actor)} />
+            <Details entry={selected} who={nameOf(selected)} />
           </aside>
         )}
       </div>

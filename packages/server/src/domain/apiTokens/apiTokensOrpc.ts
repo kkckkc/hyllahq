@@ -73,6 +73,7 @@ const router = base.router({
         throw new ORPCError('NOT_FOUND', { message: 'Token not found' });
       if (await db.apiTokens.revokeToken(token.id, new Date())) {
         await recordSecurityEvent(db, {
+          workspaceId: token.workspace_id,
           type: 'api_token_revoked',
           username: user.username,
           user_id: user.id,
