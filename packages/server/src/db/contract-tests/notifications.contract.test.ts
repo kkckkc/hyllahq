@@ -118,6 +118,33 @@ for (const { driver, create, skip } of databases) {
       expect((await db.notifications.listNotifications('default', bo, options)).unread).toBe(1);
     });
 
+    it('leaves out of the inbox what is not delivered to it, unless asked for', async () => {
+      const hidden = note({ in_app: false });
+      await db.notifications.createNotification(hidden);
+      expect(await db.notifications.listNotifications('default', anna, options)).toMatchObject({
+        items: [],
+        total: 0,
+        unread: 0
+      });
+      const asked = await db.notifications.listNotifications('default', anna, {
+        ...options,
+        selected: hidden.id
+      });
+      expect(asked.items.map(item => item.id)).toEqual([hidden.id]);
+      expect((await db.notifications.getNotification(hidden.id))?.in_app).toBe(false);
+    });
+
+    it("saves and replaces a user's preferences", async () => {
+      const preference = { event: 'mentions' as const, channel: 'email' };
+      await db.notifications.setPreferences('default', anna, [{ ...preference, enabled: false }]);
+      await db.notifications.setPreferences('default', anna, [{ ...preference, enabled: true }]);
+      expect(await db.notifications.listPreferences('default', anna)).toEqual([
+        { ...preference, enabled: true }
+      ]);
+      expect(await db.notifications.listPreferences('default', bo)).toEqual([]);
+      expect(await db.notifications.listPreferences('hemma', anna)).toEqual([]);
+    });
+
     it('keeps a notification when its asset is deleted', async () => {
       const assetId = randomUUID();
       await db.assets.createAsset({

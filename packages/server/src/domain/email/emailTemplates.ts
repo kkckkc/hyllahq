@@ -67,3 +67,16 @@ export const passwordChangedEmail = (translator: Translator) => {
     paragraphs: [t('email.changed.notYou')]
   });
 };
+
+export const notificationEmail = (
+  translator: Translator,
+  notification: { title: string; body: string; url: string }
+) => {
+  const { t } = translator;
+  return render(translator, {
+    subject: notification.title,
+    title: notification.title,
+    paragraphs: [...(notification.body ? [notification.body] : []), t('email.notification.why')],
+    action: { label: t('email.notification.action'), url: notification.url }
+  });
+};

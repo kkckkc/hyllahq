@@ -1,3 +1,4 @@
+import { notifyJobFailed } from '../notifications/jobFailedNotification';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { DatabaseAdapter } from '../../db/database';
@@ -142,6 +143,7 @@ export const recoverExpiredRuns = (db: DatabaseAdapter, now: Date) =>
           ? new Date(now.getTime() + retryDelayMs(run.attempt_count))
           : null;
       await tx.jobs.releaseExpiredRun(run.id, now, retryAt, 'Worker lease expired');
+      if (retryAt === null) await notifyJobFailed(tx, run);
     }
     return expired.length;
   });

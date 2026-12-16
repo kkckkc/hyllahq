@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from '../../db/database';
+import { notify } from '../notifications/notify';
 import { english } from '../../i18n/translator';
 import type { JobRunDb } from '../jobs/db/jobsDatabase';
 import { type NotificationParams, notificationText } from '../notifications/notificationParams';
@@ -8,14 +9,14 @@ import { bulkLabelSchema, runLabel } from './bulkLabel';
 const labelOf = (run: JobRunDb) =>
   bulkLabelSchema.safeParse(run.payload['labelParts']).data ?? runLabel(run, english);
 
-const notify = async (
+const tell = async (
   db: DatabaseAdapter,
   run: JobRunDb,
   params: NotificationParams,
   dedupeKey: string
 ) => {
   if (run.workspace_id === null || run.created_by === null) return;
-  await db.notifications.createNotification({
+  await notify(db, {
     id: randomUUID(),
     workspace_id: run.workspace_id,
     user_id: run.created_by,
@@ -36,7 +37,7 @@ const notify = async (
 export const notifyFinished = async (db: DatabaseAdapter, runId: string) => {
   const run = await db.jobs.getRun(runId);
   if (run === null) return;
-  await notify(
+  await tell(
     db,
     run,
     {
@@ -49,13 +50,3 @@ export const notifyFinished = async (db: DatabaseAdapter, runId: string) => {
     `bulk.finished:${run.id}`
   );
 };
-
-/** Tells the user who started the run that it stopped for good. */
-export const notifyFailed = (db: DatabaseAdapter, run: JobRunDb) =>
-  notify(
-    db,
-    run,
-    { type: 'bulk.stopped', label: labelOf(run) },
-    // A resumed run that fails again is news again
-    `bulk.failed:${run.id}:${run.attempt_count}`
-  );

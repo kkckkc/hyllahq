@@ -9,7 +9,7 @@ import type { JobRecordErrorInput } from '../jobs/db/jobsDatabase';
 import type { JobDefinition } from '../jobs/jobDefinition';
 import { writeValues } from '../records/bulkWrite';
 import { runAccess } from '../transfers/transferSupport';
-import { notifyFailed, notifyFinished } from './bulkNotifications';
+import { notifyFinished } from './bulkNotifications';
 import { createPlanner, type RecordPlan, SKIP_MESSAGES } from './planRecord';
 import { recordNames } from './runRecords';
 
@@ -29,7 +29,6 @@ type Problem = Omit<JobRecordErrorInput, 'record_ref' | 'record_key'>;
 export const createBulkApplyJob = (db: DatabaseAdapter): JobDefinition<BulkApplyPayload> => ({
   type: BULK_APPLY_JOB_TYPE,
   payloadSchema: bulkApplyPayloadSchema,
-  onFailed: run => notifyFailed(db, run),
   handler: async context => {
     const { payload, runId } = context;
     const { workspaceId, userId, access } = await runAccess(

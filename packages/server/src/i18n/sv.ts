@@ -18,6 +18,10 @@ export const sv: Translation<typeof en> = {
         'Länken gäller i {{minutes, num}} minuter och bara en gång. Om du inte har bett om den kan du bortse från det här meddelandet: ditt lösenord är oförändrat.',
       action: 'Välj ett nytt lösenord'
     },
+    notification: {
+      why: 'Du får detta på grund av dina aviseringsinställningar. Ändra dem i din inkorg.',
+      action: 'Öppna i HyllaHQ'
+    },
     changed: {
       subject: 'Ditt lösenord för HyllaHQ har ändrats',
       title: 'Ditt lösenord har ändrats',
@@ -58,10 +62,20 @@ export const sv: Translation<typeof en> = {
     bulkFailedRecords: '{{count, num}} misslyckades',
     bulkFinishedBody: 'Se vad som ändrades och hoppades över på sidan Jobb.',
     bulkStopped: '{{label}} avbröts innan den var klar',
-    bulkStoppedBody: 'Återuppta den på sidan Jobb för att genomföra resten.'
+    bulkStoppedBody: 'Återuppta den på sidan Jobb för att genomföra resten.',
+    jobFailed: '{{job}} misslyckades',
+    jobFailedBody: 'Se vad som gick fel på sidan Jobb.',
+    channelRejected_one: '{{channel}} avvisade {{count, num}} post',
+    channelRejected_other: '{{channel}} avvisade {{count, num}} poster',
+    channelRejectedBody: 'Orsakerna visas på varje post.'
   },
   job: {
     bulkAction: 'Massåtgärd',
+    delivery: 'Leveransen',
+    release: 'Publiceringen',
+    connector: 'Anslutningskörningen',
+    translation: 'Översättningsjobbet',
+    other: 'Bakgrundsjobbet',
     export: 'Export',
     import: 'Import',
     assetFetch: 'Filer till {{file}}',

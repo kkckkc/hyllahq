@@ -1,4 +1,4 @@
-import type { NotificationKind } from '@hyllahq/api-types/notificationsContract';
+import type { NotificationEvent, NotificationKind } from '@hyllahq/api-types/notificationsContract';
 import type { NotificationParams } from '../notificationParams';
 
 export type NotificationDb = {
@@ -23,18 +23,30 @@ export type NotificationDb = {
   release_channel?: string | null;
   release_id?: string | null;
   comment_thread_id?: string | null;
+  /** False when the user only gets it elsewhere; the inbox then leaves it out. Default true. */
+  in_app?: boolean;
   read_at: Date | null;
   created_at: Date;
+};
+
+export type NotificationPreferenceDb = {
+  event: NotificationEvent;
+  channel: string;
+  enabled: boolean;
 };
 
 export type NotificationsDatabase = {
   /** Saves it unless the user has one with its dedupe key; returns whether it was saved. */
   createNotification(notification: NotificationDb): Promise<boolean>;
-  /** The user's notifications, newest first, and how many they have and have not read. */
+  getNotification(id: string): Promise<NotificationDb | null>;
+  /**
+   * The user's inbox, newest first, and how many in it they have and have not read. `selected` is
+   * listed even if it is not delivered to the inbox.
+   */
   listNotifications(
     workspaceId: string,
     userId: string,
-    options: { unreadOnly: boolean; limit: number; offset: number }
+    options: { unreadOnly: boolean; limit: number; offset: number; selected?: string }
   ): Promise<{ items: NotificationDb[]; total: number; unread: number }>;
   /** Marks the user's notifications read, the given ones or all; returns how many changed. */
   markRead(
@@ -43,4 +55,11 @@ export type NotificationsDatabase = {
     ids: readonly string[] | undefined,
     at: Date
   ): Promise<number>;
+  listPreferences(workspaceId: string, userId: string): Promise<NotificationPreferenceDb[]>;
+  /** Saves the choices, replacing earlier ones for the same event and channel. */
+  setPreferences(
+    workspaceId: string,
+    userId: string,
+    preferences: readonly NotificationPreferenceDb[]
+  ): Promise<void>;
 };

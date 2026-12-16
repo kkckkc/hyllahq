@@ -180,3 +180,29 @@ describe('the language of notifications', () => {
     });
   });
 });
+
+describe('notification preferences', () => {
+  const path = '/workspaces/default/notification-preferences';
+  type Preferences = { events: { event: string; channels: Record<string, boolean> }[] };
+  const inApp = async (response: Response) =>
+    ((await response.json()) as Preferences).events.find(row => row.event === 'mentions')!.channels[
+      'in_app'
+    ];
+
+  it('saves the choices of the signed in user only', async () => {
+    const updated = await call('PATCH', path, {
+      changes: [{ event: 'mentions', channel: 'in_app', enabled: false }]
+    });
+    expect(updated.status).toBe(200);
+    expect(await inApp(updated)).toBe(false);
+    expect(await inApp(await call('GET', path))).toBe(false);
+    expect(await inApp(await call('GET', path, undefined, admin))).toBe(true);
+  });
+
+  it('refuses a channel that is not available', async () => {
+    const response = await call('PATCH', path, {
+      changes: [{ event: 'mentions', channel: 'pigeon', enabled: true }]
+    });
+    expect(response.status).toBe(400);
+  });
+});

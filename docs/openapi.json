@@ -71309,6 +71309,16 @@
             },
             "allowEmptyValue": true,
             "allowReserved": true
+          },
+          {
+            "name": "selected",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "A notification to list even when it is not delivered to the inbox"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           }
         ],
         "responses": {
@@ -71338,7 +71348,9 @@
                               "bulk.finished",
                               "release.rollback",
                               "comment.mention",
-                              "comment.reply"
+                              "comment.reply",
+                              "job.failed",
+                              "channel.rejected"
                             ],
                             "type": "string"
                           },
@@ -71526,6 +71538,235 @@
                   },
                   "required": [
                     "updated"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/notification-preferences": {
+      "get": {
+        "operationId": "notifications.preferences.get",
+        "description": "Access: `data.view` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "channels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "label"
+                        ]
+                      },
+                      "description": "The channels that can be chosen, the inbox first"
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "event": {
+                            "enum": [
+                              "mentions",
+                              "review_assigned",
+                              "job_failed",
+                              "channel_rejections",
+                              "replies",
+                              "changes_decided",
+                              "job_finished",
+                              "view_changes",
+                              "asset_rights",
+                              "release_rollback"
+                            ],
+                            "type": "string"
+                          },
+                          "channels": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "boolean"
+                            },
+                            "description": "Whether each channel delivers it"
+                          }
+                        },
+                        "required": [
+                          "event",
+                          "channels"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "channels",
+                    "events"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "notifications.preferences.update",
+        "description": "Access: `data.view` in the workspace; API tokens are refused.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "changes": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "event": {
+                          "enum": [
+                            "mentions",
+                            "review_assigned",
+                            "job_failed",
+                            "channel_rejections",
+                            "replies",
+                            "changes_decided",
+                            "job_finished",
+                            "view_changes",
+                            "asset_rights",
+                            "release_rollback"
+                          ],
+                          "type": "string"
+                        },
+                        "channel": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "event",
+                        "channel",
+                        "enabled"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "changes"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "channels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "label"
+                        ]
+                      },
+                      "description": "The channels that can be chosen, the inbox first"
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "event": {
+                            "enum": [
+                              "mentions",
+                              "review_assigned",
+                              "job_failed",
+                              "channel_rejections",
+                              "replies",
+                              "changes_decided",
+                              "job_finished",
+                              "view_changes",
+                              "asset_rights",
+                              "release_rollback"
+                            ],
+                            "type": "string"
+                          },
+                          "channels": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "boolean"
+                            },
+                            "description": "Whether each channel delivers it"
+                          }
+                        },
+                        "required": [
+                          "event",
+                          "channels"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "channels",
+                    "events"
                   ]
                 }
               }

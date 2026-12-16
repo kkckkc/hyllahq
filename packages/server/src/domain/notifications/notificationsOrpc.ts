@@ -1,7 +1,13 @@
 import { type Translator, translatorFor } from '../../i18n/translator';
 import { canSeeThread } from '../comments/commentService';
 import { notificationText } from './notificationParams';
-import { notificationsContract } from '@hyllahq/api-types/notificationsContract';
+import {
+  deliveredByDefault,
+  NOTIFICATION_EVENTS,
+  notificationsContract
+} from '@hyllahq/api-types/notificationsContract';
+import { ORPCError } from '@orpc/server';
+import { availableChannels } from './channels';
 import { implement } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
@@ -9,6 +15,8 @@ import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { requireWorkspace } from '../../utils/orpcHelpers';
 import type { NotificationDb } from './db/notificationsDatabase';
+
+const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -25,12 +33,31 @@ const toNotification = (row: NotificationDb, translator: Translator) => ({
   change_request_id: row.change_request_id,
   view_id: row.view_id,
   job_run_id: row.job_run_id,
-  release_channel: row.release_id ? (row.release_channel ?? null) : null,
+  release_channel:
+    row.release_id || row.kind === 'channel.rejected' ? (row.release_channel ?? null) : null,
   release_id: row.release_id ?? null,
   comment_thread_id: row.comment_thread_id ?? null,
   read_at: row.read_at?.toISOString() ?? null,
   created_at: row.created_at.toISOString()
 });
+
+const preferencesOf = async (db: DatabaseAdapter, workspace: string, userId: string) => {
+  const chosen = await db.notifications.listPreferences(workspace, userId);
+  const channels = availableChannels();
+  return {
+    channels,
+    events: NOTIFICATION_EVENTS.map(event => ({
+      event,
+      channels: Object.fromEntries(
+        channels.map(({ code }) => [
+          code,
+          chosen.find(choice => choice.event === event && choice.channel === code)?.enabled ??
+            deliveredByDefault(event, code)
+        ])
+      )
+    }))
+  };
+};
 
 const router = base.router({
   notifications: {
@@ -39,7 +66,12 @@ const router = base.router({
       const { items, total, unread } = await context.db.notifications.listNotifications(
         input.workspace,
         context.event.context.user.id,
-        { unreadOnly: input.unread_only, limit: input.limit, offset: input.offset }
+        {
+          unreadOnly: input.unread_only,
+          limit: input.limit,
+          offset: input.offset,
+          selected: input.selected
+        }
       );
       const translator = translatorFor(context.event.context.user);
       const viewer = {
@@ -79,7 +111,23 @@ const router = base.router({
         new Date()
       );
       return { updated };
-    })
+    }),
+
+    preferences: {
+      get: base.notifications.preferences.get.handler(async ({ input, context }) => {
+        await requireWorkspace(context.db, input.workspace);
+        return preferencesOf(context.db, input.workspace, context.event.context.user.id);
+      }),
+      update: base.notifications.preferences.update.handler(async ({ input, context }) => {
+        await requireWorkspace(context.db, input.workspace);
+        const channels = new Set(availableChannels().map(channel => channel.code));
+        const unknown = input.changes.find(change => !channels.has(change.channel));
+        if (unknown) throw badRequest(`Unknown notification channel '${unknown.channel}'`);
+        const userId = context.event.context.user.id;
+        await context.db.notifications.setPreferences(input.workspace, userId, input.changes);
+        return preferencesOf(context.db, input.workspace, userId);
+      })
+    }
   }
 });
 

@@ -16,6 +16,10 @@ export const en = {
         'The link works for {{minutes, num}} minutes and only once. If you did not ask for it, ignore this email: your password is unchanged.',
       action: 'Choose a new password'
     },
+    notification: {
+      why: 'You get this because of your notification settings. Change them in your inbox.',
+      action: 'Open in HyllaHQ'
+    },
     changed: {
       subject: 'Your HyllaHQ password was changed',
       title: 'Your password was changed',
@@ -55,10 +59,20 @@ export const en = {
     bulkFailedRecords: '{{count, num}} failed',
     bulkFinishedBody: 'Review what was changed and skipped on the Jobs page.',
     bulkStopped: '{{label}} stopped before it finished',
-    bulkStoppedBody: 'Resume it on the Jobs page to apply the rest.'
+    bulkStoppedBody: 'Resume it on the Jobs page to apply the rest.',
+    jobFailed: '{{job}} failed',
+    jobFailedBody: 'See what went wrong on the Jobs page.',
+    channelRejected_one: '{{channel}} rejected {{count, num}} record',
+    channelRejected_other: '{{channel}} rejected {{count, num}} records',
+    channelRejectedBody: 'The reasons are shown on each record.'
   },
   job: {
     bulkAction: 'Bulk action',
+    delivery: 'Delivery',
+    release: 'Release',
+    connector: 'Connector run',
+    translation: 'Translation job',
+    other: 'Background job',
     export: 'Export',
     import: 'Import',
     assetFetch: 'Assets of {{file}}',

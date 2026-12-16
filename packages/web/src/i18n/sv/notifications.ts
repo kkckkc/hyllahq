@@ -25,5 +25,21 @@ export const notifications: Translation<typeof en.notifications> = {
   nothingHere: 'Inget av det här slaget.',
   openInEditor: 'Öppna i redigeraren',
   currentValue: 'Nuvarande värde',
-  noValue: 'Inget värde'
+  noValue: 'Inget värde',
+  showTheJob: 'Visa jobbet',
+  openChannel: 'Öppna kanalen',
+  settings: 'Inställningar',
+  notifyMeAbout: 'Meddela mig när',
+  event: 'Händelse',
+  channelInApp: 'I appen',
+  eventMentions: 'Någon nämner mig',
+  eventReviewAssigned: 'Ändringar föreslås för mig att granska',
+  eventJobFailed: 'Ett jobb som jag har startat misslyckas',
+  eventChannelRejections: 'En kanal som jag bevakar avvisar poster',
+  eventReplies: 'Någon svarar i en av mina kommentarstrådar',
+  eventChangesDecided: 'Mina ändringar godkänns eller skickas tillbaka',
+  eventJobFinished: 'En av mina massåtgärder blir klar',
+  eventViewChanges: 'En sparad vy som jag bevakar ändras',
+  eventAssetRights: 'Rättigheter till resurser går ut',
+  eventReleaseRollback: 'En återställning i en kanal som jag bevakar avslutas'
 };

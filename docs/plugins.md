@@ -250,6 +250,24 @@ was sent, so it shows as outdated if the source changed while it was at the serv
 who sent it and whatever the service returns as `details` (such as the translator) are kept as
 its provenance, returned by `GET .../translations/provenance`.
 
+## Notification channels
+
+A channel delivers notifications somewhere other than the inbox and email, such as a chat:
+
+```ts
+type PluginNotificationChannel = {
+  code: string;
+  label: string;
+  deliver(message: NotificationMessage, context: { config; signal: AbortSignal }): Promise<void>;
+};
+```
+
+It is listed as `<plugin>.<code>` in every user's notification settings as soon as the plugin is
+installed, and is off until a user turns it on. `message` holds the recipient, the workspace, the
+title and body in the reader's language, a link into the app (null unless email is set up) and an
+idempotency key that stays the same between attempts. The job server calls `deliver`, and retries
+a call that throws. The plugin's settings come from `PLUGIN_CONFIG`.
+
 ## Spell checkers
 
 A checker is added next to the built-in `none` and `languagetool`, and is chosen for the whole

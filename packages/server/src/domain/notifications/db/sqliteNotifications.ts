@@ -1,11 +1,16 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
-import type { NotificationDb, NotificationsDatabase } from './notificationsDatabase';
+import type {
+  NotificationDb,
+  NotificationPreferenceDb,
+  NotificationsDatabase
+} from './notificationsDatabase';
 
 const mapNotification = (row: Record<string, unknown>): NotificationDb => ({
   ...(row as unknown as NotificationDb),
   params: row['params'] === null ? null : JSON.parse(row['params'] as string),
   read_at: row['read_at'] === null ? null : new Date(row['read_at'] as string),
-  created_at: new Date(row['created_at'] as string)
+  created_at: new Date(row['created_at'] as string),
+  in_app: row['in_app'] === 1
 });
 
 export class SqliteNotificationsDatabase
@@ -17,8 +22,8 @@ export class SqliteNotificationsDatabase
       this.run(
         `INSERT INTO notification (id, workspace_id, user_id, kind, asset_id,
            change_request_id, view_id, job_run_id, title, body, params, dedupe_key, read_at, created_at, release_channel, release_id,
-           comment_thread_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           comment_thread_id, in_app)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
         [
           notification.id,
@@ -37,36 +42,36 @@ export class SqliteNotificationsDatabase
           notification.created_at.toISOString(),
           notification.release_channel ?? null,
           notification.release_id ?? null,
-          notification.comment_thread_id ?? null
+          notification.comment_thread_id ?? null,
+          (notification.in_app ?? true) ? 1 : 0
         ]
       ).changes === 1
     );
   }
 
+  async getNotification(id: string) {
+    return this.get('SELECT * FROM notification WHERE id = ?', [id], mapNotification) ?? null;
+  }
+
   async listNotifications(
     workspaceId: string,
     userId: string,
-    options: { unreadOnly: boolean; limit: number; offset: number }
+    options: { unreadOnly: boolean; limit: number; offset: number; selected?: string }
   ) {
-    const unread = this.get<{ n: number }>(
-      `SELECT COUNT(*) AS n FROM notification
-       WHERE workspace_id = ? AND user_id = ? AND read_at IS NULL`,
+    const counts = this.get<{ total: number; unread: number }>(
+      `SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE read_at IS NULL) AS unread
+       FROM notification WHERE workspace_id = ? AND user_id = ? AND in_app = 1`,
       [workspaceId, userId]
-    )!.n;
-    const total = options.unreadOnly
-      ? unread
-      : this.get<{ n: number }>(
-          'SELECT COUNT(*) AS n FROM notification WHERE workspace_id = ? AND user_id = ?',
-          [workspaceId, userId]
-        )!.n;
+    )!;
     const items = this.all(
       `SELECT * FROM notification WHERE workspace_id = ? AND user_id = ?
-         ${options.unreadOnly ? 'AND read_at IS NULL' : ''}
+         AND (id = ? OR (in_app = 1 ${options.unreadOnly ? 'AND read_at IS NULL' : ''}))
        ORDER BY created_at DESC, id LIMIT ? OFFSET ?`,
-      [workspaceId, userId, options.limit, options.offset],
+      [workspaceId, userId, options.selected ?? null, options.limit, options.offset],
       mapNotification
     );
-    return { items, total, unread };
+    const { total, unread } = counts;
+    return { items, total: options.unreadOnly ? unread : total, unread };
   }
 
   async markRead(
@@ -82,5 +87,33 @@ export class SqliteNotificationsDatabase
          ${ids === undefined ? '' : `AND id IN (${ids.map(() => '?').join(', ')})`}`,
       [at.toISOString(), workspaceId, userId, ...(ids ?? [])]
     ).changes;
+  }
+
+  async listPreferences(workspaceId: string, userId: string) {
+    return this.all<NotificationPreferenceDb>(
+      `SELECT event, channel, enabled FROM notification_preference
+       WHERE workspace_id = ? AND user_id = ?`,
+      [workspaceId, userId],
+      row => ({
+        event: row['event'] as NotificationPreferenceDb['event'],
+        channel: row['channel'] as string,
+        enabled: row['enabled'] === 1
+      })
+    );
+  }
+
+  async setPreferences(
+    workspaceId: string,
+    userId: string,
+    preferences: readonly NotificationPreferenceDb[]
+  ) {
+    for (const { event, channel, enabled } of preferences) {
+      this.run(
+        `INSERT INTO notification_preference (workspace_id, user_id, event, channel, enabled)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (workspace_id, user_id, event, channel) DO UPDATE SET enabled = excluded.enabled`,
+        [workspaceId, userId, event, channel, enabled ? 1 : 0]
+      );
+    }
   }
 }

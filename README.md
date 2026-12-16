@@ -143,6 +143,15 @@ In development, `EMAIL_PROVIDER=log` shows the links in the job server's output.
 messages, run `docker compose up -d mailpit`, use `EMAIL_PROVIDER=smtp`, `SMTP_HOST=localhost`
 and `SMTP_PORT=1025`, and open http://localhost:8025.
 
+### Notifications
+
+Under Settings in the inbox, users choose for each kind of event whether they are told in the app,
+by email or both, per workspace. Email is offered when the server can send it (see above), and is on
+by default for mentions, proposals to review, failed jobs and rejections from watched channels. This
+applies to existing users as soon as `EMAIL_PROVIDER` is set. Each notification is one email, sent
+by the job server; the API server needs the same email variables to offer the choice. Plugins can
+add other channels, see [plugins](docs/plugins.md#notification-channels).
+
 ### Single sign-on (OIDC)
 
 With `AUTH_MODE=oidc` the sign-in screen sends people to an OpenID Connect provider, using the

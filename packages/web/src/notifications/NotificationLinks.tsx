@@ -29,7 +29,9 @@ export const NotificationLinks = ({ item }: { item: Notification }) => {
       )}
       {item.job_run_id !== null && (
         <Link to="/$workspace/jobs" params={{ workspace }} search={{ run: item.job_run_id }}>
-          {t('notifications.showTheChanges')}
+          {t(
+            item.kind === 'job.failed' ? 'notifications.showTheJob' : 'notifications.showTheChanges'
+          )}
         </Link>
       )}
       {item.release_id !== null && item.release_channel !== null && (
@@ -39,6 +41,15 @@ export const NotificationLinks = ({ item }: { item: Notification }) => {
           search={{ channel: item.release_channel, release: item.release_id }}
         >
           {t('channels.rollbackOpen')}
+        </Link>
+      )}
+      {item.kind === 'channel.rejected' && item.release_channel !== null && (
+        <Link
+          to="/$workspace/channels"
+          params={{ workspace }}
+          search={{ channel: item.release_channel }}
+        >
+          {t('notifications.openChannel')}
         </Link>
       )}
       {item.view_id !== null && (

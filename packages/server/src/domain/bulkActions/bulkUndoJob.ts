@@ -19,7 +19,7 @@ import type { JobDefinition } from '../jobs/jobDefinition';
 import { recordRights, runAccess } from '../transfers/transferSupport';
 import { keyOf, ValueError, ValueRevisionError } from '../values/valueService';
 import { groupsByAttribute } from '../workspace/recordAccess';
-import { notifyFailed, notifyFinished } from './bulkNotifications';
+import { notifyFinished } from './bulkNotifications';
 import { SKIP_MESSAGES } from './planRecord';
 import { recordNames } from './runRecords';
 
@@ -41,7 +41,6 @@ type Outcome = { restored: boolean; failed: boolean };
 export const createBulkUndoJob = (db: DatabaseAdapter): JobDefinition<BulkUndoPayload> => ({
   type: BULK_UNDO_JOB_TYPE,
   payloadSchema: bulkUndoPayloadSchema,
-  onFailed: run => notifyFailed(db, run),
   handler: async context => {
     const { payload, runId } = context;
     const { workspaceId, userId, access } = await runAccess(

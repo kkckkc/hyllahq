@@ -1,3 +1,4 @@
+import { notify } from '../notifications/notify';
 import { english } from '../../i18n/translator';
 import { type NotificationParams, notificationText } from '../notifications/notificationParams';
 import { authorizeSomewhere } from '@hyllahq/api-types/permissions';
@@ -61,7 +62,7 @@ const checkWatch = async (
   return db.core.transaction(async tx => {
     // Someone else checked it, or the view changed, since the matches were read
     if (!(await tx.savedViews.updateWatch(next, watch.checked_at))) return false;
-    return tx.notifications.createNotification({
+    return notify(tx, {
       id: randomUUID(),
       workspace_id,
       user_id,
