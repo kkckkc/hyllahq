@@ -1,3 +1,4 @@
+import type { CatalogLocaleScope } from '@hyllahq/api-types/permissions';
 import type { CriterionKind } from '@hyllahq/api-types/quality';
 import type { Misspelling } from '../../../spellcheck/spellChecker';
 
@@ -37,8 +38,12 @@ export type QualityScoreRow = {
 
 export type QualityFilter = {
   entity_type_id?: string;
-  /** Only entities that are in one of these catalogs. */
-  in_catalogs?: readonly string[];
+  /**
+   * Only the scores some entry covers: the entity is in one of its catalogs (a variant in those of
+   * its root) and the score is at one of its locales or at none. A limit left out of an entry is
+   * none; with no entry, nothing is covered.
+   */
+  reach?: readonly CatalogLocaleScope[];
 };
 
 export type QualityOverviewRow = {

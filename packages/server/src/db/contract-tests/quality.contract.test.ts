@@ -97,7 +97,8 @@ for (const { driver, create, skip } of databases) {
       expect(await db.quality.overview('default', { entity_type_id: typeId })).toEqual([
         { channel: 'web', locale: 'en', entities: 2, below: 1, total: 150 }
       ]);
-      expect(await db.quality.overview('default', { in_catalogs: ['none'] })).toEqual([]);
+      expect(await db.quality.overview('default', { reach: [{ catalogs: ['none'] }] })).toEqual([]);
+      expect(await db.quality.overview('default', { reach: [] })).toEqual([]);
       expect(
         await db.quality.lowest('default', { channel: 'web', locale: 'en', limit: 5 })
       ).toEqual([{ entity_id: first, entity_type_id: typeId, score: 50 }]);
@@ -105,6 +106,42 @@ for (const { driver, create, skip } of databases) {
       expect((await db.quality.overview('default', {}))[0]).toMatchObject({ entities: 1 });
       await db.quality.deleteScoresOfType('default', typeId);
       expect(await db.quality.listScores('default', first)).toEqual([]);
+    });
+
+    it('keeps the catalogs and locales of each entry of the reach together', async () => {
+      for (const code of ['shop', 'outlet']) {
+        await db.catalogs.createCatalog({
+          workspace_id: 'default',
+          code,
+          label: code,
+          created_at: now
+        });
+      }
+      await db.catalogs.addToCatalog('default', first, 'shop', now);
+      await db.catalogs.addToCatalog('default', second, 'outlet', now);
+      const at = (locale: string, score: number) => ({ ...row(score), locale });
+      // Each scores lowest where the reach below does not cover it
+      await db.quality.replaceScores('default', first, [at('en', 40), at('sv-SE', 10), at('', 30)]);
+      await db.quality.replaceScores('default', second, [at('en', 20), at('sv-SE', 60)]);
+      const reach = [
+        { catalogs: ['shop'], locales: ['en'] },
+        { catalogs: ['outlet'], locales: ['sv-SE'] }
+      ];
+      expect(await db.quality.overview('default', { reach })).toEqual([
+        { channel: 'web', locale: '', entities: 1, below: 1, total: 30 },
+        { channel: 'web', locale: 'en', entities: 1, below: 1, total: 40 },
+        { channel: 'web', locale: 'sv-SE', entities: 1, below: 1, total: 60 }
+      ]);
+      const lowest = async (locale: string, filter: object) =>
+        (await db.quality.lowest('default', { ...filter, channel: 'web', locale, limit: 1 })).map(
+          item => item.entity_id
+        );
+      // The limit counts only what is in reach
+      expect(await lowest('en', { reach })).toEqual([first]);
+      expect(await lowest('sv-SE', { reach })).toEqual([second]);
+      expect(await lowest('sv-SE', { reach: [{ locales: ['en'] }] })).toEqual([]);
+      expect(await lowest('sv-SE', { reach: [{ catalogs: ['outlet'] }] })).toEqual([second]);
+      expect(await lowest('sv-SE', {})).toEqual([first]);
     });
 
     it('marks only entities whose type has criteria', async () => {

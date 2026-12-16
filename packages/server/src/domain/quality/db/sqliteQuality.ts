@@ -151,13 +151,24 @@ export class SqliteQualityDatabase extends SqliteDatabaseBase implements Quality
       conditions.push('e.entity_type_id = ?');
       params.push(filter.entity_type_id);
     }
-    if (filter.in_catalogs !== undefined) {
-      conditions.push(`e.id IN (WITH RECURSIVE d(id) AS (
-        SELECT ce.entity_id FROM catalog_entity ce
-          WHERE ce.workspace_id = ? AND ce.catalog_code IN (SELECT value FROM json_each(?))
-        UNION SELECT c.id FROM d CROSS JOIN entity c
-          WHERE c.parent_id = d.id AND c.workspace_id = ?) SELECT id FROM d)`);
-      params.push(workspaceId, JSON.stringify(filter.in_catalogs), workspaceId);
+    if (filter.reach !== undefined) {
+      const covered = filter.reach.map(scope => {
+        const parts: string[] = [];
+        if (scope.catalogs !== undefined) {
+          parts.push(`e.id IN (WITH RECURSIVE d(id) AS (
+            SELECT ce.entity_id FROM catalog_entity ce
+              WHERE ce.workspace_id = ? AND ce.catalog_code IN (SELECT value FROM json_each(?))
+            UNION SELECT c.id FROM d CROSS JOIN entity c
+              WHERE c.parent_id = d.id AND c.workspace_id = ?) SELECT id FROM d)`);
+          params.push(workspaceId, JSON.stringify(scope.catalogs), workspaceId);
+        }
+        if (scope.locales !== undefined) {
+          parts.push("(q.locale = '' OR q.locale IN (SELECT value FROM json_each(?)))");
+          params.push(JSON.stringify(scope.locales));
+        }
+        return parts.length === 0 ? '1 = 1' : `(${parts.join(' AND ')})`;
+      });
+      conditions.push(covered.length === 0 ? '1 = 0' : `(${covered.join(' OR ')})`);
     }
     return { where: conditions.join(' AND '), params };
   }

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { type Access, localesAnywhere, scopeOf } from '@hyllahq/api-types/permissions';
+import { type Access, catalogLocaleScopesOf } from '@hyllahq/api-types/permissions';
 import {
   type QualityCriterion,
   type QualityCriterionInput,
@@ -99,12 +99,16 @@ const inheritedTitles = async (
   return result;
 };
 
-/** Those who view only some catalogs see only the records in them. */
+/**
+ * Those who view only some catalogs or locales see only the scores the record itself shows them:
+ * one grant has to cover both the record's catalogs and the score's locale. The database applies
+ * it before it adds up, ranks or limits the scores.
+ */
 const filterFor = (context: Context, entityTypeId: string | undefined): QualityFilter => {
-  const reach = scopeOf(context.event.context.access!, 'data.view');
+  const reach = catalogLocaleScopesOf(context.event.context.access!);
   return {
     ...(entityTypeId === undefined ? {} : { entity_type_id: entityTypeId }),
-    ...(reach === 'all' ? {} : { in_catalogs: reach })
+    ...(reach === 'all' ? {} : { reach })
   };
 };
 
@@ -206,15 +210,15 @@ const router = base.router({
 
     overview: base.quality.overview.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      const locales = localesAnywhere(context.event.context.access!, 'data.view');
       const rows = await context.db.quality.overview(
         input.workspace,
         filterFor(context, input.entity_type_id)
       );
       return {
-        cells: rows
-          .filter(row => isViewable(locales, row.locale))
-          .map(({ total, ...row }) => ({ ...row, score: Math.floor(total / row.entities) }))
+        cells: rows.map(({ total, ...row }) => ({
+          ...row,
+          score: Math.floor(total / row.entities)
+        }))
       };
     }),
 
@@ -222,7 +226,6 @@ const router = base.router({
       const { db } = context;
       await requireWorkspace(db, input.workspace);
       const access = context.event.context.access!;
-      if (!isViewable(localesAnywhere(access, 'data.view'), input.locale)) return { items: [] };
       const rows = await db.quality.lowest(input.workspace, {
         ...filterFor(context, input.entity_type_id),
         channel: input.channel,

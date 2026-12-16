@@ -107,6 +107,37 @@ const addCriterion = (criterion: Record<string, unknown>) =>
 
 const addSpelling = () => addCriterion({ kind: 'spelling', config: { attribute_ids: [] } });
 
+/**
+ * Signs in a new reader limited by each grant; a limit left out is none. A member holds one grant
+ * per role, so the grants are of different roles that can view records.
+ */
+const reader = async (username: string, grants: { catalogs?: string[]; locales?: string[] }[]) => {
+  const user = await db.auth.createUser({
+    id: randomUUID(),
+    username,
+    email: null,
+    display_name: username,
+    auth_provider: 'local',
+    password_hash: await argon2PasswordHasher.hash(password),
+    is_active: true,
+    is_admin: false,
+    created_at: now,
+    updated_at: now
+  });
+  await db.workspaces.setMemberGrants(
+    'default',
+    user.id,
+    grants.map((grant, index) => ({
+      role_id: ['viewer', 'editor'][index]!,
+      catalogs: grant.catalogs ?? [],
+      locales: grant.locales ?? [],
+      attribute_groups: []
+    })),
+    now
+  );
+  return login(username);
+};
+
 beforeEach(async () => {
   down = false;
   calls = 0;
@@ -440,25 +471,7 @@ describe('quality API', () => {
     await put(name, 'en', 'teh');
     await put(name, 'sv-SE', 'teh');
     await score();
-    const user = await db.auth.createUser({
-      id: randomUUID(),
-      username: 'sv',
-      email: null,
-      display_name: 'sv',
-      auth_provider: 'local',
-      password_hash: await argon2PasswordHasher.hash(password),
-      is_active: true,
-      is_admin: false,
-      created_at: now,
-      updated_at: now
-    });
-    await db.workspaces.setMemberGrants(
-      'default',
-      user.id,
-      [{ role_id: 'viewer', catalogs: [], locales: ['sv-SE'], attribute_groups: [] }],
-      now
-    );
-    const cookie = await login('sv');
+    const cookie = await reader('sv', [{ locales: ['sv-SE'] }]);
     expect((await quality(product, cookie)).cells.map(c => c.locale)).toEqual(['sv-SE']);
     const overview = await json<{ cells: { locale: string }[] }>(
       'GET',
@@ -470,5 +483,82 @@ describe('quality API', () => {
     expect(
       (await call('POST', `${base}/quality/ignored-words`, { word: 'x' }, cookie)).status
     ).toBe(403);
+  });
+
+  describe('a reader limited to catalogs and locales', () => {
+    let other: string;
+
+    beforeEach(async () => {
+      for (const code of ['shop', 'outlet']) {
+        await db.catalogs.createCatalog({
+          workspace_id: 'default',
+          code,
+          label: code,
+          created_at: now
+        });
+      }
+      other = (await json<{ id: string }>('POST', `${base}/entities`, { entity_type_id: typeId }))
+        .id;
+      await db.catalogs.addToCatalog('default', product, 'shop', now);
+      await db.catalogs.addToCatalog('default', other, 'outlet', now);
+      await addSpelling();
+      for (const entity of [product, other]) {
+        for (const locale of ['en', 'sv-SE']) await put(name, locale, 'teh', entity);
+      }
+      await score();
+    });
+
+    const overview = async (cookie: string) =>
+      (
+        await json<{ cells: { locale: string; entities: number }[] }>(
+          'GET',
+          `${base}/quality`,
+          undefined,
+          cookie
+        )
+      ).cells.map(c => [c.locale, c.entities]);
+    const lowest = async (locale: string, cookie: string) =>
+      (
+        await json<{ items: { entity_id: string }[] }>(
+          'GET',
+          `${base}/quality/lowest?channel=web&locale=${locale}`,
+          undefined,
+          cookie
+        )
+      ).items
+        .map(item => item.entity_id)
+        .toSorted();
+
+    it('sees only the pairs of catalog and locale one of their grants covers', async () => {
+      const cookie = await reader('pairs', [
+        { catalogs: ['shop'], locales: ['en'] },
+        { catalogs: ['outlet'], locales: ['sv-SE'] }
+      ]);
+      expect(await overview(cookie)).toEqual([
+        ['en', 1],
+        ['sv-SE', 1]
+      ]);
+      expect(await lowest('en', cookie)).toEqual([product]);
+      expect(await lowest('sv-SE', cookie)).toEqual([other]);
+      // As the records themselves show it
+      expect((await quality(product, cookie)).cells.map(c => c.locale)).toEqual(['en']);
+    });
+
+    it('sees one pair with a single grant', async () => {
+      const cookie = await reader('single', [{ catalogs: ['shop'], locales: ['en'] }]);
+      expect(await overview(cookie)).toEqual([['en', 1]]);
+      expect(await lowest('en', cookie)).toEqual([product]);
+      expect(await lowest('sv-SE', cookie)).toEqual([]);
+    });
+
+    it('leaves an unrestricted reader everything', async () => {
+      const cookie = await reader('all', [{}]);
+      expect(await overview(cookie)).toEqual([
+        ['en', 2],
+        ['sv-SE', 2]
+      ]);
+      expect(await lowest('en', cookie)).toEqual([product, other].toSorted());
+      expect(await lowest('sv-SE', cookie)).toEqual([product, other].toSorted());
+    });
   });
 });

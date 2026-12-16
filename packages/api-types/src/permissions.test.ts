@@ -8,6 +8,7 @@ import {
   authorizeSomewhere,
   isAttributeReached,
   capabilityProblem,
+  catalogLocaleScopesOf,
   scopeProblem,
   type Access,
   type Grant,
@@ -322,5 +323,38 @@ describe('narrowToOwner and beyondOwner', () => {
       'data.view'
     ]);
     expect(excess(view({ catalogs: ['a'] }), owner)).toEqual(['data.view']);
+  });
+});
+
+describe('catalogLocaleScopesOf', () => {
+  const reader = (scope?: Grant['scope']): Grant => ({
+    capabilities: ['workspace.view', 'data.view'],
+    ...(scope === undefined ? {} : { scope })
+  });
+
+  it('reaches everything for an unrestricted reader or an administrator', () => {
+    expect(catalogLocaleScopesOf(access([reader()]))).toBe('all');
+    expect(catalogLocaleScopesOf(access([reader({ attributeGroups: ['g'] })]))).toBe('all');
+    expect(catalogLocaleScopesOf(access([], true))).toBe('all');
+  });
+
+  it('keeps the catalogs and locales of each grant together', () => {
+    expect(
+      catalogLocaleScopesOf(
+        access([
+          reader({ catalogs: ['a'], locales: ['en'] }),
+          reader({ catalogs: ['b'], locales: ['sv-SE'] }),
+          reader({ catalogs: ['b'], locales: ['sv-SE'], attributeGroups: ['g'] }),
+          reader({ catalogs: ['c'] }),
+          reader({ locales: ['da-DK'] }),
+          { capabilities: ['workspace.view'] }
+        ])
+      )
+    ).toEqual([
+      { catalogs: ['a'], locales: ['en'] },
+      { catalogs: ['b'], locales: ['sv-SE'] },
+      { catalogs: ['c'] },
+      { locales: ['da-DK'] }
+    ]);
   });
 });
