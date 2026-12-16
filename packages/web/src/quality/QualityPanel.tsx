@@ -8,7 +8,7 @@ import { useCan } from '../auth/workspaceAccess';
 import styles from '../catalog/EntityDetailPage.module.css';
 import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { failedCriteria, spellingNote } from './qualityFormat';
+import { failedCriteria, skippedNote, spellingNote } from './qualityFormat';
 import { entityQualityQuery } from './qualityQueries';
 
 /** The quality of one record per channel and locale, with what lowers it. */
@@ -53,6 +53,7 @@ export const QualityPanel = ({
           const channelLabel =
             channels.find(channel => channel.code === cell.channel)?.label ?? cell.channel;
           const note = spellingNote(cell, data.spell_checker);
+          const skipped = skippedNote(cell, attributeLabel);
           return (
             <li key={`${cell.channel}:${cell.locale}`}>
               {channelLabel}
@@ -93,6 +94,7 @@ export const QualityPanel = ({
                   ))
                 )}
                 {note && <li className={styles.muted}>{note}</li>}
+                {skipped && <li className={styles.muted}>{skipped}</li>}
               </ul>
             </li>
           );

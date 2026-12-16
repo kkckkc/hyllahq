@@ -23,6 +23,7 @@ import type {
   IgnoredWordDb,
   QualityCriterionDb,
   QualityScoreRow,
+  SkippedTextDb,
   SpellingDb
 } from './db/qualityDatabase';
 
@@ -45,7 +46,12 @@ export const loadQualityContext = async (
   return { completeness, criteria, ignored };
 };
 
-type Verdict = { status: CriterionStatus; fraction: number | null; attribute_ids: string[] };
+type Verdict = {
+  status: CriterionStatus;
+  fraction: number | null;
+  attribute_ids: string[];
+  skipped?: SkippedTextDb[];
+};
 
 const unjudged = (status: Exclude<CriterionStatus, 'evaluated'>): Verdict => ({
   status,
@@ -85,7 +91,8 @@ const address = (attributeId: string, locale: string, channel: string) =>
  * Scores one entity on the criteria of its type, for each channel and locale. Values count as they
  * do for completeness: its own and those of its variant parents, at the exact locale. Calls the
  * spell checker, so it must not run in a transaction. `unavailable` says that the checker could not
- * be reached, so that the entity is worth scoring again.
+ * be reached, so that the entity is worth scoring again. A text the checker refuses for its size is
+ * skipped, with the reason, and does not stop the other texts from being checked.
  */
 export const evaluateEntity = async (
   db: DatabaseAdapter,
@@ -218,6 +225,7 @@ export const evaluateEntity = async (
           case 'spelling': {
             const wanted = config['attribute_ids'] as string[];
             const texts: { attributeId: string; passed: boolean }[] = [];
+            const skipped: SkippedTextDb[] = [];
             for (const { attribute, candidate } of present) {
               // A value that is not localizable is in no known language
               if (!attribute.localizable) continue;
@@ -227,6 +235,10 @@ export const evaluateEntity = async (
               const result = await spell(text, locale);
               if (result === null) return unjudged('unavailable');
               if (result.status === 'unsupported') return unjudged('unsupported');
+              if (result.status === 'too_long') {
+                skipped.push({ attribute_id: attribute.id, reason: 'too_long' });
+                continue;
+              }
               const issues = result.issues.filter(
                 issue =>
                   !context.ignored.some(
@@ -240,7 +252,7 @@ export const evaluateEntity = async (
               }
               texts.push({ attributeId: attribute.id, passed: issues.length === 0 });
             }
-            return share(texts);
+            return skipped.length > 0 ? { ...share(texts), skipped } : share(texts);
           }
           case 'rule_warnings': {
             const items: { attributeId: string; passed: boolean }[] = [];

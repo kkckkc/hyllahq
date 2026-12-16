@@ -55593,6 +55593,28 @@
                                     "type": "string"
                                   },
                                   "description": "The attributes that did not pass"
+                                },
+                                "skipped": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "attribute_id": {
+                                        "type": "string"
+                                      },
+                                      "reason": {
+                                        "enum": [
+                                          "too_long"
+                                        ],
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "attribute_id",
+                                      "reason"
+                                    ]
+                                  },
+                                  "description": "Texts the spell checker refused, such as for being too long, which are left out of the fraction"
                                 }
                               },
                               "required": [

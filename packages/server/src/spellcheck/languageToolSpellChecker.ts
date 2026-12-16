@@ -11,6 +11,15 @@ type Match = {
 
 const MAX_SUGGESTIONS = 5;
 
+/** LanguageTool answers this when a text is above its size limit. */
+const PAYLOAD_TOO_LARGE = 413;
+
+class LanguageToolError extends Error {
+  constructor(readonly status: number) {
+    super(`LanguageTool answered ${status}`);
+  }
+}
+
 /** Spelling needs a variant for these, so a locale without a region is given one. */
 const defaultVariants: Record<string, string> = { en: 'en-US', de: 'de-DE', pt: 'pt-PT' };
 
@@ -47,7 +56,7 @@ export const createLanguageToolSpellChecker = (options: LanguageToolOptions): Sp
       ...init,
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout
     });
-    if (!response.ok) throw new Error(`LanguageTool answered ${response.status}`);
+    if (!response.ok) throw new LanguageToolError(response.status);
     return response.json();
   };
 
@@ -59,11 +68,19 @@ export const createLanguageToolSpellChecker = (options: LanguageToolOptions): Sp
       languages ??= (await request('languages', {}, signal)) as Language[];
       const language = languageToolLanguage(locale, languages);
       if (language === null) return { status: 'unsupported' };
-      const { matches } = (await request(
-        'check',
-        { method: 'POST', body: new URLSearchParams({ text, language }) },
-        signal
-      )) as { matches: Match[] };
+      let matches: Match[];
+      try {
+        ({ matches } = (await request(
+          'check',
+          { method: 'POST', body: new URLSearchParams({ text, language }) },
+          signal
+        )) as { matches: Match[] });
+      } catch (error) {
+        if (error instanceof LanguageToolError && error.status === PAYLOAD_TOO_LARGE) {
+          return { status: 'too_long' };
+        }
+        throw error;
+      }
       // Offsets count UTF-16 units, as string indexes do
       return {
         status: 'checked',
