@@ -450,5 +450,12 @@ export const catalog: Translation<typeof en.catalog> = {
   noAttributeMatches: 'Inget attribut matchar.',
   addedFiltersStayOnThisList:
     'Tillagda filter finns kvar i listan i den här webbläsaren. Spara en vy för att dela dina filter.',
-  any: 'Valfri'
+  any: 'Valfri',
+  categorySetOnRecord: 'angiven på posten',
+  categorySetOnParent: 'angiven på en överordnad post',
+  categoryMapped: 'mappad från {{category}}',
+  noChannelCategory: 'Ingen kategori',
+  chooseChannelCategory: 'Sök i {{tree}}',
+  setChannelCategory: 'Ange kategori i {{tree}}',
+  clearChannelCategory: 'Använd mappningen för {{tree}}'
 };

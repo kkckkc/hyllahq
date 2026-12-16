@@ -29,6 +29,9 @@ export const SECTION_LABELS: Record<ModelChange['section'], string> = {
   get categories() {
     return t('common.categories');
   },
+  get category_mappings() {
+    return t('audit.categoryMappings');
+  },
   get channels() {
     return t('common.channels');
   },

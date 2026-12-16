@@ -13,6 +13,7 @@ import { ChannelsPage } from './channels/ChannelsPage';
 import { AttributeEditorPage } from './attributes/AttributeEditorPage';
 import { AttributesLayout } from './attributes/AttributesLayout';
 import { AttributesPage } from './attributes/AttributesPage';
+import { TaxonomyUpdatePage } from './categories/TaxonomyUpdatePage';
 import { CategoriesLayout } from './categories/CategoriesLayout';
 import { CategoryPage } from './categories/CategoryPage';
 import { CategoryTreePage } from './categories/CategoryTreePage';
@@ -398,6 +399,15 @@ const categoryTreeRoute = createRoute({
   getParentRoute: () => categoryTreesRoute,
   path: '$treeCode',
   component: () => <CategoryTreePage treeCode={categoryTreeRoute.useParams().treeCode} />
+});
+
+const taxonomyUpdateRoute = createRoute({
+  getParentRoute: () => categoryTreesRoute,
+  path: '$treeCode/updates/$updateId',
+  component: () => {
+    const { updateId } = taxonomyUpdateRoute.useParams();
+    return <TaxonomyUpdatePage key={updateId} updateId={updateId} />;
+  }
 });
 
 const categoryRoute = createRoute({
@@ -791,7 +801,12 @@ export const router = createRouter({
           groupAttributesRoute
         ]),
         entityTypesRoute.addChildren([entityTypesIndexRoute, entityTypeRoute, familyRoute]),
-        categoryTreesRoute.addChildren([categoryTreesIndexRoute, categoryTreeRoute, categoryRoute]),
+        categoryTreesRoute.addChildren([
+          categoryTreesIndexRoute,
+          categoryTreeRoute,
+          categoryRoute,
+          taxonomyUpdateRoute
+        ]),
         relationTypesRoute,
         assetRolesRoute,
         assetsRoute,

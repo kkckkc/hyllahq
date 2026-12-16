@@ -120,6 +120,8 @@ const columnSourceSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('entity_id') }),
   z.object({ type: z.literal('level') }),
+  z.object({ type: z.literal('category_id') }),
+  z.object({ type: z.literal('category_path') }),
   z.object({ type: z.literal('text'), value: z.string().max(500) })
 ]);
 

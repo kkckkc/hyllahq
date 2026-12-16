@@ -446,5 +446,12 @@ export const catalog = {
   noAttributeMatches: 'No attribute matches.',
   addedFiltersStayOnThisList:
     'Added filters stay on this list in this browser. Save a view to share your filters.',
-  any: 'Any'
+  any: 'Any',
+  categorySetOnRecord: 'set on this record',
+  categorySetOnParent: 'set on a parent',
+  categoryMapped: 'mapped from {{category}}',
+  noChannelCategory: 'No category',
+  chooseChannelCategory: 'Search {{tree}}',
+  setChannelCategory: 'Set {{tree}} category',
+  clearChannelCategory: 'Use the mapping for {{tree}}'
 };

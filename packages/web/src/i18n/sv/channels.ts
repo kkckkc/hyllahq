@@ -259,6 +259,8 @@ export const channels: Translation<typeof en.channels> = {
   deliveryChooseField: 'Välj ett fält…',
   deliverySourceEntityId: 'Postens id',
   deliverySourceLevel: 'Variantnivå',
+  deliverySourceCategoryId: 'Kanalkategorins id',
+  deliverySourceCategoryPath: 'Kanalkategorins sökväg',
   deliverySourceText: 'Fast text',
   deliveryMoveUp: 'Flytta upp',
   deliveryMoveDown: 'Flytta ned',

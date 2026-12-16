@@ -3,6 +3,8 @@ import { access } from './accessMeta';
 import { z } from 'zod';
 import { entitySchema } from './entitiesContract';
 
+import { taxonomySourceSchema } from './taxonomiesContract';
+
 const codeSchema = z
   .string()
   .max(64)
@@ -23,6 +25,14 @@ const categoryTreeSchema = z.object({
     .describe(
       'The catalog the tree belongs to; null for the whole workspace and always for the master'
     ),
+  source: taxonomySourceSchema
+    .nullable()
+    .describe('Set for an imported taxonomy, whose categories are read-only'),
+  source_version: z.string().nullable(),
+  retire_old_ids_on: z
+    .string()
+    .nullable()
+    .describe('When the channel stops accepting the ids a newer version dropped'),
   created_at: z.string()
 });
 
@@ -34,7 +44,15 @@ const categorySchema = z.object({
   code: codeSchema,
   label: z.string(),
   sort_order: z.number().int(),
+  external_id: z.string().nullable().describe("The channel's own id, in an imported taxonomy"),
+  retired: z
+    .boolean()
+    .describe('A newer version of the taxonomy no longer holds it; nothing new can be put in it'),
   created_at: z.string()
+});
+
+const categoryWithPathSchema = categorySchema.extend({
+  path: z.array(z.string()).describe('The labels from the root down to the category')
 });
 
 const workspaceParam = z.object({ workspace: z.string() });
@@ -67,7 +85,11 @@ export const categoriesContract = {
           code: codeSchema,
           label,
           kind: z.enum(['master', 'channel']).default('channel'),
-          catalog_code: z.string().min(1).nullable().default(null)
+          catalog_code: z.string().min(1).nullable().default(null),
+          source: taxonomySourceSchema
+            .nullable()
+            .default(null)
+            .describe('For an empty tree that the taxonomy of the channel is imported into')
         })
       )
       .output(categoryTreeSchema),
@@ -105,6 +127,35 @@ export const categoriesContract = {
       })
       .input(treeParams)
       .output(z.array(categorySchema)),
+    children: oc
+      .meta(access({ capability: 'workspace.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/category-trees/{tree}/children',
+        description:
+          'The roots, or the direct children of a category, to open a large tree by level'
+      })
+      .input(treeParams.extend({ parent_id: z.string().optional() }))
+      .output(z.array(categorySchema.extend({ has_children: z.boolean() }))),
+    get: oc
+      .meta(access({ capability: 'workspace.view' }))
+      .route({ method: 'GET', path: '/workspaces/{workspace}/categories/{id}' })
+      .input(categoryParams)
+      .output(categoryWithPathSchema),
+    search: oc
+      .meta(access({ capability: 'workspace.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/category-trees/{tree}/search',
+        description: 'Categories whose name contains the text, or whose external id it is'
+      })
+      .input(
+        treeParams.extend({
+          query: z.string().min(1).max(200),
+          limit: z.coerce.number().int().min(1).max(100).default(25)
+        })
+      )
+      .output(z.array(categoryWithPathSchema)),
     create: oc
       .meta(access({ capability: 'schema.edit' }))
       .route({
@@ -190,5 +241,6 @@ export const categoriesContract = {
   }
 };
 
+export type CategoryWithPath = z.infer<typeof categoryWithPathSchema>;
 export type CategoryTree = z.infer<typeof categoryTreeSchema>;
 export type Category = z.infer<typeof categorySchema>;

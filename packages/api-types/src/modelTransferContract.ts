@@ -1,3 +1,4 @@
+import { taxonomySourceSchema } from './taxonomiesContract';
 import { channelAttributeMappingSchema, channelTemplateSchema } from './channelsContract';
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
@@ -83,7 +84,9 @@ export const modelSectionSchemas = {
     code,
     label,
     kind: z.enum(['master', 'channel']),
-    catalog: code.nullable()
+    catalog: code.nullable(),
+    /** An imported taxonomy, whose categories are imported from the channel's own file. */
+    source: taxonomySourceSchema.nullable().default(null)
   }),
   categories: z.object({
     tree: code,
@@ -91,6 +94,12 @@ export const modelSectionSchemas = {
     parent: code.nullable(),
     label,
     sort_order: sortOrder
+  }),
+  category_mappings: z.object({
+    tree: code,
+    category: code,
+    target_tree: code,
+    target: z.string().min(1).max(60).describe("The channel's own id of the category")
   }),
   channels: z.object({
     code,
@@ -202,6 +211,7 @@ export const modelDocumentSchema = z.object({
   category_trees: section(modelSectionSchemas.category_trees),
   categories: section(modelSectionSchemas.categories),
   channels: section(modelSectionSchemas.channels),
+  category_mappings: section(modelSectionSchemas.category_mappings),
   relation_types: section(modelSectionSchemas.relation_types),
   asset_roles: section(modelSectionSchemas.asset_roles),
   quality_criteria: section(modelSectionSchemas.quality_criteria),

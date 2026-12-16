@@ -492,7 +492,27 @@ so one tree can serve several channels.
   several trees. Nothing limits an entity to one category per tree.
 - The master tree cannot be deleted. A tree with categories, a category with children and a
   category with placed entities cannot be deleted either.
-- Mapping tables between trees are not built yet.
+- [Imported taxonomies](#imported-taxonomies-191) are trees too, and own categories are mapped to
+  them.
+
+### Imported taxonomies (#191)
+
+A tree with a `source` (`google` or `amazon`) is an imported taxonomy. It belongs to the workspace,
+its categories carry the channel's `external_id` and can only be changed by importing a new version.
+
+- A new version never deletes: a category that is gone is marked `retired_at`. Mappings and
+  placements keep exporting it until they are moved, and nothing new can point to it.
+- `category_mapping` maps a category to one category per imported taxonomy. A record can be placed
+  directly in the taxonomy, in at most one category, which overrides the mappings.
+- A record's category in a taxonomy is, in order: its own placement, that of a variant parent, then
+  the mapping of the categories it (or else a parent) is in. A category without a mapping uses that
+  of its nearest ancestor. Of several, the master tree wins, then tree code, depth and category code.
+- A channel exports the category of the imported taxonomy it uses in the `classification` role.
+- `taxonomy_update` holds what an import changed. Removals, additions, renames and moves follow from
+  the ids. Splits and merges are not stated in the files: they are inferred from names and places,
+  and shown as likely.
+- A model export carries an imported tree without its categories, and mappings by the channel's ids.
+  A mapping is left out where the taxonomy has not been imported.
 
 ### Channels and category trees
 
@@ -518,8 +538,9 @@ master taxonomy always belongs to the workspace.
 - **Channels** have locales, currencies, category trees (each with a role), completeness
   requirements, output transforms, and the variant level they syndicate.
 - **Locales** have fallback chains.
-- **Classification** links an entity to nodes in several trees. Retailer taxonomies (Google, GS1
-  GPC, Amazon) are further trees with mapping tables, which are not built yet.
+- **Classification** links an entity to nodes in several trees. Retailer taxonomies (Google,
+  Amazon) are [imported](#imported-taxonomies-191) as further trees, with mappings to them. GS1 GPC
+  import is not built.
 - **Assets** are files in a workspace library (#170) that records link to in a role (#163, see
   [Assets](#assets-170-163)). Alt text per locale, captions and language versions are in (#164); renditions per channel are not built yet.
 - Channel specific content is a scope on a value, never a new attribute. A `title_amazon` means the

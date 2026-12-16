@@ -254,6 +254,8 @@ export const channels = {
   deliveryChooseField: 'Choose a field…',
   deliverySourceEntityId: 'Record id',
   deliverySourceLevel: 'Variant level',
+  deliverySourceCategoryId: 'Channel category id',
+  deliverySourceCategoryPath: 'Channel category path',
   deliverySourceText: 'Fixed text',
   deliveryMoveUp: 'Move up',
   deliveryMoveDown: 'Move down',

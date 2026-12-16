@@ -1,0 +1,201 @@
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+import { access } from './accessMeta';
+
+/** The channels whose category taxonomy can be imported. */
+export const taxonomySourceSchema = z.enum(['google', 'amazon']);
+export type TaxonomySource = z.infer<typeof taxonomySourceSchema>;
+
+export const taxonomyChangeKindSchema = z.enum([
+  'split',
+  'merged',
+  'removed',
+  'renamed',
+  'moved',
+  'added'
+]);
+export type TaxonomyChangeKind = z.infer<typeof taxonomyChangeKindSchema>;
+
+/** A category as it was when a version was imported. */
+const taxonomyRefSchema = z.object({
+  id: z.string(),
+  external_id: z.string(),
+  path: z.array(z.string())
+});
+export type TaxonomyRef = z.infer<typeof taxonomyRefSchema>;
+
+const taxonomyChangeSchema = z.object({
+  id: z.string(),
+  kind: taxonomyChangeKindSchema.describe(
+    'split and merged are inferred from names and places, so they are likely rather than certain'
+  ),
+  before: z.array(taxonomyRefSchema),
+  after: z.array(taxonomyRefSchema)
+});
+export type TaxonomyChange = z.infer<typeof taxonomyChangeSchema>;
+
+/** A category, with where it sits. */
+const categoryRefSchema = z.object({
+  id: z.string(),
+  tree_code: z.string(),
+  external_id: z.string().nullable(),
+  path: z.array(z.string()),
+  retired: z.boolean()
+});
+export type CategoryRef = z.infer<typeof categoryRefSchema>;
+
+const mappingSchema = z.object({
+  source: categoryRefSchema,
+  target: categoryRefSchema,
+  updated_at: z.string()
+});
+export type CategoryMapping = z.infer<typeof mappingSchema>;
+
+const channelCategorySchema = z.object({
+  tree_code: z.string(),
+  category: categoryRefSchema,
+  origin: z
+    .enum(['record', 'parent', 'mapping'])
+    .describe('Set on the record, set on a parent variant, or mapped from a category'),
+  from: categoryRefSchema.nullable().describe('The category whose mapping applies')
+});
+export type ChannelCategory = z.infer<typeof channelCategorySchema>;
+
+const affectedSchema = z.object({
+  category: categoryRefSchema.describe('The category of the taxonomy that changed'),
+  source: categoryRefSchema
+    .nullable()
+    .describe('The category mapped to it; null for the records placed in it one by one'),
+  products: z.number().int(),
+  suggestions: z.array(z.object({ category: categoryRefSchema, score: z.number().min(0).max(1) }))
+});
+export type TaxonomyAffected = z.infer<typeof affectedSchema>;
+
+const updateSummarySchema = z.object({
+  id: z.string(),
+  tree_code: z.string(),
+  from_version: z.string(),
+  to_version: z.string(),
+  created_at: z.string(),
+  changes: z.number().int(),
+  open: z.number().int().describe('Mappings and placements still to be decided')
+});
+export type TaxonomyUpdateSummary = z.infer<typeof updateSummarySchema>;
+
+const updateSchema = updateSummarySchema.extend({
+  items: z.array(taxonomyChangeSchema.extend({ affected: z.array(affectedSchema) }))
+});
+export type TaxonomyUpdate = z.infer<typeof updateSchema>;
+
+const decisionSchema = z.object({
+  category_id: z.string().describe('The category of the taxonomy to move away from'),
+  source_id: z
+    .string()
+    .nullable()
+    .describe('The mapped category; null for the records placed in it one by one'),
+  target_id: z
+    .string()
+    .nullable()
+    .describe('The new category; null to stay, which only a category that still exists allows')
+});
+export type TaxonomyDecision = z.infer<typeof decisionSchema>;
+
+const treeCodeSchema = z
+  .string()
+  .max(64)
+  .regex(/^[a-z][a-z0-9_]*$/);
+const workspaceParam = z.object({ workspace: z.string() });
+const idParams = workspaceParam.extend({ id: z.string() });
+const mappingParams = idParams.extend({ tree: treeCodeSchema });
+const ok = z.object({ ok: z.boolean() });
+
+export const taxonomiesContract = {
+  taxonomies: {
+    import: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/taxonomies/import',
+        successStatus: 202,
+        description:
+          'Imports a taxonomy into a new read-only tree, or a new version into the tree that holds it. Without a file, the current Google product taxonomy is fetched from Google.'
+      })
+      .input(
+        workspaceParam.extend({
+          source: taxonomySourceSchema,
+          tree: treeCodeSchema,
+          label: z.string().min(1).max(200),
+          file: z.file().optional(),
+          retire_old_ids_on: z.iso.date().optional()
+        })
+      )
+      .output(z.object({ job_id: z.string() })),
+    importStatus: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({ method: 'GET', path: '/workspaces/{workspace}/taxonomies/imports/{id}' })
+      .input(idParams)
+      .output(
+        z.object({
+          status: z.enum(['queued', 'running', 'succeeded', 'failed', 'cancelled']),
+          error: z.string().nullable()
+        })
+      )
+  },
+  categoryMappings: {
+    list: oc
+      .meta(access({ capability: 'workspace.view' }))
+      .route({ method: 'GET', path: '/workspaces/{workspace}/category-mappings' })
+      .input(workspaceParam)
+      .output(z.array(mappingSchema)),
+    set: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'PUT',
+        path: '/workspaces/{workspace}/categories/{id}/mappings/{tree}',
+        description: 'Maps an own category to a category of an imported taxonomy'
+      })
+      .input(mappingParams.extend({ target_id: z.string() }))
+      .output(mappingSchema),
+    remove: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'DELETE',
+        path: '/workspaces/{workspace}/categories/{id}/mappings/{tree}'
+      })
+      .input(mappingParams)
+      .output(ok)
+  },
+  channelCategories: {
+    list: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/channel-categories',
+        description: 'The category each imported taxonomy places the record in'
+      })
+      .input(idParams)
+      .output(z.array(channelCategorySchema))
+  },
+  taxonomyUpdates: {
+    list: oc
+      .meta(access({ capability: 'workspace.view' }))
+      .route({ method: 'GET', path: '/workspaces/{workspace}/category-trees/{tree}/updates' })
+      .input(workspaceParam.extend({ tree: treeCodeSchema }))
+      .output(z.array(updateSummarySchema)),
+    get: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({ method: 'GET', path: '/workspaces/{workspace}/taxonomy-updates/{id}' })
+      .input(idParams)
+      .output(updateSchema),
+    apply: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/taxonomy-updates/{id}/apply',
+        description:
+          'Moves mappings and placements to new categories. Also needs edit access to every record.'
+      })
+      .input(idParams.extend({ decisions: z.array(decisionSchema).min(1).max(1000) }))
+      .output(z.object({ mappings: z.number().int(), records: z.number().int() }))
+  }
+};

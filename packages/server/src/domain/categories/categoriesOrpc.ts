@@ -13,6 +13,7 @@ import { visibleTo } from '../workspace/recordAccess';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
+import { categoryPaths } from './categoryPaths';
 import { wouldCreateCycle } from './categoryTree';
 import type { CategoryDb, CategoryTreeDb } from './db/categoriesDatabase';
 
@@ -69,17 +70,27 @@ const auditCategory = (
 
 const base = implement(categoriesContract).$context<Context>().use(enforceAccess);
 
-const toTree = ({ workspace_id, created_at, ...tree }: CategoryTreeDb) => ({
+const toTree = ({ workspace_id, created_at, source_hash: _, ...tree }: CategoryTreeDb) => ({
   ...tree,
   workspace: workspace_id,
   created_at: created_at.toISOString()
 });
 
-const toCategory = ({ workspace_id, created_at, ...category }: CategoryDb) => ({
+const toCategory = ({ workspace_id, created_at, retired_at, ...category }: CategoryDb) => ({
   ...category,
   workspace: workspace_id,
+  retired: retired_at !== null,
   created_at: created_at.toISOString()
 });
+
+/** The categories of an imported taxonomy only change by importing it again. */
+const requireEditable = async (db: DatabaseAdapter, workspace: string, treeCode: string) => {
+  if ((await db.categories.getTree(workspace, treeCode))?.source) {
+    throw new ORPCError('CONFLICT', {
+      message: 'The categories of an imported taxonomy are read-only'
+    });
+  }
+};
 
 const requireTree = async (db: DatabaseAdapter, workspace: string, code: string) => {
   await requireWorkspace(db, workspace);
@@ -135,6 +146,11 @@ const router = base.router({
     create: base.categoryTrees.create.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       if (input.kind === 'master' && input.catalog_code !== null) throw masterInCatalog();
+      if (input.source !== null && (input.kind === 'master' || input.catalog_code !== null)) {
+        throw new ORPCError('BAD_REQUEST', {
+          message: 'An imported taxonomy belongs to the whole workspace and is not the master'
+        });
+      }
       await requireCatalog(context.db, input.workspace, input.catalog_code);
       const tree: CategoryTreeDb = {
         workspace_id: input.workspace,
@@ -142,6 +158,10 @@ const router = base.router({
         label: input.label,
         kind: input.kind,
         catalog_code: input.catalog_code,
+        source: input.source,
+        source_version: null,
+        source_hash: null,
+        retire_old_ids_on: null,
         created_at: new Date()
       };
       await orConflict(
@@ -197,10 +217,16 @@ const router = base.router({
       }
       await orForeign(
         context.db.core.transaction(async tx => {
+          // An imported taxonomy goes with its categories, unless a record is placed in one
+          if (tree.source) await tx.categories.deleteTreeCategories(input.workspace, input.tree);
           await tx.categories.deleteTree(input.workspace, input.tree);
           await auditTree(tx, context, input.workspace, 'delete', tree, undefined);
         }),
-        new ORPCError('CONFLICT', { message: 'The tree still has categories' })
+        new ORPCError('CONFLICT', {
+          message: tree.source
+            ? 'Records are still placed in the taxonomy'
+            : 'The tree still has categories'
+        })
       );
       return { ok: true };
     })
@@ -214,8 +240,37 @@ const router = base.router({
       );
     }),
 
+    children: base.categories.children.handler(async ({ input, context }) => {
+      await requireTree(context.db, input.workspace, input.tree);
+      const rows = await context.db.categories.listChildren(
+        input.workspace,
+        input.tree,
+        input.parent_id ?? null
+      );
+      return rows.map(({ has_children, ...row }) => ({ ...toCategory(row), has_children }));
+    }),
+
+    get: base.categories.get.handler(async ({ input, context }) => {
+      const category = await requireCategory(context.db, input.workspace, input.id);
+      const paths = await categoryPaths(context.db, input.workspace, [category]);
+      return { ...toCategory(category), path: paths.get(category.id)! };
+    }),
+
+    search: base.categories.search.handler(async ({ input, context }) => {
+      await requireTree(context.db, input.workspace, input.tree);
+      const rows = await context.db.categories.searchCategories(
+        input.workspace,
+        input.tree,
+        input.query,
+        input.limit
+      );
+      const paths = await categoryPaths(context.db, input.workspace, rows);
+      return rows.map(row => ({ ...toCategory(row), path: paths.get(row.id)! }));
+    }),
+
     create: base.categories.create.handler(async ({ input, context }) => {
       await requireTree(context.db, input.workspace, input.tree);
+      await requireEditable(context.db, input.workspace, input.tree);
       if (input.parent_id !== null) {
         const parent = found(
           await context.db.categories.getCategory(input.workspace, input.parent_id),
@@ -235,6 +290,8 @@ const router = base.router({
         code: input.code,
         label: input.label,
         sort_order: input.sort_order,
+        external_id: null,
+        retired_at: null,
         created_at: new Date()
       };
       await orConflict(
@@ -249,6 +306,7 @@ const router = base.router({
 
     update: base.categories.update.handler(async ({ input, context }) => {
       const existing = await requireCategory(context.db, input.workspace, input.id);
+      await requireEditable(context.db, input.workspace, existing.tree_code);
       const updated = {
         ...existing,
         label: input.label ?? existing.label,
@@ -263,6 +321,7 @@ const router = base.router({
 
     move: base.categories.move.handler(async ({ input, context }) => {
       const existing = await requireCategory(context.db, input.workspace, input.id);
+      await requireEditable(context.db, input.workspace, existing.tree_code);
       return context.db.core.transaction(async db => {
         const siblings = await db.categories.listCategories(input.workspace, existing.tree_code);
         if (input.parent_id !== null) {
@@ -287,6 +346,7 @@ const router = base.router({
 
     delete: base.categories.delete.handler(async ({ input, context }) => {
       const existing = await requireCategory(context.db, input.workspace, input.id);
+      await requireEditable(context.db, input.workspace, existing.tree_code);
       await orForeign(
         context.db.core.transaction(async tx => {
           await tx.categories.deleteCategory(input.workspace, input.id);

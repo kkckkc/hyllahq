@@ -44,6 +44,8 @@ export const audit = {
   nounCatalog: 'catalog',
   nounCategoryTree: 'category tree',
   nounCategory: 'category',
+  categoryMappings: 'Category mappings',
+  nounCategoryMapping: 'category mapping',
   actorPerson: 'Person',
   actorToken: 'Token',
   actorSystem: 'System',

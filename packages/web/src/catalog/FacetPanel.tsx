@@ -210,13 +210,14 @@ const Categories = ({
 }) => {
   const workspace = useWorkspaceId();
   const trees = useQuery(categoryTreesQuery(workspace));
+  // Imported taxonomies are too large to list as facets
+  const treeList = (trees.data ?? []).filter(tree => tree.source === null);
   const categories = useQueries({
-    queries: (trees.data ?? []).map(tree => categoriesQuery(workspace, tree.code))
+    queries: treeList.map(tree => categoriesQuery(workspace, tree.code))
   });
   const counts = useFacet(facet, 'category');
   const [picked, setPicked] = useState<string>();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const treeList = trees.data ?? [];
   const holdingChosen = treeList.findIndex(
     (_, index) => chosen !== undefined && categories[index]?.data?.some(one => one.id === chosen)
   );

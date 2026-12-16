@@ -161,6 +161,15 @@ const KINDS: {
     }
   },
   {
+    value: 'category_mapping',
+    get label() {
+      return t('audit.categoryMappings');
+    },
+    get noun() {
+      return t('audit.nounCategoryMapping');
+    }
+  },
+  {
     value: 'security',
     get label() {
       return t('audit.securityEvents');

@@ -296,11 +296,21 @@ const applyIdentifiers = async (tx: DatabaseAdapter, context: Context, snapshot:
 };
 
 const applyCategories = async (tx: DatabaseAdapter, context: Context, snapshot: MergeSnapshot) => {
+  const externalTrees = new Set(
+    (await tx.categories.listTrees(context.workspaceId))
+      .filter(tree => tree.source !== null)
+      .map(tree => tree.code)
+  );
   for (const { entity_id, category } of snapshot.categories) {
     const target = snapshot.tree.pairs.get(entity_id);
     if (target === undefined) continue;
+    // In an imported taxonomy a record has one category, so the target keeps its own
+    const external = externalTrees.has(category.tree_code);
     const held = snapshot.categories.some(
-      row => row.entity_id === target && row.category.id === category.id
+      row =>
+        row.entity_id === target &&
+        (row.category.id === category.id ||
+          (external && row.category.tree_code === category.tree_code))
     );
     await tx.categories.removeFromCategory(context.workspaceId, entity_id, category.id);
     if (!held) {

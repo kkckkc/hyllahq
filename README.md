@@ -576,6 +576,21 @@ The file replaces the whole feed, so a release of some products removes the othe
 a feed target cannot be rolled back. A release froze its image links, so those of images rendered
 again since no longer work.
 
+### Imported taxonomies
+
+Under Categories, "Import" adds a channel's own category structure as a read-only tree:
+
+- **Google**: fetched from
+  [taxonomy-with-ids.en-US.txt](https://www.google.com/basepages/producttype/taxonomy-with-ids.en-US.txt),
+  or uploaded in that format.
+- **Amazon**: upload a browse tree report (XML), requested in Seller Central or through the Selling
+  Partner API (`GET_XML_BROWSE_TREE_DATA`). Large reports may exceed `IMPORT_MAX_FILE_BYTES`; ask
+  for the report of one branch, or raise the limit.
+
+The import runs in the job server. Link the tree to a channel in the `classification` role to have
+its exports and deliveries carry the category, map your own categories to it from their pages, and
+import again when the channel publishes a new version.
+
 ### Record detail
 
 Opening a record in the catalog shows its values by attribute group, for a chosen locale and

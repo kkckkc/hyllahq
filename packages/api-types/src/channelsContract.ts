@@ -1,3 +1,4 @@
+import { taxonomySourceSchema } from './taxonomiesContract';
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { z } from 'zod';
@@ -106,6 +107,17 @@ export const exportedEntitySchema = z.object({
     .record(z.string(), z.unknown())
     .describe(
       'Values shaped for the channel by the channel field name, or by attribute id when unmapped, and the templated fields'
+    ),
+  category: z
+    .object({
+      tree_code: z.string(),
+      source: taxonomySourceSchema,
+      external_id: z.string(),
+      path: z.array(z.string())
+    })
+    .optional()
+    .describe(
+      "The record's category in the imported taxonomy the channel classifies by, when it has one"
     )
 });
 
