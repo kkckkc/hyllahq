@@ -11,6 +11,7 @@ import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { createDeliveryJob, defaultSenders } from '@hyllahq/server/domain/deliveries/deliveryJob';
 import { PermanentJobError } from '@hyllahq/server/domain/jobs/jobRetry';
 import { createPublicationJob } from '@hyllahq/server/domain/releases/publicationJob';
+import { targetVersion } from '@hyllahq/server/domain/releases/publicationPlan';
 import { createReleaseJob } from '@hyllahq/server/domain/releases/releaseJob';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createJobServer } from './worker';
@@ -912,4 +913,42 @@ it('requires sign-off and affects only targets whose reviewed destination still 
       expect.objectContaining({ id: changed.id, status: 'failed', run_id: null })
     ])
   );
+});
+
+it('delivers the columns of an output template and clears it again', async () => {
+  const output_template = [
+    { name: 'product.name', source: { type: 'field', field: attribute } },
+    { name: 'sku', source: { type: 'entity_id' } }
+  ];
+  const target = await post<DeliveryTarget>(`${channel}/deliveries`, {
+    name: 'Templated',
+    method: 'file',
+    locale: 'en',
+    output_template
+  });
+  const delivery = `${channel}/deliveries/${target.id}`;
+  expect(target.output_template).toEqual(output_template);
+  expect(await json(call('PATCH', delivery, { name: 'Renamed' }))).toMatchObject({
+    output_template
+  });
+  const clashing = [...output_template, { name: 'product', source: { type: 'level' } }];
+  expect((await call('PATCH', delivery, { output_template: clashing })).status).toBe(400);
+  // Dots are only a path in JSON, so CSV takes these names until the format changes back
+  await json(call('PATCH', delivery, { format: 'csv', output_template: clashing }));
+  expect((await call('PATCH', delivery, { format: 'json' })).status).toBe(400);
+  await json(call('PATCH', delivery, { format: 'json', output_template }));
+
+  const version = async () => targetVersion((await db.deliveries.getTargetById(target.id))!);
+  const templated = await version();
+  const run = await post<DeliveryRun>(`${delivery}/run`, {});
+  await runJobs();
+  expect(await json(call('GET', `${delivery}/runs/${run.id}/file`))).toContainEqual({
+    product: { name: 'Before request' },
+    sku: variant
+  });
+
+  expect(await json(call('PATCH', delivery, { output_template: null }))).toMatchObject({
+    output_template: null
+  });
+  expect(await version()).not.toBe(templated);
 });

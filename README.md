@@ -521,6 +521,11 @@ are renamed to their `target_field`. `templates` then fill further fields from t
 nothing to hold is left out. `locale_value_maps` and `locale_templates` override the defaults in a
 locale and in the locales that fall back to it.
 
+A delivery target can have an `output_template`, a list of columns for a CSV or JSON file without a
+dedicated connector. Each has a `name` and a `source`: a `field` of the shaped export, `entity_id`,
+`level` or a fixed `text`. In JSON, `price.current` makes a nested object. Rollback files keep their
+own envelope, and only the fields and texts shape their `values`.
+
 ### Record detail
 
 Opening a record in the catalog shows its values by attribute group, for a chosen locale and

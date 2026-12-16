@@ -98,6 +98,36 @@ test('configures a target rule and opens its rejection report', async ({ page })
   ).toContainText('A required value is missing');
 });
 
+test('saves the file layout of a delivery target', async ({ page }) => {
+  await page.goto('/default/channels');
+  await page
+    .getByRole('row')
+    .filter({ hasText: 'Web shop' })
+    .getByRole('button', { name: 'Deliveries' })
+    .click();
+  await page.getByRole('button', { name: 'New delivery target' }).click();
+  const editor = page.getByRole('dialog', { name: 'New delivery target' });
+  await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Own layout');
+  await editor.getByRole('checkbox', { name: 'Choose columns and fields' }).check();
+  await editor.getByRole('textbox', { name: 'Column or field name' }).fill('sku');
+  await editor.getByRole('button', { name: 'Add all fields' }).click();
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await expect(editor).toBeHidden();
+
+  await page
+    .getByRole('row')
+    .filter({ hasText: 'Own layout' })
+    .getByRole('button', { name: 'Edit' })
+    .click();
+  const saved = page.getByRole('dialog', { name: 'Own layout' });
+  await expect(saved.getByRole('textbox', { name: 'Column or field name' }).first()).toHaveValue(
+    'sku'
+  );
+  expect(
+    await saved.getByRole('textbox', { name: 'Column or field name' }).count()
+  ).toBeGreaterThan(1);
+});
+
 test('previews an unpublish, records a reason and downloads the rollback', async ({ page }) => {
   const base = '/api/workspaces/default';
   const channel = `${base}/channels/web`;

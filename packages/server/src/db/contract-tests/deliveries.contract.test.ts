@@ -70,6 +70,7 @@ for (const { driver, create, skip } of databases) {
       locale: '',
       config: { url: 'https://example.com/hook' },
       validation_rules: [],
+      output_template: null,
       secret_encrypted: 'encrypted',
       enabled: true,
       recurrence: { type: 'daily', timeUtc: '04:00' },
@@ -98,6 +99,15 @@ for (const { driver, create, skip } of databases) {
       started_at: null,
       finished_at: null,
       ...overrides
+    });
+
+    it('stores, replaces and clears an output template', async () => {
+      const output_template = [{ name: 'sku', source: { type: 'entity_id' as const } }];
+      const target = newTarget({ output_template });
+      await db.deliveries.createTarget(target);
+      expect(await db.deliveries.getTargetById(target.id)).toMatchObject({ output_template });
+      await db.deliveries.updateTarget({ ...target, output_template: null });
+      expect((await db.deliveries.getTargetById(target.id))?.output_template).toBeNull();
     });
 
     it('stores target rules and replaces a paginated rejection report', async () => {

@@ -281,7 +281,7 @@ export const DeliveryTargetsPanel = ({
         {editing && (
           <DeliveryTargetDialog
             key={editing.target?.id ?? 'new'}
-            channel={channel.code}
+            channel={channel}
             target={editing.target}
             onClose={() => setEditing(null)}
           />

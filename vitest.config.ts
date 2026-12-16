@@ -37,6 +37,8 @@ export default defineConfig({
         test: {
           name: 'db',
           fileParallelism: !sequential,
+          // Setup that seeds demo data can pass the default 10 s on a slow PostgreSQL runner
+          hookTimeout: 20_000,
           environment: 'node',
           setupFiles: ['./vitest.setup.ts'],
           globalSetup: ['./packages/server/src/db/contract-tests/dbTestsGlobalSetup.ts'],

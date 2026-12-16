@@ -171,6 +171,7 @@ describe('home channels', () => {
       locale: '',
       config: { url: 'https://example.com/hook' },
       validation_rules: [],
+      output_template: null,
       secret_encrypted: null,
       enabled: true,
       recurrence: null,
