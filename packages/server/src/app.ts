@@ -55,6 +55,7 @@ import { createAssetLinksHandler } from './domain/assets/assetLinksOrpc';
 import { createAssetsHandler } from './domain/assets/assetsOrpc';
 import { createPublicImagesHandler } from './domain/assets/publicImagesHandler';
 
+import { createTasksHandler } from './domain/tasks/tasksOrpc';
 import { createCommentsHandler } from './domain/comments/commentsOrpc';
 import { createNotificationsHandler } from './domain/notifications/notificationsOrpc';
 import { createSavedViewsHandler } from './domain/savedViews/savedViewsOrpc';
@@ -179,6 +180,7 @@ export const createApp = (deps: AppDependencies) => {
   setEmailAvailable(deps.config.email !== undefined);
   app.use(createNotificationsHandler(deps.db));
   app.use(createCommentsHandler(deps.db));
+  app.use(createTasksHandler(deps.db));
   app.use(createSavedViewsHandler(deps.db));
   app.use(createExtensionsHandler(deps));
   app.use(createAiHandler(deps));

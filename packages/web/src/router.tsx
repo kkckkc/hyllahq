@@ -1,3 +1,5 @@
+import { TasksPage } from './tasks/TasksPage';
+import { TASK_STATUSES, TASK_VIEWS, type TaskSearch } from './tasks/taskQueries';
 import { t } from './i18n/i18n';
 import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
 import { AccountPage } from './account/AccountPage';
@@ -722,6 +724,31 @@ const changesRoute = createRoute({
   }
 });
 
+const tasksRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: 'tasks',
+  validateSearch: (search: Record<string, unknown>): TaskSearch => {
+    const view = TASK_VIEWS.find(view => view === search['view']);
+    const status = TASK_STATUSES.find(status => status === search['status']);
+    const page = Number(search['page']);
+    return {
+      ...(view === undefined ? {} : { view }),
+      ...(status === undefined ? {} : { status }),
+      ...(Number.isSafeInteger(page) && page > 1 ? { page } : {}),
+      ...(typeof search['task'] === 'string' ? { task: search['task'] } : {})
+    };
+  },
+  component: () => {
+    const navigate = tasksRoute.useNavigate();
+    return (
+      <TasksPage
+        search={tasksRoute.useSearch()}
+        onSearchChange={search => navigate({ search, replace: true })}
+      />
+    );
+  }
+});
+
 const familyRoute = createRoute({
   getParentRoute: () => entityTypesRoute,
   path: '$entityTypeId/families/$familyId',
@@ -772,6 +799,7 @@ export const router = createRouter({
         importSourcesRoute,
         conflictsRoute,
         changesRoute,
+        tasksRoute,
         settingsRoute.addChildren([
           settingsIndexRoute,
           localesRoute,

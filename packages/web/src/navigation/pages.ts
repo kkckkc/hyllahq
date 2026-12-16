@@ -119,6 +119,17 @@ export const PAGES = [
     to: '/$workspace/conflicts'
   },
   {
+    id: 'tasks',
+    get label() {
+      return t('tasks.heading');
+    },
+    section: 'top',
+    group: 'inbox',
+    to: '/$workspace/tasks',
+    visible: ({ access }: NavContext) =>
+      access !== undefined && authorizeSomewhere(access, 'data.view')
+  },
+  {
     id: 'categories',
     get label() {
       return t('common.categories');

@@ -1,3 +1,4 @@
+import { tasks } from './tasks';
 import { systemRoles } from './systemRoles';
 import { components } from './components';
 import { ai } from './ai';
@@ -43,6 +44,7 @@ import { workspaces } from './workspaces';
 
 /** The English messages, whose keys every other language must have. */
 export const en = {
+  tasks,
   systemRoles,
   components,
   ai,
