@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadSpellCheckConfig } from '../config';
 import { createLanguageToolSpellChecker, languageToolLanguage } from './languageToolSpellChecker';
+import type { SpellCheckResult } from './spellChecker';
 import { createSpellChecker, registerSpellChecker } from './spellCheckerRegistry';
 
 const languages = [
@@ -102,5 +103,26 @@ describe('configuration', () => {
       check: async () => ({ status: 'checked', issues: [] })
     }));
     expect(createSpellChecker({ provider: 'acme.words' }).code).toBe('acme.words');
+  });
+
+  it('keeps the check method and its instance for class-based checkers', async () => {
+    class WordListChecker {
+      #known = new Set(['shirt']);
+
+      async check(text: string): Promise<SpellCheckResult> {
+        const issues = text
+          .split(/\s+/)
+          .filter(word => !this.#known.has(word))
+          .map(word => ({ word, suggestions: [] }));
+        return { status: 'checked', issues };
+      }
+    }
+    registerSpellChecker('acme', 'wordlist', () => new WordListChecker());
+    const checker = createSpellChecker({ provider: 'acme.wordlist' });
+    expect(checker.code).toBe('acme.wordlist');
+    expect(await checker.check('shirt shrit', 'en')).toEqual({
+      status: 'checked',
+      issues: [{ word: 'shrit', suggestions: [] }]
+    });
   });
 });

@@ -22,7 +22,11 @@ export const registerSpellChecker = (
     throw new Error(`Invalid spell checker code '${plugin}.${code}'`);
   }
   const full = `${plugin}.${code}`;
-  factories.set(full, () => ({ ...create(), code: full }));
+  // Delegate rather than spread: a class instance keeps `check` on its prototype and needs its `this`
+  factories.set(full, () => {
+    const checker = create();
+    return { code: full, check: (text, locale, signal) => checker.check(text, locale, signal) };
+  });
   return full;
 };
 
