@@ -3,8 +3,7 @@ import type { ColumnMapping } from '@hyllahq/api-types/transfersContract';
 type Parsed = Extract<ColumnMapping, { kind: string }>;
 
 export type AttributeColumn =
-  | Exclude<ColumnMapping, Parsed>
-  | Extract<ColumnMapping, { kind?: 'attribute' }>;
+  Exclude<ColumnMapping, Parsed> | Extract<ColumnMapping, { kind?: 'attribute' }>;
 export type CategoryColumn = Extract<ColumnMapping, { kind: 'category' }>;
 export type RelationColumn = Extract<ColumnMapping, { kind: 'relation' }>;
 export type ParentColumn = Extract<ColumnMapping, { kind: 'parent' }>;

@@ -6,9 +6,7 @@ import { readFileParts } from './transferSupport';
 
 /** What a record gives one mapped column: a CSV cell, a JSON value, or nothing at all. */
 export type Cell =
-  | { kind: 'csv'; text: string }
-  | { kind: 'json'; value: unknown }
-  | { kind: 'absent' };
+  { kind: 'csv'; text: string } | { kind: 'json'; value: unknown } | { kind: 'absent' };
 
 /** A record of the input, whatever its format. */
 export type InputRecord = {
