@@ -103,7 +103,8 @@ export class SqliteQualityDatabase extends SqliteDatabaseBase implements Quality
   }
 
   async deleteScoresOfType(workspaceId: string, entityTypeId: string) {
-    for (const table of ['quality_score', 'quality_stale']) {
+    // The marks first, as in PostgreSQL, where removing one waits for an evaluation that holds it
+    for (const table of ['quality_stale', 'quality_score']) {
       this.run(
         `DELETE FROM ${table} WHERE workspace_id = ? AND entity_id IN
            (SELECT id FROM entity WHERE workspace_id = ? AND entity_type_id = ?)`,
@@ -193,30 +194,53 @@ export class SqliteQualityDatabase extends SqliteDatabaseBase implements Quality
     );
   }
 
-  async claimStale(now: Date, leaseUntil: Date, limit: number) {
-    const due = this.all<StaleEntity>(
+  async claimStale(now: Date, leaseUntil: Date, limit: number, claim: string) {
+    const due = this.all<Omit<StaleEntity, 'claim'>>(
       `SELECT workspace_id, entity_id, token, attempts FROM quality_stale
        WHERE next_attempt_at <= ? ORDER BY next_attempt_at, entity_id LIMIT ?`,
       [now.toISOString(), limit],
-      row => row as StaleEntity
+      row => row as Omit<StaleEntity, 'claim'>
     );
-    for (const stale of due) await this.retryStale(stale, leaseUntil);
-    return due;
+    for (const stale of due) {
+      this.run(
+        `UPDATE quality_stale SET next_attempt_at = ?, claim = ?
+         WHERE workspace_id = ? AND entity_id = ?`,
+        [leaseUntil.toISOString(), claim, stale.workspace_id, stale.entity_id]
+      );
+    }
+    return due.map(stale => ({ ...stale, claim }));
+  }
+
+  async holdsStale(stale: StaleEntity) {
+    return (
+      this.get(
+        `SELECT 1 FROM quality_stale
+         WHERE workspace_id = ? AND entity_id = ? AND token = ? AND claim = ?`,
+        [stale.workspace_id, stale.entity_id, stale.token, stale.claim]
+      ) !== null
+    );
   }
 
   async clearStale(stale: StaleEntity) {
-    this.run('DELETE FROM quality_stale WHERE workspace_id = ? AND entity_id = ? AND token = ?', [
-      stale.workspace_id,
-      stale.entity_id,
-      stale.token
-    ]);
+    this.run(
+      `DELETE FROM quality_stale
+       WHERE workspace_id = ? AND entity_id = ? AND token = ? AND claim = ?`,
+      [stale.workspace_id, stale.entity_id, stale.token, stale.claim]
+    );
   }
 
   async retryStale(stale: StaleEntity, at: Date) {
     this.run(
       `UPDATE quality_stale SET next_attempt_at = ?, attempts = ?
-       WHERE workspace_id = ? AND entity_id = ? AND token = ?`,
-      [at.toISOString(), stale.attempts, stale.workspace_id, stale.entity_id, stale.token]
+       WHERE workspace_id = ? AND entity_id = ? AND token = ? AND claim = ?`,
+      [
+        at.toISOString(),
+        stale.attempts,
+        stale.workspace_id,
+        stale.entity_id,
+        stale.token,
+        stale.claim
+      ]
     );
   }
 

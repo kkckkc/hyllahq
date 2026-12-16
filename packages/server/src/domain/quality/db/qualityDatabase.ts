@@ -58,6 +58,8 @@ export type StaleEntity = {
   workspace_id: string;
   entity_id: string;
   token: string;
+  /** Which claim took the mark, so that one whose lease ran out can tell it was overtaken */
+  claim: string;
   attempts: number;
 };
 
@@ -97,10 +99,18 @@ export type QualityDatabase = {
    */
   markStale(workspaceId: string, selector: EntitySelector, token: string, now: Date): Promise<void>;
   isStale(workspaceId: string, entityId: string): Promise<boolean>;
-  /** Takes up to `limit` due entities, which are not due again until the lease ends. */
-  claimStale(now: Date, leaseUntil: Date, limit: number): Promise<StaleEntity[]>;
-  /** Removes the mark, unless the entity has been marked again since it was claimed. */
+  /**
+   * Takes up to `limit` due entities under `claim`; they are not due again until the lease ends.
+   */
+  claimStale(now: Date, leaseUntil: Date, limit: number, claim: string): Promise<StaleEntity[]>;
+  /**
+   * Whether the mark is still the one this claim took: not cleared, marked again or claimed by
+   * another since. Locks the mark until the transaction ends. Run in a transaction.
+   */
+  holdsStale(stale: StaleEntity): Promise<boolean>;
+  /** Removes the mark, unless it has been marked again or claimed by another since. */
   clearStale(stale: StaleEntity): Promise<void>;
+  /** Makes the mark due again at `at`, unless it has been marked again or claimed by another. */
   retryStale(stale: StaleEntity, at: Date): Promise<void>;
 
   getSpellResult(key: SpellKey): Promise<Misspelling[] | null>;

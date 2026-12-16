@@ -340,6 +340,49 @@ describe('quality API', () => {
     expect(await cell('en')).toMatchObject({ score: 100 });
   });
 
+  it('keeps the scores of a newer evaluation that finished first', async () => {
+    await addSpelling();
+    await put(name, 'en', 'teh');
+    during = async () => {
+      during = undefined;
+      await put(name, 'en', 'the');
+      expect(await score()).toBe(1);
+    };
+    await score();
+    expect(await cell('en')).toMatchObject({ score: 100 });
+    expect((await quality()).pending).toBe(false);
+  });
+
+  it('keeps the scores of an evaluation that took over an expired lease', async () => {
+    await addSpelling();
+    await put(name, 'en', 'teh');
+    during = async () => {
+      during = undefined;
+      // The second evaluation is told the word is right, so that its scores can be told apart
+      mistakes.splice(mistakes.indexOf('teh'), 1);
+      try {
+        clock = new Date(Date.now() + 11 * 60_000);
+        expect(await score()).toBe(1);
+      } finally {
+        mistakes.unshift('teh');
+      }
+    };
+    await score();
+    expect(await cell('en')).toMatchObject({ score: 100 });
+    expect((await quality()).pending).toBe(false);
+  });
+
+  it('saves no scores when the last criterion is removed during an evaluation', async () => {
+    const criterion = await addSpelling();
+    await put(name, 'en', 'teh');
+    during = async () => {
+      during = undefined;
+      await json('DELETE', `${base}/quality-criteria/${criterion.id}`);
+    };
+    await score();
+    expect(await quality()).toMatchObject({ pending: false, cells: [] });
+  });
+
   it('gives the overview and the lowest records', async () => {
     await addSpelling();
     await put(name, 'en', 'teh');

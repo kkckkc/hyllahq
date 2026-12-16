@@ -119,18 +119,51 @@ for (const { driver, create, skip } of databases) {
     it('keeps a mark renewed while it was claimed', async () => {
       await db.quality.createCriterion(criterion());
       await db.quality.markStale('default', { entityIds: [first] }, 'a', now);
-      const claim = () => db.core.transaction(tx => tx.quality.claimStale(now, later, 10));
+      const claim = () => db.core.transaction(tx => tx.quality.claimStale(now, later, 10, 'c1'));
       const [claimed] = await claim();
       expect(claimed).toEqual({
         workspace_id: 'default',
         entity_id: first,
         token: 'a',
+        claim: 'c1',
         attempts: 0
       });
       expect(await claim()).toEqual([]);
       await db.quality.markStale('default', { entityTypeId: typeId }, 'b', now);
       await db.quality.clearStale(claimed!);
       expect(await db.quality.isStale('default', first)).toBe(true);
+    });
+
+    it('tells a claim that was overtaken', async () => {
+      await db.quality.createCriterion(criterion());
+      await db.quality.markStale('default', { entityIds: [first] }, 'a', now);
+      const claim = (at: Date, id: string) =>
+        db.core.transaction(tx => tx.quality.claimStale(at, later, 10, id));
+      const holds = (stale: Parameters<typeof db.quality.holdsStale>[0]) =>
+        db.core.transaction(tx => tx.quality.holdsStale(stale));
+      const [outdated] = await claim(now, 'c1');
+      expect(await holds(outdated!)).toBe(true);
+
+      // The lease runs out and another takes the same mark
+      const [current] = await claim(later, 'c2');
+      expect(current).toMatchObject({ token: 'a', claim: 'c2' });
+      expect(await holds(outdated!)).toBe(false);
+      expect(await holds(current!)).toBe(true);
+      await db.quality.retryStale(outdated!, now);
+      expect(await claim(now, 'c3')).toEqual([]);
+      await db.quality.clearStale(outdated!);
+      expect(await db.quality.isStale('default', first)).toBe(true);
+
+      await db.quality.markStale('default', { entityIds: [first] }, 'b', now);
+      expect(await holds(current!)).toBe(false);
+      const [renewed] = await claim(now, 'c4');
+      await db.quality.clearStale(renewed!);
+      expect(await holds(renewed!)).toBe(false);
+
+      await db.quality.markStale('default', { entityIds: [first] }, 'c', now);
+      const [removed] = await claim(now, 'c5');
+      await db.quality.deleteScoresOfType('default', typeId);
+      expect(await holds(removed!)).toBe(false);
     });
 
     it('removes the scores and marks of a deleted entity', async () => {

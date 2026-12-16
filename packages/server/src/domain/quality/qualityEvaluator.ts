@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from '../../db/database';
 import type { SpellChecker } from '../../spellcheck/spellChecker';
 import { createLogger } from '../../utils/logger';
@@ -60,13 +61,16 @@ export const createQualityEvaluator = (options: QualityEvaluatorOptions) => {
       context,
       shutdown.signal
     );
-    await db.core.transaction(async tx => {
-      if (!(await tx.entities.getEntity(workspaceId, entityId))) return;
+    const saved = await db.core.transaction(async tx => {
+      // Cleared, marked again or claimed by another while this ran, which makes the scores outdated:
+      // whoever holds the mark now scores the entity, if it still has criteria
+      if (!(await tx.quality.holdsStale(stale))) return false;
       await tx.quality.replaceScores(workspaceId, entityId, rows);
       // What could be judged is saved; the rest is tried again later
       if (!unavailable) await tx.quality.clearStale(stale);
+      return true;
     });
-    if (unavailable) {
+    if (saved && unavailable) {
       logger.warn(`The spell checker failed for entity ${entityId}: ${unavailable.message}`);
       await retry(stale);
     }
@@ -76,7 +80,7 @@ export const createQualityEvaluator = (options: QualityEvaluatorOptions) => {
   const tick = async () => {
     const started = now();
     const due = await db.core.transaction(tx =>
-      tx.quality.claimStale(started, new Date(started.getTime() + LEASE_MS), BATCH)
+      tx.quality.claimStale(started, new Date(started.getTime() + LEASE_MS), BATCH, randomUUID())
     );
     const contexts = new Map<string, QualityContext>();
     for (const stale of due) {
