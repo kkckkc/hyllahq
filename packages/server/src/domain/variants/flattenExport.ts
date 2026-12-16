@@ -1,5 +1,7 @@
 import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
+import { loadChannelDelivery } from '../assets/channelAssetService';
+import { publicImagePath } from '../assets/publicImages';
 import { shapeForChannel } from '../channels/channelTransform';
 import { type ChannelDb, fallbackChain } from '../locales/db/localesDatabase';
 import { readValues } from '../values/valueService';
@@ -14,6 +16,10 @@ export type ExportedEntity = {
   entity_id: string;
   level: number;
   values: Record<string, unknown>;
+  /** The root of a variant, for channels with a feed, which group variants by it. */
+  group_id?: string;
+  /** Public image links below the app's URL, the main one first, for channels that have them. */
+  images?: string[];
 };
 
 /**
@@ -43,7 +49,61 @@ export const loadExportShaping = async (
     locale === ''
       ? []
       : [locale, ...fallbackChain(await db.locales.listLocales(workspaceId), locale)];
-  return { channel, locale, attributes, locales };
+  const [config, targets] = await Promise.all([
+    db.assetDelivery.getChannelConfig(workspaceId, channel.code),
+    db.deliveries.listTargets(workspaceId, channel.code)
+  ]);
+  // The first rendition of the channel is the one linked to
+  const rendition = config.public_images ? config.renditions[0]?.code : undefined;
+  const images =
+    rendition === undefined
+      ? null
+      : {
+          rendition,
+          roles: (await db.assetLinks.listRoles(workspaceId)).map(role => role.code)
+        };
+  const feed = targets.some(target => target.format === 'google_xml');
+  return { channel, locale, attributes, locales, images, feed };
+};
+
+const publicImagesOf = async (
+  db: DatabaseAdapter,
+  { channel, locale, images }: ExportShaping,
+  entityId: string
+) => {
+  if (images === null) return [];
+  const workspaceId = channel.workspace_id;
+  const { entries } = await loadChannelDelivery(db, workspaceId, entityId, channel.code, locale);
+  // By role before depth, so that an inherited main image comes before a variant's gallery
+  const delivered = entries
+    .filter(entry => entry.delivered && entry.asset.kind === 'image')
+    .toSorted(
+      (a, b) => images.roles.indexOf(a.link.role_code) - images.roles.indexOf(b.link.role_code)
+    );
+  const assetIds = [...new Set(delivered.map(entry => entry.asset.id))];
+  const renditions = new Map(
+    (await db.assetDelivery.listRenditions(workspaceId, { assetIds, channel: channel.code }))
+      .filter(row => row.rendition_code === images.rendition)
+      .map(row => [row.asset_id, row])
+  );
+  return assetIds.flatMap(id => {
+    const row = renditions.get(id);
+    return row === undefined ? [] : [publicImagePath(workspaceId, row)];
+  });
+};
+
+/** What an exported record carries besides its values, on channels that ask for it. */
+export const exportExtras = async (
+  db: DatabaseAdapter,
+  shaping: ExportShaping,
+  entityId: string,
+  rootId: string
+): Promise<Pick<ExportedEntity, 'group_id' | 'images'>> => {
+  const images = await publicImagesOf(db, shaping, entityId);
+  return {
+    ...(shaping.feed && rootId !== entityId ? { group_id: rootId } : {}),
+    ...(images.length > 0 ? { images } : {})
+  };
 };
 
 /**
@@ -93,6 +153,17 @@ export const flattenToLevel = async (
 
   const byId = new Map(entities.map(entity => [entity.id, entity]));
   const parents = new Set(entities.flatMap(entity => (entity.parent_id ? [entity.parent_id] : [])));
+  const rootOf = (id: string) => {
+    let root = id;
+    for (
+      let parent = byId.get(root)?.parent_id;
+      parent != null;
+      parent = byId.get(root)?.parent_id
+    ) {
+      root = parent;
+    }
+    return root;
+  };
   const depthOf = (id: string): number => {
     let depth = 0;
     for (
@@ -121,7 +192,8 @@ export const flattenToLevel = async (
     exported.push({
       entity_id: entity.id,
       level: depth,
-      values: await exportEntityValues(db, shaping, entity.id, await reachFor?.(entity.id))
+      values: await exportEntityValues(db, shaping, entity.id, await reachFor?.(entity.id)),
+      ...(await exportExtras(db, shaping, entity.id, rootOf(entity.id)))
     });
   }
   return exported;

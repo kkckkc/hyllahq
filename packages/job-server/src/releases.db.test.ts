@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { DeliveryRun, DeliveryTarget } from '../../api-types/src/deliveriesContract';
 import type { Release, RollbackPreview } from '../../api-types/src/releasesContract';
 import { createApp } from '@hyllahq/server/app';
@@ -10,6 +11,7 @@ import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { createDeliveryJob, defaultSenders } from '@hyllahq/server/domain/deliveries/deliveryJob';
 import { PermanentJobError } from '@hyllahq/server/domain/jobs/jobRetry';
+import { renditionSpec } from '@hyllahq/server/domain/assets/resolveChannelAssets';
 import { createPublicationJob } from '@hyllahq/server/domain/releases/publicationJob';
 import { targetVersion } from '@hyllahq/server/domain/releases/publicationPlan';
 import { createReleaseJob } from '@hyllahq/server/domain/releases/releaseJob';
@@ -951,4 +953,134 @@ it('delivers the columns of an output template and clears it again', async () =>
     output_template: null
   });
   expect(await version()).not.toBe(templated);
+});
+
+it('delivers and releases a shopping feed with image links, variant groups and its rules', async () => {
+  const createAttribute = async (code: string) =>
+    (
+      await post<{ id: string }>(`${base}/attributes`, {
+        code,
+        label: code,
+        type: 'text',
+        config: {}
+      })
+    ).id;
+  const assetId = randomUUID();
+  const at = new Date();
+  await db.assets.createAsset({
+    id: assetId,
+    workspace_id: 'default',
+    kind: 'image',
+    name: 'chair.jpg',
+    content_type: 'image/jpeg',
+    size: 10,
+    sha256: 'a'.repeat(64),
+    file_key: randomUUID(),
+    width: 800,
+    height: 800,
+    duration_ms: null,
+    has_thumbnail: false,
+    tags: [],
+    source: 'uploaded',
+    licence: 'unknown',
+    licence_holder: null,
+    licence_note: null,
+    expires_at: null,
+    phash: null,
+    duplicate_of: null,
+    duplicate_kind: null,
+    duplicate_dismissed: false,
+    created_by: null,
+    updated_by: null,
+    created_at: at,
+    updated_at: at
+  });
+  const rendition = {
+    code: 'feed',
+    format: 'jpg' as const,
+    max_width: 800,
+    max_height: 800,
+    fit: 'inside' as const,
+    quality: 80
+  };
+  await json(
+    call('PUT', `${channel}/assets`, {
+      renditions: [rendition],
+      video: 'file',
+      document: 'file',
+      rules: [],
+      public_images: true
+    })
+  );
+  const fileKey = randomUUID();
+  await db.assetDelivery.upsertRendition({
+    workspace_id: 'default',
+    asset_id: assetId,
+    channel_code: 'web',
+    rendition_code: 'feed',
+    file_key: fileKey,
+    content_type: 'image/jpeg',
+    width: 800,
+    height: 800,
+    size: 10,
+    source_sha256: 'a'.repeat(64),
+    spec: renditionSpec(rendition),
+    created_at: at
+  });
+  await post(`${base}/entities/${product}/assets`, { asset_id: assetId, role: 'main' });
+
+  await createAttribute('unused');
+  const column = (name: string, value: string) => ({ name, source: { type: 'text', value } });
+  const output_template = [
+    { name: 'title', source: { type: 'field', field: attribute } },
+    column('description', 'A chair'),
+    column('link', 'https://shop.example/chair'),
+    column('availability', 'in_stock'),
+    column('price', '10.00 SEK')
+  ];
+  const body = { name: 'Google', method: 'file', format: 'google_xml', locale: 'en' };
+  expect(
+    (
+      await call('POST', `${channel}/deliveries`, {
+        ...body,
+        output_template: [column('colour', 'red')]
+      })
+    ).status
+  ).toBe(400);
+  expect((await call('POST', `${channel}/deliveries`, { ...body, rollback: 'track' })).status).toBe(
+    400
+  );
+  const target = await post<DeliveryTarget>(`${channel}/deliveries`, { ...body, output_template });
+  const delivery = `${channel}/deliveries/${target.id}`;
+  const deliveryJob = createDeliveryJob(db, { ...config, publicAppUrl: 'https://pim.example' });
+
+  const release = await createRelease([product]);
+  await runJobs();
+  const live = await post<DeliveryRun>(`${delivery}/run`, {});
+  await runJobs(undefined, deliveryJob);
+  const download = async (runId: string) =>
+    (await call('GET', `${delivery}/runs/${runId}/file`)).text();
+  const xml = await download(live.id);
+  expect(xml).toContain(`<g:id>${variant}</g:id>`);
+  expect(xml).toContain(`<g:item_group_id>${product}</g:item_group_id>`);
+  expect(xml).toContain('<g:title>Before request</g:title>');
+  expect(xml).toContain(
+    `<g:image_link>https://pim.example/api/public/images/default/${fileKey}.jpg</g:image_link>`
+  );
+
+  // The release froze the image and the group, so it sends them after the channel changed
+  await json(
+    call('PUT', `${channel}/assets`, { renditions: [], video: 'file', document: 'file', rules: [] })
+  );
+  const frozen = await post<DeliveryRun>(`${delivery}/run`, { release_id: release.id });
+  await runJobs(undefined, deliveryJob);
+  expect(await download(frozen.id)).toContain(`${fileKey}.jpg</g:image_link>`);
+
+  // Without images, the feed takes nothing
+  const refused = await post<DeliveryRun>(`${delivery}/run`, {});
+  await runJobs(undefined, deliveryJob);
+  const rejections = await json<{ items: { field: string }[] }>(
+    call('GET', `${delivery}/runs/${refused.id}/rejections`)
+  );
+  expect(rejections.items.map(item => item.field)).toContain('image_link');
 });

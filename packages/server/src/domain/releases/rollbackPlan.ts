@@ -5,7 +5,7 @@ import type {
 } from '@hyllahq/api-types/releasesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { readTitles } from '../variants/variantTree';
-import { validateDelivery } from '../deliveries/deliveryValidation';
+import { checkDelivery } from '../deliveries/deliveryValidation';
 import type { PlannedTarget, ReleaseSummary } from './db/releasesDatabase';
 import { describeTarget, fingerprint, publicationOf, targetVersion } from './publicationPlan';
 import { rollbackDestination } from './rollbackHistory';
@@ -147,7 +147,7 @@ export const buildRollback = async (
         continue;
       }
       const restores = changes.flatMap(change => (change.before ? [change.before] : []));
-      if (validateDelivery(restores, target.validation_rules).rejections.length > 0) {
+      if (checkDelivery(restores, target).rejections.length > 0) {
         blocked(id, product, 'validation_failed');
         continue;
       }

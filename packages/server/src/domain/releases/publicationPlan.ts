@@ -6,13 +6,14 @@ import { MODEL_READS, withCachedReads } from '../../db/cachedReads';
 import { resolveSelection } from '../bulkActions/selection';
 import { loadCompletenessContext } from '../completeness/completenessService';
 import type { DeliveryTargetDb } from '../deliveries/db/deliveriesDatabase';
-import { validateDelivery } from '../deliveries/deliveryValidation';
+import { checkDelivery } from '../deliveries/deliveryValidation';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { readinessOf } from '../readiness/readinessService';
 import {
   type ExportedEntity,
   exportEntityValues,
+  exportExtras,
   isExportedAt,
   loadExportShaping
 } from '../variants/flattenExport';
@@ -160,7 +161,8 @@ export const buildPublication = async (
       rows.push({
         entity_id: entity.id,
         level: lineageOf(entity, byId).depth,
-        values: await exportEntityValues(db, shaping, entity.id)
+        values: await exportEntityValues(db, shaping, entity.id),
+        ...(await exportExtras(db, shaping, entity.id, rootByEntity.get(entity.id)!))
       });
     }
   }
@@ -171,7 +173,7 @@ export const buildPublication = async (
   for (const id of [...new Set(plan.options.targets)].sort()) {
     const target = await db.deliveries.getTarget(workspace, code, id);
     const available = target?.enabled && target.locale === locale;
-    const validation = available ? validateDelivery(rows, target.validation_rules) : null;
+    const validation = available ? checkDelivery(rows, target) : null;
     const rejected = new Set(validation?.rejections.map(row => rootByEntity.get(row.entity_id)));
     const accepted = available
       ? rows.filter(row => !rejected.has(rootByEntity.get(row.entity_id)))

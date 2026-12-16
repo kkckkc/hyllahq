@@ -22,7 +22,7 @@ import { reachAtStart } from '../transfers/runAuthority';
 import type { DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
 import { DeliveryError, scrubMessage } from './deliveryErrors';
 import { buildDeliveryFile, buildRollbackFile } from './deliveryOutput';
-import { validateDelivery } from './deliveryValidation';
+import { checkDelivery, type validateDelivery } from './deliveryValidation';
 import type { DeliverySender } from './senders/deliverySender';
 import { storeDeliveryFile } from './senders/fileSender';
 import { sendHttp } from './senders/httpSender';
@@ -47,7 +47,11 @@ export type DeliverySenders = Record<'http' | 's3' | 'sftp', DeliverySender>;
 
 export const defaultSenders: DeliverySenders = { http: sendHttp, s3: sendS3, sftp: sendSftp };
 
-type Environment = { ai: Pick<AiConfig, 'encryption'>; webhooks: WebhookConfig };
+type Environment = {
+  ai: Pick<AiConfig, 'encryption'>;
+  webhooks: WebhookConfig;
+  publicAppUrl?: string;
+};
 
 /** A message about a failure that is safe to store and show. */
 const messageOf = (error: unknown) => {
@@ -255,7 +259,7 @@ export const createDeliveryJob = (
           };
         }
       }
-      const validation = checkedPlan ?? validateDelivery(entities, target.validation_rules);
+      const validation = checkedPlan ?? checkDelivery(entities, target);
       rejections = validation.rejections;
       rejectedRecords = validation.rejectedRecords;
       if (rejectedRecords > 0) {
@@ -271,7 +275,8 @@ export const createDeliveryJob = (
               target.format,
               channel.code,
               releaseId === null ? new Date() : started.created_at,
-              target.output_template
+              target.output_template,
+              { locale: target.locale, title: channel.label, publicAppUrl: env.publicAppUrl }
             )
           : buildRollbackFile(
               rollback.operations,

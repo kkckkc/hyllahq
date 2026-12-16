@@ -1,10 +1,12 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import { MAX_DELIVERY_COLUMNS } from '@hyllahq/api-types/deliveriesContract';
+import { GOOGLE_FEED_ATTRIBUTES } from '@hyllahq/api-types/googleFeed';
 import { Button } from '@hyllahq/components/Button';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
 import { Input } from '@hyllahq/components/Input';
 import { useQuery } from '@tanstack/react-query';
+import { useId } from 'react';
 import { attributesQuery } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -29,13 +31,17 @@ const SOURCES = Object.keys(SOURCE_LABELS) as ColumnType[];
 export const DeliveryTemplateEditor = ({
   channel,
   rows,
-  onChange
+  onChange,
+  feed
 }: {
   channel: Channel;
   rows: ColumnRow[] | null;
   onChange: (rows: ColumnRow[] | null) => void;
+  /** The file is a shopping feed, whose columns have set names. */
+  feed: boolean;
 }) => {
   const workspace = useWorkspaceId();
+  const feedNamesId = useId();
   const attributes = useQuery(attributesQuery(workspace));
   const fields = exportFieldsOf(channel, attributes.data ?? []);
 
@@ -64,6 +70,13 @@ export const DeliveryTemplateEditor = ({
         {rows !== null && (
           <>
             <p className={styles.muted}>{t('channels.deliveryLayoutHint')}</p>
+            {feed && (
+              <datalist id={feedNamesId}>
+                {GOOGLE_FEED_ATTRIBUTES.map(name => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+            )}
             {rows.map((row, index) => (
               <Fieldset key={row.id}>
                 <Field>
@@ -71,6 +84,7 @@ export const DeliveryTemplateEditor = ({
                   <Input
                     required
                     maxLength={100}
+                    list={feed ? feedNamesId : undefined}
                     value={row.name}
                     onChange={event => change(row.id, { name: event.target.value })}
                   />

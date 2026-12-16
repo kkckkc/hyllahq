@@ -53,6 +53,7 @@ import { createAssetFilesHandler } from './domain/assets/assetFilesHandler';
 import { createAssetDeliveryHandler } from './domain/assets/assetDeliveryOrpc';
 import { createAssetLinksHandler } from './domain/assets/assetLinksOrpc';
 import { createAssetsHandler } from './domain/assets/assetsOrpc';
+import { createPublicImagesHandler } from './domain/assets/publicImagesHandler';
 
 import { createCommentsHandler } from './domain/comments/commentsOrpc';
 import { createNotificationsHandler } from './domain/notifications/notificationsOrpc';
@@ -114,6 +115,7 @@ export const createApp = (deps: AppDependencies) => {
   if (deps.config.webDistDir) app.use(createStaticFilesMiddleware(deps.config.webDistDir));
   app.use(createDevLatencyMiddleware(deps.config.dev));
   app.use(createOpenApiHandler());
+  app.use(createPublicImagesHandler(deps.db, storage));
   app.use(createPublicHandler(deps));
   app.use(createOidcHandler(deps));
   app.use(createDevHandler(deps));

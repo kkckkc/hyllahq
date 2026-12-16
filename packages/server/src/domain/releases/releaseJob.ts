@@ -11,6 +11,7 @@ import { CancelledJobError, PermanentJobError } from '../jobs/jobRetry';
 import {
   type ExportedEntity,
   exportEntityValues,
+  exportExtras,
   isExportedAt,
   loadExportShaping
 } from '../variants/flattenExport';
@@ -77,7 +78,8 @@ const capture = async (
     exported.push({
       entity_id: entity.id,
       level: depth,
-      values: await exportEntityValues(db, shaping, entity.id)
+      values: await exportEntityValues(db, shaping, entity.id),
+      ...(await exportExtras(db, shaping, entity.id, root))
     });
     included.add(root);
     rootsByEntity.set(entity.id, root);

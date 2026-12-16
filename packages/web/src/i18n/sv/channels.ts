@@ -272,6 +272,14 @@ export const channels: Translation<typeof en.channels> = {
   deliveryTypeReason: 'Förväntad typ: {{type}}',
   deliveryLengthReason: 'Texten överskrider {{limit}} tecken',
   deliveryAllowedReason: 'Värdet finns inte bland de tillåtna värdena',
+  deliveryFormatReason: 'Värdet har inte det format som krävs',
+  deliveryDuplicateReason: 'En annan post har samma värde',
+  deliveryFormatGoogle: 'Google Shopping (XML)',
+  deliveryFeedHint:
+    'Google ersätter sina produkter med innehållet i filen: poster som utelämnas, till exempel sådana som inte ingår i en publicering eller hålls tillbaka av valideringen, tas bort.',
+  publicImageLinks: 'Publika bildlänkar',
+  publicImageLinksHint:
+    'Alla med länken kan se bilderna utan att logga in. Ett shoppingflöde kräver detta; det är den första varianten som länkas.',
   deliveryDetails: 'Detaljer',
   downloadDelivery: 'Ladda ner',
   deliveriesFor: 'Leveranser för {{channel}}',

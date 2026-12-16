@@ -2,7 +2,7 @@ import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
 import { bulkSelectionSchema } from './bulkActionsContract';
-import { deliveryRejectionSchema } from './deliveriesContract';
+import { deliveryFormatSchema, deliveryRejectionSchema } from './deliveriesContract';
 import { readinessIssueSchema } from './readinessContract';
 
 export const RELEASE_JOB_TYPE = 'release.capture';
@@ -47,7 +47,7 @@ export const publicationTargetSchema = z.object({
   id: z.string(),
   name: z.string(),
   destination: z.string(),
-  format: z.enum(['csv', 'json']),
+  format: deliveryFormatSchema,
   records: z.number(),
   status: z.enum(['pending', 'skipped', 'queued', 'succeeded', 'failed']),
   run_id: z.string().nullable()

@@ -65,7 +65,13 @@ export const channelAssetConfigSchema = z.object({
   renditions: z.array(renditionSchema).describe('The renditions of images, in order'),
   video: deliveryModeSchema.describe('Whether videos are sent as files or as links'),
   document: deliveryModeSchema.describe('Whether documents are sent as files or as links'),
-  rules: z.array(assetRuleSchema)
+  rules: z.array(assetRuleSchema),
+  public_images: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Whether the renditions of images have links anyone can open without signing in, such as for a shopping feed'
+    )
 });
 
 export type ChannelAssetConfig = z.infer<typeof channelAssetConfigSchema>;

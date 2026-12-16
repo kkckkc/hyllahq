@@ -1,8 +1,11 @@
 import type {
+  DeliveryFormat,
   DeliveryRejection,
+  DeliveryTemplateColumn,
   DeliveryValidationRule
 } from '@hyllahq/api-types/deliveriesContract';
 import type { ExportedEntity } from '../variants/flattenExport';
+import { validateFeed } from './googleFeed';
 
 const isEmpty = (value: unknown) =>
   value == null ||
@@ -46,4 +49,25 @@ export const validateDelivery = (
     if (rejections.length === before) accepted.push(entity);
   }
   return { accepted, rejections, rejectedRecords: entities.length - accepted.length };
+};
+
+/** The rules of the target, and what its format requires, as one report. */
+export const checkDelivery = (
+  entities: ExportedEntity[],
+  target: {
+    format: DeliveryFormat;
+    validation_rules: readonly DeliveryValidationRule[];
+    output_template: readonly DeliveryTemplateColumn[] | null;
+  }
+) => {
+  const checked = validateDelivery(entities, target.validation_rules);
+  if (target.format !== 'google_xml') return checked;
+  const refused = validateFeed(entities, target.output_template);
+  const refusedIds = new Set(refused.map(rejection => rejection.entity_id));
+  const accepted = checked.accepted.filter(entity => !refusedIds.has(entity.entity_id));
+  return {
+    accepted,
+    rejections: [...checked.rejections, ...refused],
+    rejectedRecords: entities.length - accepted.length
+  };
 };

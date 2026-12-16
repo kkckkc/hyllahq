@@ -9,7 +9,8 @@ export const DELIVERY_METHODS = ['file', 'http', 's3', 'sftp'] as const;
 export const deliveryMethodSchema = z.enum(DELIVERY_METHODS);
 export type DeliveryMethod = z.infer<typeof deliveryMethodSchema>;
 
-export const DELIVERY_FORMATS = ['json', 'csv'] as const;
+/** google_xml is a Google Shopping product feed, as RSS 2.0. */
+export const DELIVERY_FORMATS = ['json', 'csv', 'google_xml'] as const;
 export const deliveryFormatSchema = z.enum(DELIVERY_FORMATS);
 export type DeliveryFormat = z.infer<typeof deliveryFormatSchema>;
 
@@ -146,7 +147,9 @@ const rejectionReasonSchema = z.discriminatedUnion('code', [
   z.object({ code: z.literal('required') }),
   z.object({ code: z.literal('type'), expected: deliveryValueTypeSchema }),
   z.object({ code: z.literal('max_length'), limit: z.number().int() }),
-  z.object({ code: z.literal('allowed_values') })
+  z.object({ code: z.literal('allowed_values') }),
+  z.object({ code: z.literal('format') }),
+  z.object({ code: z.literal('duplicate') })
 ]);
 export const deliveryRejectionSchema = z.object({
   entity_id: z.string(),

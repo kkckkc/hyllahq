@@ -43172,7 +43172,8 @@
                       "format": {
                         "enum": [
                           "json",
-                          "csv"
+                          "csv",
+                          "google_xml"
                         ],
                         "type": "string"
                       },
@@ -43674,7 +43675,8 @@
                   "format": {
                     "enum": [
                       "json",
-                      "csv"
+                      "csv",
+                      "google_xml"
                     ],
                     "type": "string",
                     "default": "json"
@@ -44010,7 +44012,8 @@
                     "format": {
                       "enum": [
                         "json",
-                        "csv"
+                        "csv",
+                        "google_xml"
                       ],
                       "type": "string"
                     },
@@ -44521,7 +44524,8 @@
                   "format": {
                     "enum": [
                       "json",
-                      "csv"
+                      "csv",
+                      "google_xml"
                     ],
                     "type": "string"
                   },
@@ -44855,7 +44859,8 @@
                     "format": {
                       "enum": [
                         "json",
-                        "csv"
+                        "csv",
+                        "google_xml"
                       ],
                       "type": "string"
                     },
@@ -45871,6 +45876,28 @@
                                 "required": [
                                   "code"
                                 ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "const": "format"
+                                  }
+                                },
+                                "required": [
+                                  "code"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "const": "duplicate"
+                                  }
+                                },
+                                "required": [
+                                  "code"
+                                ]
                               }
                             ]
                           }
@@ -46410,8 +46437,9 @@
                               },
                               "format": {
                                 "enum": [
+                                  "json",
                                   "csv",
-                                  "json"
+                                  "google_xml"
                                 ],
                                 "type": "string"
                               },
@@ -46873,8 +46901,9 @@
                                 },
                                 "format": {
                                   "enum": [
+                                    "json",
                                     "csv",
-                                    "json"
+                                    "google_xml"
                                   ],
                                   "type": "string"
                                 },
@@ -47301,8 +47330,9 @@
                               },
                               "format": {
                                 "enum": [
+                                  "json",
                                   "csv",
-                                  "json"
+                                  "google_xml"
                                 ],
                                 "type": "string"
                               },
@@ -47816,8 +47846,9 @@
                               },
                               "format": {
                                 "enum": [
+                                  "json",
                                   "csv",
-                                  "json"
+                                  "google_xml"
                                 ],
                                 "type": "string"
                               },
@@ -48357,6 +48388,28 @@
                                             "required": [
                                               "code"
                                             ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "code": {
+                                                "const": "format"
+                                              }
+                                            },
+                                            "required": [
+                                              "code"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "code": {
+                                                "const": "duplicate"
+                                              }
+                                            },
+                                            "required": [
+                                              "code"
+                                            ]
                                           }
                                         ]
                                       }
@@ -48693,8 +48746,9 @@
                               },
                               "format": {
                                 "enum": [
+                                  "json",
                                   "csv",
-                                  "json"
+                                  "google_xml"
                                 ],
                                 "type": "string"
                               },
@@ -49140,8 +49194,9 @@
                               },
                               "format": {
                                 "enum": [
+                                  "json",
                                   "csv",
-                                  "json"
+                                  "google_xml"
                                 ],
                                 "type": "string"
                               },
@@ -49587,8 +49642,9 @@
                               },
                               "format": {
                                 "enum": [
+                                  "json",
                                   "csv",
-                                  "json"
+                                  "google_xml"
                                 ],
                                 "type": "string"
                               },
@@ -50484,8 +50540,9 @@
                               },
                               "format": {
                                 "enum": [
+                                  "json",
                                   "csv",
-                                  "json"
+                                  "google_xml"
                                 ],
                                 "type": "string"
                               },
@@ -70216,6 +70273,11 @@
                           "count"
                         ]
                       }
+                    },
+                    "public_images": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "Whether the renditions of images have links anyone can open without signing in, such as for a shopping feed"
                     }
                   },
                   "required": [
@@ -70381,6 +70443,11 @@
                         "count"
                       ]
                     }
+                  },
+                  "public_images": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Whether the renditions of images have links anyone can open without signing in, such as for a shopping feed"
                   }
                 },
                 "required": [
@@ -70526,6 +70593,11 @@
                           "count"
                         ]
                       }
+                    },
+                    "public_images": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "Whether the renditions of images have links anyone can open without signing in, such as for a shopping feed"
                     }
                   },
                   "required": [

@@ -5,6 +5,7 @@ import type { AssetPreview, ChannelAssetConfig } from '@hyllahq/api-types/assetD
 import sharp from 'sharp';
 import { createAssetRenderJob } from './assetRenderJob';
 import { RENDITION_SCOPE } from './assetRenditionStore';
+import { publicImagePath } from './publicImages';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
@@ -274,7 +275,8 @@ describe('channel asset configuration', () => {
       renditions: [],
       video: 'file',
       document: 'file',
-      rules: []
+      rules: [],
+      public_images: false
     });
     const rules = [{ id: 'r1', type: 'min_count', role: 'main', count: 1 }];
     expect(
@@ -311,6 +313,42 @@ describe('channel asset configuration', () => {
   it('is for those who may edit the schema', async () => {
     const response = await app.request(`/api${base}/channels/web/assets`, { method: 'PUT' });
     expect(response.status).toBe(401);
+  });
+});
+
+describe('public image links', () => {
+  const rendered = async (public_images: boolean) => {
+    await putConfig('web', { renditions: [WEB] as never, public_images });
+    const asset = await upload('#ffffff', 'chair.png');
+    await renderAll();
+    const [rendition] = await db.assetDelivery.listRenditions('default', { assetIds: [asset.id] });
+    return { asset, path: publicImagePath('default', rendition!) };
+  };
+
+  it('serve a rendition to anyone, only while the channel has them on', async () => {
+    const { path } = await rendered(true);
+    const response = await app.request(path);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('image/webp');
+    expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0);
+    expect((await app.request(path, { method: 'HEAD' })).status).toBe(200);
+    const unknown = `/api/public/images/default/${randomUUID()}.webp`;
+    expect((await app.request(unknown)).status).toBe(404);
+
+    await putConfig('web', { renditions: [WEB] as never });
+    expect((await app.request(path)).status).toBe(404);
+  });
+
+  it('are off unless turned on', async () => {
+    const { path } = await rendered(false);
+    expect((await app.request(path)).status).toBe(404);
+  });
+
+  it('stop when the rights to the image end', async () => {
+    const { asset, path } = await rendered(true);
+    const stored = (await db.assets.getAsset('default', asset.id))!;
+    await db.assets.updateAsset({ ...stored, expires_at: '2020-01-01' });
+    expect((await app.request(path)).status).toBe(404);
   });
 });
 

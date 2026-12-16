@@ -2,7 +2,9 @@ import type { RollbackOperation } from '@hyllahq/api-types/releasesContract';
 import type { DeliveryFormat, DeliveryTemplateColumn } from '@hyllahq/api-types/deliveriesContract';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { formatCsvRecord, UTF8_BOM } from '../transfers/csv';
+import { DeliveryError } from './deliveryErrors';
 import { applyTemplate, columnValue } from './deliveryTemplate';
+import { toGoogleXml } from './googleFeed';
 
 export type DeliveryFile = {
   name: string;
@@ -45,21 +47,65 @@ const toTemplateCsv = (
     )
     .join('');
 
+/** The exported records without what only a feed reads. */
+const plain = (entities: readonly ExportedEntity[]) =>
+  entities.map(({ group_id: _group, images: _images, ...entity }) => entity);
+
 const contentOf = (
   entities: readonly ExportedEntity[],
-  format: DeliveryFormat,
+  format: Exclude<DeliveryFormat, 'google_xml'>,
   template: readonly DeliveryTemplateColumn[] | null
 ) => {
   if (format === 'csv') {
     return template === null ? toCsv(entities) : toTemplateCsv(entities, template);
   }
   return JSON.stringify(
-    template === null ? entities : entities.map(entity => applyTemplate(template, entity, format))
+    template === null
+      ? plain(entities)
+      : entities.map(entity => applyTemplate(template, entity, format))
   );
 };
 
+/** What a feed needs besides its records. */
+export type FeedContext = {
+  locale: string;
+  title: string;
+  /** The URL of the app, which public image links are below. */
+  publicAppUrl?: string;
+};
+
+const safeName = (text: string) => text.replace(/[^A-Za-z0-9._-]/g, '_');
+
 /**
- * The file of a delivery, as JSON or CSV. Without a template it holds what the channel exports, in
+ * A shopping feed. Its name stays the same from delivery to delivery, as Merchant Center picks up
+ * an uploaded file by it.
+ */
+const buildFeedFile = (
+  entities: readonly ExportedEntity[],
+  channelCode: string,
+  template: readonly DeliveryTemplateColumn[] | null,
+  { locale, title, publicAppUrl }: FeedContext
+): DeliveryFile => {
+  if (publicAppUrl === undefined && entities.some(entity => entity.images !== undefined)) {
+    throw new DeliveryError(
+      'The installation cannot link to images: PUBLIC_APP_URL is not set',
+      true
+    );
+  }
+  const name = [channelCode, locale].filter(Boolean).map(safeName).join('-');
+  return {
+    name: `${name}.xml`,
+    contentType: 'application/xml; charset=utf-8',
+    bytes: Buffer.from(
+      toGoogleXml(entities, template, { title, publicAppUrl: publicAppUrl ?? '' }),
+      'utf8'
+    ),
+    records: entities.length
+  };
+};
+
+/**
+ * The file of a delivery, as JSON, CSV or a shopping feed. Without a template it holds what the channel exports, in
  * JSON the same as the export endpoint.
  */
 export const buildDeliveryFile = (
@@ -67,13 +113,14 @@ export const buildDeliveryFile = (
   format: DeliveryFormat,
   channelCode: string,
   at: Date,
-  template: readonly DeliveryTemplateColumn[] | null = null
+  template: readonly DeliveryTemplateColumn[] | null = null,
+  feed: FeedContext = { locale: '', title: channelCode }
 ): DeliveryFile => {
+  if (format === 'google_xml') return buildFeedFile(entities, channelCode, template, feed);
   // Colons are not allowed in file names on every system
   const stamp = at.toISOString().slice(0, 19).replaceAll(':', '').replace('T', '-');
-  const safeCode = channelCode.replace(/[^A-Za-z0-9._-]/g, '_');
   return {
-    name: `${safeCode}-${stamp}.${format}`,
+    name: `${safeName(channelCode)}-${stamp}.${format}`,
     contentType: format === 'csv' ? 'text/csv; charset=utf-8' : 'application/json',
     bytes: Buffer.from(contentOf(entities, format, template), 'utf8'),
     records: entities.length
@@ -87,6 +134,9 @@ export const buildRollbackFile = (
   releaseId: string,
   template: readonly DeliveryTemplateColumn[] | null = null
 ): DeliveryFile => {
+  if (format === 'google_xml') {
+    throw new DeliveryError('A shopping feed cannot be rolled back', true);
+  }
   const csv = format === 'csv';
   // The operation names the record, so a template shapes only the values: fields and fixed texts
   const columns = template?.filter(

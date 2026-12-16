@@ -30,7 +30,8 @@ const toConfig = (config: ChannelAssetConfigDb) => ({
   renditions: config.renditions,
   video: config.video,
   document: config.document,
-  rules: config.rules.map(toRule)
+  rules: config.rules.map(toRule),
+  public_images: config.public_images
 });
 
 const router = base.router({
@@ -70,6 +71,7 @@ const router = base.router({
         channel_code: channel,
         video: input.video,
         document: input.document,
+        public_images: input.public_images,
         renditions: input.renditions,
         rules: input.rules.map(rule => ({
           id: rule.id,

@@ -11,6 +11,7 @@ import {
 const draft = (overrides: Partial<ConfigDraft> = {}): ConfigDraft => ({
   video: 'file',
   document: 'file',
+  public_images: false,
   renditions: [],
   rules: [],
   ...overrides
@@ -41,7 +42,8 @@ describe('parseDraft', () => {
             quality: 80
           }
         ],
-        rules: [{ id: 'r', type: 'min_count', role: 'gallery', count: 3 }]
+        rules: [{ id: 'r', type: 'min_count', role: 'gallery', count: 3 }],
+        public_images: false
       }
     });
   });
@@ -61,7 +63,8 @@ describe('parseDraft', () => {
           quality: 90
         }
       ],
-      rules: [{ id: 'w', type: 'white_background' as const, role: 'main', count: null }]
+      rules: [{ id: 'w', type: 'white_background' as const, role: 'main', count: null }],
+      public_images: true
     };
     const { channel: _, ...saved } = config;
     expect(parseDraft(toDraft(config))).toEqual({ ok: true, config: saved });

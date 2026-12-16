@@ -66,11 +66,13 @@ export type ConfigDraft = {
   rules: RuleDraft[];
   video: ChannelAssetConfig['video'];
   document: ChannelAssetConfig['document'];
+  public_images: boolean;
 };
 
 export const toDraft = (config: ChannelAssetConfig): ConfigDraft => ({
   video: config.video,
   document: config.document,
+  public_images: config.public_images,
   renditions: config.renditions.map(rendition => ({
     ...rendition,
     key: crypto.randomUUID(),
@@ -162,7 +164,8 @@ export const parseDraft = (draft: ConfigDraft): ParsedConfig => {
     }
     rules.push({ id: row.id, type: row.type, role: row.role, count });
   }
-  return { ok: true, config: { renditions, rules, video: draft.video, document: draft.document } };
+  const { video, document, public_images } = draft;
+  return { ok: true, config: { renditions, rules, video, document, public_images } };
 };
 
 /** A rule in words, such as “At least 3 assets in gallery”. */

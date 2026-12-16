@@ -27,6 +27,8 @@ export type ChannelAssetConfigDb = {
   document: DeliveryMode;
   renditions: ChannelRenditionDb[];
   rules: ChannelAssetRuleDb[];
+  /** Whether renditions of images can be fetched without signing in. */
+  public_images: boolean;
 };
 
 export type AssetRenditionDb = {
@@ -76,6 +78,8 @@ export type AssetDeliveryDatabase = {
     workspaceId: string,
     filter: { assetIds?: readonly string[]; channel?: string }
   ): Promise<AssetRenditionDb[]>;
+  /** The rendition whose file has the key, or null. */
+  getRenditionByFile(workspaceId: string, fileKey: string): Promise<AssetRenditionDb | null>;
   /** Adds the rendition, or replaces what the channel has under its code. */
   upsertRendition(rendition: AssetRenditionDb): Promise<void>;
   /** Whether it existed. */
