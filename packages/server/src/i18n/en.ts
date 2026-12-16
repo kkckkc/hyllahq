@@ -23,6 +23,9 @@ export const en = {
     }
   },
   notification: {
+    mentioned: '{{user}} mentioned you on {{record}}',
+    replied: '{{user}} replied about {{record}}',
+    commentHidden: 'A comment you can no longer see',
     rollbackTitle: 'Release rollback finished',
     rollback_published: 'Rollback delivery completed.',
     rollback_partial: 'Some rollback deliveries failed.',

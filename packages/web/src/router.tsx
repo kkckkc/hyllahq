@@ -266,6 +266,9 @@ type EntitySearch = {
   channel?: string;
   locale?: string;
   attribute?: string;
+  /** The comment threads shown beside the record: `all`, `record` or an attribute id */
+  comments?: string;
+  thread?: string;
 };
 
 const entityRoute = createRoute({
@@ -273,7 +276,9 @@ const entityRoute = createRoute({
   path: 'catalog/$entityTypeId/$entityId',
   validateSearch: (search: Record<string, unknown>): EntitySearch => {
     const tab = search['tab'];
-    const text = (key: 'channel' | 'locale' | 'attribute'): EntitySearch => {
+    const text = (
+      key: 'channel' | 'locale' | 'attribute' | 'comments' | 'thread'
+    ): EntitySearch => {
       const value = search[key];
       return typeof value === 'string' && value !== '' ? { [key]: value } : {};
     };
@@ -287,12 +292,14 @@ const entityRoute = createRoute({
         : {}),
       ...text('channel'),
       ...text('locale'),
-      ...text('attribute')
+      ...text('attribute'),
+      ...text('comments'),
+      ...text('thread')
     };
   },
   component: () => {
     const { entityTypeId, entityId } = entityRoute.useParams();
-    const { tab, ...focus } = entityRoute.useSearch();
+    const { tab, comments, thread, ...focus } = entityRoute.useSearch();
     return (
       <EntityDetailPage
         key={entityId}
@@ -300,6 +307,8 @@ const entityRoute = createRoute({
         entityId={entityId}
         tab={tab ?? 'content'}
         focus={focus}
+        comments={comments}
+        thread={thread}
       />
     );
   }
@@ -563,7 +572,9 @@ const inboxRoute = createRoute({
   beforeLoad: requireCan('data.view'),
   getParentRoute: () => workspaceRoute,
   path: 'inbox',
-  component: NotificationsPage
+  validateSearch: (search: Record<string, unknown>): { n?: string } =>
+    typeof search['n'] === 'string' && search['n'] !== '' ? { n: search['n'] } : {},
+  component: () => <NotificationsPage selectedId={inboxRoute.useSearch().n} />
 });
 
 const savedViewRoute = createRoute({

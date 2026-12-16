@@ -1,3 +1,4 @@
+import type { CommentsDatabase } from '../domain/comments/db/commentsDatabase';
 import type { AiDatabase } from '../domain/ai/db/aiDatabase';
 import type { AssetDeliveryDatabase } from '../domain/assets/db/assetDeliveryDatabase';
 import type { AssetLinksDatabase } from '../domain/assets/db/assetLinksDatabase';
@@ -82,6 +83,7 @@ export type DatabaseAdapter = {
   assetDelivery: AssetDeliveryDatabase;
   notifications: NotificationsDatabase;
   changeRequests: ChangeRequestsDatabase;
+  comments: CommentsDatabase;
   translations: TranslationsDatabase;
   savedViews: SavedViewsDatabase;
   ai: AiDatabase;

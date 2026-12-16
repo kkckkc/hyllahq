@@ -1,0 +1,102 @@
+import { SqliteDatabaseBase } from '../../../db/sqliteBase';
+import type { CommentDb, CommentsDatabase, CommentThreadDb } from './commentsDatabase';
+
+const mapThread = (row: Record<string, unknown>): CommentThreadDb => ({
+  ...(row as unknown as CommentThreadDb),
+  resolved_at: row['resolved_at'] === null ? null : new Date(row['resolved_at'] as string),
+  created_at: new Date(row['created_at'] as string),
+  updated_at: new Date(row['updated_at'] as string)
+});
+
+const mapComment = (row: Record<string, unknown>): CommentDb => ({
+  ...(row as unknown as CommentDb),
+  mentions: JSON.parse(row['mentions'] as string),
+  created_at: new Date(row['created_at'] as string)
+});
+
+export class SqliteCommentsDatabase extends SqliteDatabaseBase implements CommentsDatabase {
+  async insertThread(thread: CommentThreadDb) {
+    this.run(
+      `INSERT INTO comment_thread (id, workspace_id, entity_id, attribute_id, locale, channel,
+         created_by, resolved_by, resolved_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        thread.id,
+        thread.workspace_id,
+        thread.entity_id,
+        thread.attribute_id,
+        thread.locale,
+        thread.channel,
+        thread.created_by,
+        thread.resolved_by,
+        thread.resolved_at?.toISOString() ?? null,
+        thread.created_at.toISOString(),
+        thread.updated_at.toISOString()
+      ]
+    );
+  }
+
+  async updateThread(thread: CommentThreadDb) {
+    this.run(
+      `UPDATE comment_thread SET resolved_by = ?, resolved_at = ?, updated_at = ?
+       WHERE workspace_id = ? AND id = ?`,
+      [
+        thread.resolved_by,
+        thread.resolved_at?.toISOString() ?? null,
+        thread.updated_at.toISOString(),
+        thread.workspace_id,
+        thread.id
+      ]
+    );
+  }
+
+  async getThread(workspaceId: string, id: string) {
+    return this.get(
+      'SELECT * FROM comment_thread WHERE workspace_id = ? AND id = ?',
+      [workspaceId, id],
+      mapThread
+    );
+  }
+
+  async listThreads(workspaceId: string, entityId: string) {
+    return this.all(
+      `SELECT * FROM comment_thread WHERE workspace_id = ? AND entity_id = ?
+       ORDER BY created_at, id`,
+      [workspaceId, entityId],
+      mapThread
+    );
+  }
+
+  async insertComment(comment: CommentDb) {
+    this.run(
+      `INSERT INTO comment (id, thread_id, author, body, mentions, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        comment.id,
+        comment.thread_id,
+        comment.author,
+        comment.body,
+        JSON.stringify(comment.mentions),
+        comment.created_at.toISOString()
+      ]
+    );
+  }
+
+  async listComments(threadIds: readonly string[]) {
+    if (threadIds.length === 0) return [];
+    return this.all(
+      `SELECT * FROM comment WHERE thread_id IN (SELECT value FROM json_each(?))
+       ORDER BY created_at, id`,
+      [JSON.stringify(threadIds)],
+      mapComment
+    );
+  }
+
+  async moveThreads(workspaceId: string, fromEntityId: string, toEntityId: string) {
+    this.run('UPDATE comment_thread SET entity_id = ? WHERE workspace_id = ? AND entity_id = ?', [
+      toEntityId,
+      workspaceId,
+      fromEntityId
+    ]);
+  }
+}

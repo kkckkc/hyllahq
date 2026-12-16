@@ -627,12 +627,29 @@
       A value from a suggestion shows that it came from AI, who accepted it, the model and what the
       model was given.
 
+  - @id:hh.comments
+    Users discuss a record or one of its values where it is edited.
+    - @id:hh.comments.threads
+      A thread can be started on a record, or on one value at its locale and channel. The record page shows the
+      threads beside the record, and how many are open on each value. Threads follow a record that is merged
+      into another.
+      - @id:hh.comments.threads.resolve
+        Threads can be replied to, resolved and reopened; a reply reopens a resolved thread.
+    - @id:hh.comments.mentions
+      Typing `@` offers the people who can see the record or value. Those mentioned get an inbox notification
+      that leads to the thread, as do earlier writers in a thread when someone replies.
+    - @id:hh.comments.access
+      Anyone who can see a record or value, viewers included, can read and write its threads; nobody else can.
+      API tokens cannot.
+
   - @id:hh.notifications
     Users are told about things that need their attention.
     - @id:hh.notifications.inbox
       Each user has an inbox per workspace. The Inbox entry in the sidebar shows one count of unread notifications,
       changes awaiting the user and open conflicts, and each page listed under it shows its own. Notifications can be marked read one
-      at a time or all at once, and link to what they are about.
+      at a time or all at once, and link to what they are about. The inbox lists them by day, can be filtered to
+      comments, changes or system notices, and shows the picked one beside the list; a comment is read and
+      answered there.
 
   - @id:hh.catalogs
     Catalogs group channels and category trees within a workspace.

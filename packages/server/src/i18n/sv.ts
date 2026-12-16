@@ -26,6 +26,9 @@ export const sv: Translation<typeof en> = {
     }
   },
   notification: {
+    mentioned: '{{user}} nämnde dig på {{record}}',
+    replied: '{{user}} svarade om {{record}}',
+    commentHidden: 'En kommentar som du inte längre kan se',
     rollbackTitle: 'Återställning av publicering avslutad',
     rollback_published: 'Leveransen för återställningen slutfördes.',
     rollback_partial: 'Några återställningsleveranser misslyckades.',

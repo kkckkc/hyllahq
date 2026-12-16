@@ -1,20 +1,54 @@
-import { format, t } from '../i18n/i18n';
+import type { Notification } from '@hyllahq/api-types/notificationsContract';
 import { Button } from '@hyllahq/components/Button';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
+import { format, t } from '../i18n/i18n';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { CommentDetail } from './CommentDetail';
+import { byDay, filterOf, INBOX_FILTERS, type InboxFilter } from './notificationGroups';
+import { NotificationLinks } from './NotificationLinks';
 import { notificationsQuery, useMarkNotificationsRead } from './notificationQueries';
 import styles from './NotificationsPage.module.css';
 
-/** What the user has been told, such as that the rights to an asset are about to expire. */
-export const NotificationsPage = () => {
+const filterLabels: Record<InboxFilter, () => string> = {
+  all: () => t('notifications.filterAll'),
+  comments: () => t('notifications.filterComments'),
+  changes: () => t('notifications.filterChanges'),
+  system: () => t('notifications.filterSystem')
+};
+
+/** Today and yesterday by name, earlier days by date. */
+const dayLabel = (at: string) => {
+  const day = format().date(at);
+  if (day === format().date(new Date().toISOString())) return t('notifications.today');
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString();
+  return day === format().date(yesterday) ? t('notifications.yesterday') : day;
+};
+
+/** What the user has been told, and the one picked with what can be done about it. */
+export const NotificationsPage = ({ selectedId }: { selectedId?: string | undefined }) => {
   const workspace = useWorkspaceId();
+  const navigate = useNavigate();
   const notifications = useQuery(notificationsQuery(workspace));
   const markRead = useMarkNotificationsRead(workspace);
+  const [filter, setFilter] = useState<InboxFilter>('all');
   const items = notifications.data?.items ?? [];
   const unread = notifications.data?.unread ?? 0;
+  const shown = items.filter(item => filter === 'all' || filterOf(item.kind) === filter);
+  const selected = items.find(item => item.id === selectedId);
+
+  const select = (item: Notification) => {
+    if (item.read_at === null) markRead.mutate([item.id]);
+    void navigate({
+      to: '/$workspace/inbox',
+      params: { workspace },
+      search: { n: item.id },
+      replace: true
+    });
+  };
 
   return (
     <div className={styles.page}>
@@ -25,6 +59,19 @@ export const NotificationsPage = () => {
           unread === 0 ? t('notifications.nothingNew') : t('notifications.unread', { unread })
         }
       >
+        <fieldset aria-label={t('notifications.filter')} className={styles.filters}>
+          {INBOX_FILTERS.map(candidate => (
+            <button
+              key={candidate}
+              type="button"
+              aria-pressed={filter === candidate}
+              className={styles.filter}
+              onClick={() => setFilter(candidate)}
+            >
+              {filterLabels[candidate]()}
+            </button>
+          ))}
+        </fieldset>
         <Button
           size="sm"
           variant="outline"
@@ -40,83 +87,58 @@ export const NotificationsPage = () => {
         <p className={styles.empty}>{t('notifications.noNotifications')}</p>
       )}
       {items.length > 0 && (
-        <ul className={styles.list} aria-label={t('notifications.notifications')}>
-          {items.map(item => (
-            <li key={item.id} className={styles.item} data-unread={item.read_at === null}>
-              <span className={styles.title} data-unread={item.read_at === null}>
-                {item.title}
-              </span>
-              <span>{item.body}</span>
-              <span className={styles.meta}>{format().dateTime(item.created_at)}</span>
-              <div className={styles.actions}>
-                {item.asset_id !== null && (
-                  <Link
-                    to="/$workspace/assets"
-                    params={{ workspace }}
-                    search={{
-                      rights: item.kind === 'asset.rights_expired' ? 'expired' : 'expiring'
-                    }}
-                    onClick={() => item.read_at === null && markRead.mutate([item.id])}
-                  >
-                    {t('notifications.showInTheAssetLibrary')}
-                  </Link>
-                )}
-                {item.change_request_id !== null && (
-                  <Link
-                    to="/$workspace/changes"
-                    params={{ workspace }}
-                    search={item.kind === 'change.submitted' ? {} : { view: 'mine' }}
-                    onClick={() => item.read_at === null && markRead.mutate([item.id])}
-                  >
-                    {t('notifications.showInChanges')}
-                  </Link>
-                )}
-                {item.job_run_id !== null && (
-                  <Link
-                    to="/$workspace/jobs"
-                    params={{ workspace }}
-                    search={{ run: item.job_run_id }}
-                    onClick={() => item.read_at === null && markRead.mutate([item.id])}
-                  >
-                    {t('notifications.showTheChanges')}
-                  </Link>
-                )}
-                {item.release_id !== null && item.release_channel !== null && (
-                  <Link
-                    to="/$workspace/channels"
-                    params={{ workspace }}
-                    search={{ channel: item.release_channel, release: item.release_id }}
-                    onClick={() => item.read_at === null && markRead.mutate([item.id])}
-                  >
-                    {t('channels.rollbackOpen')}
-                  </Link>
-                )}
-                {item.view_id !== null && (
-                  <Link
-                    to="/$workspace/views/$viewId"
-                    params={{ workspace, viewId: item.view_id }}
-                    onClick={() => item.read_at === null && markRead.mutate([item.id])}
-                  >
-                    {t('notifications.openView')}
-                  </Link>
-                )}
-                {item.kind === 'view.changed' && item.view_id === null && (
-                  <span className={styles.meta}>{t('notifications.thisViewIsNoLonger')}</span>
-                )}
-                {item.read_at === null && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    tone="neutral"
-                    onClick={() => markRead.mutate([item.id])}
-                  >
-                    {t('notifications.markAsRead')}
-                  </Button>
-                )}
+        <div className={styles.panes}>
+          <section className={styles.listPane} aria-label={t('notifications.notifications')}>
+            {shown.length === 0 && <p className={styles.empty}>{t('notifications.nothingHere')}</p>}
+            {byDay(shown, dayLabel).map(group => (
+              <div key={group.day}>
+                <h2 className={styles.day}>{group.day}</h2>
+                <ul className={styles.list}>
+                  {group.items.map(item => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        className={styles.item}
+                        data-unread={item.read_at === null}
+                        aria-current={item.id === selectedId}
+                        onClick={() => select(item)}
+                      >
+                        <span className={styles.title} data-unread={item.read_at === null}>
+                          {item.title}
+                        </span>
+                        {item.body !== '' && <span className={styles.excerpt}>{item.body}</span>}
+                        <span className={styles.meta}>{format().dateTime(item.created_at)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            </li>
-          ))}
-        </ul>
+            ))}
+          </section>
+          <section className={styles.detail} aria-label={t('notifications.details')}>
+            {selected === undefined ? (
+              <p className={styles.empty}>{t('notifications.select')}</p>
+            ) : (
+              <>
+                <h2 className={styles.detailTitle}>{selected.title}</h2>
+                {selected.comment_thread_id !== null ? (
+                  <CommentDetail
+                    key={selected.comment_thread_id}
+                    threadId={selected.comment_thread_id}
+                  />
+                ) : (
+                  <>
+                    {selected.body !== '' && <p>{selected.body}</p>}
+                    <span className={styles.meta}>{format().dateTime(selected.created_at)}</span>
+                    <div className={styles.actions}>
+                      <NotificationLinks item={selected} />
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+          </section>
+        </div>
       )}
     </div>
   );
