@@ -64,3 +64,19 @@ export const spellingNote = (cell: QualityCell, checker: string): string | undef
   if (!statuses.includes('unsupported')) return undefined;
   return checker === 'none' ? t('quality.noChecker') : t('quality.languageUnsupported');
 };
+
+/** Which texts the spell checker refused for their size; undefined when it refused none. */
+export const skippedNote = (
+  cell: QualityCell,
+  attribute: (id: string) => string
+): string | undefined => {
+  const ids = new Set(
+    cell.criteria
+      .filter(result => result.kind === 'spelling')
+      .flatMap(result => result.skipped ?? [])
+      .filter(skipped => skipped.reason === 'too_long')
+      .map(skipped => skipped.attribute_id)
+  );
+  if (ids.size === 0) return undefined;
+  return t('quality.textTooLong', { attributes: [...ids].map(attribute).join(', ') });
+};

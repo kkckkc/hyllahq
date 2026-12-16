@@ -37,6 +37,7 @@ const checker: SpellChecker = {
   check: async (text, locale) => {
     if (down) throw new Error('unreachable');
     if (locale === 'da-DK') return { status: 'unsupported' };
+    if (text.includes('OVERSIZED')) return { status: 'too_long' };
     calls += 1;
     await during?.();
     return {
@@ -325,6 +326,35 @@ describe('quality API', () => {
     expect(await score()).toBe(1);
     expect(await cell('en')).toMatchObject({ score: 50 });
     expect((await quality()).pending).toBe(false);
+  });
+
+  it('skips a text that is too long and checks the rest', async () => {
+    await addSpelling();
+    await put(name, 'en', 'OVERSIZED');
+    await put(body, 'en', '<p>shrit</p>');
+    await put(name, 'sv-SE', 'teh');
+    expect(await score()).toBe(1);
+    expect(await cell('en')).toMatchObject({
+      score: 0,
+      criteria: [
+        {
+          kind: 'spelling',
+          status: 'evaluated',
+          fraction: 0,
+          attribute_ids: [body],
+          skipped: [{ attribute_id: name, reason: 'too_long' }]
+        }
+      ],
+      spelling: [{ attribute_id: body, words: [{ word: 'shrit' }] }]
+    });
+    expect(await cell('sv-SE')).toMatchObject({
+      criteria: [{ kind: 'spelling', status: 'evaluated', fraction: 0 }],
+      spelling: [{ attribute_id: name, words: [{ word: 'teh' }] }]
+    });
+    // A refused text is no outage, so the entity is not tried again
+    expect((await quality()).pending).toBe(false);
+    clock = new Date(Date.now() + 60 * 60_000);
+    expect(await score()).toBe(0);
   });
 
   it('scores again what changed while it was being scored', async () => {

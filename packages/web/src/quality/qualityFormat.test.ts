@@ -1,6 +1,6 @@
 import type { QualityCell } from '@hyllahq/api-types/qualityContract';
 import { describe, expect, it } from 'vitest';
-import { describeCriterion, failedCriteria, spellingNote } from './qualityFormat';
+import { describeCriterion, failedCriteria, skippedNote, spellingNote } from './qualityFormat';
 
 const names = { attribute: (id: string) => id.toUpperCase(), role: (code: string) => code };
 const base = { id: 'c', entity_type_id: 't', weight: 1, channel: null };
@@ -52,5 +52,21 @@ describe('findings of a cell', () => {
     const unsupported = cell([{ ...result, status: 'unsupported', fraction: null }]);
     expect(spellingNote(unsupported, 'none')).toContain('no spell checker');
     expect(spellingNote(unsupported, 'languagetool')).toContain('this language');
+  });
+
+  it('names the texts too long to check', () => {
+    const judged = cell([{ ...result, status: 'evaluated', fraction: 1 }]);
+    expect(skippedNote(judged, names.attribute)).toBeUndefined();
+    const skipped = cell([
+      {
+        ...result,
+        status: 'evaluated',
+        fraction: 1,
+        skipped: [{ attribute_id: 'body', reason: 'too_long' }]
+      }
+    ]);
+    expect(skippedNote(skipped, names.attribute)).toBe(
+      'Spelling is not checked for BODY: the text is too long for the spell checker.'
+    );
   });
 });

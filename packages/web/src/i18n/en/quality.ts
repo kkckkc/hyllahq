@@ -50,6 +50,8 @@ export const quality = {
   checkerUnreachable: 'The spell checker could not be reached; it is tried again later.',
   noChecker: 'Spelling is not checked: no spell checker is configured.',
   languageUnsupported: 'Spelling is not checked for this language.',
+  textTooLong:
+    'Spelling is not checked for {{attributes}}: the text is too long for the spell checker.',
   didYouMean: ', did you mean [words]?',
   rangeAtLeast: 'at least {{value}}',
   rangeAtMost: 'at most {{value}}',

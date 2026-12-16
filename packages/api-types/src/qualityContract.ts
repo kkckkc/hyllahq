@@ -61,7 +61,13 @@ const criterionResultSchema = z.object({
         'could not be reached. Only `evaluated` criteria count towards the score'
     ),
   fraction: z.number().nullable().describe('The share that passed, from 0 to 1'),
-  attribute_ids: z.array(z.string()).describe('The attributes that did not pass')
+  attribute_ids: z.array(z.string()).describe('The attributes that did not pass'),
+  skipped: z
+    .array(z.object({ attribute_id: z.string(), reason: z.enum(['too_long']) }))
+    .optional()
+    .describe(
+      'Texts the spell checker refused, such as for being too long, which are left out of the fraction'
+    )
 });
 
 const cellSchema = z.object({

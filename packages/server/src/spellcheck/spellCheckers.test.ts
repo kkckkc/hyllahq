@@ -64,6 +64,18 @@ describe('LanguageTool checker', () => {
     });
     await expect(checker.check('text', 'en')).rejects.toThrow('503');
   });
+
+  it('says a text is too long when the server refuses its size', async () => {
+    const checker = createLanguageToolSpellChecker({
+      url: 'http://lt',
+      timeoutMs: 1000,
+      fetch: async (url: string | URL | Request) =>
+        String(url).endsWith('/languages')
+          ? answer([{ code: 'en', longCode: 'en-US' }])
+          : answer({}, 413)
+    });
+    expect(await checker.check('long text', 'en')).toEqual({ status: 'too_long' });
+  });
 });
 
 describe('configuration', () => {

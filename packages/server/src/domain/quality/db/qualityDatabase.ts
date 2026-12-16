@@ -23,7 +23,11 @@ export type CriterionResultDb = {
   fraction: number | null;
   /** The attributes that did not pass */
   attribute_ids: string[];
+  /** Texts the spell checker refused, which are left out of the fraction */
+  skipped?: SkippedTextDb[];
 };
+
+export type SkippedTextDb = { attribute_id: string; reason: 'too_long' };
 
 export type SpellingDb = { attribute_id: string; words: Misspelling[] };
 

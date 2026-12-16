@@ -334,7 +334,8 @@
     - @id:hh.quality.spelling @status:partial
       Localizable texts are spell-checked in the language of each locale, with suggestions on the record page.
       It needs a spell checker to be configured (LanguageTool, or one a plugin adds), and only covers the
-      languages that checker knows.
+      languages that checker knows. A text the checker refuses as too long is skipped, and the record page
+      says why, while the other texts and locales are still checked.
     - @id:hh.quality.dictionary
       Administrators keep words, such as brand names, that are not reported as misspelled, for one locale or all.
     - @id:hh.quality.overview

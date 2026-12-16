@@ -53,6 +53,8 @@ export const quality: Translation<typeof en.quality> = {
   checkerUnreachable: 'Stavningskontrollen gick inte att nå; ett nytt försök görs senare.',
   noChecker: 'Stavningen kontrolleras inte: ingen stavningskontroll är inställd.',
   languageUnsupported: 'Stavningen kontrolleras inte för det här språket.',
+  textTooLong:
+    'Stavningen kontrolleras inte för {{attributes}}: texten är för lång för stavningskontrollen.',
   didYouMean: ', menade du [words]?',
   rangeAtLeast: 'minst {{value}}',
   rangeAtMost: 'högst {{value}}',
