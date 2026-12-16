@@ -1,3 +1,4 @@
+import { configureRollback } from '../releases/rollbackHistory';
 import { randomUUID } from 'node:crypto';
 import {
   DELIVERY_ALL_REJECTED_MESSAGE,
@@ -114,6 +115,7 @@ const toApiTargets = async (
         locale: target.locale,
         config: target.config,
         validation_rules: target.validation_rules,
+        rollback_enabled: (await context.db.releases.getRollbackState(target.id)) !== null,
         has_secret: target.secret_encrypted !== null,
         enabled: target.enabled,
         recurrence: target.recurrence,
@@ -251,27 +253,69 @@ const router = base.router({
     }),
 
     create: base.deliveries.create.handler(async ({ input, context }) => {
-      const { workspace, channel, ...fields } = input;
+      const { workspace, channel, rollback, ...fields } = input;
+      if (rollback !== undefined && rollback !== 'off')
+        requireReleaseAccess(context.event.context.access!);
       const target = await prepareTarget(context, workspace, channel, null, fields);
-      await orNameTaken(context.db.deliveries.createTarget(target), target.name);
+      await orNameTaken(
+        context.db.core.transaction(async tx => {
+          await tx.deliveries.createTarget(target);
+          await configureRollback(tx, target, rollback);
+        }),
+        target.name
+      );
       const [created] = await toApiTargets(context, [await syncSchedule(context, target)]);
       return created!;
     }),
 
     update: base.deliveries.update.handler(async ({ input, context }) => {
-      const { workspace, channel, id, ...fields } = input;
-      const existing = await requireTarget(context, workspace, channel, id);
-      const target = await prepareTarget(context, workspace, channel, existing, fields);
-      const saved = await orNameTaken(context.db.deliveries.updateTarget(target), target.name);
-      if (!saved) throw new ORPCError('NOT_FOUND', { message: 'Delivery target not found' });
+      const { workspace, channel, id, rollback, ...fields } = input;
+      if (rollback !== undefined) requireReleaseAccess(context.event.context.access!);
+      const target = await context.db.core.transaction(async tx => {
+        const existing = found(
+          await tx.deliveries.getTarget(workspace, channel, id, true),
+          'Delivery target not found'
+        );
+        if (
+          (rollback !== undefined || (await tx.releases.getRollbackState(id)) !== null) &&
+          (await tx.deliveries.hasActiveRun(id))
+        ) {
+          throw new ORPCError('CONFLICT', {
+            message: 'A delivery of this target is already underway'
+          });
+        }
+        const updated = await prepareTarget(
+          { ...context, db: tx },
+          workspace,
+          channel,
+          existing,
+          fields
+        );
+        const saved = await orNameTaken(tx.deliveries.updateTarget(updated), updated.name);
+        if (!saved) throw new ORPCError('NOT_FOUND', { message: 'Delivery target not found' });
+        await configureRollback(tx, updated, rollback);
+        return updated;
+      });
       const [updated] = await toApiTargets(context, [await syncSchedule(context, target)]);
       return updated!;
     }),
 
     delete: base.deliveries.delete.handler(async ({ input, context }) => {
-      const target = await requireTarget(context, input.workspace, input.channel, input.id);
+      const { workspace, channel, id } = input;
       await context.db.core.transaction(async tx => {
-        await tx.deliveries.deleteTarget(input.workspace, input.channel, input.id);
+        const target = found(
+          await tx.deliveries.getTarget(workspace, channel, id, true),
+          'Delivery target not found'
+        );
+        if (
+          (await tx.releases.getRollbackState(id)) !== null &&
+          (await tx.deliveries.hasActiveRun(id))
+        ) {
+          throw new ORPCError('CONFLICT', {
+            message: 'A delivery of this target is already underway'
+          });
+        }
+        await tx.deliveries.deleteTarget(workspace, channel, id);
         if (target.schedule_id !== null) await tx.jobs.deleteSchedule(target.schedule_id);
       });
       return { ok: true };

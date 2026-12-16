@@ -1,9 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DatabaseAdapter } from '../../db/database';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
-import { seedDemoAttributes } from '../attributes/demoAttributes';
-import { seedDemoEntities } from '../entities/demoEntities';
-import { seedDemoEntityTypes } from '../entities/demoEntityTypes';
+import { demoProducts } from '../entities/demoProducts';
+import { createEntityTypeWithDefaultFamily } from '../entities/entityTypeService';
 import { seedDemoLocales } from '../locales/demoLocales';
 import { seedDemoCategories } from './demoCategories';
 
@@ -12,15 +12,48 @@ let db: DatabaseAdapter;
 beforeEach(async () => {
   db = await createTestDatabase();
   await seedDemoLocales(db);
-  await seedDemoAttributes(db);
-  await seedDemoEntityTypes(db);
-  await seedDemoEntities(db);
 });
 
 afterEach(() => db.core.close());
 
 describe('seedDemoCategories', () => {
   it('adds a master tree and two channel trees and places the active products', async () => {
+    const products = await db.core.transaction(async tx => {
+      const { entityType, family } = await createEntityTypeWithDefaultFamily(tx, {
+        workspaceId: 'default',
+        code: 'product',
+        label: 'Product',
+        plugin: null,
+        baseGroupIds: []
+      });
+      const now = new Date();
+      const products = [];
+      for (const { erpId, status } of demoProducts) {
+        const id = randomUUID();
+        await tx.entities.createEntity({
+          id,
+          workspace_id: 'default',
+          entity_type_id: entityType.id,
+          family_id: family.id,
+          parent_id: null,
+          variant_definition_id: null,
+          axis_key: null,
+          status,
+          created_at: now,
+          updated_at: now
+        });
+        await tx.externalIdentifiers.add({
+          workspace_id: 'default',
+          system: 'erp',
+          id: erpId,
+          entity_id: id,
+          created_at: now
+        });
+        products.push({ id, status });
+      }
+      return products;
+    });
+
     const seeded = await seedDemoCategories(db);
     expect(seeded).toEqual({ trees: 3, categories: 40 });
 
@@ -32,15 +65,11 @@ describe('seedDemoCategories', () => {
       { tree_code: 'web', role: 'navigation' }
     ]);
 
-    const product = await db.entities.getEntityTypeByCode('default', 'product');
-    const roots = (
-      await db.entities.listEntities('default', { entity_type_id: product!.id })
-    ).filter(entity => entity.parent_id === null && entity.status === 'active');
-    expect(roots.length).toBeGreaterThan(0);
-    for (const root of roots) {
-      const placed = await db.categories.listForEntity('default', root.id);
+    expect(products.some(product => product.status === 'active')).toBe(true);
+    for (const { id, status } of products) {
+      const placed = await db.categories.listForEntity('default', id);
       expect(new Set(placed.map(category => category.tree_code))).toEqual(
-        new Set(['master', 'web', 'print'])
+        new Set(status === 'active' ? ['master', 'web', 'print'] : [])
       );
     }
   });

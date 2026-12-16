@@ -20,6 +20,8 @@ export type NotificationDb = {
   params: NotificationParams | null;
   /** What the notification is about, so that it is made once for a user. */
   dedupe_key: string;
+  release_channel?: string | null;
+  release_id?: string | null;
   read_at: Date | null;
   created_at: Date;
 };

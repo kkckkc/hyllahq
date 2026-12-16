@@ -26,7 +26,7 @@ const stableJson = (value: unknown) =>
     return Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b)));
   });
 
-const fingerprint = (value: unknown) =>
+export const fingerprint = (value: unknown) =>
   createHash('sha256').update(stableJson(value)).digest('hex');
 
 export const targetVersion = (target: DeliveryTargetDb) =>
@@ -43,7 +43,7 @@ export const targetVersion = (target: DeliveryTargetDb) =>
     target.reach
   ]);
 
-const describeTarget = ({ method, config }: DeliveryTargetDb) => {
+export const describeTarget = ({ method, config }: DeliveryTargetDb) => {
   switch (method) {
     case 'file':
       return 'file';
@@ -216,7 +216,10 @@ export const buildPublication = async (
       selected_products: products.length,
       excluded_products: products.length - sentProducts.size,
       records: snapshot.length,
-      snapshot: JSON.stringify(snapshot)
+      snapshot: JSON.stringify(snapshot),
+      roots: Object.fromEntries(
+        snapshot.map(row => [row.entity_id, rootByEntity.get(row.entity_id)!])
+      )
     },
     approval_role,
     approval_label,

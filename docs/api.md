@@ -229,3 +229,25 @@ went through can send it again. Webhook deliveries are at least once; dedupe the
 
 Deleting records, relations and categories have no bulk endpoints. Use the endpoints for one
 record (`DELETE …/entities/{id}`, `…/relations`, `…/entities/{id}/categories`).
+
+## Release rollback
+
+Enable rollback tracking on a delivery target with `rollback: "track"`. Use `"empty"` to confirm that the
+destination starts empty. Existing destinations start with unknown history. HyllaHQ records what a successful
+release delivery sent and the preceding rows it can establish. An intervening live delivery or an uncertain
+send invalidates that baseline. A target that tracks releases independently of live feeds can retain rollback
+history across successive releases.
+
+For a published release, post a selection to its `/rollback/preview` endpoint. Omitted product and target IDs
+select the whole release. Post the same selection, preview fingerprint, reason, and a client-generated UUID
+for `request_key` to `/rollback`. A stale preview returns HTTP 409. The new release can wait for the workspace
+sign-off policy and exposes its frozen operations and delivery status.
+
+Targets that opt in must handle files named `rollback-v1-<delivery-id>.json` or `.csv` as changes to their
+feed. In JSON, the object contains `version` (1), `release_id`, `delivery_id`, and `operations`. Each operation
+contains `operation`, `entity_id`, `level`, and `values`. In CSV, the columns are `operation`, `entity_id`,
+`level`, and `values_json`, with the complete values object encoded as JSON in the last column. A `restore`
+operation replaces the values for that entity. An `unpublish` operation removes the entity and has null
+level and values in JSON and empty cells in CSV. Process each delivery ID once. Ordinary release files keep
+their existing format and represent upserts of their included rows for receivers that participate in rollback.
+For file download targets, completion means HyllaHQ generated the file for the operator to apply.

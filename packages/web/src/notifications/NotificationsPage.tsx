@@ -81,6 +81,16 @@ export const NotificationsPage = () => {
                     {t('notifications.showTheChanges')}
                   </Link>
                 )}
+                {item.release_id !== null && item.release_channel !== null && (
+                  <Link
+                    to="/$workspace/channels"
+                    params={{ workspace }}
+                    search={{ channel: item.release_channel, release: item.release_id }}
+                    onClick={() => item.read_at === null && markRead.mutate([item.id])}
+                  >
+                    {t('channels.rollbackOpen')}
+                  </Link>
+                )}
                 {item.view_id !== null && (
                   <Link
                     to="/$workspace/views/$viewId"

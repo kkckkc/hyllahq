@@ -7,10 +7,94 @@ import {
   type ReleaseRequest,
   type ReleasesDatabase,
   releaseSummaryColumns,
+  type ReleaseReceipt,
+  type RollbackRequest,
+  type RollbackTargetState,
   type ReleaseSummary
 } from './releasesDatabase';
 
 export class PostgresReleasesDatabase extends PostgresDatabaseBase implements ReleasesDatabase {
+  async getEntityType(workspace: string, id: string) {
+    const [row] = await this.sql<{ entity_type_id: string }[]>`
+      SELECT selection::jsonb ->> 'entity_type_id' AS entity_type_id FROM channel_release
+      WHERE workspace_id = ${workspace} AND id = ${id}`;
+    return row?.entity_type_id ?? null;
+  }
+
+  async getRoots(id: string) {
+    const [row] = await this.sql<
+      { snapshot_roots: string | null }[]
+    >`SELECT snapshot_roots FROM channel_release WHERE id = ${id}`;
+    return JSON.parse(row?.snapshot_roots ?? '{}') as Record<string, string>;
+  }
+
+  async getRollbackState(target: string) {
+    const [row] = await this.sql<
+      { state: string }[]
+    >`SELECT state FROM target_rollback_state WHERE target_id = ${target}`;
+    return row === undefined ? null : (JSON.parse(row.state) as RollbackTargetState);
+  }
+
+  async setRollbackState(target: string, state: RollbackTargetState | null) {
+    if (state === null) {
+      await this.sql`DELETE FROM target_rollback_state WHERE target_id = ${target}`;
+      return;
+    }
+    await this
+      .sql`INSERT INTO target_rollback_state (target_id, state) VALUES (${target}, ${JSON.stringify(state)})
+      ON CONFLICT (target_id) DO UPDATE SET state = excluded.state`;
+  }
+
+  async storeReceipt(receipt: ReleaseReceipt) {
+    await this.sql`INSERT INTO release_delivery_receipt (run_id, release_id, target_id, receipt)
+      VALUES (${receipt.run_id}, ${receipt.release_id}, ${receipt.target_id}, ${JSON.stringify(receipt)})
+      ON CONFLICT (run_id) DO NOTHING`;
+  }
+
+  async listReceipts(source: string) {
+    const rows = await this.sql<
+      { receipt: string }[]
+    >`SELECT receipt FROM release_delivery_receipt WHERE release_id = ${source}`;
+    return rows.map(row => JSON.parse(row.receipt) as ReleaseReceipt);
+  }
+
+  async sentTargets(source: string) {
+    const rows = await this.sql<{ target_id: string }[]>`
+      SELECT target_id FROM delivery_run WHERE release_id = ${source} AND status = 'succeeded'
+      UNION SELECT target_id FROM release_delivery_receipt WHERE release_id = ${source}`;
+    return rows.map(row => row.target_id);
+  }
+
+  async reserveRollback(request: RollbackRequest) {
+    const result = await this.sql`INSERT INTO release_rollback_request ${this.sql(request)}
+      ON CONFLICT (source_id, user_id, request_key) DO NOTHING`;
+    return result.count === 1;
+  }
+
+  async getRollbackRequest(key: Pick<RollbackRequest, 'source_id' | 'user_id' | 'request_key'>) {
+    const [row] = await this.sql<
+      RollbackRequest[]
+    >`SELECT * FROM release_rollback_request WHERE source_id = ${key.source_id}
+      AND user_id = ${key.user_id} AND request_key = ${key.request_key}`;
+    return row ?? null;
+  }
+
+  async watchers(workspace: string, channel: string) {
+    const rows = await this.sql<{ user_id: string }[]>`SELECT user_id FROM channel_release_watch
+      WHERE workspace_id = ${workspace} AND channel_code = ${channel}`;
+    return rows.map(row => row.user_id);
+  }
+
+  async setWatch(workspace: string, channel: string, user: string, watch: boolean) {
+    if (watch) {
+      await this.sql`INSERT INTO channel_release_watch (workspace_id, channel_code, user_id)
+        VALUES (${workspace}, ${channel}, ${user}) ON CONFLICT DO NOTHING`;
+    } else {
+      await this
+        .sql`DELETE FROM channel_release_watch WHERE workspace_id = ${workspace} AND channel_code = ${channel} AND user_id = ${user}`;
+    }
+  }
+
   async updatePublication(
     workspace: string,
     id: string,
@@ -24,7 +108,8 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
         captured_at = COALESCE(${capture?.captured_at ?? null}, captured_at),
         selected_products = COALESCE(${capture?.selected_products ?? null}, selected_products),
         excluded_products = COALESCE(${capture?.excluded_products ?? null}, excluded_products),
-        records = COALESCE(${capture?.records ?? null}, records), snapshot = COALESCE(${capture?.snapshot ?? null}, snapshot)
+        records = COALESCE(${capture?.records ?? null}, records), snapshot = COALESCE(${capture?.snapshot ?? null}, snapshot),
+        snapshot_roots = COALESCE(${capture?.roots ? JSON.stringify(capture.roots) : null}, snapshot_roots)
       WHERE workspace_id = ${workspace} AND id = ${id} AND publication_revision = ${revision}
     `.catch(normalizePostgresError);
     return result.count === 1;
@@ -54,7 +139,7 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
   async previousPublished(workspace: string, channel: string, locale: string, id: string) {
     const [row] = await this.sql<{ id: string }[]>`
       SELECT id FROM channel_release WHERE workspace_id = ${workspace} AND channel_code = ${channel}
-        AND locale = ${locale} AND id <> ${id} AND published_at IS NOT NULL
+        AND locale = ${locale} AND id <> ${id} AND published_at IS NOT NULL AND rollback_source_id IS NULL
       ORDER BY published_at DESC, id DESC LIMIT 1
     `.catch(normalizePostgresError);
     return row?.id ?? null;
@@ -69,10 +154,10 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
   async create(release: ReleaseRequest) {
     await this.sql`
       INSERT INTO channel_release (id, workspace_id, channel_code, locale, name, created_by,
-        token_id, created_at, job_run_id, selection)
+        token_id, created_at, job_run_id, selection, rollback_source_id)
       VALUES (${release.id}, ${release.workspace_id}, ${release.channel_code}, ${release.locale},
         ${release.name}, ${release.created_by}, ${release.token_id}, ${release.created_at},
-        ${release.job_run_id}, ${JSON.stringify(release.selection)})
+        ${release.job_run_id}, ${JSON.stringify(release.selection)}, ${release.rollback_source_id ?? null})
     `.catch(normalizePostgresError);
   }
 
@@ -113,7 +198,7 @@ export class PostgresReleasesDatabase extends PostgresDatabaseBase implements Re
       UPDATE channel_release
       SET captured_at = ${capture.captured_at}, selected_products = ${capture.selected_products},
         excluded_products = ${capture.excluded_products}, records = ${capture.records},
-        snapshot = ${capture.snapshot}
+        snapshot = ${capture.snapshot}, snapshot_roots = ${capture.roots ? JSON.stringify(capture.roots) : null}
       WHERE workspace_id = ${workspace} AND id = ${id} AND job_run_id = ${jobId}
         AND captured_at IS NULL
     `.catch(normalizePostgresError);

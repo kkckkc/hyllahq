@@ -1,3 +1,5 @@
+import type { PlannedTarget } from '../releases/db/releasesDatabase';
+import { markRollbackSend, recordRollbackDelivery } from '../releases/rollbackHistory';
 import { randomUUID } from 'node:crypto';
 import {
   DELIVERY_ALL_REJECTED_MESSAGE,
@@ -19,7 +21,7 @@ import { runAccess } from '../transfers/transferSupport';
 import { reachAtStart } from '../transfers/runAuthority';
 import type { DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
 import { DeliveryError, scrubMessage } from './deliveryErrors';
-import { buildDeliveryFile } from './deliveryOutput';
+import { buildDeliveryFile, buildRollbackFile } from './deliveryOutput';
 import { validateDelivery } from './deliveryValidation';
 import type { DeliverySender } from './senders/deliverySender';
 import { storeDeliveryFile } from './senders/fileSender';
@@ -146,6 +148,8 @@ export const createDeliveryJob = (
     let rejections: ReturnType<typeof validateDelivery>['rejections'] = [];
     let validationReach: DeliveryRunDb['validation_reach'] = null;
     let rejectedRecords = 0;
+    let delivered: ExportedEntity[] = [];
+    let rollback: PlannedTarget['rollback'];
     const saveOutcome = async (
       result: Pick<DeliveryRunDb, 'status' | 'error' | 'records' | 'bytes'>,
       store?: (tx: DatabaseAdapter) => Promise<string>
@@ -153,8 +157,16 @@ export const createDeliveryJob = (
       await context.commitChunk(async tx => {
         const finishedAt = new Date();
         const fileId = store === undefined ? null : await store(tx);
-        if (result.status === 'succeeded' && releaseId !== null) {
-          await tx.releases.markPublished(releaseId, finishedAt);
+        if (result.status === 'succeeded') {
+          await recordRollbackDelivery(
+            tx,
+            target,
+            started,
+            delivered,
+            rollback?.operations,
+            finishedAt
+          );
+          if (releaseId !== null) await tx.releases.markPublished(releaseId, finishedAt);
         }
         await tx.deliveries.replaceRejections(started.id, rejections);
         await tx.deliveries.updateRun({
@@ -188,21 +200,19 @@ export const createDeliveryJob = (
             'The delivery owner no longer has workspace-wide record access'
           );
         }
-        const snapshot = await db.releases.readSnapshot(
-          workspaceId,
-          channel.code,
-          target.locale,
-          releaseId
-        );
-        if (snapshot === null) {
+        const row = await db.releases.getSummary(workspaceId, channel.code, releaseId);
+        if (row === null || row.locale !== target.locale || row.captured_at === null) {
           throw new PermanentJobError(
             'The release is unavailable for the target channel or locale'
           );
         }
-        entities = JSON.parse(snapshot) as ExportedEntity[];
-        const row = await db.releases.getSummary(workspaceId, channel.code, releaseId);
-        if (row === null) throw new PermanentJobError('The release is unavailable');
         const publication = publicationOf(row);
+        const snapshot =
+          row.rollback_source_id === null
+            ? await db.releases.readSnapshot(workspaceId, channel.code, target.locale, releaseId)
+            : '[]';
+        if (snapshot === null) throw new PermanentJobError('The release snapshot is unavailable');
+        entities = JSON.parse(snapshot) as ExportedEntity[];
         if (publication === null) {
           if (
             policyApplies(
@@ -233,6 +243,10 @@ export const createDeliveryJob = (
           ) {
             throw new PermanentJobError('Release sign-off is no longer valid');
           }
+          rollback = planned.rollback;
+          if (row.rollback_source_id !== null && rollback === undefined) {
+            throw new PermanentJobError('The rollback operations are unavailable');
+          }
           const ids = new Set(planned.entity_ids);
           checkedPlan = {
             accepted: entities.filter(entity => ids.has(entity.entity_id)),
@@ -249,19 +263,29 @@ export const createDeliveryJob = (
         if (validation.accepted.length === 0)
           throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
       }
-      const file = buildDeliveryFile(
-        validation.accepted,
-        target.format,
-        channel.code,
-        releaseId === null ? new Date() : started.created_at
-      );
+      delivered = validation.accepted;
+      const file =
+        rollback === undefined
+          ? buildDeliveryFile(
+              delivered,
+              target.format,
+              channel.code,
+              releaseId === null ? new Date() : started.created_at
+            )
+          : buildRollbackFile(rollback.operations, target.format, started.id, releaseId!);
+
+      const secret = target.method === 'file' ? null : secretOf(target, env);
+      await context.commitChunk(async tx => {
+        await markRollbackSend(tx, target, started.id, rollback?.generation);
+        return { checkpoint: context.checkpoint, done: 0 };
+      });
+      context.signal.throwIfAborted();
 
       if (target.method !== 'file') {
-        const secret = secretOf(target, env);
         try {
           await senders[target.method]({
             config: target.config,
-            secret,
+            secret: secret!,
             file,
             deliveryId: started.id,
             network: env.webhooks,
@@ -269,10 +293,10 @@ export const createDeliveryJob = (
           });
         } catch (error) {
           if (error instanceof DeliveryError) {
-            throw new DeliveryError(scrubMessage(error.message, [secret]), error.permanent);
+            throw new DeliveryError(scrubMessage(error.message, [secret!]), error.permanent);
           }
           throw new DeliveryError(
-            scrubMessage((error as Error).message ?? 'The delivery failed', [secret])
+            scrubMessage((error as Error).message ?? 'The delivery failed', [secret!])
           );
         }
       }

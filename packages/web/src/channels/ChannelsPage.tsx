@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow
 } from '@hyllahq/components/Table';
+import { useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -38,7 +39,12 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 type Dialogs = { channel: Channel | null } | null;
 
-export const ChannelsPage = () => {
+export const ChannelsPage = ({
+  releaseLink
+}: {
+  releaseLink: { channel?: string; release?: string };
+}) => {
+  const navigate = useNavigate({ from: '/$workspace/channels' });
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
   const channels = useQuery(channelsQuery(workspace));
@@ -62,6 +68,8 @@ export const ChannelsPage = () => {
 
   const failure = channels.error ?? locales.error ?? catalogs.error ?? trees.error ?? remove.error;
   const channelList = channels.data ?? [];
+  const linkedChannel = channelList.find(channel => channel.code === releaseLink.channel);
+  const releaseChannel = releasesOf ?? linkedChannel;
   const localeList = locales.data ?? [];
   const catalogLabelOf = (code: string) =>
     (catalogs.data ?? []).find(catalog => catalog.code === code)?.label ?? code;
@@ -227,11 +235,15 @@ export const ChannelsPage = () => {
         />
       )}
       {policyOpen && <ReleasePolicyDialog onClose={() => setPolicyOpen(false)} />}
-      {releasesOf && (
+      {releaseChannel && canReadReleases && (
         <ReleasesDialog
-          key={releasesOf.code}
-          channel={releasesOf}
-          onClose={() => setReleasesOf(null)}
+          key={`${releaseChannel.code}:${releaseLink.release ?? ''}`}
+          channel={releaseChannel}
+          initialRelease={releaseLink.release}
+          onClose={() => {
+            setReleasesOf(null);
+            if (linkedChannel) void navigate({ search: {}, replace: true });
+          }}
         />
       )}
       {deliveriesOf && (

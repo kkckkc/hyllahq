@@ -245,15 +245,37 @@ for (const { driver, create, skip } of databases) {
         false
       );
       expect(await db.releases.list('default', 'web', ready)).toMatchObject([{ id, records: 1 }]);
+      const target = newTarget();
+      await db.deliveries.createTarget(target);
+      const run = newRun(target, { release_id: id, status: 'succeeded' });
+      await db.deliveries.createRun(run);
+      const receipt = {
+        release_id: id,
+        target_id: target.id,
+        run_id: run.id,
+        finished_at: now.toISOString(),
+        epoch: 'start',
+        destination: 'file',
+        rows: [
+          {
+            product_id: 'one',
+            before: null,
+            after: { entity_id: 'one', level: 0, values: { name: 'original' } }
+          }
+        ]
+      };
+      await db.releases.storeReceipt(receipt);
       await db.jobs.requestCancel(jobId, now);
       await db.jobs.deleteFinishedRunsBefore(later);
       expect(await db.releases.getRequest('default', id)).toBeNull();
       expect(await db.releases.readSnapshot('default', 'web', '', id)).toBe(capture.snapshot);
       expect(await db.releases.readSnapshot('default', 'web', 'en', id)).toBeNull();
 
-      const target = newTarget();
-      await db.deliveries.createTarget(target);
-      await db.deliveries.createRun(newRun(target, { release_id: id }));
+      await db.deliveries.deleteRunsBefore(later);
+      expect(await db.deliveries.listRuns(target.id, 10)).toEqual([]);
+      expect(await db.releases.getEntityType('default', id)).toBe('product');
+      expect(await db.releases.listReceipts(id)).toEqual([receipt]);
+      expect(await db.releases.sentTargets(id)).toEqual([target.id]);
       await db.locales.deleteChannel('default', 'web');
       expect(await db.releases.getSummary('default', 'web', id)).toBeNull();
       expect(await db.deliveries.listRuns(target.id, 10)).toEqual([]);

@@ -265,7 +265,9 @@ export const PublicationPanel = ({
   const failure = action.error ?? report.error ?? download.error;
   return (
     <>
-      <h3>{release.name}</h3>
+      <h3>
+        {release.rollback ? t('channels.rollbackName', { name: release.name }) : release.name}
+      </h3>
       <p role="status">{publicationStatus(plan.state)}</p>
       {failure && <p role="alert">{errorMessage(failure)}</p>}
       {plan.error && (
@@ -325,7 +327,11 @@ export const PublicationPanel = ({
                         variant="ghost"
                         onClick={() => download.mutate({ id: target.id, run: target.run_id! })}
                       >
-                        {t('channels.downloadDelivery')}
+                        {t(
+                          release.rollback
+                            ? 'channels.rollbackDownload'
+                            : 'channels.downloadDelivery'
+                        )}
                       </Button>
                     )}
                 </TableCell>
@@ -429,7 +435,7 @@ export const PublicationPanel = ({
             {t('channels.publicationCancel')}
           </Button>
         )}
-      {release.captured_at !== null && (
+      {release.captured_at !== null && !release.rollback && (
         <Button variant="ghost" onClick={() => setShowComparison(!showComparison)}>
           {t('channels.publicationComparison')}
         </Button>

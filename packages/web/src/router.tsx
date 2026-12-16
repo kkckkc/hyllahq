@@ -582,7 +582,11 @@ const catalogsRoute = createRoute({
 const channelsRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'channels',
-  component: ChannelsPage
+  validateSearch: (search: Record<string, unknown>): { channel?: string; release?: string } => ({
+    channel: typeof search['channel'] === 'string' ? search['channel'] : undefined,
+    release: typeof search['release'] === 'string' ? search['release'] : undefined
+  }),
+  component: () => <ChannelsPage releaseLink={channelsRoute.useSearch()} />
 });
 
 const completenessRoute = createRoute({

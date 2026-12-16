@@ -65,6 +65,7 @@ const capture = async (
   const shaping = await loadExportShaping(db, channel, locale);
   const included = new Set<string>();
   const exported: ExportedEntity[] = [];
+  const rootsByEntity = new Map<string, string>();
   for (const [index, entity] of entities.entries()) {
     // Let SQLite's worker service its heartbeats during an otherwise synchronous series of reads.
     if (index % 100 === 0) await setImmediate();
@@ -79,6 +80,7 @@ const capture = async (
       values: await exportEntityValues(db, shaping, entity.id)
     });
     included.add(root);
+    rootsByEntity.set(entity.id, root);
   }
   if (exported.length === 0) {
     throw new PermanentJobError('The selection has no active records that this channel exports');
@@ -88,7 +90,8 @@ const capture = async (
     selected_products: roots.length,
     excluded_products: roots.length - included.size,
     records: exported.length,
-    snapshot: JSON.stringify(exported)
+    snapshot: JSON.stringify(exported),
+    roots: Object.fromEntries(rootsByEntity)
   };
 };
 

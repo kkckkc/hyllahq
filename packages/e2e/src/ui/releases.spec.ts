@@ -97,3 +97,54 @@ test('configures a target rule and opens its rejection report', async ({ page })
     history.getByRole('row').filter({ hasText: 'missing_target_title' }).first()
   ).toContainText('A required value is missing');
 });
+
+test('previews an unpublish, records a reason and downloads the rollback', async ({ page }) => {
+  const base = '/api/workspaces/default';
+  const channel = `${base}/channels/web`;
+  await page.goto('/default/channels');
+  const targetResponse = await page.request.post(`${channel}/deliveries`, {
+    data: { name: 'Rollback file', method: 'file', locale: 'en', rollback: 'empty' }
+  });
+  expect(targetResponse.ok()).toBe(true);
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  await page.getByRole('checkbox', { name: 'Select Trail Backpack 30L', exact: true }).check();
+  await page.getByRole('button', { name: 'Create release' }).click();
+  const creation = page.getByRole('dialog', { name: 'Create release' });
+  await creation.getByRole('textbox', { name: 'Name' }).fill('Release to withdraw');
+  await creation.getByRole('combobox', { name: 'Channel' }).selectOption('web');
+  await creation.getByRole('combobox', { name: 'Locale' }).selectOption('en');
+  await creation.getByRole('checkbox', { name: 'Rollback file', exact: true }).check();
+  await creation.getByRole('button', { name: 'Check products' }).click();
+  const history = page.getByRole('dialog', { name: 'Releases for Web shop' });
+  await runJobs();
+  await history.getByRole('button', { name: 'Confirm publication' }).click();
+  const rollback = history.getByRole('button', { name: 'Roll back release', exact: true });
+  await expect
+    .poll(async () => {
+      await runJobs();
+      return rollback.count();
+    })
+    .toBe(1);
+  await rollback.click();
+  await expect(history.getByText('Unpublish', { exact: true })).toBeVisible();
+  const submit = history.getByRole('button', { name: 'Submit rollback' });
+  await expect(submit).toBeDisabled();
+  await history
+    .getByRole('textbox', { name: 'Rollback reason' })
+    .fill('Withdraw the published product');
+  await submit.click();
+  await expect(history.getByText('Withdraw the published product', { exact: true })).toBeVisible();
+  const file = history.getByRole('button', { name: 'Download rollback file' });
+  await expect
+    .poll(async () => {
+      await runJobs();
+      return file.count();
+    })
+    .toBe(1);
+  const download = page.waitForEvent('download');
+  await file.click();
+  expect((await download).suggestedFilename()).toMatch(/^rollback-v1-.+\.json$/);
+});
