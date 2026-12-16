@@ -2,6 +2,7 @@ import { t } from '../i18n/i18n';
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import {
   DELIVERY_FORMATS,
+  type DeliveryFormat,
   DELIVERY_METHODS,
   type DeliveryConfig,
   type DeliveryMethod,
@@ -48,6 +49,12 @@ export const METHOD_LABELS = {
   get sftp() {
     return t('channels.deliveryMethodSftp');
   }
+};
+
+export const FORMAT_NAMES: Record<DeliveryFormat, () => string> = {
+  json: () => 'JSON',
+  csv: () => 'CSV',
+  google_xml: () => t('channels.deliveryFormatGoogle')
 };
 
 type RecurrenceType = 'none' | DeliveryRecurrence['type'];
@@ -148,7 +155,7 @@ export const DeliveryTargetDialog = ({
   const queryClient = useQueryClient();
   const [name, setName] = useState(target?.name ?? '');
   const [method, setMethod] = useState<DeliveryMethod>(target?.method ?? 'file');
-  const [format, setFormat] = useState<'json' | 'csv'>(target?.format ?? 'json');
+  const [format, setFormat] = useState<DeliveryFormat>(target?.format ?? 'json');
   const [locale, setLocale] = useState(target?.locale ?? '');
   const canConfigureRollback = useCan('data.view');
   const currentRollback = target?.rollback_enabled ? 'track' : 'off';
@@ -199,7 +206,15 @@ export const DeliveryTargetDialog = ({
         config: configOf(method, config),
         validation_rules: validationRulesOf(rules),
         output_template: columns === null ? null : templateOf(columns),
-        rollback: rollback === currentRollback ? undefined : rollback,
+        // A feed cannot be rolled back, so tracking is turned off when a target becomes one
+        rollback:
+          format === 'google_xml'
+            ? currentRollback === 'off'
+              ? undefined
+              : ('off' as const)
+            : rollback === currentRollback
+              ? undefined
+              : rollback,
         recurrence: recurrenceOf(recurrenceType, minutes, time, weekday)
       };
       const secretValue = secret === '' ? undefined : secret;
@@ -248,22 +263,27 @@ export const DeliveryTargetDialog = ({
             <Field>
               <FieldLabel>{t('common.format')}</FieldLabel>
               <select
+                aria-label={t('common.format')}
                 className={styles.select}
                 value={format}
-                onChange={event => setFormat(event.target.value as 'json' | 'csv')}
+                onChange={event => setFormat(event.target.value as DeliveryFormat)}
               >
                 {DELIVERY_FORMATS.map(value => (
                   <option key={value} value={value}>
-                    {value.toUpperCase()}
+                    {FORMAT_NAMES[value]()}
                   </option>
                 ))}
               </select>
             </Field>
+            {format === 'google_xml' && (
+              <p className={styles.muted}>{t('channels.deliveryFeedHint')}</p>
+            )}
             <TextField label={t('common.locale')} value={locale} onChange={setLocale} />
-            {canConfigureRollback && (
+            {canConfigureRollback && format !== 'google_xml' && (
               <Field>
                 <FieldLabel>{t('channels.rollbackTracking')}</FieldLabel>
                 <select
+                  aria-label={t('channels.rollbackTracking')}
                   className={styles.select}
                   value={rollback}
                   onChange={event => {
@@ -416,7 +436,12 @@ export const DeliveryTargetDialog = ({
               />
               {t('channels.deliveryEnabled')}
             </label>
-            <DeliveryTemplateEditor channel={channel} rows={columns} onChange={setColumns} />
+            <DeliveryTemplateEditor
+              channel={channel}
+              rows={columns}
+              onChange={setColumns}
+              feed={format === 'google_xml'}
+            />
             <DeliveryRuleEditor rows={rules} onChange={setRules} />
             {save.error !== null && (
               <p className={dialogStyles.error} role="alert">

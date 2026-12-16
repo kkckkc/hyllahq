@@ -164,6 +164,15 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
                 </div>
               );
             })}
+            <label className={styles.inline}>
+              <input
+                type="checkbox"
+                checked={current.public_images}
+                onChange={event => change({ public_images: event.target.checked })}
+              />
+              {t('channels.publicImageLinks')}
+            </label>
+            <span className={styles.muted}>{t('channels.publicImageLinksHint')}</span>
             <div>
               <Button
                 type="button"

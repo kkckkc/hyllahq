@@ -65,7 +65,8 @@ export class PostgresAssetDeliveryDatabase
         video: 'file' as const,
         document: 'file' as const,
         renditions: [],
-        rules: []
+        rules: [],
+        public_images: false
       };
       byChannel.set(code, config);
       return config;
@@ -76,7 +77,8 @@ export class PostgresAssetDeliveryDatabase
     for (const row of delivery) {
       Object.assign(configOf(row['channel_code'] as string), {
         video: row['video'],
-        document: row['document']
+        document: row['document'],
+        public_images: row['public_images']
       });
     }
     const renditions = await this.sql<Row[]>`
@@ -109,7 +111,8 @@ export class PostgresAssetDeliveryDatabase
         video: 'file',
         document: 'file',
         renditions: [],
-        rules: []
+        rules: [],
+        public_images: false
       }
     );
   }
@@ -131,8 +134,8 @@ export class PostgresAssetDeliveryDatabase
       DELETE FROM channel_asset_rule WHERE workspace_id = ${workspaceId} AND channel_code = ${channel}
     `.catch(normalizePostgresError);
     await this.sql`
-      INSERT INTO channel_asset_delivery (workspace_id, channel_code, video, document)
-      VALUES (${workspaceId}, ${channel}, ${config.video}, ${config.document})
+      INSERT INTO channel_asset_delivery (workspace_id, channel_code, video, document, public_images)
+      VALUES (${workspaceId}, ${channel}, ${config.video}, ${config.document}, ${config.public_images})
     `.catch(normalizePostgresError);
     for (const [position, r] of config.renditions.entries()) {
       await this.sql`
@@ -163,6 +166,13 @@ export class PostgresAssetDeliveryDatabase
       ORDER BY asset_id, channel_code, rendition_code
     `.catch(normalizePostgresError);
     return rows.map(mapRendition);
+  }
+
+  async getRenditionByFile(workspaceId: string, fileKey: string) {
+    const [row] = await this.sql<AssetRenditionDb[]>`
+      SELECT * FROM asset_rendition WHERE workspace_id = ${workspaceId} AND file_key = ${fileKey}
+    `.catch(normalizePostgresError);
+    return row ? mapRendition(row) : null;
   }
 
   async upsertRendition(r: AssetRenditionDb) {

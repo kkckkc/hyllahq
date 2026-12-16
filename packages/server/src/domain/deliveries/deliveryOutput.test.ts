@@ -28,6 +28,27 @@ describe('buildDeliveryFile', () => {
     expect(text).toContain('12');
   });
 
+  it('leaves out what only a feed reads', () => {
+    const feedRows = entities.map(entity => ({ ...entity, group_id: 'g', images: ['/i.jpg'] }));
+    const file = buildDeliveryFile(feedRows, 'json', 'shop', at);
+    expect(JSON.parse(file.bytes.toString('utf8'))).toEqual(entities);
+  });
+
+  it('names a feed the same every time', () => {
+    const file = buildDeliveryFile(entities, 'google_xml', 'web shop', at, null, {
+      locale: 'sv-SE',
+      title: 'Web'
+    });
+    expect(file.name).toBe('web_shop-sv-SE.xml');
+    expect(file.contentType).toContain('application/xml');
+  });
+
+  it('cannot link to images without the URL of the app', () => {
+    expect(() =>
+      buildDeliveryFile([{ ...entities[0]!, images: ['/i.jpg'] }], 'google_xml', 'web', at)
+    ).toThrow('PUBLIC_APP_URL');
+  });
+
   it('builds an empty file for no records', () => {
     expect(buildDeliveryFile([], 'json', 'shop', at).records).toBe(0);
     expect(toCsv([])).toContain('entity_id,level');

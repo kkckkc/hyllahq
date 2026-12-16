@@ -6,6 +6,7 @@ import {
   type DeliveryTarget,
   deliveriesContract
 } from '@hyllahq/api-types/deliveriesContract';
+import { isGoogleFeedName } from '@hyllahq/api-types/googleFeed';
 import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { AppDependencies } from '../../app';
@@ -39,6 +40,13 @@ type Context = AppDependencies & { event: AuthenticatedEvent };
 const base = implement(deliveriesContract).$context<Context>().use(enforceAccess);
 
 const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
+
+/** A feed always replaces all of itself, so single records of it cannot be rolled back. */
+const refuseFeedRollback = (target: DeliveryTargetDb, tracked: boolean) => {
+  if (tracked && target.format === 'google_xml') {
+    throw badRequest('A shopping feed cannot be rolled back; turn rollback tracking off');
+  }
+};
 
 const requireChannel = async (context: Context, workspace: string, code: string) => {
   await requireWorkspace(context.db, workspace);
@@ -206,7 +214,13 @@ const prepareTarget = async (
     input.output_template === undefined
       ? (existing?.output_template ?? null)
       : input.output_template;
-  if (format === 'json' && outputTemplate !== null) {
+  if (format === 'google_xml' && outputTemplate !== null) {
+    const unknown = outputTemplate.find(column => !isGoogleFeedName(column.name));
+    if (unknown !== undefined) {
+      throw badRequest(`${unknown.name} is not an attribute of a Google Shopping feed`);
+    }
+  }
+  if (format !== 'csv' && outputTemplate !== null) {
     const invalid = jsonNameProblem(outputTemplate);
     if (invalid !== null) throw badRequest(invalid);
   }
@@ -271,6 +285,7 @@ const router = base.router({
       if (rollback !== undefined && rollback !== 'off')
         requireReleaseAccess(context.event.context.access!);
       const target = await prepareTarget(context, workspace, channel, null, fields);
+      refuseFeedRollback(target, rollback !== undefined && rollback !== 'off');
       await orNameTaken(
         context.db.core.transaction(async tx => {
           await tx.deliveries.createTarget(target);
@@ -304,6 +319,12 @@ const router = base.router({
           channel,
           existing,
           fields
+        );
+        refuseFeedRollback(
+          updated,
+          rollback === undefined
+            ? (await tx.releases.getRollbackState(id)) !== null
+            : rollback !== 'off'
         );
         const saved = await orNameTaken(tx.deliveries.updateTarget(updated), updated.name);
         if (!saved) throw new ORPCError('NOT_FOUND', { message: 'Delivery target not found' });

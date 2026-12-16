@@ -550,6 +550,32 @@ dedicated connector. Each has a `name` and a `source`: a `field` of the shaped e
 `level` or a fixed `text`. In JSON, `price.current` makes a nested object. Rollback files keep their
 own envelope, and only the fields and texts shape their `values`.
 
+### Google Shopping feed
+
+A delivery target of the format `google_xml` writes a Google Merchant Center product feed (RSS 2.0).
+
+1. Name the values as Google's product data specification does (`title`, `description`, `link`,
+   `availability`, `price`, `brand`, `gtin`, …), with the channel's attribute mappings and templates
+   or with the target's `output_template`. Other names are left out. In a layout, dots nest
+   (`shipping.country`, `shipping.price`). A value map turns your stock values into `in_stock`,
+   `out_of_stock`, `preorder` or `backorder`, and a template such as
+   `https://shop.example.com/p/{sku}` makes the `link`.
+2. For images, turn on public image links in the channel's asset settings and add a rendition of at
+   least 500 × 500 px in JPG, PNG or WebP; the first one is linked to. Set `PUBLIC_APP_URL` for the
+   job server, to an address Google can reach. Anyone with a link can view the image.
+3. Deliver by SFTP to the address Merchant Center gives you, or by any other method. The file is
+   named `<channel>[-<locale>].xml` every time; register that name in Merchant Center.
+
+`id` (the record id), `item_group_id` (the root of a variant) and the image links are filled in
+unless you provide them. Records Google would refuse are held back and reported: missing required
+values, too long texts, unknown `availability` or `condition`, or a price that is not one amount in
+one currency. `brand`, `gtin` and `mpn` are not checked, as Google's demand for them depends on the
+product.
+
+The file replaces the whole feed, so a release of some products removes the others from Google, and
+a feed target cannot be rolled back. A release froze its image links, so those of images rendered
+again since no longer work.
+
 ### Record detail
 
 Opening a record in the catalog shows its values by attribute group, for a chosen locale and

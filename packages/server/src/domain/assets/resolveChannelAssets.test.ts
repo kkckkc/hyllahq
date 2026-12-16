@@ -20,6 +20,7 @@ const config = (overrides: Partial<ChannelAssetConfigDb> = {}): ChannelAssetConf
   document: 'file',
   renditions: [webp],
   rules: [],
+  public_images: false,
   ...overrides
 });
 const link = (id: string, role: string, assetId: string): ResolvedLink<Link> => ({

@@ -26,6 +26,10 @@ export const reasonLabel = (reason: DeliveryRejection['reason']) => {
       return t('channels.deliveryLengthReason', { limit: reason.limit });
     case 'allowed_values':
       return t('channels.deliveryAllowedReason');
+    case 'format':
+      return t('channels.deliveryFormatReason');
+    case 'duplicate':
+      return t('channels.deliveryDuplicateReason');
   }
 };
 

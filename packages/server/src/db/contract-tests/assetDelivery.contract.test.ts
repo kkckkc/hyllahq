@@ -234,7 +234,8 @@ for (const { driver, create, skip } of databases) {
         rules: [
           { id: 'b', type: 'white_background', role_code: 'main', count: null },
           { id: 'a', type: 'min_count', role_code: null, count: 3 }
-        ]
+        ],
+        public_images: true
       };
 
       it('starts empty and keeps renditions and rules in the order given', async () => {
@@ -243,7 +244,8 @@ for (const { driver, create, skip } of databases) {
           video: 'file',
           document: 'file',
           renditions: [],
-          rules: []
+          rules: [],
+          public_images: false
         });
         await db.assetDelivery.replaceChannelConfig('default', config);
         expect(await db.assetDelivery.getChannelConfig('default', 'web')).toEqual(config);
@@ -298,6 +300,15 @@ for (const { driver, create, skip } of databases) {
           false
         );
         expect(await db.assetDelivery.listRenditions('default', { channel: 'web' })).toEqual([]);
+      });
+
+      it('are found by the key of their file', async () => {
+        const image = await asset();
+        const row = rendition(image.id, 'web', 'zoom');
+        await db.assetDelivery.upsertRendition(row);
+        expect(await db.assetDelivery.getRenditionByFile('default', row.file_key)).toEqual(row);
+        expect(await db.assetDelivery.getRenditionByFile('default', randomUUID())).toBeNull();
+        expect(await db.assetDelivery.getRenditionByFile('other', row.file_key)).toBeNull();
       });
 
       it('go with their asset', async () => {

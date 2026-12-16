@@ -66,7 +66,8 @@ export class SqliteAssetDeliveryDatabase
         video: 'file' as const,
         document: 'file' as const,
         renditions: [],
-        rules: []
+        rules: [],
+        public_images: false
       };
       byChannel.set(code, config);
       return config;
@@ -78,7 +79,8 @@ export class SqliteAssetDeliveryDatabase
     )) {
       Object.assign(configOf(row['channel_code'] as string), {
         video: row['video'],
-        document: row['document']
+        document: row['document'],
+        public_images: row['public_images'] === 1
       });
     }
     for (const row of this.all(
@@ -111,7 +113,8 @@ export class SqliteAssetDeliveryDatabase
         video: 'file',
         document: 'file',
         renditions: [],
-        rules: []
+        rules: [],
+        public_images: false
       }
     );
   }
@@ -126,9 +129,15 @@ export class SqliteAssetDeliveryDatabase
       this.run(`DELETE FROM ${table} WHERE workspace_id = ? AND channel_code = ?`, where);
     }
     this.run(
-      `INSERT INTO channel_asset_delivery (workspace_id, channel_code, video, document)
-       VALUES (?, ?, ?, ?)`,
-      [workspaceId, config.channel_code, config.video, config.document]
+      `INSERT INTO channel_asset_delivery (workspace_id, channel_code, video, document, public_images)
+       VALUES (?, ?, ?, ?, ?)`,
+      [
+        workspaceId,
+        config.channel_code,
+        config.video,
+        config.document,
+        config.public_images ? 1 : 0
+      ]
     );
     for (const [position, r] of config.renditions.entries()) {
       this.run(
@@ -177,6 +186,14 @@ export class SqliteAssetDeliveryDatabase
       `SELECT * FROM asset_rendition WHERE workspace_id = ?${where}
        ORDER BY asset_id, channel_code, rendition_code`,
       params,
+      mapRendition
+    );
+  }
+
+  async getRenditionByFile(workspaceId: string, fileKey: string) {
+    return this.get(
+      'SELECT * FROM asset_rendition WHERE workspace_id = ? AND file_key = ?',
+      [workspaceId, fileKey],
       mapRendition
     );
   }

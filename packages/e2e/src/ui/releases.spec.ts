@@ -178,3 +178,32 @@ test('previews an unpublish, records a reason and downloads the rollback', async
   await file.click();
   expect((await download).suggestedFilename()).toMatch(/^rollback-v1-.+\.json$/);
 });
+
+test('sets up a shopping feed and reports what it lacks', async ({ page }) => {
+  await page.goto('/default/channels');
+  await page
+    .getByRole('row')
+    .filter({ hasText: 'Web shop' })
+    .getByRole('button', { name: 'Deliveries' })
+    .click();
+  await page.getByRole('button', { name: 'New delivery target' }).click();
+  const editor = page.getByRole('dialog', { name: 'New delivery target' });
+  await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Google feed');
+  await editor
+    .getByRole('combobox', { name: 'Format' })
+    .selectOption({ label: 'Google Shopping (XML)' });
+  await expect(editor.getByText('Google replaces its products')).toBeVisible();
+  await expect(editor.getByRole('combobox', { name: 'Rollback tracking' })).toBeHidden();
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await expect(editor).toBeHidden();
+
+  const target = page.getByRole('row').filter({ hasText: 'Google feed' });
+  await target.getByRole('button', { name: 'Deliver now' }).click();
+  await runJobs();
+  await target.getByRole('button', { name: 'History' }).click();
+  const history = page.getByRole('dialog', { name: 'Google feed' });
+  await history.getByRole('button', { name: /Rejected records \([1-9]/ }).click();
+  await expect(history.getByRole('row').filter({ hasText: 'image_link' }).first()).toContainText(
+    'A required value is missing'
+  );
+});

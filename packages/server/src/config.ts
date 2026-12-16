@@ -629,6 +629,14 @@ const auditEnvSchema = z.object({
 export const loadAuditRetentionDays = (env: Env) =>
   parse(auditEnvSchema, withoutEmpty(env)).AUDIT_RETENTION_DAYS;
 
+const publicAppEnvSchema = z.object({
+  PUBLIC_APP_URL: z.url({ protocol: /^https?$/ }).optional()
+});
+
+/** Where the app is reached from outside, which links to public images start with. */
+const loadPublicAppUrl = (env: Env) =>
+  parse(publicAppEnvSchema, withoutEmpty(env)).PUBLIC_APP_URL?.replace(/\/+$/, '');
+
 export type JobServerConfig = ReturnType<typeof loadJobServerConfig>;
 
 export const loadJobServerConfig = (env: Env) => {
@@ -650,6 +658,7 @@ export const loadJobServerConfig = (env: Env) => {
     webhooks: loadWebhookConfig(env),
     spellCheck: loadSpellCheckConfig(env),
     email: loadEmailConfig(env),
-    ai: loadAiConfig(env)
+    ai: loadAiConfig(env),
+    publicAppUrl: loadPublicAppUrl(env)
   };
 };

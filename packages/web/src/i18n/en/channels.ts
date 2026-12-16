@@ -267,6 +267,14 @@ export const channels = {
   deliveryTypeReason: 'Expected type: {{type}}',
   deliveryLengthReason: 'Text exceeds {{limit}} characters',
   deliveryAllowedReason: 'Value is outside the allowed list',
+  deliveryFormatReason: 'Value is not in the required format',
+  deliveryDuplicateReason: 'Another record has the same value',
+  deliveryFormatGoogle: 'Google Shopping (XML)',
+  deliveryFeedHint:
+    'Google replaces its products with what the file holds: records left out, such as those not in a release or held back by validation, are removed.',
+  publicImageLinks: 'Public image links',
+  publicImageLinksHint:
+    'Anyone with the link can view the images, without signing in. A shopping feed needs this; the first rendition is the one linked to.',
   deliveryDetails: 'Details',
   downloadDelivery: 'Download',
   deliveriesFor: 'Deliveries of {{channel}}',
