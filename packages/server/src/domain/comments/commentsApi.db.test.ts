@@ -1,0 +1,375 @@
+import { randomUUID } from 'node:crypto';
+import type { CommentThread } from '@hyllahq/api-types/commentsContract';
+import type { MergePreview } from '@hyllahq/api-types/entitiesContract';
+import type { Notification } from '@hyllahq/api-types/notificationsContract';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../../app';
+import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
+import { createAuthProvider } from '../../auth/authProviderRegistry';
+import { createJwtTokenService } from '../../auth/jwtTokenService';
+import { loadServerConfig } from '../../config';
+import type { DatabaseAdapter } from '../../db/database';
+import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
+import { createAdminUser } from '../auth/createAdminUser';
+
+const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
+const password = 'correct horse';
+const base = '/workspaces/default';
+const now = new Date();
+
+let db: DatabaseAdapter;
+let app: ReturnType<typeof createApp>;
+let typeId: string;
+let familyId: string;
+let record: string;
+let nameId: string;
+let weightId: string;
+let techGroup: string;
+
+type User = { id: string; cookie: string };
+let admin: string;
+let anna: User;
+let bo: User;
+let viewer: User;
+
+const call = (method: string, path: string, body?: unknown, cookie = admin) =>
+  app.request(`/api${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', cookie },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+
+const ok = async <T>(method: string, path: string, body?: unknown, cookie = admin) => {
+  const response = await call(method, path, body, cookie);
+  expect(response.status, `${method} ${path}`).toBeLessThan(300);
+  return (await response.json()) as T;
+};
+
+const login = async (username: string) => {
+  const response = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+  return response.headers
+    .getSetCookie()
+    .map(cookie => cookie.split(';')[0])
+    .join('; ');
+};
+
+const createUser = async (username: string, role: string): Promise<User> => {
+  const user = await db.auth.createUser({
+    id: randomUUID(),
+    username,
+    email: null,
+    display_name: username,
+    auth_provider: 'local',
+    password_hash: await argon2PasswordHasher.hash(password),
+    is_active: true,
+    is_admin: false,
+    created_at: now,
+    updated_at: now
+  });
+  await db.workspaces.setMemberRoles('default', user.id, [role], now);
+  return { id: user.id, cookie: await login(username) };
+};
+
+/** Limits a user's editor role to some catalogs, locales or attribute groups. */
+const limit = (
+  user: User,
+  limits: { catalogs?: string[]; locales?: string[]; attribute_groups?: string[] }
+) =>
+  db.workspaces.setMemberGrants(
+    'default',
+    user.id,
+    [{ role_id: 'editor', catalogs: [], locales: [], attribute_groups: [], ...limits }],
+    now
+  );
+
+const newRecord = async () => {
+  const id = randomUUID();
+  await db.entities.createEntity({
+    id,
+    workspace_id: 'default',
+    entity_type_id: typeId,
+    family_id: familyId,
+    parent_id: null,
+    variant_definition_id: null,
+    axis_key: null,
+    status: 'draft',
+    created_at: now,
+    updated_at: now
+  });
+  return id;
+};
+
+const threadsPath = (id = record) => `${base}/entities/${id}/comment-threads`;
+
+const start = (user: User, body: Record<string, unknown> = {}, id = record) =>
+  call('POST', threadsPath(id), { body: 'Is this right?', ...body }, user.cookie);
+
+const started = async (user: User, body: Record<string, unknown> = {}, id = record) => {
+  const response = await start(user, body, id);
+  expect(response.status).toBe(201);
+  return (await response.json()) as CommentThread;
+};
+
+const onName = () => ({ attribute_id: nameId, locale: 'sv' });
+
+const reply = (user: User, thread: string, body = 'Yes', mentions: string[] = []) =>
+  call('POST', `${base}/comment-threads/${thread}/comments`, { body, mentions }, user.cookie);
+
+const read = (user: User, thread: string) =>
+  call('GET', `${base}/comment-threads/${thread}`, undefined, user.cookie);
+
+const listed = async (user: User) =>
+  (await ok<CommentThread[]>('GET', threadsPath(), undefined, user.cookie)).map(t => t.id);
+
+const inbox = async (user: User) =>
+  (await ok<{ items: Notification[] }>('GET', `${base}/notifications`, undefined, user.cookie))
+    .items;
+
+beforeEach(async () => {
+  db = await createTestDatabase();
+  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  app = createApp({
+    passwordHasher: argon2PasswordHasher,
+    db,
+    config,
+    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    tokenService: createJwtTokenService(config.jwt)
+  });
+  admin = await login('admin');
+  for (const code of ['en', 'sv']) {
+    await db.locales.createLocale({
+      workspace_id: 'default',
+      code,
+      label: code,
+      fallback_code: null,
+      enabled: true,
+      created_at: now
+    });
+  }
+  typeId = randomUUID();
+  familyId = randomUUID();
+  await db.entities.createEntityType({
+    id: typeId,
+    workspace_id: 'default',
+    code: 'product',
+    label: 'Product',
+    plugin: null,
+    sort_order: 0,
+    created_at: now,
+    updated_at: now
+  });
+  await db.entities.createFamily({
+    id: familyId,
+    workspace_id: 'default',
+    entity_type_id: typeId,
+    code: 'default',
+    label: 'Default',
+    is_default: true,
+    sort_order: 0,
+    created_at: now,
+    updated_at: now
+  });
+  const group = async (code: string) => {
+    const id = randomUUID();
+    await db.attributes.createGroup({
+      id,
+      workspace_id: 'default',
+      code,
+      label: code,
+      scope_kind: 'global',
+      scope_id: null,
+      sort_order: 0,
+      sources: null,
+      created_at: now,
+      updated_at: now
+    });
+    return id;
+  };
+  const marketing = await group('marketing');
+  techGroup = await group('tech');
+  await db.entities.setEntityTypeGroups('default', typeId, [marketing, techGroup]);
+  const attribute = async (body: Record<string, unknown>) =>
+    (await ok<{ id: string }>('POST', `${base}/attributes`, { config: {}, ...body })).id;
+  nameId = await attribute({
+    code: 'name',
+    label: 'Name',
+    type: 'text',
+    localizable: true,
+    group_ids: [marketing]
+  });
+  weightId = await attribute({
+    code: 'weight',
+    label: 'Weight',
+    type: 'text',
+    group_ids: [techGroup]
+  });
+  record = await newRecord();
+  anna = await createUser('anna', 'editor');
+  bo = await createUser('bo', 'editor');
+  viewer = await createUser('viewer', 'viewer');
+});
+
+afterEach(() => db.core.close());
+
+describe('comment threads', () => {
+  it('starts, replies to, resolves and reopens a thread', async () => {
+    const thread = await started(anna, onName());
+    expect(thread).toMatchObject({
+      attribute_id: nameId,
+      locale: 'sv',
+      channel: '*',
+      resolved_at: null,
+      comments: [{ body: 'Is this right?', author: { id: anna.id, name: 'anna' } }]
+    });
+
+    const resolved = await ok<CommentThread>(
+      'POST',
+      `${base}/comment-threads/${thread.id}/resolve`,
+      { resolved: true },
+      bo.cookie
+    );
+    expect(resolved.resolved_by).toMatchObject({ id: bo.id });
+
+    const replied = (await (await reply(viewer, thread.id)).json()) as CommentThread;
+    expect(replied.resolved_at).toBeNull();
+    expect(replied.comments.map(c => c.body)).toEqual(['Is this right?', 'Yes']);
+    expect(await listed(anna)).toEqual([thread.id]);
+
+    const detail = await ok('GET', `${base}/comment-threads/${thread.id}`, undefined, bo.cookie);
+    expect(detail).toMatchObject({ entity_type_id: typeId, record_title: record });
+  });
+
+  it('refuses a place that the value does not have', async () => {
+    expect((await start(anna, { locale: 'sv' })).status).toBe(400);
+    expect((await start(anna, { attribute_id: nameId })).status).toBe(400);
+    expect((await start(anna, { attribute_id: weightId, locale: 'sv' })).status).toBe(400);
+    expect((await start(anna, { attribute_id: nameId, locale: 'de' })).status).toBe(400);
+    expect((await start(anna, { body: '  ' })).status).toBe(400);
+  });
+
+  it('is not available to API tokens', async () => {
+    const { token } = await ok<{ token: string }>(
+      'POST',
+      '/auth/tokens',
+      { name: 'Integration', workspace: 'default', capabilities: ['workspace.view', 'data.view'] },
+      anna.cookie
+    );
+    const response = await app.request(`/api${threadsPath()}`, {
+      headers: { authorization: `Bearer ${token}` }
+    });
+    expect(response.status).toBe(403);
+  });
+
+  it('hides threads on a locale or attribute group out of reach', async () => {
+    const swedish = await started(anna, onName());
+    const weight = await started(anna, { attribute_id: weightId });
+    const onRecord = await started(anna);
+
+    await limit(bo, { locales: ['en'] });
+    expect(await listed(bo)).toEqual([weight.id, onRecord.id]);
+    expect((await read(bo, swedish.id)).status).toBe(404);
+    expect((await reply(bo, swedish.id)).status).toBe(404);
+    expect((await start(bo, onName())).status).toBe(403);
+    expect((await start(anna, { ...onName(), mentions: [bo.id] })).status).toBe(400);
+
+    const groups = await db.attributes.listGroups('default');
+    await limit(bo, {
+      attribute_groups: groups.filter(g => g.id !== techGroup).map(g => g.id)
+    });
+    expect(await listed(bo)).toEqual([swedish.id, onRecord.id]);
+    expect((await read(bo, weight.id)).status).toBe(404);
+  });
+
+  it('hides the threads of a record in no catalog the user can see', async () => {
+    const thread = await started(anna);
+    await db.catalogs.createCatalog({
+      workspace_id: 'default',
+      code: 'norway',
+      label: 'Norway',
+      created_at: now
+    });
+    await limit(bo, { catalogs: ['norway'] });
+    expect((await call('GET', threadsPath(), undefined, bo.cookie)).status).toBe(404);
+    expect((await read(bo, thread.id)).status).toBe(404);
+    expect((await start(anna, { mentions: [bo.id] })).status).toBe(400);
+  });
+
+  it('offers to mention those who can see the value', async () => {
+    await limit(bo, { locales: ['en'] });
+    const names = async (locale: string) =>
+      (
+        await ok<{ name: string }[]>(
+          'GET',
+          `${base}/entities/${record}/mentionable?attribute_id=${nameId}&locale=${locale}`,
+          undefined,
+          anna.cookie
+        )
+      ).map(person => person.name);
+    expect(await names('sv')).toEqual(['admin', 'viewer']);
+    expect(await names('en')).toEqual(['admin', 'bo', 'viewer']);
+  });
+});
+
+describe('comment notifications', () => {
+  it('tells the mentioned, then those who wrote before, and never the author', async () => {
+    const thread = await started(anna, { ...onName(), mentions: [bo.id, anna.id] });
+    expect(await inbox(anna)).toEqual([]);
+    expect(await inbox(viewer)).toEqual([]);
+    expect(await inbox(bo)).toMatchObject([
+      {
+        kind: 'comment.mention',
+        comment_thread_id: thread.id,
+        title: `anna mentioned you on ${record}`,
+        body: 'Is this right?'
+      }
+    ]);
+
+    await reply(viewer, thread.id);
+    expect(await inbox(anna)).toMatchObject([
+      { kind: 'comment.reply', title: `viewer replied about ${record}` }
+    ]);
+    // Being mentioned is not writing in the thread
+    expect((await inbox(bo)).length).toBe(1);
+
+    await reply(bo, thread.id, 'Agreed', [anna.id]);
+    expect((await inbox(anna)).map(n => n.kind)).toEqual(['comment.mention', 'comment.reply']);
+    expect((await inbox(viewer)).map(n => n.kind)).toEqual(['comment.reply']);
+  });
+
+  it('stops quoting a thread the reader can no longer see', async () => {
+    await started(anna, { ...onName(), mentions: [bo.id] });
+    await limit(bo, { locales: ['en'] });
+    const [hidden] = await inbox(bo);
+    expect(hidden).toMatchObject({ body: '', comment_thread_id: null });
+    expect(hidden!.title).not.toContain('anna');
+  });
+});
+
+describe('comment threads and their records', () => {
+  it('moves threads to the record that survives a merge', async () => {
+    const survivor = await newRecord();
+    const thread = await started(anna);
+    const { revision } = await ok<MergePreview>(
+      'POST',
+      `${base}/entities/${record}/merge-preview`,
+      { into: survivor }
+    );
+    await ok('POST', `${base}/entities/${record}/merge`, {
+      into: survivor,
+      revision,
+      choices: {}
+    });
+    expect(await (await read(anna, thread.id)).json()).toMatchObject({ entity_id: survivor });
+    expect((await start(anna)).status).toBe(409);
+  });
+
+  it('drops the threads of a deleted record', async () => {
+    const thread = await started(anna);
+    expect((await call('DELETE', `${base}/entities/${record}`)).status).toBeLessThan(300);
+    expect((await read(anna, thread.id)).status).toBe(404);
+  });
+});

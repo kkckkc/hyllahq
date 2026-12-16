@@ -53,6 +53,7 @@ import { createAssetDeliveryHandler } from './domain/assets/assetDeliveryOrpc';
 import { createAssetLinksHandler } from './domain/assets/assetLinksOrpc';
 import { createAssetsHandler } from './domain/assets/assetsOrpc';
 
+import { createCommentsHandler } from './domain/comments/commentsOrpc';
 import { createNotificationsHandler } from './domain/notifications/notificationsOrpc';
 import { createSavedViewsHandler } from './domain/savedViews/savedViewsOrpc';
 import { createAuthMiddleware } from './middleware/auth';
@@ -173,6 +174,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createAssetLinksHandler(deps.db));
   app.use(createAssetDeliveryHandler(deps.db));
   app.use(createNotificationsHandler(deps.db));
+  app.use(createCommentsHandler(deps.db));
   app.use(createSavedViewsHandler(deps.db));
   app.use(createExtensionsHandler(deps));
   app.use(createAiHandler(deps));

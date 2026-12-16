@@ -16,6 +16,7 @@ import { SqliteExternalIdentifiersDatabase } from '../domain/externalIdentifiers
 import { SqliteJobsDatabase } from '../domain/jobs/db/sqliteJobs';
 import { SqliteJobFilesDatabase } from '../domain/jobFiles/db/sqliteJobFiles';
 import { SqliteImportSourcesDatabase } from '../domain/importSources/db/sqliteImportSources';
+import { SqliteCommentsDatabase } from '../domain/comments/db/sqliteComments';
 import { SqliteChangeRequestsDatabase } from '../domain/changeRequests/db/sqliteChangeRequests';
 import { SqliteConflictsDatabase } from '../domain/conflicts/db/sqliteConflicts';
 import { SqliteApiTokensDatabase } from '../domain/apiTokens/db/sqliteApiTokens';
@@ -71,6 +72,7 @@ const sqliteRepositories = (db: Database.Database): Omit<DatabaseAdapter, 'core'
   savedViews: new SqliteSavedViewsDatabase(db),
   ai: new SqliteAiDatabase(db),
   changeRequests: new SqliteChangeRequestsDatabase(db),
+  comments: new SqliteCommentsDatabase(db),
   translations: new SqliteTranslationsDatabase(db),
   releases: new SqliteReleasesDatabase(db)
 });

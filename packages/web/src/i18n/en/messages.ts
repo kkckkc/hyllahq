@@ -16,6 +16,7 @@ import { catalogs } from './catalogs';
 import { categories } from './categories';
 import { changes } from './changes';
 import { channels } from './channels';
+import { comments } from './comments';
 import { common } from './common';
 import { completeness } from './completeness';
 import { home } from './home';
@@ -56,6 +57,7 @@ export const en = {
   categories,
   changes,
   channels,
+  comments,
   common,
   completeness,
   home,

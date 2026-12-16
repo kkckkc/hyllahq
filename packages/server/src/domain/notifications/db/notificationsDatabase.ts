@@ -22,6 +22,7 @@ export type NotificationDb = {
   dedupe_key: string;
   release_channel?: string | null;
   release_id?: string | null;
+  comment_thread_id?: string | null;
   read_at: Date | null;
   created_at: Date;
 };

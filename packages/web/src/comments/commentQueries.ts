@@ -1,0 +1,80 @@
+import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '../lib/apiClient';
+
+const POLL_MS = 60_000;
+
+export const entityThreadsQuery = (workspace: string, entityId: string) =>
+  queryOptions({
+    queryKey: ['comments', workspace, 'entity', entityId],
+    queryFn: () => api.comments.listForEntity({ workspace, entityId }),
+    refetchInterval: POLL_MS
+  });
+
+export const threadQuery = (workspace: string, threadId: string) =>
+  queryOptions({
+    queryKey: ['comments', workspace, 'thread', threadId],
+    queryFn: () => api.comments.get({ workspace, threadId }),
+    refetchInterval: POLL_MS
+  });
+
+/** Who can be mentioned on a record, or on a value of it. */
+export const mentionableQuery = (
+  workspace: string,
+  entityId: string,
+  attributeId: string | null,
+  locale: string
+) =>
+  queryOptions({
+    queryKey: ['comments', workspace, 'mentionable', entityId, attributeId, locale],
+    queryFn: () =>
+      api.comments.mentionable({
+        workspace,
+        entityId,
+        ...(attributeId === null ? {} : { attribute_id: attributeId }),
+        locale
+      })
+  });
+
+const useInvalidateComments = (workspace: string) => {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: ['comments', workspace] });
+};
+
+export type CommentMessage = { body: string; mentions: string[] };
+
+export const useStartThread = (
+  workspace: string,
+  entityId: string,
+  on: { attributeId: string | null; locale: string; channel: string }
+) => {
+  const invalidate = useInvalidateComments(workspace);
+  return useMutation({
+    mutationFn: (message: CommentMessage) =>
+      api.comments.create({
+        workspace,
+        entityId,
+        ...(on.attributeId === null
+          ? {}
+          : { attribute_id: on.attributeId, locale: on.locale, channel: on.channel }),
+        ...message
+      }),
+    onSettled: invalidate
+  });
+};
+
+export const useReply = (workspace: string, threadId: string) => {
+  const invalidate = useInvalidateComments(workspace);
+  return useMutation({
+    mutationFn: (message: CommentMessage) =>
+      api.comments.reply({ workspace, threadId, ...message }),
+    onSettled: invalidate
+  });
+};
+
+export const useSetResolved = (workspace: string, threadId: string) => {
+  const invalidate = useInvalidateComments(workspace);
+  return useMutation({
+    mutationFn: (resolved: boolean) => api.comments.setResolved({ workspace, threadId, resolved }),
+    onSettled: invalidate
+  });
+};

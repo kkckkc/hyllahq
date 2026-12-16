@@ -13,6 +13,12 @@ export type NotificationParams =
       record: string;
       comment: string;
     }
+  | {
+      type: 'comment.mention' | 'comment.reply';
+      user: string | null;
+      record: string;
+      excerpt: string;
+    }
   | { type: 'view.changed'; view: string; added: number; removed: number; total: number }
   | { type: 'asset.rights_expiring'; asset: string; expires: string; days: number }
   | { type: 'asset.rights_expired'; asset: string; expires: string }
@@ -52,6 +58,15 @@ export const notificationText = (
           { user: params.user ?? t('notification.approver'), record: params.record }
         ),
         body: params.comment
+      };
+    case 'comment.mention':
+    case 'comment.reply':
+      return {
+        title: t(
+          params.type === 'comment.mention' ? 'notification.mentioned' : 'notification.replied',
+          { user: params.user ?? t('notification.someone'), record: params.record }
+        ),
+        body: params.excerpt
       };
     case 'view.changed':
       return {

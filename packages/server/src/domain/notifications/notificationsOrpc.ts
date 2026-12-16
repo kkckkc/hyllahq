@@ -1,4 +1,5 @@
 import { type Translator, translatorFor } from '../../i18n/translator';
+import { canSeeThread } from '../comments/commentService';
 import { notificationText } from './notificationParams';
 import { notificationsContract } from '@hyllahq/api-types/notificationsContract';
 import { implement } from '@orpc/server';
@@ -26,6 +27,7 @@ const toNotification = (row: NotificationDb, translator: Translator) => ({
   job_run_id: row.job_run_id,
   release_channel: row.release_id ? (row.release_channel ?? null) : null,
   release_id: row.release_id ?? null,
+  comment_thread_id: row.comment_thread_id ?? null,
   read_at: row.read_at?.toISOString() ?? null,
   created_at: row.created_at.toISOString()
 });
@@ -40,7 +42,32 @@ const router = base.router({
         { unreadOnly: input.unread_only, limit: input.limit, offset: input.offset }
       );
       const translator = translatorFor(context.event.context.user);
-      return { items: items.map(item => toNotification(item, translator)), total, unread };
+      const viewer = {
+        workspaceId: input.workspace,
+        userId: context.event.context.user.id,
+        access: context.event.context.access!
+      };
+      // The stored text quotes a comment, so it is only shown to who can still see the thread
+      const shown = [];
+      for (const item of items) {
+        const hidden =
+          (item.kind === 'comment.mention' || item.kind === 'comment.reply') &&
+          !(
+            item.comment_thread_id &&
+            (await canSeeThread(context.db, viewer, item.comment_thread_id))
+          );
+        shown.push(
+          hidden
+            ? {
+                ...toNotification(item, translator),
+                title: translator.t('notification.commentHidden'),
+                body: '',
+                comment_thread_id: null
+              }
+            : toNotification(item, translator)
+        );
+      }
+      return { items: shown, total, unread };
     }),
 
     markRead: base.notifications.markRead.handler(async ({ input, context }) => {

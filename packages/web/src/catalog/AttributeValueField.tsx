@@ -4,6 +4,7 @@ import type { ResolvedValue } from '@hyllahq/api-types/valuesContract';
 import { Button } from '@hyllahq/components/Button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@hyllahq/components/Field';
 import type { ReactNode } from 'react';
+import { CommentButton } from '../comments/CommentButton';
 import { AiFieldSuggestions } from '../ai/AiFieldSuggestions';
 import styles from './EntityDetailPage.module.css';
 import { ValueInput } from './ValueInput';
@@ -40,7 +41,8 @@ export const AttributeValueField = ({
   overridden = false,
   onOverride,
   onRemoveOverride,
-  onMarkCurrent
+  onMarkCurrent,
+  comments
 }: {
   /** The record the field belongs to, so values held by a parent say so */
   entityId?: string;
@@ -64,6 +66,8 @@ export const AttributeValueField = ({
   onRemoveOverride?: () => void;
   /** Confirms the translation still holds after its source changed */
   onMarkCurrent?: () => void;
+  /** The open comment threads on this value, and how to show them */
+  comments?: { open: number; onShow: () => void } | undefined;
 }) => {
   const cell = valueCell(attribute, locale, channel);
   const stored = draftFromValue(attribute, resolved?.value);
@@ -98,6 +102,9 @@ export const AttributeValueField = ({
             entityId={entityId ?? resolved.from.entity_id}
             canResolve={!disabled}
           />
+        )}
+        {comments && (
+          <CommentButton label={attribute.label} open={comments.open} onShow={comments.onShow} />
         )}
       </div>
       <ValueInput

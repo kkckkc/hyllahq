@@ -47,6 +47,10 @@ import { ProposeDialog } from '../changes/ProposeDialog';
 import { api } from '../lib/apiClient';
 import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { localesQuery } from '../locales/localeQueries';
+import { CommentButton } from '../comments/CommentButton';
+import { entityThreadsQuery } from '../comments/commentQueries';
+import { CommentsPanel } from '../comments/CommentsPanel';
+import { isAtValue, openCount } from '../comments/threadSelection';
 import { AttributeValueField } from './AttributeValueField';
 import styles from './EntityDetailPage.module.css';
 import {
@@ -124,13 +128,19 @@ export const EntityDetailPage = ({
   entityTypeId,
   entityId,
   tab,
-  focus = {}
+  focus = {},
+  comments,
+  thread
 }: {
   entityTypeId: string;
   entityId: string;
   tab: 'content' | 'variants' | 'classification' | 'assets' | 'readiness' | 'history';
   /** Where the content tab opens, such as from an issue on the Readiness tab. */
   focus?: ContentFocus;
+  /** The comment threads shown beside the record: `all`, `record` or an attribute id. */
+  comments?: string | undefined;
+  /** The comment thread to show, such as from the inbox. */
+  thread?: string | undefined;
 }) => {
   const workspace = useWorkspaceId();
   const entity = useQuery(entityQuery(workspace, entityId));
@@ -288,6 +298,28 @@ export const EntityDetailPage = ({
   const [dialog, setDialog] = useState<'delete' | 'merge' | 'move' | 'propose' | null>(null);
   const openRequests = useQuery(entityChangeRequestsQuery(workspace, entityId));
   const [nextFamily, setNextFamily] = useState<string | null>(null);
+
+  const threads = useQuery(entityThreadsQuery(workspace, entityId)).data ?? [];
+  const showComments = (selection: string | undefined, threadId?: string) =>
+    void navigate({
+      to: '/$workspace/catalog/$entityTypeId/$entityId',
+      params: { workspace, entityTypeId, entityId },
+      // The rest of the address stays, so that unsaved edits and the tab are kept
+      search: {
+        ...(tab === 'content' ? {} : { tab }),
+        ...focus,
+        ...(selection === undefined ? {} : { comments: selection }),
+        ...(threadId === undefined ? {} : { thread: threadId })
+      },
+      replace: true
+    });
+  const commentsOf = (attribute: Attribute) => {
+    const cell = valueCell(attribute, locale ?? '*', channelCode);
+    return {
+      open: openCount(threads.filter(item => isAtValue(item, attribute.id, cell))),
+      onShow: () => showComments(attribute.id)
+    };
+  };
 
   const refreshEntity = async () => {
     await queryClient.invalidateQueries({ queryKey: ['entities'] });
@@ -674,6 +706,15 @@ export const EntityDetailPage = ({
               <span className={styles.dot} data-status={entity.data.status} aria-hidden="true" />
               {statusLabel(entity.data.status)}
             </span>
+            <CommentButton
+              label={title}
+              open={openCount(threads)}
+              onShow={() => showComments(comments === 'all' ? undefined : 'all')}
+              text={t('comments.title')}
+            />
+            <Button size="sm" variant="ghost" tone="neutral" onClick={() => showComments('record')}>
+              {t('comments.comment')}
+            </Button>
           </div>
         </div>
         <nav aria-label={t('catalog.recordSections')} className={styles.sections}>
@@ -819,229 +860,264 @@ export const EntityDetailPage = ({
         </section>
       )}
 
-      {tab === 'history' ? (
-        <HistoryPanel entityId={entityId} canEdit={canEdit} />
-      ) : tab === 'readiness' ? (
-        <ReadinessPanel
-          entityId={entityId}
-          entityTypeId={entityTypeId}
-          tree={tree.data}
-          definition={definition ?? undefined}
-          attributes={attributes.data ?? []}
-          channels={channelList}
-          canEdit={canEditValues}
-        />
-      ) : tab === 'assets' ? (
-        <EntityAssetsPanel
-          entityId={entityId}
-          treeItems={inTree ? treeItems : []}
-          attributes={attributes.data ?? []}
-          canEdit={canEdit}
-          readableLocales={readableLocales}
-        />
-      ) : tab === 'classification' ? (
-        <ClassificationPanel
-          entityId={entityId}
-          entityTitle={title}
-          entityTypeCode={entityType?.code ?? ''}
-          canEdit={canEdit}
-          isVariant={(entity.data?.parent_id ?? null) !== null}
-        />
-      ) : tab === 'variants' && inTree && tree.data && definition ? (
-        <VariantsPanel
-          entityTypeId={entityTypeId}
-          entityId={entityId}
-          tree={tree.data}
-          definition={definition}
-          attributes={attributes.data ?? []}
-          canEdit={canEdit}
-        />
-      ) : (
-        <div className={styles.body}>
-          <GroupNav
-            sections={sections}
-            active={activeGroup}
-            isFilled={attribute => byAttribute.has(attribute.id)}
-            onSelect={goToGroup}
-          />
-          <div ref={setMainElement} className={styles.main}>
-            {(completeness.data?.cells.length ?? 0) > 0 && (
-              <section className={styles.section} aria-label={t('common.completeness')}>
-                <h2 className={styles.sectionTitle}>{t('common.completeness')}</h2>
-                <ul className={styles.missing}>
-                  {completeness.data?.cells.map(cell => {
-                    const channelLabel =
-                      channels.data?.find(channel => channel.code === cell.channel)?.label ??
-                      cell.channel;
-                    const missing = cell.missing.map(id => {
-                      // `asset_alt:` and a link: an image that lacks alt text in this locale
-                      if (id.startsWith('asset_alt:')) {
-                        const name = assetLinks.data?.find(
-                          item => item.id === id.slice('asset_alt:'.length)
-                        )?.asset.name;
-                        return name === undefined
-                          ? t('assets.nounAltText')
-                          : t('catalog.altTextOf', { name });
-                      }
-                      // `asset_rule:` and a rule: the assets do not meet it, see the Assets tab
-                      if (id.startsWith('asset_rule:')) return t('catalog.anAssetRule');
-                      return attributes.data?.find(attribute => attribute.id === id)?.label ?? id;
-                    });
-                    return (
-                      <li key={`${cell.channel}:${cell.locale}`}>
-                        {channelLabel}
-                        {cell.locale === '' ? '' : ` (${cell.locale})`}:{' '}
-                        {format().percent(cell.score)}
-                        {missing.length > 0 && t('catalog.missing', { join: missing.join(', ') })}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            )}
-            <QualityPanel
+      <div className={styles.withComments}>
+        <div className={styles.tabContent}>
+          {tab === 'history' ? (
+            <HistoryPanel entityId={entityId} canEdit={canEdit} />
+          ) : tab === 'readiness' ? (
+            <ReadinessPanel
               entityId={entityId}
+              entityTypeId={entityTypeId}
+              tree={tree.data}
+              definition={definition ?? undefined}
               attributes={attributes.data ?? []}
-              channels={channels.data ?? []}
+              channels={channelList}
+              canEdit={canEditValues}
             />
-            {(validation.data?.issues.length ?? 0) > 0 && (
-              <section className={styles.section} aria-label={t('catalog.needsAttention')}>
-                <h2 className={styles.sectionTitle}>{t('catalog.needsAttention')}</h2>
-                <ul className={styles.missing}>
-                  {validation.data?.issues.map(issue => (
-                    <li
-                      key={`${issue.code}:${issue.attribute_id}:${issue.locale}:${issue.channel}:${issue.message}`}
-                    >
-                      {issue.message}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {sections.length === 0 && inheritedAttributes.length === 0 && (
-              <p className={styles.muted}>{t('catalog.thisFamilyHasNoAttributes')}</p>
-            )}
-            {sections.map(section => (
-              <section key={section.id} id={groupElementId(section.id)} className={styles.section}>
-                <h2 className={styles.sectionTitle}>{section.label}</h2>
-                <div className={styles.fields}>
-                  {section.attributes.map(attribute => {
-                    const resolved = byAttribute.get(attribute.id);
-                    const cell = valueCell(attribute, locale, channelCode);
-                    const key = editKey(attribute.id, cell.locale, cell.channel);
-                    // Its own value for an attribute that a level above owns, whether or not that
-                    // level has a value of its own
-                    const overridden =
-                      definition !== null &&
-                      ownerLevel(definition.levels, attribute.id) < level &&
-                      resolved?.from.entity_id === entityId &&
-                      resolved.from.locale === cell.locale &&
-                      resolved.from.channel === cell.channel;
-                    return (
-                      <AttributeValueField
-                        key={attribute.id}
-                        entityId={entityId}
-                        attribute={attribute}
-                        locale={locale}
-                        channel={channelCode}
-                        resolved={resolved}
-                        overridden={overridden}
-                        edit={pending[key]}
-                        error={errors[key]}
-                        disabled={save.isPending || !canEditCell(cell.locale, attribute)}
-                        lock={lockOf(
-                          attribute,
-                          resolved?.from.entity_id,
-                          overridden || pending[key] !== undefined
-                        )}
-                        onMarkCurrent={() =>
-                          markCurrent.mutate({
-                            attribute_id: attribute.id,
-                            locale: resolved?.from.locale ?? cell.locale,
-                            channel: resolved?.from.channel ?? cell.channel
-                          })
-                        }
-                        onOverride={() =>
-                          setPending(current => ({
-                            ...current,
-                            [key]: {
-                              attribute,
-                              ...cell,
-                              draft: draftFromValue(attribute, resolved?.value)
-                            }
-                          }))
-                        }
-                        onRemoveOverride={() =>
-                          setPending(current => ({
-                            ...current,
-                            [key]: {
-                              attribute,
-                              ...cell,
-                              draft: draftFromValue(attribute, undefined)
-                            }
-                          }))
-                        }
-                        onChange={(draft, stored) => {
-                          setErrors(current => without(current, key));
-                          setPending(current =>
-                            sameDraft(draft, stored)
-                              ? without(current, key)
-                              : {
-                                  ...current,
-                                  [key]: { attribute, ...cell, draft }
-                                }
+          ) : tab === 'assets' ? (
+            <EntityAssetsPanel
+              entityId={entityId}
+              treeItems={inTree ? treeItems : []}
+              attributes={attributes.data ?? []}
+              canEdit={canEdit}
+              readableLocales={readableLocales}
+            />
+          ) : tab === 'classification' ? (
+            <ClassificationPanel
+              entityId={entityId}
+              entityTitle={title}
+              entityTypeCode={entityType?.code ?? ''}
+              canEdit={canEdit}
+              isVariant={(entity.data?.parent_id ?? null) !== null}
+            />
+          ) : tab === 'variants' && inTree && tree.data && definition ? (
+            <VariantsPanel
+              entityTypeId={entityTypeId}
+              entityId={entityId}
+              tree={tree.data}
+              definition={definition}
+              attributes={attributes.data ?? []}
+              canEdit={canEdit}
+            />
+          ) : (
+            <div className={styles.body}>
+              <GroupNav
+                sections={sections}
+                active={activeGroup}
+                isFilled={attribute => byAttribute.has(attribute.id)}
+                onSelect={goToGroup}
+              />
+              <div ref={setMainElement} className={styles.main}>
+                {(completeness.data?.cells.length ?? 0) > 0 && (
+                  <section className={styles.section} aria-label={t('common.completeness')}>
+                    <h2 className={styles.sectionTitle}>{t('common.completeness')}</h2>
+                    <ul className={styles.missing}>
+                      {completeness.data?.cells.map(cell => {
+                        const channelLabel =
+                          channels.data?.find(channel => channel.code === cell.channel)?.label ??
+                          cell.channel;
+                        const missing = cell.missing.map(id => {
+                          // `asset_alt:` and a link: an image that lacks alt text in this locale
+                          if (id.startsWith('asset_alt:')) {
+                            const name = assetLinks.data?.find(
+                              item => item.id === id.slice('asset_alt:'.length)
+                            )?.asset.name;
+                            return name === undefined
+                              ? t('assets.nounAltText')
+                              : t('catalog.altTextOf', { name });
+                          }
+                          // `asset_rule:` and a rule: the assets do not meet it, see the Assets tab
+                          if (id.startsWith('asset_rule:')) return t('catalog.anAssetRule');
+                          return (
+                            attributes.data?.find(attribute => attribute.id === id)?.label ?? id
                           );
-                        }}
-                        onDiscard={() => {
-                          setErrors(current => without(current, key));
-                          setPending(current => without(current, key));
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-              </section>
-            ))}
-            {inheritedAttributes.length > 0 && (
-              <section aria-label={t('catalog.inheritedValues')} className={styles.section}>
-                <h2 className={styles.sectionTitle}>
-                  {t('catalog.inheritedFromAbove')}{' '}
-                  <span className={styles.muted}>
-                    {t('catalog.valuesReadOnlyHere', { count: inheritedAttributes.length })}
-                  </span>
-                </h2>
-                <table className={styles.inherited}>
-                  <tbody>
-                    {inheritedAttributes.map(attribute => {
-                      const resolved = byAttribute.get(attribute.id);
-                      const source =
-                        resolved?.from.entity_id ??
-                        parents.find(
-                          parent =>
-                            parent.level === ownerLevel(definition?.levels ?? [], attribute.id)
-                        )?.id;
-                      const shown = displayValue(resolved?.value);
-                      return (
-                        <tr key={attribute.id}>
-                          <th scope="row">{attribute.label}</th>
-                          <td className={shown === '' ? styles.muted : undefined}>
-                            {shown === '' ? t('common.noValue') : `↓ ${shown}`}
-                          </td>
-                          <td>{source && <span className={styles.chip}>{nameOf(source)}</span>}</td>
-                          <td className={styles.inheritedAction}>
-                            {source &&
-                              entityLink(source, t('catalog.editOn', { record: nameOf(source) }))}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </section>
-            )}
-          </div>
+                        });
+                        return (
+                          <li key={`${cell.channel}:${cell.locale}`}>
+                            {channelLabel}
+                            {cell.locale === '' ? '' : ` (${cell.locale})`}:{' '}
+                            {format().percent(cell.score)}
+                            {missing.length > 0 &&
+                              t('catalog.missing', { join: missing.join(', ') })}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                )}
+                <QualityPanel
+                  entityId={entityId}
+                  attributes={attributes.data ?? []}
+                  channels={channels.data ?? []}
+                />
+                {(validation.data?.issues.length ?? 0) > 0 && (
+                  <section className={styles.section} aria-label={t('catalog.needsAttention')}>
+                    <h2 className={styles.sectionTitle}>{t('catalog.needsAttention')}</h2>
+                    <ul className={styles.missing}>
+                      {validation.data?.issues.map(issue => (
+                        <li
+                          key={`${issue.code}:${issue.attribute_id}:${issue.locale}:${issue.channel}:${issue.message}`}
+                        >
+                          {issue.message}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                {sections.length === 0 && inheritedAttributes.length === 0 && (
+                  <p className={styles.muted}>{t('catalog.thisFamilyHasNoAttributes')}</p>
+                )}
+                {sections.map(section => (
+                  <section
+                    key={section.id}
+                    id={groupElementId(section.id)}
+                    className={styles.section}
+                  >
+                    <h2 className={styles.sectionTitle}>{section.label}</h2>
+                    <div className={styles.fields}>
+                      {section.attributes.map(attribute => {
+                        const resolved = byAttribute.get(attribute.id);
+                        const cell = valueCell(attribute, locale, channelCode);
+                        const key = editKey(attribute.id, cell.locale, cell.channel);
+                        // Its own value for an attribute that a level above owns, whether or not that
+                        // level has a value of its own
+                        const overridden =
+                          definition !== null &&
+                          ownerLevel(definition.levels, attribute.id) < level &&
+                          resolved?.from.entity_id === entityId &&
+                          resolved.from.locale === cell.locale &&
+                          resolved.from.channel === cell.channel;
+                        return (
+                          <AttributeValueField
+                            key={attribute.id}
+                            comments={commentsOf(attribute)}
+                            entityId={entityId}
+                            attribute={attribute}
+                            locale={locale}
+                            channel={channelCode}
+                            resolved={resolved}
+                            overridden={overridden}
+                            edit={pending[key]}
+                            error={errors[key]}
+                            disabled={save.isPending || !canEditCell(cell.locale, attribute)}
+                            lock={lockOf(
+                              attribute,
+                              resolved?.from.entity_id,
+                              overridden || pending[key] !== undefined
+                            )}
+                            onMarkCurrent={() =>
+                              markCurrent.mutate({
+                                attribute_id: attribute.id,
+                                locale: resolved?.from.locale ?? cell.locale,
+                                channel: resolved?.from.channel ?? cell.channel
+                              })
+                            }
+                            onOverride={() =>
+                              setPending(current => ({
+                                ...current,
+                                [key]: {
+                                  attribute,
+                                  ...cell,
+                                  draft: draftFromValue(attribute, resolved?.value)
+                                }
+                              }))
+                            }
+                            onRemoveOverride={() =>
+                              setPending(current => ({
+                                ...current,
+                                [key]: {
+                                  attribute,
+                                  ...cell,
+                                  draft: draftFromValue(attribute, undefined)
+                                }
+                              }))
+                            }
+                            onChange={(draft, stored) => {
+                              setErrors(current => without(current, key));
+                              setPending(current =>
+                                sameDraft(draft, stored)
+                                  ? without(current, key)
+                                  : {
+                                      ...current,
+                                      [key]: { attribute, ...cell, draft }
+                                    }
+                              );
+                            }}
+                            onDiscard={() => {
+                              setErrors(current => without(current, key));
+                              setPending(current => without(current, key));
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+                {inheritedAttributes.length > 0 && (
+                  <section aria-label={t('catalog.inheritedValues')} className={styles.section}>
+                    <h2 className={styles.sectionTitle}>
+                      {t('catalog.inheritedFromAbove')}{' '}
+                      <span className={styles.muted}>
+                        {t('catalog.valuesReadOnlyHere', { count: inheritedAttributes.length })}
+                      </span>
+                    </h2>
+                    <table className={styles.inherited}>
+                      <tbody>
+                        {inheritedAttributes.map(attribute => {
+                          const resolved = byAttribute.get(attribute.id);
+                          const source =
+                            resolved?.from.entity_id ??
+                            parents.find(
+                              parent =>
+                                parent.level === ownerLevel(definition?.levels ?? [], attribute.id)
+                            )?.id;
+                          const shown = displayValue(resolved?.value);
+                          return (
+                            <tr key={attribute.id}>
+                              <th scope="row">{attribute.label}</th>
+                              <td className={shown === '' ? styles.muted : undefined}>
+                                {shown === '' ? t('common.noValue') : `↓ ${shown}`}
+                              </td>
+                              <td>
+                                {source && <span className={styles.chip}>{nameOf(source)}</span>}
+                              </td>
+                              <td className={styles.inheritedAction}>
+                                <CommentButton label={attribute.label} {...commentsOf(attribute)} />
+                                {source &&
+                                  entityLink(
+                                    source,
+                                    t('catalog.editOn', { record: nameOf(source) })
+                                  )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </section>
+                )}
+              </div>
+            </div>
+          )}
         </div>
-      )}
+        {comments !== undefined && (
+          <CommentsPanel
+            entityId={entityId}
+            selection={comments}
+            threadId={thread}
+            threads={threads}
+            attributes={attributes.data ?? []}
+            channels={channelList}
+            cellOf={attribute => valueCell(attribute, locale, channelCode)}
+            onShow={shown => {
+              if (shown.locale !== '*') setLocale(shown.locale);
+              if (shown.channel !== '*') setChannel(shown.channel);
+              showComments(shown.attribute_id ?? 'record', shown.id);
+            }}
+            onClose={() => showComments(undefined)}
+          />
+        )}
+      </div>
       {dialog === 'propose' && (
         <ProposeDialog
           entityId={entityId}

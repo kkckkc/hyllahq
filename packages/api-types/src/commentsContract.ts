@@ -1,0 +1,139 @@
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+import { access } from './accessMeta';
+import { scopeSchema, unscoped } from './valuesContract';
+
+/** The longest comment. */
+export const COMMENT_MAX_LENGTH = 4000;
+
+/** The most people one comment mentions. */
+export const COMMENT_MAX_MENTIONS = 50;
+
+const personSchema = z.object({ id: z.string(), name: z.string() });
+
+export type CommentPerson = z.infer<typeof personSchema>;
+
+export const commentSchema = z.object({
+  id: z.string(),
+  author: personSchema.nullable(),
+  body: z.string(),
+  mentions: z.array(personSchema).describe('The people mentioned as `@name` in the body'),
+  created_at: z.string()
+});
+
+export type Comment = z.infer<typeof commentSchema>;
+
+export const commentThreadSchema = z
+  .object({
+    id: z.string(),
+    entity_id: z.string(),
+    attribute_id: z.string().nullable().describe('Null for a thread on the record itself'),
+    locale: scopeSchema,
+    channel: scopeSchema,
+    created_by: personSchema.nullable(),
+    created_at: z.string(),
+    updated_at: z.string(),
+    resolved_at: z.string().nullable(),
+    resolved_by: personSchema.nullable(),
+    comments: z.array(commentSchema).describe('Oldest first')
+  })
+  .describe('A discussion of a record, or of one of its values');
+
+export type CommentThread = z.infer<typeof commentThreadSchema>;
+
+export const commentThreadDetailSchema = commentThreadSchema.extend({
+  entity_type_id: z.string(),
+  record_title: z.string().describe('The first text value of the record; its id when it has none')
+});
+
+export type CommentThreadDetail = z.infer<typeof commentThreadDetailSchema>;
+
+const workspaceParam = z.object({ workspace: z.string() });
+const entityParam = workspaceParam.extend({ entityId: z.string() });
+const threadParam = workspaceParam.extend({ threadId: z.string() });
+
+const message = {
+  body: z.string().trim().min(1).max(COMMENT_MAX_LENGTH),
+  mentions: z
+    .array(z.string())
+    .max(COMMENT_MAX_MENTIONS)
+    .default([])
+    .describe('The ids of the people mentioned in the body; see the mentionable operation')
+};
+
+const seeing = { capability: 'data.view', session: true } as const;
+const ofValue = {
+  ...seeing,
+  entity: ['entityId'],
+  locale: 'locale',
+  attribute: 'attribute_id'
+} as const;
+
+/**
+ * Comments on records and values. Anyone who can read a record, or a value, can read and write
+ * its threads; a thread out of reach is not found. Only people take part, not API tokens.
+ */
+export const commentsContract = {
+  comments: {
+    listForEntity: oc
+      .meta(access({ ...seeing, entity: ['entityId'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{entityId}/comment-threads',
+        description: 'The threads of a record that the caller can see, oldest first'
+      })
+      .input(entityParam)
+      .output(z.array(commentThreadSchema)),
+    create: oc
+      .meta(access(ofValue))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/entities/{entityId}/comment-threads',
+        successStatus: 201,
+        description: 'Starts a thread on the record, or on a value when an attribute is named'
+      })
+      .input(
+        entityParam.extend({
+          attribute_id: z.string().optional(),
+          locale: scopeSchema.default(unscoped),
+          channel: scopeSchema.default(unscoped),
+          ...message
+        })
+      )
+      .output(commentThreadSchema),
+    mentionable: oc
+      .meta(access(ofValue))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{entityId}/mentionable',
+        description: 'The people who can see the record or value, and so can be mentioned on it'
+      })
+      .input(
+        entityParam.extend({
+          attribute_id: z.string().optional(),
+          locale: scopeSchema.default(unscoped)
+        })
+      )
+      .output(z.array(personSchema)),
+    get: oc
+      .meta(access(seeing))
+      .route({ method: 'GET', path: '/workspaces/{workspace}/comment-threads/{threadId}' })
+      .input(threadParam)
+      .output(commentThreadDetailSchema),
+    reply: oc
+      .meta(access(seeing))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/comment-threads/{threadId}/comments',
+        successStatus: 201,
+        description: 'Replies to a thread, reopening it if it was resolved'
+      })
+      .input(threadParam.extend(message))
+      .output(commentThreadSchema),
+    setResolved: oc
+      .meta(access(seeing))
+      .route({ method: 'POST', path: '/workspaces/{workspace}/comment-threads/{threadId}/resolve' })
+      .input(threadParam.extend({ resolved: z.boolean() }))
+      .output(commentThreadSchema)
+  }
+};

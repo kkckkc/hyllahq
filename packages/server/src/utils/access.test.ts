@@ -83,6 +83,12 @@ describe('access rules on the contract', () => {
       p.key === 'releases.rollback.setWatch' &&
       typeof p.access === 'object' &&
       p.access.session === true;
+    // Anyone who can read a record may discuss it (#181); it changes no workspace data. The
+    // handlers hold each thread to what the caller can see, and refuse API tokens
+    const ownComments = (p: (typeof procedures)[number]) =>
+      ['comments.create', 'comments.reply', 'comments.setResolved'].includes(p.key) &&
+      typeof p.access === 'object' &&
+      p.access.session === true;
     const offenders = procedures.filter(
       p =>
         p.method !== 'GET' &&
@@ -93,7 +99,8 @@ describe('access rules on the contract', () => {
         !ownWebhooks(p.key) &&
         !ownNotifications(p.key) &&
         !ownViews(p.key) &&
-        !ownChannelWatch(p)
+        !ownChannelWatch(p) &&
+        !ownComments(p)
     );
     expect(offenders.map(p => p.key)).toEqual([]);
   });

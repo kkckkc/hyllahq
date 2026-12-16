@@ -1,0 +1,20 @@
+export const comments = {
+  title: 'Comments',
+  allThreads: 'All threads on this record',
+  theRecord: 'The record',
+  none: 'No comments yet.',
+  close: 'Close comments',
+  comment: 'Comment',
+  reply: 'Reply',
+  newThread: 'New comment on {{place}}',
+  placeholder: 'Write a comment, or @mention someone',
+  people: 'People to mention',
+  resolve: 'Resolve',
+  reopen: 'Reopen',
+  resolvedBy: 'Resolved by {{name}}',
+  resolvedThreads_one: '{{count, num}} resolved thread',
+  resolvedThreads_other: '{{count, num}} resolved threads',
+  someone: 'Someone',
+  count_one: '{{count, num}} comment thread',
+  count_other: '{{count, num}} comment threads'
+};

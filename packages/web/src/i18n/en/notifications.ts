@@ -9,5 +9,18 @@ export const notifications = {
   showTheChanges: 'Show the changes',
   openView: 'Open view',
   thisViewIsNoLonger: 'This view is no longer available.',
-  markAsRead: 'Mark as read'
+  markAsRead: 'Mark as read',
+  select: 'Select a notification to read it.',
+  filter: 'Show',
+  filterAll: 'All',
+  filterComments: 'Comments',
+  filterChanges: 'Changes',
+  filterSystem: 'System',
+  details: 'Details',
+  today: 'Today',
+  yesterday: 'Yesterday',
+  nothingHere: 'Nothing of this kind.',
+  openInEditor: 'Open in editor',
+  currentValue: 'Current value',
+  noValue: 'No value'
 };

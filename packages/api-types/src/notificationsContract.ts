@@ -10,7 +10,9 @@ export const NOTIFICATION_KINDS = [
   'change.rejected',
   'view.changed',
   'bulk.finished',
-  'release.rollback'
+  'release.rollback',
+  'comment.mention',
+  'comment.reply'
 ] as const;
 export const notificationKindSchema = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof notificationKindSchema>;
@@ -29,6 +31,10 @@ export const notificationSchema = z.object({
   job_run_id: z.string().nullable().describe('The bulk action or undo it is about'),
   release_channel: z.string().nullable(),
   release_id: z.string().nullable(),
+  comment_thread_id: z
+    .string()
+    .nullable()
+    .describe('The comment thread it is about, while the reader can see it'),
   read_at: z.string().nullable(),
   created_at: z.string()
 });

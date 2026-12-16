@@ -549,3 +549,17 @@
   background: var(--color-danger-bg);
   color: var(--color-danger-fg);
 }
+
+.withComments {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.tabContent {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
