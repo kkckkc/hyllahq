@@ -1,3 +1,4 @@
+import type { TasksDatabase } from '../domain/tasks/db/tasksDatabase';
 import type { CommentsDatabase } from '../domain/comments/db/commentsDatabase';
 import type { AiDatabase } from '../domain/ai/db/aiDatabase';
 import type { AssetDeliveryDatabase } from '../domain/assets/db/assetDeliveryDatabase';
@@ -84,6 +85,7 @@ export type DatabaseAdapter = {
   notifications: NotificationsDatabase;
   changeRequests: ChangeRequestsDatabase;
   comments: CommentsDatabase;
+  tasks: TasksDatabase;
   translations: TranslationsDatabase;
   savedViews: SavedViewsDatabase;
   ai: AiDatabase;

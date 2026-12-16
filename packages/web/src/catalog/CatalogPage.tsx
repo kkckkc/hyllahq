@@ -1,3 +1,5 @@
+import type { TaskSelection } from '@hyllahq/api-types/tasksContract';
+import { TaskAssignmentDialog } from '../tasks/TaskAssignmentDialog';
 import { statusLabel } from './statusLabel';
 import { format, t } from '../i18n/i18n';
 import {
@@ -169,6 +171,7 @@ export const CatalogPage = ({
   // Choosing another filter starts the selection over; paging keeps it
   const selection = useRecordSelection(JSON.stringify([entityTypeId, filter]));
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [taskSelection, setTaskSelection] = useState<TaskSelection>();
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [initialRelease, setInitialRelease] = useState<string>();
   const [releaseChannel, setReleaseChannel] = useState<Channel | null>(null);
@@ -519,6 +522,16 @@ export const CatalogPage = ({
                       {t('catalog.bulkAction')}
                     </Button>
                   )}
+                  {canEdit && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      tone="neutral"
+                      onClick={() => setTaskSelection(selectionOf(entityTypeId, selection, filter))}
+                    >
+                      {t('tasks.assign')}
+                    </Button>
+                  )}
                   {canRelease && (
                     <Button size="sm" onClick={() => setReleaseOpen(true)}>
                       {t('channels.createRelease')}
@@ -663,6 +676,20 @@ export const CatalogPage = ({
           channel={releaseChannel}
           initialRelease={initialRelease}
           onClose={() => setReleaseChannel(null)}
+        />
+      )}
+      {taskSelection && (
+        <TaskAssignmentDialog
+          target={{ selection: taskSelection }}
+          onClose={() => setTaskSelection(undefined)}
+          onSave={task => {
+            setTaskSelection(undefined);
+            void navigate({
+              to: '/$workspace/tasks',
+              params: { workspace },
+              search: { view: 'created', task: task.id }
+            });
+          }}
         />
       )}
       {bulkOpen && (

@@ -16,6 +16,7 @@ import { PostgresExternalIdentifiersDatabase } from '../domain/externalIdentifie
 import { PostgresJobsDatabase } from '../domain/jobs/db/postgresJobs';
 import { PostgresJobFilesDatabase } from '../domain/jobFiles/db/postgresJobFiles';
 import { PostgresImportSourcesDatabase } from '../domain/importSources/db/postgresImportSources';
+import { PostgresTasksDatabase } from '../domain/tasks/db/postgresTasks';
 import { PostgresCommentsDatabase } from '../domain/comments/db/postgresComments';
 import { PostgresChangeRequestsDatabase } from '../domain/changeRequests/db/postgresChangeRequests';
 import { PostgresConflictsDatabase } from '../domain/conflicts/db/postgresConflicts';
@@ -75,6 +76,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   ai: new PostgresAiDatabase(sql),
   changeRequests: new PostgresChangeRequestsDatabase(sql),
   comments: new PostgresCommentsDatabase(sql),
+  tasks: new PostgresTasksDatabase(sql),
   core: {
     driver: 'postgres',
     close: async () => {
@@ -153,6 +155,7 @@ export const createPostgresDatabase = async (
     ai: new PostgresAiDatabase(sql),
     changeRequests: new PostgresChangeRequestsDatabase(sql),
     comments: new PostgresCommentsDatabase(sql),
+    tasks: new PostgresTasksDatabase(sql),
     core: {
       driver: 'postgres',
       close: () => sql.end(),

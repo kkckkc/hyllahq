@@ -1,0 +1,38 @@
+.page,
+.form {
+  display: grid;
+  gap: 1rem;
+}
+
+.page > a {
+  justify-self: start;
+}
+
+.form label,
+.filters label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.form select,
+.form textarea,
+.filters select {
+  font: inherit;
+  color: inherit;
+}
+
+.form textarea {
+  resize: vertical;
+}
+
+.metadata,
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.instructions {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

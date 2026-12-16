@@ -52,7 +52,8 @@ describe('groupPages', () => {
     expect(groupPages(admin, 'inbox').map(page => page.id)).toEqual([
       'inbox',
       'changes',
-      'conflicts'
+      'conflicts',
+      'tasks'
     ]);
     expect(groupPages(admin, 'model').map(page => page.id)).toEqual([
       'attributes',

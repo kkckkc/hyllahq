@@ -1,3 +1,4 @@
+import { tasks } from './tasks';
 import { systemRoles } from './systemRoles';
 import { components } from './components';
 import { ai } from './ai';
@@ -42,6 +43,7 @@ import { users } from './users';
 import { workspaces } from './workspaces';
 
 export const sv = {
+  tasks,
   systemRoles,
   components,
   ai,

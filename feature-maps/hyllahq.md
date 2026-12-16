@@ -351,7 +351,7 @@
       The sidebar lists Home, Inbox, the entity types with Categories and Assets, and one entry each for Model,
       Distribution, Data quality, Data in & out and Settings. Entity types show their configured icons in the
       main sidebar and under Model. Related pages share one entry that opens the first page
-      of its group and folds out the others as a list below it: Inbox holds notifications, changes and conflicts,
+      of its group and folds out the others as a list below it: Inbox holds notifications, changes, conflicts and tasks,
       Model holds attributes, entity types, relation types and asset roles, Distribution holds catalogs and
       channels, Data quality holds completeness and quality, and Data in & out holds import, import sources and
       jobs. Every page keeps its own address, and an entry lists only the pages the user may see. Entries can be
@@ -445,6 +445,12 @@
         Undo keeps later edits to each value, even when an edit returns it to what the bulk action wrote.
         When Resume and Undo are requested together for a failed or cancelled run, one request succeeds and the
         other reports a conflict.
+
+    - @id:hh.catalog.task-assignment
+      Editors can assign a task for selected products or the products matching the current catalog filters to a
+      person or role with edit access to the full selection. Inbox > Tasks shows assignments and their progress.
+      Assignees mark each product done or reopen it. Eligible holders of an assigned role share one checklist.
+      Creators with edit access and workspace task administrators can reassign or cancel an open task.
 
     - @id:hh.catalog.change-requests
       Users who may edit a record can propose their edits to its values instead of saving them: the edits are kept
