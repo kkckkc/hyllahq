@@ -288,6 +288,8 @@ export type ServerConfig = {
   transfers: { maxFileBytes: number };
   assets: AssetConfig;
   webhooks: WebhookConfig;
+  /** Unset when the audit log keeps changes for good. */
+  auditRetentionDays?: number | undefined;
   spellCheck: SpellCheckConfig;
   /** Unset when the server cannot send email: invitations and password resets are then off. */
   email?: EmailConfig;
@@ -612,11 +614,20 @@ export const loadServerConfig = (env: Env): ServerConfig => {
     transfers: { maxFileBytes: values.IMPORT_MAX_FILE_BYTES },
     assets: loadAssetConfig(env),
     webhooks: loadWebhookConfig(env),
+    auditRetentionDays: loadAuditRetentionDays(env),
     spellCheck: loadSpellCheckConfig(env),
     email: loadEmailConfig(env),
     ai: loadAiConfig(env)
   };
 };
+
+const auditEnvSchema = z.object({
+  AUDIT_RETENTION_DAYS: z.coerce.number().int().positive().optional()
+});
+
+/** How long the audit log keeps changes; unset keeps them for good. */
+export const loadAuditRetentionDays = (env: Env) =>
+  parse(auditEnvSchema, withoutEmpty(env)).AUDIT_RETENTION_DAYS;
 
 export type JobServerConfig = ReturnType<typeof loadJobServerConfig>;
 
@@ -634,6 +645,7 @@ export const loadJobServerConfig = (env: Env) => {
     shutdownTimeoutMs: values.JOB_SERVER_SHUTDOWN_TIMEOUT_MS,
     securityEventRetentionDays: values.SECURITY_EVENT_RETENTION_DAYS,
     jobRunRetentionDays: values.JOB_RUN_RETENTION_DAYS,
+    auditRetentionDays: loadAuditRetentionDays(env),
     assets: loadAssetConfig(env),
     webhooks: loadWebhookConfig(env),
     spellCheck: loadSpellCheckConfig(env),

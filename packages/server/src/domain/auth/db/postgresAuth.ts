@@ -210,6 +210,27 @@ export class PostgresAuthDatabase extends PostgresDatabaseBase implements AuthDa
     `.catch(normalizePostgresError);
   }
 
+  async linkSecurityEvent(
+    eventId: string,
+    to: { workspaceId?: string | undefined; userId: string | null }
+  ) {
+    if (to.workspaceId !== undefined) {
+      await this.sql`
+        INSERT INTO security_event_workspace (event_id, workspace_id)
+        SELECT ${eventId}, id FROM workspace WHERE id = ${to.workspaceId}
+      `.catch(normalizePostgresError);
+    } else if (to.userId !== null) {
+      await this.sql`
+        INSERT INTO security_event_workspace (event_id, workspace_id)
+        SELECT DISTINCT ${eventId}, workspace_id FROM member_grant WHERE user_id = ${to.userId}
+      `.catch(normalizePostgresError);
+    }
+    const rows = await this.sql<{ workspace_id: string }[]>`
+      SELECT workspace_id FROM security_event_workspace WHERE event_id = ${eventId}
+    `.catch(normalizePostgresError);
+    return rows.map(row => row.workspace_id);
+  }
+
   async listSecurityEvents() {
     const rows = await this.sql<SecurityEventDb[]>`
       SELECT * FROM auth_security_event ORDER BY occurred_at, id

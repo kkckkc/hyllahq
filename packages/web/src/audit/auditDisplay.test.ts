@@ -27,8 +27,8 @@ describe('groupByDay', () => {
 
 describe('actorKind', () => {
   it('tells people, tokens and the system apart', () => {
-    expect(actorKind({ actor: 'u1', source: 'ui' })).toBe('person');
-    expect(actorKind({ actor: 'u1', source: 'api-token' })).toBe('token');
-    expect(actorKind({ actor: null, source: 'job' })).toBe('system');
+    expect(actorKind({ actor: 'u1', source: 'ui', token: null })).toBe('person');
+    expect(actorKind({ actor: 'u1', source: 'api-token', token: 't1' })).toBe('token');
+    expect(actorKind({ actor: null, source: 'job', token: null })).toBe('system');
   });
 });

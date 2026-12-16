@@ -296,7 +296,8 @@ describe('audit log API', () => {
     expect((await list('?from=2999-01-01T00:00:00Z')).total).toBe(0);
 
     const page = await list('?limit=1&offset=1');
-    expect(page.total).toBe(4);
+    // The three changes and the sign-in of the member
+    expect(page.total).toBe(5);
     expect(page.items).toHaveLength(1);
   });
 });

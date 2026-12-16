@@ -69,4 +69,16 @@ export class PostgresApiTokensDatabase extends PostgresDatabaseBase implements A
     `.catch(normalizePostgresError);
     return result.count === 1;
   }
+
+  async addTokenIp(id: string, ip: string, at: Date) {
+    const added = await this.sql`
+      INSERT INTO api_token_ip (token_id, ip, first_seen_at) VALUES (${id}, ${ip}, ${at})
+      ON CONFLICT DO NOTHING
+    `.catch(normalizePostgresError);
+    if (added.count === 0) return 'known';
+    const rows = await this.sql<{ count: number }[]>`
+      SELECT COUNT(*)::int AS count FROM api_token_ip WHERE token_id = ${id}
+    `.catch(normalizePostgresError);
+    return rows[0]!.count > 1 ? 'new' : 'first';
+  }
 }

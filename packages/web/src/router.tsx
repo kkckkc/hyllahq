@@ -509,7 +509,8 @@ const auditLogRoute = createRoute({
       ...(text('actor') ? { actor: text('actor') } : {}),
       ...(date('from') ? { from: date('from') } : {}),
       ...(date('to') ? { to: date('to') } : {}),
-      ...(Number.isInteger(page) && page > 1 ? { page } : {})
+      ...(Number.isInteger(page) && page > 1 ? { page } : {}),
+      ...(text('export') ? { export: text('export') } : {})
     };
   },
   component: () => {

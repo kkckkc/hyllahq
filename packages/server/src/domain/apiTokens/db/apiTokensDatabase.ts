@@ -37,4 +37,9 @@ export type ApiTokensDatabase = {
   revokeToken(id: string, at: Date): Promise<boolean>;
   /** Atomically records the first use or a use at least one interval later. Returns whether it wrote. */
   recordUse(id: string, at: Date, ip: string | null): Promise<boolean>;
+  /**
+   * Remembers that the token was used from the address. `new` when it is one the token was not
+   * used from before, `first` when it is the only one it has been used from.
+   */
+  addTokenIp(id: string, ip: string, at: Date): Promise<'first' | 'new' | 'known'>;
 };

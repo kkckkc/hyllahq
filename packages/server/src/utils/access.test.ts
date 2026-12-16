@@ -70,7 +70,7 @@ describe('access rules on the contract', () => {
   it('never lets a view capability authorise a change', () => {
     const viewOnly = ['workspace.view', 'data.view', 'audit.view'];
     // Not GET, since each call starts a job, but the job only reads what the caller can see
-    const readOnlyJobs = ['transfers.exports.start'];
+    const readOnlyJobs = ['transfers.exports.start', 'audit.exports.create'];
     // Not GET, since up to 500 ids or identifiers do not fit in a URL; it only reads
     const readOnlyLookups = ['records.lookup'];
     // A webhook belongs to its owner and sees no more than they can; it changes no workspace data

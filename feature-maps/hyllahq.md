@@ -480,7 +480,15 @@
       Workspace administrators can search and filter a log of who changed what and when, with the old and new value,
       covering attribute, group, entity type, family, variant definition, locale, channel, catalog, category tree and
       category changes (each as a numbered version of its definition), record create, update, move, merge and delete
-      (including which catalogs a record is in), value changes, and changes to workspace members and roles.
+      (including which catalogs a record is in), value changes, and changes to workspace members and roles. The log
+      also shows security events about the workspace's members and API tokens, such as sign-ins, failed sign-ins,
+      lockouts and use of a token from a new address. The installation can limit how long changes are kept.
+    - @id:hh.catalog.audit-export
+      Users who can view the audit log can download it, filtered or for the last 90 days, as CSV or JSON lines.
+      Large exports run as a job, and the inbox links to the file when it is ready.
+    - @id:hh.access.security-alerts
+      Workspace administrators are told in the inbox and by email when a member's sign-in is locked, a used sign-in
+      token is presented again or an API token is used from a new address. Each can turn these off.
 
   - @id:hh.assets
     Each workspace has a library of images, videos and documents.

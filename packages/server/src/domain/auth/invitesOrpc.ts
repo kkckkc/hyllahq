@@ -69,9 +69,11 @@ const recordInviteEvent = (
   db: DatabaseAdapter,
   context: Context,
   type: 'invite_created' | 'invite_revoked',
+  workspaceId: string,
   email: string
 ) =>
   recordSecurityEvent(db, {
+    workspaceId,
     type,
     username: email,
     user_id: null,
@@ -131,7 +133,7 @@ const router = base.router({
         await tx.auth.createInvite(invite);
         await enqueueJob(tx, inviteEmailJob, { inviteId: invite.id });
       });
-      await recordInviteEvent(db, context, 'invite_created', email);
+      await recordInviteEvent(db, context, 'invite_created', input.workspace, email);
       return toInvite(db, invite);
     }),
 
@@ -160,7 +162,7 @@ const router = base.router({
       const { db } = context;
       const invite = await openInviteOf(db, input.workspace, input.invite_id);
       await db.auth.closeInvite(invite.id, 'revoked', ['pending', 'declined']);
-      await recordInviteEvent(db, context, 'invite_revoked', invite.email);
+      await recordInviteEvent(db, context, 'invite_revoked', input.workspace, invite.email);
       return { ok: true };
     })
   }

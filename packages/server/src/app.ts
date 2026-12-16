@@ -151,7 +151,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createCategoriesHandler(deps.db));
   app.use(createRelationsHandler(deps.db));
   app.use(createRequirementsHandler(deps.db));
-  app.use(createAuditHandler(deps.db));
+  app.use(createAuditHandler(deps.db, deps.config.auditRetentionDays));
   app.use(createHistoryHandler(deps.db));
   app.use(createVariantsHandler(deps.db));
   app.use(createChannelsHandler(deps.db, storage));

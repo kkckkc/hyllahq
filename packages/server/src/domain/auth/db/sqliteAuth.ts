@@ -284,6 +284,30 @@ export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDataba
     );
   }
 
+  async linkSecurityEvent(
+    eventId: string,
+    to: { workspaceId?: string | undefined; userId: string | null }
+  ) {
+    if (to.workspaceId !== undefined) {
+      this.run(
+        `INSERT INTO security_event_workspace (event_id, workspace_id)
+         SELECT ?, id FROM workspace WHERE id = ?`,
+        [eventId, to.workspaceId]
+      );
+    } else if (to.userId !== null) {
+      this.run(
+        `INSERT INTO security_event_workspace (event_id, workspace_id)
+         SELECT DISTINCT ?, workspace_id FROM member_grant WHERE user_id = ?`,
+        [eventId, to.userId]
+      );
+    }
+    return this.all(
+      'SELECT workspace_id FROM security_event_workspace WHERE event_id = ?',
+      [eventId],
+      row => row['workspace_id'] as string
+    );
+  }
+
   async listSecurityEvents() {
     return this.all('SELECT * FROM auth_security_event ORDER BY occurred_at, id', [], mapEvent);
   }

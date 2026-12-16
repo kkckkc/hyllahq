@@ -78,12 +78,30 @@ export const createAuthMiddleware = (
             : null;
     if (problem !== null || !user) {
       await recordSecurityEvent(db, {
+        workspaceId: token.workspace_id,
         type: 'api_token_rejected',
         username: user?.username ?? token.user_id,
         user_id: token.user_id,
         client_ip: clientIp
       });
       throw unauthorized('Invalid or expired API token');
+    }
+
+    // Checked whenever the address differs from the recorded one, which is not written every time
+    if (
+      clientIp !== null &&
+      clientIp !== token.last_used_ip &&
+      (await db.apiTokens.addTokenIp(token.id, clientIp, now)) === 'new'
+    ) {
+      await recordSecurityEvent(db, {
+        workspaceId: token.workspace_id,
+        type: 'api_token_new_location',
+        tokenName: token.name,
+        target_token_id: token.id,
+        username: user.username,
+        user_id: user.id,
+        client_ip: clientIp
+      });
     }
 
     if (

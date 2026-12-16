@@ -14,7 +14,9 @@ export const NOTIFICATION_KINDS = [
   'comment.mention',
   'comment.reply',
   'job.failed',
-  'channel.rejected'
+  'channel.rejected',
+  'security.alert',
+  'audit.export_ready'
 ] as const;
 export const notificationKindSchema = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof notificationKindSchema>;
@@ -30,7 +32,8 @@ export const NOTIFICATION_EVENTS = [
   'job_finished',
   'view_changes',
   'asset_rights',
-  'release_rollback'
+  'release_rollback',
+  'security_alerts'
 ] as const;
 export const notificationEventSchema = z.enum(NOTIFICATION_EVENTS);
 export type NotificationEvent = z.infer<typeof notificationEventSchema>;
@@ -47,7 +50,9 @@ const KIND_EVENTS: Record<NotificationKind, NotificationEvent> = {
   'view.changed': 'view_changes',
   'asset.rights_expiring': 'asset_rights',
   'asset.rights_expired': 'asset_rights',
-  'release.rollback': 'release_rollback'
+  'release.rollback': 'release_rollback',
+  'security.alert': 'security_alerts',
+  'audit.export_ready': 'job_finished'
 };
 export const eventOfKind = (kind: NotificationKind) => KIND_EVENTS[kind];
 
@@ -59,7 +64,8 @@ const EMAILED_BY_DEFAULT: readonly NotificationEvent[] = [
   'mentions',
   'review_assigned',
   'job_failed',
-  'channel_rejections'
+  'channel_rejections',
+  'security_alerts'
 ];
 
 /** What applies until the user chooses otherwise. */
