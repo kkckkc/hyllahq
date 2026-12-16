@@ -92,11 +92,13 @@ export class PostgresQualityDatabase extends PostgresDatabaseBase implements Qua
     const ofType = this.sql`
       SELECT id FROM entity WHERE workspace_id = ${workspaceId} AND entity_type_id = ${entityTypeId}
     `;
-    await this.sql`
-      DELETE FROM quality_score WHERE workspace_id = ${workspaceId} AND entity_id IN (${ofType})
-    `.catch(normalizePostgresError);
+    // The marks first: removing one waits for an evaluation that holds it, so that the scores it
+    // saves are seen and removed below
     await this.sql`
       DELETE FROM quality_stale WHERE workspace_id = ${workspaceId} AND entity_id IN (${ofType})
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM quality_score WHERE workspace_id = ${workspaceId} AND entity_id IN (${ofType})
     `.catch(normalizePostgresError);
   }
 
@@ -178,22 +180,31 @@ export class PostgresQualityDatabase extends PostgresDatabaseBase implements Qua
     return rows.length > 0;
   }
 
-  async claimStale(now: Date, leaseUntil: Date, limit: number) {
+  async claimStale(now: Date, leaseUntil: Date, limit: number, claim: string) {
     const rows = await this.sql<StaleEntity[]>`
-      UPDATE quality_stale SET next_attempt_at = ${leaseUntil}
+      UPDATE quality_stale SET next_attempt_at = ${leaseUntil}, claim = ${claim}
       WHERE (workspace_id, entity_id) IN (
         SELECT workspace_id, entity_id FROM quality_stale WHERE next_attempt_at <= ${now}
         ORDER BY next_attempt_at, entity_id LIMIT ${limit} FOR UPDATE SKIP LOCKED
       )
-      RETURNING workspace_id, entity_id, token, attempts
+      RETURNING workspace_id, entity_id, token, claim, attempts
     `.catch(normalizePostgresError);
     return [...rows];
+  }
+
+  async holdsStale(stale: StaleEntity) {
+    const rows = await this.sql`
+      SELECT 1 FROM quality_stale WHERE workspace_id = ${stale.workspace_id}
+        AND entity_id = ${stale.entity_id} AND token = ${stale.token} AND claim = ${stale.claim}
+      FOR UPDATE
+    `.catch(normalizePostgresError);
+    return rows.length > 0;
   }
 
   async clearStale(stale: StaleEntity) {
     await this.sql`
       DELETE FROM quality_stale WHERE workspace_id = ${stale.workspace_id}
-        AND entity_id = ${stale.entity_id} AND token = ${stale.token}
+        AND entity_id = ${stale.entity_id} AND token = ${stale.token} AND claim = ${stale.claim}
     `.catch(normalizePostgresError);
   }
 
@@ -201,7 +212,7 @@ export class PostgresQualityDatabase extends PostgresDatabaseBase implements Qua
     await this.sql`
       UPDATE quality_stale SET next_attempt_at = ${at}, attempts = ${stale.attempts}
       WHERE workspace_id = ${stale.workspace_id} AND entity_id = ${stale.entity_id}
-        AND token = ${stale.token}
+        AND token = ${stale.token} AND claim = ${stale.claim}
     `.catch(normalizePostgresError);
   }
 
