@@ -12,6 +12,8 @@ import type { AiConfig, WebhookConfig } from '../../config';
 import { createLogger } from '../../utils/logger';
 import { decryptSecret } from '../ai/aiEncryption';
 import { exportChannel } from '../channels/channelExport';
+import { enqueueJob } from '../jobs/enqueueJob';
+import { loadLineage, recordListings } from '../listings/listingService';
 import { type JobDefinition, LeaseLostError } from '../jobs/jobDefinition';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { canReadReleases, captureAccess, mayApproveRelease } from '../releases/releaseAccess';
@@ -21,7 +23,12 @@ import { runAccess } from '../transfers/transferSupport';
 import { reachAtStart } from '../transfers/runAuthority';
 import type { DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
 import { DeliveryError, scrubMessage } from './deliveryErrors';
-import { buildDeliveryFile, buildRollbackFile } from './deliveryOutput';
+import {
+  buildDeliveryFile,
+  buildDelistFile,
+  buildRollbackFile,
+  type DeliveryFile
+} from './deliveryOutput';
 import { checkDelivery, type validateDelivery } from './deliveryValidation';
 import type { DeliverySender } from './senders/deliverySender';
 import { storeDeliveryFile } from './senders/fileSender';
@@ -41,6 +48,45 @@ export type DeliveryPayload = z.infer<typeof deliveryPayloadSchema>;
 export const deliveryJobType = {
   type: DELIVERY_JOB_TYPE,
   payloadSchema: deliveryPayloadSchema
+};
+
+/**
+ * Queues a delivery that takes the archived records off the target, when it holds any. A target
+ * with a delivery underway gets it once that one succeeds.
+ */
+export const queueDelistRun = async (
+  tx: DatabaseAdapter,
+  target: DeliveryTargetDb,
+  createdBy: string
+) => {
+  if (!target.enabled || (await tx.deliveries.hasActiveRun(target.id))) return null;
+  if ((await tx.listings.pending(target.workspace_id, target.id)).length === 0) return null;
+  const job = await enqueueJob(
+    tx,
+    deliveryJobType,
+    { target_id: target.id },
+    { workspaceId: target.workspace_id, createdBy }
+  );
+  const run: DeliveryRunDb = {
+    id: randomUUID(),
+    target_id: target.id,
+    release_id: null,
+    job_run_id: job.id,
+    trigger_kind: 'manual',
+    delist: true,
+    status: 'queued',
+    records: 0,
+    rejected_records: 0,
+    validation_reach: null,
+    bytes: 0,
+    file_id: null,
+    error: null,
+    created_at: new Date(),
+    started_at: null,
+    finished_at: null
+  };
+  await tx.deliveries.createRun(run);
+  return run;
 };
 
 export type DeliverySenders = Record<'http' | 's3' | 'sftp', DeliverySender>;
@@ -122,6 +168,7 @@ export const createDeliveryJob = (
           release_id: null,
           job_run_id: context.runId,
           trigger_kind: 'schedule',
+          delist: false,
           status: 'queued',
           records: 0,
           rejected_records: 0,
@@ -154,6 +201,7 @@ export const createDeliveryJob = (
     let rejectedRecords = 0;
     let delivered: ExportedEntity[] = [];
     let rollback: PlannedTarget['rollback'];
+    let delisted: string[] = [];
     const saveOutcome = async (
       result: Pick<DeliveryRunDb, 'status' | 'error' | 'records' | 'bytes'>,
       store?: (tx: DatabaseAdapter) => Promise<string>
@@ -162,14 +210,32 @@ export const createDeliveryJob = (
         const finishedAt = new Date();
         const fileId = store === undefined ? null : await store(tx);
         if (result.status === 'succeeded') {
-          await recordRollbackDelivery(
-            tx,
-            target,
-            started,
-            delivered,
-            rollback?.operations,
-            finishedAt
-          );
+          const operations = started.delist
+            ? delisted.map(entity_id => ({
+                entity_id,
+                operation: 'unpublish' as const,
+                level: null,
+                values: null
+              }))
+            : rollback?.operations;
+          await recordRollbackDelivery(tx, target, started, delivered, operations, finishedAt);
+          await recordListings(tx, {
+            workspaceId: target.workspace_id,
+            targetId: target.id,
+            runId: started.id,
+            at: finishedAt,
+            rows: started.delist
+              ? []
+              : operations === undefined
+                ? delivered
+                : operations.flatMap(({ entity_id, level, values }) =>
+                    values === null ? [] : [{ entity_id, level: level!, values }]
+                  ),
+            unpublished:
+              operations?.filter(item => item.operation === 'unpublish').map(i => i.entity_id) ??
+              [],
+            replaces: target.format === 'google_xml' && !started.delist
+          });
           if (releaseId !== null) await tx.releases.markPublished(releaseId, finishedAt);
         }
         await tx.deliveries.replaceRejections(started.id, rejections);
@@ -181,19 +247,101 @@ export const createDeliveryJob = (
           validation_reach: validationReach,
           finished_at: result.status === 'queued' ? null : finishedAt
         });
+        // What was archived since the last delivery follows it
+        if (result.status === 'succeeded') {
+          await queueDelistRun(tx, target, target.owner_user_id);
+        }
         return { checkpoint: null, done: 0 };
       });
     };
 
-    try {
-      const { access, userId, workspaceId } = await runAccess(
-        db,
-        target.workspace_id,
-        target.owner_user_id,
-        { reach: target.reach, token_grant: null }
+    let owner: Awaited<ReturnType<typeof runAccess>> | undefined;
+    const send = async (file: DeliveryFile) => {
+      const { userId, workspaceId } = owner!;
+      const secret = target.method === 'file' ? null : secretOf(target, env);
+      await context.commitChunk(async tx => {
+        await markRollbackSend(tx, target, started.id, rollback?.generation);
+        return { checkpoint: context.checkpoint, done: 0 };
+      });
+      context.signal.throwIfAborted();
+
+      if (target.method !== 'file') {
+        try {
+          await senders[target.method]({
+            config: target.config,
+            secret: secret!,
+            file,
+            deliveryId: started.id,
+            network: env.webhooks,
+            signal: context.signal
+          });
+        } catch (error) {
+          if (error instanceof DeliveryError) {
+            throw new DeliveryError(scrubMessage(error.message, [secret!]), error.permanent);
+          }
+          throw new DeliveryError(
+            scrubMessage((error as Error).message ?? 'The delivery failed', [secret!])
+          );
+        }
+      }
+      await saveOutcome(
+        { status: 'succeeded', error: null, records: file.records, bytes: file.bytes.byteLength },
+        target.method === 'file'
+          ? tx => storeDeliveryFile(tx, { workspaceId, runId: context.runId, userId }, file)
+          : undefined
       );
+      return { records: file.records, bytes: file.bytes.byteLength };
+    };
+
+    try {
+      owner = await runAccess(db, target.workspace_id, target.owner_user_id, {
+        reach: target.reach,
+        token_grant: null
+      });
+      const { access, workspaceId } = owner;
       const channel = await db.locales.getChannel(target.workspace_id, target.channel_code);
       if (channel === null) throw new PermanentJobError('The channel is gone');
+      if (started.delist) {
+        const pending = await db.listings.pending(workspaceId, target.id);
+        delisted = pending.map(listing => listing.entity_id);
+        if (pending.length === 0) {
+          await saveOutcome({ status: 'succeeded', error: null, records: 0, bytes: 0 });
+          return { records: 0, bytes: 0 };
+        }
+        let file: DeliveryFile;
+        if (target.format === 'google_xml') {
+          const gone = new Set(delisted);
+          const kept = (await db.listings.listed(target.id))
+            .filter(listing => !gone.has(listing.entity_id))
+            .map(listing => listing.row);
+          // The file is the whole feed; what it reports is what was taken off
+          file = {
+            ...buildDeliveryFile(
+              kept,
+              target.format,
+              channel.code,
+              started.created_at,
+              target.output_template,
+              { locale: target.locale, title: channel.label, publicAppUrl: env.publicAppUrl }
+            ),
+            records: pending.length
+          };
+        } else {
+          const archives = await db.listings.getArchives(workspaceId, [
+            ...new Set(pending.flatMap(item => [item.entity_id, item.root_id]))
+          ]);
+          const redirects = new Map(archives.map(item => [item.entity_id, item.redirect_url]));
+          file = buildDelistFile(
+            pending.map(({ entity_id, root_id }) => ({
+              entity_id,
+              redirect_url: redirects.get(entity_id) ?? redirects.get(root_id) ?? null
+            })),
+            target.format,
+            started.id
+          );
+        }
+        return await send(file);
+      }
       let entities: ExportedEntity[];
       let checkedPlan: ReturnType<typeof validateDelivery> | undefined;
       if (releaseId === null) {
@@ -267,7 +415,12 @@ export const createDeliveryJob = (
         if (validation.accepted.length === 0)
           throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
       }
-      delivered = validation.accepted;
+      // A record archived after a release was captured is still pulled from it
+      if (releaseId === null) delivered = validation.accepted;
+      else {
+        const { isArchived } = await loadLineage(db, workspaceId);
+        delivered = validation.accepted.filter(entity => !isArchived(entity.entity_id));
+      }
       const file =
         rollback === undefined
           ? buildDeliveryFile(
@@ -286,39 +439,7 @@ export const createDeliveryJob = (
               target.output_template
             );
 
-      const secret = target.method === 'file' ? null : secretOf(target, env);
-      await context.commitChunk(async tx => {
-        await markRollbackSend(tx, target, started.id, rollback?.generation);
-        return { checkpoint: context.checkpoint, done: 0 };
-      });
-      context.signal.throwIfAborted();
-
-      if (target.method !== 'file') {
-        try {
-          await senders[target.method]({
-            config: target.config,
-            secret: secret!,
-            file,
-            deliveryId: started.id,
-            network: env.webhooks,
-            signal: context.signal
-          });
-        } catch (error) {
-          if (error instanceof DeliveryError) {
-            throw new DeliveryError(scrubMessage(error.message, [secret!]), error.permanent);
-          }
-          throw new DeliveryError(
-            scrubMessage((error as Error).message ?? 'The delivery failed', [secret!])
-          );
-        }
-      }
-      await saveOutcome(
-        { status: 'succeeded', error: null, records: file.records, bytes: file.bytes.byteLength },
-        target.method === 'file'
-          ? tx => storeDeliveryFile(tx, { workspaceId, runId: context.runId, userId }, file)
-          : undefined
-      );
-      return { records: file.records, bytes: file.bytes.byteLength };
+      return await send(file);
     } catch (error) {
       if (error instanceof LeaseLostError || context.signal.aborted) throw error;
       const message = messageOf(error);

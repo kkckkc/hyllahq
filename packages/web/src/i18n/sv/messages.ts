@@ -2,6 +2,7 @@ import { systemRoles } from './systemRoles';
 import { components } from './components';
 import { ai } from './ai';
 import { account } from './account';
+import { archive } from './archive';
 import { assets } from './assets';
 import { attributes } from './attributes';
 import { attributeTypes } from './attributeTypes';
@@ -46,6 +47,7 @@ export const sv = {
   components,
   ai,
   account,
+  archive,
   assets,
   attributes,
   attributeTypes,

@@ -162,6 +162,10 @@ export type TranslationsDatabase = {
     status: Extract<TranslationJobItemStatus, 'failed' | 'cancelled'>,
     error: string | null
   ): Promise<number>;
+  /** How many values of the records are at a service. */
+  countSentItems(workspaceId: string, entityIds: readonly string[]): Promise<number>;
+  /** Cancels the values of the records still at a service. */
+  cancelSentItems(workspaceId: string, entityIds: readonly string[]): Promise<void>;
   countItems(jobIds: readonly string[]): Promise<TranslationJobItemCount[]>;
   /** The items whose translation a change request proposes. */
   listItemsOfRequest(workspaceId: string, requestId: string): Promise<TranslationJobItemDb[]>;

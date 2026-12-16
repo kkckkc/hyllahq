@@ -6,6 +6,7 @@ import type {
 import type { DatabaseAdapter } from '../../db/database';
 import { readTitles } from '../variants/variantTree';
 import { checkDelivery } from '../deliveries/deliveryValidation';
+import { loadLineage } from '../listings/listingService';
 import type { PlannedTarget, ReleaseSummary } from './db/releasesDatabase';
 import { describeTarget, fingerprint, publicationOf, targetVersion } from './publicationPlan';
 import { rollbackDestination } from './rollbackHistory';
@@ -77,6 +78,7 @@ export const buildRollback = async (
     rows.push({ target_id, product_id, operation: null, blocker });
   };
   if (targetIds.length === 0) blocked(null, null, 'history_unavailable');
+  const lineage = await loadLineage(db, workspace);
 
   for (const id of targetIds) {
     const target = await db.deliveries.getTarget(workspace, source.channel_code, id, lock);
@@ -147,6 +149,10 @@ export const buildRollback = async (
         continue;
       }
       const restores = changes.flatMap(change => (change.before ? [change.before] : []));
+      if (restores.some(row => lineage.isArchived(row.entity_id))) {
+        blocked(id, product, 'archived');
+        continue;
+      }
       if (checkDelivery(restores, target).rejections.length > 0) {
         blocked(id, product, 'validation_failed');
         continue;

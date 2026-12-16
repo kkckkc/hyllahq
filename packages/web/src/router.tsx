@@ -44,6 +44,7 @@ import { WorkspacesPage } from './workspaces/WorkspacesPage';
 import { HomePage } from './routes/HomePage';
 import { entityStatuses } from '@hyllahq/api-types/entitiesContract';
 import { ViewRedirect } from './catalog/views/ViewRedirect';
+import { ArchivedPage } from './catalog/ArchivedPage';
 import { CatalogPage, type CatalogSearch } from './catalog/CatalogPage';
 import { parseAttributeFilters } from './catalog/facetFilters';
 import { RecordGridPage } from './catalog/grid/RecordGridPage';
@@ -244,6 +245,12 @@ const gridRoute = createRoute({
       search={gridRoute.useSearch()}
     />
   )
+});
+
+const archivedRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: 'catalog/$entityTypeId/archived',
+  component: () => <ArchivedPage entityTypeId={archivedRoute.useParams().entityTypeId} />
 });
 
 const newEntityRoute = createRoute({
@@ -747,6 +754,7 @@ export const router = createRouter({
         accountRoute,
         catalogRoute,
         gridRoute,
+        archivedRoute,
         newEntityRoute,
         entityRoute,
         attributesRoute.addChildren([

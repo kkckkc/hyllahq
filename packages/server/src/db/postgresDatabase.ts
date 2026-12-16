@@ -34,6 +34,7 @@ import { PostgresAssetLinksDatabase } from '../domain/assets/db/postgresAssetLin
 import { PostgresAssetsDatabase } from '../domain/assets/db/postgresAssets';
 import { PostgresWebhooksDatabase } from '../domain/webhooks/db/postgresWebhooks';
 import { PostgresWorkspaceDatabase } from '../domain/workspace/db/postgresWorkspace';
+import { PostgresListingsDatabase } from '../domain/listings/db/postgresListings';
 import { PostgresReleasesDatabase } from '../domain/releases/db/postgresReleases';
 import type { DatabaseAdapter } from './database';
 import { runPostgresMigrations } from './migrate';
@@ -53,6 +54,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   catalogs: new PostgresCatalogsDatabase(sql),
   deliveries: new PostgresDeliveriesDatabase(sql),
   releases: new PostgresReleasesDatabase(sql),
+  listings: new PostgresListingsDatabase(sql),
   rejections: new PostgresRejectionsDatabase(sql),
   externalIdentifiers: new PostgresExternalIdentifiersDatabase(sql),
   variants: new PostgresVariantsDatabase(sql),
@@ -131,6 +133,7 @@ export const createPostgresDatabase = async (
     catalogs: new PostgresCatalogsDatabase(sql),
     deliveries: new PostgresDeliveriesDatabase(sql),
     releases: new PostgresReleasesDatabase(sql),
+    listings: new PostgresListingsDatabase(sql),
     rejections: new PostgresRejectionsDatabase(sql),
     externalIdentifiers: new PostgresExternalIdentifiersDatabase(sql),
     variants: new PostgresVariantsDatabase(sql),

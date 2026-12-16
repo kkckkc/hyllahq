@@ -26,6 +26,8 @@ export const channels: Translation<typeof en.channels> = {
   rollback_newer_delivery: 'En nyare leverans ändrade produkten',
   rollback_validation_failed: 'Tidigare värden klarar inte målets validering',
   rollback_unknown_product: 'Produkten saknas i leveranshistoriken',
+  delistRun: 'Borttagning',
+  rollback_archived: 'Produkten är arkiverad',
   publication_checking: 'Kontrollerar produkter',
   publication_checked: 'Klar att bekräfta',
   publication_confirming: 'Förbereder publiceringen',

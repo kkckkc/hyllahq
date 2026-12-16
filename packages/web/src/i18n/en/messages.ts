@@ -6,6 +6,7 @@ import { passwordRules } from './passwordRules';
 import { criteria } from './criteria';
 import { permissions } from './permissions';
 import { types } from './types';
+import { archive } from './archive';
 import { assets } from './assets';
 import { attributeTypes } from './attributeTypes';
 import { attributes } from './attributes';
@@ -47,6 +48,7 @@ export const en = {
   components,
   ai,
   account,
+  archive,
   assets,
   attributeTypes,
   attributes,

@@ -407,37 +407,45 @@ export const CatalogPage = ({
                 {t('catalog.newRecord')}
               </Button>
             )}
-            {(canEdit || canSaveView) && (
-              <Menu>
-                <MenuTrigger
-                  render={
-                    <Button variant="outline" tone="neutral" aria-label={t('common.moreActions')} />
+            <Menu>
+              <MenuTrigger
+                render={
+                  <Button variant="outline" tone="neutral" aria-label={t('common.moreActions')} />
+                }
+              >
+                <MoreIcon />
+              </MenuTrigger>
+              <MenuContent align="end">
+                {canEdit && (
+                  <MenuItem
+                    onClick={() =>
+                      void navigate({
+                        to: '/$workspace/catalog/$entityTypeId/grid',
+                        params: { workspace, entityTypeId },
+                        search
+                      })
+                    }
+                  >
+                    {view ? t('catalog.openInBulkEdit', { total }) : t('catalog.bulkEdit')}
+                  </MenuItem>
+                )}
+                {canSaveView && (
+                  <MenuItem onClick={() => setSavingView(true)}>
+                    {view ? t('catalog.saveAsNewView') : t('catalog.saveView')}
+                  </MenuItem>
+                )}
+                <MenuItem
+                  onClick={() =>
+                    void navigate({
+                      to: '/$workspace/catalog/$entityTypeId/archived',
+                      params: { workspace, entityTypeId }
+                    })
                   }
                 >
-                  <MoreIcon />
-                </MenuTrigger>
-                <MenuContent align="end">
-                  {canEdit && (
-                    <MenuItem
-                      onClick={() =>
-                        void navigate({
-                          to: '/$workspace/catalog/$entityTypeId/grid',
-                          params: { workspace, entityTypeId },
-                          search
-                        })
-                      }
-                    >
-                      {view ? t('catalog.openInBulkEdit', { total }) : t('catalog.bulkEdit')}
-                    </MenuItem>
-                  )}
-                  {canSaveView && (
-                    <MenuItem onClick={() => setSavingView(true)}>
-                      {view ? t('catalog.saveAsNewView') : t('catalog.saveView')}
-                    </MenuItem>
-                  )}
-                </MenuContent>
-              </Menu>
-            )}
+                  {t('archive.pageTitle')}
+                </MenuItem>
+              </MenuContent>
+            </Menu>
           </PageHeader>
           {search.view !== undefined && views.data && !view && (
             <p role="alert">{t('catalog.thisViewIsNoLonger')}</p>

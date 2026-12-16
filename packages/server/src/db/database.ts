@@ -34,6 +34,7 @@ import type { EventsDatabase } from '../domain/events/db/eventsDatabase';
 import type { WebhooksDatabase } from '../domain/webhooks/db/webhooksDatabase';
 import type { WorkspaceDatabase } from '../domain/workspace/db/workspaceDatabase';
 
+import type { ListingsDatabase } from '../domain/listings/db/listingsDatabase';
 import type { ReleasesDatabase } from '../domain/releases/db/releasesDatabase';
 
 export type CoreDatabase = {
@@ -65,6 +66,7 @@ export type DatabaseAdapter = {
   catalogs: CatalogsDatabase;
   deliveries: DeliveriesDatabase;
   releases: ReleasesDatabase;
+  listings: ListingsDatabase;
   rejections: RejectionsDatabase;
   externalIdentifiers: ExternalIdentifiersDatabase;
   variants: VariantsDatabase;

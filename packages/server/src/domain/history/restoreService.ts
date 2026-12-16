@@ -28,6 +28,7 @@ import {
   recordChanges,
   type ChangeSetHandle
 } from './historyService';
+import { onArchived } from '../listings/onArchived';
 
 export class RestoreError extends Error {}
 
@@ -340,6 +341,9 @@ export const restoreEntity = async (
     if (fields.length > 0) {
       updated.updated_at = new Date();
       await tx.entities.updateEntity(updated);
+      if (updated.status === 'archived' && entity.status !== 'archived') {
+        await onArchived(tx, workspaceId, entityId, context.actor);
+      }
     }
     await recordEntityEvent(
       tx,

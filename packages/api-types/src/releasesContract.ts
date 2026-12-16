@@ -105,7 +105,8 @@ const rollbackBlocker = z.enum([
   'target_unavailable',
   'newer_delivery',
   'validation_failed',
-  'unknown_product'
+  'unknown_product',
+  'archived'
 ]);
 export type RollbackBlocker = z.infer<typeof rollbackBlocker>;
 

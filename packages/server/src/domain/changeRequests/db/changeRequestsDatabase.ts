@@ -51,6 +51,8 @@ export type ChangeRequestsDatabase = {
   listItems(requestId: string): Promise<ChangeRequestItemDb[]>;
   /** Most recently changed first. */
   listRequests(workspaceId: string, filter: ChangeRequestFilter): Promise<ChangeRequestDb[]>;
+  /** The drafts and pending requests of the records, whoever wrote them. */
+  listOpen(workspaceId: string, entityIds: readonly string[]): Promise<ChangeRequestDb[]>;
   /** Saves the request if its status still matches what the caller read. */
   updateRequest(request: ChangeRequestDb, previousStatus: ChangeRequestStatus): Promise<boolean>;
   /** Gives every request of a record to another, for when the two are merged. */

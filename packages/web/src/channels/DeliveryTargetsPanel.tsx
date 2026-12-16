@@ -99,6 +99,7 @@ const RunsTable = ({
               <TableRow key={run.id}>
                 <TableCell>{STATUS_LABELS[run.status]}</TableCell>
                 <TableCell>
+                  {run.delist && t('channels.delistRun')}
                   {run.release_id === null ? null : (
                     <ReleaseHistoryLabel channel={channel} id={run.release_id} />
                   )}

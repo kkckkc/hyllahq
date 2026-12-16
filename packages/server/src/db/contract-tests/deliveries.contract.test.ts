@@ -88,6 +88,7 @@ for (const { driver, create, skip } of databases) {
       release_id: null,
       job_run_id: null,
       trigger_kind: 'manual' as const,
+      delist: false,
       status: 'queued' as const,
       records: 0,
       rejected_records: 0,

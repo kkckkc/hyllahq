@@ -237,6 +237,7 @@ const advanceDelivery = async (
       release_id: id,
       job_run_id: job.id,
       trigger_kind: 'schedule',
+      delist: false,
       status: 'queued',
       records: 0,
       rejected_records: 0,

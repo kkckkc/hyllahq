@@ -1,0 +1,142 @@
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { DatabaseAdapter } from '../database';
+import { databases } from './databases';
+
+const now = new Date('2026-01-01T12:00:00.000Z');
+const later = new Date('2026-01-02T12:00:00.000Z');
+
+for (const { driver, create, skip } of databases) {
+  describe.skipIf(skip)(`listings (${driver})`, () => {
+    let db: DatabaseAdapter;
+    let dispose: () => Promise<void>;
+
+    const entity = (id: string, parent: string | null = null) => ({
+      id,
+      workspace_id: 'default',
+      entity_type_id: 'type',
+      family_id: 'family',
+      parent_id: parent,
+      variant_definition_id: null,
+      axis_key: null,
+      status: 'active' as const,
+      created_at: now,
+      updated_at: now
+    });
+    const sent = (id: string, root = id) => ({
+      entity_id: id,
+      root_id: root,
+      row: { entity_id: id, level: 0, values: { name: id } }
+    });
+    const archive = (id: string, parent: string | null = null, at = now) =>
+      db.entities.updateEntity({ ...entity(id, parent), status: 'archived', updated_at: at });
+
+    beforeEach(async () => {
+      ({ db, dispose } = await create());
+      await db.entities.createEntityType({
+        id: 'type',
+        workspace_id: 'default',
+        code: 'product',
+        plugin: null,
+        label: 'Product',
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+      await db.entities.createFamily({
+        id: 'family',
+        workspace_id: 'default',
+        entity_type_id: 'type',
+        code: 'default',
+        label: 'Default',
+        is_default: true,
+        sort_order: 0,
+        created_at: now,
+        updated_at: now
+      });
+      await db.entities.createEntity(entity('root'));
+      await db.entities.createEntity(entity('variant', 'root'));
+      await db.entities.createEntity(entity('other'));
+    });
+
+    afterEach(() => dispose());
+
+    it('lists what a target holds until it is delisted', async () => {
+      const target = randomUUID();
+      await db.listings.record(
+        'default',
+        target,
+        [sent('variant', 'root'), sent('other')],
+        'run',
+        now
+      );
+      await db.listings.delist(target, ['other'], later);
+
+      expect(await db.listings.listed(target)).toMatchObject([
+        { entity_id: 'variant', root_id: 'root', row: { values: { name: 'variant' } } }
+      ]);
+      expect(await db.listings.listingsOf('default', ['root', 'other'])).toMatchObject([
+        { entity_id: 'other', delisted_at: later },
+        { entity_id: 'variant', delisted_at: null }
+      ]);
+
+      await db.listings.record('default', target, [sent('other')], 'next', later);
+      expect(await db.listings.listed(target)).toHaveLength(2);
+    });
+
+    it('has pending what is archived, below an archived record, or gone', async () => {
+      const target = randomUUID();
+      await db.listings.record(
+        'default',
+        target,
+        [sent('variant', 'root'), sent('other'), sent('merged')],
+        'run',
+        now
+      );
+      const pending = async () =>
+        (await db.listings.pending('default', target)).map(item => item.entity_id);
+      expect(await pending()).toEqual(['merged']);
+
+      await archive('root');
+      expect(await pending()).toEqual(['merged', 'variant']);
+    });
+
+    it('keeps when a record was archived for as long as it is', async () => {
+      await archive('other');
+      await db.listings.setArchiveDetails('default', 'other', {
+        archived_by: 'user',
+        reason: 'seasonal',
+        note: 'Sold out',
+        redirect_url: 'https://example.com'
+      });
+      await archive('other', null, later);
+      expect(await db.listings.getArchives('default', ['other', 'root'])).toEqual([
+        {
+          entity_id: 'other',
+          archived_at: now,
+          archived_by: 'user',
+          reason: 'seasonal',
+          note: 'Sold out',
+          redirect_url: 'https://example.com'
+        }
+      ]);
+
+      await db.entities.updateEntity(entity('other'));
+      expect(await db.listings.getArchives('default', ['other'])).toEqual([]);
+    });
+
+    it('keeps how long archived records stay', async () => {
+      expect(await db.listings.getDeleteAfterMonths('default')).toBe(12);
+      await db.listings.setDeleteAfterMonths('default', 3);
+      await db.listings.setDeleteAfterMonths('default', 0);
+      expect(await db.listings.getDeleteAfterMonths('default')).toBe(0);
+      expect(await db.listings.possiblyReleased('default', ['root'])).toEqual([]);
+    });
+
+    it('finds nothing open for records without reviews or translations', async () => {
+      expect(await db.changeRequests.listOpen('default', ['root'])).toEqual([]);
+      expect(await db.translations.countSentItems('default', ['root'])).toBe(0);
+      await db.translations.cancelSentItems('default', ['root']);
+    });
+  });
+}

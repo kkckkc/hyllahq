@@ -164,6 +164,7 @@ export const deliveryRunSchema = z.object({
   release_id: z.string().nullable().describe('The release sent, when visible to the caller'),
   status: deliveryRunStatusSchema,
   trigger: deliveryTriggerSchema,
+  delist: z.boolean().describe('Only takes archived records off the target'),
   records: z.number().int().describe('Records in the delivery'),
   rejected_records: z
     .number()

@@ -22,6 +22,8 @@ export const channels = {
   rollback_newer_delivery: 'A newer delivery changed this product',
   rollback_validation_failed: 'Previous values fail target validation',
   rollback_unknown_product: 'Product is missing from this delivery history',
+  delistRun: 'Delisting',
+  rollback_archived: 'The product is archived',
   publication_checking: 'Checking products',
   publication_checked: 'Ready to confirm',
   publication_confirming: 'Preparing the release',

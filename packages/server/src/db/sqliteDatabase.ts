@@ -34,6 +34,7 @@ import { SqliteAssetDeliveryDatabase } from '../domain/assets/db/sqliteAssetDeli
 import { SqliteAssetLinksDatabase } from '../domain/assets/db/sqliteAssetLinks';
 import { SqliteAssetsDatabase } from '../domain/assets/db/sqliteAssets';
 import { SqliteWorkspaceDatabase } from '../domain/workspace/db/sqliteWorkspace';
+import { SqliteListingsDatabase } from '../domain/listings/db/sqliteListings';
 import { SqliteReleasesDatabase } from '../domain/releases/db/sqliteReleases';
 import type { DatabaseAdapter } from './database';
 import { runSqliteMigrations } from './migrate';
@@ -74,7 +75,8 @@ const sqliteRepositories = (db: Database.Database): Omit<DatabaseAdapter, 'core'
   changeRequests: new SqliteChangeRequestsDatabase(db),
   comments: new SqliteCommentsDatabase(db),
   translations: new SqliteTranslationsDatabase(db),
-  releases: new SqliteReleasesDatabase(db)
+  releases: new SqliteReleasesDatabase(db),
+  listings: new SqliteListingsDatabase(db)
 });
 
 export const createSqliteDatabase = (path: string): DatabaseAdapter => {

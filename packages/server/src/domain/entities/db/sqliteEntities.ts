@@ -812,6 +812,7 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         entity.updated_at.toISOString()
       ]
     );
+    if (entity.status === 'archived') this.keepArchiveRecord(entity);
   }
 
   async updateEntity(
@@ -836,7 +837,26 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
         update.id
       ]
     );
+    if (result.changes === 1) this.keepArchiveRecord(update);
     return result.changes === 1;
+  }
+
+  /** A record holds when it was archived for as long as it is. */
+  private keepArchiveRecord(
+    entity: Pick<EntityDb, 'id' | 'workspace_id' | 'status' | 'updated_at'>
+  ) {
+    if (entity.status === 'archived') {
+      this.run(
+        `INSERT INTO entity_archive (entity_id, workspace_id, archived_at) VALUES (?, ?, ?)
+         ON CONFLICT (entity_id) DO NOTHING`,
+        [entity.id, entity.workspace_id, entity.updated_at.toISOString()]
+      );
+    } else {
+      this.run('DELETE FROM entity_archive WHERE workspace_id = ? AND entity_id = ?', [
+        entity.workspace_id,
+        entity.id
+      ]);
+    }
   }
 
   async deleteEntity(workspaceId: string, id: string) {

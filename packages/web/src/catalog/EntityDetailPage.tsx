@@ -51,6 +51,7 @@ import { CommentButton } from '../comments/CommentButton';
 import { entityThreadsQuery } from '../comments/commentQueries';
 import { CommentsPanel } from '../comments/CommentsPanel';
 import { isAtValue, openCount } from '../comments/threadSelection';
+import { ArchiveDialog } from './ArchiveDialog';
 import { AttributeValueField } from './AttributeValueField';
 import styles from './EntityDetailPage.module.css';
 import {
@@ -295,7 +296,9 @@ export const EntityDetailPage = ({
       locale: cellLocale,
       attributeGroups: attribute.group_ids
     });
-  const [dialog, setDialog] = useState<'delete' | 'merge' | 'move' | 'propose' | null>(null);
+  const [dialog, setDialog] = useState<'archive' | 'delete' | 'merge' | 'move' | 'propose' | null>(
+    null
+  );
   const openRequests = useQuery(entityChangeRequestsQuery(workspace, entityId));
   const [nextFamily, setNextFamily] = useState<string | null>(null);
 
@@ -621,7 +624,11 @@ export const EntityDetailPage = ({
                   <MenuGroupLabel>{t('common.status')}</MenuGroupLabel>
                   <MenuRadioGroup
                     value={entity.data.status}
-                    onValueChange={value => changeStatus.mutate(value as EntityStatus)}
+                    onValueChange={value => {
+                      // Archiving takes the record off channels, so it is shown first
+                      if (value === 'archived') setDialog('archive');
+                      else changeStatus.mutate(value as EntityStatus);
+                    }}
                   >
                     {entityStatuses.map(item => (
                       <MenuRadioItem key={item} value={item} disabled={changeStatus.isPending}>
@@ -1151,6 +1158,14 @@ export const EntityDetailPage = ({
           items={treeItems}
           attributes={attributes.data ?? []}
           onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'archive' && (
+        <ArchiveDialog
+          entityId={entityId}
+          title={title}
+          onClose={() => setDialog(null)}
+          onArchived={refreshEntity}
         />
       )}
       <ConfirmDialog

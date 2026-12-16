@@ -126,6 +126,16 @@ export class SqliteChangeRequestsDatabase
     );
   }
 
+  async listOpen(workspaceId: string, entityIds: readonly string[]) {
+    return this.all(
+      `SELECT * FROM change_request WHERE workspace_id = ? AND status IN ('draft', 'pending')
+         AND entity_id IN (SELECT value FROM json_each(?))
+       ORDER BY updated_at DESC, id`,
+      [workspaceId, JSON.stringify(entityIds)],
+      mapRequest
+    );
+  }
+
   async updateRequest(request: ChangeRequestDb, previousStatus: ChangeRequestDb['status']) {
     const result = this.run(
       `UPDATE change_request SET title = ?, status = ?, submitted_at = ?, decided_by = ?,

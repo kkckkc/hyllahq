@@ -22,6 +22,7 @@ const mapTarget = (row: Record<string, unknown>): DeliveryTargetDb => ({
 const mapRun = (row: Record<string, unknown>): DeliveryRunDb => ({
   ...(row as unknown as DeliveryRunDb),
   validation_reach: parse(row['validation_reach']),
+  delist: row['delist'] === 1,
   created_at: new Date(row['created_at'] as string),
   started_at: date(row['started_at']),
   finished_at: date(row['finished_at'])
@@ -119,8 +120,9 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
   async createRun(run: DeliveryRunDb) {
     this.run(
       `INSERT INTO delivery_run (id, target_id, release_id, job_run_id, trigger_kind, status, records, bytes,
-         file_id, error, created_at, started_at, finished_at, rejected_records, validation_reach)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         file_id, error, created_at, started_at, finished_at, rejected_records, validation_reach,
+         delist)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         run.id,
         run.target_id,
@@ -136,7 +138,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         iso(run.started_at),
         iso(run.finished_at),
         run.rejected_records,
-        json(run.validation_reach)
+        json(run.validation_reach),
+        run.delist ? 1 : 0
       ]
     );
   }
