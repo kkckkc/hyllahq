@@ -1,0 +1,53 @@
+import type { DatabaseAdapter } from '../../db/database';
+import type { ExportedEntity } from '../variants/flattenExport';
+
+/** Where each record of the workspace sits, for what lineage decides about it. */
+export const loadLineage = async (db: DatabaseAdapter, workspace: string) => {
+  const entities = await db.entities.listEntities(workspace, {});
+  const byId = new Map(entities.map(entity => [entity.id, entity]));
+  const chain = (id: string) => {
+    const found = [];
+    for (let entity = byId.get(id); entity; entity = byId.get(entity.parent_id ?? '')) {
+      found.push(entity);
+    }
+    return found;
+  };
+  return {
+    rootOf: (id: string) => chain(id).at(-1)?.id ?? id,
+    isArchived: (id: string) => chain(id).some(entity => entity.status === 'archived')
+  };
+};
+
+type Sent = {
+  workspaceId: string;
+  targetId: string;
+  runId: string;
+  at: Date;
+  rows: readonly ExportedEntity[];
+  unpublished: readonly string[];
+  /** The file holds everything the target has, so what it leaves out is gone. */
+  replaces: boolean;
+};
+
+/** Keeps what a target holds after a delivery that succeeded. */
+export const recordListings = async (db: DatabaseAdapter, sent: Sent) => {
+  const { workspaceId, targetId, runId, at, rows, replaces } = sent;
+  const unpublished = [...sent.unpublished];
+  if (replaces) {
+    const kept = new Set(rows.map(row => row.entity_id));
+    for (const listing of await db.listings.listed(targetId)) {
+      if (!kept.has(listing.entity_id)) unpublished.push(listing.entity_id);
+    }
+  }
+  if (rows.length > 0) {
+    const { rootOf } = await loadLineage(db, workspaceId);
+    await db.listings.record(
+      workspaceId,
+      targetId,
+      rows.map(row => ({ entity_id: row.entity_id, root_id: rootOf(row.entity_id), row })),
+      runId,
+      at
+    );
+  }
+  if (unpublished.length > 0) await db.listings.delist(targetId, unpublished, at);
+};

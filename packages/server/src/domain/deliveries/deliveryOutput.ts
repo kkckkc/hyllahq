@@ -127,6 +127,40 @@ export const buildDeliveryFile = (
   };
 };
 
+export type Delisting = { entity_id: string; redirect_url: string | null };
+
+/** The records to take off a target that does not receive everything it holds each time. */
+export const buildDelistFile = (
+  delistings: readonly Delisting[],
+  format: Exclude<DeliveryFormat, 'google_xml'>,
+  deliveryId: string
+): DeliveryFile => {
+  const csv = format === 'csv';
+  const content = csv
+    ? UTF8_BOM +
+      formatCsvRecord(['operation', 'entity_id', 'redirect_url']) +
+      delistings
+        .map(({ entity_id, redirect_url }) =>
+          formatCsvRecord(['unpublish', entity_id, redirect_url ?? ''])
+        )
+        .join('')
+    : JSON.stringify({
+        version: 1,
+        delivery_id: deliveryId,
+        operations: delistings.map(({ entity_id, redirect_url }) => ({
+          operation: 'unpublish',
+          entity_id,
+          redirect_url
+        }))
+      });
+  return {
+    name: `delist-v1-${deliveryId}.${format}`,
+    contentType: csv ? 'text/csv; charset=utf-8' : 'application/json',
+    bytes: Buffer.from(content, 'utf8'),
+    records: delistings.length
+  };
+};
+
 export const buildRollbackFile = (
   operations: readonly RollbackOperation[],
   format: DeliveryFormat,

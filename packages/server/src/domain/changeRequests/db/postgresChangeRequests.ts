@@ -79,6 +79,16 @@ export class PostgresChangeRequestsDatabase
     ];
   }
 
+  async listOpen(workspaceId: string, entityIds: readonly string[]) {
+    const rows = await this.sql<ChangeRequestDb[]>`
+      SELECT * FROM change_request
+      WHERE workspace_id = ${workspaceId} AND status IN ('draft', 'pending')
+        AND entity_id = ANY(${[...entityIds]}::text[])
+      ORDER BY updated_at DESC, id
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
   async updateRequest(request: ChangeRequestDb, previousStatus: ChangeRequestDb['status']) {
     const result = await this.sql`
       UPDATE change_request SET title = ${request.title}, status = ${request.status},

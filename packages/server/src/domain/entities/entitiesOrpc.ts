@@ -32,6 +32,8 @@ import {
   viewableAttributesAnywhere,
   viewableValues
 } from '../workspace/recordAccess';
+import { deletionRefusal } from '../listings/deletion';
+import { onArchived } from '../listings/onArchived';
 import { appliesToType, listDisplayValue } from './entityListValues';
 import { mergeEntities, previewMerge } from '../merges/mergeService';
 import { visibleMerge } from '../merges/mergedRecords';
@@ -720,6 +722,9 @@ const router = base.router({
       };
       await context.db.core.transaction(async tx => {
         await tx.entities.updateEntity(updated);
+        if (updated.status === 'archived' && current.status !== 'archived') {
+          await onArchived(tx, input.workspace, current.id, context.event.context.user!.id);
+        }
         await recordEntityEvent(
           tx,
           auditContext(context, input.workspace),
@@ -746,6 +751,8 @@ const router = base.router({
             await tx.entities.getEntity(input.workspace, input.id),
             'Entity not found'
           );
+          const refusal = await deletionRefusal(tx, input.workspace, current);
+          if (refusal !== null) throw new ORPCError('CONFLICT', { message: refusal });
           const catalogs =
             current.parent_id === null
               ? (await tx.catalogs.listForEntity(input.workspace, input.id)).map(c => c.code)

@@ -176,12 +176,24 @@ export const flattenToLevel = async (
     return depth;
   };
 
+  // Archived records, and everything below them, are off every channel
+  const isArchived = (id: string) => {
+    for (
+      let entity = byId.get(id);
+      entity !== undefined;
+      entity = byId.get(entity.parent_id ?? '')
+    ) {
+      if (entity.status === 'archived') return true;
+    }
+    return false;
+  };
+
   const shaping = await loadExportShaping(db, channel, locale);
   const reachFor = access === undefined ? undefined : await valueReachOf(db, access, workspaceId);
   const exported: ExportedEntity[] = [];
   for (const entity of entities) {
     const depth = depthOf(entity.id);
-    if (!isExportedAt(depth, level, parents.has(entity.id))) continue;
+    if (isArchived(entity.id) || !isExportedAt(depth, level, parents.has(entity.id))) continue;
     // A user limited to locales gets the records for which the locale is within reach
     if (
       access !== undefined &&

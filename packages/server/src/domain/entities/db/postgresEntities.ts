@@ -653,6 +653,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
 
   async createEntity(entity: EntityDb) {
     await this.sql`INSERT INTO entity ${this.sql(entity)}`.catch(normalizePostgresError);
+    if (entity.status === 'archived') await this.keepArchiveRecord(entity);
   }
 
   async updateEntity(
@@ -669,7 +670,26 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         variant_definition_id = COALESCE(${update.variant_definition_id ?? null}, variant_definition_id)
       WHERE workspace_id = ${update.workspace_id} AND id = ${update.id}
     `.catch(normalizePostgresError);
+    if (result.count === 1) await this.keepArchiveRecord(update);
     return result.count === 1;
+  }
+
+  /** A record holds when it was archived for as long as it is. */
+  private async keepArchiveRecord(
+    entity: Pick<EntityDb, 'id' | 'workspace_id' | 'status' | 'updated_at'>
+  ) {
+    if (entity.status === 'archived') {
+      await this.sql`
+        INSERT INTO entity_archive (entity_id, workspace_id, archived_at)
+        VALUES (${entity.id}, ${entity.workspace_id}, ${entity.updated_at})
+        ON CONFLICT (entity_id) DO NOTHING
+      `.catch(normalizePostgresError);
+    } else {
+      await this.sql`
+        DELETE FROM entity_archive
+        WHERE workspace_id = ${entity.workspace_id} AND entity_id = ${entity.id}
+      `.catch(normalizePostgresError);
+    }
   }
 
   async deleteEntity(workspaceId: string, id: string) {

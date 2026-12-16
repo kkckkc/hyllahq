@@ -323,6 +323,24 @@ export class SqliteTranslationsDatabase extends SqliteDatabaseBase implements Tr
     ).changes;
   }
 
+  async countSentItems(workspaceId: string, entityIds: readonly string[]) {
+    return this.get<{ count: number }>(
+      `SELECT COUNT(*) AS count FROM translation_job_item
+       WHERE workspace_id = ? AND status = 'sent'
+         AND entity_id IN (SELECT value FROM json_each(?))`,
+      [workspaceId, JSON.stringify(entityIds)]
+    )!.count;
+  }
+
+  async cancelSentItems(workspaceId: string, entityIds: readonly string[]) {
+    this.run(
+      `UPDATE translation_job_item SET status = 'cancelled'
+       WHERE workspace_id = ? AND status = 'sent'
+         AND entity_id IN (SELECT value FROM json_each(?))`,
+      [workspaceId, JSON.stringify(entityIds)]
+    );
+  }
+
   async countItems(jobIds: readonly string[]) {
     return this.all(
       `SELECT job_id, status, COUNT(*) AS count FROM translation_job_item

@@ -9,6 +9,7 @@ import { assetDeliveryContract } from './assetDeliveryContract';
 import { assetLinksContract } from './assetLinksContract';
 import { assetFilesContract, assetsContract } from './assetsContract';
 import { auditContract } from './auditContract';
+import { archiveContract } from './archiveContract';
 import { apiTokensContract } from './apiTokensContract';
 import { attributesContract } from './attributesContract';
 import { bulkActionsContract } from './bulkActionsContract';
@@ -87,6 +88,7 @@ export const protectedContract = {
   ...channelsContract,
   ...deliveriesContract,
   ...releasesContract,
+  ...archiveContract,
   ...localesContract,
   ...categoriesContract,
   ...relationsContract,

@@ -83,7 +83,9 @@ export const recordRollbackDelivery = async (
   target: DeliveryTargetDb,
   run: DeliveryRunDb,
   delivered: readonly ExportedEntity[],
-  operations: readonly RollbackOperation[] | undefined,
+  operations:
+    | readonly Pick<RollbackOperation, 'entity_id' | 'operation' | 'level' | 'values'>[]
+    | undefined,
   finishedAt: Date
 ) => {
   const current = await db.deliveries.getTarget(
@@ -99,13 +101,15 @@ export const recordRollbackDelivery = async (
     stored.uncertain_run === null || stored.uncertain_run === run.id
       ? stored
       : initialState(target, false);
-  if (run.release_id === null) {
+  // A delivery of live data is not something to roll back to; a delisting is known exactly
+  if (run.release_id === null && operations === undefined) {
     await db.releases.setRollbackState(target.id, initialState(target, false));
     return;
   }
 
   const rows = new Map(Object.entries(state.rows));
   if (operations === undefined) {
+    if (run.release_id === null) return;
     const roots = await db.releases.getRoots(run.release_id);
     const olderRuns = new Set(
       (await db.releases.listReceipts(run.release_id)).map(receipt => receipt.run_id)

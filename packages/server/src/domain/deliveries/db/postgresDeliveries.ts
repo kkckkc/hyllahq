@@ -79,10 +79,12 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
   async createRun(run: DeliveryRunDb) {
     await this.sql`
       INSERT INTO delivery_run (id, target_id, release_id, job_run_id, trigger_kind, status, records, bytes,
-        file_id, error, created_at, started_at, finished_at, rejected_records, validation_reach)
+        file_id, error, created_at, started_at, finished_at, rejected_records, validation_reach,
+        delist)
       VALUES (${run.id}, ${run.target_id}, ${run.release_id}, ${run.job_run_id}, ${run.trigger_kind}, ${run.status},
         ${run.records}, ${run.bytes}, ${run.file_id}, ${run.error}, ${run.created_at},
-        ${run.started_at}, ${run.finished_at}, ${run.rejected_records}, ${this.json(run.validation_reach)})
+        ${run.started_at}, ${run.finished_at}, ${run.rejected_records}, ${this.json(run.validation_reach)},
+        ${run.delist})
     `.catch(normalizePostgresError);
   }
 

@@ -256,6 +256,23 @@ export class PostgresTranslationsDatabase
     return result.count;
   }
 
+  async countSentItems(workspaceId: string, entityIds: readonly string[]) {
+    const [row] = await this.sql<{ count: number }[]>`
+      SELECT COUNT(*)::int AS count FROM translation_job_item
+      WHERE workspace_id = ${workspaceId} AND status = 'sent'
+        AND entity_id = ANY(${[...entityIds]}::text[])
+    `.catch(normalizePostgresError);
+    return row!.count;
+  }
+
+  async cancelSentItems(workspaceId: string, entityIds: readonly string[]) {
+    await this.sql`
+      UPDATE translation_job_item SET status = 'cancelled'
+      WHERE workspace_id = ${workspaceId} AND status = 'sent'
+        AND entity_id = ANY(${[...entityIds]}::text[])
+    `.catch(normalizePostgresError);
+  }
+
   async countItems(jobIds: readonly string[]) {
     const rows = await this.sql<TranslationJobItemCount[]>`
       SELECT job_id, status, COUNT(*)::int AS count FROM translation_job_item

@@ -44891,6 +44891,10 @@
                                 ],
                                 "type": "string"
                               },
+                              "delist": {
+                                "type": "boolean",
+                                "description": "Only takes archived records off the target"
+                              },
                               "records": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
@@ -44971,6 +44975,7 @@
                               "release_id",
                               "status",
                               "trigger",
+                              "delist",
                               "records",
                               "rejected_records",
                               "bytes",
@@ -45731,6 +45736,10 @@
                               ],
                               "type": "string"
                             },
+                            "delist": {
+                              "type": "boolean",
+                              "description": "Only takes archived records off the target"
+                            },
                             "records": {
                               "type": "integer",
                               "minimum": -9007199254740991,
@@ -45811,6 +45820,7 @@
                             "release_id",
                             "status",
                             "trigger",
+                            "delist",
                             "records",
                             "rejected_records",
                             "bytes",
@@ -46578,6 +46588,10 @@
                               ],
                               "type": "string"
                             },
+                            "delist": {
+                              "type": "boolean",
+                              "description": "Only takes archived records off the target"
+                            },
                             "records": {
                               "type": "integer",
                               "minimum": -9007199254740991,
@@ -46658,6 +46672,7 @@
                             "release_id",
                             "status",
                             "trigger",
+                            "delist",
                             "records",
                             "rejected_records",
                             "bytes",
@@ -46844,6 +46859,10 @@
                       ],
                       "type": "string"
                     },
+                    "delist": {
+                      "type": "boolean",
+                      "description": "Only takes archived records off the target"
+                    },
                     "records": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -46924,6 +46943,7 @@
                     "release_id",
                     "status",
                     "trigger",
+                    "delist",
                     "records",
                     "rejected_records",
                     "bytes",
@@ -47026,6 +47046,10 @@
                         ],
                         "type": "string"
                       },
+                      "delist": {
+                        "type": "boolean",
+                        "description": "Only takes archived records off the target"
+                      },
                       "records": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -47106,6 +47130,7 @@
                       "release_id",
                       "status",
                       "trigger",
+                      "delist",
                       "records",
                       "rejected_records",
                       "bytes",
@@ -51585,7 +51610,8 @@
                                   "target_unavailable",
                                   "newer_delivery",
                                   "validation_failed",
-                                  "unknown_product"
+                                  "unknown_product",
+                                  "archived"
                                 ],
                                 "type": "string"
                               },
@@ -52316,7 +52342,8 @@
                                   "target_unavailable",
                                   "newer_delivery",
                                   "validation_failed",
-                                  "unknown_product"
+                                  "unknown_product",
+                                  "archived"
                                 ],
                                 "type": "string"
                               },
@@ -52602,6 +52629,668 @@
                     {
                       "type": "null"
                     }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/archive-impact": {
+      "get": {
+        "operationId": "archive.impact",
+        "description": "Access: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "variants": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Records below this one, which are archived with it"
+                    },
+                    "targets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "channel_code": {
+                            "type": "string"
+                          },
+                          "channel_label": {
+                            "type": "string"
+                          },
+                          "target_id": {
+                            "type": "string"
+                          },
+                          "target_name": {
+                            "type": "string"
+                          },
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "outcome": {
+                            "enum": [
+                              "omitted_from_feed",
+                              "unpublish",
+                              "not_listed"
+                            ],
+                            "type": "string",
+                            "description": "What the target gets: a feed without the record, unpublish rows, or nothing"
+                          }
+                        },
+                        "required": [
+                          "channel_code",
+                          "channel_label",
+                          "target_id",
+                          "target_name",
+                          "enabled",
+                          "outcome"
+                        ]
+                      }
+                    },
+                    "relations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "type_label": {
+                            "type": "string"
+                          },
+                          "entity_id": {
+                            "type": "string",
+                            "description": "The record at the other end"
+                          },
+                          "entity_type_id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type_label",
+                          "entity_id",
+                          "entity_type_id",
+                          "title"
+                        ]
+                      }
+                    },
+                    "change_requests": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Open reviews, which archiving closes"
+                    },
+                    "translations": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Values at a translation service, which are cancelled"
+                    },
+                    "releases": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "channel_code": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "channel_code",
+                          "id",
+                          "name"
+                        ]
+                      },
+                      "description": "Releases underway that hold the record; it is left out when they are sent"
+                    }
+                  },
+                  "required": [
+                    "variants",
+                    "targets",
+                    "relations",
+                    "change_requests",
+                    "translations",
+                    "releases"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/archive": {
+      "post": {
+        "operationId": "archive.archive",
+        "description": "Archives a record, closes its open reviews and translations and takes it off channels. `next` waits for the next delivery to each target; `now` queues deliveries that only delist, and needs the permission to publish.\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "when": {
+                    "enum": [
+                      "next",
+                      "now"
+                    ],
+                    "type": "string",
+                    "default": "next"
+                  },
+                  "reason": {
+                    "enum": [
+                      "discontinued",
+                      "seasonal",
+                      "replaced",
+                      "duplicate"
+                    ],
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "redirect_url": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "format": "uri",
+                    "description": "Where a web shop should send visitors of the product page"
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "entity_type_id": {
+                      "type": "string"
+                    },
+                    "family_id": {
+                      "type": "string"
+                    },
+                    "parent_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set for variants"
+                    },
+                    "variant_definition_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The variant definition of the tree; every entity of a tree has the same"
+                    },
+                    "status": {
+                      "enum": [
+                        "draft",
+                        "active",
+                        "archived"
+                      ],
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "workspace",
+                    "entity_type_id",
+                    "family_id",
+                    "parent_id",
+                    "variant_definition_id",
+                    "status",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/archived-entities": {
+      "get": {
+        "operationId": "archive.list",
+        "description": "Access: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "all",
+                "deletable",
+                "pending"
+              ],
+              "type": "string",
+              "default": "all"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "default": 0
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "entity": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "workspace": {
+                                "type": "string"
+                              },
+                              "entity_type_id": {
+                                "type": "string"
+                              },
+                              "family_id": {
+                                "type": "string"
+                              },
+                              "parent_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Set for variants"
+                              },
+                              "variant_definition_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The variant definition of the tree; every entity of a tree has the same"
+                              },
+                              "status": {
+                                "enum": [
+                                  "draft",
+                                  "active",
+                                  "archived"
+                                ],
+                                "type": "string"
+                              },
+                              "created_at": {
+                                "type": "string"
+                              },
+                              "updated_at": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "workspace",
+                              "entity_type_id",
+                              "family_id",
+                              "parent_id",
+                              "variant_definition_id",
+                              "status",
+                              "created_at",
+                              "updated_at"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "variants": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "archived_at": {
+                            "type": "string"
+                          },
+                          "archived_by": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The name of who archived it"
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "discontinued",
+                                  "seasonal",
+                                  "replaced",
+                                  "duplicate"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "note": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "released": {
+                            "type": "boolean",
+                            "description": "Whether a channel may ever have received it"
+                          },
+                          "pending_targets": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Names of the targets that still hold it"
+                          },
+                          "delisted_targets": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "can_delete": {
+                            "type": "boolean"
+                          },
+                          "deletable_from": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "When a released record may be deleted; null when it was never released"
+                          }
+                        },
+                        "required": [
+                          "entity",
+                          "title",
+                          "variants",
+                          "archived_at",
+                          "archived_by",
+                          "reason",
+                          "note",
+                          "released",
+                          "pending_targets",
+                          "delisted_targets",
+                          "can_delete",
+                          "deletable_from"
+                        ]
+                      }
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "all": {
+                          "type": "number"
+                        },
+                        "deletable": {
+                          "type": "number"
+                        },
+                        "pending": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "all",
+                        "deletable",
+                        "pending"
+                      ]
+                    },
+                    "delete_after_months": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "counts",
+                    "delete_after_months"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/archive-policy": {
+      "get": {
+        "operationId": "archive.getPolicy",
+        "description": "Access: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "delete_after_months": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 120
+                    }
+                  },
+                  "required": [
+                    "delete_after_months"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "archive.setPolicy",
+        "description": "Access: `members.manage` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "delete_after_months": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 120
+                  }
+                },
+                "required": [
+                  "delete_after_months"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "delete_after_months": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 120
+                    }
+                  },
+                  "required": [
+                    "delete_after_months"
                   ]
                 }
               }

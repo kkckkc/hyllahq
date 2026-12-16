@@ -188,6 +188,7 @@ describe('home channels', () => {
       release_id: null,
       job_run_id: null,
       trigger_kind: 'manual',
+      delist: false,
       status: 'succeeded',
       records: 3,
       rejected_records: 0,

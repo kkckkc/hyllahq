@@ -44,6 +44,8 @@ export type DeliveryRunDb = {
   /** Null once the job run has been purged. */
   job_run_id: string | null;
   trigger_kind: 'manual' | 'schedule';
+  /** Takes archived records off the target, and sends nothing else. */
+  delist: boolean;
   status: DeliveryRunStatus;
   records: number;
   rejected_records: number;

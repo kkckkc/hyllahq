@@ -6,6 +6,10 @@ import { scopeSchema, unscoped } from './valuesContract';
 export const entityStatuses = ['draft', 'active', 'archived'] as const;
 export const entityStatusSchema = z.enum(entityStatuses);
 
+export const archiveReasons = ['discontinued', 'seasonal', 'replaced', 'duplicate'] as const;
+export const archiveReasonSchema = z.enum(archiveReasons);
+export type ArchiveReason = z.infer<typeof archiveReasonSchema>;
+
 export const splitList = (text: string) =>
   text
     .split(',')

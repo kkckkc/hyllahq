@@ -1,0 +1,55 @@
+import type { ArchiveReason } from '@hyllahq/api-types/entitiesContract';
+import type { ExportedEntity } from '../../variants/flattenExport';
+
+/** How long an archived record is kept before it may be deleted, unless the workspace says. */
+export const DEFAULT_DELETE_AFTER_MONTHS = 12;
+
+export type ArchiveDetails = {
+  archived_by: string | null;
+  reason: ArchiveReason | null;
+  note: string | null;
+  redirect_url: string | null;
+};
+
+export type ArchiveDb = ArchiveDetails & { entity_id: string; archived_at: Date };
+
+/** A record a delivery target has received. */
+export type ListingDb = {
+  target_id: string;
+  entity_id: string;
+  root_id: string;
+  row: ExportedEntity;
+  run_id: string;
+  listed_at: Date;
+  delisted_at: Date | null;
+};
+
+export type SentRow = Pick<ListingDb, 'entity_id' | 'root_id' | 'row'>;
+
+/** No method opens a transaction. */
+export type ListingsDatabase = {
+  /** Lists the rows on the target, also those that were delisted before. */
+  record(
+    workspaceId: string,
+    targetId: string,
+    rows: readonly SentRow[],
+    runId: string,
+    at: Date
+  ): Promise<void>;
+  delist(targetId: string, entityIds: readonly string[], at: Date): Promise<void>;
+  /** What the target holds now. */
+  listed(targetId: string): Promise<ListingDb[]>;
+  /** What the target holds of records that are now archived, below an archived one, or gone. */
+  pending(workspaceId: string, targetId: string): Promise<ListingDb[]>;
+  /** Every listing, delisted or not, of records that are, or are variants of, one of the ids. */
+  listingsOf(workspaceId: string, ids: readonly string[]): Promise<ListingDb[]>;
+
+  /** Of archived records among the ids. */
+  getArchives(workspaceId: string, ids: readonly string[]): Promise<ArchiveDb[]>;
+  /** Does nothing for a record that is not archived. */
+  setArchiveDetails(workspaceId: string, entityId: string, details: ArchiveDetails): Promise<void>;
+  possiblyReleased(workspaceId: string, ids: readonly string[]): Promise<string[]>;
+
+  getDeleteAfterMonths(workspaceId: string): Promise<number>;
+  setDeleteAfterMonths(workspaceId: string, months: number): Promise<void>;
+};

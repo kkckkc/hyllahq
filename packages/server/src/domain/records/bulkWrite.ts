@@ -26,6 +26,7 @@ import {
 } from '../values/valueService';
 import { groupsByAttribute, requireRecordRight, rightOnRecord } from '../workspace/recordAccess';
 import { findRecord } from './bulkRead';
+import { onArchived } from '../listings/onArchived';
 
 type Outcome = Pick<BulkResult, 'status' | 'id' | 'changes'>;
 
@@ -98,6 +99,9 @@ const updateRecord = async (
         updated_at: new Date()
       };
       await tx.entities.updateEntity(updated);
+      if (updated.status === 'archived') {
+        await onArchived(tx, current.workspace_id, current.id, writer.actor);
+      }
       await recordEntityEvent(
         tx,
         { ...writer, changeSet: await lazyChangeSet(tx) },
