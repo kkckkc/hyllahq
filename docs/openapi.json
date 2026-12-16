@@ -57035,50 +57035,147 @@
                     "minItems": 1,
                     "maxItems": 500,
                     "items": {
-                      "type": "object",
-                      "properties": {
-                        "column": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The header of the column in the file"
-                        },
-                        "attribute_id": {
-                          "type": "string"
-                        },
-                        "locale": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                          "default": "*"
-                        },
-                        "channel": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                          "default": "*"
-                        },
-                        "value_map": {
+                      "anyOf": [
+                        {
                           "type": "object",
-                          "propertyNames": {
-                            "type": "string"
+                          "properties": {
+                            "kind": {
+                              "const": "attribute",
+                              "description": "Default"
+                            },
+                            "column": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "The header of the column in the file"
+                            },
+                            "attribute_id": {
+                              "type": "string"
+                            },
+                            "locale": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                              "default": "*"
+                            },
+                            "channel": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                              "default": "*"
+                            },
+                            "value_map": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                            },
+                            "reference_system": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "Entity references only: cells hold identifiers in this system instead of record ids"
+                            }
                           },
-                          "additionalProperties": {
-                            "type": "string"
-                          },
-                          "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                          "required": [
+                            "column",
+                            "attribute_id"
+                          ]
                         },
-                        "reference_system": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 64,
-                          "description": "Entity references only: cells hold identifiers in this system instead of record ids"
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "category"
+                                },
+                                "column": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The header of the column in the file"
+                                },
+                                "tree_code": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The category tree the codes belong to"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "column",
+                                "tree_code"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "relation"
+                                },
+                                "column": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The header of the column in the file"
+                                },
+                                "relation_type_code": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "system": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                },
+                                "direction": {
+                                  "enum": [
+                                    "outgoing",
+                                    "incoming"
+                                  ],
+                                  "type": "string",
+                                  "default": "outgoing",
+                                  "description": "outgoing: this record is the source of the relations; incoming: the target"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "column",
+                                "relation_type_code",
+                                "system"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "parent"
+                                },
+                                "column": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The header of the column in the file"
+                                },
+                                "system": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "column",
+                                "system"
+                              ]
+                            }
+                          ]
                         }
-                      },
-                      "required": [
-                        "column",
-                        "attribute_id"
                       ]
                     }
                   },
@@ -58566,7 +58663,7 @@
                           },
                           "code": {
                             "type": "string",
-                            "description": "e.g. missing_identifier, unknown_record, invalid_value, unmapped_value, unknown_reference, create_failed, forbidden"
+                            "description": "e.g. missing_identifier, unknown_record, invalid_value, unmapped_value, unknown_reference, create_failed, forbidden, unknown_category, unknown_relation_target, relation_failed, unknown_parent, parent_mismatch, variant_failed"
                           },
                           "message": {
                             "type": "string"
@@ -60544,50 +60641,147 @@
                       "columns": {
                         "type": "array",
                         "items": {
-                          "type": "object",
-                          "properties": {
-                            "column": {
-                              "type": "string",
-                              "minLength": 1,
-                              "description": "The header of the column in the file"
-                            },
-                            "attribute_id": {
-                              "type": "string"
-                            },
-                            "locale": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                              "default": "*"
-                            },
-                            "channel": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 64,
-                              "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                              "default": "*"
-                            },
-                            "value_map": {
+                          "anyOf": [
+                            {
                               "type": "object",
-                              "propertyNames": {
-                                "type": "string"
+                              "properties": {
+                                "kind": {
+                                  "const": "attribute",
+                                  "description": "Default"
+                                },
+                                "column": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The header of the column in the file"
+                                },
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "locale": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                  "default": "*"
+                                },
+                                "channel": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                  "default": "*"
+                                },
+                                "value_map": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "string"
+                                  },
+                                  "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                                },
+                                "reference_system": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "Entity references only: cells hold identifiers in this system instead of record ids"
+                                }
                               },
-                              "additionalProperties": {
-                                "type": "string"
-                              },
-                              "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                              "required": [
+                                "column",
+                                "attribute_id"
+                              ]
                             },
-                            "reference_system": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 64,
-                              "description": "Entity references only: cells hold identifiers in this system instead of record ids"
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "const": "category"
+                                    },
+                                    "column": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "The header of the column in the file"
+                                    },
+                                    "tree_code": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "The category tree the codes belong to"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "column",
+                                    "tree_code"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "const": "relation"
+                                    },
+                                    "column": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "The header of the column in the file"
+                                    },
+                                    "relation_type_code": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "system": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                    },
+                                    "direction": {
+                                      "enum": [
+                                        "outgoing",
+                                        "incoming"
+                                      ],
+                                      "type": "string",
+                                      "default": "outgoing",
+                                      "description": "outgoing: this record is the source of the relations; incoming: the target"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "column",
+                                    "relation_type_code",
+                                    "system"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "const": "parent"
+                                    },
+                                    "column": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "The header of the column in the file"
+                                    },
+                                    "system": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "column",
+                                    "system"
+                                  ]
+                                }
+                              ]
                             }
-                          },
-                          "required": [
-                            "column",
-                            "attribute_id"
                           ]
                         }
                       },
@@ -60701,50 +60895,147 @@
                     "minItems": 1,
                     "maxItems": 500,
                     "items": {
-                      "type": "object",
-                      "properties": {
-                        "column": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The header of the column in the file"
-                        },
-                        "attribute_id": {
-                          "type": "string"
-                        },
-                        "locale": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                          "default": "*"
-                        },
-                        "channel": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                          "default": "*"
-                        },
-                        "value_map": {
+                      "anyOf": [
+                        {
                           "type": "object",
-                          "propertyNames": {
-                            "type": "string"
+                          "properties": {
+                            "kind": {
+                              "const": "attribute",
+                              "description": "Default"
+                            },
+                            "column": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "The header of the column in the file"
+                            },
+                            "attribute_id": {
+                              "type": "string"
+                            },
+                            "locale": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                              "default": "*"
+                            },
+                            "channel": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                              "default": "*"
+                            },
+                            "value_map": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                            },
+                            "reference_system": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "Entity references only: cells hold identifiers in this system instead of record ids"
+                            }
                           },
-                          "additionalProperties": {
-                            "type": "string"
-                          },
-                          "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                          "required": [
+                            "column",
+                            "attribute_id"
+                          ]
                         },
-                        "reference_system": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 64,
-                          "description": "Entity references only: cells hold identifiers in this system instead of record ids"
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "category"
+                                },
+                                "column": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The header of the column in the file"
+                                },
+                                "tree_code": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The category tree the codes belong to"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "column",
+                                "tree_code"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "relation"
+                                },
+                                "column": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The header of the column in the file"
+                                },
+                                "relation_type_code": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "system": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                },
+                                "direction": {
+                                  "enum": [
+                                    "outgoing",
+                                    "incoming"
+                                  ],
+                                  "type": "string",
+                                  "default": "outgoing",
+                                  "description": "outgoing: this record is the source of the relations; incoming: the target"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "column",
+                                "relation_type_code",
+                                "system"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "parent"
+                                },
+                                "column": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The header of the column in the file"
+                                },
+                                "system": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "column",
+                                "system"
+                              ]
+                            }
+                          ]
                         }
-                      },
-                      "required": [
-                        "column",
-                        "attribute_id"
                       ]
                     }
                   },
@@ -60831,50 +61122,147 @@
                     "columns": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "properties": {
-                          "column": {
-                            "type": "string",
-                            "minLength": 1,
-                            "description": "The header of the column in the file"
-                          },
-                          "attribute_id": {
-                            "type": "string"
-                          },
-                          "locale": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                            "default": "*"
-                          },
-                          "channel": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                            "default": "*"
-                          },
-                          "value_map": {
+                        "anyOf": [
+                          {
                             "type": "object",
-                            "propertyNames": {
-                              "type": "string"
+                            "properties": {
+                              "kind": {
+                                "const": "attribute",
+                                "description": "Default"
+                              },
+                              "column": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "The header of the column in the file"
+                              },
+                              "attribute_id": {
+                                "type": "string"
+                              },
+                              "locale": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "default": "*"
+                              },
+                              "channel": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "default": "*"
+                              },
+                              "value_map": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                              },
+                              "reference_system": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "Entity references only: cells hold identifiers in this system instead of record ids"
+                              }
                             },
-                            "additionalProperties": {
-                              "type": "string"
-                            },
-                            "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                            "required": [
+                              "column",
+                              "attribute_id"
+                            ]
                           },
-                          "reference_system": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "Entity references only: cells hold identifiers in this system instead of record ids"
+                          {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "category"
+                                  },
+                                  "column": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The header of the column in the file"
+                                  },
+                                  "tree_code": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The category tree the codes belong to"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "column",
+                                  "tree_code"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "relation"
+                                  },
+                                  "column": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The header of the column in the file"
+                                  },
+                                  "relation_type_code": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                  },
+                                  "direction": {
+                                    "enum": [
+                                      "outgoing",
+                                      "incoming"
+                                    ],
+                                    "type": "string",
+                                    "default": "outgoing",
+                                    "description": "outgoing: this record is the source of the relations; incoming: the target"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "column",
+                                  "relation_type_code",
+                                  "system"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "parent"
+                                  },
+                                  "column": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The header of the column in the file"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "column",
+                                  "system"
+                                ]
+                              }
+                            ]
                           }
-                        },
-                        "required": [
-                          "column",
-                          "attribute_id"
                         ]
                       }
                     },
@@ -60996,50 +61384,147 @@
                     "columns": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "properties": {
-                          "column": {
-                            "type": "string",
-                            "minLength": 1,
-                            "description": "The header of the column in the file"
-                          },
-                          "attribute_id": {
-                            "type": "string"
-                          },
-                          "locale": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                            "default": "*"
-                          },
-                          "channel": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                            "default": "*"
-                          },
-                          "value_map": {
+                        "anyOf": [
+                          {
                             "type": "object",
-                            "propertyNames": {
-                              "type": "string"
+                            "properties": {
+                              "kind": {
+                                "const": "attribute",
+                                "description": "Default"
+                              },
+                              "column": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "The header of the column in the file"
+                              },
+                              "attribute_id": {
+                                "type": "string"
+                              },
+                              "locale": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "default": "*"
+                              },
+                              "channel": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "default": "*"
+                              },
+                              "value_map": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                              },
+                              "reference_system": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "Entity references only: cells hold identifiers in this system instead of record ids"
+                              }
                             },
-                            "additionalProperties": {
-                              "type": "string"
-                            },
-                            "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                            "required": [
+                              "column",
+                              "attribute_id"
+                            ]
                           },
-                          "reference_system": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "Entity references only: cells hold identifiers in this system instead of record ids"
+                          {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "category"
+                                  },
+                                  "column": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The header of the column in the file"
+                                  },
+                                  "tree_code": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The category tree the codes belong to"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "column",
+                                  "tree_code"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "relation"
+                                  },
+                                  "column": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The header of the column in the file"
+                                  },
+                                  "relation_type_code": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                  },
+                                  "direction": {
+                                    "enum": [
+                                      "outgoing",
+                                      "incoming"
+                                    ],
+                                    "type": "string",
+                                    "default": "outgoing",
+                                    "description": "outgoing: this record is the source of the relations; incoming: the target"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "column",
+                                  "relation_type_code",
+                                  "system"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "parent"
+                                  },
+                                  "column": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The header of the column in the file"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "column",
+                                  "system"
+                                ]
+                              }
+                            ]
                           }
-                        },
-                        "required": [
-                          "column",
-                          "attribute_id"
                         ]
                       }
                     },
@@ -61155,50 +61640,147 @@
                     "minItems": 1,
                     "maxItems": 500,
                     "items": {
-                      "type": "object",
-                      "properties": {
-                        "column": {
-                          "type": "string",
-                          "minLength": 1,
-                          "description": "The header of the column in the file"
-                        },
-                        "attribute_id": {
-                          "type": "string"
-                        },
-                        "locale": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                          "default": "*"
-                        },
-                        "channel": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 64,
-                          "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                          "default": "*"
-                        },
-                        "value_map": {
+                      "anyOf": [
+                        {
                           "type": "object",
-                          "propertyNames": {
-                            "type": "string"
+                          "properties": {
+                            "kind": {
+                              "const": "attribute",
+                              "description": "Default"
+                            },
+                            "column": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "The header of the column in the file"
+                            },
+                            "attribute_id": {
+                              "type": "string"
+                            },
+                            "locale": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                              "default": "*"
+                            },
+                            "channel": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                              "default": "*"
+                            },
+                            "value_map": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                            },
+                            "reference_system": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "Entity references only: cells hold identifiers in this system instead of record ids"
+                            }
                           },
-                          "additionalProperties": {
-                            "type": "string"
-                          },
-                          "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                          "required": [
+                            "column",
+                            "attribute_id"
+                          ]
                         },
-                        "reference_system": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 64,
-                          "description": "Entity references only: cells hold identifiers in this system instead of record ids"
+                        {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "category"
+                                },
+                                "column": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The header of the column in the file"
+                                },
+                                "tree_code": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The category tree the codes belong to"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "column",
+                                "tree_code"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "relation"
+                                },
+                                "column": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The header of the column in the file"
+                                },
+                                "relation_type_code": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "system": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                },
+                                "direction": {
+                                  "enum": [
+                                    "outgoing",
+                                    "incoming"
+                                  ],
+                                  "type": "string",
+                                  "default": "outgoing",
+                                  "description": "outgoing: this record is the source of the relations; incoming: the target"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "column",
+                                "relation_type_code",
+                                "system"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "parent"
+                                },
+                                "column": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The header of the column in the file"
+                                },
+                                "system": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "column",
+                                "system"
+                              ]
+                            }
+                          ]
                         }
-                      },
-                      "required": [
-                        "column",
-                        "attribute_id"
                       ]
                     }
                   },
@@ -61284,50 +61866,147 @@
                     "columns": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "properties": {
-                          "column": {
-                            "type": "string",
-                            "minLength": 1,
-                            "description": "The header of the column in the file"
-                          },
-                          "attribute_id": {
-                            "type": "string"
-                          },
-                          "locale": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                            "default": "*"
-                          },
-                          "channel": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                            "default": "*"
-                          },
-                          "value_map": {
+                        "anyOf": [
+                          {
                             "type": "object",
-                            "propertyNames": {
-                              "type": "string"
+                            "properties": {
+                              "kind": {
+                                "const": "attribute",
+                                "description": "Default"
+                              },
+                              "column": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "The header of the column in the file"
+                              },
+                              "attribute_id": {
+                                "type": "string"
+                              },
+                              "locale": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "default": "*"
+                              },
+                              "channel": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "default": "*"
+                              },
+                              "value_map": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                              },
+                              "reference_system": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "Entity references only: cells hold identifiers in this system instead of record ids"
+                              }
                             },
-                            "additionalProperties": {
-                              "type": "string"
-                            },
-                            "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                            "required": [
+                              "column",
+                              "attribute_id"
+                            ]
                           },
-                          "reference_system": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64,
-                            "description": "Entity references only: cells hold identifiers in this system instead of record ids"
+                          {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "category"
+                                  },
+                                  "column": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The header of the column in the file"
+                                  },
+                                  "tree_code": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The category tree the codes belong to"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "column",
+                                  "tree_code"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "relation"
+                                  },
+                                  "column": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The header of the column in the file"
+                                  },
+                                  "relation_type_code": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                  },
+                                  "direction": {
+                                    "enum": [
+                                      "outgoing",
+                                      "incoming"
+                                    ],
+                                    "type": "string",
+                                    "default": "outgoing",
+                                    "description": "outgoing: this record is the source of the relations; incoming: the target"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "column",
+                                  "relation_type_code",
+                                  "system"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "parent"
+                                  },
+                                  "column": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The header of the column in the file"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "column",
+                                  "system"
+                                ]
+                              }
+                            ]
                           }
-                        },
-                        "required": [
-                          "column",
-                          "attribute_id"
                         ]
                       }
                     },
@@ -73068,52 +73747,149 @@
                           "columns": {
                             "type": "array",
                             "items": {
-                              "type": "object",
-                              "properties": {
-                                "column": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "description": "The header of the column in the file"
-                                },
-                                "locale": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                                  "default": "*"
-                                },
-                                "channel": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 64,
-                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                                  "default": "*"
-                                },
-                                "value_map": {
+                              "anyOf": [
+                                {
                                   "type": "object",
-                                  "propertyNames": {
-                                    "type": "string"
+                                  "properties": {
+                                    "kind": {
+                                      "const": "attribute",
+                                      "description": "Default"
+                                    },
+                                    "column": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "The header of the column in the file"
+                                    },
+                                    "locale": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                      "default": "*"
+                                    },
+                                    "channel": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                      "default": "*"
+                                    },
+                                    "value_map": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {
+                                        "type": "string"
+                                      },
+                                      "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                                    },
+                                    "reference_system": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "Entity references only: cells hold identifiers in this system instead of record ids"
+                                    },
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
                                   },
-                                  "additionalProperties": {
-                                    "type": "string"
-                                  },
-                                  "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                                  "required": [
+                                    "column",
+                                    "attribute"
+                                  ]
                                 },
-                                "reference_system": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 64,
-                                  "description": "Entity references only: cells hold identifiers in this system instead of record ids"
-                                },
-                                "attribute": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 200
+                                {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "const": "category"
+                                        },
+                                        "column": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "description": "The header of the column in the file"
+                                        },
+                                        "tree_code": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "description": "The category tree the codes belong to"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "column",
+                                        "tree_code"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "const": "relation"
+                                        },
+                                        "column": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "description": "The header of the column in the file"
+                                        },
+                                        "relation_type_code": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "system": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 64,
+                                          "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                        },
+                                        "direction": {
+                                          "enum": [
+                                            "outgoing",
+                                            "incoming"
+                                          ],
+                                          "type": "string",
+                                          "default": "outgoing",
+                                          "description": "outgoing: this record is the source of the relations; incoming: the target"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "column",
+                                        "relation_type_code",
+                                        "system"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "const": "parent"
+                                        },
+                                        "column": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "description": "The header of the column in the file"
+                                        },
+                                        "system": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 64,
+                                          "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "column",
+                                        "system"
+                                      ]
+                                    }
+                                  ]
                                 }
-                              },
-                              "required": [
-                                "column",
-                                "attribute"
                               ]
                             }
                           },
@@ -74527,52 +75303,149 @@
                             "columns": {
                               "type": "array",
                               "items": {
-                                "type": "object",
-                                "properties": {
-                                  "column": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "description": "The header of the column in the file"
-                                  },
-                                  "locale": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 64,
-                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                                    "default": "*"
-                                  },
-                                  "channel": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 64,
-                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                                    "default": "*"
-                                  },
-                                  "value_map": {
+                                "anyOf": [
+                                  {
                                     "type": "object",
-                                    "propertyNames": {
-                                      "type": "string"
+                                    "properties": {
+                                      "kind": {
+                                        "const": "attribute",
+                                        "description": "Default"
+                                      },
+                                      "column": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "The header of the column in the file"
+                                      },
+                                      "locale": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                        "default": "*"
+                                      },
+                                      "channel": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                        "default": "*"
+                                      },
+                                      "value_map": {
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        },
+                                        "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                                      },
+                                      "reference_system": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "Entity references only: cells hold identifiers in this system instead of record ids"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
                                     },
-                                    "additionalProperties": {
-                                      "type": "string"
-                                    },
-                                    "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                                    "required": [
+                                      "column",
+                                      "attribute"
+                                    ]
                                   },
-                                  "reference_system": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 64,
-                                    "description": "Entity references only: cells hold identifiers in this system instead of record ids"
-                                  },
-                                  "attribute": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 200
+                                  {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "const": "category"
+                                          },
+                                          "column": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "description": "The header of the column in the file"
+                                          },
+                                          "tree_code": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "description": "The category tree the codes belong to"
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "column",
+                                          "tree_code"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "const": "relation"
+                                          },
+                                          "column": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "description": "The header of the column in the file"
+                                          },
+                                          "relation_type_code": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "system": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64,
+                                            "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                          },
+                                          "direction": {
+                                            "enum": [
+                                              "outgoing",
+                                              "incoming"
+                                            ],
+                                            "type": "string",
+                                            "default": "outgoing",
+                                            "description": "outgoing: this record is the source of the relations; incoming: the target"
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "column",
+                                          "relation_type_code",
+                                          "system"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "const": "parent"
+                                          },
+                                          "column": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "description": "The header of the column in the file"
+                                          },
+                                          "system": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64,
+                                            "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "column",
+                                          "system"
+                                        ]
+                                      }
+                                    ]
                                   }
-                                },
-                                "required": [
-                                  "column",
-                                  "attribute"
                                 ]
                               }
                             },
@@ -76177,52 +77050,149 @@
                             "columns": {
                               "type": "array",
                               "items": {
-                                "type": "object",
-                                "properties": {
-                                  "column": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "description": "The header of the column in the file"
-                                  },
-                                  "locale": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 64,
-                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                                    "default": "*"
-                                  },
-                                  "channel": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 64,
-                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it",
-                                    "default": "*"
-                                  },
-                                  "value_map": {
+                                "anyOf": [
+                                  {
                                     "type": "object",
-                                    "propertyNames": {
-                                      "type": "string"
+                                    "properties": {
+                                      "kind": {
+                                        "const": "attribute",
+                                        "description": "Default"
+                                      },
+                                      "column": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "The header of the column in the file"
+                                      },
+                                      "locale": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                        "default": "*"
+                                      },
+                                      "channel": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                        "default": "*"
+                                      },
+                                      "value_map": {
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        },
+                                        "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                                      },
+                                      "reference_system": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "Entity references only: cells hold identifiers in this system instead of record ids"
+                                      },
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
                                     },
-                                    "additionalProperties": {
-                                      "type": "string"
-                                    },
-                                    "description": "Select and multi-select only: the option code for each upstream code. A code missing from the map is reported on its record"
+                                    "required": [
+                                      "column",
+                                      "attribute"
+                                    ]
                                   },
-                                  "reference_system": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 64,
-                                    "description": "Entity references only: cells hold identifiers in this system instead of record ids"
-                                  },
-                                  "attribute": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 200
+                                  {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "const": "category"
+                                          },
+                                          "column": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "description": "The header of the column in the file"
+                                          },
+                                          "tree_code": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "description": "The category tree the codes belong to"
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "column",
+                                          "tree_code"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "const": "relation"
+                                          },
+                                          "column": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "description": "The header of the column in the file"
+                                          },
+                                          "relation_type_code": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "system": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64,
+                                            "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                          },
+                                          "direction": {
+                                            "enum": [
+                                              "outgoing",
+                                              "incoming"
+                                            ],
+                                            "type": "string",
+                                            "default": "outgoing",
+                                            "description": "outgoing: this record is the source of the relations; incoming: the target"
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "column",
+                                          "relation_type_code",
+                                          "system"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "const": "parent"
+                                          },
+                                          "column": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "description": "The header of the column in the file"
+                                          },
+                                          "system": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64,
+                                            "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "column",
+                                          "system"
+                                        ]
+                                      }
+                                    ]
                                   }
-                                },
-                                "required": [
-                                  "column",
-                                  "attribute"
                                 ]
                               }
                             },

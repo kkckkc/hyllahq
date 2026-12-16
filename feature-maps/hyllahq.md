@@ -768,6 +768,22 @@
       An import source can create a record, of a chosen type and family and in chosen catalogs, for a row whose identifier
       no record has, with the identifier attached. A user limited to catalogs can only create records in their own.
 
+    - @id:hh.integration.import-categories
+      A column of an import can place records in the categories of a chosen tree, with category codes separated by `|`.
+      Placements are only added, repeated imports add nothing, and a code the tree lacks is reported on its row while
+      the rest of the row applies.
+
+    - @id:hh.integration.import-relations
+      A column of an import can relate records of a chosen relation type to records named by external identifier, with
+      this record as the source or the target. Relations the type does not allow are refused, existing ones are kept,
+      and identifiers no record has are reported per row.
+
+    - @id:hh.integration.import-variants
+      A column of an import can name the parent of each row by external identifier. A row that creates a record makes
+      it a variant under that parent, with its axis values from the mapped axis columns, so a whole variant tree can be
+      imported; parents must come earlier in the file or exist already. A record that already exists is never moved to
+      another parent, and unresolved parents are reported per row.
+
     - @id:hh.integration.json-sources
       Upstream systems can push JSON records through a saved import source with an API token. Each record names its
       identifier and mapped columns as top-level properties; strings are read as CSV cells, other values as the value

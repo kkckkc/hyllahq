@@ -166,10 +166,13 @@ export const exportModel = async (
     code: source.code,
     name: source.name,
     match: { column: source.match_column, system: source.match_system },
-    columns: source.columns.map(({ attribute_id, ...column }) => ({
-      ...column,
-      attribute: attributeCode(attribute_id)
-    })),
+    columns: source.columns.map(column =>
+      'attribute_id' in column
+        ? (({ attribute_id, ...rest }) => ({ ...rest, attribute: attributeCode(attribute_id) }))(
+            column
+          )
+        : column
+    ),
     create: source.create_spec && {
       entity_type: typeCode(source.create_spec.entity_type_id),
       family: familyRef(source.create_spec.family_id).code,

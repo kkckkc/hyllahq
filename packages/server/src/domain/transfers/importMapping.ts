@@ -7,12 +7,24 @@ import {
 import type { DatabaseAdapter } from '../../db/database';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import { unprotectField } from './csv';
+import {
+  type AttributeColumn,
+  isAttributeColumn,
+  isCategoryColumn,
+  isParentColumn,
+  isRelationColumn
+} from './columnKinds';
 import { cellToValue } from './csvValues';
 
 /** A cell that the mapping of its column cannot turn into a value; reported on its record. */
 export class MappingError extends Error {
   constructor(
-    readonly code: 'unmapped_value' | 'unknown_reference',
+    readonly code:
+      | 'unmapped_value'
+      | 'unknown_reference'
+      | 'unknown_category'
+      | 'unknown_relation_target'
+      | 'unknown_parent',
     message: string
   ) {
     super(message);
@@ -24,7 +36,7 @@ export class MappingProblem extends Error {}
 
 type AttributeShape = Pick<AttributeDb, 'type' | 'config' | 'code'>;
 
-type MappedColumn = Pick<ColumnMapping, 'value_map' | 'reference_system'>;
+type MappedColumn = Pick<AttributeColumn, 'value_map' | 'reference_system'>;
 
 const isMultiple = (attribute: AttributeShape) =>
   (attribute.config as { multiple?: boolean } | null)?.multiple === true;
@@ -36,7 +48,7 @@ const optionCodes = (attribute: AttributeShape) =>
     )
   );
 
-const list = (cell: string) =>
+export const list = (cell: string) =>
   cell
     .split(CSV_LIST_SEPARATOR)
     .map(item => item.trim())
@@ -151,14 +163,31 @@ type Mapping = {
  */
 export const checkMapping = async (db: DatabaseAdapter, workspaceId: string, mapping: Mapping) => {
   const targets = new Set<string>();
+  let parents = 0;
   for (const column of mapping.columns) {
     const problem = (message: string) =>
       new MappingProblem(`Column '${column.column}': ${message}`);
-    const locale = column.locale ?? '*';
-    const channel = column.channel ?? '*';
     if (column.column.trim() === mapping.match.column.trim()) {
       throw problem('it holds the identifier of the record');
     }
+    if (isCategoryColumn(column)) {
+      if ((await db.categories.getTree(workspaceId, column.tree_code)) === null) {
+        throw problem(`category tree ${column.tree_code} not found`);
+      }
+      continue;
+    }
+    if (isRelationColumn(column)) {
+      const type = await db.relations.getType(workspaceId, column.relation_type_code);
+      if (type === null) throw problem(`relation type ${column.relation_type_code} not found`);
+      continue;
+    }
+    if (isParentColumn(column)) {
+      parents += 1;
+      if (parents > 1) throw problem('only one column can hold the parent');
+      continue;
+    }
+    const locale = column.locale ?? '*';
+    const channel = column.channel ?? '*';
     const attribute = await db.attributes.getAttribute(workspaceId, column.attribute_id);
     if (attribute === null || attribute.archived) throw problem('attribute not found');
     if (attribute.localizable !== (locale !== '*')) {
@@ -219,17 +248,23 @@ export const mappingHash = (mapping: Mapping) =>
   sha256(
     JSON.stringify({
       match: mapping.match,
-      columns: mapping.columns.map(column => ({
-        column: column.column,
-        attribute_id: column.attribute_id,
-        locale: column.locale ?? '*',
-        channel: column.channel ?? '*',
-        value_map:
-          column.value_map === undefined
-            ? null
-            : Object.entries(column.value_map).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-        reference_system: column.reference_system ?? null
-      })),
+      columns: mapping.columns.map(column =>
+        !isAttributeColumn(column)
+          ? column
+          : {
+              column: column.column,
+              attribute_id: column.attribute_id,
+              locale: column.locale ?? '*',
+              channel: column.channel ?? '*',
+              value_map:
+                column.value_map === undefined
+                  ? null
+                  : Object.entries(column.value_map).sort(([a], [b]) =>
+                      a < b ? -1 : a > b ? 1 : 0
+                    ),
+              reference_system: column.reference_system ?? null
+            }
+      ),
       create: mapping.create ?? null
     })
   );

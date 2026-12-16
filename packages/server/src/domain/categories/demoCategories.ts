@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from '../../db/database';
 import { demoProducts } from '../entities/demoProducts';
 
-type DemoCategory = { code: string; label: string; children?: readonly DemoCategory[] };
+type DemoCategory = {
+  code: string;
+  label: string;
+  children?: readonly DemoCategory[];
+};
 
 const apparel = [
   { code: 'tops', label: 'Tops' },
@@ -57,7 +61,11 @@ const trees = [
     categories: [
       { code: 'wear', label: 'What to wear', children: apparel },
       { code: 'trip', label: 'Trip essentials', children: outdoors },
-      { code: 'household', label: 'The household', children: [...home, ...pantry] }
+      {
+        code: 'household',
+        label: 'The household',
+        children: [...home, ...pantry]
+      }
     ]
   }
 ] as const;

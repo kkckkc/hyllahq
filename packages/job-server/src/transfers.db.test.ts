@@ -837,6 +837,184 @@ describe('import sources', () => {
   });
 });
 
+describe('import structure', () => {
+  const importColumns = async (
+    text: string,
+    columns: Record<string, unknown>[],
+    extra: Record<string, unknown> = {}
+  ) => {
+    const file = await json<{ id: string }>(upload(text));
+    const started = await json<Run>(
+      call('POST', `${base}/transfers/imports`, {
+        file_id: file.id,
+        match: { column: 'ERP', system: 'erp' },
+        columns,
+        ...extra
+      })
+    );
+    await runJobs();
+    return json<Run>(call('GET', `${base}/transfers/runs/${started.id}`));
+  };
+
+  const categoriesOf = async (entity: string) =>
+    (await json<{ code: string }[]>(call('GET', `${base}/entities/${entity}/categories`)))
+      .map(category => category.code)
+      .sort();
+
+  it('places records in categories, reporting codes that do not exist', async () => {
+    await call('POST', `${base}/category-trees`, { code: 'shop', label: 'Shop', kind: 'channel' });
+    for (const code of ['seating', 'office']) {
+      await call('POST', `${base}/category-trees/shop/categories`, { code, label: code });
+    }
+    const columns = [{ kind: 'category', column: 'Cats', tree_code: 'shop' }];
+    const run = await importColumns('ERP,Cats\nE-1,seating|office\nE-2,seating|nowhere\n', columns);
+    expect(run.progress).toMatchObject({ done: 2, changed: 2, failed: 1 });
+    expect(await categoriesOf(chair)).toEqual(['office', 'seating']);
+    // The rest of the row still applies
+    expect(await categoriesOf(table)).toEqual(['seating']);
+    expect(await errorsOf(run.id)).toMatchObject([
+      { record_key: 'E-2', field: 'Cats', code: 'unknown_category' }
+    ]);
+
+    // Importing again adds nothing
+    const again = await importColumns('ERP,Cats\nE-1,seating|office\n', columns, {
+      source: 'import:again'
+    });
+    expect(again.progress).toMatchObject({ changed: 0, failed: 0 });
+    expect(await categoriesOf(chair)).toEqual(['office', 'seating']);
+  });
+
+  it('relates records by identifier, reporting those it cannot find', async () => {
+    await call('POST', `${base}/relation-types`, { code: 'accessory_of', label: 'Accessory of' });
+    const columns = [
+      { kind: 'relation', column: 'Accessories', relation_type_code: 'accessory_of', system: 'erp' }
+    ];
+    const run = await importColumns('ERP,Accessories\nE-1,E-2|E-404\n', columns);
+    expect(run.progress).toMatchObject({ done: 1, changed: 1, failed: 1 });
+    expect(await errorsOf(run.id)).toMatchObject([
+      { record_key: 'E-1', field: 'Accessories', code: 'unknown_relation_target' }
+    ]);
+    const relations = await json<{ direction: string; other_id: string }[]>(
+      call('GET', `${base}/entities/${chair}/relations`)
+    );
+    expect(relations).toMatchObject([{ direction: 'outgoing', other_id: table }]);
+
+    // Again, and from the other end, which is the same relation
+    await importColumns('ERP,Accessories\nE-1,E-2\n', columns, { reapply: true });
+    const inverse = [{ ...columns[0], direction: 'incoming' }];
+    await importColumns('ERP,Accessories\nE-2,E-1\n', inverse);
+    expect(await json<unknown[]>(call('GET', `${base}/entities/${chair}/relations`))).toHaveLength(
+      1
+    );
+  });
+
+  it('creates variants under a parent, in file order', async () => {
+    const definition = await json<{ id: string }>(
+      call('POST', `${base}/families/${familyId}/variant-definitions`, {
+        code: 'by_colour',
+        label: 'By colour',
+        levels: [{ axes: [colour], attributes: [name] }]
+      })
+    );
+    const root = randomUUID();
+    await db.entities.createEntity({
+      id: root,
+      workspace_id: 'default',
+      entity_type_id: typeId,
+      family_id: familyId,
+      parent_id: null,
+      variant_definition_id: definition.id,
+      axis_key: null,
+      status: 'draft',
+      created_at: now,
+      updated_at: now
+    });
+    await db.externalIdentifiers.add({
+      workspace_id: 'default',
+      entity_id: root,
+      system: 'erp',
+      id: 'P-1',
+      created_at: now
+    });
+
+    const create = { entity_type_id: typeId, family_id: familyId, catalog_codes: [] };
+    const columns = [
+      { kind: 'parent', column: 'Parent', system: 'erp' },
+      { column: 'Colour', attribute_id: colour },
+      { column: 'Name', attribute_id: name, locale: 'en' }
+    ];
+    const source = await json<{ id: string }>(
+      call('POST', `${base}/import-sources`, {
+        code: 'variants',
+        name: 'Variants',
+        match: { column: 'ERP', system: 'erp' },
+        columns,
+        create
+      })
+    );
+    const file = await json<{ id: string }>(
+      upload(
+        [
+          'ERP,Parent,Colour,Name',
+          'V-1,P-1,red,Red chair',
+          'V-2,P-1,blue,Blue chair',
+          'V-3,P-404,blue,Orphan',
+          'V-4,P-1,,No colour',
+          'E-1,P-1,red,Chair'
+        ].join('\n')
+      )
+    );
+    const started = await json<Run>(
+      call('POST', `${base}/transfers/imports`, { file_id: file.id, source_id: source.id })
+    );
+    await runJobs();
+    const run = await json<Run>(call('GET', `${base}/transfers/runs/${started.id}`));
+    expect(run.progress).toMatchObject({ done: 5, failed: 3 });
+    expect(await errorsOf(run.id)).toMatchObject([
+      { record_key: 'V-3', code: 'unknown_parent' },
+      { record_key: 'V-4', code: 'variant_failed' },
+      { record_key: 'E-1', code: 'parent_mismatch' }
+    ]);
+
+    const variant = (await json<{ id: string }>(call('GET', `${base}/identifiers/erp/V-1`))).id;
+    expect(await value(variant, name, 'en')).toBe('Red chair');
+    expect(await value(variant, colour)).toBe('red');
+    const stored = await db.entities.getEntity('default', variant);
+    expect(stored).toMatchObject({ parent_id: root, variant_definition_id: definition.id });
+    // The record that existed was not moved
+    expect((await db.entities.getEntity('default', chair))?.parent_id).toBeNull();
+    expect(await value(chair, name, 'en')).toBe('Chair');
+  });
+
+  it('checks the mapping of categories, relations and parents before it starts', async () => {
+    const file = await json<{ id: string }>(upload('ERP,Cats,Parent,Other\nE-1,a,b,c\n'));
+    const start = (columns: Record<string, unknown>[]) =>
+      call('POST', `${base}/transfers/imports`, {
+        file_id: file.id,
+        match: { column: 'ERP', system: 'erp' },
+        columns
+      });
+    expect((await start([{ kind: 'category', column: 'Cats', tree_code: 'missing' }])).status).toBe(
+      400
+    );
+    expect(
+      (
+        await start([
+          { kind: 'relation', column: 'Cats', relation_type_code: 'missing', system: 'erp' }
+        ])
+      ).status
+    ).toBe(400);
+    expect(
+      (
+        await start([
+          { kind: 'parent', column: 'Parent', system: 'erp' },
+          { kind: 'parent', column: 'Other', system: 'erp' }
+        ])
+      ).status
+    ).toBe(400);
+  });
+});
+
 describe('runs', () => {
   it('lists the imports and exports of the workspace, and only resumes failed ones', async () => {
     const file = await json<{ id: string }>(upload('ERP,Name\nE-1,Chair\n'));

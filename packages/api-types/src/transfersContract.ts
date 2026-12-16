@@ -16,8 +16,11 @@ export const systemSchema = z
   .max(64)
   .describe('The system whose identifiers name the records, e.g. erp or gtin');
 
-export const columnMappingSchema = z.object({
-  column: z.string().min(1).describe('The header of the column in the file'),
+const columnHeader = z.string().min(1).describe('The header of the column in the file');
+
+export const attributeColumnSchema = z.object({
+  kind: z.literal('attribute').optional().describe('Default'),
+  column: columnHeader,
   attribute_id: z.string(),
   locale: scopeSchema.default(unscoped),
   channel: scopeSchema.default(unscoped),
@@ -32,6 +35,44 @@ export const columnMappingSchema = z.object({
     .optional()
     .describe('Entity references only: cells hold identifiers in this system instead of record ids')
 });
+
+/** Cells name categories of a tree by code, several separated by `|`; placements are only added. */
+export const categoryColumnSchema = z.object({
+  kind: z.literal('category'),
+  column: columnHeader,
+  tree_code: z.string().min(1).describe('The category tree the codes belong to')
+});
+
+/** Cells hold identifiers, in the system, of the records this record is related to. */
+export const relationColumnSchema = z.object({
+  kind: z.literal('relation'),
+  column: columnHeader,
+  relation_type_code: z.string().min(1),
+  system: systemSchema,
+  direction: z
+    .enum(['outgoing', 'incoming'])
+    .default('outgoing')
+    .describe('outgoing: this record is the source of the relations; incoming: the target')
+});
+
+/**
+ * The cell holds the identifier, in the system, of the parent of the record. A row that creates a
+ * record makes it a variant under the parent, which must exist or come earlier in the input.
+ */
+export const parentColumnSchema = z.object({
+  kind: z.literal('parent'),
+  column: columnHeader,
+  system: systemSchema
+});
+
+/** The mappings that are not attribute values. */
+export const linkColumnSchema = z.discriminatedUnion('kind', [
+  categoryColumnSchema,
+  relationColumnSchema,
+  parentColumnSchema
+]);
+
+export const columnMappingSchema = z.union([attributeColumnSchema, linkColumnSchema]);
 
 export const matchSchema = z.object({
   column: z.string().min(1).describe('The column holding the identifier of each record'),
@@ -211,7 +252,8 @@ const recordErrorSchema = z.object({
     .string()
     .describe(
       'e.g. missing_identifier, unknown_record, invalid_value, unmapped_value, ' +
-        'unknown_reference, create_failed, forbidden'
+        'unknown_reference, create_failed, forbidden, unknown_category, ' +
+        'unknown_relation_target, relation_failed, unknown_parent, parent_mismatch, variant_failed'
     ),
   message: z.string()
 });

@@ -23,7 +23,9 @@ export const reachAtStart = (access: Access, kind: TransferKind): StoredGrant[] 
     const limits = scope && {
       ...(scope.catalogs && { catalogs: [...scope.catalogs] }),
       ...(scope.locales && { locales: [...scope.locales] }),
-      ...(scope.attributeGroups && { attributeGroups: [...scope.attributeGroups] })
+      ...(scope.attributeGroups && {
+        attributeGroups: [...scope.attributeGroups]
+      })
     };
     return [{ capabilities: held, ...(limits && { scope: limits }) }];
   });
@@ -37,7 +39,10 @@ export const requiredReach = (
   payload: Partial<Pick<ImportPayload, 'reach' | 'token_grant'>>
 ): Grant[] =>
   payload.reach?.map(toRunGrant) ?? [
-    { capabilities: ['data.view', 'data.edit'], scope: payload.token_grant?.scope }
+    {
+      capabilities: ['data.view', 'data.edit'],
+      scope: payload.token_grant?.scope
+    }
   ];
 
 /** Whether the caller holds the capability for everything in the reach of a run. */

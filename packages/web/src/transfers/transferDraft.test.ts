@@ -260,3 +260,62 @@ describe('progress', () => {
     expect(statusLabel({ status: 'succeeded', cancel_requested: false })).toBe('Completed');
   });
 });
+
+describe('link columns', () => {
+  const match = { column: 'ERP', system: 'erp' };
+  const link = (column: string, linked: NonNullable<ColumnDraft['link']>): ColumnDraft => ({
+    column,
+    attribute_id: null,
+    locale: '*',
+    channel: '*',
+    link: linked
+  });
+
+  it('maps them to the API and back', () => {
+    const drafts = [
+      link('Cats', { kind: 'category', tree_code: 'shop' }),
+      link('Parent', { kind: 'parent', system: 'erp' })
+    ];
+    const columns = toColumnMappings(drafts);
+    expect(columns).toEqual([
+      { kind: 'category', column: 'Cats', tree_code: 'shop' },
+      { kind: 'parent', column: 'Parent', system: 'erp' }
+    ]);
+    const source = { match, columns } as Parameters<typeof sameMapping>[0];
+    expect(draftsFromSource(['ERP', 'Cats', 'Parent'], source).drafts.slice(1)).toMatchObject(
+      drafts
+    );
+    expect(sameMapping(source, match, drafts)).toBe(true);
+  });
+
+  it('counts as a mapped column, and asks for what is missing', () => {
+    expect(
+      mappingProblem([link('Cats', { kind: 'category', tree_code: 'shop' })], match)
+    ).toBeNull();
+    expect(
+      mappingProblem([link('Cats', { kind: 'category', tree_code: '' })], match)
+    ).not.toBeNull();
+    expect(
+      mappingProblem(
+        [
+          link('R', {
+            kind: 'relation',
+            relation_type_code: 'kit',
+            system: '',
+            direction: 'outgoing'
+          })
+        ],
+        match
+      )
+    ).not.toBeNull();
+    expect(
+      mappingProblem(
+        [
+          link('A', { kind: 'parent', system: 'erp' }),
+          link('B', { kind: 'parent', system: 'erp' })
+        ],
+        match
+      )
+    ).not.toBeNull();
+  });
+});
