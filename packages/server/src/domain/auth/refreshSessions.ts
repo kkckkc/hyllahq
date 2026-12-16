@@ -6,9 +6,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import type { RefreshSessionDb, SessionOrigin } from './db/authDatabase';
 
 export type RefreshRotationResult =
-  | { status: 'rotated'; tokens: TokenPair }
-  | { status: 'invalid' }
-  | { status: 'reused' };
+  { status: 'rotated'; tokens: TokenPair } | { status: 'invalid' } | { status: 'reused' };
 
 export const hashRefreshToken = (token: string) =>
   createHash('sha256').update(token, 'utf8').digest('hex');

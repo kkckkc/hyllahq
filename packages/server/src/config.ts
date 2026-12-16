@@ -199,8 +199,7 @@ const aiEnvSchema = z.object({
 const serverPackageDir = resolve(import.meta.dirname, '..');
 
 export type DbConfig =
-  | { driver: 'sqlite'; path: string }
-  | { driver: 'postgres'; url: string; schema?: string };
+  { driver: 'sqlite'; path: string } | { driver: 'postgres'; url: string; schema?: string };
 
 export type S3StorageConfig = {
   driver: 's3';

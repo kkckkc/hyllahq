@@ -116,8 +116,7 @@ const wholeNumber = (text: string, min: number, max: number) => {
 };
 
 export type ParsedConfig =
-  | { ok: true; config: Omit<ChannelAssetConfig, 'channel'> }
-  | { ok: false; problem: string };
+  { ok: true; config: Omit<ChannelAssetConfig, 'channel'> } | { ok: false; problem: string };
 
 /** The configuration to save, or what is wrong with the draft. */
 export const parseDraft = (draft: ConfigDraft): ParsedConfig => {

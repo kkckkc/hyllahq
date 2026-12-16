@@ -2,9 +2,7 @@ import type { AuthConfig } from '@hyllahq/api-types/authContract';
 import type { UserDbResult } from '../domain/auth/db/authDatabase';
 
 export type AuthenticationResult =
-  | { status: 'ok'; user: UserDbResult }
-  | { status: 'invalid' }
-  | { status: 'inactive' };
+  { status: 'ok'; user: UserDbResult } | { status: 'invalid' } | { status: 'inactive' };
 
 export type PasswordCredentials = { username: string; password: string };
 
