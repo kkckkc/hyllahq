@@ -1,3 +1,4 @@
+import { notify } from '../notifications/notify';
 import { english } from '../../i18n/translator';
 import { type NotificationParams, notificationText } from '../notifications/notificationParams';
 import { isDeepStrictEqual } from 'node:util';
@@ -254,7 +255,7 @@ const notifyApprovers = async (
       record,
       request: request.title
     };
-    await db.notifications.createNotification({
+    await notify(db, {
       id: randomUUID(),
       workspace_id: workspace,
       user_id: userId,
@@ -293,7 +294,7 @@ const notifyAuthor = async (
     record,
     comment: request.decision_comment ?? request.title
   };
-  await db.notifications.createNotification({
+  await notify(db, {
     id: randomUUID(),
     workspace_id: request.workspace_id,
     user_id: request.author,

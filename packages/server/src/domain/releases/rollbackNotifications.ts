@@ -1,3 +1,4 @@
+import { notify } from '../notifications/notify';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from '../../db/database';
 import { english } from '../../i18n/translator';
@@ -21,7 +22,7 @@ export const notifyRollback = async (
     ) {
       continue;
     }
-    await db.notifications.createNotification({
+    await notify(db, {
       id: randomUUID(),
       workspace_id: workspace,
       user_id: id,

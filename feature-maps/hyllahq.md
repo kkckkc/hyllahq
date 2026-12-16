@@ -650,6 +650,14 @@
       at a time or all at once, and link to what they are about. The inbox lists them by day, can be filtered to
       comments, changes or system notices, and shows the picked one beside the list; a comment is read and
       answered there.
+    - @id:hh.notifications.preferences
+      From the inbox, users choose per workspace and kind of event whether they are told in the app, by email or
+      both. Besides mentions, replies, reviews and saved views, they are told when a job they started fails and
+      when a channel they watch rejects records.
+    - @id:hh.notifications.email
+      When email is set up, notifications are emailed in the reader's language with a link to the inbox; by default
+      mentions, proposals to review, failed jobs and channel rejections are. Nothing is sent to someone who can no
+      longer see what it is about. Plugins can add other delivery channels.
 
   - @id:hh.catalogs
     Catalogs group channels and category trees within a workspace.

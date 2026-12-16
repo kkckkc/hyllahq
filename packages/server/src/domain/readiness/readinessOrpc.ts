@@ -1,3 +1,4 @@
+import { notifyRejections } from './rejectionNotifications';
 import { randomUUID } from 'node:crypto';
 import { readinessContract } from '@hyllahq/api-types/readinessContract';
 import { implement, ORPCError } from '@orpc/server';
@@ -121,12 +122,19 @@ const router = base.router({
         });
       }
       return db.core.transaction(async tx => {
+        // Read before they are cleared, as a channel may send everything it refuses again and again
+        const open = await tx.rejections.listRejections(
+          input.workspace,
+          [...new Set(rows.map(row => row.entity_id))],
+          input.channel
+        );
         const cleared = input.replace
           ? await tx.rejections.clearRejections(input.workspace, input.channel, [
               ...new Set(rows.map(row => row.entity_id))
             ])
           : 0;
         await tx.rejections.createRejections(rows);
+        await notifyRejections(tx, input.workspace, input.channel, rows, open);
         return { created: rows.length, cleared };
       });
     }),

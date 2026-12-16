@@ -12,10 +12,72 @@ export const NOTIFICATION_KINDS = [
   'bulk.finished',
   'release.rollback',
   'comment.mention',
-  'comment.reply'
+  'comment.reply',
+  'job.failed',
+  'channel.rejected'
 ] as const;
 export const notificationKindSchema = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof notificationKindSchema>;
+
+/** What a user chooses delivery for; each covers one or more kinds. */
+export const NOTIFICATION_EVENTS = [
+  'mentions',
+  'review_assigned',
+  'job_failed',
+  'channel_rejections',
+  'replies',
+  'changes_decided',
+  'job_finished',
+  'view_changes',
+  'asset_rights',
+  'release_rollback'
+] as const;
+export const notificationEventSchema = z.enum(NOTIFICATION_EVENTS);
+export type NotificationEvent = z.infer<typeof notificationEventSchema>;
+
+const KIND_EVENTS: Record<NotificationKind, NotificationEvent> = {
+  'comment.mention': 'mentions',
+  'comment.reply': 'replies',
+  'change.submitted': 'review_assigned',
+  'change.approved': 'changes_decided',
+  'change.rejected': 'changes_decided',
+  'job.failed': 'job_failed',
+  'bulk.finished': 'job_finished',
+  'channel.rejected': 'channel_rejections',
+  'view.changed': 'view_changes',
+  'asset.rights_expiring': 'asset_rights',
+  'asset.rights_expired': 'asset_rights',
+  'release.rollback': 'release_rollback'
+};
+export const eventOfKind = (kind: NotificationKind) => KIND_EVENTS[kind];
+
+/** The inbox. The other channels are email and those that plugins add. */
+export const IN_APP_CHANNEL = 'in_app';
+export const EMAIL_CHANNEL = 'email';
+
+const EMAILED_BY_DEFAULT: readonly NotificationEvent[] = [
+  'mentions',
+  'review_assigned',
+  'job_failed',
+  'channel_rejections'
+];
+
+/** What applies until the user chooses otherwise. */
+export const deliveredByDefault = (event: NotificationEvent, channel: string) =>
+  channel === IN_APP_CHANNEL || (channel === EMAIL_CHANNEL && EMAILED_BY_DEFAULT.includes(event));
+
+const preferencesSchema = z.object({
+  channels: z
+    .array(z.object({ code: z.string(), label: z.string() }))
+    .describe('The channels that can be chosen, the inbox first'),
+  events: z.array(
+    z.object({
+      event: notificationEventSchema,
+      channels: z.record(z.string(), z.boolean()).describe('Whether each channel delivers it')
+    })
+  )
+});
+export type NotificationPreferences = z.infer<typeof preferencesSchema>;
 
 export const notificationSchema = z.object({
   id: z.string(),
@@ -56,7 +118,11 @@ export const notificationsContract = {
             .default('false')
             .transform(value => value === 'true'),
           limit: z.coerce.number().int().min(1).max(100).default(50),
-          offset: z.coerce.number().int().min(0).default(0)
+          offset: z.coerce.number().int().min(0).default(0),
+          selected: z
+            .string()
+            .optional()
+            .describe('A notification to list even when it is not delivered to the inbox')
         })
       )
       .output(
@@ -74,6 +140,30 @@ export const notificationsContract = {
         description: 'Marks the given notifications as read, or every one when no ids are given'
       })
       .input(workspaceParam.extend({ ids: z.array(z.string()).max(500).optional() }))
-      .output(z.object({ updated: z.number().int() }))
+      .output(z.object({ updated: z.number().int() })),
+    preferences: {
+      get: oc
+        .meta(access({ capability: 'data.view', session: true }))
+        .route({ method: 'GET', path: '/workspaces/{workspace}/notification-preferences' })
+        .input(workspaceParam)
+        .output(preferencesSchema),
+      update: oc
+        .meta(access({ capability: 'data.view', session: true }))
+        .route({ method: 'PATCH', path: '/workspaces/{workspace}/notification-preferences' })
+        .input(
+          workspaceParam.extend({
+            changes: z
+              .array(
+                z.object({
+                  event: notificationEventSchema,
+                  channel: z.string().max(100),
+                  enabled: z.boolean()
+                })
+              )
+              .max(200)
+          })
+        )
+        .output(preferencesSchema)
+    }
   }
 };

@@ -1,3 +1,4 @@
+import { notify as deliver } from '../notifications/notify';
 import { english } from '../../i18n/translator';
 import { type NotificationParams, notificationText } from '../notifications/notificationParams';
 import { addDays, dateOf } from '@hyllahq/api-types/assetRights';
@@ -66,7 +67,7 @@ export const notifyAssetRights = async (db: DatabaseAdapter, now = new Date()) =
           : { type: kind, asset: asset.name, expires };
       const text = notificationText(params, english);
       for (const userId of editors) {
-        const saved = await db.notifications.createNotification({
+        const saved = await deliver(db, {
           id: randomUUID(),
           workspace_id: workspace.id,
           user_id: userId,

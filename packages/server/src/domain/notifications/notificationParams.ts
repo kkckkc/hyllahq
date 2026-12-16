@@ -1,4 +1,4 @@
-import type { Translator } from '../../i18n/translator';
+import type { MessageKey, Translator } from '../../i18n/translator';
 import { type BulkLabel, bulkLabelText } from '../bulkActions/bulkLabel';
 
 /*
@@ -30,7 +30,21 @@ export type NotificationParams =
       failed: number;
     }
   | { type: 'bulk.stopped'; label: BulkLabel | string }
-  | { type: 'release.rollback'; outcome: 'published' | 'partial' | 'failed' };
+  | { type: 'release.rollback'; outcome: 'published' | 'partial' | 'failed' }
+  | { type: 'job.failed'; job: string }
+  | { type: 'channel.rejected'; channel: string; count: number };
+
+const JOB_NAMES: Record<string, MessageKey> = {
+  'import.csv-values': 'job.import',
+  'import.assets': 'job.import',
+  'export.csv-values': 'job.export',
+  'delivery.channel': 'job.delivery',
+  'release.capture': 'job.release',
+  'release.publication': 'job.release',
+  connector_run: 'job.connector',
+  'translations.send': 'job.translation',
+  'translations.poll': 'job.translation'
+};
 
 const labelText = (label: BulkLabel | string, translator: Translator) =>
   typeof label === 'string' ? label : bulkLabelText(label, translator);
@@ -110,6 +124,16 @@ export const notificationText = (
           ].join(', ')
         }),
         body: t('notification.bulkFinishedBody')
+      };
+    case 'job.failed':
+      return {
+        title: t('notification.jobFailed', { job: t(JOB_NAMES[params.job] ?? 'job.other') }),
+        body: t('notification.jobFailedBody')
+      };
+    case 'channel.rejected':
+      return {
+        title: t('notification.channelRejected', { channel: params.channel, count: params.count }),
+        body: t('notification.channelRejectedBody')
       };
     case 'release.rollback':
       return {

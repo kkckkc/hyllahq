@@ -1,3 +1,5 @@
+import { setEmailAvailable } from '@hyllahq/server/domain/notifications/channels';
+import { createNotificationDeliveryJob } from '@hyllahq/server/domain/notifications/deliveryJob';
 import {
   loadDbConfig,
   loadJobServerConfig,
@@ -60,6 +62,9 @@ const main = async () => {
     publicationSchedule
   ]);
 
+  setEmailAvailable(config.email !== undefined);
+  const emailSender = config.email && createEmailSender(config.email);
+
   const server = createJobServer({
     ...config,
     db,
@@ -77,7 +82,8 @@ const main = async () => {
       createReleaseJob(db),
       createPublicationJob(db),
       createPublicationSweep(db),
-      ...createEmailJobs(db, config.email && createEmailSender(config.email))
+      ...createEmailJobs(db, emailSender),
+      createNotificationDeliveryJob(db, emailSender)
     ]
   });
 

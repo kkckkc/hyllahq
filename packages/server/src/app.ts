@@ -1,3 +1,4 @@
+import { setEmailAvailable } from './domain/notifications/channels';
 import { H3, HTTPError } from 'h3';
 import type { AuthProvider } from './auth/authProvider';
 import type { PasswordHasher } from './auth/passwordHasher';
@@ -173,6 +174,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createAssetsHandler(deps.db, storage));
   app.use(createAssetLinksHandler(deps.db));
   app.use(createAssetDeliveryHandler(deps.db));
+  setEmailAvailable(deps.config.email !== undefined);
   app.use(createNotificationsHandler(deps.db));
   app.use(createCommentsHandler(deps.db));
   app.use(createSavedViewsHandler(deps.db));

@@ -11,6 +11,7 @@ import type { SpellChecker } from '../spellcheck/spellChecker';
 import { registerSpellChecker } from '../spellcheck/spellCheckerRegistry';
 import type { PluginAiProvider } from './aiProviders';
 import type { PluginConnector } from './connectors';
+import type { PluginNotificationChannel } from './notificationChannels';
 import type { PluginRule } from './rules';
 import type { PluginTranslationService } from './translationServices';
 
@@ -49,6 +50,7 @@ export type ServerPlugin = {
   connectors?: PluginConnector[];
   aiProviders?: PluginAiProvider[];
   translationServices?: PluginTranslationService[];
+  notificationChannels?: PluginNotificationChannel[];
 };
 
 const installed = new Map<string, { plugin: ServerPlugin; config: unknown }>();
@@ -63,7 +65,8 @@ const checkCodes = (plugin: ServerPlugin) => {
     ['rule', plugin.rules],
     ['connector', plugin.connectors],
     ['AI provider', plugin.aiProviders],
-    ['translation service', plugin.translationServices]
+    ['translation service', plugin.translationServices],
+    ['notification channel', plugin.notificationChannels]
   ] as const) {
     const seen = new Set<string>();
     for (const { code } of items ?? []) {

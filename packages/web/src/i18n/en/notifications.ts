@@ -22,5 +22,21 @@ export const notifications = {
   nothingHere: 'Nothing of this kind.',
   openInEditor: 'Open in editor',
   currentValue: 'Current value',
-  noValue: 'No value'
+  noValue: 'No value',
+  showTheJob: 'Show the job',
+  openChannel: 'Open channel',
+  settings: 'Settings',
+  notifyMeAbout: 'Notify me about',
+  event: 'Event',
+  channelInApp: 'In app',
+  eventMentions: 'Someone mentions me',
+  eventReviewAssigned: 'Changes are proposed for me to review',
+  eventJobFailed: 'A job I started fails',
+  eventChannelRejections: 'A channel I watch rejects records',
+  eventReplies: 'Someone replies to a comment thread of mine',
+  eventChangesDecided: 'My changes are approved or sent back',
+  eventJobFinished: 'A bulk action of mine finishes',
+  eventViewChanges: 'A saved view I watch changes',
+  eventAssetRights: 'Asset rights expire',
+  eventReleaseRollback: 'A rollback on a channel I watch finishes'
 };

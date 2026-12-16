@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { SuggestionRequest } from './aiProviders';
 import type { ConnectorRecord, PulledPage } from './connectors';
+import type { NotificationMessage } from './notificationChannels';
 import type { ServerPlugin } from './serverPlugin';
 import type { TranslationJobRequest, TranslationJobState } from './translationServices';
 
@@ -16,6 +17,8 @@ export const fixtureCalls = {
   suggestion: 'A suggestion' as unknown,
   /** Fails the next call of the connector or translation service */
   failNext: false,
+  /** The notifications the notification channel was given */
+  notifications: [] as NotificationMessage[],
   /** The jobs the translation service was sent */
   submitted: [] as TranslationJobRequest[],
   /** What the next polls of the translation service answer, in turn; the last one repeats */
@@ -29,6 +32,7 @@ export const fixtureCalls = {
     this.requests = [];
     this.suggestion = 'A suggestion';
     this.failNext = false;
+    this.notifications = [];
     this.submitted = [];
     this.polls = [];
     this.polled = [];
@@ -102,6 +106,15 @@ export const fixtureExtensionsPlugin: ServerPlugin = {
         if (index > 0) failIfAsked();
         const page = fixtureCalls.pages[index];
         return page ?? { records: [], cursor: index, done: true };
+      }
+    }
+  ],
+  notificationChannels: [
+    {
+      code: 'memory',
+      label: 'Memory',
+      deliver: async message => {
+        fixtureCalls.notifications.push(message);
       }
     }
   ],

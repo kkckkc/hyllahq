@@ -1,3 +1,4 @@
+import { notifyJobFailed } from '@hyllahq/server/domain/notifications/jobFailedNotification';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import type { JobRunDb, JobRunSettlement } from '@hyllahq/server/domain/jobs/db/jobsDatabase';
@@ -119,6 +120,11 @@ export const createJobServer = (options: JobServerOptions) => {
         error: errorMessage(error)
       });
       if (retry) return;
+      try {
+        await notifyJobFailed(db, run);
+      } catch (hookError) {
+        logger.error(`Could not notify of the failure of ${label}`, hookError);
+      }
       try {
         await definitions.get(run.job_type)?.onFailed?.(run);
       } catch (hookError) {

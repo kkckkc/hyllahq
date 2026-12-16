@@ -10,6 +10,7 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { CommentDetail } from './CommentDetail';
 import { byDay, filterOf, INBOX_FILTERS, type InboxFilter } from './notificationGroups';
 import { NotificationLinks } from './NotificationLinks';
+import { NotificationSettings } from './NotificationSettings';
 import { notificationsQuery, useMarkNotificationsRead } from './notificationQueries';
 import styles from './NotificationsPage.module.css';
 
@@ -32,7 +33,8 @@ const dayLabel = (at: string) => {
 export const NotificationsPage = ({ selectedId }: { selectedId?: string | undefined }) => {
   const workspace = useWorkspaceId();
   const navigate = useNavigate();
-  const notifications = useQuery(notificationsQuery(workspace));
+  const notifications = useQuery(notificationsQuery(workspace, selectedId));
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const markRead = useMarkNotificationsRead(workspace);
   const [filter, setFilter] = useState<InboxFilter>('all');
   const items = notifications.data?.items ?? [];
@@ -42,6 +44,7 @@ export const NotificationsPage = ({ selectedId }: { selectedId?: string | undefi
 
   const select = (item: Notification) => {
     if (item.read_at === null) markRead.mutate([item.id]);
+    setSettingsOpen(false);
     void navigate({
       to: '/$workspace/inbox',
       params: { workspace },
@@ -81,12 +84,21 @@ export const NotificationsPage = ({ selectedId }: { selectedId?: string | undefi
         >
           {t('notifications.markAllAsRead')}
         </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          tone="neutral"
+          aria-pressed={settingsOpen}
+          onClick={() => setSettingsOpen(open => !open)}
+        >
+          {t('notifications.settings')}
+        </Button>
       </PageHeader>
       {notifications.error && <p role="alert">{errorMessage(notifications.error)}</p>}
-      {notifications.data && items.length === 0 && (
+      {notifications.data && items.length === 0 && !settingsOpen && (
         <p className={styles.empty}>{t('notifications.noNotifications')}</p>
       )}
-      {items.length > 0 && (
+      {(items.length > 0 || settingsOpen) && (
         <div className={styles.panes}>
           <section className={styles.listPane} aria-label={t('notifications.notifications')}>
             {shown.length === 0 && <p className={styles.empty}>{t('notifications.nothingHere')}</p>}
@@ -116,7 +128,9 @@ export const NotificationsPage = ({ selectedId }: { selectedId?: string | undefi
             ))}
           </section>
           <section className={styles.detail} aria-label={t('notifications.details')}>
-            {selected === undefined ? (
+            {settingsOpen ? (
+              <NotificationSettings />
+            ) : selected === undefined ? (
               <p className={styles.empty}>{t('notifications.select')}</p>
             ) : (
               <>

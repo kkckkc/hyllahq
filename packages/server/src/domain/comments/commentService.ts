@@ -1,3 +1,4 @@
+import { notify as deliver } from '../notifications/notify';
 import { randomUUID } from 'node:crypto';
 import type { Comment, CommentThread } from '@hyllahq/api-types/commentsContract';
 import { type Access, authorize } from '@hyllahq/api-types/permissions';
@@ -168,7 +169,7 @@ const notify = async (
       record: titles.get(thread.entity_id) ?? thread.entity_id,
       excerpt
     };
-    await db.notifications.createNotification({
+    await deliver(db, {
       id: randomUUID(),
       workspace_id: workspace,
       user_id: userId,
