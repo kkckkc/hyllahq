@@ -296,11 +296,26 @@ export const assetFilesContract = {
       .input(
         z.object({
           params: workspaceParam,
+          query: z
+            .object({
+              reuse: z
+                .literal('exact')
+                .optional()
+                .describe('Answer with the asset that has the same file, instead of adding a copy')
+            })
+            .optional(),
           headers: uploadHeaders,
           body: z.file()
         })
       )
-      .output(assetSchema),
+      .output(
+        assetSchema.extend({
+          reused: z
+            .boolean()
+            .optional()
+            .describe('With reuse=exact: whether an asset that was there already is returned')
+        })
+      ),
     replace: oc
       .meta(access({ capability: 'data.edit' }))
       .route({

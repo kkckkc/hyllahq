@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { createApp } from '@hyllahq/server/app';
 import { argon2PasswordHasher } from '@hyllahq/server/auth/argon2PasswordHasher';
 import { createAuthProvider } from '@hyllahq/server/auth/authProviderRegistry';
@@ -7,8 +9,10 @@ import { loadServerConfig } from '@hyllahq/server/config';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
+import { createAssetFetchJob } from '@hyllahq/server/domain/transfers/assetFetchJob';
 import { parseCsv } from '@hyllahq/server/domain/transfers/csv';
 import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
+import { createMemoryStorage } from '@hyllahq/server/storage/memoryStorage';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createJobServer } from './worker';
 
@@ -53,7 +57,14 @@ const upload = (text: string, fileName = 'products.csv') => {
 const runJobs = async () => {
   const server = createJobServer({
     db,
-    definitions: createTransferJobs(db),
+    definitions: [
+      ...createTransferJobs(db),
+      createAssetFetchJob(db, createMemoryStorage(), {
+        maxFileBytes: 1000,
+        fetchAllowPrivateNetworks: true,
+        fetchTimeoutMs: 5_000
+      })
+    ],
     id: 'worker',
     name: 'Worker',
     maxConcurrency: 1,
@@ -882,6 +893,66 @@ describe('import structure', () => {
     });
     expect(again.progress).toMatchObject({ changed: 0, failed: 0 });
     expect(await categoriesOf(chair)).toEqual(['office', 'seating']);
+  });
+
+  it('fetches and links the files of asset columns, reporting each URL that fails', async () => {
+    const files: Record<string, string> = {
+      '/sheet.pdf': '%PDF-1.4 sheet',
+      '/copy.pdf': '%PDF-1.4 sheet',
+      '/notes.txt': 'plain text that is no asset',
+      '/large.pdf': `%PDF-1.4 ${'x'.repeat(2000)}`
+    };
+    const requested: string[] = [];
+    const server = createServer((request, response) => {
+      requested.push(request.url!);
+      const body = files[request.url!];
+      if (body === undefined) return response.writeHead(404).end();
+      return response.end(body);
+    });
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      const roles = await db.assetLinks.listRoles('default');
+      const role = roles.find(candidate => candidate.kinds.includes('document'))!.code;
+      const documents = [{ kind: 'asset', column: 'Files', role_code: role }];
+      const urls = ['sheet.pdf', 'missing.pdf', 'notes.txt', 'large.pdf']
+        .map(file => `${origin}/${file}`)
+        .join('|');
+
+      const run = await importColumns(
+        `ERP,Files\nE-1,${urls}\nE-2,${origin}/copy.pdf|ftp://example.com/a.pdf\n`,
+        documents
+      );
+      expect(run.progress).toMatchObject({ done: 2, failed: 0 });
+      await runJobs();
+
+      const links = await db.assetLinks.listLinks('default', [chair, table]);
+      expect(links).toHaveLength(2);
+      // The same file at two URLs is one asset
+      expect(new Set(links.map(link => link.asset_id)).size).toBe(1);
+
+      const runs = await json<{ items: Run[] }>(call('GET', `${base}/transfers/runs`));
+      const fetch = runs.items.find(item => item.id !== run.id)!;
+      expect(fetch).toMatchObject({
+        status: 'succeeded',
+        name: 'Assets of products.csv',
+        progress: { done: 2, changed: 2, failed: 2 }
+      });
+      expect((await errorsOf(fetch.id)).map(error => error.code)).toEqual([
+        'asset_fetch_failed',
+        'asset_rejected',
+        'asset_rejected',
+        'asset_fetch_failed'
+      ]);
+
+      // Importing again links nothing more
+      await importColumns(`ERP,Files\nE-1,${origin}/sheet.pdf\n`, documents);
+      await runJobs();
+      expect(await db.assetLinks.listLinks('default', [chair, table])).toHaveLength(2);
+      expect(requested.filter(url => url === '/sheet.pdf')).toHaveLength(2);
+    } finally {
+      server.close();
+    }
   });
 
   it('relates records by identifier, reporting those it cannot find', async () => {

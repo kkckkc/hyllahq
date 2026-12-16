@@ -240,6 +240,21 @@ describe('asset upload', () => {
   });
 });
 
+describe('upload with reuse', () => {
+  const reuse = async (content: Uint8Array<ArrayBuffer>, name: string) =>
+    (await (await send('POST', `${assets}?reuse=exact`, content, name)).json()) as Asset & {
+      reused: boolean;
+    };
+
+  it('answers with the asset that has the file, storing no copy', async () => {
+    const first = await reuse(files['pdf']!, 'first.pdf');
+    const second = await reuse(files['pdf']!, 'second.pdf');
+    expect(first.reused).toBe(false);
+    expect(second).toMatchObject({ reused: true, id: first.id, name: 'first.pdf' });
+    expect(await countAssets()).toBe(1);
+  });
+});
+
 describe('asset access', () => {
   it('lets viewers list and download but not change', async () => {
     const asset = await upload(files['pdf']!, 'doc.pdf');

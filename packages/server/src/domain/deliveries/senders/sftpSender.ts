@@ -3,7 +3,7 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import SftpClient from 'ssh2-sftp-client';
 import { DeliveryError, scrubMessage } from '../deliveryErrors';
-import { isPrivateAddress } from '../../webhooks/webhookSender';
+import { isPrivateAddress } from '../../../utils/safeFetch';
 import { SFTP_DEFAULT_PORT } from '../deliveryConfig';
 import type { DeliveryRequest, DeliverySender } from './deliverySender';
 

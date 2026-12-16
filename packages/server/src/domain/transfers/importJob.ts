@@ -10,6 +10,8 @@ import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { refreshCompleteness } from '../completeness/completenessService';
 import { ORPCError } from '@orpc/server';
+import { enqueueJob } from '../jobs/enqueueJob';
+import { assetFetchDefinition } from './assetFetchDefinition';
 import { assignCategory } from '../categories/classificationService';
 import type { CategoryDb } from '../categories/db/categoriesDatabase';
 import { createRecord, insertRootEntity, newRootEntity } from '../entities/createEntity';
@@ -32,6 +34,7 @@ import { groupsByAttribute } from '../workspace/recordAccess';
 import { CellError } from '@hyllahq/api-types/attributeTypes/definition';
 import {
   type AttributeColumn,
+  isAssetColumn,
   type CategoryColumn,
   isAttributeColumn,
   isCategoryColumn,
@@ -41,15 +44,14 @@ import {
   type RelationColumn
 } from './columnKinds';
 import {
+  cellItems,
   isEmptyJsonValue,
-  list,
   MappingError,
   mapCell,
   mapJsonValue,
   rowHash
 } from './importMapping';
-import { type Cell, cellFingerprint, type InputRecord, openRecords } from './importRecords';
-import { unprotectField } from './csv';
+import { cellFingerprint, type InputRecord, openRecords } from './importRecords';
 import { createProblem, recordRights, runAccess, toStoredScope } from './transferSupport';
 
 /** Rows per transaction. Small enough that a SQLite transaction stays short. */
@@ -72,19 +74,6 @@ type RowResult = {
   errors: JobRecordErrorInput[];
   changed: boolean;
   unchanged: boolean;
-};
-
-/** The items of a cell that lists codes or identifiers; empty for an empty cell. */
-const cellItems = (cell: Cell): string[] => {
-  if (cell.kind === 'csv') return list(unprotectField(cell.text));
-  if (cell.kind === 'absent') return [];
-  const { value } = cell;
-  if (typeof value === 'string') return list(value);
-  if (Array.isArray(value) && value.every(item => typeof item === 'string')) {
-    return (value as string[]).map(item => item.trim()).filter(item => item !== '');
-  }
-  if (value === null) return [];
-  throw new MappingError('unknown_reference', 'Expected a text or a list of texts');
 };
 
 const isValueError = (error: unknown) =>
@@ -706,6 +695,16 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       if (rows.length >= IMPORT_CHUNK_ROWS) await commit();
     }
     await commit();
+
+    // The files named by URL are fetched by a run of their own, so this one is not held up
+    if (payload.columns.some(isAssetColumn)) {
+      await enqueueJob(
+        db,
+        assetFetchDefinition,
+        { ...payload, import_run_id: context.runId, file_name: file.name },
+        { workspaceId, createdBy: userId, dedupeKey: `assets:${context.runId}` }
+      );
+    }
     return null;
   }
 });

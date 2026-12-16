@@ -75,6 +75,11 @@ export const transfers: Translation<typeof en.transfers> = {
   linkCategory: 'Placera i kategorier',
   linkRelation: 'Relatera till poster',
   linkParent: 'Föräldrapost (varianter)',
+  linkAsset: 'Filer från URL',
+  linkAssetRole: 'Tillgångsroll för {{column}}',
+  chooseAssetRole: 'Välj tillgångsroll för {{column}}',
+  assetUrlsHint:
+    'Cellerna innehåller URL:er avskilda med |; filerna hämtas och länkas efter att värdena har importerats',
   linkTree: 'Kategoriträd för {{column}}',
   linkRelationType: 'Relationstyp för {{column}}',
   linkDirection: 'Riktning på relationen för {{column}}',

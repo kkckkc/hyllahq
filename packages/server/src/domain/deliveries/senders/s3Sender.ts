@@ -2,7 +2,8 @@ import http from 'node:http';
 import https from 'node:https';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { DeliveryError, scrubMessage } from '../deliveryErrors';
-import { guardedLookup, webhookUrlProblem } from '../../webhooks/webhookSender';
+import { guardedLookup } from '../../../utils/safeFetch';
+import { webhookUrlProblem } from '../../webhooks/webhookSender';
 import type { DeliveryRequest, DeliverySender } from './deliverySender';
 
 /** The part of the client a delivery uses, so that tests can replace it. */

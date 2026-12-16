@@ -11,6 +11,7 @@ import {
 } from '@hyllahq/components/Table';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { assetRolesQuery } from '../assets/entityAssetQueries';
 import { attributesQuery } from '../attributes/attributeQueries';
 import { categoryTreesQuery } from '../categories/categoryQueries';
 import { channelsQuery } from '../channels/channelQueries';
@@ -138,16 +139,17 @@ const ValueMapEditor = ({
   );
 };
 
-const LINK_KINDS = ['category', 'relation', 'parent'] as const;
+const LINK_KINDS = ['category', 'relation', 'parent', 'asset'] as const;
 
-const newLink = (kind: (typeof LINK_KINDS)[number]): LinkDraft =>
-  kind === 'category'
-    ? { kind, tree_code: '' }
-    : kind === 'relation'
-      ? { kind, relation_type_code: '', system: '', direction: 'outgoing' }
-      : { kind, system: '' };
+const newLink = (kind: (typeof LINK_KINDS)[number]): LinkDraft => {
+  if (kind === 'category') return { kind, tree_code: '' };
+  if (kind === 'asset') return { kind, role_code: '' };
+  return kind === 'relation'
+    ? { kind, relation_type_code: '', system: '', direction: 'outgoing' }
+    : { kind, system: '' };
+};
 
-/** What a column that links records is linked by: a tree, a relation type, an identifier system. */
+/** What a column that links is linked by: a tree, a relation type, a system or an asset role. */
 const LinkEditor = ({
   draft,
   link,
@@ -159,6 +161,7 @@ const LinkEditor = ({
 }) => {
   const workspace = useWorkspaceId();
   const trees = useQuery({ ...categoryTreesQuery(workspace), enabled: link.kind === 'category' });
+  const roles = useQuery({ ...assetRolesQuery(workspace), enabled: link.kind === 'asset' });
   const relationTypes = useQuery({
     ...relationTypesQuery(workspace),
     enabled: link.kind === 'relation'
@@ -181,6 +184,27 @@ const LinkEditor = ({
           ))}
         </select>
         <p className={styles.muted}>{t('transfers.categoriesHint')}</p>
+      </>
+    );
+  }
+  if (link.kind === 'asset') {
+    return (
+      <>
+        <select
+          aria-label={t('transfers.linkAssetRole', { column: draft.column })}
+          className={styles.select}
+          data-unmapped={link.role_code === '' || undefined}
+          value={link.role_code}
+          onChange={event => onChange({ ...link, role_code: event.target.value })}
+        >
+          <option value="">{t('transfers.choose')}</option>
+          {(roles.data ?? []).map(role => (
+            <option key={role.code} value={role.code}>
+              {role.label} ({role.code})
+            </option>
+          ))}
+        </select>
+        <p className={styles.muted}>{t('transfers.assetUrlsHint')}</p>
       </>
     );
   }
@@ -305,6 +329,7 @@ export const MappingTable = ({
                       <option value="@category">{t('transfers.linkCategory')}</option>
                       <option value="@relation">{t('transfers.linkRelation')}</option>
                       <option value="@parent">{t('transfers.linkParent')}</option>
+                      <option value="@asset">{t('transfers.linkAsset')}</option>
                       {mappable.map(candidate => (
                         <option key={candidate.id} value={candidate.id}>
                           {candidate.label} ({candidate.code})

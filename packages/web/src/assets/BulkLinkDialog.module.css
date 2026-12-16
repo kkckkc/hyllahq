@@ -1,0 +1,51 @@
+.dialog {
+  width: min(56rem, calc(100vw - 2rem));
+  max-width: none;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.select {
+  height: 2rem;
+  max-width: 100%;
+  padding: 0 0.5rem;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-foreground-strong);
+  font: inherit;
+}
+
+.scroll {
+  max-height: 55vh;
+  overflow: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+
+  & th,
+  & td {
+    padding: 0.375rem 0.5rem;
+    border-bottom: var(--border-width) solid var(--color-border-subtle);
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  & tr[data-state="failed"] td:last-child {
+    color: var(--color-danger-fg);
+  }
+}
