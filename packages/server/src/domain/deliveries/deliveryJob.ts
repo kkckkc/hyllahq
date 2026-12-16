@@ -270,9 +270,16 @@ export const createDeliveryJob = (
               delivered,
               target.format,
               channel.code,
-              releaseId === null ? new Date() : started.created_at
+              releaseId === null ? new Date() : started.created_at,
+              target.output_template
             )
-          : buildRollbackFile(rollback.operations, target.format, started.id, releaseId!);
+          : buildRollbackFile(
+              rollback.operations,
+              target.format,
+              started.id,
+              releaseId!,
+              target.output_template
+            );
 
       const secret = target.method === 'file' ? null : secretOf(target, env);
       await context.commitChunk(async tx => {

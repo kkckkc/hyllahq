@@ -11,6 +11,7 @@ const mapTarget = (row: Record<string, unknown>): DeliveryTargetDb => ({
   ...(row as unknown as DeliveryTargetDb),
   config: parse(row['config']),
   validation_rules: parse(row['validation_rules']),
+  output_template: parse(row['output_template']),
   enabled: row['enabled'] === 1,
   recurrence: parse(row['recurrence']),
   reach: parse(row['reach']),
@@ -51,8 +52,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     this.run(
       `INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
          config, secret_encrypted, enabled, recurrence, owner_user_id, reach, schedule_id,
-         created_at, updated_at, validation_rules)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         created_at, updated_at, validation_rules, output_template)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         target.id,
         target.workspace_id,
@@ -70,7 +71,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         target.schedule_id,
         target.created_at.toISOString(),
         target.updated_at.toISOString(),
-        json(target.validation_rules)
+        json(target.validation_rules),
+        json(target.output_template)
       ]
     );
   }
@@ -80,7 +82,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
       this.run(
         `UPDATE delivery_target SET name = ?, method = ?, format = ?, locale = ?, config = ?,
            secret_encrypted = ?, enabled = ?, recurrence = ?, owner_user_id = ?, reach = ?,
-           schedule_id = ?, updated_at = ?, validation_rules = ?
+           schedule_id = ?, updated_at = ?, validation_rules = ?, output_template = ?
          WHERE workspace_id = ? AND channel_code = ? AND id = ?`,
         [
           target.name,
@@ -96,6 +98,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
           target.schedule_id,
           target.updated_at.toISOString(),
           json(target.validation_rules),
+          json(target.output_template),
           target.workspace_id,
           target.channel_code,
           target.id

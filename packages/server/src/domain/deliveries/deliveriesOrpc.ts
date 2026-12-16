@@ -30,6 +30,7 @@ import {
   networkProblem,
   normalizeConfig
 } from './deliveryConfig';
+import { jsonNameProblem } from './deliveryTemplate';
 import { deliveryJobType } from './deliveryJob';
 import { syncDeliverySchedule } from './deliveryScheduling';
 
@@ -115,6 +116,7 @@ const toApiTargets = async (
         locale: target.locale,
         config: target.config,
         validation_rules: target.validation_rules,
+        output_template: target.output_template,
         rollback_enabled: (await context.db.releases.getRollbackState(target.id)) !== null,
         has_secret: target.secret_encrypted !== null,
         enabled: target.enabled,
@@ -139,6 +141,7 @@ type TargetInput = Partial<
     | 'enabled'
     | 'recurrence'
     | 'validation_rules'
+    | 'output_template'
   >
 > & { secret?: string | null };
 
@@ -198,6 +201,16 @@ const prepareTarget = async (
     throw badRequest(`The ${method} method needs a credential`);
   }
 
+  const format = input.format ?? existing?.format ?? 'json';
+  const outputTemplate =
+    input.output_template === undefined
+      ? (existing?.output_template ?? null)
+      : input.output_template;
+  if (format === 'json' && outputTemplate !== null) {
+    const invalid = jsonNameProblem(outputTemplate);
+    if (invalid !== null) throw badRequest(invalid);
+  }
+
   const now = new Date();
   return {
     id: existing?.id ?? randomUUID(),
@@ -205,10 +218,11 @@ const prepareTarget = async (
     channel_code: channelCode,
     name: input.name ?? existing?.name ?? '',
     method,
-    format: input.format ?? existing?.format ?? 'json',
+    format,
     locale,
     config,
     validation_rules: input.validation_rules ?? existing?.validation_rules ?? [],
+    output_template: outputTemplate,
     secret_encrypted: needsSecret(method) ? secret : null,
     enabled: input.enabled ?? existing?.enabled ?? true,
     recurrence: input.recurrence === undefined ? (existing?.recurrence ?? null) : input.recurrence,

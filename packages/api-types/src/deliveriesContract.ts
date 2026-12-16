@@ -110,6 +110,38 @@ const validationRulesSchema = z
     'Use each field only once'
   );
 
+export const MAX_DELIVERY_COLUMNS = 200;
+
+const columnSourceSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('field'),
+    field: z.string().trim().min(1).max(100).describe('The name in the shaped export values')
+  }),
+  z.object({ type: z.literal('entity_id') }),
+  z.object({ type: z.literal('level') }),
+  z.object({ type: z.literal('text'), value: z.string().max(500) })
+]);
+
+const templateColumnSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .describe('The CSV header, or the JSON field; in JSON, dots make nested objects'),
+  source: columnSourceSchema
+});
+export type DeliveryTemplateColumn = z.infer<typeof templateColumnSchema>;
+
+const outputTemplateSchema = z
+  .array(templateColumnSchema)
+  .min(1)
+  .max(MAX_DELIVERY_COLUMNS)
+  .refine(
+    columns => new Set(columns.map(column => column.name)).size === columns.length,
+    'Use each column name only once'
+  );
+
 const rejectionReasonSchema = z.discriminatedUnion('code', [
   z.object({ code: z.literal('required') }),
   z.object({ code: z.literal('type'), expected: deliveryValueTypeSchema }),
@@ -161,6 +193,9 @@ export const deliveryTargetSchema = z.object({
   locale: z.string().describe('The locale of the values; empty for none'),
   config: deliveryConfigSchema,
   validation_rules: validationRulesSchema,
+  output_template: outputTemplateSchema
+    .nullable()
+    .describe('The columns or fields of the file, in order; null sends the whole shaped export'),
   rollback_enabled: z.boolean(),
   has_secret: z
     .boolean()
@@ -214,6 +249,7 @@ export const deliveriesContract = {
           locale: locale.default(''),
           config: deliveryConfigSchema.default({}),
           validation_rules: validationRulesSchema.default([]),
+          output_template: outputTemplateSchema.nullable().default(null),
           rollback: rollbackSetupSchema.optional(),
           secret: secret.optional(),
           enabled: z.boolean().default(true),
@@ -239,6 +275,10 @@ export const deliveriesContract = {
           validation_rules: validationRulesSchema
             .optional()
             .describe('Replaces all validation rules. Send an empty array to clear them'),
+          output_template: outputTemplateSchema
+            .nullable()
+            .optional()
+            .describe('Replaces the template. Send null to send the whole shaped export again'),
           rollback: rollbackSetupSchema.optional(),
           secret: secret.nullable().optional(),
           enabled: z.boolean().optional(),

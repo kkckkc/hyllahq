@@ -40,7 +40,9 @@ export const targetVersion = (target: DeliveryTargetDb) =>
     target.secret_encrypted,
     target.validation_rules,
     target.owner_user_id,
-    target.reach
+    target.reach,
+    // Left out when there is none, so that plans made before templates existed stay valid
+    ...(target.output_template === null ? [] : [target.output_template])
   ]);
 
 export const describeTarget = ({ method, config }: DeliveryTargetDb) => {

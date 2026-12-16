@@ -692,6 +692,11 @@
       last status and the history of every target. A delivery holds what the user who saved the target can see and
       stops if that user is deactivated; credentials are stored encrypted and never shown again.
 
+    - @id:hh.integration.delivery-templates
+      Administrators can choose the columns or fields of a delivery target's CSV or JSON file: their names and order,
+      filled from the channel's shaped export, the record id, the variant level or a fixed text. JSON names with dots
+      make nested objects. Without a layout of its own, a target sends the whole export.
+
     - @id:hh.integration.delivery-validation
       Administrators can set rules on a delivery target for required fields, value types, maximum text length and
       allowed values. Manual and scheduled deliveries and release sends check the shaped export and hold back records

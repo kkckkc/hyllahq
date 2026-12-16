@@ -4,7 +4,8 @@ import type {
   DeliveryMethod,
   DeliveryRejection,
   DeliveryValidationRule,
-  DeliveryRunStatus
+  DeliveryRunStatus,
+  DeliveryTemplateColumn
 } from '@hyllahq/api-types/deliveriesContract';
 import type { JobRecurrence } from '../../jobs/jobRecurrence';
 import type { StoredGrant } from '../../transfers/transferSupport';
@@ -20,6 +21,8 @@ export type DeliveryTargetDb = {
   locale: string;
   config: DeliveryConfig;
   validation_rules: DeliveryValidationRule[];
+  /** Null sends the whole shaped export. */
+  output_template: DeliveryTemplateColumn[] | null;
   /** Encrypted with the installation's key. */
   secret_encrypted: string | null;
   enabled: boolean;

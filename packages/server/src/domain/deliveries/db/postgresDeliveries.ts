@@ -43,12 +43,13 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     await this.sql`
       INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
         config, secret_encrypted, enabled, recurrence, owner_user_id, reach, schedule_id,
-        created_at, updated_at, validation_rules)
+        created_at, updated_at, validation_rules, output_template)
       VALUES (${target.id}, ${target.workspace_id}, ${target.channel_code}, ${target.name},
         ${target.method}, ${target.format}, ${target.locale}, ${this.json(target.config)},
         ${target.secret_encrypted}, ${target.enabled}, ${this.json(target.recurrence)},
         ${target.owner_user_id}, ${this.json(target.reach)}, ${target.schedule_id},
-        ${target.created_at}, ${target.updated_at}, ${this.json(target.validation_rules)})
+        ${target.created_at}, ${target.updated_at}, ${this.json(target.validation_rules)},
+        ${this.json(target.output_template)})
     `.catch(normalizePostgresError);
   }
 
@@ -59,7 +60,8 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
         secret_encrypted = ${target.secret_encrypted}, enabled = ${target.enabled},
         recurrence = ${this.json(target.recurrence)}, owner_user_id = ${target.owner_user_id},
         reach = ${this.json(target.reach)}, schedule_id = ${target.schedule_id},
-        updated_at = ${target.updated_at}, validation_rules = ${this.json(target.validation_rules)}
+        updated_at = ${target.updated_at}, validation_rules = ${this.json(target.validation_rules)},
+        output_template = ${this.json(target.output_template)}
       WHERE workspace_id = ${target.workspace_id} AND channel_code = ${target.channel_code}
         AND id = ${target.id}
     `.catch(normalizePostgresError);

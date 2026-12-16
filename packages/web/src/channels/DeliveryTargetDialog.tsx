@@ -1,4 +1,5 @@
 import { t } from '../i18n/i18n';
+import type { Channel } from '@hyllahq/api-types/channelsContract';
 import {
   DELIVERY_FORMATS,
   DELIVERY_METHODS,
@@ -31,6 +32,8 @@ import { api } from '../lib/apiClient';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
 import { DeliveryRuleEditor, type DeliveryRuleRow, validationRulesOf } from './DeliveryRuleEditor';
+import { DeliveryTemplateEditor } from './DeliveryTemplateEditor';
+import { columnRowsOf, templateOf } from './deliveryTemplateDraft';
 
 export const METHOD_LABELS = {
   get file() {
@@ -137,7 +140,7 @@ export const DeliveryTargetDialog = ({
   target,
   onClose
 }: {
-  channel: string;
+  channel: Channel;
   target: DeliveryTarget | null;
   onClose: () => void;
 }) => {
@@ -163,6 +166,9 @@ export const DeliveryTargetDialog = ({
       values: (allowed_values ?? []).map(value => ({ id: crypto.randomUUID(), value }))
     }))
   );
+  const [columns, setColumns] = useState(() =>
+    target?.output_template ? columnRowsOf(target.output_template) : null
+  );
   const [recurrenceType, setRecurrenceType] = useState<RecurrenceType>(
     target?.recurrence?.type ?? 'none'
   );
@@ -184,7 +190,7 @@ export const DeliveryTargetDialog = ({
     mutationFn: () => {
       const body = {
         workspace,
-        channel,
+        channel: channel.code,
         name,
         method,
         format,
@@ -192,6 +198,7 @@ export const DeliveryTargetDialog = ({
         enabled,
         config: configOf(method, config),
         validation_rules: validationRulesOf(rules),
+        output_template: columns === null ? null : templateOf(columns),
         rollback: rollback === currentRollback ? undefined : rollback,
         recurrence: recurrenceOf(recurrenceType, minutes, time, weekday)
       };
@@ -409,6 +416,7 @@ export const DeliveryTargetDialog = ({
               />
               {t('channels.deliveryEnabled')}
             </label>
+            <DeliveryTemplateEditor channel={channel} rows={columns} onChange={setColumns} />
             <DeliveryRuleEditor rows={rules} onChange={setRules} />
             {save.error !== null && (
               <p className={dialogStyles.error} role="alert">
