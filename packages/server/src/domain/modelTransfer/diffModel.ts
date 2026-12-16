@@ -106,11 +106,11 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
   },
   import_sources: item => ({
     ...item,
-    columns: item.columns.map(column => ({
-      ...column,
-      locale: column.locale ?? '*',
-      channel: column.channel ?? '*'
-    })),
+    columns: item.columns.map(column =>
+      'attribute' in column
+        ? { ...column, locale: column.locale ?? '*', channel: column.channel ?? '*' }
+        : column
+    ),
     create: item.create && { ...item.create, catalogs: sorted(item.create.catalogs) }
   }),
   roles: item => ({ ...item, capabilities: sorted(item.capabilities) as typeof item.capabilities })

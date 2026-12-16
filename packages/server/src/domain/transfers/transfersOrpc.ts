@@ -1,3 +1,4 @@
+import { withDefaults } from './columnKinds';
 import { translatorFor } from '../../i18n/translator';
 import { runLabel } from '../bulkActions/bulkLabel';
 import { authorize, authorizeSomewhere } from '@hyllahq/api-types/permissions';
@@ -158,7 +159,9 @@ export const requireRunAuthority = async (
     });
   }
   if (!authority[to]) {
-    throw new ORPCError('FORBIDDEN', { message: 'The run covers data outside your access' });
+    throw new ORPCError('FORBIDDEN', {
+      message: 'The run covers data outside your access'
+    });
   }
   return run;
 };
@@ -194,11 +197,7 @@ const resolveMapping = async (
   return {
     source_id: source.id,
     match: { column: source.match_column, system: source.match_system },
-    columns: source.columns.map(column => ({
-      ...column,
-      locale: column.locale ?? '*',
-      channel: column.channel ?? '*'
-    })),
+    columns: source.columns.map(withDefaults),
     create: source.create_spec,
     source: importSourceValueSource(source.code),
     clear_empty: spec.clear_empty ?? true
@@ -480,7 +479,9 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
               const current = await tx.jobs.getRunForUpdate(run.id);
               if (current === null) return false;
               if ((await undoOf(tx, current)) !== null) {
-                throw new ORPCError('CONFLICT', { message: 'The action has been undone' });
+                throw new ORPCError('CONFLICT', {
+                  message: 'The action has been undone'
+                });
               }
             }
             return tx.jobs.resumeRun(run.id, new Date());

@@ -1,3 +1,4 @@
+import { withDefaults } from '../transfers/columnKinds';
 import { randomUUID } from 'node:crypto';
 import { type ImportSource, importSourcesContract } from '@hyllahq/api-types/importSourcesContract';
 import { importSourceValueSource } from '@hyllahq/api-types/transfersContract';
@@ -24,11 +25,7 @@ const toApi = (source: ImportSourceDb): ImportSource => ({
   code: source.code,
   name: source.name,
   match: { column: source.match_column, system: source.match_system },
-  columns: source.columns.map(column => ({
-    ...column,
-    locale: column.locale ?? '*',
-    channel: column.channel ?? '*'
-  })),
+  columns: source.columns.map(withDefaults),
   create: source.create_spec,
   created_at: source.created_at.toISOString(),
   updated_at: source.updated_at.toISOString()

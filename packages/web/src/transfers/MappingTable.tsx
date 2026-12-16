@@ -12,11 +12,14 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { attributesQuery } from '../attributes/attributeQueries';
+import { categoryTreesQuery } from '../categories/categoryQueries';
 import { channelsQuery } from '../channels/channelQueries';
+import { relationTypesQuery } from '../relations/relationQueries';
 import { localesQuery } from '../locales/localeQueries';
 import {
   type ColumnDraft,
   guessValueMap,
+  type LinkDraft,
   type MappableAttribute,
   optionsOf,
   sampleCodes,
@@ -135,6 +138,101 @@ const ValueMapEditor = ({
   );
 };
 
+const LINK_KINDS = ['category', 'relation', 'parent'] as const;
+
+const newLink = (kind: (typeof LINK_KINDS)[number]): LinkDraft =>
+  kind === 'category'
+    ? { kind, tree_code: '' }
+    : kind === 'relation'
+      ? { kind, relation_type_code: '', system: '', direction: 'outgoing' }
+      : { kind, system: '' };
+
+/** What a column that links records is linked by: a tree, a relation type, an identifier system. */
+const LinkEditor = ({
+  draft,
+  link,
+  onChange
+}: {
+  draft: ColumnDraft;
+  link: LinkDraft;
+  onChange: (link: LinkDraft) => void;
+}) => {
+  const workspace = useWorkspaceId();
+  const trees = useQuery({ ...categoryTreesQuery(workspace), enabled: link.kind === 'category' });
+  const relationTypes = useQuery({
+    ...relationTypesQuery(workspace),
+    enabled: link.kind === 'relation'
+  });
+  if (link.kind === 'category') {
+    return (
+      <>
+        <select
+          aria-label={t('transfers.linkTree', { column: draft.column })}
+          className={styles.select}
+          data-unmapped={link.tree_code === '' || undefined}
+          value={link.tree_code}
+          onChange={event => onChange({ ...link, tree_code: event.target.value })}
+        >
+          <option value="">{t('transfers.choose')}</option>
+          {(trees.data ?? []).map(tree => (
+            <option key={tree.code} value={tree.code}>
+              {tree.label} ({tree.code})
+            </option>
+          ))}
+        </select>
+        <p className={styles.muted}>{t('transfers.categoriesHint')}</p>
+      </>
+    );
+  }
+  const system = (
+    <Input
+      aria-label={t('transfers.linkSystem', { column: draft.column })}
+      size="sm"
+      value={link.system}
+      placeholder={t('transfers.linkSystemPlaceholder')}
+      onChange={event => onChange({ ...link, system: event.target.value.trim() })}
+    />
+  );
+  if (link.kind === 'parent') {
+    return (
+      <>
+        {system}
+        <p className={styles.muted}>{t('transfers.parentHint')}</p>
+      </>
+    );
+  }
+  return (
+    <>
+      <select
+        aria-label={t('transfers.linkRelationType', { column: draft.column })}
+        className={styles.select}
+        data-unmapped={link.relation_type_code === '' || undefined}
+        value={link.relation_type_code}
+        onChange={event => onChange({ ...link, relation_type_code: event.target.value })}
+      >
+        <option value="">{t('transfers.choose')}</option>
+        {(relationTypes.data ?? []).map(type => (
+          <option key={type.code} value={type.code}>
+            {type.label} ({type.code})
+          </option>
+        ))}
+      </select>
+      <select
+        aria-label={t('transfers.linkDirection', { column: draft.column })}
+        className={styles.select}
+        value={link.direction}
+        onChange={event =>
+          onChange({ ...link, direction: event.target.value as 'outgoing' | 'incoming' })
+        }
+      >
+        <option value="outgoing">{t('transfers.linkOutgoing')}</option>
+        <option value="incoming">{t('transfers.linkIncoming')}</option>
+      </select>
+      {system}
+    </>
+  );
+};
+
 /**
  * How each column of a file is imported: the attribute, locale and channel it sets, and how its
  * cells are read. The column that identifies records is not mapped.
@@ -189,13 +287,24 @@ export const MappingTable = ({
                     <select
                       aria-label={t('transfers.attributeFor', { column: draft.column })}
                       className={styles.select}
-                      data-unmapped={draft.attribute_id === null || undefined}
-                      value={draft.attribute_id ?? ''}
-                      onChange={event =>
-                        change(withAttribute(draft, attributeOf(event.target.value)))
+                      data-unmapped={
+                        (draft.attribute_id === null && draft.link === undefined) || undefined
                       }
+                      value={draft.link ? `@${draft.link.kind}` : (draft.attribute_id ?? '')}
+                      onChange={event => {
+                        const value = event.target.value;
+                        const kind = LINK_KINDS.find(candidate => `@${candidate}` === value);
+                        change(
+                          kind
+                            ? { ...withAttribute(draft, null), link: newLink(kind) }
+                            : withAttribute(draft, attributeOf(value))
+                        );
+                      }}
                     >
                       <option value="">{t('transfers.ignoreColumn')}</option>
+                      <option value="@category">{t('transfers.linkCategory')}</option>
+                      <option value="@relation">{t('transfers.linkRelation')}</option>
+                      <option value="@parent">{t('transfers.linkParent')}</option>
                       {mappable.map(candidate => (
                         <option key={candidate.id} value={candidate.id}>
                           {candidate.label} ({candidate.code})
@@ -239,6 +348,13 @@ export const MappingTable = ({
                   )}
                 </TableCell>
                 <TableCell>
+                  {!isKey && draft.link && (
+                    <LinkEditor
+                      draft={draft}
+                      link={draft.link}
+                      onChange={link => change({ ...draft, link })}
+                    />
+                  )}
                   {!isKey && attribute && takesValueMap(attribute) && (
                     <ValueMapEditor
                       draft={draft}

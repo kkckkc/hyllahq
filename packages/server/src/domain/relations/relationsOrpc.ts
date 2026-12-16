@@ -1,5 +1,5 @@
 import { recordRelationChange } from './relationHistory';
-import { randomUUID } from 'node:crypto';
+import { createRelationChecked, RelationRuleError } from './relationService';
 import { relationsContract } from '@hyllahq/api-types/relationsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
@@ -12,11 +12,7 @@ import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import { toEntity } from '../entities/entitiesOrpc';
 import { readTitles } from '../variants/variantTree';
 import type { RelationDb, RelationTypeDb } from './db/relationsDatabase';
-import {
-  isEntityTypeAllowed,
-  validateRelationData,
-  wouldCreateRelationCycle
-} from './relationRules';
+import { validateRelationData } from './relationRules';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -67,17 +63,6 @@ const orForeign = async <T>(promise: Promise<T>, error: ORPCError<string, unknow
     if (caught instanceof DatabaseError && caught.code === 'foreign') throw error;
     throw caught;
   }
-};
-
-/** The code of the entity's type, after checking that the entity exists. */
-const entityTypeCode = async (db: DatabaseAdapter, workspace: string, entityId: string) => {
-  const entity = await db.entities.getEntity(workspace, entityId);
-  if (!entity) throw badRequest(`Entity ${entityId} not found`);
-  const type = found(
-    await db.entities.getEntityType(workspace, entity.entity_type_id),
-    'Entity type not found'
-  );
-  return type.code;
 };
 
 const router = base.router({
@@ -193,55 +178,18 @@ const router = base.router({
       if (invalid) throw badRequest(invalid);
 
       return context.db.core.transaction(async db => {
-        const sourceType = await entityTypeCode(db, input.workspace, input.source_id);
-        const targetType = await entityTypeCode(db, input.workspace, input.target_id);
-        if (!isEntityTypeAllowed(type.source_entity_types, sourceType)) {
-          throw badRequest(`A '${sourceType}' cannot be the source of '${type.code}'`);
+        try {
+          return toRelation(
+            await createRelationChecked(db, historyContext(context, input.workspace), type, input)
+          );
+        } catch (error) {
+          if (!(error instanceof RelationRuleError)) throw error;
+          if (error.kind === 'conflict')
+            throw new ORPCError('CONFLICT', { message: error.message });
+          if (error.kind === 'not_found')
+            throw new ORPCError('NOT_FOUND', { message: error.message });
+          throw badRequest(error.message);
         }
-        if (!isEntityTypeAllowed(type.target_entity_types, targetType)) {
-          throw badRequest(`A '${targetType}' cannot be the target of '${type.code}'`);
-        }
-
-        if (type.unique_endpoint_pair || type.acyclic) {
-          const existing = await db.relations.listByType(input.workspace, type.code);
-          if (
-            type.unique_endpoint_pair &&
-            existing.some(
-              relation =>
-                relation.source_entity_id === input.source_id &&
-                relation.target_entity_id === input.target_id
-            )
-          ) {
-            throw new ORPCError('CONFLICT', {
-              message: 'The entities are already related'
-            });
-          }
-          if (
-            type.acyclic &&
-            wouldCreateRelationCycle(existing, input.source_id, input.target_id)
-          ) {
-            throw badRequest('The relation would make a cycle');
-          }
-        }
-
-        const relation: RelationDb = {
-          workspace_id: input.workspace,
-          id: randomUUID(),
-          type_code: type.code,
-          source_entity_id: input.source_id,
-          target_entity_id: input.target_id,
-          data: input.data,
-          sort_order: input.sort_order,
-          created_at: new Date()
-        };
-        await db.relations.createRelation(relation);
-        await recordRelationChange(
-          db,
-          historyContext(context, input.workspace),
-          undefined,
-          relation
-        );
-        return toRelation(relation);
       });
     }),
 

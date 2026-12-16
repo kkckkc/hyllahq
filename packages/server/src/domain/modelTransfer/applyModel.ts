@@ -669,10 +669,11 @@ const planSteps = ({
       name: item.name,
       match: item.match,
       columns: await Promise.all(
-        item.columns.map(async ({ attribute, ...column }) => ({
-          ...column,
-          attribute_id: await lookup.attributeId(attribute)
-        }))
+        item.columns.map(async column => {
+          if (!('attribute' in column)) return column;
+          const { attribute, ...rest } = column;
+          return { ...rest, attribute_id: await lookup.attributeId(attribute) };
+        })
       ),
       create: item.create && {
         entity_type_id: await lookup.typeId(item.create.entity_type),

@@ -8,7 +8,7 @@ import { assetKindSchema } from './assetsContract';
 import { capabilitySchema } from './permissions';
 import { entityTypeIconSchema } from './entityTypeIcons';
 import { criterionKinds } from './quality';
-import { columnMappingSchema, matchSchema } from './transfersContract';
+import { attributeColumnSchema, linkColumnSchema, matchSchema } from './transfersContract';
 
 export const MODEL_FORMAT = 'hyllahq.model';
 export const MODEL_VERSION = 1;
@@ -164,7 +164,12 @@ export const modelSectionSchemas = {
     code,
     name: z.string(),
     match: matchSchema,
-    columns: z.array(columnMappingSchema.omit({ attribute_id: true }).extend({ attribute: code })),
+    columns: z.array(
+      z.union([
+        attributeColumnSchema.omit({ attribute_id: true }).extend({ attribute: code }),
+        linkColumnSchema
+      ])
+    ),
     create: z.object({ entity_type: code, family: code, catalogs: codes }).nullable()
   }),
   roles: z.object({

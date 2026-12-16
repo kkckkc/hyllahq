@@ -1,5 +1,4 @@
 import {
-  type ColumnMapping,
   IMPORT_JOB_TYPE,
   type ImportPayload,
   importPayloadSchema
@@ -10,7 +9,12 @@ import { DatabaseError } from '../../db/databaseError';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { refreshCompleteness } from '../completeness/completenessService';
-import { insertRootEntity, newRootEntity } from '../entities/createEntity';
+import { ORPCError } from '@orpc/server';
+import { assignCategory } from '../categories/classificationService';
+import type { CategoryDb } from '../categories/db/categoriesDatabase';
+import { createRecord, insertRootEntity, newRootEntity } from '../entities/createEntity';
+import { createRelationChecked, RelationRuleError } from '../relations/relationService';
+import { entityDepth, VariantError } from '../variants/variantTree';
 import { identifierChange } from '../externalIdentifiers/identifierHistory';
 import { type ChangeSetHandle, openChangeSet, recordHistory } from '../history/historyService';
 import type { JobRecordErrorInput } from '../jobs/db/jobsDatabase';
@@ -26,8 +30,26 @@ import {
 } from '../values/valueService';
 import { groupsByAttribute } from '../workspace/recordAccess';
 import { CellError } from '@hyllahq/api-types/attributeTypes/definition';
-import { isEmptyJsonValue, MappingError, mapCell, mapJsonValue, rowHash } from './importMapping';
-import { cellFingerprint, type InputRecord, openRecords } from './importRecords';
+import {
+  type AttributeColumn,
+  type CategoryColumn,
+  isAttributeColumn,
+  isCategoryColumn,
+  isParentColumn,
+  isRelationColumn,
+  type ParentColumn,
+  type RelationColumn
+} from './columnKinds';
+import {
+  isEmptyJsonValue,
+  list,
+  MappingError,
+  mapCell,
+  mapJsonValue,
+  rowHash
+} from './importMapping';
+import { type Cell, cellFingerprint, type InputRecord, openRecords } from './importRecords';
+import { unprotectField } from './csv';
 import { createProblem, recordRights, runAccess, toStoredScope } from './transferSupport';
 
 /** Rows per transaction. Small enough that a SQLite transaction stays short. */
@@ -37,8 +59,10 @@ export const IMPORT_CHUNK_ROWS = 50;
 type Checkpoint = { row: number };
 
 type Column = {
+  /** Where the cell of the column is among the cells of a record */
+  index: number;
   attribute: AttributeDb;
-  mapping: ColumnMapping;
+  mapping: AttributeColumn;
   locale: string;
   channel: string;
   field: string;
@@ -48,6 +72,19 @@ type RowResult = {
   errors: JobRecordErrorInput[];
   changed: boolean;
   unchanged: boolean;
+};
+
+/** The items of a cell that lists codes or identifiers; empty for an empty cell. */
+const cellItems = (cell: Cell): string[] => {
+  if (cell.kind === 'csv') return list(unprotectField(cell.text));
+  if (cell.kind === 'absent') return [];
+  const { value } = cell;
+  if (typeof value === 'string') return list(value);
+  if (Array.isArray(value) && value.every(item => typeof item === 'string')) {
+    return (value as string[]).map(item => item.trim()).filter(item => item !== '');
+  }
+  if (value === null) return [];
+  throw new MappingError('unknown_reference', 'Expected a text or a list of texts');
 };
 
 const isValueError = (error: unknown) =>
@@ -84,7 +121,28 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
     );
     const columnKind = payload.format === 'csv' ? 'column' : 'field';
     const columns: Column[] = [];
-    for (const mapping of payload.columns) {
+    const categoryColumns: { index: number; mapping: CategoryColumn }[] = [];
+    const relationColumns: { index: number; mapping: RelationColumn }[] = [];
+    let parentColumn: { index: number; mapping: ParentColumn } | null = null;
+    const treeCategories = new Map<string, Map<string, CategoryDb>>();
+    for (const [index, mapping] of payload.columns.entries()) {
+      if (isCategoryColumn(mapping)) {
+        categoryColumns.push({ index, mapping });
+        if (!treeCategories.has(mapping.tree_code)) {
+          const categories = await db.categories.listCategories(workspaceId, mapping.tree_code);
+          treeCategories.set(mapping.tree_code, new Map(categories.map(c => [c.code, c])));
+        }
+        continue;
+      }
+      if (isRelationColumn(mapping)) {
+        relationColumns.push({ index, mapping });
+        continue;
+      }
+      if (isParentColumn(mapping)) {
+        parentColumn = { index, mapping };
+        continue;
+      }
+      if (!isAttributeColumn(mapping)) continue;
       const attribute = await db.attributes.getAttribute(workspaceId, mapping.attribute_id);
       if (attribute === null) {
         throw new PermanentJobError(`The attribute of column '${mapping.column}' is gone`);
@@ -92,6 +150,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       const locale = mapping.locale ?? '*';
       const channel = mapping.channel ?? '*';
       columns.push({
+        index,
         attribute,
         mapping,
         locale: toStoredScope(locale),
@@ -117,6 +176,44 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
         checkpoint: start
       }));
     }
+
+    /** The axis values the cells of a row give a new variant under the parent. */
+    const axisValuesOf = async (tx: DatabaseAdapter, parentId: string, input: InputRecord) => {
+      const parent = await tx.entities.getEntity(workspaceId, parentId);
+      const definition =
+        parent?.variant_definition_id == null
+          ? null
+          : await tx.variants.getDefinition(workspaceId, parent.variant_definition_id);
+      if (parent === null || definition === null) {
+        throw new VariantError('The parent has no variant definition, so it cannot have variants');
+      }
+      const level = definition.levels[await entityDepth(tx, workspaceId, parentId)];
+      if (!level) throw new VariantError('The parent is at the last level of its variant tree');
+      const values: Record<string, unknown> = {};
+      for (const axis of level.axes) {
+        const column = columns.find(candidate => candidate.attribute.id === axis);
+        const cell = column === undefined ? undefined : input.cells[column.index];
+        const empty =
+          cell === undefined ||
+          cell.kind === 'absent' ||
+          (cell.kind === 'csv' ? cell.text.trim() === '' : isEmptyJsonValue(cell.value));
+        if (column === undefined || cell === undefined || empty) {
+          const attribute = await tx.attributes.getAttribute(workspaceId, axis);
+          throw new VariantError(`No value for the axis ${attribute?.code ?? axis}`);
+        }
+        values[axis] =
+          cell.kind === 'csv'
+            ? await mapCell(tx, workspaceId, column.attribute, column.mapping, cell.text)
+            : await mapJsonValue(
+                tx,
+                workspaceId,
+                column.attribute,
+                column.mapping,
+                (cell as { value: unknown }).value
+              );
+      }
+      return values;
+    };
 
     /** Applies one row: its errors, and whether it changed anything or was skipped unchanged. */
     const importRow = async (tx: DatabaseAdapter, input: InputRecord): Promise<RowResult> => {
@@ -174,6 +271,51 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       };
 
       let changed = false;
+      const errors: JobRecordErrorInput[] = [];
+      const columnError = (column: string, entity: string | null, code: string, message: string) =>
+        errors.push({
+          ...rowError(code, message),
+          entity_id: entity,
+          field: column
+        });
+
+      // The parent named by the row, if any: a new record becomes its variant
+      let parentId: string | null = null;
+      const parentCell = parentColumn === null ? undefined : input.cells[parentColumn.index];
+      if (parentColumn !== null && parentCell !== undefined && parentCell.kind !== 'absent') {
+        try {
+          const [parentKey] = cellItems(parentCell);
+          if (parentKey !== undefined) {
+            parentId = await tx.externalIdentifiers.findEntityId(
+              workspaceId,
+              parentColumn.mapping.system,
+              parentKey
+            );
+            if (parentId === null) {
+              throw new MappingError(
+                'unknown_parent',
+                `No record has ${parentColumn.mapping.system} identifier '${parentKey}'`
+              );
+            }
+          }
+        } catch (error) {
+          if (!(error instanceof MappingError)) throw error;
+          if (entityId === null) {
+            return {
+              errors: [
+                {
+                  ...rowError(error.code, error.message),
+                  field: parentColumn.mapping.column
+                }
+              ],
+              changed: false,
+              unchanged: false
+            };
+          }
+          columnError(parentColumn.mapping.column, entityId, error.code, error.message);
+        }
+      }
+
       if (entityId === null) {
         if (create === null) {
           return failed(
@@ -182,46 +324,134 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
           );
         }
         if (notCreatable !== null) return failed('create_failed', notCreatable);
-        const entity = newRootEntity(workspaceId, create.entity_type_id, create.family_id, 'draft');
-        try {
-          await inSavepoint(async savepoint => {
-            const set = await lazyChangeSet(savepoint);
-            await insertRootEntity(
-              savepoint,
-              { workspaceId, actor: userId, changeSet: set },
-              entity,
-              create.catalog_codes
-            );
-            await savepoint.externalIdentifiers.add({
-              workspace_id: workspaceId,
-              system: payload.match.system,
-              id: key,
-              entity_id: entity.id,
-              created_at: entity.created_at
+        if (parentId !== null) {
+          const parent = parentId;
+          const parentRights = await recordRights(tx, access, workspaceId, parent, 'data.edit');
+          if (!parentRights.record) {
+            return failed('forbidden', 'You do not have access to the parent record');
+          }
+          try {
+            const axisValues = await axisValuesOf(tx, parent, input);
+            const created = await inSavepoint(async savepoint => {
+              const entity = await createRecord(
+                savepoint,
+                {
+                  workspaceId,
+                  actor: userId,
+                  token: payload.token_id,
+                  job: context.runId,
+                  source: payload.source,
+                  message: `Import of ${file.name}`
+                },
+                {
+                  entity_type_id: (await savepoint.entities.getEntity(workspaceId, parent))!
+                    .entity_type_id,
+                  parent_id: parent,
+                  axis_values: axisValues,
+                  status: 'draft',
+                  catalog_codes: [],
+                  values: []
+                },
+                async (within, set, entity) => {
+                  await within.externalIdentifiers.add({
+                    workspace_id: workspaceId,
+                    system: payload.match.system,
+                    id: key,
+                    entity_id: entity.id,
+                    created_at: entity.created_at
+                  });
+                  await recordHistory(within, set, [
+                    identifierChange(entity.id, payload.match.system, key, false)
+                  ]);
+                }
+              );
+              await refreshCompleteness(savepoint, workspaceId, entity.id);
+              return entity;
             });
-            await recordHistory(savepoint, set, [
-              identifierChange(entity.id, payload.match.system, key, false)
-            ]);
-            await refreshCompleteness(savepoint, workspaceId, entity.id);
-          });
-        } catch (error) {
-          if (!(error instanceof DatabaseError)) throw error;
-          return failed('create_failed', `The record could not be created: ${error.message}`);
+            entityId = created.id;
+            changed = true;
+          } catch (error) {
+            if (error instanceof MappingError) return failed(error.code, error.message);
+            if (
+              error instanceof ORPCError ||
+              error instanceof VariantError ||
+              error instanceof DatabaseError ||
+              isValueError(error)
+            ) {
+              return failed(
+                'variant_failed',
+                `The variant could not be created: ${(error as Error).message}`
+              );
+            }
+            throw error;
+          }
+        } else {
+          const entity = newRootEntity(
+            workspaceId,
+            create.entity_type_id,
+            create.family_id,
+            'draft'
+          );
+          try {
+            await inSavepoint(async savepoint => {
+              const set = await lazyChangeSet(savepoint);
+              await insertRootEntity(
+                savepoint,
+                { workspaceId, actor: userId, changeSet: set },
+                entity,
+                create.catalog_codes
+              );
+              await savepoint.externalIdentifiers.add({
+                workspace_id: workspaceId,
+                system: payload.match.system,
+                id: key,
+                entity_id: entity.id,
+                created_at: entity.created_at
+              });
+              await recordHistory(savepoint, set, [
+                identifierChange(entity.id, payload.match.system, key, false)
+              ]);
+              await refreshCompleteness(savepoint, workspaceId, entity.id);
+            });
+          } catch (error) {
+            if (!(error instanceof DatabaseError)) throw error;
+            return failed('create_failed', `The record could not be created: ${error.message}`);
+          }
+          entityId = entity.id;
+          changed = true;
         }
-        entityId = entity.id;
-        changed = true;
+      } else if (parentId !== null && parentColumn !== null) {
+        const current = await tx.entities.getEntity(workspaceId, entityId);
+        if (current?.parent_id !== parentId) {
+          columnError(
+            parentColumn.mapping.column,
+            entityId,
+            'parent_mismatch',
+            'The record already exists under another parent, or none; it is not moved'
+          );
+        }
       }
 
       const target = entityId;
       // From here the row only writes values, so the record is read once
       const record = withCachedReads(tx, RECORD_READS);
       const rights = await recordRights(tx, access, workspaceId, target, 'data.edit');
-      const errors: JobRecordErrorInput[] = [];
+      // The axis values name a variant; they are set when it is created, not by a later row
+      const targetEntity = await tx.entities.getEntity(workspaceId, target);
+      const axisIds = new Set<string>();
+      if (targetEntity?.parent_id != null && targetEntity.variant_definition_id !== null) {
+        const definition = await tx.variants.getDefinition(
+          workspaceId,
+          targetEntity.variant_definition_id
+        );
+        const depth = await entityDepth(tx, workspaceId, target);
+        for (const axis of definition?.levels[depth - 1]?.axes ?? []) axisIds.add(axis);
+      }
       // Rebuilt once after the row's values, not after each of them
       const staleRecords = new Set<string>();
-      for (const [index, column] of columns.entries()) {
-        const cell = input.cells[index] ?? { kind: 'absent' };
-        if (cell.kind === 'absent') continue;
+      for (const column of columns) {
+        const cell = input.cells[column.index] ?? { kind: 'absent' };
+        if (cell.kind === 'absent' || axisIds.has(column.attribute.id)) continue;
         const write: WriteContext = {
           workspaceId,
           actor: userId,
@@ -297,6 +527,127 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
           else if (error instanceof OwnershipError) valueError('source_not_allowed', error.message);
           else if (isValueError(error)) valueError('invalid_value', (error as Error).message);
           else throw error;
+        }
+      }
+
+      // Categories are only added to, and relations only created; what is there stays
+      const mayEdit = rights.record;
+      for (const { index, mapping } of categoryColumns) {
+        const cell = input.cells[index] ?? { kind: 'absent' };
+        if (cell.kind === 'absent') continue;
+        try {
+          const codes = cellItems(cell);
+          if (codes.length > 0 && !mayEdit) {
+            columnError(
+              mapping.column,
+              target,
+              'forbidden',
+              'You do not have access to change this record'
+            );
+            continue;
+          }
+          const categories = treeCategories.get(mapping.tree_code);
+          for (const code of codes) {
+            const category = categories?.get(code);
+            if (category === undefined) {
+              columnError(
+                mapping.column,
+                target,
+                'unknown_category',
+                `Category tree ${mapping.tree_code} has no category '${code}'`
+              );
+              continue;
+            }
+            const added = await inSavepoint(async savepoint =>
+              assignCategory(
+                savepoint,
+                {
+                  workspaceId,
+                  actor: userId,
+                  changeSet: await lazyChangeSet(savepoint)
+                },
+                target,
+                category
+              )
+            );
+            if (added) changed = true;
+          }
+        } catch (error) {
+          if (!(error instanceof MappingError)) throw error;
+          columnError(mapping.column, target, error.code, error.message);
+        }
+      }
+      for (const { index, mapping } of relationColumns) {
+        const cell = input.cells[index] ?? { kind: 'absent' };
+        if (cell.kind === 'absent') continue;
+        try {
+          const keys = cellItems(cell);
+          if (keys.length > 0 && !mayEdit) {
+            columnError(
+              mapping.column,
+              target,
+              'forbidden',
+              'You do not have access to change this record'
+            );
+            continue;
+          }
+          const type = await tx.relations.getType(workspaceId, mapping.relation_type_code);
+          if (type === null) {
+            throw new PermanentJobError(`The relation type of column '${mapping.column}' is gone`);
+          }
+          for (const relatedKey of keys) {
+            const other = await tx.externalIdentifiers.findEntityId(
+              workspaceId,
+              mapping.system,
+              relatedKey
+            );
+            if (other === null) {
+              columnError(
+                mapping.column,
+                target,
+                'unknown_relation_target',
+                `No record has ${mapping.system} identifier '${relatedKey}'`
+              );
+              continue;
+            }
+            const [source_id, target_id] =
+              mapping.direction === 'incoming' ? [other, target] : [target, other];
+            const existing = await tx.relations.listForEntity(workspaceId, target);
+            if (
+              existing.some(
+                relation =>
+                  relation.type_code === type.code &&
+                  relation.source_entity_id === source_id &&
+                  relation.target_entity_id === target_id
+              )
+            ) {
+              continue;
+            }
+            try {
+              await inSavepoint(async savepoint =>
+                createRelationChecked(
+                  savepoint,
+                  {
+                    workspaceId,
+                    actor: userId,
+                    changeSet: await lazyChangeSet(savepoint)
+                  },
+                  type,
+                  { source_id, target_id, data: {}, sort_order: 0 }
+                )
+              );
+              changed = true;
+            } catch (error) {
+              if (error instanceof RelationRuleError) {
+                columnError(mapping.column, target, 'relation_failed', error.message);
+              } else if (error instanceof DatabaseError) {
+                columnError(mapping.column, target, 'relation_failed', error.message);
+              } else throw error;
+            }
+          }
+        } catch (error) {
+          if (!(error instanceof MappingError)) throw error;
+          columnError(mapping.column, target, error.code, error.message);
         }
       }
 

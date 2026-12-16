@@ -1,6 +1,7 @@
 import { recordAudit, snapshot } from '../audit/auditService';
 import { recordChanges } from '../history/historyService';
 import { categoryChange } from './categoryHistory';
+import { assignCategory } from './classificationService';
 import { randomUUID } from 'node:crypto';
 import { categoriesContract } from '@hyllahq/api-types/categoriesContract';
 import { implement, ORPCError } from '@orpc/server';
@@ -319,15 +320,7 @@ const router = base.router({
       await requireEntity(context.db, input.workspace, input.id);
       const category = await requireCategory(context.db, input.workspace, input.category_id);
       await context.db.core.transaction(async tx => {
-        const already = (await tx.categories.listForEntity(input.workspace, input.id)).some(
-          existing => existing.id === category.id
-        );
-        await tx.categories.addToCategory(input.workspace, input.id, input.category_id, new Date());
-        if (!already) {
-          await recordChanges(tx, historyContext(context, input.workspace), [
-            categoryChange(input.id, category, false)
-          ]);
-        }
+        await assignCategory(tx, historyContext(context, input.workspace), input.id, category);
       });
       return toCategory(category);
     }),

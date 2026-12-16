@@ -35,10 +35,22 @@ export const takesValueMap = (attribute: MappableAttribute | null) =>
 export const takesReferenceSystem = (attribute: MappableAttribute | null) =>
   attribute?.type === 'entity_reference';
 
-/** How one column of the file is imported; no attribute means the column is ignored. */
+/** A column that places records in categories, relates them, or names their parent. */
+export type LinkDraft =
+  | { kind: 'category'; tree_code: string }
+  | {
+      kind: 'relation';
+      relation_type_code: string;
+      system: string;
+      direction: 'outgoing' | 'incoming';
+    }
+  | { kind: 'parent'; system: string };
+
+/** How one column of the file is imported; no attribute and no link means it is ignored. */
 export type ColumnDraft = {
   column: string;
   attribute_id: string | null;
+  link?: LinkDraft;
   /** `*` for an attribute that is not localizable; '' until a locale is picked. */
   locale: string;
   channel: string;
@@ -108,7 +120,22 @@ export const mappingProblem = (
     return t('transfers.nameTheSystem');
   }
   const mapped = drafts.filter(draft => draft.attribute_id !== null);
-  if (mapped.length === 0) return t('transfers.mapAColumn');
+  const links = drafts.filter(draft => draft.link !== undefined);
+  if (mapped.length + links.length === 0) return t('transfers.mapAColumn');
+  for (const { column, link } of links) {
+    if (link?.kind === 'category' && link.tree_code === '') {
+      return t('transfers.chooseTree', { column });
+    }
+    if (link?.kind === 'relation' && link.relation_type_code === '') {
+      return t('transfers.chooseRelationType', { column });
+    }
+    if (link && link.kind !== 'category' && !SYSTEM_CODE.test(link.system)) {
+      return t('transfers.nameReferenceSystem', { column });
+    }
+  }
+  if (links.filter(draft => draft.link?.kind === 'parent').length > 1) {
+    return t('transfers.oneParentColumn');
+  }
   const incomplete = mapped.find(draft => draft.locale === '' || draft.channel === '');
   if (incomplete) return t('transfers.chooseScope', { column: incomplete.column });
   const unmapped = mapped.find(draft =>
@@ -124,21 +151,23 @@ export const mappingProblem = (
 
 /** The mapping the API takes: the columns mapped to an attribute. */
 export const toColumnMappings = (drafts: readonly ColumnDraft[]): ColumnMapping[] =>
-  drafts.flatMap(draft =>
-    draft.attribute_id === null
-      ? []
-      : [
-          {
-            column: draft.column,
-            attribute_id: draft.attribute_id,
-            locale: draft.locale,
-            channel: draft.channel,
-            ...(draft.value_map && Object.keys(draft.value_map).length > 0
-              ? { value_map: draft.value_map }
-              : {}),
-            ...(draft.reference_system ? { reference_system: draft.reference_system } : {})
-          }
-        ]
+  drafts.flatMap((draft): ColumnMapping[] =>
+    draft.link
+      ? [{ ...draft.link, column: draft.column }]
+      : draft.attribute_id === null
+        ? []
+        : [
+            {
+              column: draft.column,
+              attribute_id: draft.attribute_id,
+              locale: draft.locale,
+              channel: draft.channel,
+              ...(draft.value_map && Object.keys(draft.value_map).length > 0
+                ? { value_map: draft.value_map }
+                : {}),
+              ...(draft.reference_system ? { reference_system: draft.reference_system } : {})
+            }
+          ]
   );
 
 /**
@@ -152,6 +181,16 @@ export const draftsFromSource = (
   const mapped = new Map(source.columns.map(mapping => [mapping.column.trim(), mapping]));
   const drafts: ColumnDraft[] = columns.map(column => {
     const mapping = mapped.get(column.trim());
+    if (mapping && !('attribute_id' in mapping)) {
+      const { column: _, ...link } = mapping;
+      return {
+        column,
+        attribute_id: null,
+        locale: '*',
+        channel: '*',
+        link: link.kind === 'relation' ? { ...link, direction: link.direction ?? 'outgoing' } : link
+      };
+    }
     return mapping
       ? {
           column,
@@ -175,14 +214,22 @@ export const draftsFromSource = (
 const canonical = (columns: readonly ColumnMapping[]) =>
   JSON.stringify(
     columns
-      .map(column => ({
-        column: column.column.trim(),
-        attribute_id: column.attribute_id,
-        locale: column.locale ?? '*',
-        channel: column.channel ?? '*',
-        value_map: column.value_map ? Object.entries(column.value_map).sort() : null,
-        reference_system: column.reference_system ?? null
-      }))
+      .map(column =>
+        'attribute_id' in column
+          ? {
+              column: column.column.trim(),
+              attribute_id: column.attribute_id,
+              locale: column.locale ?? '*',
+              channel: column.channel ?? '*',
+              value_map: column.value_map ? Object.entries(column.value_map).sort() : null,
+              reference_system: column.reference_system ?? null
+            }
+          : {
+              ...column,
+              column: column.column.trim(),
+              ...(column.kind === 'relation' ? { direction: column.direction ?? 'outgoing' } : {})
+            }
+      )
       .sort((a, b) => (a.column < b.column ? -1 : a.column > b.column ? 1 : 0))
   );
 

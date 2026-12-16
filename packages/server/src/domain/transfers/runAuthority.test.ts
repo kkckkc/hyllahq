@@ -23,7 +23,10 @@ describe('reachAtStart', () => {
       { capabilities: ['data.view'], scope: { catalogs: ['web'] } }
     ]);
     expect(reachAtStart(access, 'import')).toEqual([
-      { capabilities: ['data.view', 'data.edit'], scope: { catalogs: ['web'] } }
+      {
+        capabilities: ['data.view', 'data.edit'],
+        scope: { catalogs: ['web'] }
+      }
     ]);
   });
 
@@ -35,7 +38,9 @@ describe('reachAtStart', () => {
 });
 
 describe('coversRun', () => {
-  const all = requiredReach({ reach: [{ capabilities: ['data.view', 'data.edit'] }] });
+  const all = requiredReach({
+    reach: [{ capabilities: ['data.view', 'data.edit'] }]
+  });
 
   it.each([{ catalogs: ['web'] }, { locales: ['en'] }, { attributeGroups: ['g'] }])(
     'refuses a caller limited to %o a run reaching everything',
@@ -65,7 +70,10 @@ describe('coversRun', () => {
   });
 
   it('asks for the capability itself', () => {
-    const reader: Access = { isAdmin: false, grants: [{ capabilities: ['data.view'] }] };
+    const reader: Access = {
+      isAdmin: false,
+      grants: [{ capabilities: ['data.view'] }]
+    };
     expect(coversRun(reader, all, 'data.view')).toBe(true);
     expect(coversRun(reader, all, 'data.edit')).toBe(false);
   });
@@ -83,7 +91,10 @@ describe('requiredReach', () => {
 
   it('holds an older run started by a token to the limits of that token', () => {
     const run = requiredReach({
-      token_grant: { capabilities: ['data.view'], scope: { catalogs: ['web'] } }
+      token_grant: {
+        capabilities: ['data.view'],
+        scope: { catalogs: ['web'] }
+      }
     });
     expect(coversRun(limited({ catalogs: ['web'] }), run, 'data.view')).toBe(true);
     expect(coversRun(limited({ catalogs: ['print'] }), run, 'data.view')).toBe(false);
