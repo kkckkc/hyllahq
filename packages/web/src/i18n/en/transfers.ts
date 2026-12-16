@@ -72,6 +72,11 @@ export const transfers = {
   linkCategory: 'Place in categories',
   linkRelation: 'Relate to records',
   linkParent: 'Parent record (variants)',
+  linkAsset: 'Files by URL',
+  linkAssetRole: 'Asset role for {{column}}',
+  chooseAssetRole: 'Choose the asset role of {{column}}',
+  assetUrlsHint:
+    'Cells hold URLs separated by |; the files are fetched and linked after the values are imported',
   linkTree: 'Category tree for {{column}}',
   linkRelationType: 'Relation type for {{column}}',
   linkDirection: 'Direction of the relation of {{column}}',

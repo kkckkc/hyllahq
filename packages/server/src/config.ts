@@ -3,6 +3,12 @@ import { resolve } from 'node:path';
 import { z } from 'zod';
 import { parseProxyList } from './utils/clientIp';
 
+const assetMaxFileBytes = z.coerce
+  .number()
+  .int()
+  .positive()
+  .default(200 * 1024 * 1024);
+
 const durationSchema = z
   .string()
   .regex(/^[1-9]\d*[smhd]$/, 'Expected a duration such as 30m, 1h or 7d')
@@ -88,11 +94,7 @@ const serverEnvSchema = z.object({
     .int()
     .positive()
     .default(50 * 1024 * 1024),
-  ASSET_MAX_FILE_BYTES: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(200 * 1024 * 1024)
+  ASSET_MAX_FILE_BYTES: assetMaxFileBytes
 });
 
 // Local development conveniences; they must never be switched on in production
@@ -284,7 +286,7 @@ export type ServerConfig = {
   };
   /** Imports and exports: the largest file that can be uploaded to import. */
   transfers: { maxFileBytes: number };
-  assets: { maxFileBytes: number };
+  assets: AssetConfig;
   webhooks: WebhookConfig;
   spellCheck: SpellCheckConfig;
   /** Unset when the server cannot send email: invitations and password resets are then off. */
@@ -339,6 +341,30 @@ export const isDevUserSwitcherEnabled = (config: ServerConfig) =>
 /** Whether invites and password resets can be offered. */
 export const isEmailAvailable = (config: ServerConfig) =>
   config.authMode === 'local' && config.email !== undefined;
+
+const assetEnvSchema = z.object({
+  ASSET_MAX_FILE_BYTES: assetMaxFileBytes,
+  ASSET_FETCH_ALLOW_PRIVATE_NETWORKS: z.enum(['true', 'false']).optional(),
+  ASSET_FETCH_TIMEOUT_MS: positiveInt(60_000)
+});
+
+/** Assets; read by the API server (uploads) and the job server (fetching from URLs). */
+export type AssetConfig = {
+  maxFileBytes: number;
+  /** Whether imports may fetch from loopback, private and link-local addresses. */
+  fetchAllowPrivateNetworks: boolean;
+  /** For one file, redirects included. */
+  fetchTimeoutMs: number;
+};
+
+export const loadAssetConfig = (env: Env): AssetConfig => {
+  const values = parse(assetEnvSchema, withoutEmpty(env));
+  return {
+    maxFileBytes: values.ASSET_MAX_FILE_BYTES,
+    fetchAllowPrivateNetworks: values.ASSET_FETCH_ALLOW_PRIVATE_NETWORKS === 'true',
+    fetchTimeoutMs: values.ASSET_FETCH_TIMEOUT_MS
+  };
+};
 
 /** How webhooks are delivered; read by the API server (tests, checks) and the job server. */
 export type WebhookConfig = {
@@ -584,7 +610,7 @@ export const loadServerConfig = (env: Env): ServerConfig => {
       refreshExpirySeconds: values.JWT_REFRESH_TOKEN_EXPIRY
     },
     transfers: { maxFileBytes: values.IMPORT_MAX_FILE_BYTES },
-    assets: { maxFileBytes: values.ASSET_MAX_FILE_BYTES },
+    assets: loadAssetConfig(env),
     webhooks: loadWebhookConfig(env),
     spellCheck: loadSpellCheckConfig(env),
     email: loadEmailConfig(env),
@@ -608,6 +634,7 @@ export const loadJobServerConfig = (env: Env) => {
     shutdownTimeoutMs: values.JOB_SERVER_SHUTDOWN_TIMEOUT_MS,
     securityEventRetentionDays: values.SECURITY_EVENT_RETENTION_DAYS,
     jobRunRetentionDays: values.JOB_RUN_RETENTION_DAYS,
+    assets: loadAssetConfig(env),
     webhooks: loadWebhookConfig(env),
     spellCheck: loadSpellCheckConfig(env),
     email: loadEmailConfig(env),

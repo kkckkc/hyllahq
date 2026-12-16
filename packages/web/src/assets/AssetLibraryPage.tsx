@@ -26,6 +26,7 @@ import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { assetFileUrl, assetThumbnailUrl } from './assetFiles';
+import { BulkLinkDialog } from './BulkLinkDialog';
 import {
   assetFacts,
   duplicateWarning,
@@ -588,6 +589,7 @@ export const AssetLibraryPage = ({
   const toasts = useToast();
   const [checked, setChecked] = useState<string[]>([]);
   const [confirmingBulk, setConfirmingBulk] = useState(false);
+  const [bulkLinking, setBulkLinking] = useState(false);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [progress, setProgress] = useState<{
     done: number;
@@ -685,6 +687,11 @@ export const AssetLibraryPage = ({
           }
         >
           {canEdit && (
+            <Button size="sm" variant="outline" onClick={() => setBulkLinking(true)}>
+              {t('assets.bulkButton')}
+            </Button>
+          )}
+          {canEdit && (
             <Button size="sm" disabled={progress !== null} onClick={picker.open}>
               {progress === null
                 ? t('common.upload')
@@ -696,6 +703,7 @@ export const AssetLibraryPage = ({
           )}
         </PageHeader>
         {picker.element}
+        {bulkLinking && <BulkLinkDialog onClose={() => setBulkLinking(false)} />}
       </div>
       <div className={styles.filters}>
         <Input

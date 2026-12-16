@@ -86,6 +86,40 @@ export const assetUsageSchema = z.object({
 
 export type AssetUsage = z.infer<typeof assetUsageSchema>;
 
+export const fileMatchStatusSchema = z.enum([
+  'ok',
+  'unknown_record',
+  'unknown_role',
+  'no_role',
+  'role_kind_mismatch',
+  'unsupported_type',
+  'already_linked',
+  'ambiguous',
+  'forbidden'
+]);
+
+export const fileMatchSchema = z.object({
+  name: z.string(),
+  identifier: z.string().describe('The identifier read from the name'),
+  entity_id: z.string().nullable(),
+  title: z.string().nullable().describe('Display title of the record'),
+  role: codeSchema.nullable(),
+  order: z.number().int().describe('The number in the name, which orders the files of a role'),
+  status: fileMatchStatusSchema
+});
+
+export type FileMatchResult = z.infer<typeof fileMatchSchema>;
+
+export const MAX_MATCHED_FILES = 500;
+export const MAX_BULK_LINKS = 200;
+
+export const bulkLinkResultSchema = z.object({
+  status: z.enum(['linked', 'already_linked', 'error']),
+  message: z.string().nullable().describe('Why the link was not made')
+});
+
+export type BulkLinkResult = z.infer<typeof bulkLinkResultSchema>;
+
 const workspaceParam = z.object({ workspace: z.string() });
 const roleParams = workspaceParam.extend({ role: codeSchema });
 const entityParams = workspaceParam.extend({
@@ -101,6 +135,44 @@ const ok = z.object({ ok: z.boolean() });
  * those who may edit the record.
  */
 export const assetLinksContract = {
+  assetBulkLinks: {
+    preview: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/asset-links/preview',
+        description:
+          'Matches file names of the form `<identifier>[_<role>][-<n>].<ext>` to records and ' +
+          'roles, without linking anything'
+      })
+      .input(
+        workspaceParam.extend({
+          system: z.string().min(1).describe('The identifier system the names use'),
+          separator: z.string().min(1).max(3).default('_'),
+          default_role: codeSchema.nullable().default(null).describe('For names without a role'),
+          names: z.array(z.string().min(1).max(255)).min(1).max(MAX_MATCHED_FILES)
+        })
+      )
+      .output(z.array(fileMatchSchema)),
+    link: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/asset-links',
+        description:
+          'Links many assets on records, in the order given. One that cannot be linked is ' +
+          'reported in its place and the rest are still made'
+      })
+      .input(
+        workspaceParam.extend({
+          items: z
+            .array(z.object({ asset_id: z.string(), entity_id: z.string(), role: codeSchema }))
+            .min(1)
+            .max(MAX_BULK_LINKS)
+        })
+      )
+      .output(z.array(bulkLinkResultSchema))
+  },
   assetRoles: {
     list: oc
       .meta(access({ capability: 'workspace.view' }))

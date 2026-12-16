@@ -24,6 +24,7 @@ import {
 import {
   ASSET_SCOPE,
   AssetKindConflict,
+  ingestAsset,
   replaceAssetFile,
   THUMBNAIL_SCOPE,
   uploadAsset
@@ -140,7 +141,13 @@ export const createAssetFilesHandler = (deps: AssetFilesDependencies) => {
       name: fileNameFromDisposition(event.req.headers.get('content-disposition')),
       body: event.req.body ?? new ReadableStream<Uint8Array>({ start: c => c.close() })
     };
-    if (id === undefined) return Response.json(await uploadAsset(request), { status: 200 });
+    if (id === undefined) {
+      if (event.url.searchParams.get('reuse') !== 'exact') {
+        return Response.json(await uploadAsset(request), { status: 200 });
+      }
+      const { asset, reused } = await ingestAsset(request, { reuseExact: true });
+      return Response.json({ ...asset, reused });
+    }
     const replaced = await replaceAssetFile({ ...request, id });
     if (replaced === null) throw notFound();
     return Response.json(replaced);

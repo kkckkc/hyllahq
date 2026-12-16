@@ -35,7 +35,7 @@ export const takesValueMap = (attribute: MappableAttribute | null) =>
 export const takesReferenceSystem = (attribute: MappableAttribute | null) =>
   attribute?.type === 'entity_reference';
 
-/** A column that places records in categories, relates them, or names their parent. */
+/** A column that places records in categories, relates them, names their parent or gives files. */
 export type LinkDraft =
   | { kind: 'category'; tree_code: string }
   | {
@@ -44,7 +44,8 @@ export type LinkDraft =
       system: string;
       direction: 'outgoing' | 'incoming';
     }
-  | { kind: 'parent'; system: string };
+  | { kind: 'parent'; system: string }
+  | { kind: 'asset'; role_code: string };
 
 /** How one column of the file is imported; no attribute and no link means it is ignored. */
 export type ColumnDraft = {
@@ -129,7 +130,10 @@ export const mappingProblem = (
     if (link?.kind === 'relation' && link.relation_type_code === '') {
       return t('transfers.chooseRelationType', { column });
     }
-    if (link && link.kind !== 'category' && !SYSTEM_CODE.test(link.system)) {
+    if (link?.kind === 'asset' && link.role_code === '') {
+      return t('transfers.chooseAssetRole', { column });
+    }
+    if (link && 'system' in link && !SYSTEM_CODE.test(link.system)) {
       return t('transfers.nameReferenceSystem', { column });
     }
   }

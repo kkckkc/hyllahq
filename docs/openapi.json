@@ -57173,6 +57173,29 @@
                                 "column",
                                 "system"
                               ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "asset"
+                                },
+                                "column": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The header of the column in the file"
+                                },
+                                "role_code": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The asset role the files are linked in"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "column",
+                                "role_code"
+                              ]
                             }
                           ]
                         }
@@ -58663,7 +58686,7 @@
                           },
                           "code": {
                             "type": "string",
-                            "description": "e.g. missing_identifier, unknown_record, invalid_value, unmapped_value, unknown_reference, create_failed, forbidden, unknown_category, unknown_relation_target, relation_failed, unknown_parent, parent_mismatch, variant_failed"
+                            "description": "e.g. missing_identifier, unknown_record, invalid_value, unmapped_value, unknown_reference, create_failed, forbidden, unknown_category, unknown_relation_target, relation_failed, unknown_parent, parent_mismatch, variant_failed, asset_fetch_failed, asset_rejected, asset_link_failed"
                           },
                           "message": {
                             "type": "string"
@@ -60779,6 +60802,29 @@
                                     "column",
                                     "system"
                                   ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "const": "asset"
+                                    },
+                                    "column": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "The header of the column in the file"
+                                    },
+                                    "role_code": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "The asset role the files are linked in"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "column",
+                                    "role_code"
+                                  ]
                                 }
                               ]
                             }
@@ -61033,6 +61079,29 @@
                                 "column",
                                 "system"
                               ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "asset"
+                                },
+                                "column": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The header of the column in the file"
+                                },
+                                "role_code": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The asset role the files are linked in"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "column",
+                                "role_code"
+                              ]
                             }
                           ]
                         }
@@ -61259,6 +61328,29 @@
                                   "kind",
                                   "column",
                                   "system"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "asset"
+                                  },
+                                  "column": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The header of the column in the file"
+                                  },
+                                  "role_code": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The asset role the files are linked in"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "column",
+                                  "role_code"
                                 ]
                               }
                             ]
@@ -61522,6 +61614,29 @@
                                   "column",
                                   "system"
                                 ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "asset"
+                                  },
+                                  "column": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The header of the column in the file"
+                                  },
+                                  "role_code": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The asset role the files are linked in"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "column",
+                                  "role_code"
+                                ]
                               }
                             ]
                           }
@@ -61778,6 +61893,29 @@
                                 "column",
                                 "system"
                               ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "asset"
+                                },
+                                "column": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The header of the column in the file"
+                                },
+                                "role_code": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The asset role the files are linked in"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "column",
+                                "role_code"
+                              ]
                             }
                           ]
                         }
@@ -62003,6 +62141,29 @@
                                   "kind",
                                   "column",
                                   "system"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "asset"
+                                  },
+                                  "column": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The header of the column in the file"
+                                  },
+                                  "role_code": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The asset role the files are linked in"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "column",
+                                  "role_code"
                                 ]
                               }
                             ]
@@ -64237,6 +64398,16 @@
             }
           },
           {
+            "name": "reuse",
+            "in": "query",
+            "schema": {
+              "const": "exact",
+              "description": "Answer with the asset that has the same file, instead of adding a copy"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
             "name": "content-type",
             "in": "header",
             "schema": {
@@ -64508,6 +64679,10 @@
                     },
                     "updated_at": {
                       "type": "string"
+                    },
+                    "reused": {
+                      "type": "boolean",
+                      "description": "With reuse=exact: whether an asset that was there already is returned"
                     }
                   },
                   "required": [
@@ -65978,6 +66153,256 @@
                     "required": [
                       "tag",
                       "count"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/asset-links/preview": {
+      "post": {
+        "operationId": "assetBulkLinks.preview",
+        "description": "Matches file names of the form `<identifier>[_<role>][-<n>].<ext>` to records and roles, without linking anything\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "system": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The identifier system the names use"
+                  },
+                  "separator": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 3,
+                    "default": "_"
+                  },
+                  "default_role": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 64,
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "For names without a role"
+                  },
+                  "names": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255
+                    }
+                  }
+                },
+                "required": [
+                  "system",
+                  "names"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "identifier": {
+                        "type": "string",
+                        "description": "The identifier read from the name"
+                      },
+                      "entity_id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "title": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Display title of the record"
+                      },
+                      "role": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 64,
+                            "pattern": "^[a-z][a-z0-9_]*$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "order": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "The number in the name, which orders the files of a role"
+                      },
+                      "status": {
+                        "enum": [
+                          "ok",
+                          "unknown_record",
+                          "unknown_role",
+                          "no_role",
+                          "role_kind_mismatch",
+                          "unsupported_type",
+                          "already_linked",
+                          "ambiguous",
+                          "forbidden"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "identifier",
+                      "entity_id",
+                      "title",
+                      "role",
+                      "order",
+                      "status"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/asset-links": {
+      "post": {
+        "operationId": "assetBulkLinks.link",
+        "description": "Links many assets on records, in the order given. One that cannot be linked is reported in its place and the rest are still made\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "asset_id": {
+                          "type": "string"
+                        },
+                        "entity_id": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "pattern": "^[a-z][a-z0-9_]*$"
+                        }
+                      },
+                      "required": [
+                        "asset_id",
+                        "entity_id",
+                        "role"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "items"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "enum": [
+                          "linked",
+                          "already_linked",
+                          "error"
+                        ],
+                        "type": "string"
+                      },
+                      "message": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Why the link was not made"
+                      }
+                    },
+                    "required": [
+                      "status",
+                      "message"
                     ]
                   }
                 }
@@ -73887,6 +74312,29 @@
                                         "column",
                                         "system"
                                       ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "const": "asset"
+                                        },
+                                        "column": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "description": "The header of the column in the file"
+                                        },
+                                        "role_code": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "description": "The asset role the files are linked in"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "column",
+                                        "role_code"
+                                      ]
                                     }
                                   ]
                                 }
@@ -75442,6 +75890,29 @@
                                           "kind",
                                           "column",
                                           "system"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "const": "asset"
+                                          },
+                                          "column": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "description": "The header of the column in the file"
+                                          },
+                                          "role_code": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "description": "The asset role the files are linked in"
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "column",
+                                          "role_code"
                                         ]
                                       }
                                     ]
@@ -77189,6 +77660,29 @@
                                           "kind",
                                           "column",
                                           "system"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "const": "asset"
+                                          },
+                                          "column": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "description": "The header of the column in the file"
+                                          },
+                                          "role_code": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "description": "The asset role the files are linked in"
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "column",
+                                          "role_code"
                                         ]
                                       }
                                     ]

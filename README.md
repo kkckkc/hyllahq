@@ -421,6 +421,8 @@ Configuration is read from environment variables:
 | `JOB_SERVER_*`, `*_RETENTION_DAYS`                    |                          | See [Background jobs](#background-jobs)                               |
 | `IMPORT_MAX_FILE_BYTES`                               | 52428800                 | Largest CSV file that can be uploaded for import                      |
 | `ASSET_MAX_FILE_BYTES`                                | 209715200                | Largest file that can be uploaded to the asset library                |
+| `ASSET_FETCH_ALLOW_PRIVATE_NETWORKS`                  | `false`                  | Lets imports fetch asset URLs from private addresses (job server)     |
+| `ASSET_FETCH_TIMEOUT_MS`                              | 60000                    | Longest time to fetch one asset URL (job server)                      |
 | `SPELLCHECK_PROVIDER`, `LANGUAGETOOL_*`               | `none`                   | See [Quality and spell checking](#quality-and-spell-checking)         |
 | `WEBHOOK_ALLOW_PRIVATE_NETWORKS`                      | `false` in production    | Lets webhooks post to private addresses, such as an internal ERP      |
 | `AI_*`, `OPENAI_*`, `OPENROUTER_*`                    | off                      | Models for AI suggestions, see [AI suggestions](docs/ai.md)           |

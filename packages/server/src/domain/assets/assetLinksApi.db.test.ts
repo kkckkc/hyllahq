@@ -492,6 +492,95 @@ describe('linking assets', () => {
   });
 });
 
+describe('linking by file name', () => {
+  beforeEach(async () => {
+    await db.externalIdentifiers.add({
+      workspace_id: 'default',
+      entity_id: model.id,
+      system: 'sku',
+      id: 'SKU1',
+      created_at: now
+    });
+  });
+
+  const preview = async (names: string[], cookie = admin) => {
+    const response = await call(
+      'POST',
+      `${base}/asset-links/preview`,
+      { system: 'sku', default_role: 'gallery', names },
+      cookie
+    );
+    expect(response.status, await response.clone().text()).toBe(200);
+    return response.json();
+  };
+
+  it('previews what each name matches', async () => {
+    const front = await assetNamed('SKU1_main.jpg');
+    await linked(model.id, front.id, 'main');
+    expect(
+      await preview([
+        'SKU1.jpg',
+        'SKU1_main.jpg',
+        'SKU1_banner.jpg',
+        'SKU1_main.pdf',
+        'SKU1.docx',
+        'NOPE_main.jpg'
+      ])
+    ).toMatchObject([
+      { entity_id: model.id, role: 'gallery', status: 'ok' },
+      { role: 'main', status: 'already_linked' },
+      { entity_id: model.id, role: null, status: 'unknown_role' },
+      { status: 'role_kind_mismatch' },
+      { status: 'unsupported_type' },
+      { entity_id: null, status: 'unknown_record' }
+    ]);
+  });
+
+  it('links what it can and reports the rest, keeping history', async () => {
+    const front = await assetNamed('front.jpg');
+    const back = await assetNamed('back.jpg');
+    const item = (asset_id: string, role: string, entity_id = model.id) => ({
+      asset_id,
+      entity_id,
+      role
+    });
+    const response = await call('POST', `${base}/asset-links`, {
+      items: [
+        item(front.id, 'main'),
+        item(back.id, 'main'),
+        item(back.id, 'gallery'),
+        item(back.id, 'gallery'),
+        item(randomUUID(), 'gallery'),
+        item(front.id, 'gallery', randomUUID())
+      ]
+    });
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(((await response.json()) as { status: string }[]).map(result => result.status)).toEqual([
+      'linked',
+      'error',
+      'linked',
+      'already_linked',
+      'error',
+      'error'
+    ]);
+    expect(await has(model.id)).toEqual(['main:front.jpg', 'gallery:back.jpg']);
+    const history = await call('GET', `${base}/entities/${model.id}/history`);
+    // The request is one version of the record, holding both links
+    expect(await history.json()).toMatchObject({ items: [{ change_count: 2 }, {}] });
+  });
+
+  it('is for those who may edit the record', async () => {
+    const viewer = await userWith('viewer', [{ role: 'viewer' }]);
+    const response = await call(
+      'POST',
+      `${base}/asset-links`,
+      { items: [{ asset_id: randomUUID(), entity_id: model.id, role: 'main' }] },
+      viewer
+    );
+    expect(response.status).toBe(403);
+  });
+});
+
 describe('main image', () => {
   it('lets a new main image take the place of the old, which moves to the gallery', async () => {
     const old = await assetNamed('old.jpg');

@@ -50,6 +50,10 @@ const send = async (method: 'POST' | 'PUT', url: string, file: File): Promise<As
 
 export const uploadAsset = (workspace: string, file: File) => send('POST', base(workspace), file);
 
+/** Uploads a file unless the library has it already, then answers with the asset that does. */
+export const uploadOrReuseAsset = (workspace: string, file: File) =>
+  send('POST', `${base(workspace)}?reuse=exact`, file) as Promise<Asset & { reused?: boolean }>;
+
 export const replaceAssetFile = (workspace: string, id: string, file: File) =>
   send('PUT', assetFileUrl(workspace, id), file);
 

@@ -58,6 +58,7 @@ export const en = {
     bulkAction: 'Bulk action',
     export: 'Export',
     import: 'Import',
+    assetFetch: 'Assets of {{file}}',
     replace_one: 'Replace “{{find}}” with “{{replace}}” on {{count, num}} record',
     replace_other: 'Replace “{{find}}” with “{{replace}}” on {{count, num}} records',
     set_one: 'Set {{attribute}} on {{count, num}} record',

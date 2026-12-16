@@ -1,6 +1,7 @@
 import { isIP } from 'node:net';
 import type { DeliveryConfig, DeliveryMethod } from '@hyllahq/api-types/deliveriesContract';
-import { isPrivateAddress, type SendOptions, webhookUrlProblem } from '../webhooks/webhookSender';
+import { isPrivateAddress } from '../../utils/safeFetch';
+import { type SendOptions, webhookUrlProblem } from '../webhooks/webhookSender';
 
 /** What a target is configured with is not usable; the saver's mistake. */
 export class DeliveryConfigError extends Error {}
