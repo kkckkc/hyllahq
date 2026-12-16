@@ -283,6 +283,38 @@ export const localesAnywhere = (access: Access, capability: Capability): 'all' |
   return [...new Set(holding.flatMap(grant => grant.scope?.locales ?? []))].sort();
 };
 
+/** One grant's limits on records and on the locales of their values; a limit left out is none. */
+export type CatalogLocaleScope = { catalogs?: readonly string[]; locales?: readonly string[] };
+
+/**
+ * The catalogs and locales the user can read values in, grant by grant: `'all'`, or one entry per
+ * grant. A grant's catalogs and locales hold together, so the limits of different grants never add
+ * up to a pair none of them covers. Limits on attribute groups are left out. For lists of values
+ * per record and locale, such as scores, that must agree with what the record itself shows.
+ */
+export const catalogLocaleScopesOf = (access: Access): 'all' | CatalogLocaleScope[] => {
+  if (access.isAdmin) return 'all';
+  const holding = access.grants.filter(grant => grant.capabilities.includes('data.view'));
+  if (
+    holding.some(grant => grant.scope?.catalogs === undefined && grant.scope?.locales === undefined)
+  ) {
+    return 'all';
+  }
+  const scopes = new Map<string, CatalogLocaleScope>();
+  for (const grant of holding) {
+    const catalogs =
+      grant.scope?.catalogs === undefined ? undefined : [...grant.scope.catalogs].sort();
+    const locales =
+      grant.scope?.locales === undefined ? undefined : [...grant.scope.locales].sort();
+    const scope = {
+      ...(catalogs === undefined ? {} : { catalogs }),
+      ...(locales === undefined ? {} : { locales })
+    };
+    scopes.set(JSON.stringify([catalogs ?? null, locales ?? null]), scope);
+  }
+  return [...scopes.values()];
+};
+
 /**
  * The attribute groups at which the user holds the capability for a record in the given
  * catalogs: `'all'`, or the codes (ids) of the groups. Attributes in no group are readable for

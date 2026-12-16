@@ -1,3 +1,4 @@
+import type { CatalogLocaleScope } from '@hyllahq/api-types/permissions';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type { Misspelling } from '../../../spellcheck/spellChecker';
 import type {
@@ -138,15 +139,30 @@ export class PostgresQualityDatabase extends PostgresDatabaseBase implements Qua
           : this.sql`AND e.entity_type_id = ${filter.entity_type_id}`
       }
       ${
-        filter.in_catalogs === undefined
+        filter.reach === undefined
           ? this.sql``
-          : this.sql`AND e.id IN (WITH RECURSIVE d(id) AS (
-              SELECT ce.entity_id FROM catalog_entity ce
-                WHERE ce.workspace_id = ${workspaceId}
-                  AND ce.catalog_code = ANY(${[...filter.in_catalogs]})
-              UNION SELECT c.id FROM d CROSS JOIN entity c
-                WHERE c.parent_id = d.id AND c.workspace_id = ${workspaceId}) SELECT id FROM d)`
+          : this.sql`AND (${filter.reach
+              .map(scope => this.covered(workspaceId, scope))
+              .reduce((all, one) => this.sql`${all} OR ${one}`, this.sql`FALSE`)})`
       }`;
+  }
+
+  /** Whether one entry of a filter's reach covers a score. */
+  private covered(workspaceId: string, scope: CatalogLocaleScope) {
+    return this.sql`(${
+      scope.catalogs === undefined
+        ? this.sql`TRUE`
+        : this.sql`e.id IN (WITH RECURSIVE d(id) AS (
+            SELECT ce.entity_id FROM catalog_entity ce
+              WHERE ce.workspace_id = ${workspaceId}
+                AND ce.catalog_code = ANY(${[...scope.catalogs]})
+            UNION SELECT c.id FROM d CROSS JOIN entity c
+              WHERE c.parent_id = d.id AND c.workspace_id = ${workspaceId}) SELECT id FROM d)`
+    } AND ${
+      scope.locales === undefined
+        ? this.sql`TRUE`
+        : this.sql`(q.locale = '' OR q.locale = ANY(${[...scope.locales]}))`
+    })`;
   }
 
   async markStale(workspaceId: string, selector: EntitySelector, token: string, now: Date) {
