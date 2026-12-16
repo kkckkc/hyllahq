@@ -117,7 +117,8 @@ for (const file of files(sources)) {
     }
   };
 
-  visit(parse(code, { sourceType: 'module', plugins: ['typescript', 'jsx'] }).program, false);
+  const plugins = file.endsWith('.tsx') ? ['typescript', 'jsx'] : ['typescript'];
+  visit(parse(code, { sourceType: 'module', plugins }).program, false);
 }
 
 if (problems.length > 0) {
