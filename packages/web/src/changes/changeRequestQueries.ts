@@ -6,7 +6,14 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 export const CHANGE_PAGE_SIZE = 25;
 
 /** Which requests the Changes page lists. */
-export const CHANGE_VIEWS = ['awaiting', 'mine', 'pending', 'all', 'suggestions'] as const;
+export const CHANGE_VIEWS = [
+  'awaiting',
+  'mine',
+  'pending',
+  'all',
+  'suggestions',
+  'classifications'
+] as const;
 export type ChangeView = (typeof CHANGE_VIEWS)[number];
 
 export type ChangesSearch = {
@@ -32,8 +39,8 @@ export const changeRequestsQuery = (workspace: string, search: ChangesSearch) =>
       });
     },
     placeholderData: keepPreviousData,
-    // AI suggestions are not change requests, and are listed by their own query
-    enabled: search.view !== 'suggestions'
+    // AI suggestions are not change requests, and are listed by their own queries
+    enabled: search.view !== 'suggestions' && search.view !== 'classifications'
   });
 
 export const changeRequestQuery = (workspace: string, id: string) =>

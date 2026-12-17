@@ -661,7 +661,19 @@
       a rule or import with precedence holds it.
     - @id:hh.ai.provenance
       A value from a suggestion shows that it came from AI, who accepted it, the model and what the
-      model was given.
+      model was given; so does a suggested category or family, before and after it is decided.
+    - @id:hh.ai.classify
+      Users who may edit a record can ask AI to suggest categories from a category tree they pick
+      (the master taxonomy by default) and a family, on the record's Classification tab or for many
+      selected records at once in a background job followed on the Jobs page. Each suggestion says
+      how sure the model is (high, medium or low, with a percentage) and why. Variants are not
+      classified, and the family of a tree with a variant definition is not suggested.
+      - @id:hh.ai.classify.review
+        Suggested categories and families are accepted or rejected on the record, or many at once in
+        the AI classifications view of the Changes page, which can be narrowed to medium or high
+        confidence and everything shown selected. Accepting a category adds the record to it and
+        keeps its other categories; accepting a family changes it, and is refused if the family
+        has changed since unless the user says to replace it anyway.
 
   - @id:hh.comments
     Users discuss a record or one of its values where it is edited.
@@ -954,5 +966,5 @@
       Translation services of plugins are sent jobs of values to translate and asked for the translations until
       the jobs are done (see hh.localization.translation-services).
     - @id:hh.extensibility.plugin-ai-providers
-      AI providers of plugins can be asked for values beside the built-in one, and their proposals are
-      reviewed the same way (see hh.ai).
+      AI providers of plugins can be asked for values, and optionally for categories and families,
+      beside the built-in one, and their proposals are reviewed the same way (see hh.ai).

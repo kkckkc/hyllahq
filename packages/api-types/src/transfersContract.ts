@@ -258,7 +258,12 @@ export const transferRunSchema = z.object({
   can_resume: z.boolean().describe('Failed or cancelled: it continues where it stopped'),
   can_undo: z.boolean().describe('A finished bulk action whose changes have not been undone'),
   undo_of: z.string().nullable().describe('For an undo: the bulk action it undoes'),
-  undo_run_id: z.string().nullable().describe('For a bulk action: the run that undoes it')
+  undo_run_id: z.string().nullable().describe('For a bulk action: the run that undoes it'),
+  ai_classification: z
+    .boolean()
+    .describe(
+      'A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for'
+    )
 });
 
 const recordErrorSchema = z.object({

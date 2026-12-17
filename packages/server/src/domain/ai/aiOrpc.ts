@@ -1,8 +1,11 @@
 import {
   aiContract,
+  type AiClassification,
   type AiConfigInput,
   type AiProposal,
-  AI_MODEL_PROVIDERS
+  AI_CLASSIFY_JOB_TYPE,
+  AI_MODEL_PROVIDERS,
+  confidenceLevel
 } from '@hyllahq/api-types/aiContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { AppDependencies } from '../../app';
@@ -11,8 +14,22 @@ import { type AuthenticatedEvent, auditSourceOf, tokenIdOf } from '../../middlew
 import { enforceAccess } from '../../utils/access';
 import { createLogger } from '../../utils/logger';
 import { createOrpcHandler } from '../../utils/orpcHandler';
-import { requireWorkspace } from '../../utils/orpcHelpers';
-import { suggestionHttpError } from '../aiSuggestions/suggestionErrors';
+import { found, requireWorkspace } from '../../utils/orpcHelpers';
+import {
+  classificationTree,
+  classifyRefusal,
+  reviewClassification,
+  suggestClassification
+} from '../aiSuggestions/classificationService';
+import { classifyPayloadSchema } from '../aiSuggestions/classifyJob';
+import { orSuggestionHttpError, suggestionHttpError } from '../aiSuggestions/suggestionErrors';
+import { bulkLabelText } from '../bulkActions/bulkLabel';
+import { resolveSelection } from '../bulkActions/selection';
+import { categoryPaths } from '../categories/categoryTree';
+import { enqueueJob } from '../jobs/enqueueJob';
+import { english } from '../../i18n/translator';
+import { reachAtStart } from '../transfers/runAuthority';
+import { describeRun } from '../transfers/transfersOrpc';
 import {
   reviewProposal,
   shownValue,
@@ -20,11 +37,17 @@ import {
 } from '../aiSuggestions/suggestionService';
 import { toApi } from '../values/valuesOrpc';
 import { readTitles } from '../variants/variantTree';
-import { groupsByAttribute, rightOnRecord, valueReachesOf } from '../workspace/recordAccess';
+import {
+  groupsByAttribute,
+  rightOnRecord,
+  valueReachesOf,
+  viewableValues,
+  visibleTo
+} from '../workspace/recordAccess';
 import { encryptSecret } from './aiEncryption';
 import { askModel, baseUrlProblem, defaultProvider, resolveModelSettings } from './aiModel';
-import { availableProviders, type AiDependencies } from './aiProviders';
-import type { AiConfigDb, AiProposalDb } from './db/aiDatabase';
+import { availableProviders, type AiDependencies, type AvailableProvider } from './aiProviders';
+import type { AiClassificationDb, AiConfigDb, AiProposalDb } from './db/aiDatabase';
 
 const logger = createLogger('ai');
 
@@ -185,7 +208,147 @@ const isReadable = async (context: Context, workspace: string, rows: AiProposalD
   return (row: AiProposalDb) => reaches(row.entity_id)(row.attribute_id, row.locale);
 };
 
-const cursorOf = (row: AiProposalDb) => `${row.created_at.toISOString()}|${row.id}`;
+const toApiClassifications = async (
+  context: Context,
+  workspace: string,
+  rows: AiClassificationDb[]
+): Promise<AiClassification[]> => {
+  const { db } = context;
+  const access = context.event.context.access!;
+  const ids = [...new Set(rows.map(row => row.entity_id))];
+  const reaches = await valueReachesOf(db, access, workspace, ids);
+  const [titles, entities, trees, families] = await Promise.all([
+    readTitles(db, workspace, ids, reaches),
+    db.entities.getEntities(workspace, ids),
+    db.categories.listTrees(workspace),
+    db.entities.listFamilies(workspace)
+  ]);
+  const entityById = new Map(entities.map(entity => [entity.id, entity]));
+  const treeByCode = new Map(trees.map(tree => [tree.code, tree]));
+  const familyById = new Map(families.map(family => [family.id, family]));
+  const categories = new Map<string, Awaited<ReturnType<typeof db.categories.listCategories>>>();
+  const pathsOf = async (treeCode: string) => {
+    if (!categories.has(treeCode)) {
+      categories.set(treeCode, await db.categories.listCategories(workspace, treeCode));
+    }
+    const list = categories.get(treeCode)!;
+    return { list, paths: categoryPaths(list) };
+  };
+  const placed = new Map<string, Set<string>>();
+  for (const id of ids) {
+    placed.set(id, new Set((await db.categories.listForEntity(workspace, id)).map(c => c.id)));
+  }
+  const names = new Map<string, string>();
+  const person = async (id: string | null) => {
+    if (id === null) return null;
+    if (!names.has(id)) names.set(id, (await db.auth.getUser(id))?.display_name ?? id);
+    return { id, name: names.get(id)! };
+  };
+  const rights = new Map<string, boolean>();
+  const canEdit = async (entityId: string) => {
+    if (!rights.has(entityId)) {
+      rights.set(
+        entityId,
+        (await rightOnRecord(db, access, workspace, entityId, 'data.edit')) === 'allowed'
+      );
+    }
+    return rights.get(entityId)!;
+  };
+
+  const result: AiClassification[] = [];
+  for (const row of rows) {
+    const entity = entityById.get(row.entity_id);
+    let target: AiClassification['target'];
+    if (row.kind === 'category') {
+      const { list, paths } = await pathsOf(row.tree_code);
+      const category = list.find(candidate => candidate.id === row.category_id);
+      target = {
+        id: row.category_id!,
+        code: category?.code ?? row.category_id!,
+        label: category?.label ?? row.category_id!,
+        path: paths.get(row.category_id!) ?? []
+      };
+    } else {
+      const family = familyById.get(row.family_id!);
+      target = {
+        id: row.family_id!,
+        code: family?.code ?? row.family_id!,
+        label: family?.label ?? row.family_id!,
+        path: [family?.label ?? row.family_id!]
+      };
+    }
+    const currentFamily = entity ? familyById.get(entity.family_id) : undefined;
+    const open = row.status === 'proposed';
+    const tree = row.kind === 'category' ? treeByCode.get(row.tree_code) : undefined;
+    result.push({
+      id: row.id,
+      entity: {
+        id: row.entity_id,
+        entity_type_id: entity?.entity_type_id ?? '',
+        title: titles.get(row.entity_id) ?? row.entity_id
+      },
+      kind: row.kind,
+      tree:
+        row.kind === 'category'
+          ? { code: row.tree_code, label: tree?.label ?? row.tree_code }
+          : null,
+      target,
+      current: {
+        family: currentFamily ? { id: currentFamily.id, label: currentFamily.label } : null,
+        in_category:
+          row.kind === 'category' && (placed.get(row.entity_id)?.has(row.category_id!) ?? false)
+      },
+      confidence: row.confidence,
+      confidence_level: confidenceLevel(row.confidence),
+      reason: row.reason,
+      provider: row.provider,
+      model: row.model,
+      input: row.input,
+      status: row.status,
+      stale:
+        open &&
+        row.kind === 'family' &&
+        entity !== undefined &&
+        entity.family_id !== row.base_family,
+      can_review: open && (await canEdit(row.entity_id)),
+      requested_by: await person(row.requested_by),
+      created_at: row.created_at.toISOString(),
+      decided_by: await person(row.decided_by),
+      decided_at: row.decided_at?.toISOString() ?? null
+    });
+  }
+  return result;
+};
+
+/** The provider to classify with: the one asked for, else the first that can. */
+const classifyingProvider = async (
+  context: Context,
+  workspace: string,
+  code: string | undefined
+): Promise<AvailableProvider> => {
+  const providers = await availableProviders(context.db, workspace, context);
+  if (code !== undefined) {
+    const provider = found(
+      providers.find(candidate => candidate.code === code) ?? null,
+      'AI provider not found'
+    );
+    if (!provider.classify) throw badRequest(`The provider '${code}' cannot classify records`);
+    return provider;
+  }
+  const provider = providers.find(candidate => candidate.classify !== undefined);
+  if (!provider) throw badRequest('No AI provider that can classify records is set up');
+  return provider;
+};
+
+/** The records the caller can see, of those the proposals are about. */
+const visibleEntities = async (context: Context, workspace: string, ids: string[]) => {
+  const entities = await context.db.entities.getEntities(workspace, [...new Set(ids)]);
+  const visible = await visibleTo(context.db, context.event.context.access!, entities);
+  return new Set(visible.map(entity => entity.id));
+};
+
+const cursorOf = (row: { created_at: Date; id: string }) =>
+  `${row.created_at.toISOString()}|${row.id}`;
 
 const parseCursor = (cursor: string) => {
   const [at = '', id = ''] = cursor.split('|');
@@ -216,10 +379,11 @@ const router = base.router({
       await requireWorkspace(context.db, input.workspace);
       const providers = await availableProviders(context.db, input.workspace, context);
       return {
-        providers: providers.map(({ code, label, types }) => ({
+        providers: providers.map(({ code, label, types, classify }) => ({
           code,
           label,
-          types: types === null ? null : [...types]
+          types: types === null ? null : [...types],
+          classifies: classify !== undefined
         }))
       };
     }),
@@ -227,11 +391,11 @@ const router = base.router({
     listProposals: ai.listProposals.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const { workspace, cursor, limit, status, entity_id, attribute_id } = input;
-      const found: AiProposalDb[] = [];
+      const kept: AiProposalDb[] = [];
       let before = cursor === undefined ? undefined : parseCursor(cursor);
       let next: string | null = null;
       // What the caller cannot read is left out, so a page may take several reads
-      while (found.length < limit) {
+      while (kept.length < limit) {
         const rows = await context.db.ai.listProposals(workspace, {
           status,
           entity_id,
@@ -242,8 +406,8 @@ const router = base.router({
         const readable = await isReadable(context, workspace, rows);
         for (const [index, row] of rows.entries()) {
           if (!readable(row)) continue;
-          found.push(row);
-          if (found.length === limit) {
+          kept.push(row);
+          if (kept.length === limit) {
             if (index < rows.length - 1 || rows.length === limit) next = cursorOf(row);
             break;
           }
@@ -252,7 +416,7 @@ const router = base.router({
         const last = rows.at(-1)!;
         before = { created_at: last.created_at, id: last.id };
       }
-      return { items: await toApiProposals(context, workspace, found), next_cursor: next };
+      return { items: await toApiProposals(context, workspace, kept), next_cursor: next };
     }),
 
     reviewProposals: ai.reviewProposals.handler(async ({ input, context }) => {
@@ -305,6 +469,167 @@ const router = base.router({
             results.push(failed(answer.message, error instanceof SuggestionStaleError));
           } else {
             logger.error('Could not review a suggestion', error);
+            results.push(failed('The suggestion could not be reviewed'));
+          }
+        }
+      }
+      return { results };
+    }),
+
+    classify: ai.classify.handler(async ({ input, context }) => {
+      const { workspace } = input;
+      await requireWorkspace(context.db, workspace);
+      const entity = found(
+        await context.db.entities.getEntity(workspace, input.id),
+        'Entity not found'
+      );
+      const provider = await classifyingProvider(context, workspace, input.provider);
+      const readable = await viewableValues(
+        context.db,
+        context.event.context.access!,
+        workspace,
+        entity.id
+      );
+      const rows = await orSuggestionHttpError(
+        suggestClassification(
+          context.db,
+          { workspaceId: workspace, actor: context.event.context.user.id },
+          provider,
+          entity,
+          {
+            kinds: input.kinds,
+            tree: input.tree,
+            instructions: input.instructions?.trim() || null,
+            readable,
+            timeoutMs: context.config.timeoutMs
+          }
+        )
+      );
+      return { items: await toApiClassifications(context, workspace, rows) };
+    }),
+
+    classifyMany: ai.classifyMany.handler(async ({ input, context }) => {
+      const { workspace } = input;
+      await requireWorkspace(context.db, workspace);
+      const provider = await classifyingProvider(context, workspace, input.provider);
+      if (input.kinds.includes('category')) {
+        // Checked once here rather than failing every record of the run
+        await orSuggestionHttpError(classificationTree(context.db, workspace, input.tree));
+      }
+      const access = context.event.context.access!;
+      const selected = await resolveSelection(context.db, access, workspace, input.selection);
+      const entities = await context.db.entities.getEntities(workspace, selected);
+      const ids = entities
+        .filter(entity => classifyRefusal(entity, input.kinds) === null)
+        .map(entity => entity.id);
+      if (ids.length === 0) {
+        throw badRequest('None of the selected records can be classified');
+      }
+      const labelParts = { action: { type: 'ai_classify' as const }, records: ids.length };
+      const run = await enqueueJob(
+        context.db,
+        { type: AI_CLASSIFY_JOB_TYPE, payloadSchema: classifyPayloadSchema, maxAttempts: 2 },
+        {
+          ids,
+          kinds: input.kinds,
+          tree: input.tree ?? null,
+          provider: provider.code,
+          instructions: input.instructions?.trim() || null,
+          label: bulkLabelText(labelParts, english),
+          labelParts,
+          reach: reachAtStart(access, 'bulk'),
+          token_grant: null,
+          token_id: tokenIdOf(context.event)
+        },
+        { workspaceId: workspace, createdBy: context.event.context.user.id }
+      );
+      return describeRun(context, run);
+    }),
+
+    listClassifications: ai.listClassifications.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const { workspace, cursor, limit, status, entity_id, kind, min_confidence } = input;
+      const kept: AiClassificationDb[] = [];
+      let before = cursor === undefined ? undefined : parseCursor(cursor);
+      let next: string | null = null;
+      // What the caller cannot see is left out, so a page may take several reads
+      while (kept.length < limit) {
+        const rows = await context.db.ai.listClassifications(workspace, {
+          status,
+          entity_id,
+          kind,
+          min_confidence,
+          before,
+          limit
+        });
+        const visible = await visibleEntities(
+          context,
+          workspace,
+          rows.map(row => row.entity_id)
+        );
+        for (const [index, row] of rows.entries()) {
+          if (!visible.has(row.entity_id)) continue;
+          kept.push(row);
+          if (kept.length === limit) {
+            if (index < rows.length - 1 || rows.length === limit) next = cursorOf(row);
+            break;
+          }
+        }
+        if (rows.length < limit) break;
+        const last = rows.at(-1)!;
+        before = { created_at: last.created_at, id: last.id };
+      }
+      return { items: await toApiClassifications(context, workspace, kept), next_cursor: next };
+    }),
+
+    reviewClassifications: ai.reviewClassifications.handler(async ({ input, context }) => {
+      const { workspace, ids, decision, overwrite_stale: overwriteStale } = input;
+      await requireWorkspace(context.db, workspace);
+      const access = context.event.context.access!;
+      const reviewer = {
+        workspaceId: workspace,
+        actor: context.event.context.user.id,
+        token: tokenIdOf(context.event),
+        changeSource: auditSourceOf(context.event)
+      };
+      const results = [];
+      // One at a time: each is its own change, and one that fails leaves the others be
+      for (const id of new Set(ids)) {
+        const failed = (error: string, stale = false) => ({
+          id,
+          status: 'failed' as const,
+          stale,
+          error
+        });
+        const row = await context.db.ai.getClassification(workspace, id);
+        const right = row
+          ? await rightOnRecord(context.db, access, workspace, row.entity_id, 'data.edit')
+          : 'missing';
+        if (!row || right !== 'allowed') {
+          const visible =
+            row !== null &&
+            (await visibleEntities(context, workspace, [row.entity_id])).has(row.entity_id);
+          results.push(
+            failed(
+              visible ? 'You do not have access to change this record' : 'Suggestion not found'
+            )
+          );
+          continue;
+        }
+        try {
+          await reviewClassification(context.db, reviewer, id, decision, { overwriteStale });
+          results.push({
+            id,
+            status: decision === 'accept' ? ('accepted' as const) : ('rejected' as const),
+            stale: false,
+            error: null
+          });
+        } catch (error) {
+          const answer = suggestionHttpError(error);
+          if (answer instanceof ORPCError) {
+            results.push(failed(answer.message, error instanceof SuggestionStaleError));
+          } else {
+            logger.error('Could not review a classification', error);
             results.push(failed('The suggestion could not be reviewed'));
           }
         }

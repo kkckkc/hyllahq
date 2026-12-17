@@ -96,6 +96,8 @@ export const sv: Translation<typeof en> = {
     set_other: 'Ange {{attribute}} för {{count, num}} poster',
     fillEmpty_one: 'Fyll i tomma {{attribute}} för {{count, num}} post',
     fillEmpty_other: 'Fyll i tomma {{attribute}} för {{count, num}} poster',
+    aiClassify_one: 'Föreslå klassificering för {{count, num}} post',
+    aiClassify_other: 'Föreslå klassificering för {{count, num}} poster',
     undo: 'Ångra: {{label}}'
   }
 };

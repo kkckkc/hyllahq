@@ -105,6 +105,8 @@ export const transfers = {
   attempt: ' · attempt {{attempt_count}}',
   processed: 'Processed',
   changed: 'Changed',
+  withSuggestions: 'With suggestions',
+  reviewClassifications: 'Review the suggested classifications',
   unchanged: 'Unchanged',
   stopped: 'Stopped: {{error}}',
   resumeFrom: 'Resume from {{resumePoint}}',

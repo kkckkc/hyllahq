@@ -17,13 +17,14 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
 import { recordAudit, snapshot } from '../audit/auditService';
-import { createRecord, requireEditableCatalogs, requireFamilyOfType } from './createEntity';
+import { createRecord, requireEditableCatalogs } from './createEntity';
+import { requireFamilyChange, saveEntityUpdate } from './changeFamily';
 import { recordEntityEvent } from './entityAudit';
 import { enforceAccess } from '../../utils/access';
 import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
 import type { EntityDb, EntityTypeDb, FamilyDb, GroupLinkDb } from './db/entitiesDatabase';
-import { projectValues, rebuildProjection, subtree } from '../values/valueService';
+import { projectValues } from '../values/valueService';
 import { moveVariant, orVariantError, readTree } from '../variants/variantTree';
 import { checkScopeUse, toScope, type ScopeUser } from '../attributes/scopeRules';
 import { attributeUsers, groupUsers } from '../attributes/scopeUsage';
@@ -698,21 +699,7 @@ const router = base.router({
         'Entity not found'
       );
       if (input.family_id !== undefined) {
-        await requireFamilyOfType(
-          context.db,
-          input.workspace,
-          current.entity_type_id,
-          input.family_id
-        );
-      }
-      if (
-        input.family_id !== undefined &&
-        input.family_id !== current.family_id &&
-        current.variant_definition_id !== null
-      ) {
-        throw new ORPCError('BAD_REQUEST', {
-          message: 'The family of a tree with a variant definition cannot be changed'
-        });
+        await requireFamilyChange(context.db, current, input.family_id);
       }
       const updated: EntityDb = {
         ...current,
@@ -721,24 +708,17 @@ const router = base.router({
         updated_at: new Date()
       };
       await context.db.core.transaction(async tx => {
-        await tx.entities.updateEntity(updated);
-        if (updated.status === 'archived' && current.status !== 'archived') {
-          await onArchived(tx, input.workspace, current.id, context.event.context.user!.id);
-        }
-        await recordEntityEvent(
+        await saveEntityUpdate(
           tx,
           auditContext(context, input.workspace),
-          'update',
           current,
-          updated
-        );
-        if (updated.family_id !== current.family_id) {
-          // Nothing is deleted: values outside the new family go dormant and come back if the
-          // family is changed back
-          for (const id of await subtree(tx, input.workspace, current.id)) {
-            await rebuildProjection(tx, input.workspace, id);
+          updated,
+          async () => {
+            if (updated.status === 'archived' && current.status !== 'archived') {
+              await onArchived(tx, input.workspace, current.id, context.event.context.user!.id);
+            }
           }
-        }
+        );
       });
       return toEntity(updated);
     }),

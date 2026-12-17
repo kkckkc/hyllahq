@@ -74,3 +74,55 @@
   overflow-wrap: anywhere;
   font-size: 0.6875rem;
 }
+
+.confidence {
+  --tone: var(--color-foreground-muted);
+  align-self: flex-start;
+  padding: 0.0625rem 0.4375rem;
+  border-radius: 999px;
+  font-size: 0.71875rem;
+  white-space: nowrap;
+  background: color-mix(in oklab, var(--tone) 16%, transparent);
+  color: var(--tone);
+}
+
+.confidence[data-level="high"] {
+  --tone: var(--color-success, #15803d);
+}
+
+.confidence[data-level="medium"] {
+  --tone: var(--color-warning, #b45309);
+}
+
+.classification {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.625rem;
+}
+
+.target {
+  color: var(--color-foreground-strong);
+  font-weight: 500;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.checks {
+  display: flex;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}

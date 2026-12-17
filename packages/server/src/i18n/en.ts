@@ -92,6 +92,8 @@ export const en = {
     set_other: 'Set {{attribute}} on {{count, num}} records',
     fillEmpty_one: 'Fill empty {{attribute}} on {{count, num}} record',
     fillEmpty_other: 'Fill empty {{attribute}} on {{count, num}} records',
+    aiClassify_one: 'Suggest classification for {{count, num}} record',
+    aiClassify_other: 'Suggest classification for {{count, num}} records',
     undo: 'Undo: {{label}}'
   }
 };

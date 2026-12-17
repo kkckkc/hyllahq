@@ -1,4 +1,4 @@
-import { BUILT_IN_AI_PROVIDER } from '@hyllahq/api-types/aiContract';
+import { type AiClassification, BUILT_IN_AI_PROVIDER } from '@hyllahq/api-types/aiContract';
 import { displayValue } from '../catalog/levelAttributes';
 import { t } from '../i18n/i18n';
 
@@ -16,3 +16,11 @@ export const inputText = (input: unknown): string => {
   }
   return JSON.stringify(sent ?? request ?? input, null, 2);
 };
+export const kindLabel = (kind: AiClassification['kind']) =>
+  kind === 'category' ? t('ai.kindCategory') : t('ai.kindFamily');
+
+/** What is proposed, as the user reads it: the category with its tree and path, or the family. */
+export const targetText = (classification: AiClassification) =>
+  classification.tree
+    ? `${classification.tree.label} › ${classification.target.path.join(' › ')}`
+    : classification.target.label;

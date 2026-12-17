@@ -56,7 +56,7 @@ export const shownValue = async (
  * The locale the record is described in when the value asked for has none, so that its names and
  * texts are still told: the first that does not fall back to another.
  */
-const mainLocale = async (db: DatabaseAdapter, workspaceId: string) => {
+export const mainLocale = async (db: DatabaseAdapter, workspaceId: string) => {
   const locales = (await db.locales.listLocales(workspaceId)).filter(locale => locale.enabled);
   return (locales.find(locale => locale.fallback_code === null) ?? locales[0])?.code ?? '';
 };

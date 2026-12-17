@@ -1,3 +1,4 @@
+import { AiClassificationSuggestions } from '../ai/AiClassificationSuggestions';
 import { CatalogsPanel } from './CatalogsPanel';
 import { CategoriesPanel } from './CategoriesPanel';
 import styles from './ClassificationPanel.module.css';
@@ -22,6 +23,7 @@ export const ClassificationPanel = ({
     <div className={styles.column}>
       <CatalogsPanel entityId={entityId} canEdit={canEdit} inherited={isVariant} />
       <CategoriesPanel entityId={entityId} canEdit={canEdit} />
+      {!isVariant && <AiClassificationSuggestions entityId={entityId} canEdit={canEdit} />}
       <IdentifiersPanel entityId={entityId} canEdit={canEdit} />
     </div>
     <div className={`${styles.column} ${styles.wide}`}>

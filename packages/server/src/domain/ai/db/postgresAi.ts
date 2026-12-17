@@ -1,5 +1,7 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
+  AiClassificationDb,
+  AiClassificationQuery,
   AiConfigDb,
   AiDatabase,
   AiProposalDb,
@@ -115,5 +117,93 @@ export class PostgresAiDatabase extends PostgresDatabaseBase implements AiDataba
       UPDATE ai_proposal SET entity_id = ${toEntity}
       WHERE workspace_id = ${workspaceId} AND entity_id = ${fromEntity}
     `.catch(normalizePostgresError);
+    await this.sql`
+      UPDATE ai_classification SET status = 'replaced', decided_at = ${at}
+      WHERE workspace_id = ${workspaceId} AND entity_id = ${fromEntity} AND status = 'proposed'
+        AND EXISTS (
+          SELECT 1 FROM ai_classification kept
+          WHERE kept.workspace_id = ai_classification.workspace_id
+            AND kept.entity_id = ${toEntity} AND kept.kind = ai_classification.kind
+            AND kept.tree_code = ai_classification.tree_code
+            AND kept.provider = ai_classification.provider
+            AND coalesce(kept.category_id, kept.family_id)
+              = coalesce(ai_classification.category_id, ai_classification.family_id)
+            AND kept.status = 'proposed')
+    `.catch(normalizePostgresError);
+    await this.sql`
+      UPDATE ai_classification SET entity_id = ${toEntity}
+      WHERE workspace_id = ${workspaceId} AND entity_id = ${fromEntity}
+    `.catch(normalizePostgresError);
+  }
+
+  async insertClassification(c: AiClassificationDb) {
+    await this.sql`
+      INSERT INTO ai_classification (id, workspace_id, entity_id, kind, tree_code, category_id,
+        family_id, confidence, reason, provider, model, input, base_family, status,
+        requested_by, created_at, decided_by, decided_at)
+      VALUES (${c.id}, ${c.workspace_id}, ${c.entity_id}, ${c.kind}, ${c.tree_code},
+        ${c.category_id}, ${c.family_id}, ${c.confidence}, ${c.reason}, ${c.provider},
+        ${c.model}, ${this.json(c.input)}, ${c.base_family}, ${c.status}, ${c.requested_by},
+        ${c.created_at}, ${c.decided_by}, ${c.decided_at})
+    `.catch(normalizePostgresError);
+  }
+
+  async getClassification(workspaceId: string, id: string) {
+    const rows = await this.sql<AiClassificationDb[]>`
+      SELECT * FROM ai_classification WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async openClassifications(
+    workspaceId: string,
+    entityId: string,
+    kind: AiClassificationDb['kind'],
+    treeCode: string,
+    provider: string
+  ) {
+    const rows = await this.sql<AiClassificationDb[]>`
+      SELECT * FROM ai_classification
+      WHERE workspace_id = ${workspaceId} AND entity_id = ${entityId} AND kind = ${kind}
+        AND tree_code = ${treeCode} AND provider = ${provider} AND status = 'proposed'
+      ORDER BY confidence DESC, id
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
+  async listClassifications(workspaceId: string, query: AiClassificationQuery) {
+    const rows = await this.sql<AiClassificationDb[]>`
+      SELECT * FROM ai_classification
+      WHERE workspace_id = ${workspaceId} AND status = ${query.status}
+        ${query.entity_id === undefined ? this.sql`` : this.sql`AND entity_id = ${query.entity_id}`}
+        ${query.kind === undefined ? this.sql`` : this.sql`AND kind = ${query.kind}`}
+        ${
+          query.min_confidence === undefined
+            ? this.sql``
+            : this.sql`AND confidence >= ${query.min_confidence}`
+        }
+        ${
+          query.before
+            ? this.sql`AND (created_at, id) < (${query.before.created_at}, ${query.before.id})`
+            : this.sql``
+        }
+      ORDER BY created_at DESC, id DESC LIMIT ${query.limit}
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
+  async closeClassification(
+    workspaceId: string,
+    id: string,
+    status: Exclude<AiClassificationDb['status'], 'proposed'>,
+    decidedBy: string | null,
+    at: Date
+  ) {
+    const result = await this.sql`
+      UPDATE ai_classification
+      SET status = ${status}, decided_by = ${decidedBy}, decided_at = ${at}
+      WHERE workspace_id = ${workspaceId} AND id = ${id} AND status = 'proposed'
+    `.catch(normalizePostgresError);
+    return result.count === 1;
   }
 }
