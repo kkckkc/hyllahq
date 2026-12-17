@@ -396,6 +396,45 @@ describe('roles limited to attribute groups', () => {
     expect(text).not.toContain('"Chair"');
   });
 
+  it('scopes structured product data to the channel, catalog, locale and attribute groups', async () => {
+    expect(
+      (
+        await call('PATCH', `${base}/channels/web`, {
+          attribute_mappings: [
+            { attribute_id: title, target_field: 'name' },
+            { attribute_id: blurb, target_field: 'description' },
+            { attribute_id: weight, target_field: 'mpn' }
+          ]
+        })
+      ).status
+    ).toBe(200);
+    const { cookie } = await userWith('marketing', [
+      {
+        role: 'viewer',
+        catalogs: ['sweden'],
+        locales: ['sv-SE'],
+        attribute_groups: [copy]
+      }
+    ]);
+    const path = (id: string, locale = 'sv-SE') =>
+      `${base}/channels/web/products/${id}/structured-data?locale=${locale}`;
+    const response = await call('GET', path(swe), undefined, cookie);
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: 'Chair sv',
+      sku: swe,
+      description: 'blurb-swe'
+    });
+    expect((await call('GET', path(swe, 'en'), undefined, cookie)).status).toBe(403);
+    expect((await call('GET', path(nor), undefined, cookie)).status).toBe(404);
+    expect((await call('PATCH', `${base}/channels/web`, { catalog_code: 'norway' })).status).toBe(
+      200
+    );
+    expect((await call('GET', path(swe), undefined, cookie)).status).toBe(404);
+  });
+
   it('leaves other attributes out of a templated field', async () => {
     await db.core.transaction(async tx => {
       const channel = (await tx.locales.getChannel('default', 'web'))!;

@@ -15,8 +15,15 @@ import { removeRenditionFiles } from '../assets/assetRenditionStore';
 import { openChangeSet } from '../history/historyService';
 import { exportChannel } from './channelExport';
 import { requireMappings, requireTemplates, requireUniqueFields } from './channelFieldRules';
+import { exportStructuredData } from './structuredDataExport';
+import { orVariantError } from '../variants/variantTree';
 
-type Context = { db: DatabaseAdapter; storage: FileStorage; event: AuthenticatedEvent };
+type Context = {
+  db: DatabaseAdapter;
+  storage: FileStorage;
+  event: AuthenticatedEvent;
+  publicAppUrl?: string | undefined;
+};
 
 const base = implement(channelsContract).$context<Context>().use(enforceAccess);
 
@@ -299,6 +306,23 @@ const router = base.router({
       );
       const locale = input.locale === '*' ? '' : input.locale;
       return exportChannel(context.db, channel, locale, context.event.context.access!);
+    }),
+
+    structuredData: channels.structuredData.handler(async ({ input, context }) => {
+      const channel = found(
+        await context.db.locales.getChannel(input.workspace, input.channel),
+        'Channel not found'
+      );
+      return orVariantError(
+        exportStructuredData(
+          context.db,
+          channel,
+          input.id,
+          input.locale === '*' ? '' : input.locale,
+          context.event.context.access!,
+          context.publicAppUrl
+        )
+      );
     })
   }
 });
@@ -306,9 +330,14 @@ const router = base.router({
 /** For importing a model, which makes the same changes as these procedures. */
 export { router as channelsRouter };
 
-export const createChannelsHandler = (db: DatabaseAdapter, storage: FileStorage) =>
+export const createChannelsHandler = (
+  db: DatabaseAdapter,
+  storage: FileStorage,
+  publicAppUrl?: string
+) =>
   createOrpcHandler(router, event => ({
     db,
     storage,
+    publicAppUrl,
     event: event as AuthenticatedEvent
   }));

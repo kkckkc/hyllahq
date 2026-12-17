@@ -2,6 +2,7 @@ import { taxonomySourceSchema } from './taxonomiesContract';
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { z } from 'zod';
+import { structuredDataSchema } from './structuredData';
 
 /** What a category tree is used for by a channel. More roles can be added later. */
 export const CHANNEL_TREE_ROLES = ['navigation', 'classification'] as const;
@@ -206,7 +207,17 @@ export const channelsContract = {
           'Exports records the caller can see from the catalog assigned to the channel, or from the workspace if the channel has no catalog. Variants follow the catalog membership of their root record. One entry per entity at the level the channel syndicates, with inherited values flattened in. A branch shorter than that level is exported at its last level. Values are keyed by the channel field name of the attribute, prices are limited to the channel currencies, measurements are converted to the channel units, values are replaced as the value maps say, and templated fields are filled in'
       })
       .input(channelParams.extend({ locale: z.string().min(1).default('') }))
-      .output(z.array(exportedEntitySchema))
+      .output(z.array(exportedEntitySchema)),
+    structuredData: oc
+      .meta(access({ capability: 'data.view', entity: ['id'], locale: 'locale' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/products/{id}/structured-data',
+        description:
+          'Returns Schema.org JSON-LD for a root product, using the channel mappings and templates, locale, currencies and syndication level. A product with exported variants is a ProductGroup. Map the name field for the root and all exported records. Only records and values within the caller’s reach are used'
+      })
+      .input(channelParams.extend({ id: z.string(), locale: z.string().min(1).default('*') }))
+      .output(structuredDataSchema)
   }
 };
 

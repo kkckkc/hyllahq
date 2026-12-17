@@ -20,7 +20,10 @@ import { createAdminUser } from '../auth/createAdminUser';
 import { openChangeSet, recordHistory } from '../history/historyService';
 import type { AssetDb } from './db/assetsDatabase';
 
-const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
+const config = loadServerConfig({
+  JWT_SECRET: 'x'.repeat(32),
+  PUBLIC_APP_URL: 'https://pim.example/'
+});
 const password = 'correct horse';
 const base = '/workspaces/default';
 const now = new Date();
@@ -342,6 +345,27 @@ describe('public image links', () => {
   it('are off unless turned on', async () => {
     const { path } = await rendered(false);
     expect((await app.request(path)).status).toBe(404);
+  });
+
+  it('includes absolute, publicly deliverable image URLs in product structured data', async () => {
+    const { asset, path } = await rendered(true);
+    await linked(asset.id, 'gallery');
+    expect(
+      (
+        await call('PATCH', `${base}/channels/web`, {
+          templates: [{ target_field: 'name', template: 'Chair' }]
+        })
+      ).status
+    ).toBe(200);
+    const endpoint = `${base}/channels/web/products/${entityId}/structured-data?locale=en`;
+    const response = await call('GET', endpoint);
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      '@type': 'Product',
+      image: [`https://pim.example${path}`]
+    });
+    await putConfig('web', { renditions: [WEB] as never, public_images: false });
+    expect(await (await call('GET', endpoint)).json()).not.toHaveProperty('image');
   });
 
   it('stop when the rights to the image end', async () => {

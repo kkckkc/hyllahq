@@ -4,6 +4,7 @@ import { loadChannelDelivery } from '../assets/channelAssetService';
 import { publicImagePath } from '../assets/publicImages';
 import { type ExportedCategory, exportTaxonomy } from '../categories/taxonomy/exportTaxonomy';
 import { shapeForChannel } from '../channels/channelTransform';
+import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { type ChannelDb, fallbackChain } from '../locales/db/localesDatabase';
 import { readValues } from '../values/valueService';
 import {
@@ -70,7 +71,7 @@ export const loadExportShaping = async (
   return { channel, locale, attributes, locales, images, feed, taxonomy };
 };
 
-const publicImagesOf = async (
+export const publicImagesOf = async (
   db: DatabaseAdapter,
   { channel, locale, images }: ExportShaping,
   entityId: string
@@ -143,20 +144,7 @@ export const exportEntityValues = async (
  * A branch that ends above that level is exported at its last level. Entities above the level
  * that have variants are left out: their values reach the export through the variants.
  */
-export const flattenToLevel = async (
-  db: DatabaseAdapter,
-  channel: ChannelDb,
-  locale: string,
-  access?: Access
-): Promise<ExportedEntity[]> => {
-  const workspaceId = channel.workspace_id;
-  const level = channel.syndication_level ?? 0;
-  const reach = access === undefined ? 'all' : scopeOf(access, 'data.view');
-  const entities = await db.entities.listEntities(workspaceId, {
-    root_catalog: channel.catalog_code ?? undefined,
-    in_catalogs: reach === 'all' ? undefined : reach
-  });
-
+export const entitiesAtLevel = (entities: readonly EntityDb[], level: number) => {
   const byId = new Map(entities.map(entity => [entity.id, entity]));
   const parents = new Set(entities.flatMap(entity => (entity.parent_id ? [entity.parent_id] : [])));
   const rootOf = (id: string) => {
@@ -194,12 +182,44 @@ export const flattenToLevel = async (
     return false;
   };
 
+  return entities.flatMap(entity => {
+    const depth = depthOf(entity.id);
+    return isArchived(entity.id) || !isExportedAt(depth, level, parents.has(entity.id))
+      ? []
+      : [{ entity, depth, rootId: rootOf(entity.id) }];
+  });
+};
+
+/** The channel's catalog and the caller's reach both apply to the root of each tree. */
+export const channelEntities = (
+  db: DatabaseAdapter,
+  channel: ChannelDb,
+  access?: Access,
+  rootIds?: readonly string[]
+) => {
+  const reach = access === undefined ? 'all' : scopeOf(access, 'data.view');
+  return db.entities.listEntities(channel.workspace_id, {
+    root_catalog: channel.catalog_code ?? undefined,
+    in_catalogs: reach === 'all' ? undefined : reach,
+    root_ids: rootIds
+  });
+};
+
+export const flattenToLevel = async (
+  db: DatabaseAdapter,
+  channel: ChannelDb,
+  locale: string,
+  access?: Access
+): Promise<ExportedEntity[]> => {
+  const workspaceId = channel.workspace_id;
+  const entities = await channelEntities(db, channel, access);
   const shaping = await loadExportShaping(db, channel, locale);
   const reachFor = access === undefined ? undefined : await valueReachOf(db, access, workspaceId);
   const exported: ExportedEntity[] = [];
-  for (const entity of entities) {
-    const depth = depthOf(entity.id);
-    if (isArchived(entity.id) || !isExportedAt(depth, level, parents.has(entity.id))) continue;
+  for (const { entity, depth, rootId } of entitiesAtLevel(
+    entities,
+    channel.syndication_level ?? 0
+  )) {
     // A user limited to locales gets the records for which the locale is within reach
     if (
       access !== undefined &&
@@ -211,7 +231,7 @@ export const flattenToLevel = async (
       entity_id: entity.id,
       level: depth,
       values: await exportEntityValues(db, shaping, entity.id, await reachFor?.(entity.id)),
-      ...(await exportExtras(db, shaping, entity.id, rootOf(entity.id)))
+      ...(await exportExtras(db, shaping, entity.id, rootId))
     });
   }
   return exported;

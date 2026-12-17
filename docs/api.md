@@ -251,3 +251,68 @@ operation replaces the values for that entity. An `unpublish` operation removes 
 level and values in JSON and empty cells in CSV. Process each delivery ID once. Ordinary release files keep
 their existing format and represent upserts of their included rows for receivers that participate in rollback.
 For file download targets, completion means HyllaHQ generated the file for the operator to apply.
+
+## Product structured data
+
+`GET /api/workspaces/{workspace}/channels/{channel}/products/{id}/structured-data?locale=en`
+returns a JSON-LD document for the root record of a product page. Authenticate as for the channel
+export. Use a channel with the product's catalog and the variant level the storefront sells. The
+locale defaults to `*` (locale-independent values). Asking for an unknown root, one outside the
+channel or caller's catalogs, or one with no exportable records returns 404.
+
+Configure the channel's attribute mappings and templates using these field names.
+
+| Target field                           | Value                                                                                                |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `name`                                 | Required product name, including a name for the root record                                          |
+| `description`, `brand`                 | Text                                                                                                 |
+| `sku`, `gtin`, `mpn`                   | Text identifiers. SKU defaults to the record ID                                                      |
+| `url`                                  | The product's storefront URL                                                                         |
+| `image`                                | An absolute HTTP(S) URL or a list of them                                                            |
+| `color`, `size`, `material`, `pattern` | Text characteristics. Material can be a list and size can also be a number                           |
+| `price`                                | A price attribute (amount and currency pairs), or text such as `29.90 EUR`                           |
+| `availability`                         | `in_stock`, `out_of_stock`, `preorder`, `backorder` or another supported Schema.org availability URI |
+| `condition`                            | `new`, `used`, `refurbished`, `damaged` or the corresponding Schema.org condition URI                |
+
+Set `PUBLIC_APP_URL` on the API server to include absolute links to the product's public image
+renditions when the channel has public images enabled. Explicitly mapped image URLs take
+precedence. Locale fallbacks, overrides, channel currencies and the caller's access to values
+apply as in the regular channel export. Missing names return 400. Absent or invalid optional
+properties are omitted.
+
+A standalone product can return the following markup.
+
+```json
+{
+  "@context": "https://schema.org",
+  "@type": "Product",
+  "name": "Chair",
+  "sku": "CH-1",
+  "offers": [{ "@type": "Offer", "price": "29.90", "priceCurrency": "EUR" }]
+}
+```
+
+For a tree whose channel syndicates variants, the root and exported products form a
+`ProductGroup`. Map the axes to Schema.org field names such as `color` and `size` to fill
+`variesBy`. Other mapped axes with readable scalar or text-list values become
+`additionalProperty` entries. Use variant-specific SKUs and storefront URLs where available.
+
+```json
+{
+  "@context": "https://schema.org",
+  "@type": "ProductGroup",
+  "name": "Chair",
+  "productGroupID": "chair-id",
+  "variesBy": ["https://schema.org/color"],
+  "hasVariant": [
+    { "@type": "Product", "name": "Red chair", "sku": "CH-R", "color": "Red" },
+    { "@type": "Product", "name": "Blue chair", "sku": "CH-B", "color": "Blue" }
+  ]
+}
+```
+
+Embed the response on the corresponding storefront product page as an
+`application/ld+json` script. Serialize the JSON safely for HTML (for example, replace literal
+`<` in the serialized text with `\u003c`). The storefront controls the published page, including
+which offers, URLs and variants it displays. For Google rich results, configure the additional
+fields required for the intended [product search appearance](https://developers.google.com/search/docs/appearance/structured-data/product).
