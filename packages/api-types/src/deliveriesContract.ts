@@ -9,10 +9,20 @@ export const DELIVERY_METHODS = ['file', 'http', 's3', 'sftp'] as const;
 export const deliveryMethodSchema = z.enum(DELIVERY_METHODS);
 export type DeliveryMethod = z.infer<typeof deliveryMethodSchema>;
 
-/** google_xml is a Google Shopping product feed, as RSS 2.0. */
-export const DELIVERY_FORMATS = ['json', 'csv', 'google_xml'] as const;
+/**
+ * google_xml is a Google Shopping product feed, as RSS 2.0, and openai_jsonl an OpenAI commerce
+ * product feed, as JSON Lines.
+ */
+export const DELIVERY_FORMATS = ['json', 'csv', 'google_xml', 'openai_jsonl'] as const;
 export const deliveryFormatSchema = z.enum(DELIVERY_FORMATS);
 export type DeliveryFormat = z.infer<typeof deliveryFormatSchema>;
+
+export const FEED_FORMATS = ['google_xml', 'openai_jsonl'] as const;
+export type FeedFormat = (typeof FEED_FORMATS)[number];
+
+/** A feed holds all of its products in one file with a set layout, and replaces itself. */
+export const isFeedFormat = (format: DeliveryFormat): format is FeedFormat =>
+  (FEED_FORMATS as readonly DeliveryFormat[]).includes(format);
 
 export const DELIVERY_RUN_STATUSES = ['queued', 'running', 'succeeded', 'failed'] as const;
 export const deliveryRunStatusSchema = z.enum(DELIVERY_RUN_STATUSES);
@@ -149,6 +159,7 @@ const rejectionReasonSchema = z.discriminatedUnion('code', [
   z.object({ code: z.literal('required') }),
   z.object({ code: z.literal('type'), expected: deliveryValueTypeSchema }),
   z.object({ code: z.literal('max_length'), limit: z.number().int() }),
+  z.object({ code: z.literal('max_items'), limit: z.number().int() }),
   z.object({ code: z.literal('allowed_values') }),
   z.object({ code: z.literal('format') }),
   z.object({ code: z.literal('duplicate') })

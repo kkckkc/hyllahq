@@ -1,9 +1,10 @@
+import { isFeedFormat } from '@hyllahq/api-types/deliveriesContract';
 import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import { loadChannelDelivery } from '../assets/channelAssetService';
 import { publicImagePath } from '../assets/publicImages';
 import { type ExportedCategory, exportTaxonomy } from '../categories/taxonomy/exportTaxonomy';
-import { shapeForChannel } from '../channels/channelTransform';
+import { channelText, shapeForChannel } from '../channels/channelTransform';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { type ChannelDb, fallbackChain } from '../locales/db/localesDatabase';
 import { readValues } from '../values/valueService';
@@ -14,12 +15,16 @@ import {
   viewableLocales
 } from '../workspace/recordAccess';
 
+export type VariantOption = { name: string; value: string };
+
 export type ExportedEntity = {
   entity_id: string;
   level: number;
   values: Record<string, unknown>;
   /** The root of a variant, for channels with a feed, which group variants by it. */
   group_id?: string;
+  /** What tells a variant apart from its siblings, for channels with a feed. */
+  options?: VariantOption[];
   /** Public image links below the app's URL, the main one first, for channels that have them. */
   images?: string[];
   /** The category in the imported taxonomy the channel classifies by. */
@@ -66,7 +71,7 @@ export const loadExportShaping = async (
           rendition,
           roles: (await db.assetLinks.listRoles(workspaceId)).map(role => role.code)
         };
-  const feed = targets.some(target => target.format === 'google_xml');
+  const feed = targets.some(target => isFeedFormat(target.format));
   const taxonomy = exportTaxonomy(db, channel);
   return { channel, locale, attributes, locales, images, feed, taxonomy };
 };
@@ -97,18 +102,65 @@ export const publicImagesOf = async (
   });
 };
 
+/**
+ * The values of the axes of a variant, outermost level first, as the channel reads them. Those the
+ * reader cannot see are left out.
+ */
+const variantOptionsOf = async (
+  db: DatabaseAdapter,
+  { channel, locale, attributes, locales }: ExportShaping,
+  entityId: string,
+  rootId: string,
+  readable?: ValueReach
+): Promise<VariantOption[]> => {
+  const workspaceId = channel.workspace_id;
+  const root = await db.entities.getEntity(workspaceId, rootId);
+  if (!root?.variant_definition_id) return [];
+  const definition = await db.variants.getDefinition(workspaceId, root.variant_definition_id);
+  if (definition === null) return [];
+  let depth = 0;
+  for (let id: string | null = entityId; id !== null && id !== rootId; depth++) {
+    id = (await db.entities.getEntity(workspaceId, id))?.parent_id ?? null;
+  }
+  const values = new Map(
+    (
+      await readValues(
+        db,
+        workspaceId,
+        entityId,
+        { locale, channel: channel.code },
+        readable ? { readable } : {}
+      )
+    ).map(value => [value.attribute_id, value.value])
+  );
+  return definition.levels
+    .slice(0, depth)
+    .flatMap(level => level.axes)
+    .flatMap(attributeId => {
+      const attribute = attributes.get(attributeId);
+      const value = values.get(attributeId);
+      if (attribute === undefined || value === undefined) return [];
+      const text = channelText(value, channel, attributeId, attribute, locales);
+      return text === '' ? [] : [{ name: attribute.label, value: text }];
+    });
+};
+
 /** What an exported record carries besides its values, on channels that ask for it. */
 export const exportExtras = async (
   db: DatabaseAdapter,
   shaping: ExportShaping,
   entityId: string,
-  rootId: string
-): Promise<Pick<ExportedEntity, 'group_id' | 'images' | 'category'>> => {
+  rootId: string,
+  readable?: ValueReach
+): Promise<Pick<ExportedEntity, 'group_id' | 'options' | 'images' | 'category'>> => {
+  const variant = shaping.feed && rootId !== entityId;
+  const options = variant ? await variantOptionsOf(db, shaping, entityId, rootId, readable) : [];
   const images = await publicImagesOf(db, shaping, entityId);
   const category = await shaping.taxonomy(entityId);
   return {
     ...(category ? { category } : {}),
-    ...(shaping.feed && rootId !== entityId ? { group_id: rootId } : {}),
+    ...(variant ? { group_id: rootId } : {}),
+    ...(options.length > 0 ? { options } : {}),
     ...(images.length > 0 ? { images } : {})
   };
 };
@@ -227,11 +279,12 @@ export const flattenToLevel = async (
     ) {
       continue;
     }
+    const readable = await reachFor?.(entity.id);
     exported.push({
       entity_id: entity.id,
       level: depth,
-      values: await exportEntityValues(db, shaping, entity.id, await reachFor?.(entity.id)),
-      ...(await exportExtras(db, shaping, entity.id, rootId))
+      values: await exportEntityValues(db, shaping, entity.id, readable),
+      ...(await exportExtras(db, shaping, entity.id, rootId, readable))
     });
   }
   return exported;

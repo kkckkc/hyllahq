@@ -76,7 +76,16 @@ export const GOOGLE_FEED_ATTRIBUTES: readonly string[] = [
   'included_destination',
   'shopping_ads_excluded_country',
   'pause',
-  'external_seller_id'
+  'external_seller_id',
+  // Universal Commerce Protocol and conversational attributes
+  'native_commerce',
+  'consumer_notice',
+  'merchant_item_id',
+  'variant_option',
+  'question_and_answer',
+  'related_product',
+  'document_link',
+  'popularity_rank'
 ];
 
 /** Whether a column of a layout can be written to the feed; dots make nested attributes. */

@@ -114,3 +114,22 @@ describe('output templates', () => {
     ]);
   });
 });
+
+describe('an OpenAI product feed', () => {
+  const at = new Date('2026-01-02T03:04:05Z');
+
+  it('keeps its name from delivery to delivery and cannot be rolled back', () => {
+    const file = buildDeliveryFile([], 'openai_jsonl', 'web shop', at, null, {
+      locale: 'en',
+      title: 'Web'
+    });
+    expect(file).toMatchObject({
+      name: 'web_shop-en.jsonl',
+      contentType: 'application/x-ndjson; charset=utf-8',
+      records: 0
+    });
+    expect(() => buildRollbackFile([], 'openai_jsonl', 'delivery', 'release')).toThrow(
+      'A feed cannot be rolled back'
+    );
+  });
+});

@@ -1,11 +1,14 @@
-import type {
-  DeliveryFormat,
-  DeliveryRejection,
-  DeliveryTemplateColumn,
-  DeliveryValidationRule
+import {
+  type DeliveryFormat,
+  type DeliveryRejection,
+  type DeliveryTemplateColumn,
+  type DeliveryValidationRule,
+  type FeedFormat,
+  isFeedFormat
 } from '@hyllahq/api-types/deliveriesContract';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { validateFeed } from './googleFeed';
+import { validateOpenAiFeed } from './openaiFeed';
 
 const isEmpty = (value: unknown) =>
   value == null ||
@@ -51,6 +54,11 @@ export const validateDelivery = (
   return { accepted, rejections, rejectedRecords: entities.length - accepted.length };
 };
 
+const FEED_VALIDATORS: Record<FeedFormat, typeof validateFeed> = {
+  google_xml: validateFeed,
+  openai_jsonl: validateOpenAiFeed
+};
+
 /** The rules of the target, and what its format requires, as one report. */
 export const checkDelivery = (
   entities: ExportedEntity[],
@@ -61,8 +69,8 @@ export const checkDelivery = (
   }
 ) => {
   const checked = validateDelivery(entities, target.validation_rules);
-  if (target.format !== 'google_xml') return checked;
-  const refused = validateFeed(entities, target.output_template);
+  if (!isFeedFormat(target.format)) return checked;
+  const refused = FEED_VALIDATORS[target.format](entities, target.output_template);
   const refusedIds = new Set(refused.map(rejection => rejection.entity_id));
   const accepted = checked.accepted.filter(entity => !refusedIds.has(entity.entity_id));
   return {

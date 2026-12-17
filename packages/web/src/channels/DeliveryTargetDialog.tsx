@@ -8,6 +8,8 @@ import {
   type DeliveryMethod,
   type DeliveryRecurrence,
   type DeliveryTarget,
+  type FeedFormat,
+  isFeedFormat,
   type RollbackSetup,
   MIN_DELIVERY_INTERVAL_MINUTES
 } from '@hyllahq/api-types/deliveriesContract';
@@ -54,7 +56,13 @@ export const METHOD_LABELS = {
 export const FORMAT_NAMES: Record<DeliveryFormat, () => string> = {
   json: () => 'JSON',
   csv: () => 'CSV',
-  google_xml: () => t('channels.deliveryFormatGoogle')
+  google_xml: () => t('channels.deliveryFormatGoogle'),
+  openai_jsonl: () => t('channels.deliveryFormatOpenAi')
+};
+
+const FEED_HINTS: Record<FeedFormat, () => string> = {
+  google_xml: () => t('channels.deliveryFeedHint'),
+  openai_jsonl: () => t('channels.deliveryOpenAiFeedHint')
 };
 
 type RecurrenceType = 'none' | DeliveryRecurrence['type'];
@@ -207,14 +215,13 @@ export const DeliveryTargetDialog = ({
         validation_rules: validationRulesOf(rules),
         output_template: columns === null ? null : templateOf(columns),
         // A feed cannot be rolled back, so tracking is turned off when a target becomes one
-        rollback:
-          format === 'google_xml'
-            ? currentRollback === 'off'
-              ? undefined
-              : ('off' as const)
-            : rollback === currentRollback
-              ? undefined
-              : rollback,
+        rollback: isFeedFormat(format)
+          ? currentRollback === 'off'
+            ? undefined
+            : ('off' as const)
+          : rollback === currentRollback
+            ? undefined
+            : rollback,
         recurrence: recurrenceOf(recurrenceType, minutes, time, weekday)
       };
       const secretValue = secret === '' ? undefined : secret;
@@ -275,11 +282,9 @@ export const DeliveryTargetDialog = ({
                 ))}
               </select>
             </Field>
-            {format === 'google_xml' && (
-              <p className={styles.muted}>{t('channels.deliveryFeedHint')}</p>
-            )}
+            {isFeedFormat(format) && <p className={styles.muted}>{FEED_HINTS[format]()}</p>}
             <TextField label={t('common.locale')} value={locale} onChange={setLocale} />
-            {canConfigureRollback && format !== 'google_xml' && (
+            {canConfigureRollback && !isFeedFormat(format) && (
               <Field>
                 <FieldLabel>{t('channels.rollbackTracking')}</FieldLabel>
                 <select
@@ -440,7 +445,7 @@ export const DeliveryTargetDialog = ({
               channel={channel}
               rows={columns}
               onChange={setColumns}
-              feed={format === 'google_xml'}
+              feed={isFeedFormat(format) ? format : null}
             />
             <DeliveryRuleEditor rows={rules} onChange={setRules} />
             {save.error !== null && (

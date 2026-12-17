@@ -1,6 +1,7 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
-import { MAX_DELIVERY_COLUMNS } from '@hyllahq/api-types/deliveriesContract';
+import { type FeedFormat, MAX_DELIVERY_COLUMNS } from '@hyllahq/api-types/deliveriesContract';
 import { GOOGLE_FEED_ATTRIBUTES } from '@hyllahq/api-types/googleFeed';
+import { OPENAI_FEED_ATTRIBUTES } from '@hyllahq/api-types/openaiFeed';
 import { Button } from '@hyllahq/components/Button';
 import { Field, FieldLabel } from '@hyllahq/components/Field';
 import { Fieldset, FieldsetLegend } from '@hyllahq/components/Fieldset';
@@ -18,6 +19,11 @@ import {
   exportFieldsOf,
   withAllFields
 } from './deliveryTemplateDraft';
+
+const FEED_ATTRIBUTES: Record<FeedFormat, readonly string[]> = {
+  google_xml: GOOGLE_FEED_ATTRIBUTES,
+  openai_jsonl: OPENAI_FEED_ATTRIBUTES
+};
 
 const SOURCE_LABELS: Record<ColumnType, () => string> = {
   field: () => t('channels.deliveryExportedField'),
@@ -39,8 +45,8 @@ export const DeliveryTemplateEditor = ({
   channel: Channel;
   rows: ColumnRow[] | null;
   onChange: (rows: ColumnRow[] | null) => void;
-  /** The file is a shopping feed, whose columns have set names. */
-  feed: boolean;
+  /** The format of a feed, whose columns have set names; null for other files. */
+  feed: FeedFormat | null;
 }) => {
   const workspace = useWorkspaceId();
   const feedNamesId = useId();
@@ -72,9 +78,9 @@ export const DeliveryTemplateEditor = ({
         {rows !== null && (
           <>
             <p className={styles.muted}>{t('channels.deliveryLayoutHint')}</p>
-            {feed && (
+            {feed !== null && (
               <datalist id={feedNamesId}>
-                {GOOGLE_FEED_ATTRIBUTES.map(name => (
+                {FEED_ATTRIBUTES[feed].map(name => (
                   <option key={name} value={name} />
                 ))}
               </datalist>
@@ -86,7 +92,7 @@ export const DeliveryTemplateEditor = ({
                   <Input
                     required
                     maxLength={100}
-                    list={feed ? feedNamesId : undefined}
+                    list={feed === null ? undefined : feedNamesId}
                     value={row.name}
                     onChange={event => change(row.id, { name: event.target.value })}
                   />

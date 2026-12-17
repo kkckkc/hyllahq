@@ -631,6 +631,12 @@ The file replaces the whole feed, so a release of some products removes the othe
 a feed target cannot be rolled back. A release froze its image links, so those of images rendered
 again since no longer work.
 
+### AI shopping agent feeds
+
+A delivery target of the format `openai_jsonl` writes an OpenAI product feed, and the Google Shopping
+feed takes the attributes of the Universal Commerce Protocol. See [docs/agent-feeds.md](docs/agent-feeds.md)
+for the protocol versions, the fields and how to send the files.
+
 ### Imported taxonomies
 
 Under Categories, "Import" adds a channel's own category structure as a read-only tree:

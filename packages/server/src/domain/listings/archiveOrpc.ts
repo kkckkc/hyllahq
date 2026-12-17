@@ -1,3 +1,4 @@
+import { isFeedFormat } from '@hyllahq/api-types/deliveriesContract';
 import { archiveContract } from '@hyllahq/api-types/archiveContract';
 import { authorize } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
@@ -80,7 +81,7 @@ const router = base.router({
         enabled: target.enabled,
         outcome: !held.has(target.id)
           ? ('not_listed' as const)
-          : target.format === 'google_xml'
+          : isFeedFormat(target.format)
             ? ('omitted_from_feed' as const)
             : ('unpublish' as const)
       }));

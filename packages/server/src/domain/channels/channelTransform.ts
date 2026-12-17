@@ -111,6 +111,19 @@ const textOf = (
   }
 };
 
+/** A value as a channel reads it in text, with its own names for options and its units. */
+export const channelText = (
+  value: unknown,
+  channel: Shaping,
+  attributeId: string,
+  attribute: ShapedAttribute,
+  locales: readonly string[] = []
+) => {
+  const mapping = channel.attribute_mappings.find(item => item.attribute_id === attributeId);
+  const shaped = transformValue(value, channel, attribute, mapping, locales);
+  return textOf(value, shaped, attribute, mapping, locales);
+};
+
 /** A value as it reads in a template that no channel shapes, such as that of a derivation rule. */
 export const plainText = (value: unknown, attribute: ShapedAttribute) =>
   textOf(value, value, attribute, undefined, []);
