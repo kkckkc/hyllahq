@@ -1,5 +1,6 @@
 import { translationsContract } from '@hyllahq/api-types/translationsContract';
 import { implement } from '@orpc/server';
+import type { AiConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { type AuthenticatedEvent, auditSourceOf, tokenIdOf } from '../../middleware/auth';
 import { enforceAccess } from '../../utils/access';
@@ -18,7 +19,7 @@ import {
 } from './translationJobService';
 import { listLanguages, listQueue, saveTranslation } from './translationService';
 
-type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
+type Context = { db: DatabaseAdapter; ai: AiConfig; event: AuthenticatedEvent };
 
 const base = implement(translationsContract).$context<Context>().use(enforceAccess);
 
@@ -56,7 +57,7 @@ const router = base.router({
 
     services: base.translations.services.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      return listServices();
+      return listServices(context.db, input.workspace, context.ai);
     }),
 
     sendJob: base.translations.sendJob.handler(async ({ input, context }) => {
@@ -66,6 +67,7 @@ const router = base.router({
         context.event.context.access!,
         context.event.context.user.id,
         input.workspace,
+        context.ai,
         input
       );
     }),
@@ -103,5 +105,5 @@ const router = base.router({
   }
 });
 
-export const createTranslationsHandler = (db: DatabaseAdapter) =>
-  createOrpcHandler(router, event => ({ db, event: event as AuthenticatedEvent }));
+export const createTranslationsHandler = (db: DatabaseAdapter, ai: AiConfig) =>
+  createOrpcHandler(router, event => ({ db, ai, event: event as AuthenticatedEvent }));

@@ -105,8 +105,11 @@ export const rehearse = async (
   }
 };
 
-/** Turns the items a client sends into stored ones, noting what each value is now. */
-const stage = async (
+/**
+ * Turns the items a client sends into stored ones, noting what each value is now. Throws for a
+ * value that could not be proposed; nothing is written.
+ */
+export const stage = async (
   db: DatabaseAdapter,
   actor: Actor,
   entityId: string,

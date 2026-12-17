@@ -1,7 +1,9 @@
-import type {
-  TranslationJob,
-  TranslationJobStatus,
-  TranslationLanguage
+import {
+  AI_TRANSLATION_SERVICE,
+  MAX_AI_TRANSLATION_JOB_VALUES,
+  type TranslationJob,
+  type TranslationJobStatus,
+  type TranslationLanguage
 } from '@hyllahq/api-types/translationsContract';
 import { Button } from '@hyllahq/components/Button';
 import {
@@ -97,6 +99,7 @@ const SendDialog = ({
               <FieldLabel>{t('translations.service')}</FieldLabel>
               <select
                 className={styles.select}
+                aria-label={t('translations.service')}
                 value={chosen ?? ''}
                 onChange={event => setService(event.target.value)}
               >
@@ -107,10 +110,16 @@ const SendDialog = ({
                 ))}
               </select>
             </Field>
+            {chosen === AI_TRANSLATION_SERVICE && (
+              <p className={styles.muted}>
+                {t('translations.aiNote', { count: MAX_AI_TRANSLATION_JOB_VALUES })}
+              </p>
+            )}
             <Field>
               <FieldLabel>{t('translations.onlyEntityType')}</FieldLabel>
               <select
                 className={styles.select}
+                aria-label={t('translations.onlyEntityType')}
                 value={entityType}
                 onChange={event => setEntityType(event.target.value)}
               >
@@ -197,7 +206,7 @@ const JobRow = ({ job }: { job: TranslationJob }) => {
       {job.message && <p className={styles.jobMessage}>{job.message}</p>}
       {isOpen(job) && (
         <div className={styles.jobActions}>
-          {job.status === 'in_progress' && (
+          {job.status === 'in_progress' && job.service !== AI_TRANSLATION_SERVICE && (
             <Button
               variant="ghost"
               tone="neutral"
@@ -225,7 +234,7 @@ const JobRow = ({ job }: { job: TranslationJob }) => {
 
 /**
  * The jobs a language was sent to translation services in, and a way to send another. Shown only
- * when a plugin adds a service.
+ * when there is an AI model or a plugin adds a service.
  */
 export const TranslationJobs = ({ language }: { language: TranslationLanguage }) => {
   const workspace = useWorkspaceId();

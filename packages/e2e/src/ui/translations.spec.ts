@@ -1,5 +1,11 @@
 import type { TranslationItem } from '@hyllahq/api-types/translationsContract';
 import { expect, type Page, test } from '@playwright/test';
+import { createJobServer } from '../../../job-server/src/worker';
+import { loadServerConfig } from '../../../server/src/config';
+import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
+import { askModel } from '../../../server/src/domain/ai/aiModel';
+import { createTranslationSendJob } from '../../../server/src/domain/translations/translationJobs';
+import { e2eEnv } from '../support/env';
 
 const base = '/api/workspaces/default';
 
@@ -12,6 +18,32 @@ const ensureLanguage = async (page: Page) => {
     data: { code: locale, label: 'Dutch', fallback_code: 'en' }
   });
   expect([201, 409]).toContain(created.status());
+};
+
+/** Runs the queued translation jobs, against the model stub. */
+const runTranslations = async () => {
+  const db = createSqliteDatabase(e2eEnv['SQLITE_PATH']!);
+  const server = createJobServer({
+    db,
+    definitions: [
+      createTranslationSendJob(db, { config: loadServerConfig(e2eEnv).ai, model: askModel })
+    ],
+    id: 'ai-translation-e2e',
+    name: 'AI translation test worker',
+    maxConcurrency: 1,
+    pollIntervalMs: 5,
+    leaseDurationMs: 60_000,
+    heartbeatIntervalMs: 1_000,
+    pingIntervalMs: 60_000,
+    jobTimeoutMs: 60_000,
+    shutdownTimeoutMs: 1_000
+  });
+  try {
+    await server.poll();
+    await server.idle();
+  } finally {
+    await db.core.close();
+  }
 };
 
 const firstNameToTranslate = async (page: Page, status = 'todo') => {
@@ -101,4 +133,26 @@ test('submits translations for review when the language requires it', async ({ p
   await queueItem(page, item).click();
   await expect(editor.getByText('This translation is waiting for approval.')).toBeVisible();
   await expect(editor.getByRole('textbox')).toHaveAttribute('readonly', '');
+});
+
+test('has the AI model translate, and submits the translations for approval', async ({ page }) => {
+  await ensureLanguage(page);
+  const item = await firstNameToTranslate(page);
+  await page.goto(`/default/translations?locale=${locale}`);
+  await page.getByRole('button', { name: 'Send to translation service' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Send to translation service' });
+  await dialog.getByLabel('Service').selectOption({ label: 'AI' });
+  await expect(dialog.getByText('AI translations are sent for approval')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  await runTranslations();
+
+  await page.goto(`/default/translations?locale=${locale}&status=in_review`);
+  await queueItem(page, item).click();
+  await expect(
+    page
+      .getByRole('region', { name: 'Translate' })
+      .getByText('This translation is waiting for approval.')
+  ).toBeVisible();
 });

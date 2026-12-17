@@ -1,24 +1,30 @@
+import { AI_TRANSLATION_SERVICE } from '@hyllahq/api-types/translationsContract';
 import { ORPCError } from '@orpc/server';
 import { z } from 'zod';
 import type { DatabaseAdapter } from '../../db/database';
 import { findTranslationService } from '../../plugins/extensions';
 import type { ReturnedTranslation, TranslationSegment } from '../../plugins/translationServices';
 import { createLogger } from '../../utils/logger';
-import { createRequest } from '../changeRequests/changeRequestService';
+import { resolveModelSettings } from '../ai/aiModel';
+import type { AiDependencies } from '../ai/aiProviders';
+import { createRequest, stage } from '../changeRequests/changeRequestService';
 import type { JobRecordErrorInput } from '../jobs/db/jobsDatabase';
 import type { JobContext, JobDefinition } from '../jobs/jobDefinition';
 import type { SystemSchedule } from '../jobs/scheduling';
 import type { LocaleDb } from '../locales/db/localesDatabase';
 import { readTitles } from '../variants/variantTree';
-import { isValueRefusal, ValueError } from '../values/valueService';
+import { isValueRefusal, requireWritable, ValueError } from '../values/valueService';
 import { toApi } from '../values/valuesOrpc';
 import { toAccess } from '../workspace/access';
+import { valueReachesOf } from '../workspace/recordAccess';
+import { AI_TRANSLATION_LABEL, translateSegment } from './aiTranslation';
 import type {
   TranslationJobDb,
   TranslationJobItemDb,
   TranslationJobStatus
 } from './db/translationsDatabase';
 import { applyTranslation } from './translationApply';
+import { translationSource } from '@hyllahq/api-types/attributeOwnership';
 
 const logger = createLogger('translation-jobs');
 
@@ -91,18 +97,28 @@ export const finishTranslationJob = (
     return true;
   });
 
+/** How many records the AI model translates at a time. */
+const AI_CONCURRENCY = 4;
+
+const isRefusal = (error: unknown): error is Error =>
+  error instanceof ORPCError || (error instanceof Error && isValueRefusal(error));
+
 /** The values of a job as the service is sent them. */
 const segmentsOf = async (
   db: DatabaseAdapter,
   job: TranslationJobDb,
-  items: readonly TranslationJobItemDb[]
+  items: readonly TranslationJobItemDb[],
+  reaches?: Awaited<ReturnType<typeof valueReachesOf>>
 ): Promise<TranslationSegment[]> => {
   const attributes = new Map(
     (await db.attributes.listAttributes(job.workspace_id, true)).map(a => [a.id, a])
   );
-  const titles = await readTitles(db, job.workspace_id, [
-    ...new Set(items.map(item => item.entity_id))
-  ]);
+  const titles = await readTitles(
+    db,
+    job.workspace_id,
+    [...new Set(items.map(item => item.entity_id))],
+    reaches
+  );
   return items.flatMap(item => {
     const attribute = attributes.get(item.attribute_id);
     if (attribute === undefined) return [];
@@ -125,60 +141,6 @@ const segmentsOf = async (
   });
 };
 
-/**
- * Sends a job to its service. A send that fails is tried again; the job id is given as the key
- * to send it once. A job cancelled while it was sent is cancelled at the service too.
- */
-export const createTranslationSendJob = (db: DatabaseAdapter): JobDefinition<SendPayload> => ({
-  ...translationSendJob,
-  handler: async run => {
-    const job = await db.translations.getJob(run.payload.workspace, run.payload.job_id);
-    if (job?.status !== 'sending') return { sent: 0 };
-    const found = findTranslationService(job.service);
-    if (!found) {
-      await finishTranslationJob(
-        db,
-        job,
-        'sending',
-        'failed',
-        `The translation service '${job.service}' is not installed`
-      );
-      return { sent: 0 };
-    }
-    const segments = await segmentsOf(db, job, await db.translations.listItems(job.id));
-    const context = serviceContext(job, found.config, run.signal);
-    const { external_id } = await found.item.submit(
-      {
-        id: job.id,
-        name: job.name,
-        source_locale: job.source_locale,
-        target_locale: job.locale,
-        segments
-      },
-      context
-    );
-    const saved = await db.translations.updateJob(
-      { ...job, status: 'in_progress', external_id, message: null, updated_at: new Date() },
-      'sending'
-    );
-    if (!saved && found.item.cancel) await found.item.cancel(external_id, context);
-    return { sent: segments.length };
-  },
-  onFailed: async failed => {
-    const { workspace, job_id } = sendPayloadSchema.parse(failed.payload);
-    const job = await db.translations.getJob(workspace, job_id);
-    if (job?.status === 'sending') {
-      await finishTranslationJob(
-        db,
-        job,
-        'sending',
-        'failed',
-        failed.error ?? 'The job could not be sent'
-      );
-    }
-  }
-});
-
 /** Who a translation of a job is proposed as: the person who sent the job. */
 const senderOf = async (db: DatabaseAdapter, job: TranslationJobDb) => {
   const user = job.created_by === null ? null : await db.auth.getUser(job.created_by);
@@ -191,6 +153,58 @@ const senderOf = async (db: DatabaseAdapter, job: TranslationJobDb) => {
     access: toAccess(user, await db.workspaces.listUserGrants(user.id, job.workspace_id))
   };
 };
+
+/**
+ * Submits translations of one record for approval as one change request, as the person who sent
+ * the job. Run inside a transaction.
+ */
+const submitForReview = async (
+  tx: DatabaseAdapter,
+  job: TranslationJobDb,
+  locale: LocaleDb,
+  label: string,
+  returned: readonly TranslationJobItemDb[]
+) => {
+  const attributes = new Map(
+    (await tx.attributes.listAttributes(job.workspace_id, true)).map(a => [a.id, a.label])
+  );
+  const names = [
+    ...new Set(
+      returned.map(item => {
+        const name = attributes.get(item.attribute_id);
+        if (name === undefined) throw new ValueError('Attribute not found');
+        return name;
+      })
+    )
+  ];
+  const { request } = await createRequest(tx, await senderOf(tx, job), {
+    entity_id: returned[0]!.entity_id,
+    title: `Translation into ${locale.label} from ${label}: ${names.join(', ')}`.slice(0, 200),
+    items: returned.map(item => ({
+      attribute_id: item.attribute_id,
+      locale: job.locale,
+      channel: toApi(item.channel),
+      value: item.value
+    })),
+    submit: true
+  });
+  for (const item of returned) {
+    await tx.translations.updateItem({
+      ...item,
+      status: 'submitted',
+      change_request_id: request.id
+    });
+  }
+};
+
+const itemError = (job: TranslationJobDb, item: TranslationJobItemDb, message: string) => ({
+  record_ref: item.entity_id,
+  record_key: null,
+  entity_id: item.entity_id,
+  field: `${item.attribute_id}:${job.locale}:${toApi(item.channel)}`,
+  code: 'invalid_value',
+  message
+});
 
 /**
  * Writes one returned translation, or submits it for review when the locale requires that.
@@ -225,35 +239,280 @@ const returnItem = async (
         await inner.translations.updateItem({ ...outcome, status: 'applied' });
         return;
       }
-      const attribute = await inner.attributes.getAttribute(job.workspace_id, item.attribute_id);
-      if (attribute === null) throw new ValueError('Attribute not found');
-      const { request } = await createRequest(inner, await senderOf(inner, job), {
-        entity_id: item.entity_id,
-        title: `Translation into ${locale.label} from ${label}: ${attribute.label}`,
-        items: [
-          {
-            attribute_id: item.attribute_id,
-            locale: job.locale,
-            channel: toApi(item.channel),
-            value: returned.value
-          }
-        ],
-        submit: true
-      });
-      await inner.translations.updateItem({
-        ...outcome,
-        status: 'submitted',
-        change_request_id: request.id
-      });
+      await submitForReview(inner, job, locale, label, [outcome]);
     });
     return null;
   } catch (error) {
-    const refused = error instanceof ORPCError || (error instanceof Error && isValueRefusal(error));
-    if (!refused) throw error;
+    if (!isRefusal(error)) throw error;
     await tx.translations.updateItem({ ...outcome, status: 'failed', error: error.message });
     return error.message;
   }
 };
+
+/** What the model made of one value: a translation, or why there is none. */
+type Translated = { key: string; value: unknown; error: string | null };
+
+/**
+ * Writes what the model made of some records: a change request for each record with the values
+ * that can be proposed, and the reason on those that cannot. Returns the errors.
+ */
+const submitTranslated = async (
+  tx: DatabaseAdapter,
+  job: TranslationJobDb,
+  locale: LocaleDb,
+  model: string,
+  records: readonly (readonly Translated[])[]
+) => {
+  const errors: JobRecordErrorInput[] = [];
+  let submitted = 0;
+  for (const translated of records) {
+    const byKey = new Map(translated.map(translation => [translation.key, translation]));
+    // Values of a job cancelled meanwhile are left as they are
+    const items = (await tx.translations.getItems(job.id, [...byKey.keys()])).filter(
+      item => item.status === 'sent'
+    );
+    const good: TranslationJobItemDb[] = [];
+    const refuse = async (item: TranslationJobItemDb, message: string) => {
+      await tx.translations.updateItem({
+        ...item,
+        status: 'failed',
+        error: message,
+        returned_at: new Date()
+      });
+      errors.push(itemError(job, item, message));
+    };
+    for (const item of items) {
+      const { value, error } = byKey.get(item.key)!;
+      const outcome = {
+        ...item,
+        value: value ?? null,
+        details: { model },
+        error: null,
+        returned_at: new Date()
+      };
+      if (error !== null) {
+        await refuse(outcome, error);
+        continue;
+      }
+      try {
+        await requireWritable(tx, job.workspace_id, {
+          entityId: item.entity_id,
+          attributeId: item.attribute_id,
+          locale: job.locale,
+          channel: item.channel,
+          source: translationSource(job.service)
+        });
+        await stage(
+          tx,
+          await senderOf(tx, job),
+          item.entity_id,
+          [
+            {
+              attribute_id: item.attribute_id,
+              locale: job.locale,
+              channel: toApi(item.channel),
+              value
+            }
+          ],
+          job.id
+        );
+        good.push(outcome);
+      } catch (refusal) {
+        if (!isRefusal(refusal)) throw refusal;
+        await refuse(outcome, refusal.message);
+      }
+    }
+    if (good.length === 0) continue;
+    try {
+      await tx.core.savepoint(inner =>
+        submitForReview(inner, job, locale, AI_TRANSLATION_LABEL, good)
+      );
+      submitted += good.length;
+    } catch (refusal) {
+      if (!isRefusal(refusal)) throw refusal;
+      for (const item of good) await refuse(item, refusal.message);
+    }
+  }
+  return { errors, submitted };
+};
+
+/**
+ * Translates the values of a job with the AI model, record by record, and submits them for
+ * approval. A retried run goes on with the values not done. Returns how many it submitted.
+ */
+const translateJob = async (
+  db: DatabaseAdapter,
+  ai: Pick<AiDependencies, 'config' | 'model'>,
+  run: JobContext<SendPayload>,
+  job: TranslationJobDb
+): Promise<number> => {
+  if (job.status === 'sending') {
+    const saved = await db.translations.updateJob(
+      { ...job, status: 'in_progress', updated_at: new Date() },
+      'sending'
+    );
+    if (!saved) return 0;
+  } else if (job.status !== 'in_progress') {
+    return 0;
+  }
+  const current = { ...job, status: 'in_progress' as const };
+  const fail = async (message: string) => {
+    await finishTranslationJob(db, current, 'in_progress', 'failed', message);
+    return 0;
+  };
+  const settings = resolveModelSettings(await db.ai.getConfig(job.workspace_id), ai.config);
+  if (!settings) return fail('The AI model is unavailable');
+  const locale = await db.locales.getLocale(job.workspace_id, job.locale);
+  if (locale === null) return fail(`Locale '${job.locale}' not found`);
+  let access: Awaited<ReturnType<typeof senderOf>>['access'];
+  try {
+    ({ access } = await senderOf(db, job));
+  } catch (error) {
+    if (!isRefusal(error)) throw error;
+    return fail(error.message);
+  }
+
+  const items = (await db.translations.listItems(job.id)).filter(item => item.status === 'sent');
+  // The model is told only what the sender may read
+  const reaches = await valueReachesOf(db, access, job.workspace_id, [
+    ...new Set(items.map(item => item.entity_id))
+  ]);
+  const records = Map.groupBy(await segmentsOf(db, job, items, reaches), s => s.entity_id);
+  const pending = [...records.values()];
+
+  const translate = async (segments: readonly TranslationSegment[]) => {
+    const translated: Translated[] = [];
+    for (const segment of segments) {
+      try {
+        const timeout = AbortSignal.timeout(ai.config.timeoutMs);
+        const value = await translateSegment(
+          ai.model,
+          settings,
+          segment,
+          { source: job.source_locale, target: job.locale },
+          AbortSignal.any([run.signal, timeout])
+        );
+        translated.push({ key: segment.key, value, error: null });
+      } catch (error) {
+        if (run.signal.aborted) throw error;
+        logger.error(`Could not translate a value of translation job ${job.id}`, error);
+        translated.push({
+          key: segment.key,
+          value: null,
+          error: 'The model could not translate the value'
+        });
+      }
+    }
+    return translated;
+  };
+
+  let written = 0;
+  for (let start = 0; start < pending.length; start += AI_CONCURRENCY) {
+    run.signal.throwIfAborted();
+    // Cancelled meanwhile: the model is not asked for more
+    if ((await db.translations.getJob(job.workspace_id, job.id))?.status !== 'in_progress') break;
+    const translated = await Promise.all(
+      pending.slice(start, start + AI_CONCURRENCY).map(translate)
+    );
+    await run.commitChunk(async tx => {
+      const { errors, submitted } = await submitTranslated(
+        tx,
+        job,
+        locale,
+        settings.model,
+        translated
+      );
+      written += submitted;
+      return {
+        done: submitted + errors.length,
+        changed: submitted,
+        failed: errors.length,
+        errors,
+        checkpoint: null
+      };
+    });
+  }
+
+  const counts = await db.translations.countItems([job.id]);
+  const has = (status: string) => counts.some(c => c.status === status && c.count > 0);
+  // Nothing came through: say so on the job, rather than that it is done
+  if (has('failed') && !has('submitted')) {
+    await finishTranslationJob(
+      db,
+      current,
+      'in_progress',
+      'failed',
+      'The model could not translate any of the values'
+    );
+  } else {
+    await finishTranslationJob(db, current, 'in_progress', 'completed', null);
+  }
+  return written;
+};
+
+/**
+ * Sends a job to its service. A send that fails is tried again; the job id is given as the key
+ * to send it once. A job cancelled while it was sent is cancelled at the service too. A job for
+ * the AI model is translated here.
+ */
+export const createTranslationSendJob = (
+  db: DatabaseAdapter,
+  ai: Pick<AiDependencies, 'config' | 'model'>
+): JobDefinition<SendPayload> => ({
+  ...translationSendJob,
+  handler: async run => {
+    const job = await db.translations.getJob(run.payload.workspace, run.payload.job_id);
+    if (job?.service === AI_TRANSLATION_SERVICE) {
+      return { sent: await translateJob(db, ai, run, job) };
+    }
+    if (job?.status !== 'sending') return { sent: 0 };
+    const found = findTranslationService(job.service);
+    if (!found) {
+      await finishTranslationJob(
+        db,
+        job,
+        'sending',
+        'failed',
+        `The translation service '${job.service}' is not installed`
+      );
+      return { sent: 0 };
+    }
+    const segments = await segmentsOf(db, job, await db.translations.listItems(job.id));
+    const context = serviceContext(job, found.config, run.signal);
+    const { external_id } = await found.item.submit(
+      {
+        id: job.id,
+        name: job.name,
+        source_locale: job.source_locale,
+        target_locale: job.locale,
+        segments
+      },
+      context
+    );
+    const saved = await db.translations.updateJob(
+      { ...job, status: 'in_progress', external_id, message: null, updated_at: new Date() },
+      'sending'
+    );
+    if (!saved && found.item.cancel) await found.item.cancel(external_id, context);
+    return { sent: segments.length };
+  },
+  onFailed: async failed => {
+    const { workspace, job_id } = sendPayloadSchema.parse(failed.payload);
+    const job = await db.translations.getJob(workspace, job_id);
+    if (
+      job?.status === 'sending' ||
+      (job?.status === 'in_progress' && job.service === AI_TRANSLATION_SERVICE)
+    ) {
+      await finishTranslationJob(
+        db,
+        job,
+        job.status,
+        'failed',
+        failed.error ?? 'The job could not be sent'
+      );
+    }
+  }
+});
 
 /** Asks the service how a job stands, and writes what it returned. Returns how many it wrote. */
 const pollJob = async (
@@ -311,14 +570,7 @@ const pollJob = async (
           run.runId
         );
         if (refused !== null) {
-          errors.push({
-            record_ref: item.entity_id,
-            record_key: null,
-            entity_id: item.entity_id,
-            field: `${item.attribute_id}:${job.locale}:${toApi(item.channel)}`,
-            code: 'invalid_value',
-            message: refused
-          });
+          errors.push(itemError(job, item, refused));
         }
       }
       written += items.length - errors.length;
@@ -354,7 +606,10 @@ export const createTranslationPollJob = (db: DatabaseAdapter): JobDefinition<Pol
         ? [await db.translations.getJob(workspace, job_id)].filter(
             (job): job is TranslationJobDb => job?.status === 'in_progress'
           )
-        : await db.translations.listJobsInProgress();
+        : // Jobs for the AI model are done by the run that sends them
+          (await db.translations.listJobsInProgress()).filter(
+            job => job.service !== AI_TRANSLATION_SERVICE
+          );
     let written = 0;
     let unreachable = 0;
     for (const job of jobs) {

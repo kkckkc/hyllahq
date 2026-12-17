@@ -1,18 +1,23 @@
 import { randomUUID } from 'node:crypto';
 import type { Access } from '@hyllahq/api-types/permissions';
 import {
+  AI_TRANSLATION_SERVICE,
+  MAX_AI_TRANSLATION_JOB_VALUES,
   MAX_TRANSLATION_JOB_VALUES,
   type TranslationJob,
   type TranslationJobDetail,
   type TranslationProvenance
 } from '@hyllahq/api-types/translationsContract';
 import { ORPCError } from '@orpc/server';
+import type { AiConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { findTranslationService, listTranslationServices } from '../../plugins/extensions';
+import { resolveModelSettings } from '../ai/aiModel';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { entityChain, readValues } from '../values/valueService';
 import { toApi, toStored } from '../values/valuesOrpc';
 import { valueReachesOf } from '../workspace/recordAccess';
+import { AI_TRANSLATION_LABEL } from './aiTranslation';
 import type {
   TranslationJobDb,
   TranslationJobItemDb,
@@ -31,10 +36,21 @@ const jobNotFound = () => new ORPCError('NOT_FOUND', { message: 'Translation job
 const valueKey = (row: Pick<TranslationWorkRow, 'entity_id' | 'attribute_id' | 'channel'>) =>
   `${row.entity_id}/${row.attribute_id}/${toApi(row.channel)}`;
 
-export const listServices = () =>
-  listTranslationServices().map(({ code, item }) => ({ code, label: item.label }));
+const hasModel = async (db: DatabaseAdapter, workspace: string, config: AiConfig) =>
+  resolveModelSettings(await db.ai.getConfig(workspace), config) !== null;
 
-const serviceLabel = (code: string) => findTranslationService(code)?.item.label ?? null;
+/** The services values can be sent to: the AI model when there is one, then those of plugins. */
+export const listServices = async (db: DatabaseAdapter, workspace: string, ai: AiConfig) => [
+  ...((await hasModel(db, workspace, ai))
+    ? [{ code: AI_TRANSLATION_SERVICE, label: AI_TRANSLATION_LABEL }]
+    : []),
+  ...listTranslationServices().map(({ code, item }) => ({ code, label: item.label }))
+];
+
+const serviceLabel = (code: string) =>
+  code === AI_TRANSLATION_SERVICE
+    ? AI_TRANSLATION_LABEL
+    : (findTranslationService(code)?.item.label ?? null);
 
 const personOf = async (db: DatabaseAdapter, id: string | null) => {
   if (id === null) return null;
@@ -99,7 +115,8 @@ const pickValues = async (
   db: DatabaseAdapter,
   workspace: string,
   scope: NonNullable<Awaited<ReturnType<typeof scopeFor>>>,
-  wanted: Set<string> | null
+  wanted: Set<string> | null,
+  most: number
 ) => {
   const picked: TranslationWorkRow[] = [];
   let after: TranslationWorkRow | undefined;
@@ -113,7 +130,7 @@ const pickValues = async (
     });
     for (const row of rows) {
       if (wanted === null || wanted.has(valueKey(row))) picked.push(row);
-      if (picked.length === (wanted?.size ?? MAX_TRANSLATION_JOB_VALUES)) return picked;
+      if (picked.length === (wanted?.size ?? most)) return picked;
     }
     if (rows.length < QUEUE_PAGE) return picked;
     after = rows.at(-1);
@@ -129,6 +146,7 @@ export const sendJob = async (
   access: Access,
   userId: string,
   workspace: string,
+  ai: AiConfig,
   input: {
     locale: string;
     service: string;
@@ -137,8 +155,17 @@ export const sendJob = async (
     items?: { entity_id: string; attribute_id: string; channel: string }[] | undefined;
   }
 ): Promise<TranslationJob> => {
-  const service = findTranslationService(input.service);
+  const isAi = input.service === AI_TRANSLATION_SERVICE;
+  const service = isAi
+    ? (await hasModel(db, workspace, ai))
+      ? { code: AI_TRANSLATION_SERVICE }
+      : undefined
+    : findTranslationService(input.service);
   if (!service) throw new ORPCError('NOT_FOUND', { message: 'Translation service not found' });
+  const most = isAi ? MAX_AI_TRANSLATION_JOB_VALUES : MAX_TRANSLATION_JOB_VALUES;
+  if ((input.items?.length ?? 0) > most) {
+    throw badRequest(`The service takes at most ${most} values in a job`);
+  }
   const locale = await requireTranslatable(db, workspace, input.locale);
   const scope = await scopeFor(db, access, workspace, locale, input.entity_type_id);
   if (scope === null) {
@@ -150,7 +177,7 @@ export const sendJob = async (
     input.items === undefined
       ? null
       : new Set(input.items.map(item => valueKey({ ...item, channel: toStored(item.channel) })));
-  const rows = await pickValues(db, workspace, scope, wanted);
+  const rows = await pickValues(db, workspace, scope, wanted, most);
   if (wanted !== null && rows.length < wanted.size) {
     const found = new Set(rows.map(valueKey));
     const missing = [...wanted].filter(key => !found.has(key));
@@ -312,7 +339,8 @@ export const checkJob = async (
   id: string
 ) => {
   const job = await requireJob(db, access, workspace, id);
-  if (job.status !== 'in_progress') {
+  // The AI model is not asked how it is getting on: the job that sends does the translating
+  if (job.status !== 'in_progress' || job.service === AI_TRANSLATION_SERVICE) {
     throw new ORPCError('CONFLICT', { message: 'The service is not working on the job' });
   }
   await enqueueJob(

@@ -40586,7 +40586,7 @@
     "/workspaces/{workspace}/translations/services": {
       "get": {
         "operationId": "translations.services",
-        "description": "The translation services that plugins add, which values can be sent to\n\nAccess: `data.edit` in the workspace.",
+        "description": "The translation services values can be sent to: `ai` when the workspace has an AI model, and those that plugins add\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -40609,7 +40609,7 @@
                     "properties": {
                       "code": {
                         "type": "string",
-                        "description": "The code of the service, `<plugin>.<code>`"
+                        "description": "The code of the service: `ai`, or `<plugin>.<code>`"
                       },
                       "label": {
                         "type": "string"
@@ -40630,7 +40630,7 @@
     "/workspaces/{workspace}/translations/{locale}/jobs": {
       "post": {
         "operationId": "translations.sendJob",
-        "description": "Sends values to translate into the locale to a translation service, as one job. Without items, every missing and outdated value the caller may edit is sent (at most 5000); values already at a service or in review are left out. The job server sends the job and then checks it regularly, writing translations as they are returned\n\nAccess: `data.edit` in the workspace.",
+        "description": "Sends values to translate into the locale to a translation service, as one job. Without items, every missing and outdated value the caller may edit is sent (at most 5000); values already at a service or in review are left out. The job server sends the job and then checks it regularly, writing translations as they are returned. The `ai` service takes at most 500 values, translates them in the job itself and always submits them for approval, as one change request per record\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
