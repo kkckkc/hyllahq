@@ -44598,6 +44598,119 @@
                           ]
                         },
                         "description": "Fields composed from attribute values"
+                      },
+                      "content_generation": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "tone": {
+                                "type": "string",
+                                "maxLength": 2000
+                              },
+                              "title": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "Code of a localizable, channel-scoped content attribute"
+                                      },
+                                      "max_length": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 100000
+                                      }
+                                    },
+                                    "required": [
+                                      "attribute",
+                                      "max_length"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "description": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "Code of a localizable, channel-scoped content attribute"
+                                      },
+                                      "max_length": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 100000
+                                      }
+                                    },
+                                    "required": [
+                                      "attribute",
+                                      "max_length"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "bullets": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "Code of a localizable, channel-scoped content attribute"
+                                      },
+                                      "max_length": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 100000
+                                      },
+                                      "max_bullets": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 50
+                                      },
+                                      "max_bullet_length": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 10000
+                                      }
+                                    },
+                                    "required": [
+                                      "attribute",
+                                      "max_length",
+                                      "max_bullets",
+                                      "max_bullet_length"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "tone",
+                              "title",
+                              "description",
+                              "bullets"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "default": null
                       }
                     },
                     "required": [
@@ -44839,6 +44952,119 @@
                       ]
                     },
                     "default": []
+                  },
+                  "content_generation": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "tone": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "title": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "attribute": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "Code of a localizable, channel-scoped content attribute"
+                                  },
+                                  "max_length": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100000
+                                  }
+                                },
+                                "required": [
+                                  "attribute",
+                                  "max_length"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "description": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "attribute": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "Code of a localizable, channel-scoped content attribute"
+                                  },
+                                  "max_length": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100000
+                                  }
+                                },
+                                "required": [
+                                  "attribute",
+                                  "max_length"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "bullets": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "attribute": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "Code of a localizable, channel-scoped content attribute"
+                                  },
+                                  "max_length": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100000
+                                  },
+                                  "max_bullets": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 50
+                                  },
+                                  "max_bullet_length": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 10000
+                                  }
+                                },
+                                "required": [
+                                  "attribute",
+                                  "max_length",
+                                  "max_bullets",
+                                  "max_bullet_length"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "tone",
+                          "title",
+                          "description",
+                          "bullets"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
                   }
                 },
                 "required": [
@@ -45052,6 +45278,119 @@
                         ]
                       },
                       "description": "Fields composed from attribute values"
+                    },
+                    "content_generation": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "tone": {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            "title": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "Code of a localizable, channel-scoped content attribute"
+                                    },
+                                    "max_length": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute",
+                                    "max_length"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "description": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "Code of a localizable, channel-scoped content attribute"
+                                    },
+                                    "max_length": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute",
+                                    "max_length"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "bullets": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "Code of a localizable, channel-scoped content attribute"
+                                    },
+                                    "max_length": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    },
+                                    "max_bullets": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 50
+                                    },
+                                    "max_bullet_length": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 10000
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute",
+                                    "max_length",
+                                    "max_bullets",
+                                    "max_bullet_length"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "tone",
+                            "title",
+                            "description",
+                            "bullets"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null
                     }
                   },
                   "required": [
@@ -45290,6 +45629,118 @@
                         "template"
                       ]
                     }
+                  },
+                  "content_generation": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "tone": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "title": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "attribute": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "Code of a localizable, channel-scoped content attribute"
+                                  },
+                                  "max_length": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100000
+                                  }
+                                },
+                                "required": [
+                                  "attribute",
+                                  "max_length"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "description": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "attribute": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "Code of a localizable, channel-scoped content attribute"
+                                  },
+                                  "max_length": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100000
+                                  }
+                                },
+                                "required": [
+                                  "attribute",
+                                  "max_length"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "bullets": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "attribute": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "Code of a localizable, channel-scoped content attribute"
+                                  },
+                                  "max_length": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100000
+                                  },
+                                  "max_bullets": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 50
+                                  },
+                                  "max_bullet_length": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 10000
+                                  }
+                                },
+                                "required": [
+                                  "attribute",
+                                  "max_length",
+                                  "max_bullets",
+                                  "max_bullet_length"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "tone",
+                          "title",
+                          "description",
+                          "bullets"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               }
@@ -45499,6 +45950,119 @@
                         ]
                       },
                       "description": "Fields composed from attribute values"
+                    },
+                    "content_generation": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "tone": {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            "title": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "Code of a localizable, channel-scoped content attribute"
+                                    },
+                                    "max_length": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute",
+                                    "max_length"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "description": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "Code of a localizable, channel-scoped content attribute"
+                                    },
+                                    "max_length": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute",
+                                    "max_length"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "bullets": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "attribute": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "Code of a localizable, channel-scoped content attribute"
+                                    },
+                                    "max_length": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100000
+                                    },
+                                    "max_bullets": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 50
+                                    },
+                                    "max_bullet_length": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 10000
+                                    }
+                                  },
+                                  "required": [
+                                    "attribute",
+                                    "max_length",
+                                    "max_bullets",
+                                    "max_bullet_length"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "tone",
+                            "title",
+                            "description",
+                            "bullets"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null
                     }
                   },
                   "required": [
@@ -63663,6 +64227,11 @@
                       ],
                       "description": "For a bulk action: the run that undoes it"
                     },
+                    "ai_content_generation": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "A bulk run generating AI content proposals; its changed count is records with suggestions"
+                    },
                     "ai_classification": {
                       "type": "boolean",
                       "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
@@ -63948,6 +64517,11 @@
                         }
                       ],
                       "description": "For a bulk action: the run that undoes it"
+                    },
+                    "ai_content_generation": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "A bulk run generating AI content proposals; its changed count is records with suggestions"
                     },
                     "ai_classification": {
                       "type": "boolean",
@@ -64246,6 +64820,11 @@
                         }
                       ],
                       "description": "For a bulk action: the run that undoes it"
+                    },
+                    "ai_content_generation": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "A bulk run generating AI content proposals; its changed count is records with suggestions"
                     },
                     "ai_classification": {
                       "type": "boolean",
@@ -64551,6 +65130,11 @@
                             ],
                             "description": "For a bulk action: the run that undoes it"
                           },
+                          "ai_content_generation": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "A bulk run generating AI content proposals; its changed count is records with suggestions"
+                          },
                           "ai_classification": {
                             "type": "boolean",
                             "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
@@ -64815,6 +65399,11 @@
                         }
                       ],
                       "description": "For a bulk action: the run that undoes it"
+                    },
+                    "ai_content_generation": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "A bulk run generating AI content proposals; its changed count is records with suggestions"
                     },
                     "ai_classification": {
                       "type": "boolean",
@@ -65288,6 +65877,11 @@
                       ],
                       "description": "For a bulk action: the run that undoes it"
                     },
+                    "ai_content_generation": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "A bulk run generating AI content proposals; its changed count is records with suggestions"
+                    },
                     "ai_classification": {
                       "type": "boolean",
                       "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
@@ -65540,6 +66134,11 @@
                         }
                       ],
                       "description": "For a bulk action: the run that undoes it"
+                    },
+                    "ai_content_generation": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "A bulk run generating AI content proposals; its changed count is records with suggestions"
                     },
                     "ai_classification": {
                       "type": "boolean",
@@ -66490,6 +67089,11 @@
                       ],
                       "description": "For a bulk action: the run that undoes it"
                     },
+                    "ai_content_generation": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "A bulk run generating AI content proposals; its changed count is records with suggestions"
+                    },
                     "ai_classification": {
                       "type": "boolean",
                       "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
@@ -66859,6 +67463,11 @@
                         }
                       ],
                       "description": "For a bulk action: the run that undoes it"
+                    },
+                    "ai_content_generation": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "A bulk run generating AI content proposals; its changed count is records with suggestions"
                     },
                     "ai_classification": {
                       "type": "boolean",
@@ -79423,6 +80032,417 @@
         }
       }
     },
+    "/workspaces/{workspace}/ai/generate-content": {
+      "post": {
+        "operationId": "ai.generateContent",
+        "description": "Generates channel content for the selected records in a background job, as proposals to review\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "selection": {
+                    "type": "object",
+                    "properties": {
+                      "entity_type_id": {
+                        "type": "string"
+                      },
+                      "ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20000,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "filter": {
+                        "type": "object",
+                        "properties": {
+                          "q": {
+                            "type": "string",
+                            "description": "Matches id, external identifiers and text values; at least 3 characters"
+                          },
+                          "status": {
+                            "enum": [
+                              "draft",
+                              "active",
+                              "archived"
+                            ],
+                            "type": "string"
+                          },
+                          "family_id": {
+                            "type": "string"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "description": "Only records in this catalog"
+                          },
+                          "category_id": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, are in this category or one below it"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "description": "The locale `attribute_filters` match localised values in; any when left out"
+                          },
+                          "attribute_filters": {
+                            "type": "array",
+                            "maxItems": 20,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "values": {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "maxItems": 100,
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                },
+                                "min": {
+                                  "type": "string",
+                                  "description": "At least this: a number, a measurement in its base unit, or a date"
+                                },
+                                "max": {
+                                  "type": "string",
+                                  "description": "At most this, as `min`"
+                                }
+                              },
+                              "required": [
+                                "attribute_id"
+                              ]
+                            },
+                            "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                          },
+                          "outdated_locale": {
+                            "type": "string",
+                            "description": "Only records with a translation into this locale that is outdated"
+                          },
+                          "completeness_channel": {
+                            "type": "string",
+                            "description": "The channel whose completeness filters and scores the records"
+                          },
+                          "completeness_locale": {
+                            "type": "string",
+                            "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                          },
+                          "completeness_max": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100,
+                            "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "entity_type_id"
+                    ]
+                  },
+                  "channel": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "locale": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "kinds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "items": {
+                      "enum": [
+                        "title",
+                        "description",
+                        "bullets"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "instructions": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "missing_only": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                },
+                "required": [
+                  "selection",
+                  "channel",
+                  "locale",
+                  "kinds"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "import",
+                        "export",
+                        "bulk"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "queued",
+                        "running",
+                        "succeeded",
+                        "failed",
+                        "cancelled"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The file imported or the export written"
+                    },
+                    "created_by": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "started_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "completed_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "attempt_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "progress": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "done": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "changed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "failed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with at least one error"
+                        },
+                        "unchanged": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records skipped as they are unchanged since the source last applied them"
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "done",
+                        "changed",
+                        "failed",
+                        "unchanged"
+                      ]
+                    },
+                    "error": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Why the run as a whole stopped"
+                    },
+                    "file": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "size": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "size"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The file imported, or the one an export wrote"
+                    },
+                    "cancel_requested": {
+                      "type": "boolean"
+                    },
+                    "can_manage": {
+                      "type": "boolean",
+                      "description": "The caller may see its errors and files: they started it or manage the workspace, and can view all the data it was started with access to"
+                    },
+                    "can_cancel": {
+                      "type": "boolean"
+                    },
+                    "can_resume": {
+                      "type": "boolean",
+                      "description": "Failed or cancelled: it continues where it stopped"
+                    },
+                    "can_undo": {
+                      "type": "boolean",
+                      "description": "A finished bulk action whose changes have not been undone"
+                    },
+                    "undo_of": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For an undo: the bulk action it undoes"
+                    },
+                    "undo_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For a bulk action: the run that undoes it"
+                    },
+                    "ai_content_generation": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "A bulk run generating AI content proposals; its changed count is records with suggestions"
+                    },
+                    "ai_classification": {
+                      "type": "boolean",
+                      "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "status",
+                    "name",
+                    "created_by",
+                    "created_at",
+                    "started_at",
+                    "completed_at",
+                    "attempt_count",
+                    "progress",
+                    "error",
+                    "file",
+                    "cancel_requested",
+                    "can_manage",
+                    "can_cancel",
+                    "can_resume",
+                    "can_undo",
+                    "undo_of",
+                    "undo_run_id",
+                    "ai_classification"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/entities/{id}/ai/classify": {
       "post": {
         "operationId": "ai.classify",
@@ -80130,6 +81150,11 @@
                         }
                       ],
                       "description": "For a bulk action: the run that undoes it"
+                    },
+                    "ai_content_generation": {
+                      "type": "boolean",
+                      "default": false,
+                      "description": "A bulk run generating AI content proposals; its changed count is records with suggestions"
                     },
                     "ai_classification": {
                       "type": "boolean",
@@ -81553,6 +82578,118 @@
                               ]
                             },
                             "default": []
+                          },
+                          "content_generation": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "tone": {
+                                    "type": "string",
+                                    "maxLength": 2000
+                                  },
+                                  "title": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "attribute": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "description": "Code of a localizable, channel-scoped content attribute"
+                                          },
+                                          "max_length": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 100000
+                                          }
+                                        },
+                                        "required": [
+                                          "attribute",
+                                          "max_length"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "description": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "attribute": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "description": "Code of a localizable, channel-scoped content attribute"
+                                          },
+                                          "max_length": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 100000
+                                          }
+                                        },
+                                        "required": [
+                                          "attribute",
+                                          "max_length"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "bullets": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "attribute": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "description": "Code of a localizable, channel-scoped content attribute"
+                                          },
+                                          "max_length": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 100000
+                                          },
+                                          "max_bullets": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 50
+                                          },
+                                          "max_bullet_length": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 10000
+                                          }
+                                        },
+                                        "required": [
+                                          "attribute",
+                                          "max_length",
+                                          "max_bullets",
+                                          "max_bullet_length"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "tone",
+                                  "title",
+                                  "description",
+                                  "bullets"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "assets": {
                             "type": "object",
@@ -83182,6 +84319,118 @@
                                 ]
                               },
                               "default": []
+                            },
+                            "content_generation": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "tone": {
+                                      "type": "string",
+                                      "maxLength": 2000
+                                    },
+                                    "title": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "attribute": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "description": "Code of a localizable, channel-scoped content attribute"
+                                            },
+                                            "max_length": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 100000
+                                            }
+                                          },
+                                          "required": [
+                                            "attribute",
+                                            "max_length"
+                                          ]
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "description": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "attribute": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "description": "Code of a localizable, channel-scoped content attribute"
+                                            },
+                                            "max_length": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 100000
+                                            }
+                                          },
+                                          "required": [
+                                            "attribute",
+                                            "max_length"
+                                          ]
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "bullets": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "attribute": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "description": "Code of a localizable, channel-scoped content attribute"
+                                            },
+                                            "max_length": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 100000
+                                            },
+                                            "max_bullets": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 50
+                                            },
+                                            "max_bullet_length": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 10000
+                                            }
+                                          },
+                                          "required": [
+                                            "attribute",
+                                            "max_length",
+                                            "max_bullets",
+                                            "max_bullet_length"
+                                          ]
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "tone",
+                                    "title",
+                                    "description",
+                                    "bullets"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             },
                             "assets": {
                               "type": "object",
@@ -85005,6 +86254,118 @@
                                 ]
                               },
                               "default": []
+                            },
+                            "content_generation": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "tone": {
+                                      "type": "string",
+                                      "maxLength": 2000
+                                    },
+                                    "title": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "attribute": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "description": "Code of a localizable, channel-scoped content attribute"
+                                            },
+                                            "max_length": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 100000
+                                            }
+                                          },
+                                          "required": [
+                                            "attribute",
+                                            "max_length"
+                                          ]
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "description": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "attribute": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "description": "Code of a localizable, channel-scoped content attribute"
+                                            },
+                                            "max_length": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 100000
+                                            }
+                                          },
+                                          "required": [
+                                            "attribute",
+                                            "max_length"
+                                          ]
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "bullets": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "attribute": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "description": "Code of a localizable, channel-scoped content attribute"
+                                            },
+                                            "max_length": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 100000
+                                            },
+                                            "max_bullets": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 50
+                                            },
+                                            "max_bullet_length": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 10000
+                                            }
+                                          },
+                                          "required": [
+                                            "attribute",
+                                            "max_length",
+                                            "max_bullets",
+                                            "max_bullet_length"
+                                          ]
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "tone",
+                                    "title",
+                                    "description",
+                                    "bullets"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             },
                             "assets": {
                               "type": "object",

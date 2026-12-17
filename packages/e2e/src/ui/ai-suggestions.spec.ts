@@ -1,4 +1,35 @@
 import { expect, test } from '@playwright/test';
+import { createJobServer } from '../../../job-server/src/worker';
+import { loadServerConfig } from '../../../server/src/config';
+import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
+import { askModel } from '../../../server/src/domain/ai/aiModel';
+import { createGenerateContentJob } from '../../../server/src/domain/aiSuggestions/generateContentJob';
+import { e2eEnv } from '../support/env';
+
+const runGeneration = async () => {
+  const db = createSqliteDatabase(e2eEnv['SQLITE_PATH']!);
+  const server = createJobServer({
+    db,
+    definitions: [
+      createGenerateContentJob(db, { config: loadServerConfig(e2eEnv).ai, model: askModel })
+    ],
+    id: 'ai-content-e2e',
+    name: 'Content generation test worker',
+    maxConcurrency: 1,
+    pollIntervalMs: 5,
+    leaseDurationMs: 60_000,
+    heartbeatIntervalMs: 1_000,
+    pingIntervalMs: 60_000,
+    jobTimeoutMs: 60_000,
+    shutdownTimeoutMs: 1_000
+  });
+  try {
+    await server.poll();
+    await server.idle();
+  } finally {
+    await db.core.close();
+  }
+};
 
 // The model is a stub (see support/modelStub.mjs) that answers 'Stub value' to everything
 test('suggests a value, accepts it, and rejects another from the queue', async ({ page }) => {
@@ -70,4 +101,42 @@ test('suggests a category for a record and accepts it from the queue', async ({ 
   await page.getByRole('button', { name: 'Select all shown' }).click();
   await page.getByRole('button', { name: 'Accept selected' }).click();
   await expect(page.getByText('There are no AI classifications to review.')).toBeVisible();
+});
+
+test('configures channel content generation and reviews a generated title', async ({ page }) => {
+  await page.goto('/default/channels');
+  await page
+    .getByRole('row')
+    .filter({ hasText: 'Web shop' })
+    .getByRole('button', { name: 'Edit', exact: true })
+    .click();
+  const settings = page.getByRole('dialog');
+  await settings.getByLabel('Tone of voice').fill('Friendly and concise');
+  const titleSettings = settings.getByRole('group', { name: 'Title', exact: true });
+  await titleSettings.getByRole('combobox').selectOption('short_description');
+  await titleSettings.getByLabel('Maximum characters').fill('40');
+  await settings.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(settings).toBeHidden();
+
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'New record' }).click();
+  const name = `E2E generate ${Date.now()}`;
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Create record' }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Generate content' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Start', exact: true }).click();
+  await dialog.getByRole('link', { name: 'Open in Jobs' }).click();
+  await runGeneration();
+  await page.getByRole('link', { name: 'Review generated content' }).click();
+  const proposal = page.getByRole('row').filter({ hasText: name });
+  await expect(proposal.getByText('Stub value')).toBeVisible({ timeout: 30_000 });
+  await proposal.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Accept selected' }).click();
+  await expect(proposal).toBeHidden();
 });

@@ -247,6 +247,37 @@ describe('copying the model between workspaces', () => {
     expect((await preview('target', document)).changes).toEqual([]);
   });
 
+  it('carries channel generation settings by attribute code and preserves settings omitted by older documents', async () => {
+    await post('default', '/attributes', {
+      code: 'title',
+      label: 'Title',
+      type: 'text',
+      config: {},
+      scopable: true,
+      localizable: true
+    });
+    const generation = {
+      tone: 'Friendly',
+      title: { attribute: 'title', max_length: 60 },
+      description: null,
+      bullets: null
+    };
+    await post('default', '/channels', {
+      code: 'shop',
+      label: 'Shop',
+      content_generation: generation
+    });
+    const document = await exportOf('default');
+    expect(document.channels![0]!.content_generation).toEqual(generation);
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).channels![0]!.content_generation).toEqual(generation);
+    delete document.channels![0]!.content_generation;
+    expect((await preview('target', document)).changes).toEqual([]);
+    document.channels![0]!.content_generation = null;
+    expect((await apply('target', document)).applied).toBe(true);
+    expect((await exportOf('target')).channels![0]!.content_generation).toBeNull();
+  });
+
   it('preserves icons omitted by older documents and applies explicit changes', async () => {
     await post('target', '/entity-types', { code: 'brand', label: 'Brand', icon: 'tag' });
     const document = await exportOf('target');

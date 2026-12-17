@@ -54,9 +54,9 @@ const ProposalItem = ({
       <span className={styles.meta}>
         {t('ai.by', { provider: providerLabel(proposal.provider), model: proposal.model })}
       </span>
-      <span className={styles.value}>{shownValue(proposal.value)}</span>
+      <span className={styles.value}>{shownValue(proposal.value, proposal.attribute.type)}</span>
       <span className={styles.meta}>
-        {t('ai.replaces', { value: shownValue(proposal.current_value) })}
+        {t('ai.replaces', { value: shownValue(proposal.current_value, proposal.attribute.type) })}
       </span>
       {proposal.stale && <span className={styles.meta}>{t('ai.changedSince')}</span>}
       <ModelInput input={proposal.input} />

@@ -1,11 +1,18 @@
 import { type AiClassification, BUILT_IN_AI_PROVIDER } from '@hyllahq/api-types/aiContract';
+import { plainText } from '@hyllahq/api-types/quality';
 import { displayValue } from '../catalog/levelAttributes';
 import { t } from '../i18n/i18n';
 
 export const providerLabel = (code: string, label?: string) =>
   code === BUILT_IN_AI_PROVIDER ? t('ai.builtInProvider') : (label ?? code);
 
-export const shownValue = (value: unknown) => displayValue(value) || t('common.noValue');
+export const shownValue = (value: unknown, type?: string) => {
+  const text =
+    type === 'rich_text' && typeof value === 'string'
+      ? plainText(value.replace(/<li\b[^>]*>/gi, '• ')).trim()
+      : displayValue(value);
+  return text === '' ? t('common.noValue') : text;
+};
 
 /** The recorded input as text: the prompt sent to a model, otherwise the request to a provider. */
 export const inputText = (input: unknown): string => {

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AiClassification } from '../../api-types/src/aiContract';
+import type { AiProposal, AiClassification } from '../../api-types/src/aiContract';
 import { createApp } from '@hyllahq/server/app';
 import { argon2PasswordHasher } from '@hyllahq/server/auth/argon2PasswordHasher';
 import { createAuthProvider } from '@hyllahq/server/auth/authProviderRegistry';
@@ -8,9 +8,11 @@ import { loadServerConfig } from '@hyllahq/server/config';
 import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import type { ModelRequest } from '@hyllahq/server/domain/ai/aiModel';
+import { createGenerateContentJob } from '@hyllahq/server/domain/aiSuggestions/generateContentJob';
 import { createClassifyJob } from '@hyllahq/server/domain/aiSuggestions/classifyJob';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { AnyJobDefinition } from '@hyllahq/server/domain/jobs/jobDefinition';
 import { createJobServer } from './worker';
 
 const config = loadServerConfig({
@@ -77,10 +79,12 @@ const model = async ({ prompt }: ModelRequest) => {
   return JSON.stringify({ categories: [{ id: key, confidence: 0.85 }], family: null });
 };
 
-const runJobs = async () => {
+const runJobs = async (
+  definition: AnyJobDefinition = createClassifyJob(db, { config: config.ai, model })
+) => {
   const server = createJobServer({
     db,
-    definitions: [createClassifyJob(db, { config: config.ai, model })],
+    definitions: [definition],
     id: 'worker',
     name: 'Worker',
     maxConcurrency: 1,
@@ -221,5 +225,194 @@ describe('classifying many records', () => {
       tree: 'nope'
     });
     expect(response.status).toBe(400);
+  });
+});
+
+describe('generating channel content', () => {
+  const settings = {
+    tone: 'Friendly',
+    title: { attribute: 'generation_title', max_length: 15 },
+    description: { attribute: 'generation_description', max_length: 100 },
+    bullets: {
+      attribute: 'generation_bullets',
+      max_length: 40,
+      max_bullets: 2,
+      max_bullet_length: 15
+    }
+  };
+  const promptLog: string[] = [];
+  const generationModel = async ({ prompt }: ModelRequest) => {
+    promptLog.push(prompt);
+    if (prompt.includes('"name":"Broken"'))
+      return JSON.stringify({ value: 'A title far beyond the limit' });
+    if (prompt.includes('"code":"generation_bullets"'))
+      return JSON.stringify({ value: '- Durable\n- Comfortable' });
+    return JSON.stringify({ value: 'Generated' });
+  };
+  beforeEach(async () => {
+    promptLog.length = 0;
+    await db.locales.createLocale({
+      workspace_id: 'default',
+      code: 'en',
+      label: 'English',
+      fallback_code: null,
+      enabled: true,
+      created_at: now
+    });
+    const group = (await db.attributes.listGroups('default'))[0]!;
+    for (const [kind, type] of [
+      ['title', 'text'],
+      ['description', 'rich_text'],
+      ['bullets', 'rich_text']
+    ]) {
+      await json(
+        call('POST', `${base}/attributes`, {
+          code: `generation_${kind}`,
+          label: kind,
+          type,
+          localizable: true,
+          scopable: true,
+          group_ids: [group.id],
+          config: {}
+        })
+      );
+    }
+    await json(
+      call('POST', `${base}/channels`, {
+        code: 'web',
+        label: 'Web',
+        locale_codes: ['en'],
+        content_generation: settings
+      })
+    );
+  });
+  const run = async (ids: string[], kinds: string[], missingOnly = true, as = cookie) => {
+    const started = await json<Run>(
+      call(
+        'POST',
+        `${base}/ai/generate-content`,
+        {
+          selection: { entity_type_id: typeId, ids },
+          channel: 'web',
+          locale: 'en',
+          kinds,
+          missing_only: missingOnly
+        },
+        as
+      )
+    );
+    await runJobs(createGenerateContentJob(db, { config: config.ai, model: generationModel }));
+    return json<Run>(call('GET', `${base}/transfers/runs/${started.id}`));
+  };
+  const contentProposals = async () =>
+    (await json<{ items: AiProposal[] }>(call('GET', `${base}/ai/proposals?limit=100`))).items;
+
+  it('stores channel settings independently and generates valid proposals in bulk', async () => {
+    await json(
+      call('POST', `${base}/channels`, {
+        code: 'print',
+        label: 'Print',
+        locale_codes: ['en'],
+        content_generation: { ...settings, tone: 'Formal' }
+      })
+    );
+    await json(call('PATCH', `${base}/channels/web`, { label: 'Web shop' }));
+    expect((await db.locales.getChannel('default', 'web'))?.content_generation).toEqual(settings);
+    expect((await db.locales.getChannel('default', 'print'))?.content_generation?.tone).toBe(
+      'Formal'
+    );
+    const finished = await run(
+      [records['Boot']!, records['Sneaker']!],
+      ['title', 'description', 'bullets']
+    );
+    expect(finished).toMatchObject({
+      status: 'succeeded',
+      ai_content_generation: true,
+      can_undo: false,
+      progress: { total: 2, done: 2, changed: 2, failed: 0 }
+    });
+    const proposals = await contentProposals();
+    expect(proposals).toHaveLength(6);
+    expect(
+      proposals.find(proposal => proposal.attribute.code === 'generation_bullets')?.value
+    ).toBe('<ul><li>Durable</li><li>Comfortable</li></ul>');
+    expect(
+      promptLog.every(
+        prompt => prompt.includes('Friendly') && prompt.includes("sales channel 'web'")
+      )
+    ).toBe(true);
+    expect(
+      proposals.every(
+        proposal =>
+          proposal.model &&
+          proposal.locale === 'en' &&
+          proposal.channel === 'web' &&
+          proposal.current_value === null
+      )
+    ).toBe(true);
+    await json(
+      call('POST', `${base}/ai/proposals/review`, {
+        ids: proposals.map(proposal => proposal.id),
+        decision: 'accept'
+      })
+    );
+    expect((await run([records['Boot']!], ['title'])).progress).toMatchObject({
+      changed: 0,
+      unchanged: 1
+    });
+    expect((await run([records['Boot']!], ['title'], false)).progress).toMatchObject({
+      changed: 1,
+      unchanged: 0
+    });
+  });
+
+  it('checks the requesting user’s locale rights before sending a record to the model', async () => {
+    await db.locales.createLocale({
+      workspace_id: 'default',
+      code: 'sv-SE',
+      label: 'Swedish',
+      fallback_code: null,
+      enabled: true,
+      created_at: now
+    });
+    const user = await db.auth.createUser({
+      id: randomUUID(),
+      username: 'translator',
+      email: null,
+      display_name: 'Translator',
+      auth_provider: 'local',
+      password_hash: await argon2PasswordHasher.hash(password),
+      is_active: true,
+      is_admin: false,
+      created_at: now,
+      updated_at: now
+    });
+    await db.workspaces.setMemberGrants(
+      'default',
+      user.id,
+      [{ role_id: 'editor', catalogs: [], locales: ['sv-SE'], attribute_groups: [] }],
+      now
+    );
+    const translator = await login('translator');
+    const finished = await run([records['Boot']!], ['title'], false, translator);
+    expect(finished.progress).toMatchObject({ done: 1, changed: 0, failed: 1 });
+    expect(promptLog).toEqual([]);
+    expect(await contentProposals()).toEqual([]);
+  });
+
+  it('reports a creation that exceeds length limits while keeping other records', async () => {
+    const finished = await run([records['Broken']!, records['Boot']!], ['title']);
+    expect(finished.progress).toMatchObject({ changed: 1, failed: 1, done: 2 });
+    const errors = await json<{ items: { entity_id: string; field: string; message: string }[] }>(
+      call('GET', `${base}/transfers/runs/${finished.id}/errors`)
+    );
+    expect(errors.items).toMatchObject([
+      {
+        entity_id: records['Broken'],
+        field: 'generation_title',
+        message: expect.stringContaining('length')
+      }
+    ]);
+    expect(await contentProposals()).toHaveLength(1);
   });
 });

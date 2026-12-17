@@ -17,8 +17,13 @@ import type {
 
 type ChannelRow = Omit<
   ChannelDb,
-  'locale_codes' | 'category_trees' | 'currency_codes' | 'attribute_mappings' | 'templates'
->;
+  | 'locale_codes'
+  | 'category_trees'
+  | 'currency_codes'
+  | 'attribute_mappings'
+  | 'templates'
+  | 'content_generation'
+> & { content_generation: string | null };
 type Link = { channel_code: string; locale_code: string };
 type TreeLink = ChannelTreeLink & { channel_code: string };
 type CurrencyLink = { channel_code: string; currency_code: string };
@@ -35,6 +40,7 @@ const toChannel = (
   { links, trees, currencies, mappings, templates }: ChannelLinks
 ): ChannelDb => ({
   ...row,
+  content_generation: row.content_generation === null ? null : JSON.parse(row.content_generation),
   locale_codes: links.filter(link => link.channel_code === row.code).map(l => l.locale_code),
   category_trees: trees
     .filter(link => link.channel_code === row.code)
@@ -166,11 +172,13 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       | 'currency_codes'
       | 'attribute_mappings'
       | 'templates'
+      | 'content_generation'
     >
   ) {
     const result = await this.sql`
       UPDATE channel SET label = ${changes.label}, catalog_code = ${changes.catalog_code},
-        syndication_level = ${changes.syndication_level}
+        syndication_level = ${changes.syndication_level},
+        content_generation = CASE WHEN ${changes.content_generation !== undefined} THEN ${changes.content_generation == null ? null : JSON.stringify(changes.content_generation)} ELSE content_generation END
       WHERE workspace_id = ${workspaceId} AND code = ${code}
     `.catch(normalizePostgresError);
     if (result.count !== 1) return false;
@@ -290,9 +298,13 @@ export class PostgresLocalesDatabase extends PostgresDatabaseBase implements Loc
       currency_codes: _currencies,
       attribute_mappings: _mappings,
       templates: _templates,
+      content_generation,
       ...row
     } = channel;
-    await this.sql`INSERT INTO channel ${this.sql(row)}`.catch(normalizePostgresError);
+    await this
+      .sql`INSERT INTO channel ${this.sql({ ...row, content_generation: content_generation == null ? null : JSON.stringify(content_generation) })}`.catch(
+      normalizePostgresError
+    );
     for (const localeCode of new Set(locale_codes)) {
       await this.sql`
         INSERT INTO channel_locale (workspace_id, channel_code, locale_code)

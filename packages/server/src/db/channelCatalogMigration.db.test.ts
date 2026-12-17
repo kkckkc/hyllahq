@@ -52,13 +52,22 @@ describe('048_channel_catalog_fk migration (SQLite)', () => {
     `).run(at);
     db.exec("INSERT INTO channel_category_tree VALUES ('default', 'web', 'shop', 'navigation')");
 
-    const rows = (table: string) => db.prepare(`SELECT * FROM ${table}`).all();
+    const rows = (table: string) =>
+      db
+        .prepare(
+          `SELECT ${table === 'channel' ? 'workspace_id, code, label, created_at, syndication_level, catalog_code' : '*'} FROM ${table}`
+        )
+        .all();
     const tables = ['channel', 'channel_locale', 'channel_currency', 'channel_category_tree'];
     const before = tables.map(rows);
 
     runSqliteMigrations(db);
 
     expect(tables.map(rows)).toEqual(before);
+    expect(db.prepare('SELECT content_generation FROM channel').all()).toEqual([
+      { content_generation: null },
+      { content_generation: null }
+    ]);
     expect(db.pragma('foreign_key_check')).toEqual([]);
     expect(db.pragma('foreign_keys', { simple: true })).toBe(1);
     expect(() => db.exec("UPDATE channel SET catalog_code = 'missing' WHERE code = 'web'")).toThrow(

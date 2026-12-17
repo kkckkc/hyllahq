@@ -100,7 +100,8 @@ export const bulkLabelSchema = z.object({
   action: z.discriminatedUnion('type', [
     z.object({ type: z.literal('replace'), find: z.string(), replace: z.string() }),
     z.object({ type: z.enum(['set', 'fill_empty']), attribute: z.string() }),
-    z.object({ type: z.literal('ai_classify') })
+    z.object({ type: z.literal('ai_classify') }),
+    z.object({ type: z.literal('ai_generate_content') })
   ]),
   records: z.number().int(),
   /** Whether it is the undoing of that action */

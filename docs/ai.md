@@ -55,6 +55,26 @@ An `ai:` source is not an upstream source: it raises no [conflicts](data-model.m
 `GET .../ai/proposals` lists what the caller may read, and `POST .../ai/proposals/review` accepts or
 rejects up to 100 at once, each on its own.
 
+## Content generation
+
+Under Channels, configure **Content generation** with a tone of voice and targets for titles,
+descriptions and bullet points. Each configured target has a character limit; bullet points also
+have a maximum count and a character limit per point. Targets reference attribute codes and must
+be localizable and channel-scoped. Titles and descriptions use text or rich text; bullet points
+use rich text. These settings are included in model export and import.
+
+On a record's Content tab or in the catalog selection toolbar, choose **Generate content**, a
+channel and one of its enabled locales, the content types, and optional additional instructions.
+By default only values missing at that locale and channel are generated; switch this off to
+regenerate existing content. The built-in AI provider receives readable product facts and the
+channel's settings. Generated output exceeding a channel or attribute limit is reported as an error.
+
+`POST .../ai/generate-content` takes a bulk `selection`, `channel`, `locale`, `kinds` (`title`,
+`description`, `bullets`), `instructions` and `missing_only`. It starts a `bulk.ai_generate_content`
+job, including for a single record. The Jobs page reports progress and field errors. The valid
+proposals go through the existing AI suggestions review workflow, with the prompt and model stored
+as provenance. Cancel and resume continue from the last committed batch of records.
+
 ## Classification
 
 Providers can also suggest the categories and the family of a record (#52). The built-in provider

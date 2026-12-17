@@ -323,10 +323,14 @@ export const reconcile = (current: ModelDocument, incoming: ModelDocument, remov
     const mineByCode = keyed(current, 'channels');
     result.channels = result.channels.map(channel => {
       const mine = mineByCode.get(channel.code);
-      if (!mine) return channel;
+      if (!mine) return { ...channel, content_generation: channel.content_generation ?? null };
       const linked = new Set(channel.category_trees.map(link => `${link.tree}/${link.role}`));
       return {
         ...channel,
+        content_generation:
+          channel.content_generation === undefined
+            ? (mine.content_generation ?? null)
+            : channel.content_generation,
         locales: withLocal(channel.locales, mine.locales, local.locales),
         category_trees: [
           ...channel.category_trees,

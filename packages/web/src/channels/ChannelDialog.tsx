@@ -28,6 +28,7 @@ import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { api } from '../lib/apiClient';
 import { CodeField, useCodeDraft } from '../lib/CodeField';
 import { ChannelFieldMappings, type MappingRow } from './ChannelFieldMappings';
+import { ChannelContentGeneration, emptyContentGeneration } from './ChannelContentGeneration';
 import { ChannelTemplates, type TemplateRow } from './ChannelTemplates';
 import {
   cleanMappings,
@@ -61,6 +62,11 @@ export const ChannelDialog = ({
 }) => {
   const workspace = useWorkspaceId();
   const queryClient = useQueryClient();
+  const [contentGeneration, setContentGeneration] = useState(
+    channel?.content_generation ?? emptyContentGeneration
+  );
+  const generationChanged =
+    contentGeneration !== (channel?.content_generation ?? emptyContentGeneration);
   const [label, setLabel] = useState(channel?.label ?? '');
   const [selected, setSelected] = useState<string[]>(channel?.locale_codes ?? []);
   const [catalogCode, setCatalogCode] = useState(channel?.catalog_code ?? '');
@@ -127,7 +133,8 @@ export const ChannelDialog = ({
           syndication_level: level,
           currency_codes: currencies.codes,
           attribute_mappings: mappings,
-          templates
+          templates,
+          ...(generationChanged && { content_generation: contentGeneration })
         });
         return;
       }
@@ -141,7 +148,8 @@ export const ChannelDialog = ({
         syndication_level: level,
         currency_codes: currencies.codes,
         attribute_mappings: mappings,
-        templates
+        templates,
+        content_generation: generationChanged ? contentGeneration : null
       });
     },
     onSuccess: async () => {
@@ -303,6 +311,11 @@ export const ChannelDialog = ({
               rows={templateRows}
               locales={overrideLocales}
               onChange={setTemplateRows}
+            />
+            <ChannelContentGeneration
+              value={contentGeneration}
+              attributes={attributes.data ?? []}
+              onChange={setContentGeneration}
             />
             {(problem ?? error) !== null && (
               <p className={dialogStyles.error} role="alert">

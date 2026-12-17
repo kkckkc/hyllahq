@@ -1,5 +1,10 @@
 import { refreshAllCompleteness } from '../completeness/completenessService';
-import { type Channel, channelsContract } from '@hyllahq/api-types/channelsContract';
+import {
+  type Channel,
+  channelsContract,
+  CONTENT_KINDS,
+  type ContentGeneration
+} from '@hyllahq/api-types/channelsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
@@ -22,6 +27,7 @@ const base = implement(channelsContract).$context<Context>().use(enforceAccess);
 
 const toChannel = ({ workspace_id, created_at: _created, ...channel }: ChannelDb): Channel => ({
   ...channel,
+  content_generation: channel.content_generation ?? null,
   workspace: workspace_id
 });
 
@@ -36,6 +42,35 @@ const orUnknownLocale = async <T>(promise: Promise<T>): Promise<T> => {
       });
     }
     throw error;
+  }
+};
+
+const requireContentTargets = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  generation: ContentGeneration | null
+) => {
+  if (!generation) return;
+  const attributes = await db.attributes.listAttributes(workspace, true);
+  const used = new Set<string>();
+  for (const kind of CONTENT_KINDS) {
+    const target = generation[kind];
+    if (!target) continue;
+    const attribute = attributes.find(candidate => candidate.code === target.attribute);
+    if (
+      !attribute?.scopable ||
+      !attribute.localizable ||
+      (kind === 'bullets'
+        ? attribute.type !== 'rich_text'
+        : !['text', 'rich_text'].includes(attribute.type))
+    ) {
+      throw new ORPCError('BAD_REQUEST', {
+        message: `Invalid content attribute '${target.attribute}' for ${kind}`
+      });
+    }
+    if (used.has(target.attribute))
+      throw new ORPCError('BAD_REQUEST', { message: 'A content attribute can only be used once' });
+    used.add(target.attribute);
   }
 };
 
@@ -156,6 +191,7 @@ const router = base.router({
         currency_codes: uniqueCurrencies(input.currency_codes),
         attribute_mappings: input.attribute_mappings,
         templates: input.templates,
+        content_generation: input.content_generation,
         created_at: new Date()
       };
       await orConflict(
@@ -166,6 +202,7 @@ const router = base.router({
             await requireMappings(tx, input.workspace, channel.attribute_mappings);
             await requireTemplates(tx, input.workspace, channel.templates);
             requireUniqueFields(channel.attribute_mappings, channel.templates);
+            await requireContentTargets(tx, input.workspace, input.content_generation);
             await tx.locales.createChannel(channel);
             await recordAudit(tx, auditContextOf(context.event, input.workspace), [
               {
@@ -226,8 +263,14 @@ const router = base.router({
               ? uniqueCurrencies(input.currency_codes)
               : existing.currency_codes,
             attribute_mappings: input.attribute_mappings ?? existing.attribute_mappings,
-            templates: input.templates ?? existing.templates
+            templates: input.templates ?? existing.templates,
+            content_generation:
+              input.content_generation === undefined
+                ? (existing.content_generation ?? null)
+                : input.content_generation
           };
+          if (input.content_generation !== undefined)
+            await requireContentTargets(tx, input.workspace, input.content_generation);
           await tx.locales.updateChannel(input.workspace, input.channel, updated);
           await recordAudit(tx, auditContextOf(context.event, input.workspace), [
             {
