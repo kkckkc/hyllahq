@@ -35,6 +35,7 @@ import { permissions } from './permissions';
 import { quality } from './quality';
 import { relations } from './relations';
 import { routes } from './routes';
+import { rules } from './rules';
 import { search } from './search';
 import { settings } from './settings';
 import { transfers } from './transfers';
@@ -81,6 +82,7 @@ export const sv = {
   quality,
   relations,
   routes,
+  rules,
   search,
   settings,
   transfers,

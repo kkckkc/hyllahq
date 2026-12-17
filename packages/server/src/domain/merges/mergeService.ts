@@ -19,6 +19,7 @@ import type { CandidateKey, ValueCandidateDb } from '../values/db/valuesDatabase
 import {
   entityChain,
   isOutdated,
+  applyRules,
   rebuildProjection,
   recordValueChange,
   subtree
@@ -538,6 +539,8 @@ export const mergeEntities = (
       for (const id of await subtree(tx, workspaceId, root)) stale.add(id);
     }
     for (const id of stale) await rebuildProjection(tx, workspaceId, id);
+    // The merge writes what it moves past the value service, which would run the rules
+    for (const root of roots) await applyRules(tx, context, root);
     await refreshCompletenessBelow(tx, workspaceId, [updated.id]);
     return updated;
   });

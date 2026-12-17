@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ChangeSetHandle } from '../history/historyService';
-import { rebuildProjection, subtree } from '../values/valueService';
+import { applyRules, rebuildProjection, subtree } from '../values/valueService';
 import { requireFamilyOfType } from './createEntity';
 import type { EntityDb } from './db/entitiesDatabase';
 import { recordEntityEvent } from './entityAudit';
@@ -48,5 +48,6 @@ export const saveEntityUpdate = async (
     for (const id of await subtree(tx, context.workspaceId, current.id)) {
       await rebuildProjection(tx, context.workspaceId, id);
     }
+    await applyRules(tx, context, current.id);
   }
 };

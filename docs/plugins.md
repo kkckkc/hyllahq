@@ -134,19 +134,24 @@ const totalWeight: PluginRule = {
 ```
 
 `derive` runs whenever a value of an input changes, however it is written, in the same transaction
-and version. It gets the values the record shows, inherited ones included, and returns the value of
-the target, or undefined to remove it. It is synchronous and must be quick.
+and version, and when a record is created, merged, moved or changes family. It gets the values the
+record shows, inherited ones included, and returns the value of the target, or undefined to remove
+it. It is synchronous and must be quick.
 
 - A value set by hand wins over the value of a rule, unless the attribute's policy says otherwise.
   A policy that does not list `rule:*` turns the rule off for the attribute.
 - A rule never fails the write that ran it. A value it may not set, and an error in `derive`, are
   logged and left out.
-- Writes of rules do not run rules, so one rule cannot build on another.
-- Rules read and write values without a locale or channel only.
+- A rule that reads what another writes runs after it, so rules can build on each other. Each runs
+  once per record and change, so rules that read each other cannot loop.
+- Rules of plugins read and write values without a locale or channel only.
 - A variant that inherits every input gets no value of its own, unless the target belongs to its
   level.
-- Rules are not run for records that existed before the rule was added, nor by a family change, a
-  moved or new variant, or an attribute migration. They catch up on the next change of an input.
+- Rules of plugins are not run for records that existed before the rule was added, nor by an
+  attribute migration. They catch up on the next change of an input.
+
+Administrators define rules of their own in the app, without code: see
+[Rules](data-model.md#rules).
 
 ## Connectors
 

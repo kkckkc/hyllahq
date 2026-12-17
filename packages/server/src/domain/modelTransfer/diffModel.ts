@@ -45,6 +45,7 @@ export const itemKeys: Keys = {
     return `${item.entity_type}/${item.kind}/${item.channel ?? '*'}/${subject ?? '*'}`;
   },
   ignored_words: item => `${item.locale || '*'}/${item.word.toLowerCase()}`,
+  rules: item => item.code,
   import_sources: item => item.code,
   roles: item => item.label
 };
@@ -105,6 +106,15 @@ const canonicalItem: { [S in ModelSection]?: (item: ModelItem<S>) => ModelItem<S
       ? item
       : { ...item, config: { ...item.config, attributes: sorted(attributes) } };
   },
+  rules: item => ({
+    ...item,
+    families: sorted(item.families),
+    target: {
+      ...item.target,
+      locales: sorted(item.target.locales),
+      channels: sorted(item.target.channels)
+    }
+  }),
   import_sources: item => ({
     ...item,
     columns: item.columns.map(column =>

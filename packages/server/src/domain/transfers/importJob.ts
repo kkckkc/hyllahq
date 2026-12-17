@@ -23,6 +23,7 @@ import type { JobRecordErrorInput } from '../jobs/db/jobsDatabase';
 import type { JobDefinition } from '../jobs/jobDefinition';
 import { PermanentJobError } from '../jobs/jobRetry';
 import {
+  applyRules,
   OwnershipError,
   rebuildProjection,
   removeValue,
@@ -260,6 +261,8 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       };
 
       let changed = false;
+      // A record the row creates without `createRecord`, which would run the rules on it
+      let insertedRoot = false;
       const errors: JobRecordErrorInput[] = [];
       const columnError = (column: string, entity: string | null, code: string, message: string) =>
         errors.push({
@@ -408,6 +411,7 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
           }
           entityId = entity.id;
           changed = true;
+          insertedRoot = true;
         }
       } else if (parentId !== null && parentColumn !== null) {
         const current = await tx.entities.getEntity(workspaceId, entityId);
@@ -640,6 +644,14 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
         }
       }
 
+      // Also when the row writes no values, which would otherwise run them
+      if (insertedRoot) {
+        await applyRules(
+          tx,
+          { workspaceId, job: context.runId, lazyChangeSet, staleRecords },
+          target
+        );
+      }
       for (const id of staleRecords) await rebuildProjection(record, workspaceId, id);
 
       // A row with errors is applied again next time, so what failed is tried again

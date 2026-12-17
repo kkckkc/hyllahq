@@ -1,0 +1,155 @@
+import { randomUUID } from 'node:crypto';
+import {
+  type Rule,
+  type RuleInput,
+  RULES_APPLY_JOB_TYPE,
+  rulesContract
+} from '@hyllahq/api-types/rulesContract';
+import { implement, ORPCError } from '@orpc/server';
+import { isDeepStrictEqual } from 'node:util';
+import type { DatabaseAdapter } from '../../db/database';
+import { type AuthenticatedEvent, auditContextOf } from '../../middleware/auth';
+import { enforceAccess } from '../../utils/access';
+import { createOrpcHandler } from '../../utils/orpcHandler';
+import { found, orConflict, requireWorkspace } from '../../utils/orpcHelpers';
+import { recordAudit, snapshot } from '../audit/auditService';
+import { enqueueJob } from '../jobs/enqueueJob';
+import { parseForAttribute } from '../values/valueService';
+import type { RuleDb, RuleDefinition } from './db/rulesDatabase';
+import { applyRulePayloadSchema } from './rulesJob';
+import { ruleProblem } from './ruleValidation';
+
+type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
+
+const base = implement(rulesContract).$context<Context>().use(enforceAccess);
+
+const toApi = (rule: RuleDb, problem: string | null): Rule => ({
+  id: rule.id,
+  code: rule.code,
+  entity_type_id: rule.entity_type_id,
+  name: rule.name,
+  enabled: rule.enabled,
+  ...rule.definition,
+  problem
+});
+
+const definitionOf = ({ family_ids, target, action }: RuleInput): RuleDefinition => ({
+  family_ids: [...new Set(family_ids)],
+  target,
+  action
+});
+
+/**
+ * Refuses a rule that cannot be applied, and gives it as it is stored. A rule whose definition is
+ * left as it was may be renamed or disabled although something it refers to has since been removed.
+ */
+const checked = async (db: DatabaseAdapter, rule: RuleDb, previous?: RuleDb) => {
+  const unchanged = previous && isDeepStrictEqual(previous.definition, rule.definition);
+  if (!rule.enabled && unchanged) return rule;
+  const problem = await ruleProblem(db, rule);
+  if (problem !== null) throw new ORPCError('BAD_REQUEST', { message: problem });
+
+  const { action, target } = rule.definition;
+  if (action.kind !== 'default') return rule;
+  const attribute = (await db.attributes.getAttribute(rule.workspace_id, target.attribute_id))!;
+  const value = await parseForAttribute(db, rule.workspace_id, attribute, action.value);
+  return { ...rule, definition: { ...rule.definition, action: { ...action, value } } };
+};
+
+/** Records the change and queues the job that brings the records in line with it. */
+const save = (
+  context: Context,
+  workspaceId: string,
+  before: RuleDb | undefined,
+  after: RuleDb | undefined
+) =>
+  context.db.core.transaction(async tx => {
+    const rule = (after ?? before)!;
+    if (!after) await tx.rules.deleteRule(workspaceId, rule.id);
+    else if (before) await tx.rules.updateRule(after);
+    else await orConflict(tx.rules.createRule(after), 'A rule with this code');
+    await recordAudit(tx, auditContextOf(context.event, workspaceId), [
+      {
+        kind: 'rule',
+        targetId: rule.id,
+        label: rule.name,
+        action: before ? (after ? 'update' : 'delete') : 'create',
+        old: before && snapshot(before),
+        new: after && snapshot(after)
+      }
+    ]);
+    // A rule that was not and is not enabled has nothing to write or take back
+    if (before?.enabled || after?.enabled) {
+      await enqueueJob(
+        tx,
+        { type: RULES_APPLY_JOB_TYPE, payloadSchema: applyRulePayloadSchema },
+        { code: rule.code },
+        { workspaceId, createdBy: context.event.context.user.id }
+      );
+    }
+  });
+
+export const rulesRouter = base.router({
+  rules: {
+    list: base.rules.list.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const rules = await context.db.rules.listRules(input.workspace);
+      return Promise.all(rules.map(async rule => toApi(rule, await ruleProblem(context.db, rule))));
+    }),
+
+    create: base.rules.create.handler(async ({ input, context }) => {
+      const { db } = context;
+      await requireWorkspace(db, input.workspace);
+      found(
+        await db.entities.getEntityType(input.workspace, input.entity_type_id),
+        'Entity type not found'
+      );
+      const now = new Date();
+      const rule = await checked(db, {
+        id: randomUUID(),
+        workspace_id: input.workspace,
+        entity_type_id: input.entity_type_id,
+        code: input.code,
+        name: input.rule.name,
+        enabled: input.rule.enabled,
+        definition: definitionOf(input.rule),
+        created_at: now,
+        updated_at: now
+      });
+      await save(context, input.workspace, undefined, rule);
+      return toApi(rule, null);
+    }),
+
+    update: base.rules.update.handler(async ({ input, context }) => {
+      const { db } = context;
+      await requireWorkspace(db, input.workspace);
+      const current = found(await db.rules.getRule(input.workspace, input.id), 'Rule not found');
+      const rule = await checked(
+        db,
+        {
+          ...current,
+          name: input.rule.name,
+          enabled: input.rule.enabled,
+          definition: definitionOf(input.rule),
+          updated_at: new Date()
+        },
+        current
+      );
+      await save(context, input.workspace, current, rule);
+      return toApi(rule, await ruleProblem(db, rule));
+    }),
+
+    delete: base.rules.delete.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      const current = found(
+        await context.db.rules.getRule(input.workspace, input.id),
+        'Rule not found'
+      );
+      await save(context, input.workspace, current, undefined);
+      return { success: true as const };
+    })
+  }
+});
+
+export const createRulesHandler = (db: DatabaseAdapter) =>
+  createOrpcHandler(rulesRouter, event => ({ db, event: event as AuthenticatedEvent }));

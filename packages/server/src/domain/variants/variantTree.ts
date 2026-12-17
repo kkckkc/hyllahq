@@ -5,7 +5,13 @@ import { DatabaseError } from '../../db/databaseError';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { type AttributeDefinition, parseAttributeValue } from '../attributes/attributeValues';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
-import { entityChain, rebuildProjection, subtree, ValueError } from '../values/valueService';
+import {
+  applyRules,
+  entityChain,
+  rebuildProjection,
+  subtree,
+  ValueError
+} from '../values/valueService';
 import type { VariantLevel } from './db/variantsDatabase';
 
 export class VariantError extends Error {
@@ -176,6 +182,7 @@ export const moveVariant = async (
     };
     await tx.entities.updateEntity(moved);
     for (const id of below) await rebuildProjection(tx, workspaceId, id);
+    await applyRules(tx, { workspaceId }, entityId);
     return moved;
   });
 

@@ -170,6 +170,15 @@ const KINDS: {
     }
   },
   {
+    value: 'rule',
+    get label() {
+      return t('attributes.rules');
+    },
+    get noun() {
+      return t('audit.nounRule');
+    }
+  },
+  {
     value: 'security',
     get label() {
       return t('audit.securityEvents');

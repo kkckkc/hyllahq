@@ -182,6 +182,15 @@ export const PAGES = [
     to: '/$workspace/asset-roles'
   },
   {
+    id: 'rules',
+    get label() {
+      return t('rules.title');
+    },
+    section: 'manage',
+    group: 'model',
+    to: '/$workspace/rules'
+  },
+  {
     id: 'catalogs',
     get label() {
       return t('common.catalogs');

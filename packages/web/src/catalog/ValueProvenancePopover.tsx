@@ -5,6 +5,7 @@ import { Button } from '@hyllahq/components/Button';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@hyllahq/components/Popover';
 import { useToast } from '@hyllahq/components/Toast';
 import { useQuery } from '@tanstack/react-query';
+import { rulesQuery } from '../rules/ruleQueries';
 import { Link } from '@tanstack/react-router';
 import { recordProposalsQuery } from '../ai/aiQueries';
 import { ModelInput } from '../ai/ModelInput';
@@ -20,9 +21,16 @@ import { useId } from 'react';
 import { ReturnedTranslation } from '../translations/ReturnedTranslation';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
+/** The names of the workspace's rules by code, for values that rules wrote. */
+const useRuleNames = () => {
+  const workspace = useWorkspaceId();
+  const rules = useQuery(rulesQuery(workspace));
+  return new Map(rules.data?.map(rule => [rule.code, rule.name]));
+};
+
 const ProvenanceDetails = ({ provenance }: { provenance: ValueProvenance }) => {
   const workspace = useWorkspaceId();
-  const details = describeProvenance(provenance);
+  const details = describeProvenance(provenance, new Date(), useRuleNames());
   // The job and reference of a translation are those of its service, shown with it
   const translated = isTranslationSource(provenance.source);
   return (
@@ -88,7 +96,7 @@ const WhyThisValue = ({
   entityId: string;
 }) => {
   const captionId = useId();
-  const notes = precedenceNotes(precedence, entityId);
+  const notes = precedenceNotes(precedence, entityId, useRuleNames());
   return (
     <section className={styles.provenanceOther}>
       <p className={styles.provenanceValue}>{t('catalog.whyThisValue')}</p>

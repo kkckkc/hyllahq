@@ -281,6 +281,32 @@ export const exportModel = async (
       locale,
       word
     })),
+    rules: (await db.rules.listRules(workspace)).map(
+      ({ code, name, enabled, entity_type_id, definition: { family_ids, target, action } }) => ({
+        code,
+        entity_type: typeCode(entity_type_id),
+        name,
+        enabled,
+        // A family that has been deleted no longer limits anything
+        families: family_ids.flatMap(id => familyById.get(id)?.code ?? []),
+        target: {
+          attribute: attributeCode(target.attribute_id),
+          locales: target.locales,
+          channels: target.channels
+        },
+        action:
+          action.kind === 'copy'
+            ? {
+                ...action,
+                from: {
+                  attribute: attributeCode(action.from.attribute_id),
+                  locale: action.from.locale,
+                  channel: action.from.channel
+                }
+              }
+            : action
+      })
+    ),
     import_sources: importSources,
     ...(roles
       ? {

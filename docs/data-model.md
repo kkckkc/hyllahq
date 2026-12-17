@@ -387,6 +387,26 @@ membership needs no rebuild. Text is indexed by trigrams (FTS5 on SQLite, `pg_tr
 PostgreSQL). The API takes no search shorter than three characters, which trigrams cannot answer;
 only a view saved before that rule may still hold one, and watching it reads every row.
 
+## Rules
+
+A rule writes one attribute as the source `rule:<code>`, so the ownership policy and resolution
+decide what shows, and provenance names the rule. Rules an administrator defines (`derivation_rule`)
+and rules of plugins run as the same units: one per target address, ordered so that each follows
+those it reads (`server/src/domain/rules`). Saving refuses two rules writing one address for the
+same records, and cycles.
+
+- **When they run.** In the transaction and change set of a write to an input, on the record and
+  the variants that inherit from it; and when a record is created, merged, moved or changes family.
+  Writes of rules start no runs of their own: the run that made them goes on.
+- **Fill empty.** The default policy ranks rules above imports, so a default cannot rely on
+  precedence. It is written only while no other source has a value at exactly that address, on the
+  record or an ancestor, and is removed when one does.
+- **No fallbacks.** Copies and templates read the exact locale and channel, so a fallback is not
+  written down as a value of its own.
+- **Existing records.** Saving or deleting a rule queues `rules.apply`, which also takes back
+  values at addresses the rule no longer writes.
+- **Permissions.** Rules write as the system, whatever the editor who triggered them may see.
+
 ## Variants (#4)
 
 A variant is an entity of the same type and family as its parent, linked by `parent_id`. There is no

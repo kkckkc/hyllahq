@@ -12,6 +12,7 @@ const adapter = () => {
     assetDelivery: {},
     assetLinks: {},
     requirements: {},
+    rules: {},
     core: {
       savepoint: <T>(callback: (on: DatabaseAdapter) => Promise<T>) => callback(db),
       transaction: <T>(callback: (on: DatabaseAdapter) => Promise<T>) => callback(db)

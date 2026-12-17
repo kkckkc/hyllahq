@@ -74,6 +74,8 @@ export type ValuesDatabase = {
   attributeHasValues(workspaceId: string, attributeId: string): Promise<boolean>;
   /** The entities holding a candidate for the attribute, in any state. */
   listAttributeEntityIds(workspaceId: string, attributeId: string): Promise<string[]>;
+  /** The entities holding a candidate of the source */
+  listEntityIdsBySource(workspaceId: string, source: string): Promise<string[]>;
   /**
    * The entities holding an active candidate with exactly this value at the attribute, locale
    * and channel, whatever the source. Used to keep values unique.

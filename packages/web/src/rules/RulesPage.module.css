@@ -1,0 +1,31 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1.25rem;
+}
+
+.muted {
+  color: var(--color-foreground-muted);
+}
+
+.code {
+  color: var(--color-foreground-strong);
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+.problem {
+  display: block;
+  color: var(--color-danger, #c0392b);
+  font-size: 0.75rem;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}

@@ -1,0 +1,38 @@
+export const rules = {
+  title: 'Rules',
+  subtitle: 'Set defaults, and copy and derive values as records change.',
+  addRule: 'Add rule',
+  newRule: 'New rule',
+  none: 'No rules yet.',
+  dialogDescription: 'Records that exist are updated in the background when you save.',
+  codeHint:
+    'Lower case letters, digits and _. Values are marked as written by rule:code. It cannot be changed.',
+  entityType: 'Entity type',
+  families: 'Families (none chosen means all)',
+  action: 'What it does',
+  kindDefault: 'Set a default value',
+  kindCopy: 'Copy a value',
+  kindDerive: 'Build text from other values',
+  target: 'Attribute to write',
+  locales: 'Languages to write',
+  channels: 'Channels to write',
+  defaultValue: 'Default value',
+  copyFrom: 'Copy from',
+  fromLocale: 'From language',
+  fromChannel: 'From channel',
+  template: 'Template',
+  templateHint:
+    'Insert values with {{codes}}. A part in [ ] is left out when its value is missing.',
+  when: 'When it writes',
+  modeFillEmpty: 'Only where there is no other value',
+  modeKeepInSync: 'Whenever the source changes',
+  enabled: 'Enabled',
+  permissionNote:
+    'Rules copy values whatever the editor may see. Do not copy a restricted attribute into one that more people can read.',
+  status: 'Status',
+  on: 'On',
+  off: 'Off',
+  delete: 'Delete {{name}}',
+  deleteWarning: 'The values the rule wrote are removed from all records.',
+  sourceRule: 'Rule: {{name}}'
+};

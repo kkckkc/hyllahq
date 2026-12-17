@@ -6,7 +6,7 @@ import type { DatabaseAdapter } from '../../db/database';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { type ChangeSetHandle, openChangeSet } from '../history/historyService';
 import { toStored } from '../values/valuesOrpc';
-import { setValue, ValueError } from '../values/valueService';
+import { applyRules, setValue, ValueError } from '../values/valueService';
 import {
   entityDepth,
   orVariantError,
@@ -274,6 +274,7 @@ export const createRecord = async (
         }
       }
       await writeInitialValues(tx, changeSet, created.id);
+      await applyRules(tx, context, created.id);
       await within?.(tx, changeSet, created);
     })
   );

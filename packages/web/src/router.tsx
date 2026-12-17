@@ -18,6 +18,7 @@ import { CategoriesLayout } from './categories/CategoriesLayout';
 import { CategoryPage } from './categories/CategoryPage';
 import { CategoryTreePage } from './categories/CategoryTreePage';
 import { LocalesPage } from './locales/LocalesPage';
+import { RulesPage } from './rules/RulesPage';
 import { MembersPage } from './members/MembersPage';
 import { UsersPage } from './users/UsersPage';
 import { AuditLogPage } from './audit/AuditLogPage';
@@ -425,6 +426,12 @@ const relationTypesRoute = createRoute({
   component: RelationTypesPage
 });
 
+const rulesRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: 'rules',
+  component: RulesPage
+});
+
 const assetRolesRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'asset-roles',
@@ -809,6 +816,7 @@ export const router = createRouter({
         ]),
         relationTypesRoute,
         assetRolesRoute,
+        rulesRoute,
         assetsRoute,
         inboxRoute,
         savedViewRoute,

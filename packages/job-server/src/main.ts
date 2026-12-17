@@ -41,6 +41,7 @@ import { createGenerateContentJob } from '@hyllahq/server/domain/aiSuggestions/g
 import { createClassifyJob } from '@hyllahq/server/domain/aiSuggestions/classifyJob';
 import { createExtractJob } from '@hyllahq/server/domain/aiSuggestions/extractJob';
 import { createTagJob } from '@hyllahq/server/domain/aiSuggestions/tagJob';
+import { createApplyRuleJob } from '@hyllahq/server/domain/rules/rulesJob';
 import { createQualityEvaluator } from '@hyllahq/server/domain/quality/qualityEvaluator';
 import { createSpellChecker } from '@hyllahq/server/spellcheck/spellCheckerRegistry';
 import { createAssetFetchJob } from '@hyllahq/server/domain/transfers/assetFetchJob';
@@ -89,6 +90,7 @@ const main = async () => {
       ...createAssetJobs(db, storage),
       createViewWatchJob(db),
       createConnectorJob(db),
+      createApplyRuleJob(db),
       createTranslationSendJob(db),
       createTranslationPollJob(db),
       createDeliveryJob(db, config),
