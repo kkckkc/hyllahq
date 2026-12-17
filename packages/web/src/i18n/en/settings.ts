@@ -13,6 +13,11 @@ export const settings = {
   chooseWhatToLimitThe: 'Choose what to limit the token to: it cannot cover the whole workspace.',
   expiresOptional: 'Expires (optional)',
   createToken: 'Create token',
+  proposeChangesOnly: 'Propose changes only: it can read, and a person approves what it changes',
+  proposesChangesOnly: 'Proposes changes only',
+  connectAnAgent: 'Connect an agent',
+  thisAddsTheMcpServer:
+    'This adds the MCP server to Claude Code. Other MCP clients take the same address and header.',
   letASystemSignIn:
     'Let a system sign in without a person. A token can do no more than you can, and cannot manage your account.',
   youHaveNoApiTokens: 'You have no API tokens.',

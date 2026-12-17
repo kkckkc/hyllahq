@@ -31,6 +31,7 @@ import { createChannelsHandler } from './domain/channels/channelsOrpc';
 import { createVariantsHandler } from './domain/variants/variantsOrpc';
 import { createTaxonomiesHandler } from './domain/categories/taxonomiesOrpc';
 import { createCategoriesHandler } from './domain/categories/categoriesOrpc';
+import { createMcpRoute } from './domain/mcp/mcpHandler';
 import { createLocalesHandler } from './domain/locales/localesOrpc';
 import { createRelationsHandler } from './domain/relations/relationsOrpc';
 import { createAuditHandler } from './domain/audit/auditOrpc';
@@ -135,6 +136,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createUsersHandler(deps));
   app.use(createJobsHandler(deps.db));
   app.use(createWorkspaceAccessMiddleware(deps.db));
+  app.use(createMcpRoute(deps.db, storage));
   app.use(createWorkspaceHandler(deps.db));
   app.use(createMembersHandler(deps.db));
   app.use(createInvitesHandler(deps));

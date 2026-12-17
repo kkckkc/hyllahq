@@ -122,6 +122,9 @@
       security event, and changes made with a token are marked in the audit log. When creating a personal token, users
       receive scope validation details only for workspaces they can access. Tokens can also belong to a service
       account (see hh.access.service-accounts).
+      - @id:hh.access.api-tokens.propose-only
+        A token can be limited to proposing changes: it reads what it may read, submits value changes for approval,
+        and every direct write is refused.
 
     - @id:hh.access.service-accounts
       Workspace administrators can create service accounts for systems such as an ERP or a webshop: members of the
@@ -738,6 +741,11 @@
       API's contracts describes every operation and who may call it. It is served by the server and published in the
       repository, where CI keeps the copy current. The conventions (authentication, errors, paging, bulk use and
       keeping another system in sync) are documented.
+
+    - @id:hh.integration.mcp
+      AI agents can connect to a workspace's MCP server with an API token to read the model, search and read
+      records, and propose new values for existing records, which a person approves. What the token may see and
+      propose limits the agent too.
 
     - @id:hh.integration.bulk-read
       Other systems can read the whole catalogue page by page, or many records at once by id or external identifier:

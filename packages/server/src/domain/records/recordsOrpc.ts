@@ -119,6 +119,8 @@ const router = base.router({
   }
 });
 
+export { router as recordsRouter };
+
 export const createRecordsHandler = (db: DatabaseAdapter) =>
   createOrpcHandler(router, event => ({
     db,

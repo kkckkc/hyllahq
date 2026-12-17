@@ -17,6 +17,12 @@ export const settings: Translation<typeof en.settings> = {
     'Välj vad tokenen ska begränsas till: den kan inte omfatta hela arbetsytan.',
   expiresOptional: 'Går ut (valfritt)',
   createToken: 'Skapa token',
+  proposeChangesOnly:
+    'Får bara föreslå ändringar: den kan läsa, och en person godkänner det den ändrar',
+  proposesChangesOnly: 'Får bara föreslå ändringar',
+  connectAnAgent: 'Anslut en agent',
+  thisAddsTheMcpServer:
+    'Detta lägger till MCP-servern i Claude Code. Andra MCP-klienter använder samma adress och rubrik.',
   letASystemSignIn:
     'Låt ett system logga in utan en person. En token kan inte göra mer än du kan och kan inte hantera ditt konto.',
   youHaveNoApiTokens: 'Du har inga API-token.',

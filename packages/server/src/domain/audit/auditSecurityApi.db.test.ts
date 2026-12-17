@@ -124,6 +124,7 @@ describe('security events in the audit log', () => {
       last_used_at: null,
       last_used_ip: null,
       revoked_at: null,
+      propose_only: false,
       created_by: adminId
     });
     const callFrom = async (ip: string) => {

@@ -184,6 +184,9 @@ const TokensDialog = ({ account, onClose }: { account: ServiceAccount; onClose: 
                   {token.expires_at !== null &&
                     t('settings.expires', { day: day(token.expires_at) })}
                 </code>
+                {token.propose_only && (
+                  <span className={styles.limit}>{t('settings.proposesChangesOnly')}</span>
+                )}
                 {limitText(token) !== '' && (
                   <span className={styles.limit}>
                     {t('settings.limitedTo2', {

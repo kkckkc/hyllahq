@@ -103,6 +103,24 @@ endpoints (`/api/workspaces/{workspace}/records`) and how to keep another system
 `packages/api-types` are the source of truth: give a new procedure a `description` when its route
 does not say what it does.
 
+### Agents (MCP)
+
+Each workspace is an [MCP](https://modelcontextprotocol.io) server at
+`/api/workspaces/{workspace}/mcp` (Streamable HTTP). Agents can read the model, search and read
+records, and propose new values, which become change requests for a person to approve.
+
+It takes an [API token](#authentication) only. Create one under Settings, for yourself or for a
+service account, with "Propose changes only": the token can then write nothing directly, through MCP
+or the REST API. A service account also keeps the agent apart from the person who approves. To add it
+to Claude Code:
+
+```bash
+claude mcp add --transport http hyllahq http://localhost:3100/api/workspaces/default/mcp \
+  --header "Authorization: Bearer hqt_…"
+```
+
+Proposals change values of existing records only. Clients that require OAuth cannot connect.
+
 ## Authentication
 
 `AUTH_MODE` selects the provider: `local` (username and password, the default) or `oidc` (single

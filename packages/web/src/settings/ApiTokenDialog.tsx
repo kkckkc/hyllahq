@@ -32,6 +32,13 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ApiTokensPage.module.css';
 import { accountAccess, mayHold, reachOf } from './tokenScope';
 
+const PROPOSING: Capability[] = ['workspace.view', 'data.view', 'data.edit'];
+
+/** Adds the MCP server of the token's workspace to Claude Code; other clients take the same. */
+const agentCommand = ({ workspace, token }: CreatedApiToken) =>
+  `claude mcp add --transport http hyllahq ${window.location.origin}/api/workspaces/` +
+  `${encodeURIComponent(workspace)}/mcp --header "Authorization: Bearer ${token}"`;
+
 /**
  * Makes a token, for the user or for a service account of the workspace. The secret is shown
  * once, here, and cannot be retrieved afterwards.
@@ -48,6 +55,7 @@ export const ApiTokenDialog = ({
   const [name, setName] = useState('');
   const [capabilities, setCapabilities] = useState<Capability[]>(['workspace.view']);
   const [limit, setLimit] = useState<Limit>(noLimit);
+  const [proposeOnly, setProposeOnly] = useState(false);
   const [expires, setExpires] = useState('');
   const [created, setCreated] = useState<CreatedApiToken | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -64,9 +72,13 @@ export const ApiTokenDialog = ({
     owner !== undefined && mayHold(owner, capability, limit);
   const permitted = capabilities.filter(allowed);
   // Editing records needs seeing them
-  const selected = permitted.includes('data.view')
+  const chosen = permitted.includes('data.view')
     ? permitted
     : permitted.filter(c => c !== 'data.edit' && c !== 'data.approve');
+  // A token that proposes changes has a fixed set of capabilities
+  const mayPropose = PROPOSING.every(allowed);
+  const proposing = proposeOnly && mayPropose;
+  const selected = proposing ? PROPOSING : chosen;
   // Every token needs to enter the workspace, for all that it is limited to
   const uncovered = owner !== undefined && !allowed('workspace.view');
 
@@ -77,6 +89,7 @@ export const ApiTokenDialog = ({
         workspace,
         capabilities: selected,
         ...limit,
+        propose_only: proposing,
         // The date picker gives a day; the token works through the end of it
         expires_at: expires === '' ? null : format().endOfDay(expires).toISOString()
       };
@@ -139,6 +152,15 @@ export const ApiTokenDialog = ({
                 <FieldLabel>{created.name}</FieldLabel>
                 <Input readOnly value={created.token} onFocus={event => event.target.select()} />
               </Field>
+              <Field>
+                <FieldLabel>{t('settings.connectAnAgent')}</FieldLabel>
+                <Input
+                  readOnly
+                  value={agentCommand(created)}
+                  onFocus={event => event.target.select()}
+                />
+                <p className={styles.muted}>{t('settings.thisAddsTheMcpServer')}</p>
+              </Field>
             </DialogBody>
             <DialogActions>
               <Button
@@ -182,11 +204,15 @@ export const ApiTokenDialog = ({
                     : t('settings.chooseWhatToLimitThe')}
                 </p>
               )}
+              <Checkbox checked={proposing} disabled={!mayPropose} onCheckedChange={setProposeOnly}>
+                {t('settings.proposeChangesOnly')}
+              </Checkbox>
               {CAPABILITIES.map(capability => (
                 <Checkbox
                   key={capability}
                   checked={selected.includes(capability)}
                   disabled={
+                    proposing ||
                     !allowed(capability) ||
                     capability === 'workspace.view' ||
                     ((capability === 'data.edit' || capability === 'data.approve') &&
