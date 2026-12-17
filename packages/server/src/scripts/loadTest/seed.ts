@@ -209,6 +209,10 @@ const seedModel = async (db: DatabaseAdapter) => {
     label: 'Master',
     kind: 'master',
     catalog_code: null,
+    source: null,
+    source_version: null,
+    source_hash: null,
+    retire_old_ids_on: null,
     created_at: now
   });
   const category = (id: string, parentId: string | null, code: string, order: number) =>
@@ -220,6 +224,8 @@ const seedModel = async (db: DatabaseAdapter) => {
       code,
       label: code,
       sort_order: order,
+      external_id: null,
+      retired_at: null,
       created_at: now
     });
   for (let top = 0; top < TOP_CATEGORIES; top++) {

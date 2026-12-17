@@ -24,14 +24,20 @@ const cell = (value: unknown) => {
  */
 export const toCsv = (entities: readonly ExportedEntity[]) => {
   const keys = [...new Set(entities.flatMap(entity => Object.keys(entity.values)))].sort();
+  // Only a channel that classifies by an imported taxonomy has categories
+  const categories = entities.some(entity => entity.category !== undefined);
   const rows = entities.map(entity =>
     formatCsvRecord([
       entity.entity_id,
       String(entity.level),
+      ...(categories
+        ? [entity.category?.external_id ?? '', entity.category?.path.join(' > ') ?? '']
+        : []),
       ...keys.map(key => cell(entity.values[key]))
     ])
   );
-  return UTF8_BOM + formatCsvRecord(['entity_id', 'level', ...keys]) + rows.join('');
+  const header = ['entity_id', 'level', ...(categories ? ['category_id', 'category_path'] : [])];
+  return UTF8_BOM + formatCsvRecord([...header, ...keys]) + rows.join('');
 };
 
 /** The CSV of a template: each of its columns, also when no record has a value for it. */

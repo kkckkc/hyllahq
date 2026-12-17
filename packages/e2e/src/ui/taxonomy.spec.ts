@@ -1,0 +1,88 @@
+import { expect, type Page, test } from '@playwright/test';
+import { createJobServer } from '../../../job-server/src/worker';
+import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
+import { createTaxonomyImportJob } from '../../../server/src/domain/categories/taxonomy/taxonomyImportJob';
+import { e2eEnv } from '../support/env';
+
+const file = (version: number, ...lines: string[]) => ({
+  name: `taxonomy-${version}.txt`,
+  mimeType: 'text/plain',
+  buffer: Buffer.from(
+    [`# Google_Product_Taxonomy_Version: ${version}`, ...lines].join('\n'),
+    'utf8'
+  )
+});
+
+const V1 = file(1, '1 - Apparel', '2 - Apparel > Gaiters', '3 - Apparel > Socks');
+const V2 = file(2, '1 - Apparel', '3 - Apparel > Socks', '4 - Apparel > Gaiter Covers');
+
+/** Runs the queued import while the dialog waits for it. */
+const runImport = async (page: Page) => {
+  const db = createSqliteDatabase(e2eEnv['SQLITE_PATH']!);
+  const server = createJobServer({
+    db,
+    definitions: [createTaxonomyImportJob(db)],
+    id: 'taxonomy-e2e',
+    name: 'Taxonomy test worker',
+    maxConcurrency: 1,
+    pollIntervalMs: 5,
+    leaseDurationMs: 60_000,
+    heartbeatIntervalMs: 1_000,
+    pingIntervalMs: 60_000,
+    jobTimeoutMs: 60_000,
+    shutdownTimeoutMs: 1_000
+  });
+  try {
+    await expect
+      .poll(async () => {
+        await server.poll();
+        await server.idle();
+        return page.getByRole('dialog').count();
+      })
+      .toBe(0);
+  } finally {
+    await db.core.close();
+  }
+};
+
+test('imports a taxonomy, maps to it and moves the mapping to a new version', async ({ page }) => {
+  await page.goto('/default/category-trees');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Import taxonomy' });
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Google test');
+  await dialog.locator('input[type=file]').setInputFiles(V1);
+  await dialog.getByRole('button', { name: 'Import', exact: true }).click();
+  await runImport(page);
+  await expect(page.getByRole('heading', { name: 'Google test' })).toBeVisible();
+
+  // Map a category of the master taxonomy
+  await page.goto('/default/category-trees/master');
+  const trees = await (await page.request.get('/api/workspaces/default/category-trees')).json();
+  const master = trees.find((tree: { kind: string }) => tree.kind === 'master');
+  const [category] = await (
+    await page.request.get(`/api/workspaces/default/category-trees/${master.code}/categories`)
+  ).json();
+  await page.goto(`/default/category-trees/${master.code}/${category.id}`);
+  const mappings = page.getByRole('region', { name: 'Channel mappings' });
+  await mappings.getByRole('button', { name: 'Map' }).click();
+  await mappings.getByRole('combobox', { name: 'Search Google test' }).fill('Gait');
+  await page.getByRole('option', { name: 'Apparel › Gaiters (2)' }).click();
+  await expect(mappings.getByText('Apparel › Gaiters (2)')).toBeVisible();
+
+  // A new version removes the mapped category
+  await page.goto('/default/category-trees/google_test');
+  await page.getByRole('button', { name: 'Import new version' }).click();
+  const next = page.getByRole('dialog', { name: 'Import new version' });
+  await next.locator('input[type=file]').setInputFiles(V2);
+  await next.getByRole('button', { name: 'Import', exact: true }).click();
+  await runImport(page);
+  await page.getByRole('link', { name: '1 → 2' }).click();
+  await page.getByRole('radio', { name: /Gaiter Covers/ }).check();
+  await page.getByRole('button', { name: 'Apply 1 decision' }).click();
+  await expect(page.getByText('Nothing to decide')).toBeVisible();
+
+  await page.goto(`/default/category-trees/${master.code}/${category.id}`);
+  await expect(
+    page.getByRole('region', { name: 'Channel mappings' }).getByText('Apparel › Gaiter Covers (4)')
+  ).toBeVisible();
+});

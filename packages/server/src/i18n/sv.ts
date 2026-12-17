@@ -80,6 +80,7 @@ export const sv: Translation<typeof en> = {
   },
   job: {
     auditExport: 'Export av ändringsloggen',
+    taxonomyImport: 'Import av taxonomi',
     bulkAction: 'Massåtgärd',
     delivery: 'Leveransen',
     release: 'Publiceringen',

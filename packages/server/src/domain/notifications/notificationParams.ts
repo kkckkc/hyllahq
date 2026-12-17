@@ -52,7 +52,8 @@ const JOB_NAMES: Record<string, MessageKey> = {
   connector_run: 'job.connector',
   'translations.send': 'job.translation',
   'translations.poll': 'job.translation',
-  'audit.export': 'job.auditExport'
+  'audit.export': 'job.auditExport',
+  'taxonomy.import': 'job.taxonomyImport'
 };
 
 const labelText = (label: BulkLabel | string, translator: Translator) =>

@@ -39,6 +39,7 @@ import { createBulkActionJobs } from '@hyllahq/server/domain/bulkActions/bulkJob
 import { createQualityEvaluator } from '@hyllahq/server/domain/quality/qualityEvaluator';
 import { createSpellChecker } from '@hyllahq/server/spellcheck/spellCheckerRegistry';
 import { createAssetFetchJob } from '@hyllahq/server/domain/transfers/assetFetchJob';
+import { createTaxonomyImportJob } from '@hyllahq/server/domain/categories/taxonomy/taxonomyImportJob';
 import { createAuditExportJob } from '@hyllahq/server/domain/audit/auditExportJob';
 import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
 import { createWebhookDispatcher } from '@hyllahq/server/domain/webhooks/webhookDispatcher';
@@ -73,6 +74,7 @@ const main = async () => {
       ...createMaintenanceJobs(db, config),
       ...createTransferJobs(db),
       createAuditExportJob(db),
+      createTaxonomyImportJob(db),
       createAssetFetchJob(db, storage, config.assets),
       ...createBulkActionJobs(db),
       ...createAssetJobs(db, storage),

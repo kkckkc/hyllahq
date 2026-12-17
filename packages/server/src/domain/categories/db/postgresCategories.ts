@@ -1,5 +1,12 @@
+import type postgres from 'postgres';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
-import type { CategoriesDatabase, CategoryDb, CategoryTreeDb } from './categoriesDatabase';
+import type {
+  CategoriesDatabase,
+  CategoryDb,
+  CategoryMappingDb,
+  CategoryTreeDb,
+  TaxonomyUpdateDb
+} from './categoriesDatabase';
 
 export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements CategoriesDatabase {
   async listTrees(workspaceId: string) {
@@ -21,7 +28,9 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
 
   async updateTree(tree: CategoryTreeDb) {
     await this.sql`
-      UPDATE category_tree SET label = ${tree.label}, catalog_code = ${tree.catalog_code}
+      UPDATE category_tree SET label = ${tree.label}, catalog_code = ${tree.catalog_code},
+        source_version = ${tree.source_version}, source_hash = ${tree.source_hash},
+        retire_old_ids_on = ${tree.retire_old_ids_on}
       WHERE workspace_id = ${tree.workspace_id} AND code = ${tree.code}
     `.catch(normalizePostgresError);
   }
@@ -108,5 +117,115 @@ export class PostgresCategoriesDatabase extends PostgresDatabaseBase implements 
       RETURNING category_id
     `.catch(normalizePostgresError);
     return rows.length > 0;
+  }
+
+  async listPlacements(workspaceId: string, treeCode: string) {
+    return await this.sql<{ entity_id: string; category_id: string }[]>`
+      SELECT ec.entity_id, ec.category_id FROM entity_category ec
+      JOIN category c ON c.workspace_id = ec.workspace_id AND c.id = ec.category_id
+      WHERE c.workspace_id = ${workspaceId} AND c.tree_code = ${treeCode}
+      ORDER BY ec.entity_id, ec.category_id
+    `.catch(normalizePostgresError);
+  }
+
+  async saveImportedCategories(categories: CategoryDb[]) {
+    // Parameters of one statement are limited, so large taxonomies are written in batches
+    for (let start = 0; start < categories.length; start += 1000) {
+      await this.sql`
+        INSERT INTO category ${this.sql(categories.slice(start, start + 1000))}
+        ON CONFLICT (workspace_id, id) DO UPDATE SET
+          parent_id = excluded.parent_id, label = excluded.label,
+          sort_order = excluded.sort_order, retired_at = excluded.retired_at
+      `.catch(normalizePostgresError);
+    }
+  }
+
+  async listChildren(workspaceId: string, treeCode: string, parentId: string | null) {
+    return await this.sql<(CategoryDb & { has_children: boolean })[]>`
+      SELECT c.*, EXISTS (
+        SELECT 1 FROM category k WHERE k.workspace_id = c.workspace_id AND k.parent_id = c.id
+      ) AS has_children
+      FROM category c
+      WHERE c.workspace_id = ${workspaceId} AND c.tree_code = ${treeCode}
+        AND c.parent_id IS NOT DISTINCT FROM ${parentId}
+      ORDER BY c.sort_order, c.label, c.id
+    `.catch(normalizePostgresError);
+  }
+
+  async searchCategories(workspaceId: string, treeCode: string, query: string, limit: number) {
+    const pattern = `%${query.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
+    return await this.sql<CategoryDb[]>`
+      SELECT * FROM category
+      WHERE workspace_id = ${workspaceId} AND tree_code = ${treeCode} AND retired_at IS NULL
+        AND (lower(label) LIKE ${pattern} OR external_id = ${query})
+      ORDER BY length(label), label, id LIMIT ${limit}
+    `.catch(normalizePostgresError);
+  }
+
+  async deleteTreeCategories(workspaceId: string, treeCode: string) {
+    await this.sql`
+      UPDATE category SET parent_id = NULL
+      WHERE workspace_id = ${workspaceId} AND tree_code = ${treeCode}
+    `.catch(normalizePostgresError);
+    await this.sql`
+      DELETE FROM category WHERE workspace_id = ${workspaceId} AND tree_code = ${treeCode}
+    `.catch(normalizePostgresError);
+  }
+
+  async listMappings(workspaceId: string) {
+    return await this.sql<CategoryMappingDb[]>`
+      SELECT * FROM category_mapping WHERE workspace_id = ${workspaceId}
+      ORDER BY target_tree_code, category_id
+    `.catch(normalizePostgresError);
+  }
+
+  async setMapping(mapping: CategoryMappingDb) {
+    await this.sql`
+      INSERT INTO category_mapping ${this.sql(mapping)}
+      ON CONFLICT (workspace_id, category_id, target_tree_code) DO UPDATE SET
+        target_category_id = excluded.target_category_id, updated_at = excluded.updated_at,
+        updated_by = excluded.updated_by
+    `.catch(normalizePostgresError);
+  }
+
+  async removeMapping(workspaceId: string, categoryId: string, targetTreeCode: string) {
+    const rows = await this.sql`
+      DELETE FROM category_mapping
+      WHERE workspace_id = ${workspaceId} AND category_id = ${categoryId}
+        AND target_tree_code = ${targetTreeCode}
+      RETURNING category_id
+    `.catch(normalizePostgresError);
+    return rows.length > 0;
+  }
+
+  async listUpdates(workspaceId: string, treeCode: string) {
+    return await this.sql<TaxonomyUpdateDb[]>`
+      SELECT * FROM taxonomy_update
+      WHERE workspace_id = ${workspaceId} AND tree_code = ${treeCode}
+      ORDER BY created_at, id
+    `.catch(normalizePostgresError);
+  }
+
+  async getUpdate(workspaceId: string, id: string) {
+    const rows = await this.sql<TaxonomyUpdateDb[]>`
+      SELECT * FROM taxonomy_update WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async createUpdate(update: TaxonomyUpdateDb) {
+    const row = {
+      ...update,
+      changes: this.sql.json(update.changes as unknown as postgres.JSONValue),
+      kept: this.sql.json(update.kept)
+    };
+    await this.sql`INSERT INTO taxonomy_update ${this.sql(row)}`.catch(normalizePostgresError);
+  }
+
+  async setUpdateKept(workspaceId: string, id: string, kept: string[]) {
+    await this.sql`
+      UPDATE taxonomy_update SET kept = ${this.sql.json(kept)}
+      WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
   }
 }

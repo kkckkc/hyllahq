@@ -7,6 +7,7 @@ import { assetLinksRouter } from '../assets/assetLinksOrpc';
 import { attributesRouter } from '../attributes/attributesOrpc';
 import { catalogsRouter } from '../catalogs/catalogsOrpc';
 import { categoriesRouter } from '../categories/categoriesOrpc';
+import { createTaxonomiesRouter } from '../categories/taxonomiesOrpc';
 import { channelsRouter } from '../channels/channelsOrpc';
 import { entitiesRouter } from '../entities/entitiesOrpc';
 import { importSourcesRouter } from '../importSources/importSourcesOrpc';
@@ -43,6 +44,9 @@ export const createModelApi = (
     channels: createRouterClient(channelsRouter, { context: { ...context, storage } }).channels,
     categoryTrees: categories.categoryTrees,
     categories: categories.categories,
+    // Its size limit is for uploading taxonomies, which a model import does not do
+    categoryMappings: createRouterClient(createTaxonomiesRouter(db, 0), { context })
+      .categoryMappings,
     relationTypes: createRouterClient(relationsRouter, { context }).relationTypes,
     assetRoles: createRouterClient(assetLinksRouter, { context }).assetRoles,
     channelAssets: createRouterClient(assetDeliveryRouter, { context }).channelAssets,

@@ -47,6 +47,8 @@ export const audit: Translation<typeof en.audit> = {
   nounCatalog: 'katalog',
   nounCategoryTree: 'kategoriträd',
   nounCategory: 'kategori',
+  categoryMappings: 'Kategorimappningar',
+  nounCategoryMapping: 'kategorimappning',
   actorPerson: 'Person',
   actorToken: 'Token',
   actorSystem: 'System',

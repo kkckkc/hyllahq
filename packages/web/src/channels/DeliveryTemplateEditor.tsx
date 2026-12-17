@@ -23,6 +23,8 @@ const SOURCE_LABELS: Record<ColumnType, () => string> = {
   field: () => t('channels.deliveryExportedField'),
   entity_id: () => t('channels.deliverySourceEntityId'),
   level: () => t('channels.deliverySourceLevel'),
+  category_id: () => t('channels.deliverySourceCategoryId'),
+  category_path: () => t('channels.deliverySourceCategoryPath'),
   text: () => t('channels.deliverySourceText')
 };
 const SOURCES = Object.keys(SOURCE_LABELS) as ColumnType[];

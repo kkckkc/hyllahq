@@ -1,3 +1,4 @@
+import type { CategoryDb } from '../categories/db/categoriesDatabase';
 import { applicableMapping, overridesFor } from '@hyllahq/api-types/channelMappings';
 import {
   MODEL_FORMAT,
@@ -107,8 +108,12 @@ export const exportModel = async (
       .map(row => ({ channel: row.channel, attribute: attributeCode(row.attribute_id) }));
 
   const categories: ModelItem<'categories'>[] = [];
+  const categoryById = new Map<string, CategoryDb>();
   for (const tree of trees) {
     const rows = await db.categories.listCategories(workspace, tree.code);
+    for (const row of rows) categoryById.set(row.id, row);
+    // An imported taxonomy is not carried over: it is imported again from the channel's file
+    if (tree.source !== null) continue;
     const codes = new Map(rows.map(row => [row.id, row.code]));
     categories.push(
       ...rows.map(row => ({
@@ -120,6 +125,16 @@ export const exportModel = async (
       }))
     );
   }
+
+  const categoryMappings = (await db.categories.listMappings(workspace)).map(mapping => {
+    const source = categoryById.get(mapping.category_id)!;
+    return {
+      tree: source.tree_code,
+      category: source.code,
+      target_tree: mapping.target_tree_code,
+      target: categoryById.get(mapping.target_category_id)!.external_id!
+    };
+  });
 
   const channelItems: ModelItem<'channels'>[] = [];
   for (const channel of channels) {
@@ -246,9 +261,11 @@ export const exportModel = async (
       code: tree.code,
       label: tree.label,
       kind: tree.kind,
-      catalog: tree.catalog_code
+      catalog: tree.catalog_code,
+      source: tree.source
     })),
     categories,
+    category_mappings: categoryMappings,
     channels: channelItems,
     relation_types: (await db.relations.listTypes(workspace)).map(
       ({ workspace_id: _workspace, created_at: _created, ...type }) => type

@@ -80,6 +80,10 @@ for (const { driver, create, skip } of databases) {
         label: code,
         kind,
         catalog_code: catalogCode,
+        source: null,
+        source_version: null,
+        source_hash: null,
+        retire_old_ids_on: null,
         created_at: now
       };
       await db.categories.createTree(created);
@@ -100,6 +104,8 @@ for (const { driver, create, skip } of databases) {
         code,
         label: code,
         sort_order: sortOrder,
+        external_id: null,
+        retired_at: null,
         created_at: now
       };
       await db.categories.createCategory(created);
@@ -342,6 +348,107 @@ for (const { driver, create, skip } of databases) {
       expect(await db.categories.deleteCategory('default', parent)).toBe(false);
       expect(await db.categories.deleteTree('default', 'google')).toBe(true);
       expect(await db.categories.deleteTree('default', 'google')).toBe(false);
+    });
+
+    it('holds an imported taxonomy, its mappings and what a new version changed', async () => {
+      await db.categories.createTree({
+        workspace_id: 'default',
+        code: 'google',
+        label: 'Google',
+        kind: 'channel',
+        catalog_code: null,
+        source: 'google',
+        source_version: '1',
+        source_hash: 'a',
+        retire_old_ids_on: null,
+        created_at: now
+      });
+      await tree('master', 'master');
+      const own = await category('master', 'jackets');
+      const imported = (
+        externalId: string,
+        label: string,
+        parentId: string | null
+      ): CategoryDb => ({
+        workspace_id: 'default',
+        id: randomUUID(),
+        tree_code: 'google',
+        parent_id: parentId,
+        code: `c${externalId}`,
+        label,
+        sort_order: 0,
+        external_id: externalId,
+        retired_at: null,
+        created_at: now
+      });
+      const root = imported('1', 'Apparel', null);
+      const leaf = imported('2', 'Rain 100% Jackets', root.id);
+      await db.categories.saveImportedCategories([root, leaf]);
+      await db.categories.saveImportedCategories([
+        root,
+        { ...leaf, label: 'Rain Coats 100%', retired_at: now }
+      ]);
+      expect(await db.categories.getCategory('default', leaf.id)).toMatchObject({
+        label: 'Rain Coats 100%',
+        retired_at: now
+      });
+      expect(await db.categories.listChildren('default', 'google', null)).toMatchObject([
+        { id: root.id, has_children: true }
+      ]);
+      expect(await db.categories.listChildren('default', 'google', root.id)).toMatchObject([
+        { id: leaf.id, has_children: false }
+      ]);
+      // A retired category is not found, and wildcards are text
+      expect(await db.categories.searchCategories('default', 'google', '100%', 10)).toEqual([]);
+      await db.categories.saveImportedCategories([leaf]);
+      expect(
+        (await db.categories.searchCategories('default', 'google', '100%', 10)).map(c => c.id)
+      ).toEqual([leaf.id]);
+      expect(
+        (await db.categories.searchCategories('default', 'google', '1', 10)).map(c => c.id)
+      ).toEqual([root.id, leaf.id]);
+
+      const mapping = {
+        workspace_id: 'default',
+        category_id: own,
+        target_tree_code: 'google',
+        target_category_id: root.id,
+        updated_at: now,
+        updated_by: null
+      };
+      await db.categories.setMapping(mapping);
+      await db.categories.setMapping({ ...mapping, target_category_id: leaf.id });
+      expect(await db.categories.listMappings('default')).toEqual([
+        { ...mapping, target_category_id: leaf.id }
+      ]);
+
+      const update = {
+        workspace_id: 'default',
+        id: randomUUID(),
+        tree_code: 'google',
+        from_version: '1',
+        to_version: '2',
+        changes: [{ id: 'added-3', kind: 'added' as const, before: [], after: [] }],
+        kept: [],
+        created_at: now
+      };
+      await db.categories.createUpdate(update);
+      await db.categories.setUpdateKept('default', update.id, ['added-3']);
+      expect(await db.categories.listUpdates('default', 'google')).toEqual([
+        { ...update, kept: ['added-3'] }
+      ]);
+
+      const id = await entity();
+      await db.categories.addToCategory('default', id, leaf.id, now);
+      expect(await db.categories.listPlacements('default', 'google')).toEqual([
+        { entity_id: id, category_id: leaf.id }
+      ]);
+      expect(await codeOf(db.categories.deleteTreeCategories('default', 'google'))).toBe('foreign');
+      await db.categories.removeFromCategory('default', id, leaf.id);
+      await db.categories.deleteTreeCategories('default', 'google');
+      await db.categories.deleteTree('default', 'google');
+      expect(await db.categories.listMappings('default')).toEqual([]);
+      expect(await db.categories.getUpdate('default', update.id)).toBeNull();
     });
   });
 }

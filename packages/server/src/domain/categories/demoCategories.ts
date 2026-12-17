@@ -93,6 +93,8 @@ export const seedDemoCategories = async (db: DatabaseAdapter, workspaceId = 'def
           code: item.code,
           label: item.label,
           sort_order: index,
+          external_id: null,
+          retired_at: null,
           created_at: now
         });
         ids.set(`${treeCode}/${item.code}`, id);
@@ -108,6 +110,10 @@ export const seedDemoCategories = async (db: DatabaseAdapter, workspaceId = 'def
         label: tree.label,
         kind: tree.kind,
         catalog_code: null,
+        source: null,
+        source_version: null,
+        source_hash: null,
+        retire_old_ids_on: null,
         created_at: now
       });
       await addCategories(tree.code, tree.categories, null);

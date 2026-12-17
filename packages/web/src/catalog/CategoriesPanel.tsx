@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { categoriesQuery, categoryTreesQuery } from '../categories/categoryQueries';
 import { api } from '../lib/apiClient';
+import { ChannelCategories } from './ChannelCategories';
 import { assignableCategories, groupCategories } from './categoryGroups';
 import styles from './ClassificationPanel.module.css';
 import { CategoriesIcon, ClassificationSection, ErrorBanner } from './ClassificationSection';
@@ -25,8 +26,10 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
   } | null>(null);
   const assigned = useQuery(entityCategoriesQuery(workspace, entityId));
   const trees = useQuery(categoryTreesQuery(workspace));
+  // Imported taxonomies are searched, not listed: see ChannelCategories
+  const ownTrees = (trees.data ?? []).filter(tree => tree.source === null);
   const perTree = useQueries({
-    queries: (trees.data ?? []).map(tree => categoriesQuery(workspace, tree.code))
+    queries: ownTrees.map(tree => categoriesQuery(workspace, tree.code))
   });
   const all = perTree.flatMap(result => result.data ?? []);
 
@@ -80,9 +83,9 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
     });
   };
 
-  const groups = groupCategories(assigned.data ?? [], trees.data ?? [], all);
-  const options = assignableCategories(assigned.data ?? [], trees.data ?? [], all);
-  const total = assigned.data?.length ?? 0;
+  const groups = groupCategories(assigned.data ?? [], ownTrees, all);
+  const options = assignableCategories(assigned.data ?? [], ownTrees, all);
+  const total = groups.reduce((sum, group) => sum + group.categories.length, 0);
   const loadFailure = assigned.error ?? trees.error ?? perTree.find(result => result.error)?.error;
 
   return (
@@ -189,6 +192,7 @@ export const CategoriesPanel = ({ entityId, canEdit }: { entityId: string; canEd
       {groups.length === 0 && !assigned.isPending && (
         <p className={styles.empty}>{t('catalog.thisRecordIsNotIn2')}</p>
       )}
+      <ChannelCategories entityId={entityId} canEdit={canEdit} />
     </ClassificationSection>
   );
 };

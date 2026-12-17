@@ -30,6 +30,7 @@ export const itemKeys: Keys = {
   category_trees: item => item.code,
   categories: item => `${item.tree}/${item.code}`,
   channels: item => item.code,
+  category_mappings: item => `${item.tree}/${item.category}/${item.target_tree}`,
   relation_types: item => item.code,
   asset_roles: item => item.code,
   // Criteria have no code: what they judge tells them apart
@@ -415,7 +416,11 @@ export const diffModel = (
         : [];
       // A word is ignored in any case
       if (mine && (fields.length === 0 || section === 'ignored_words')) continue;
-      const note = notes.get(`${section}/${key}`);
+      const note =
+        notes.get(`${section}/${key}`) ??
+        (section === 'category_mappings'
+          ? 'Left out if the taxonomy has not been imported here'
+          : undefined);
       changes.push({
         section,
         key,

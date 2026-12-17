@@ -75,6 +75,9 @@ export const feedItem = (
   const [main, ...others] = entity.images ?? [];
   set('id', entity.entity_id);
   set('item_group_id', entity.group_id);
+  if (entity.category?.source === 'google') {
+    set('google_product_category', entity.category.external_id);
+  }
   set('image_link', main);
   set('additional_image_link', others.slice(0, MAX_ADDITIONAL_IMAGES));
   return item;
