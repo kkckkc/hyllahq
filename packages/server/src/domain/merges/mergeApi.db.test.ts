@@ -313,6 +313,33 @@ describe('merging records', () => {
     expect((await shown(holder.id, related)).value).toEqual([survivor.id]);
   });
 
+  it('moves channel signals to the survivor', async () => {
+    const [merged, survivor] = [await record(), await record()];
+    await db.locales.createChannel({
+      workspace_id: 'default',
+      code: 'web',
+      label: 'Web',
+      locale_codes: [],
+      catalog_code: null,
+      category_trees: [],
+      syndication_level: null,
+      currency_codes: [],
+      attribute_mappings: [],
+      templates: [],
+      created_at: now
+    });
+    await ok('POST', `${base}/channels/web/signals`, {
+      signals: [{ entity_id: merged.id, date: '2026-03-01', kind: 'rating', value: 4 }]
+    });
+
+    await merge(merged.id, survivor.id);
+
+    expect(await ok('GET', `${base}/entities/${survivor.id}/signals`)).toMatchObject({
+      items: [{ entity_id: survivor.id, value: 4 }],
+      total: 1
+    });
+  });
+
   it('moves asset links, and the picked asset keeps a single role', async () => {
     const [first, second, extra] = [await asset('a'), await asset('b'), await asset('c')];
     const survivor = await record();

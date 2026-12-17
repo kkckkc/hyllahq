@@ -7,6 +7,7 @@ import type { SystemSchedule } from './scheduling';
 type Retention = {
   securityEventRetentionDays: number;
   jobRunRetentionDays: number;
+  signalRetentionDays: number;
   auditRetentionDays?: number | undefined;
   webhooks: { deliveryRetentionDays: number };
 };
@@ -64,6 +65,15 @@ export const createMaintenanceJobs = (
     }
   },
   {
+    type: 'signals.purge',
+    payloadSchema: noPayload,
+    handler: async () => {
+      // By the date the signal is about, not when it arrived
+      const before = new Date(Date.now() - retention.signalRetentionDays * 86_400_000);
+      return { deleted: await db.signals.deleteSignalsBefore(before.toISOString().slice(0, 10)) };
+    }
+  },
+  {
     type: 'webhooks.purge-deliveries',
     payloadSchema: noPayload,
     handler: async () => {
@@ -94,6 +104,11 @@ export const maintenanceSchedules: SystemSchedule[] = [
     name: 'purge-spell-results',
     jobType: 'quality.purge-spell-results',
     recurrence: { type: 'daily', timeUtc: '03:45' }
+  },
+  {
+    name: 'purge-signals',
+    jobType: 'signals.purge',
+    recurrence: { type: 'daily', timeUtc: '04:00' }
   },
   {
     name: 'purge-webhook-deliveries',

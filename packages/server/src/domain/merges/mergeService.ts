@@ -449,8 +449,10 @@ const removeMerged = async (
       merged_by: context.actor,
       merged_at: new Date()
     });
-    // Its discussions go to the record that survives, before the delete would take them along
+    // Its discussions and signals go to the record that survives, before the delete would take
+    // them along
     await tx.comments.moveThreads(context.workspaceId, entity.id, target);
+    await tx.signals.moveSignals(context.workspaceId, entity.id, target);
     await tx.entities.deleteEntity(context.workspaceId, entity.id);
   }
 };

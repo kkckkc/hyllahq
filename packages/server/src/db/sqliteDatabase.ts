@@ -8,6 +8,7 @@ import { SqliteAuthDatabase } from '../domain/auth/db/sqliteAuth';
 import { SqliteCatalogsDatabase } from '../domain/catalogs/db/sqliteCatalogs';
 import { SqliteDeliveriesDatabase } from '../domain/deliveries/db/sqliteDeliveries';
 import { SqliteRejectionsDatabase } from '../domain/rejections/db/sqliteRejections';
+import { SqliteSignalsDatabase } from '../domain/signals/db/sqliteSignals';
 import { SqliteCategoriesDatabase } from '../domain/categories/db/sqliteCategories';
 import { SqliteMergesDatabase } from '../domain/merges/db/sqliteMerges';
 import { SqliteRelationsDatabase } from '../domain/relations/db/sqliteRelations';
@@ -55,6 +56,7 @@ const sqliteRepositories = (db: Database.Database): Omit<DatabaseAdapter, 'core'
   catalogs: new SqliteCatalogsDatabase(db),
   deliveries: new SqliteDeliveriesDatabase(db),
   rejections: new SqliteRejectionsDatabase(db),
+  signals: new SqliteSignalsDatabase(db),
   externalIdentifiers: new SqliteExternalIdentifiersDatabase(db),
   variants: new SqliteVariantsDatabase(db),
   categories: new SqliteCategoriesDatabase(db),
