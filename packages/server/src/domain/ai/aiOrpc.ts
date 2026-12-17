@@ -3,12 +3,16 @@ import {
   type AiClassification,
   type AiConfigInput,
   type AiProposal,
+  type AiTagProposal,
   AI_CLASSIFY_JOB_TYPE,
+  AI_EXTRACT_JOB_TYPE,
+  AI_TAG_JOB_TYPE,
   AI_GENERATE_CONTENT_JOB_TYPE,
   BUILT_IN_AI_PROVIDER,
   AI_MODEL_PROVIDERS,
   confidenceLevel
 } from '@hyllahq/api-types/aiContract';
+import { authorize } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { AppDependencies } from '../../app';
 import type { AiConfig } from '../../config';
@@ -25,6 +29,10 @@ import {
 } from '../aiSuggestions/classificationService';
 import { generateContentPayloadSchema } from '../aiSuggestions/generateContentJob';
 import { classifyPayloadSchema } from '../aiSuggestions/classifyJob';
+import { extractPayloadSchema } from '../aiSuggestions/extractJob';
+import { extractValues } from '../aiSuggestions/extractionService';
+import { tagPayloadSchema } from '../aiSuggestions/tagJob';
+import { askTags, reviewTag, storeTags } from '../aiSuggestions/tagService';
 import { orSuggestionHttpError, suggestionHttpError } from '../aiSuggestions/suggestionErrors';
 import { bulkLabelText } from '../bulkActions/bulkLabel';
 import { resolveSelection } from '../bulkActions/selection';
@@ -50,7 +58,13 @@ import {
 import { encryptSecret } from './aiEncryption';
 import { askModel, baseUrlProblem, defaultProvider, resolveModelSettings } from './aiModel';
 import { availableProviders, type AiDependencies, type AvailableProvider } from './aiProviders';
-import type { AiClassificationDb, AiConfigDb, AiProposalDb } from './db/aiDatabase';
+import type {
+  AiClassificationDb,
+  AiConfigDb,
+  AiProposalDb,
+  AiTagProposalDb
+} from './db/aiDatabase';
+import type { FileStorage } from '../../storage/fileStorage';
 
 const logger = createLogger('ai');
 
@@ -59,9 +73,10 @@ type Context = AiDependencies & {
   event: AuthenticatedEvent;
 };
 
-export const aiDependencies = (deps: AppDependencies): AiDependencies => ({
+export const aiDependencies = (deps: AppDependencies, storage: FileStorage): AiDependencies => ({
   config: deps.config.ai,
-  model: deps.aiModel ?? askModel
+  model: deps.aiModel ?? askModel,
+  storage
 });
 
 const base = implement(aiContract).$context<Context>().use(enforceAccess);
@@ -185,6 +200,14 @@ const toApiProposals = async (
       model: row.model,
       value: row.value,
       input: row.input,
+      source:
+        row.source_asset_id === null
+          ? null
+          : {
+              asset_id: row.source_asset_id,
+              name: row.source_name ?? '',
+              evidence: row.source_evidence
+            },
       status: row.status,
       current_value: await shownValue(db, workspace, address, reaches(row.entity_id)),
       stale:
@@ -323,6 +346,54 @@ const toApiClassifications = async (
   return result;
 };
 
+const toApiTagProposals = async (
+  context: Context,
+  workspace: string,
+  rows: AiTagProposalDb[]
+): Promise<AiTagProposal[]> => {
+  const { db } = context;
+  const canEdit = authorize(context.event.context.access!, 'data.edit');
+  const assets = new Map<string, Awaited<ReturnType<typeof db.assets.getAsset>>>();
+  const names = new Map<string, string>();
+  const person = async (id: string | null) => {
+    if (id === null) return null;
+    if (!names.has(id)) names.set(id, (await db.auth.getUser(id))?.display_name ?? id);
+    return { id, name: names.get(id)! };
+  };
+  const result: AiTagProposal[] = [];
+  for (const row of rows) {
+    if (!assets.has(row.asset_id)) {
+      assets.set(row.asset_id, await db.assets.getAsset(workspace, row.asset_id));
+    }
+    const asset = assets.get(row.asset_id);
+    if (!asset) continue;
+    result.push({
+      id: row.id,
+      asset: { id: asset.id, name: asset.name, has_thumbnail: asset.has_thumbnail },
+      tag: row.tag,
+      provider: row.provider,
+      model: row.model,
+      input: row.input,
+      status: row.status,
+      can_review: row.status === 'proposed' && canEdit,
+      requested_by: await person(row.requested_by),
+      created_at: row.created_at.toISOString(),
+      decided_by: await person(row.decided_by),
+      decided_at: row.decided_at?.toISOString() ?? null
+    });
+  }
+  return result;
+};
+
+/** The built-in provider, which is the one that reads files. */
+const fileProvider = async (context: Context, workspace: string) => {
+  const provider = (await availableProviders(context.db, workspace, context)).find(
+    candidate => candidate.code === BUILT_IN_AI_PROVIDER
+  );
+  if (!provider) throw badRequest('The AI model is unavailable');
+  return provider;
+};
+
 /** The provider to classify with: the one asked for, else the first that can. */
 const classifyingProvider = async (
   context: Context,
@@ -382,11 +453,12 @@ const router = base.router({
       await requireWorkspace(context.db, input.workspace);
       const providers = await availableProviders(context.db, input.workspace, context);
       return {
-        providers: providers.map(({ code, label, types, classify }) => ({
+        providers: providers.map(({ code, label, types, classify, extract }) => ({
           code,
           label,
           types: types === null ? null : [...types],
-          classifies: classify !== undefined
+          classifies: classify !== undefined,
+          extracts: extract !== undefined
         }))
       };
     }),
@@ -691,12 +763,167 @@ const router = base.router({
         }
       }
       return { results };
+    }),
+
+    extract: ai.extract.handler(async ({ input, context }) => {
+      const { workspace } = input;
+      await requireWorkspace(context.db, workspace);
+      const entity = found(
+        await context.db.entities.getEntity(workspace, input.id),
+        'Entity not found'
+      );
+      const provider = await fileProvider(context, workspace);
+      const { proposals, files } = await orSuggestionHttpError(
+        extractValues(
+          context.db,
+          { workspaceId: workspace, actor: context.event.context.user.id },
+          provider,
+          entity,
+          {
+            locale: input.locale ?? null,
+            attributeIds: input.attribute_ids ?? null,
+            missingOnly: input.missing_only,
+            instructions: input.instructions?.trim() || null,
+            access: context.event.context.access!,
+            storage: context.storage,
+            timeoutMs: context.config.timeoutMs
+          }
+        )
+      );
+      return { items: await toApiProposals(context, workspace, proposals), files };
+    }),
+
+    extractMany: ai.extractMany.handler(async ({ input, context }) => {
+      const { workspace } = input;
+      await requireWorkspace(context.db, workspace);
+      await fileProvider(context, workspace);
+      if (input.locale && !(await context.db.locales.getLocale(workspace, input.locale))?.enabled) {
+        throw badRequest(`Locale '${input.locale}' not found`);
+      }
+      const access = context.event.context.access!;
+      const ids = await resolveSelection(context.db, access, workspace, input.selection);
+      const labelParts = { action: { type: 'ai_extract' as const }, records: ids.length };
+      const run = await enqueueJob(
+        context.db,
+        { type: AI_EXTRACT_JOB_TYPE, payloadSchema: extractPayloadSchema, maxAttempts: 2 },
+        {
+          ids,
+          locale: input.locale ?? null,
+          attribute_ids: input.attribute_ids ?? null,
+          missing_only: input.missing_only,
+          instructions: input.instructions?.trim() || null,
+          label: bulkLabelText(labelParts, english),
+          labelParts,
+          reach: reachAtStart(access, 'bulk'),
+          token_grant: null,
+          token_id: tokenIdOf(context.event)
+        },
+        { workspaceId: workspace, createdBy: context.event.context.user.id }
+      );
+      return describeRun(context, run);
+    }),
+
+    suggestTags: ai.suggestTags.handler(async ({ input, context }) => {
+      const { workspace, id } = input;
+      await requireWorkspace(context.db, workspace);
+      const asset = found(await context.db.assets.getAsset(workspace, id), 'Asset not found');
+      const provider = await fileProvider(context, workspace);
+      const writer = { workspaceId: workspace, actor: context.event.context.user.id };
+      const rows = await orSuggestionHttpError(
+        askTags(context.db, writer, provider, asset, {
+          storage: context.storage,
+          timeoutMs: context.config.timeoutMs
+        })
+      );
+      await orSuggestionHttpError(
+        context.db.core.transaction(tx => storeTags(tx, writer, id, provider.code, rows))
+      );
+      return { items: await toApiTagProposals(context, workspace, rows) };
+    }),
+
+    suggestTagsMany: ai.suggestTagsMany.handler(async ({ input, context }) => {
+      const { workspace } = input;
+      await requireWorkspace(context.db, workspace);
+      await fileProvider(context, workspace);
+      const images: string[] = [];
+      for (const id of new Set(input.asset_ids)) {
+        if ((await context.db.assets.getAsset(workspace, id))?.kind === 'image') images.push(id);
+      }
+      if (images.length === 0) throw badRequest('None of the selected assets is an image');
+      const access = context.event.context.access!;
+      const labelParts = { action: { type: 'ai_tag_assets' as const }, records: images.length };
+      const run = await enqueueJob(
+        context.db,
+        { type: AI_TAG_JOB_TYPE, payloadSchema: tagPayloadSchema, maxAttempts: 2 },
+        {
+          asset_ids: images,
+          label: bulkLabelText(labelParts, english),
+          labelParts,
+          reach: reachAtStart(access, 'bulk'),
+          token_grant: null,
+          token_id: tokenIdOf(context.event)
+        },
+        { workspaceId: workspace, createdBy: context.event.context.user.id }
+      );
+      return describeRun(context, run);
+    }),
+
+    listTagProposals: ai.listTagProposals.handler(async ({ input, context }) => {
+      const { workspace, asset_id, status, cursor, limit } = input;
+      await requireWorkspace(context.db, workspace);
+      const rows = await context.db.ai.listTagProposals(workspace, {
+        asset_id,
+        status,
+        before: cursor === undefined ? undefined : parseCursor(cursor),
+        limit
+      });
+      return {
+        items: await toApiTagProposals(context, workspace, rows),
+        next_cursor: rows.length === limit ? cursorOf(rows.at(-1)!) : null
+      };
+    }),
+
+    reviewTagProposals: ai.reviewTagProposals.handler(async ({ input, context }) => {
+      const { workspace, ids, decision } = input;
+      await requireWorkspace(context.db, workspace);
+      const reviewer = {
+        workspaceId: workspace,
+        actor: context.event.context.user.id,
+        token: tokenIdOf(context.event),
+        changeSource: auditSourceOf(context.event)
+      };
+      const results = [];
+      // One at a time: each is its own change, and one that fails leaves the others be
+      for (const id of new Set(ids)) {
+        try {
+          await reviewTag(context.db, reviewer, id, decision);
+          results.push({
+            id,
+            status: decision === 'accept' ? ('accepted' as const) : ('rejected' as const),
+            stale: false,
+            error: null
+          });
+        } catch (error) {
+          const answer = suggestionHttpError(error);
+          if (!(answer instanceof ORPCError)) {
+            logger.error('Could not review a tag suggestion', error);
+          }
+          results.push({
+            id,
+            status: 'failed' as const,
+            stale: false,
+            error:
+              answer instanceof ORPCError ? answer.message : 'The suggestion could not be reviewed'
+          });
+        }
+      }
+      return { results };
     })
   }
 });
 
-export const createAiHandler = (deps: AppDependencies) => {
-  const dependencies = aiDependencies(deps);
+export const createAiHandler = (deps: AppDependencies, storage: FileStorage) => {
+  const dependencies = aiDependencies(deps, storage);
   return createOrpcHandler(router, event => ({
     ...dependencies,
     db: deps.db,

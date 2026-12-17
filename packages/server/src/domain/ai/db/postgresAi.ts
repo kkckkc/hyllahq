@@ -6,7 +6,9 @@ import type {
   AiDatabase,
   AiProposalDb,
   AiProposalKey,
-  AiProposalQuery
+  AiProposalQuery,
+  AiTagProposalDb,
+  AiTagProposalQuery
 } from './aiDatabase';
 
 export class PostgresAiDatabase extends PostgresDatabaseBase implements AiDatabase {
@@ -41,12 +43,13 @@ export class PostgresAiDatabase extends PostgresDatabaseBase implements AiDataba
     await this.sql`
       INSERT INTO ai_proposal (id, workspace_id, entity_id, attribute_id, locale, channel,
         provider, model, value, input, base_value, status, requested_by, created_at,
-        decided_by, decided_at)
+        decided_by, decided_at, source_asset_id, source_name, source_evidence)
       VALUES (${proposal.id}, ${proposal.workspace_id}, ${proposal.entity_id},
         ${proposal.attribute_id}, ${proposal.locale}, ${proposal.channel}, ${proposal.provider},
         ${proposal.model}, ${this.json(proposal.value)}, ${this.json(proposal.input)},
         ${this.json(proposal.base_value)}, ${proposal.status}, ${proposal.requested_by},
-        ${proposal.created_at}, ${proposal.decided_by}, ${proposal.decided_at})
+        ${proposal.created_at}, ${proposal.decided_by}, ${proposal.decided_at},
+        ${proposal.source_asset_id}, ${proposal.source_name}, ${proposal.source_evidence})
     `.catch(normalizePostgresError);
   }
 
@@ -134,6 +137,68 @@ export class PostgresAiDatabase extends PostgresDatabaseBase implements AiDataba
       UPDATE ai_classification SET entity_id = ${toEntity}
       WHERE workspace_id = ${workspaceId} AND entity_id = ${fromEntity}
     `.catch(normalizePostgresError);
+  }
+
+  async moveProposalSources(workspaceId: string, fromAsset: string, toAsset: string) {
+    await this.sql`
+      UPDATE ai_proposal SET source_asset_id = ${toAsset}
+      WHERE workspace_id = ${workspaceId} AND source_asset_id = ${fromAsset}
+    `.catch(normalizePostgresError);
+  }
+
+  async insertTagProposal(proposal: AiTagProposalDb) {
+    await this.sql`
+      INSERT INTO ai_tag_proposal (id, workspace_id, asset_id, tag, provider, model, input,
+        status, requested_by, created_at, decided_by, decided_at)
+      VALUES (${proposal.id}, ${proposal.workspace_id}, ${proposal.asset_id}, ${proposal.tag},
+        ${proposal.provider}, ${proposal.model}, ${this.json(proposal.input)}, ${proposal.status},
+        ${proposal.requested_by}, ${proposal.created_at}, ${proposal.decided_by},
+        ${proposal.decided_at})
+    `.catch(normalizePostgresError);
+  }
+
+  async getTagProposal(workspaceId: string, id: string) {
+    const rows = await this.sql<AiTagProposalDb[]>`
+      SELECT * FROM ai_tag_proposal WHERE workspace_id = ${workspaceId} AND id = ${id}
+    `.catch(normalizePostgresError);
+    return rows[0] ?? null;
+  }
+
+  async listTagProposals(workspaceId: string, query: AiTagProposalQuery) {
+    const rows = await this.sql<AiTagProposalDb[]>`
+      SELECT * FROM ai_tag_proposal
+      WHERE workspace_id = ${workspaceId} AND status = ${query.status}
+        ${query.asset_id === undefined ? this.sql`` : this.sql`AND asset_id = ${query.asset_id}`}
+        ${
+          query.before
+            ? this.sql`AND (created_at, id) < (${query.before.created_at}, ${query.before.id})`
+            : this.sql``
+        }
+      ORDER BY created_at DESC, id DESC LIMIT ${query.limit}
+    `.catch(normalizePostgresError);
+    return [...rows];
+  }
+
+  async closeTagProposal(
+    workspaceId: string,
+    id: string,
+    status: Exclude<AiTagProposalDb['status'], 'proposed'>,
+    decidedBy: string | null,
+    at: Date
+  ) {
+    const result = await this.sql`
+      UPDATE ai_tag_proposal SET status = ${status}, decided_by = ${decidedBy}, decided_at = ${at}
+      WHERE workspace_id = ${workspaceId} AND id = ${id} AND status = 'proposed'
+    `.catch(normalizePostgresError);
+    return result.count === 1;
+  }
+
+  async countOpenTagProposals(workspaceId: string) {
+    const rows = await this.sql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM ai_tag_proposal
+      WHERE workspace_id = ${workspaceId} AND status = 'proposed'
+    `.catch(normalizePostgresError);
+    return rows[0]?.count ?? 0;
   }
 
   async insertClassification(c: AiClassificationDb) {

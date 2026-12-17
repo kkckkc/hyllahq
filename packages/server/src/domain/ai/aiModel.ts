@@ -32,10 +32,15 @@ export type ModelSettings = {
   systemPrompt: string | null;
 };
 
+/** An image as a model is given it, base64 encoded. */
+export type ModelImage = { mimeType: string; data: string };
+
 export type ModelRequest = {
   settings: ModelSettings;
   system: string;
   prompt: string;
+  /** Shown to the model after the prompt; it needs a model that reads images */
+  images?: readonly ModelImage[];
   signal: AbortSignal;
 };
 
@@ -145,7 +150,7 @@ const adapterOf = ({ provider, model, apiKey, baseUrl, guarded }: ModelSettings)
         ...(guarded ? { fetch: guardedFetch } : {})
       });
 
-export const askModel: AiModel = async ({ settings, system, prompt, signal }) => {
+export const askModel: AiModel = async ({ settings, system, prompt, images = [], signal }) => {
   const abortController = new AbortController();
   const abort = () => abortController.abort(signal.reason);
   signal.addEventListener('abort', abort, { once: true });
@@ -153,7 +158,21 @@ export const askModel: AiModel = async ({ settings, system, prompt, signal }) =>
     const result = await chat({
       adapter: adapterOf(settings),
       systemPrompts: [system],
-      messages: [{ role: 'user', content: prompt }],
+      messages: [
+        {
+          role: 'user',
+          content:
+            images.length === 0
+              ? prompt
+              : [
+                  { type: 'text', content: prompt },
+                  ...images.map(({ mimeType, data }) => ({
+                    type: 'image' as const,
+                    source: { type: 'data' as const, value: data, mimeType }
+                  }))
+                ]
+        }
+      ],
       ...(settings.temperature === null
         ? {}
         : { modelOptions: { temperature: settings.temperature } }),

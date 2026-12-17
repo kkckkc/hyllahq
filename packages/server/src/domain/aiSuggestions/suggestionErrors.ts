@@ -1,5 +1,6 @@
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { ORPCError } from '@orpc/server';
+import { UnreadableFileError } from '../ai/fileContent';
 import { OwnershipError, ValueError } from '../values/valueService';
 import {
   SuggestionFailedError,
@@ -21,7 +22,11 @@ export const suggestionHttpError = (error: unknown) => {
   if (error instanceof OwnershipError) {
     return new ORPCError('FORBIDDEN', { message: error.message });
   }
-  if (error instanceof ValueError || error instanceof AttributeValueError) {
+  if (
+    error instanceof ValueError ||
+    error instanceof AttributeValueError ||
+    error instanceof UnreadableFileError
+  ) {
     return new ORPCError('BAD_REQUEST', { message: error.message });
   }
   return error;

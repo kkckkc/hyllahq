@@ -137,3 +137,37 @@
   align-items: center;
   gap: 0.375rem;
 }
+
+.evidence {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.tagProposals {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tagProposal {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.5rem;
+  border: 1px dashed var(--color-border);
+  border-radius: 0.375rem;
+}
+
+.tagProposal > span {
+  flex: 1;
+}
+
+.thumbnail {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.25rem;
+  object-fit: cover;
+}

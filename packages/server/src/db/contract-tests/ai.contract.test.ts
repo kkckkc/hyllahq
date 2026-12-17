@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { AiClassificationDb, AiConfigDb, AiProposalDb } from '../../domain/ai/db/aiDatabase';
+import type {
+  AiClassificationDb,
+  AiConfigDb,
+  AiProposalDb,
+  AiTagProposalDb
+} from '../../domain/ai/db/aiDatabase';
 import type { DatabaseAdapter } from '../database';
 import { databases } from './databases';
 
@@ -123,6 +128,9 @@ for (const { driver, create, skip } of databases) {
       value: 'Jacket',
       input: { prompt: 'Name it' },
       base_value: null,
+      source_asset_id: null,
+      source_name: null,
+      source_evidence: null,
       status: 'proposed',
       requested_by: null,
       created_at: at(1),
@@ -159,6 +167,92 @@ for (const { driver, create, skip } of databases) {
         await db.ai.insertProposal(stored);
         expect(await db.ai.getProposal('default', stored.id)).toEqual(stored);
       }
+    });
+
+    it('keeps the file a value was read from, and moves it with a merge', async () => {
+      const row = proposal({
+        source_asset_id: 'duplicate',
+        source_name: 'sheet.pdf',
+        source_evidence: 'Weight: 2 kg'
+      });
+      await db.ai.insertProposal(row);
+      expect(await db.ai.getProposal('default', row.id)).toEqual(row);
+      await db.ai.moveProposalSources('default', 'duplicate', 'original');
+      expect(await db.ai.getProposal('default', row.id)).toMatchObject({
+        source_asset_id: 'original',
+        source_name: 'sheet.pdf'
+      });
+    });
+
+    const asset = async () => {
+      const id = randomUUID();
+      await db.assets.createAsset({
+        id,
+        workspace_id: 'default',
+        kind: 'image',
+        name: 'photo.jpg',
+        content_type: 'image/jpeg',
+        size: 1,
+        sha256: id,
+        file_key: id,
+        width: 1,
+        height: 1,
+        duration_ms: null,
+        has_thumbnail: false,
+        tags: [],
+        source: 'uploaded',
+        licence: 'unknown',
+        licence_holder: null,
+        licence_note: null,
+        expires_at: null,
+        phash: null,
+        duplicate_of: null,
+        duplicate_kind: null,
+        duplicate_dismissed: false,
+        created_by: null,
+        updated_by: null,
+        created_at: at(0),
+        updated_at: at(0)
+      });
+      return id;
+    };
+
+    it('keeps tag proposals, one open per asset, tag and provider', async () => {
+      const assetId = await asset();
+      const tag = (overrides: Partial<AiTagProposalDb> = {}): AiTagProposalDb => ({
+        id: randomUUID(),
+        workspace_id: 'default',
+        asset_id: assetId,
+        tag: 'red',
+        provider: 'llm',
+        model: 'model-1',
+        input: { prompt: 'Tag it' },
+        status: 'proposed',
+        requested_by: null,
+        created_at: at(1),
+        decided_by: null,
+        decided_at: null,
+        ...overrides
+      });
+      const red = tag();
+      const boot = tag({ tag: 'boot', created_at: at(2) });
+      await db.ai.insertTagProposal(red);
+      await db.ai.insertTagProposal(boot);
+      await expect(db.ai.insertTagProposal(tag())).rejects.toMatchObject({ code: 'unique' });
+      expect(await db.ai.getTagProposal('default', red.id)).toEqual(red);
+      const list = async (query: object) =>
+        (await db.ai.listTagProposals('default', { status: 'proposed', limit: 10, ...query })).map(
+          row => row.id
+        );
+      expect(await list({})).toEqual([boot.id, red.id]);
+      expect(await list({ before: boot })).toEqual([red.id]);
+      expect(await list({ asset_id: 'other' })).toEqual([]);
+      expect(await db.ai.countOpenTagProposals('default')).toBe(2);
+      expect(await db.ai.closeTagProposal('default', red.id, 'rejected', null, at(3))).toBe(true);
+      expect(await db.ai.closeTagProposal('default', red.id, 'accepted', null, at(4))).toBe(false);
+      expect(await db.ai.countOpenTagProposals('default')).toBe(1);
+      await db.assets.deleteAsset('default', assetId);
+      expect(await db.ai.getTagProposal('default', boot.id)).toBeNull();
     });
 
     it('takes one open proposal of a provider for a value', async () => {

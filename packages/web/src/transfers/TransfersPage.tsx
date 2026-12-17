@@ -182,7 +182,10 @@ const RunPanel = ({ id }: { id: string }) => {
         </div>
         <div className={styles.tile}>
           <dt>
-            {data.ai_classification || data.ai_content_generation
+            {data.ai_classification ||
+            data.ai_content_generation ||
+            data.ai_extraction ||
+            data.ai_tagging
               ? t('transfers.withSuggestions')
               : t('transfers.changed')}
           </dt>
@@ -294,6 +297,20 @@ const RunPanel = ({ id }: { id: string }) => {
           </Link>
         </p>
       )}
+      {data.ai_extraction && (
+        <p>
+          <Link to="/$workspace/changes" params={{ workspace }} search={{ view: 'suggestions' }}>
+            {t('ai.reviewExtracted')}
+          </Link>
+        </p>
+      )}
+      {data.ai_tagging && (
+        <p>
+          <Link to="/$workspace/changes" params={{ workspace }} search={{ view: 'tags' }}>
+            {t('ai.reviewTags')}
+          </Link>
+        </p>
+      )}
       {data.ai_content_generation && (
         <p>
           <Link to="/$workspace/changes" params={{ workspace }} search={{ view: 'suggestions' }}>
@@ -304,7 +321,9 @@ const RunPanel = ({ id }: { id: string }) => {
       {data.can_manage &&
         data.kind === 'bulk' &&
         !data.ai_classification &&
-        !data.ai_content_generation && <BulkChanges id={id} changed={data.progress.changed} />}
+        !data.ai_content_generation &&
+        !data.ai_extraction &&
+        !data.ai_tagging && <BulkChanges id={id} changed={data.progress.changed} />}
       {data.can_manage && (
         <section className={styles.errors} aria-labelledby="record-errors">
           <h3 id="record-errors" className={styles.sectionTitle}>

@@ -12,7 +12,8 @@ export const CHANGE_VIEWS = [
   'pending',
   'all',
   'suggestions',
-  'classifications'
+  'classifications',
+  'tags'
 ] as const;
 export type ChangeView = (typeof CHANGE_VIEWS)[number];
 
@@ -40,7 +41,7 @@ export const changeRequestsQuery = (workspace: string, search: ChangesSearch) =>
     },
     placeholderData: keepPreviousData,
     // AI suggestions are not change requests, and are listed by their own queries
-    enabled: search.view !== 'suggestions' && search.view !== 'classifications'
+    enabled: !['suggestions', 'classifications', 'tags'].includes(search.view ?? '')
   });
 
 export const changeRequestQuery = (workspace: string, id: string) =>

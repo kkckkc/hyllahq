@@ -190,8 +190,8 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createCommentsHandler(deps.db));
   app.use(createTasksHandler(deps.db));
   app.use(createSavedViewsHandler(deps.db));
-  app.use(createExtensionsHandler(deps));
-  app.use(createAiHandler(deps));
+  app.use(createExtensionsHandler(deps, storage));
+  app.use(createAiHandler(deps, storage));
   app.use(createModelTransferHandler(deps.db, storage));
 
   return app;

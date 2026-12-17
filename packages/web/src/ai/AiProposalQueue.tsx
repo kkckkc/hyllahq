@@ -20,6 +20,7 @@ import styles from './Ai.module.css';
 import { providerLabel, shownValue } from './aiFormat';
 import { proposalQueueQuery, useReviewProposals } from './aiQueries';
 import { ModelInput } from './ModelInput';
+import { SourceNote } from './SourceNote';
 
 /** The most one review call takes. */
 const BATCH = 100;
@@ -172,6 +173,7 @@ export const AiProposalQueue = () => {
                     model: proposal.model
                   })}
                 </div>
+                {proposal.source && <SourceNote source={proposal.source} />}
                 <ModelInput input={proposal.input} />
               </TableCell>
             </TableRow>

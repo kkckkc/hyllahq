@@ -84,12 +84,16 @@ describe('the model a workspace uses', () => {
 describe('a call of a model', () => {
   let server: Server;
   let requests = 0;
+  let sent = '';
   let url: string;
 
   beforeAll(async () => {
     server = createServer((request, response) => {
       requests += 1;
-      request.resume();
+      sent = '';
+      request.on('data', part => {
+        sent += String(part);
+      });
       response.writeHead(200, { 'content-type': 'text/event-stream' });
       const chunk = (delta: object, finish: string | null) =>
         `data: ${JSON.stringify({
@@ -123,6 +127,29 @@ describe('a call of a model', () => {
     };
     return askModel({ settings, system: 's', prompt: 'p', signal: AbortSignal.timeout(20_000) });
   };
+
+  it('shows the model images after the prompt', async () => {
+    const settings: ModelSettings = {
+      provider: 'openai',
+      apiKey: 'sk',
+      baseUrl: url,
+      guarded: false,
+      model: 'm',
+      temperature: null,
+      systemPrompt: null
+    };
+    await askModel({
+      settings,
+      system: 's',
+      prompt: 'p',
+      images: [{ mimeType: 'image/jpeg', data: 'aGVsbG8=' }],
+      signal: AbortSignal.timeout(20_000)
+    });
+    expect(JSON.parse(sent).messages.at(-1).content).toMatchObject([
+      { type: 'text', text: 'p' },
+      { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,aGVsbG8=' } }
+    ]);
+  });
 
   it('gives the text of the answer', async () => {
     expect(await ask(false)).toBe('Hello');

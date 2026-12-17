@@ -41,6 +41,9 @@ export const viewLabels = {
   get classifications() {
     return t('ai.classifications');
   },
+  get tags() {
+    return t('ai.suggestedTags');
+  },
   get all() {
     return t('changes.viewAll');
   }

@@ -16,6 +16,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { AiClassificationQueue } from '../ai/AiClassificationQueue';
 import { AiProposalQueue } from '../ai/AiProposalQueue';
+import { AiTagQueue } from '../ai/AiTagQueue';
 import { errorMessage } from '../attributes/attributeQueries';
 import { useCanSomewhere } from '../auth/workspaceAccess';
 import { currentUserQuery } from '../auth/session';
@@ -265,7 +266,7 @@ export const ChangesPage = ({
   const canApprove = useCanSomewhere('data.approve');
   const user = useQuery(currentUserQuery).data;
   const view = search.view ?? 'awaiting';
-  const isAiView = view === 'suggestions' || view === 'classifications';
+  const isAiView = view === 'suggestions' || view === 'classifications' || view === 'tags';
   const changes = useQuery(changeRequestsQuery(workspace, search));
   const page = search.page ?? 1;
   const total = changes.data?.total ?? 0;
@@ -303,6 +304,7 @@ export const ChangesPage = ({
       </div>
       {view === 'suggestions' && <AiProposalQueue />}
       {view === 'classifications' && <AiClassificationQueue />}
+      {view === 'tags' && <AiTagQueue />}
       {!isAiView &&
         changes.data &&
         (total === 0 ? (

@@ -1,18 +1,37 @@
 import { AI_ATTRIBUTE_TYPES, BUILT_IN_AI_PROVIDER } from '@hyllahq/api-types/aiContract';
+import { type MeasurementFamily, unitsInFamily } from '@hyllahq/api-types/measurementUnits';
 import type { Suggestion, SuggestionRequest } from '../../plugins/aiProviders';
 import type { AiModel, ModelSettings } from './aiModel';
 
-const FORMATS: Record<(typeof AI_ATTRIBUTE_TYPES)[number], string> = {
+export const FORMATS: Record<(typeof AI_ATTRIBUTE_TYPES)[number], string> = {
   text: 'a string of one line of plain text',
   rich_text: 'a string of plain text, which may have paragraphs',
   number: 'a number, without unit',
   boolean: 'true or false',
   select: 'the code of one of the options of the attribute',
-  multi_select: 'an array of codes of options of the attribute'
+  multi_select: 'an array of codes of options of the attribute',
+  measurement: 'an object {"amount": a number, "unit": one of the units of the attribute}'
 };
 
-const isSupported = (type: string): type is (typeof AI_ATTRIBUTE_TYPES)[number] =>
+export const isSupported = (type: string): type is (typeof AI_ATTRIBUTE_TYPES)[number] =>
   (AI_ATTRIBUTE_TYPES as readonly string[]).includes(type);
+
+/** An attribute as a model is told of it. */
+export const describeAttribute = ({
+  code,
+  label,
+  description,
+  type,
+  config
+}: SuggestionRequest['attribute']) => ({
+  code,
+  label,
+  description,
+  constraints: config,
+  ...(type === 'measurement'
+    ? { units: unitsInFamily((config as { family: MeasurementFamily }).family) }
+    : {})
+});
 
 export const buildPrompt = (request: SuggestionRequest, systemPrompt: string | null) => {
   const { attribute, locale, channel, values, instructions } = request;
@@ -28,12 +47,7 @@ export const buildPrompt = (request: SuggestionRequest, systemPrompt: string | n
     ...(systemPrompt ? [systemPrompt] : [])
   ].join('\n');
   const prompt = [
-    `Attribute: ${JSON.stringify({
-      code: attribute.code,
-      label: attribute.label,
-      description: attribute.description,
-      constraints: attribute.config
-    })}`,
+    `Attribute: ${JSON.stringify(describeAttribute(attribute))}`,
     ...(locale === '*' ? [] : [`Write in the language of the locale ${locale}.`]),
     ...(channel === '*' ? [] : [`The value is for the sales channel '${channel}'.`]),
     `Record, by attribute code: ${JSON.stringify(values)}`,

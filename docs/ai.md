@@ -4,7 +4,7 @@ AI output is never applied directly: it is stored as a proposal, and a person ac
 
 ## Providers
 
-The built-in provider `llm` asks a language model. It writes text, rich text, number, yes/no, select
+The built-in provider `llm` asks a language model. It writes text, rich text, number, measurement, yes/no, select
 and multi-select values. Plugins add their own providers (see [plugins](plugins.md#ai-providers));
 their codes have a dot, so the two never clash.
 
@@ -74,6 +74,29 @@ channel's settings. Generated output exceeding a channel or attribute limit is r
 job, including for a single record. The Jobs page reports progress and field errors. The valid
 proposals go through the existing AI suggestions review workflow, with the prompt and model stored
 as provenance. Cancel and resume continue from the last committed batch of records.
+
+## Extraction from files
+
+The built-in provider can also read the files of a record (#53); plugin providers cannot, and
+`GET .../ai/status` tells which can (`extracts`). Images need a model that reads images.
+
+- `POST .../entities/{id}/ai/extract` reads the images and PDF documents the record has, inherited
+  ones included and hidden ones not, documents first and at most five. `locale` says where
+  localizable values are written and which language version of a document is read, `attribute_ids`
+  and `missing_only` (default) which attributes are filled. Channel-specific values are not written.
+- `POST .../ai/extract` does the same for a selection of records, in a job of type `bulk.ai_extract`.
+- The model is asked once per file, only for what the files before did not tell, so each value has
+  one source. The proposal keeps the file and a short quote (`source`), also after it is accepted.
+- The text of a PDF is extracted on the server (at most 50 pages and 60 000 characters); a PDF
+  without text, such as a scan, is reported. Images are sent as JPEG of at most 2048 px. Files over
+  20 MB are not read. The file's content is not stored with the proposal.
+
+## Image tags
+
+`POST .../assets/{id}/ai/tags` asks for tags of an image, and `POST .../ai/tags` for many in a job of
+type `bulk.ai_tag_assets`. The model is told the tags in use. Proposals are kept in
+`ai_tag_proposal`, listed by `GET .../ai/tag-proposals`, and added to the asset only when accepted
+with `POST .../ai/tag-proposals/review`. Replacing the asset's file drops the open ones.
 
 ## Classification
 

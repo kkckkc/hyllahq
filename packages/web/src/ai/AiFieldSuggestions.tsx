@@ -18,6 +18,7 @@ import {
   useSuggestValue
 } from './aiQueries';
 import { ModelInput } from './ModelInput';
+import { SourceNote } from './SourceNote';
 
 const ProposalItem = ({
   proposal,
@@ -59,6 +60,7 @@ const ProposalItem = ({
         {t('ai.replaces', { value: shownValue(proposal.current_value, proposal.attribute.type) })}
       </span>
       {proposal.stale && <span className={styles.meta}>{t('ai.changedSince')}</span>}
+      {proposal.source && <SourceNote source={proposal.source} />}
       <ModelInput input={proposal.input} />
       {proposal.can_review && (
         <div className={styles.actions}>

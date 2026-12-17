@@ -143,6 +143,7 @@ describe('home attention', () => {
     expect(await get<HomeAttention>(`${base}/home/attention`)).toEqual({
       change_requests: 0,
       ai_proposals: 0,
+      ai_tags: 0,
       ai_classifications: 0,
       conflicts: 0,
       rejected_records: 1,

@@ -107,11 +107,12 @@ const router = base.router({
         access: accessOf(context)
       };
       const today = dateOf(new Date());
-      const [requests, proposals, classifications, conflicts, channels, expiring] =
+      const [requests, proposals, classifications, tags, conflicts, channels, expiring] =
         await Promise.all([
           visibleRequests(db, actor, { status: 'pending' }, true),
           countProposals(context, workspace),
           countClassifications(context, workspace),
+          db.ai.countOpenTagProposals(workspace),
           db.conflicts
             .listConflicts(workspace, { status: 'open' })
             .then(open => readableConflicts(context, workspace, open)),
@@ -132,6 +133,7 @@ const router = base.router({
         change_requests: requests.length,
         ai_proposals: proposals,
         ai_classifications: classifications,
+        ai_tags: Math.min(tags, HOME_PROPOSALS_COUNTED),
         conflicts: conflicts.length,
         rejected_records: channels.reduce((sum, channel) => sum + channel.rejected, 0),
         licences_expiring: expiring.total
