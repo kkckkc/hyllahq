@@ -70,6 +70,9 @@ export const translations = {
   jobStopped: 'Job cancelled',
   couldNotUpdateJob: 'Could not update the job',
   sourceService: 'Translation service ({{service}})',
+  sourceAi: 'AI translation',
+  aiNote:
+    'AI translations are sent for approval, one request per record. At most {{count, num}} values are translated in one job.',
   returnedBy: 'Returned by',
   sentBy: 'Sent by',
   returned: 'Returned',

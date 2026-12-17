@@ -82,8 +82,14 @@ const jobParams = workspaceParam.extend({ id: z.string() });
 /** The most values one job to a translation service takes. */
 export const MAX_TRANSLATION_JOB_VALUES = 5000;
 
+/** The built-in service that translates with the AI model of the workspace. */
+export const AI_TRANSLATION_SERVICE = 'ai';
+
+/** The most values one job to the AI model takes. */
+export const MAX_AI_TRANSLATION_JOB_VALUES = 500;
+
 export const translationServiceSchema = z.object({
-  code: z.string().describe('The code of the service, `<plugin>.<code>`'),
+  code: z.string().describe('The code of the service: `ai`, or `<plugin>.<code>`'),
   label: z.string()
 });
 
@@ -247,7 +253,9 @@ export const translationsContract = {
       .route({
         method: 'GET',
         path: '/workspaces/{workspace}/translations/services',
-        description: 'The translation services that plugins add, which values can be sent to'
+        description:
+          'The translation services values can be sent to: `ai` when the workspace has an AI ' +
+          'model, and those that plugins add'
       })
       .input(workspaceParam)
       .output(z.array(translationServiceSchema)),
@@ -260,7 +268,9 @@ export const translationsContract = {
           'Sends values to translate into the locale to a translation service, as one job. ' +
           `Without items, every missing and outdated value the caller may edit is sent (at most ${MAX_TRANSLATION_JOB_VALUES}); ` +
           'values already at a service or in review are left out. The job server sends the job ' +
-          'and then checks it regularly, writing translations as they are returned'
+          'and then checks it regularly, writing translations as they are returned. The `ai` ' +
+          `service takes at most ${MAX_AI_TRANSLATION_JOB_VALUES} values, translates them in the job itself ` +
+          'and always submits them for approval, as one change request per record'
       })
       .input(
         localeParams.extend({

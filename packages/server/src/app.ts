@@ -149,7 +149,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createRecordsHandler(deps.db));
   app.use(createValuesHandler(deps.db));
   app.use(createChangeRequestsHandler(deps.db));
-  app.use(createTranslationsHandler(deps.db));
+  app.use(createTranslationsHandler(deps.db, deps.config.ai));
   app.use(createConflictsHandler(deps.db));
   app.use(createValidationHandler(deps.db));
   app.use(createChannelReadinessHandler(deps.db));

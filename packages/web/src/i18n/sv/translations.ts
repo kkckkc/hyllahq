@@ -73,6 +73,9 @@ export const translations: Translation<typeof en.translations> = {
   jobStopped: 'Jobbet avbröts',
   couldNotUpdateJob: 'Kunde inte uppdatera jobbet',
   sourceService: 'Översättningstjänst ({{service}})',
+  sourceAi: 'AI-översättning',
+  aiNote:
+    'AI-översättningar skickas för godkännande, en begäran per post. Högst {{count, num}} värden översätts i ett jobb.',
   returnedBy: 'Översatt av',
   sentBy: 'Skickat av',
   returned: 'Tillbaka',

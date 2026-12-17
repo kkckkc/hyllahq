@@ -91,7 +91,7 @@ const main = async () => {
       createViewWatchJob(db),
       createConnectorJob(db),
       createApplyRuleJob(db),
-      createTranslationSendJob(db),
+      createTranslationSendJob(db, { config: config.ai, model: askModel }),
       createTranslationPollJob(db),
       createDeliveryJob(db, config),
       createReleaseJob(db),

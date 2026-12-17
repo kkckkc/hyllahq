@@ -7,6 +7,7 @@ import { loadServerConfig } from '@hyllahq/server/config';
 import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
+import { askModel } from '@hyllahq/server/domain/ai/aiModel';
 import { enqueueJob } from '@hyllahq/server/domain/jobs/enqueueJob';
 import {
   createTranslationPollJob,
@@ -78,7 +79,10 @@ const login = async (username: string) => {
 const runJobs = async () => {
   const server = createJobServer({
     db,
-    definitions: [createTranslationSendJob(db), createTranslationPollJob(db)],
+    definitions: [
+      createTranslationSendJob(db, { config: config.ai, model: askModel }),
+      createTranslationPollJob(db)
+    ],
     id: 'worker',
     name: 'Worker',
     maxConcurrency: 1,

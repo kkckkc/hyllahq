@@ -304,8 +304,8 @@
         request. The record stays as it is, and the value is listed as in review until the request is decided.
 
     - @id:hh.localization.translation-services
-      Users can send what is left to translate into a language to a translation service that a plugin adds, from
-      the Translations page or the API, and get the translations back without typing them in.
+      Users can send what is left to translate into a language to a translation service, the AI model or one that
+      a plugin adds, from the Translations page or the API, and get the translations back without typing them in.
       - @id:hh.localization.translation-services.jobs
         A job takes the missing and outdated values the user may edit, optionally of one entity type, and they
         leave the queue while the service works on them. Each job shows its status and how many values were
@@ -313,11 +313,17 @@
         returned back in the queue.
       - @id:hh.localization.translation-services.return
         Returned translations are written to the records as they arrive, replacing outdated translations, or
-        submitted for approval when the language requires review. A translation whose source changed while it
+        submitted for approval when the language requires review or the AI model made them. A translation whose source changed while it
         was at the service shows as outdated.
       - @id:hh.localization.translation-services.provenance
         A returned translation shows which service and job it came from, who sent it, when it was returned,
         the source it was translated from and what the service told about it, such as the translator.
+
+    - @id:hh.localization.ai-translation
+      When the workspace has an AI model, users can have it translate the missing and outdated values of a
+      language, up to 500 in one translation job. The translations are always submitted for approval, one change
+      request per record, also when the language does not require review. An approved value shows that it is an
+      AI translation, the model and what it was translated from.
 
     - @id:hh.localization.completeness
       Every record is scored for each channel and locale as the share of the values its channels require that are

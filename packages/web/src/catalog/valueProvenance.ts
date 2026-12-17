@@ -3,8 +3,10 @@ import {
   isAiSource,
   isRuleSource,
   isTranslationSource,
+  translationSource,
   UI_SOURCE
 } from '@hyllahq/api-types/attributeOwnership';
+import { AI_TRANSLATION_SERVICE } from '@hyllahq/api-types/translationsContract';
 import { providerLabel } from '../ai/aiFormat';
 import type { ValueProvenance } from '@hyllahq/api-types/valuesContract';
 import { relativeTime } from './relativeTime';
@@ -19,6 +21,7 @@ export const sourceLabel = (source: string, ruleNames?: ReadonlyMap<string, stri
     const code = source.slice('rule:'.length);
     return t('rules.sourceRule', { name: ruleNames?.get(code) ?? code });
   }
+  if (source === translationSource(AI_TRANSLATION_SERVICE)) return t('translations.sourceAi');
   if (isTranslationSource(source)) {
     return t('translations.sourceService', { service: source.slice('translation:'.length) });
   }
