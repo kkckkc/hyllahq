@@ -163,6 +163,9 @@ export const askValue = async (
       ...(suggestion.input === undefined ? {} : { sent: suggestion.input })
     },
     base_value: base,
+    source_asset_id: null,
+    source_name: null,
+    source_evidence: null,
     status: 'proposed',
     requested_by: context.actor ?? null,
     created_at: new Date(),

@@ -3,6 +3,7 @@ import { extensionsContract } from '@hyllahq/api-types/extensionsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { AppDependencies } from '../../app';
 import type { DatabaseAdapter } from '../../db/database';
+import type { FileStorage } from '../../storage/fileStorage';
 import { findConnector } from '../../plugins/extensions';
 import { listInstalledPlugins } from '../../plugins/serverPlugin';
 import { type AuthenticatedEvent, auditSourceOf, tokenIdOf } from '../../middleware/auth';
@@ -223,8 +224,8 @@ const router = base.router({
   }
 });
 
-export const createExtensionsHandler = (deps: AppDependencies) => {
-  const dependencies = aiDependencies(deps);
+export const createExtensionsHandler = (deps: AppDependencies, storage: FileStorage) => {
+  const dependencies = aiDependencies(deps, storage);
   return createOrpcHandler(router, event => ({
     ...dependencies,
     db: deps.db,

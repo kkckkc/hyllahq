@@ -654,8 +654,8 @@
       model, a temperature and instructions for every suggestion. A workspace without a key of its
       own can use the installation's.
     - @id:hh.ai.suggest
-      Users who may edit a text, rich text, number, yes/no or select value can ask for a suggestion
-      on the record page, with instructions of their own. The model is given only what the user may
+      Users who may edit a text, rich text, number, measurement, yes/no or select value can ask for a
+      suggestion on the record page, with instructions of their own. The model is given only what the user may
       read. Nothing changes until the suggestion is accepted.
     - @id:hh.ai.review
       Suggestions are accepted or rejected on the record page, or many at once in the AI suggestions
@@ -665,6 +665,16 @@
     - @id:hh.ai.provenance
       A value from a suggestion shows that it came from AI, who accepted it, the model and what the
       model was given; so does a suggested category or family, before and after it is decided.
+    - @id:hh.ai.extract
+      Users who may edit a record can have AI read attribute values from the images and PDF documents
+      linked to it, from the record or for many selected records in a background job. By default only
+      attributes without a value are filled, localizable ones in a chosen locale. Each value found is a
+      suggestion that names the file it came from and what in it says so, before and after it is
+      accepted. PDFs without a text layer, such as scans, are reported as unreadable.
+    - @id:hh.ai.image-tags
+      Users who may edit assets can ask AI to suggest tags for an image, or for many selected images in
+      a background job. Suggested tags are accepted or rejected on the asset or in the Suggested tags
+      view of the Changes page, and only accepted ones are added.
     - @id:hh.ai.content-generation
       Administrators configure a tone of voice and character limits for titles, descriptions and bullet points
       per channel, mapping them to localizable, channel-scoped attributes. Users can generate any of those

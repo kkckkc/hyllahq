@@ -160,3 +160,84 @@ export const useReviewClassifications = () => {
       ])
   });
 };
+
+export type ExtractOptions = {
+  locale?: string;
+  missing_only: boolean;
+  instructions: string | null;
+};
+
+export const useExtract = () => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...options }: ExtractOptions & { id: string }) =>
+      api.ai.extract({ workspace, id, ...options }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: proposalsKey(workspace) })
+  });
+};
+
+export const useExtractMany = () => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ selection, ...options }: ExtractOptions & { selection: BulkSelection }) =>
+      api.ai.extractMany({ workspace, selection, ...options }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: transfersKey(workspace) })
+  });
+};
+
+// Tag proposals are keyed under the assets, so that a change to an asset refreshes them
+const tagProposalsKey = (workspace: string) => ['assets', workspace, 'ai-tags'] as const;
+
+/** The open tag proposals of one asset. */
+export const assetTagProposalsQuery = (workspace: string, assetId: string) =>
+  queryOptions({
+    queryKey: [...tagProposalsKey(workspace), assetId],
+    queryFn: () =>
+      api.ai.listTagProposals({ workspace, asset_id: assetId, status: 'proposed', limit: 100 })
+  });
+
+/** Every open tag proposal of the workspace, newest first. */
+export const tagQueueQuery = (workspace: string) =>
+  infiniteQueryOptions({
+    queryKey: [...tagProposalsKey(workspace), 'queue'],
+    queryFn: ({ pageParam }) =>
+      api.ai.listTagProposals({
+        workspace,
+        status: 'proposed',
+        limit: 50,
+        ...(pageParam === null ? {} : { cursor: pageParam })
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: page => page.next_cursor
+  });
+
+export const useSuggestTags = () => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.ai.suggestTags({ workspace, id }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: tagProposalsKey(workspace) })
+  });
+};
+
+export const useSuggestTagsMany = () => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (assetIds: string[]) => api.ai.suggestTagsMany({ workspace, asset_ids: assetIds }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: transfersKey(workspace) })
+  });
+};
+
+export const useReviewTags = () => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { ids: string[]; decision: 'accept' | 'reject' }) =>
+      api.ai.reviewTagProposals({ workspace, ...input }),
+    // Accepting changes the tags of assets
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['assets', workspace] })
+  });
+};

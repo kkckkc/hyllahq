@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { recordProposalsQuery } from '../ai/aiQueries';
 import { ModelInput } from '../ai/ModelInput';
+import { SourceNote } from '../ai/SourceNote';
 import { errorMessage } from '../attributes/attributeQueries';
 import { resolutionActions, resolvedMessage } from '../conflicts/conflictFormat';
 import { useResolveConflict } from '../conflicts/conflictQueries';
@@ -67,7 +68,12 @@ const AcceptedInput = ({
   const proposal = accepted.data?.items.find(
     item => item.locale === locale && item.channel === channel && `ai:${item.provider}` === source
   );
-  return proposal ? <ModelInput input={proposal.input} /> : null;
+  return proposal ? (
+    <>
+      {proposal.source && <SourceNote source={proposal.source} />}
+      <ModelInput input={proposal.input} />
+    </>
+  ) : null;
 };
 
 /**

@@ -4,6 +4,7 @@ import { ORPCError } from '@orpc/server';
 import { z } from 'zod';
 import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
+import { mapLimited } from '../../utils/mapLimited';
 import { availableProviders, type AiDependencies } from '../ai/aiProviders';
 import { recordNames } from '../bulkActions/runRecords';
 import type { JobRecordErrorInput } from '../jobs/db/jobsDatabase';
@@ -40,24 +41,6 @@ type Checkpoint = { index: number };
 type Outcome =
   | { entityId: string; answer: AskedClassification }
   | { entityId: string; problem: string; code: string };
-
-/** Runs `work` over the items, at most `limit` at a time, keeping their order. */
-const mapLimited = async <T, R>(
-  items: readonly T[],
-  limit: number,
-  work: (item: T) => Promise<R>
-) => {
-  const results: R[] = new Array(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const index = next++;
-      results[index] = await work(items[index]!);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return results;
-};
 
 /**
  * Classifies the selected records, storing what the provider proposes for people to review.

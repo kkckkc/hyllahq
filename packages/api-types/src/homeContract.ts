@@ -20,6 +20,10 @@ export const homeAttentionSchema = z.object({
     .describe(
       `Categories and families AI proposes for records the caller may see, counted up to ${HOME_PROPOSALS_COUNTED}`
     ),
+  ai_tags: z
+    .number()
+    .int()
+    .describe(`Tags AI proposes for assets, counted up to ${HOME_PROPOSALS_COUNTED}`),
   conflicts: z.number().int().describe('Open conflicts the caller can read'),
   rejected_records: z
     .number()

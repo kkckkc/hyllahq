@@ -96,6 +96,10 @@ export const en = {
     aiGenerateContent_other: 'Generate content for {{count, num}} records',
     aiClassify_one: 'Suggest classification for {{count, num}} record',
     aiClassify_other: 'Suggest classification for {{count, num}} records',
+    aiExtract_one: 'Extract attributes for {{count, num}} record',
+    aiExtract_other: 'Extract attributes for {{count, num}} records',
+    aiTagAssets_one: 'Suggest tags for {{count, num}} image',
+    aiTagAssets_other: 'Suggest tags for {{count, num}} images',
     undo: 'Undo: {{label}}'
   }
 };

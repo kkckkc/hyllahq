@@ -6,7 +6,9 @@ import type {
   AiDatabase,
   AiProposalDb,
   AiProposalKey,
-  AiProposalQuery
+  AiProposalQuery,
+  AiTagProposalDb,
+  AiTagProposalQuery
 } from './aiDatabase';
 
 const mapConfig = (row: Record<string, unknown>): AiConfigDb => ({
@@ -20,6 +22,13 @@ const mapProposal = (row: Record<string, unknown>): AiProposalDb => ({
   value: JSON.parse(row['value'] as string),
   input: JSON.parse(row['input'] as string),
   base_value: JSON.parse(row['base_value'] as string),
+  created_at: new Date(row['created_at'] as string),
+  decided_at: row['decided_at'] === null ? null : new Date(row['decided_at'] as string)
+});
+
+const mapTagProposal = (row: Record<string, unknown>): AiTagProposalDb => ({
+  ...(row as unknown as AiTagProposalDb),
+  input: JSON.parse(row['input'] as string),
   created_at: new Date(row['created_at'] as string),
   decided_at: row['decided_at'] === null ? null : new Date(row['decided_at'] as string)
 });
@@ -68,8 +77,8 @@ export class SqliteAiDatabase extends SqliteDatabaseBase implements AiDatabase {
     this.run(
       `INSERT INTO ai_proposal (id, workspace_id, entity_id, attribute_id, locale, channel,
          provider, model, value, input, base_value, status, requested_by, created_at,
-         decided_by, decided_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         decided_by, decided_at, source_asset_id, source_name, source_evidence)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         proposal.id,
         proposal.workspace_id,
@@ -86,7 +95,10 @@ export class SqliteAiDatabase extends SqliteDatabaseBase implements AiDatabase {
         proposal.requested_by,
         proposal.created_at.toISOString(),
         proposal.decided_by,
-        proposal.decided_at?.toISOString() ?? null
+        proposal.decided_at?.toISOString() ?? null,
+        proposal.source_asset_id,
+        proposal.source_name,
+        proposal.source_evidence
       ]
     );
   }
@@ -181,6 +193,88 @@ export class SqliteAiDatabase extends SqliteDatabaseBase implements AiDatabase {
       'UPDATE ai_classification SET entity_id = ? WHERE workspace_id = ? AND entity_id = ?',
       [toEntity, workspaceId, fromEntity]
     );
+  }
+
+  async moveProposalSources(workspaceId: string, fromAsset: string, toAsset: string) {
+    this.run(
+      'UPDATE ai_proposal SET source_asset_id = ? WHERE workspace_id = ? AND source_asset_id = ?',
+      [toAsset, workspaceId, fromAsset]
+    );
+  }
+
+  async insertTagProposal(proposal: AiTagProposalDb) {
+    this.run(
+      `INSERT INTO ai_tag_proposal (id, workspace_id, asset_id, tag, provider, model, input,
+         status, requested_by, created_at, decided_by, decided_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        proposal.id,
+        proposal.workspace_id,
+        proposal.asset_id,
+        proposal.tag,
+        proposal.provider,
+        proposal.model,
+        JSON.stringify(proposal.input ?? null),
+        proposal.status,
+        proposal.requested_by,
+        proposal.created_at.toISOString(),
+        proposal.decided_by,
+        proposal.decided_at?.toISOString() ?? null
+      ]
+    );
+  }
+
+  async getTagProposal(workspaceId: string, id: string) {
+    return this.get(
+      'SELECT * FROM ai_tag_proposal WHERE workspace_id = ? AND id = ?',
+      [workspaceId, id],
+      mapTagProposal
+    );
+  }
+
+  async listTagProposals(workspaceId: string, query: AiTagProposalQuery) {
+    const conditions = ['workspace_id = ?', 'status = ?'];
+    const params: unknown[] = [workspaceId, query.status];
+    if (query.asset_id !== undefined) {
+      conditions.push('asset_id = ?');
+      params.push(query.asset_id);
+    }
+    if (query.before) {
+      conditions.push('(created_at, id) < (?, ?)');
+      params.push(query.before.created_at.toISOString(), query.before.id);
+    }
+    return this.all(
+      `SELECT * FROM ai_tag_proposal WHERE ${conditions.join(' AND ')}
+       ORDER BY created_at DESC, id DESC LIMIT ?`,
+      [...params, query.limit],
+      mapTagProposal
+    );
+  }
+
+  async closeTagProposal(
+    workspaceId: string,
+    id: string,
+    status: Exclude<AiTagProposalDb['status'], 'proposed'>,
+    decidedBy: string | null,
+    at: Date
+  ) {
+    return (
+      this.run(
+        `UPDATE ai_tag_proposal SET status = ?, decided_by = ?, decided_at = ?
+         WHERE workspace_id = ? AND id = ? AND status = 'proposed'`,
+        [status, decidedBy, at.toISOString(), workspaceId, id]
+      ).changes === 1
+    );
+  }
+
+  async countOpenTagProposals(workspaceId: string) {
+    const count = this.get(
+      `SELECT count(*) AS count FROM ai_tag_proposal
+       WHERE workspace_id = ? AND status = 'proposed'`,
+      [workspaceId],
+      row => Number(row['count'])
+    );
+    return count ?? 0;
   }
 
   async insertClassification(classification: AiClassificationDb) {

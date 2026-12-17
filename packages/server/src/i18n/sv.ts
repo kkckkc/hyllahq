@@ -100,6 +100,10 @@ export const sv: Translation<typeof en> = {
     aiGenerateContent_other: 'Generera innehåll för {{count, num}} poster',
     aiClassify_one: 'Föreslå klassificering för {{count, num}} post',
     aiClassify_other: 'Föreslå klassificering för {{count, num}} poster',
+    aiExtract_one: 'Hämta attribut för {{count, num}} post',
+    aiExtract_other: 'Hämta attribut för {{count, num}} poster',
+    aiTagAssets_one: 'Föreslå taggar för {{count, num}} bild',
+    aiTagAssets_other: 'Föreslå taggar för {{count, num}} bilder',
     undo: 'Ångra: {{label}}'
   }
 };

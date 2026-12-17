@@ -20,7 +20,8 @@ export const AI_ATTRIBUTE_TYPES = [
   'number',
   'boolean',
   'select',
-  'multi_select'
+  'multi_select',
+  'measurement'
 ] as const;
 
 /** The most proposals one review call takes. */
@@ -74,9 +75,17 @@ export const aiProviderSchema = z.object({
     .array(z.string())
     .nullable()
     .describe('The attribute types it can write; null when it does not say'),
-  classifies: z.boolean().describe('Whether it can propose categories and families')
+  classifies: z.boolean().describe('Whether it can propose categories and families'),
+  extracts: z.boolean().describe('Whether it can read files: values of records and tags of images')
 });
 export type AiProviderInfo = z.infer<typeof aiProviderSchema>;
+
+export const aiProposalSourceSchema = z.object({
+  asset_id: z.string().describe('The asset the value was read from, which may have been deleted'),
+  name: z.string().describe('The name the asset had when it was read'),
+  evidence: z.string().nullable().describe('What in the file says so')
+});
+export type AiProposalSource = z.infer<typeof aiProposalSourceSchema>;
 
 export const aiProposalSchema = z.object({
   id: z.string(),
@@ -88,6 +97,7 @@ export const aiProposalSchema = z.object({
   model: z.string(),
   value: z.unknown(),
   input: z.unknown().describe('What the model was given: the request and, for a model, the prompt'),
+  source: aiProposalSourceSchema.nullable().describe('The file of a value extracted from one'),
   status: aiProposalStatusSchema,
   current_value: z.unknown().describe('What the record shows the caller now; null for nothing'),
   stale: z.boolean().describe('The record shows something else than when the value was proposed'),
@@ -203,6 +213,58 @@ export const generateContentOptionsSchema = z.object({
   missing_only: z.boolean().default(true)
 });
 export type GenerateContentOptions = z.infer<typeof generateContentOptionsSchema>;
+
+/** The job types of reading files; followed on the Jobs page as bulk actions. */
+export const AI_EXTRACT_JOB_TYPE = 'bulk.ai_extract';
+export const AI_TAG_JOB_TYPE = 'bulk.ai_tag_assets';
+
+/** The most files of a record that are read in one extraction. */
+export const AI_EXTRACT_MAX_FILES = 5;
+
+/** The most assets one tagging job takes. */
+export const AI_TAG_MAX_ASSETS = 1000;
+
+const extractOptions = {
+  locale: z
+    .string()
+    .optional()
+    .describe(
+      'The locale localizable values are written at, and whose language version of a document is read; defaults to the main locale'
+    ),
+  attribute_ids: z
+    .array(z.string())
+    .min(1)
+    .optional()
+    .describe('Only these attributes; every one the record has when left out'),
+  missing_only: z.boolean().default(true).describe('Only attributes without a value'),
+  instructions: z.string().max(2000).nullable().default(null)
+};
+
+/** What came of reading one file of a record. */
+export const AI_FILE_STATUSES = ['read', 'no_text', 'unsupported', 'too_large', 'failed'] as const;
+export const aiFileResultSchema = z.object({
+  asset_id: z.string(),
+  name: z.string(),
+  status: z.enum(AI_FILE_STATUSES),
+  error: z.string().nullable()
+});
+export type AiFileResult = z.infer<typeof aiFileResultSchema>;
+
+export const aiTagProposalSchema = z.object({
+  id: z.string(),
+  asset: z.object({ id: z.string(), name: z.string(), has_thumbnail: z.boolean() }),
+  tag: z.string(),
+  provider: z.string(),
+  model: z.string(),
+  input: z.unknown().describe('What the model was given'),
+  status: aiProposalStatusSchema,
+  can_review: z.boolean().describe('Whether the caller may accept or reject it'),
+  requested_by: z.object({ id: z.string(), name: z.string() }).nullable(),
+  created_at: z.string(),
+  decided_by: z.object({ id: z.string(), name: z.string() }).nullable(),
+  decided_at: z.string().nullable()
+});
+export type AiTagProposal = z.infer<typeof aiTagProposalSchema>;
 
 const workspaceParam = z.object({ workspace: z.string() });
 
@@ -328,6 +390,79 @@ export const aiContract = {
           ids: z.array(z.string()).min(1).max(AI_REVIEW_MAX),
           decision: z.enum(['accept', 'reject']),
           overwrite_stale: z.boolean().default(false)
+        })
+      )
+      .output(z.object({ results: z.array(aiReviewResultSchema) })),
+    extract: oc
+      .meta(access({ capability: 'data.edit', entity: ['id'] }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/entities/{id}/ai/extract',
+        description:
+          'Reads the images and PDF documents of a record and stores the values found as proposals to review, each with its source file'
+      })
+      .input(workspaceParam.extend({ id: z.string(), ...extractOptions }))
+      .output(z.object({ items: z.array(aiProposalSchema), files: z.array(aiFileResultSchema) })),
+    extractMany: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/ai/extract',
+        description: 'Extracts values from the files of the selected records in a job'
+      })
+      .input(workspaceParam.extend({ selection: bulkSelectionSchema, ...extractOptions }))
+      .output(transferRunSchema),
+    suggestTags: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/assets/{id}/ai/tags',
+        description:
+          'Asks for tags of an image, stored as proposals to review. Replaces the earlier open ones of the asset'
+      })
+      .input(workspaceParam.extend({ id: z.string() }))
+      .output(z.object({ items: z.array(aiTagProposalSchema) })),
+    suggestTagsMany: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/ai/tags',
+        description: 'Asks for tags of the images among the assets in a job'
+      })
+      .input(
+        workspaceParam.extend({ asset_ids: z.array(z.string()).min(1).max(AI_TAG_MAX_ASSETS) })
+      )
+      .output(transferRunSchema),
+    listTagProposals: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/ai/tag-proposals',
+        description: 'Proposed tags of assets, newest first'
+      })
+      .input(
+        workspaceParam.extend({
+          asset_id: z.string().optional(),
+          status: aiProposalStatusSchema.default('proposed'),
+          cursor: z.string().optional(),
+          limit: z.coerce.number().int().min(1).max(100).default(50)
+        })
+      )
+      .output(
+        z.object({ items: z.array(aiTagProposalSchema), next_cursor: z.string().nullable() })
+      ),
+    reviewTagProposals: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/ai/tag-proposals/review',
+        description:
+          'Accepts or rejects proposed tags, each on its own. Accepting adds the tag to the asset'
+      })
+      .input(
+        workspaceParam.extend({
+          ids: z.array(z.string()).min(1).max(AI_REVIEW_MAX),
+          decision: z.enum(['accept', 'reject'])
         })
       )
       .output(z.object({ results: z.array(aiReviewResultSchema) }))

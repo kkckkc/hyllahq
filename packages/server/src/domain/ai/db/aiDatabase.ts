@@ -32,6 +32,10 @@ export type AiProposalDb = {
   input: unknown;
   /** What the record showed when the value was asked for; null for nothing */
   base_value: unknown;
+  /** The file the value was read from, with its name then; null when it was not read from one */
+  source_asset_id: string | null;
+  source_name: string | null;
+  source_evidence: string | null;
   status: AiProposalStatus;
   requested_by: string | null;
   created_at: Date;
@@ -90,6 +94,30 @@ export type AiClassificationQuery = {
   limit: number;
 };
 
+/** A tag a provider proposes for an asset. */
+export type AiTagProposalDb = {
+  id: string;
+  workspace_id: string;
+  asset_id: string;
+  tag: string;
+  provider: string;
+  model: string;
+  input: unknown;
+  status: AiProposalStatus;
+  requested_by: string | null;
+  created_at: Date;
+  decided_by: string | null;
+  decided_at: Date | null;
+};
+
+export type AiTagProposalQuery = {
+  asset_id?: string;
+  status: AiProposalStatus;
+  /** Only proposals older than this one */
+  before?: { created_at: Date; id: string };
+  limit: number;
+};
+
 export type AiDatabase = {
   getConfig(workspaceId: string): Promise<AiConfigDb | null>;
   saveConfig(config: AiConfigDb): Promise<void>;
@@ -114,6 +142,24 @@ export type AiDatabase = {
    * family and provider.
    */
   moveProposals(workspaceId: string, fromEntity: string, toEntity: string, at: Date): Promise<void>;
+
+  /** Makes the values read from one asset point at another, as a merge of assets does. */
+  moveProposalSources(workspaceId: string, fromAsset: string, toAsset: string): Promise<void>;
+
+  /** Throws a `unique` DatabaseError when the provider already proposes the tag there. */
+  insertTagProposal(proposal: AiTagProposalDb): Promise<void>;
+  getTagProposal(workspaceId: string, id: string): Promise<AiTagProposalDb | null>;
+  /** Newest first. */
+  listTagProposals(workspaceId: string, query: AiTagProposalQuery): Promise<AiTagProposalDb[]>;
+  /** Decides an open proposal; false when it is no longer open. */
+  closeTagProposal(
+    workspaceId: string,
+    id: string,
+    status: Exclude<AiProposalStatus, 'proposed'>,
+    decidedBy: string | null,
+    at: Date
+  ): Promise<boolean>;
+  countOpenTagProposals(workspaceId: string): Promise<number>;
 
   /** Throws a `unique` DatabaseError when the provider already proposes the same there. */
   insertClassification(classification: AiClassificationDb): Promise<void>;

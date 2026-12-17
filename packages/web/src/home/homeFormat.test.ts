@@ -18,6 +18,7 @@ describe('attentionCards', () => {
         change_requests: 2,
         ai_proposals: 3,
         ai_classifications: 1,
+        ai_tags: 0,
         conflicts: 0,
         rejected_records: 4,
         licences_expiring: 0

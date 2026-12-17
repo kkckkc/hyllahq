@@ -317,6 +317,13 @@ export const replaceAssetFile = async (
       if (file.kind === 'image') {
         // Whatever was found of the old file does not hold for the new one
         await tx.assetDelivery.setWhiteBackground(workspaceId, id, null);
+        for (const proposal of await tx.ai.listTagProposals(workspaceId, {
+          asset_id: id,
+          status: 'proposed',
+          limit: 100
+        })) {
+          await tx.ai.closeTagProposal(workspaceId, proposal.id, 'replaced', userId, new Date());
+        }
         await enqueueRenditions(tx, workspaceId, id);
       }
       // Alt text and the asset rules of channels depend on the kind

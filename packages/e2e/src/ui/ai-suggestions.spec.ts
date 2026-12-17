@@ -2,16 +2,27 @@ import { expect, test } from '@playwright/test';
 import { createJobServer } from '../../../job-server/src/worker';
 import { loadServerConfig } from '../../../server/src/config';
 import { createSqliteDatabase } from '../../../server/src/db/sqliteDatabase';
+import { testPdf } from '../../../server/src/domain/ai/testPdf';
+import { createMemoryStorage } from '../../../server/src/storage/memoryStorage';
 import { askModel } from '../../../server/src/domain/ai/aiModel';
 import { createGenerateContentJob } from '../../../server/src/domain/aiSuggestions/generateContentJob';
 import { e2eEnv } from '../support/env';
+
+/** A small red PNG. */
+const PHOTO =
+  'iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAIAAAADnC86AAAACXBIWXMAAAPoAAAD6AG1e1JrAAAARUlEQVRYhe3YsQkAMAwDwd9/Ng2VHdykOXBvELYeqdWXyeJIPceVd4qBjGUGEsFisBgsDhaDxWBxsCgtJpinipjypbMGD4yM+z0gokmtAAAAAElFTkSuQmCC';
 
 const runGeneration = async () => {
   const db = createSqliteDatabase(e2eEnv['SQLITE_PATH']!);
   const server = createJobServer({
     db,
     definitions: [
-      createGenerateContentJob(db, { config: loadServerConfig(e2eEnv).ai, model: askModel })
+      createGenerateContentJob(db, {
+        config: loadServerConfig(e2eEnv).ai,
+        model: askModel,
+        // Generating content reads no files
+        storage: createMemoryStorage()
+      })
     ],
     id: 'ai-content-e2e',
     name: 'Content generation test worker',
@@ -139,4 +150,59 @@ test('configures channel content generation and reviews a generated title', asyn
   await proposal.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Accept selected' }).click();
   await expect(proposal).toBeHidden();
+});
+
+// The stub reads the brand 'Extracted brand' from any file, and tags any image 'stub-tag'
+test('extracts a value from a file of a record, and tags an image', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Product', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'New record' }).click();
+  const name = `E2E extract ${Date.now()}`;
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Create record' }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+  const entityId = new URL(page.url()).pathname.split('/').at(-1)!;
+
+  const base = '/api/workspaces/default';
+  const upload = async (file: string, type: string, data: Buffer) => {
+    const response = await page.request.post(`${base}/assets`, {
+      headers: { 'content-type': type, 'content-disposition': `attachment; filename="${file}"` },
+      data
+    });
+    expect(response.ok()).toBe(true);
+    return ((await response.json()) as { id: string }).id;
+  };
+  const sheetName = `sheet-${Date.now()}.pdf`;
+  const sheet = await upload(
+    sheetName,
+    'application/pdf',
+    Buffer.from(testPdf([`Brand: ${name}`]))
+  );
+  const linked = await page.request.post(`${base}/entities/${entityId}/assets`, {
+    data: { asset_id: sheet, role: 'certificate' }
+  });
+  expect(linked.ok()).toBe(true);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Extract from files' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(dialog.getByText('1 suggestion to review.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).first().click();
+  const proposal = page.getByRole('region', { name: 'Suggested for Brand' });
+  await expect(proposal.getByRole('link', { name: sheetName })).toBeVisible();
+  await expect(proposal.getByText('Stub evidence')).toBeVisible();
+  await proposal.getByRole('button', { name: 'Accept' }).click();
+  await expect(page.getByLabel('Brand', { exact: true })).toHaveValue('Extracted brand');
+
+  const photoName = `photo-${Date.now()}.png`;
+  await upload(photoName, 'image/png', Buffer.from(PHOTO, 'base64'));
+  await page.goto(`/default/assets?q=${photoName}`);
+  const details = page.getByRole('complementary', { name: 'Asset details' });
+  await details.getByRole('button', { name: 'Suggest tags' }).click();
+  await details.getByRole('button', { name: 'Accept the tag stub-tag' }).click();
+  await expect(details.getByRole('button', { name: 'Remove tag stub-tag' })).toBeVisible();
 });

@@ -42,6 +42,7 @@ import { BUILT_IN_AI_PROVIDER } from '@hyllahq/api-types/aiContract';
 import { GenerateContentDialog, hasContentGeneration } from '../ai/GenerateContentDialog';
 import { aiStatusQuery } from '../ai/aiQueries';
 import { ClassifyManyDialog } from '../ai/ClassifyManyDialog';
+import { ExtractDialog } from '../ai/ExtractDialog';
 import { selectedText } from './bulk/bulkText';
 import { selectionOf, useRecordSelection } from './bulk/recordSelection';
 import { filterOf } from './searchFilter';
@@ -176,6 +177,7 @@ export const CatalogPage = ({
   const selection = useRecordSelection(JSON.stringify([entityTypeId, filter]));
   const [bulkOpen, setBulkOpen] = useState(false);
   const [classifyOpen, setClassifyOpen] = useState(false);
+  const [extractOpen, setExtractOpen] = useState(false);
   const [generateOpen, setGenerateOpen] = useState(false);
   const providers = useQuery(aiStatusQuery(workspace)).data?.providers ?? [];
   const canGenerate =
@@ -551,6 +553,16 @@ export const CatalogPage = ({
                       {t('ai.generateContent')}
                     </Button>
                   )}
+                  {canEdit && providers.some(provider => provider.extracts) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      tone="neutral"
+                      onClick={() => setExtractOpen(true)}
+                    >
+                      {t('ai.extractFromFiles')}
+                    </Button>
+                  )}
                   {canEdit && canClassify && (
                     <Button
                       size="sm"
@@ -736,6 +748,13 @@ export const CatalogPage = ({
           selection={selectionOf(entityTypeId, selection, filter)}
           selectionLabel={selectedText(selectedCount)}
           onClose={() => setGenerateOpen(false)}
+        />
+      )}
+      {extractOpen && (
+        <ExtractDialog
+          target={{ selection: selectionOf(entityTypeId, selection, filter) }}
+          label={selectedText(selectedCount)}
+          onClose={() => setExtractOpen(false)}
         />
       )}
       {classifyOpen && (

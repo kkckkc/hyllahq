@@ -14,7 +14,11 @@ export const attentionCards = (attention: HomeAttention): AttentionCard[] =>
     [
       {
         key: 'reviews',
-        count: attention.change_requests + attention.ai_proposals + attention.ai_classifications,
+        count:
+          attention.change_requests +
+          attention.ai_proposals +
+          attention.ai_classifications +
+          attention.ai_tags,
         tone: 'review'
       },
       { key: 'conflicts', count: attention.conflicts, tone: 'warn' },

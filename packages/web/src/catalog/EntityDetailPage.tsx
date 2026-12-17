@@ -1,6 +1,7 @@
 import { BUILT_IN_AI_PROVIDER } from '@hyllahq/api-types/aiContract';
 import { GenerateContentDialog, hasContentGeneration } from '../ai/GenerateContentDialog';
 import { aiStatusQuery } from '../ai/aiQueries';
+import { ExtractDialog } from '../ai/ExtractDialog';
 import { statusLabel } from './statusLabel';
 import { format, t } from '../i18n/i18n';
 import { isUiEditable } from '@hyllahq/api-types/attributeOwnership';
@@ -159,10 +160,12 @@ export const EntityDetailPage = ({
   const locales = useQuery(localesQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
   const [generateOpen, setGenerateOpen] = useState(false);
+  const [extractOpen, setExtractOpen] = useState(false);
+  const aiProviders = useQuery(aiStatusQuery(workspace)).data?.providers ?? [];
   const canGenerate =
-    (useQuery(aiStatusQuery(workspace)).data?.providers ?? []).some(
-      provider => provider.code === BUILT_IN_AI_PROVIDER
-    ) && (channels.data ?? []).some(hasContentGeneration);
+    aiProviders.some(provider => provider.code === BUILT_IN_AI_PROVIDER) &&
+    (channels.data ?? []).some(hasContentGeneration);
+  const canExtract = aiProviders.some(provider => provider.extracts);
   const attributes = useQuery(attributesQuery(workspace));
   const groups = useQuery(attributeGroupsQuery(workspace));
   const family = useQuery({
@@ -567,6 +570,23 @@ export const EntityDetailPage = ({
           <span className={styles.current}>{title}</span>
         </nav>
         <span className={styles.spacer} />
+        {canEditValues && canExtract && tab === 'content' && (
+          <Button
+            variant="outline"
+            disabled={pendingCount > 0}
+            onClick={() => setExtractOpen(true)}
+          >
+            {t('ai.extractFromFiles')}
+          </Button>
+        )}
+        {extractOpen && (
+          <ExtractDialog
+            target={{ entityId }}
+            label={title}
+            initialLocale={locale}
+            onClose={() => setExtractOpen(false)}
+          />
+        )}
         {canEditValues && canGenerate && tab === 'content' && (
           <Button
             variant="outline"

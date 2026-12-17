@@ -27,6 +27,8 @@ import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import { assetFileUrl, assetThumbnailUrl } from './assetFiles';
 import { BulkLinkDialog } from './BulkLinkDialog';
+import { AssetTagSuggestions } from '../ai/AssetTagSuggestions';
+import { aiStatusQuery, useSuggestTagsMany } from '../ai/aiQueries';
 import {
   assetFacts,
   duplicateWarning,
@@ -506,6 +508,7 @@ const Details = ({ asset, canEdit }: { asset: Asset; canEdit: boolean }) => {
       <div className={styles.block}>
         <span className={styles.label}>{t('assets.tags')}</span>
         <TagEditor asset={asset} canEdit={canEdit} />
+        <AssetTagSuggestions asset={asset} canEdit={canEdit} />
       </div>
       <div className={styles.block}>
         <span className={styles.label}>{t('assets.usedIn')}</span>
@@ -588,6 +591,7 @@ export const AssetLibraryPage = ({
   const deleteUnused = useDeleteUnused(workspace);
   const toasts = useToast();
   const [checked, setChecked] = useState<string[]>([]);
+  const suggestTags = useSuggestTagsMany();
   const [confirmingBulk, setConfirmingBulk] = useState(false);
   const [bulkLinking, setBulkLinking] = useState(false);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
@@ -656,7 +660,12 @@ export const AssetLibraryPage = ({
     search.usage !== undefined ||
     search.duplicates !== undefined;
   const counts = assets.data?.counts;
-  const selecting = canEdit && search.usage === 'unused';
+  const canTag = (useQuery(aiStatusQuery(workspace)).data?.providers ?? []).some(
+    provider => provider.extracts
+  );
+  // Assets are selected to delete unused ones, and to suggest tags for images
+  const deleting = search.usage === 'unused';
+  const selecting = canEdit && (deleting || canTag);
   const checkedHere = items.filter(asset => checked.includes(asset.id));
   const toggleChecked = (id: string) =>
     setChecked(all => (all.includes(id) ? all.filter(other => other !== id) : [...all, id]));
@@ -854,16 +863,47 @@ export const AssetLibraryPage = ({
               >
                 {t('common.selectAllOnThisPage')}
               </Checkbox>
-              <Button
-                size="sm"
-                tone="danger"
-                disabled={checkedHere.length === 0}
-                onClick={() => setConfirmingBulk(true)}
-              >
-                {checkedHere.length === 0
-                  ? t('assets.deleteSelected')
-                  : t('assets.deleteSelected2', { count: checkedHere.length })}
-              </Button>
+              {canTag && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  tone="neutral"
+                  disabled={
+                    !checkedHere.some(asset => asset.kind === 'image') || suggestTags.isPending
+                  }
+                  onClick={() =>
+                    suggestTags.mutate(
+                      checkedHere.map(asset => asset.id),
+                      {
+                        onSuccess: run => {
+                          setChecked([]);
+                          toasts.add({ title: t('ai.taggingStarted', { name: run.name }) });
+                        },
+                        onError: error =>
+                          toasts.add({
+                            title: t('ai.couldNotSuggestTags'),
+                            description: errorMessage(error),
+                            type: 'danger'
+                          })
+                      }
+                    )
+                  }
+                >
+                  {t('ai.suggestTags')}
+                </Button>
+              )}
+              {deleting && (
+                <Button
+                  size="sm"
+                  tone="danger"
+                  disabled={checkedHere.length === 0}
+                  onClick={() => setConfirmingBulk(true)}
+                >
+                  {checkedHere.length === 0
+                    ? t('assets.deleteSelected')
+                    : t('assets.deleteSelected2', { count: checkedHere.length })}
+                </Button>
+              )}
             </div>
           )}
           <div className={styles.grid}>

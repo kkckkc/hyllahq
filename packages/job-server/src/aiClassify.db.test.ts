@@ -10,6 +10,7 @@ import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import type { ModelRequest } from '@hyllahq/server/domain/ai/aiModel';
 import { createGenerateContentJob } from '@hyllahq/server/domain/aiSuggestions/generateContentJob';
 import { createClassifyJob } from '@hyllahq/server/domain/aiSuggestions/classifyJob';
+import { createMemoryStorage } from '@hyllahq/server/storage/memoryStorage';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AnyJobDefinition } from '@hyllahq/server/domain/jobs/jobDefinition';
@@ -80,7 +81,11 @@ const model = async ({ prompt }: ModelRequest) => {
 };
 
 const runJobs = async (
-  definition: AnyJobDefinition = createClassifyJob(db, { config: config.ai, model })
+  definition: AnyJobDefinition = createClassifyJob(db, {
+    config: config.ai,
+    model,
+    storage: createMemoryStorage()
+  })
 ) => {
   const server = createJobServer({
     db,
@@ -301,7 +306,13 @@ describe('generating channel content', () => {
         as
       )
     );
-    await runJobs(createGenerateContentJob(db, { config: config.ai, model: generationModel }));
+    await runJobs(
+      createGenerateContentJob(db, {
+        config: config.ai,
+        model: generationModel,
+        storage: createMemoryStorage()
+      })
+    );
     return json<Run>(call('GET', `${base}/transfers/runs/${started.id}`));
   };
   const contentProposals = async () =>

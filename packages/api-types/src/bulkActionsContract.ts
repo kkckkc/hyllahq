@@ -101,6 +101,8 @@ export const bulkLabelSchema = z.object({
     z.object({ type: z.literal('replace'), find: z.string(), replace: z.string() }),
     z.object({ type: z.enum(['set', 'fill_empty']), attribute: z.string() }),
     z.object({ type: z.literal('ai_classify') }),
+    z.object({ type: z.literal('ai_extract') }),
+    z.object({ type: z.literal('ai_tag_assets') }),
     z.object({ type: z.literal('ai_generate_content') })
   ]),
   records: z.number().int(),

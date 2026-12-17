@@ -1,4 +1,5 @@
 import type { AiConfig } from '../../config';
+import type { FileStorage } from '../../storage/fileStorage';
 import type { DatabaseAdapter } from '../../db/database';
 import type {
   Classification,
@@ -9,9 +10,11 @@ import type {
 import { listAiProviders } from '../../plugins/extensions';
 import { type AiModel, resolveModelSettings } from './aiModel';
 import { llmClassifier, MAX_PROMPT_CATEGORIES } from './llmClassifier';
+import { type Extraction, type ExtractionRequest, llmExtractor } from './llmExtractor';
 import { llmProvider } from './llmProvider';
+import { llmTagger, type Tagging, type TaggingRequest } from './llmTagger';
 
-export type AiDependencies = { config: AiConfig; model: AiModel };
+export type AiDependencies = { config: AiConfig; model: AiModel; storage: FileStorage };
 
 /** A provider that can be asked for values in a workspace. */
 export type AvailableProvider = {
@@ -24,13 +27,17 @@ export type AvailableProvider = {
   classify?: (request: ClassificationRequest, signal: AbortSignal) => Promise<Classification>;
   /** The most categories it can choose from; no limit when left out */
   maxCategories?: number;
+  /** Present when it can read the files of records; only the built-in provider does */
+  extract?: (request: ExtractionRequest, signal: AbortSignal) => Promise<Extraction>;
+  /** Present when it can tag images */
+  tag?: (request: TaggingRequest, signal: AbortSignal) => Promise<Tagging>;
 };
 
 /** The built-in provider when the workspace has a model to use, then those of the plugins. */
 export const availableProviders = async (
   db: DatabaseAdapter,
   workspaceId: string,
-  { config, model }: AiDependencies
+  { config, model }: Pick<AiDependencies, 'config' | 'model'>
 ): Promise<AvailableProvider[]> => {
   const settings = resolveModelSettings(await db.ai.getConfig(workspaceId), config);
   return [
@@ -39,7 +46,9 @@ export const availableProviders = async (
           {
             ...llmProvider(settings, model),
             classify: llmClassifier(settings, model),
-            maxCategories: MAX_PROMPT_CATEGORIES
+            maxCategories: MAX_PROMPT_CATEGORIES,
+            extract: llmExtractor(settings, model),
+            tag: llmTagger(settings, model)
           }
         ]
       : []),

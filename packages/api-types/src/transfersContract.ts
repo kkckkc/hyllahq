@@ -265,6 +265,18 @@ export const transferRunSchema = z.object({
     .describe(
       'A bulk run generating AI content proposals; its changed count is records with suggestions'
     ),
+  ai_extraction: z
+    .boolean()
+    .default(false)
+    .describe(
+      'A bulk run that extracts values from files; its changed count is records with suggestions'
+    ),
+  ai_tagging: z
+    .boolean()
+    .default(false)
+    .describe(
+      'A bulk run that suggests tags of assets; its records are assets and its changed count those with suggestions'
+    ),
   ai_classification: z
     .boolean()
     .describe(

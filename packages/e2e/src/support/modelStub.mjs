@@ -1,6 +1,7 @@
 // A stand-in for an OpenAI-compatible model, so that AI suggestions can be tested without one. It
 // answers every chat completion with the same value, streamed as the real API streams; asked to
-// classify a record, it picks the first category offered, sure of it, and no family.
+// classify a record, it picks the first category offered, sure of it, and no family; asked to read
+// a file, it gives a brand, and asked to tag an image, one tag.
 import { createServer } from 'node:http';
 
 const port = Number(process.env.PORT);
@@ -14,7 +15,11 @@ const chunk = (delta, finishReason = null) =>
     choices: [{ index: 0, delta, finish_reason: finishReason }]
   })}\n\n`;
 
-/** The answer to a request: a classification when asked to classify, else a value. */
+/** The text of a message, whose content is a string or a list of parts. */
+const textOf = ({ content }) =>
+  Array.isArray(content) ? content.map(part => part.text ?? '').join('\n') : String(content ?? '');
+
+/** The answer to a request: to what it asks for, else a value. */
 const answerTo = body => {
   let messages = [];
   try {
@@ -22,7 +27,13 @@ const answerTo = body => {
   } catch {
     // Not JSON: answer with a value
   }
-  const text = messages.map(message => String(message.content ?? '')).join('\n');
+  const text = messages.map(textOf).join('\n');
+  if (text.includes('You read values')) {
+    return JSON.stringify({
+      values: [{ code: 'brand', value: 'Extracted brand', evidence: 'Stub evidence' }]
+    });
+  }
+  if (text.includes('You tag images')) return '{"tags": ["stub-tag"]}';
   if (!text.includes('You classify records')) return '{"value": "Stub value"}';
   const first = text.split('\n').find(line => /^c\d+\t/.test(line));
   return JSON.stringify({

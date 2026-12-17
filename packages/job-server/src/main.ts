@@ -39,6 +39,8 @@ import { createBulkActionJobs } from '@hyllahq/server/domain/bulkActions/bulkJob
 import { askModel } from '@hyllahq/server/domain/ai/aiModel';
 import { createGenerateContentJob } from '@hyllahq/server/domain/aiSuggestions/generateContentJob';
 import { createClassifyJob } from '@hyllahq/server/domain/aiSuggestions/classifyJob';
+import { createExtractJob } from '@hyllahq/server/domain/aiSuggestions/extractJob';
+import { createTagJob } from '@hyllahq/server/domain/aiSuggestions/tagJob';
 import { createQualityEvaluator } from '@hyllahq/server/domain/quality/qualityEvaluator';
 import { createSpellChecker } from '@hyllahq/server/spellcheck/spellCheckerRegistry';
 import { createAssetFetchJob } from '@hyllahq/server/domain/transfers/assetFetchJob';
@@ -80,8 +82,10 @@ const main = async () => {
       createTaxonomyImportJob(db),
       createAssetFetchJob(db, storage, config.assets),
       ...createBulkActionJobs(db),
-      createClassifyJob(db, { config: config.ai, model: askModel }),
-      createGenerateContentJob(db, { config: config.ai, model: askModel }),
+      createClassifyJob(db, { config: config.ai, model: askModel, storage }),
+      createGenerateContentJob(db, { config: config.ai, model: askModel, storage }),
+      createExtractJob(db, { config: config.ai, model: askModel, storage }),
+      createTagJob(db, { config: config.ai, model: askModel, storage }),
       ...createAssetJobs(db, storage),
       createViewWatchJob(db),
       createConnectorJob(db),

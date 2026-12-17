@@ -39,16 +39,18 @@ export const AttentionCards = () => {
               view:
                 data.change_requests > 0
                   ? 'awaiting'
-                  : data.ai_proposals > 0 || data.ai_classifications === 0
+                  : data.ai_proposals > 0
                     ? 'suggestions'
-                    : 'classifications'
+                    : data.ai_classifications > 0
+                      ? 'classifications'
+                      : 'tags'
             }}
           >
             {body(
               t('home.reviews'),
               t('home.reviewsDetail', {
                 requests: data.change_requests,
-                suggestions: data.ai_proposals + data.ai_classifications
+                suggestions: data.ai_proposals + data.ai_classifications + data.ai_tags
               })
             )}
           </Link>
