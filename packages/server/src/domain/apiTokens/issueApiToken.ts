@@ -22,11 +22,25 @@ export type ApiTokenRequest = {
   catalogs: string[];
   locales: string[];
   attribute_groups: string[];
+  propose_only: boolean;
   /** ISO 8601, or null for a token that does not expire */
   expires_at: string | null;
 };
 
 const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
+
+const PROPOSING_CAPABILITIES = new Set(['workspace.view', 'data.view', 'data.edit']);
+
+/** Proposing takes the right to edit, and nothing beyond that right makes sense for it. */
+const proposeOnlyProblem = (capabilities: readonly string[]) => {
+  if (!capabilities.includes('data.edit')) {
+    return 'A token that proposes changes needs the right to edit records';
+  }
+  if (capabilities.some(capability => !PROPOSING_CAPABILITIES.has(capability))) {
+    return 'A token that only proposes changes can only view and edit records';
+  }
+  return null;
+};
 
 export const toApiToken = (token: ApiTokenDb): ApiToken => ({
   id: token.id,
@@ -36,6 +50,7 @@ export const toApiToken = (token: ApiTokenDb): ApiToken => ({
   catalogs: token.catalogs,
   locales: token.locales,
   attribute_groups: token.attribute_groups,
+  propose_only: token.propose_only,
   prefix: token.prefix,
   created_at: token.created_at.toISOString(),
   expires_at: token.expires_at?.toISOString() ?? null,
@@ -72,7 +87,8 @@ export const issueApiToken = async (
     capabilityProblem(capabilities) ??
     (catalogs.length > 0 || locales.length > 0 || attributeGroups.length > 0
       ? scopeProblem(capabilities)
-      : null);
+      : null) ??
+    (request.propose_only ? proposeOnlyProblem(capabilities) : null);
   if (problem !== null) throw badRequest(problem);
   const unknown = await unknownLimit(db, workspace, {
     catalogs,
@@ -112,6 +128,7 @@ export const issueApiToken = async (
     catalogs,
     locales,
     attribute_groups: attributeGroups,
+    propose_only: request.propose_only,
     created_at: now,
     expires_at: expiresAt,
     last_used_at: null,

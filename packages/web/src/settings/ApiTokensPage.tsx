@@ -93,6 +93,9 @@ export const ApiTokensPage = () => {
                         </code>
                       ))}
                     </span>
+                    {token.propose_only && (
+                      <span className={styles.limit}>{t('settings.proposesChangesOnly')}</span>
+                    )}
                     {limits !== '' && (
                       <span className={styles.limit}>{t('settings.limitedTo', { limits })}</span>
                     )}

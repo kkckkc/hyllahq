@@ -1101,6 +1101,10 @@
                         },
                         "description": "Limits values to attributes in these groups (ids); empty for all"
                       },
+                      "propose_only": {
+                        "type": "boolean",
+                        "description": "Reads and proposes changes for approval, and writes nothing directly"
+                      },
                       "prefix": {
                         "type": "string",
                         "description": "The start of the token, to tell tokens apart"
@@ -1157,6 +1161,7 @@
                       "catalogs",
                       "locales",
                       "attribute_groups",
+                      "propose_only",
                       "prefix",
                       "created_at",
                       "expires_at",
@@ -1225,6 +1230,11 @@
                       "type": "string"
                     },
                     "default": []
+                  },
+                  "propose_only": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Refuses every direct write; values can only be proposed as change requests. Needs data.edit and allows no other capability than workspace.view and data.view"
                   },
                   "expires_at": {
                     "anyOf": [
@@ -1301,6 +1311,10 @@
                       },
                       "description": "Limits values to attributes in these groups (ids); empty for all"
                     },
+                    "propose_only": {
+                      "type": "boolean",
+                      "description": "Reads and proposes changes for approval, and writes nothing directly"
+                    },
                     "prefix": {
                       "type": "string",
                       "description": "The start of the token, to tell tokens apart"
@@ -1361,6 +1375,7 @@
                     "catalogs",
                     "locales",
                     "attribute_groups",
+                    "propose_only",
                     "prefix",
                     "created_at",
                     "expires_at",
@@ -5074,6 +5089,10 @@
                         },
                         "description": "Limits values to attributes in these groups (ids); empty for all"
                       },
+                      "propose_only": {
+                        "type": "boolean",
+                        "description": "Reads and proposes changes for approval, and writes nothing directly"
+                      },
                       "prefix": {
                         "type": "string",
                         "description": "The start of the token, to tell tokens apart"
@@ -5130,6 +5149,7 @@
                       "catalogs",
                       "locales",
                       "attribute_groups",
+                      "propose_only",
                       "prefix",
                       "created_at",
                       "expires_at",
@@ -5214,6 +5234,11 @@
                     },
                     "default": []
                   },
+                  "propose_only": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Refuses every direct write; values can only be proposed as change requests. Needs data.edit and allows no other capability than workspace.view and data.view"
+                  },
                   "expires_at": {
                     "anyOf": [
                       {
@@ -5288,6 +5313,10 @@
                       },
                       "description": "Limits values to attributes in these groups (ids); empty for all"
                     },
+                    "propose_only": {
+                      "type": "boolean",
+                      "description": "Reads and proposes changes for approval, and writes nothing directly"
+                    },
                     "prefix": {
                       "type": "string",
                       "description": "The start of the token, to tell tokens apart"
@@ -5348,6 +5377,7 @@
                     "catalogs",
                     "locales",
                     "attribute_groups",
+                    "propose_only",
                     "prefix",
                     "created_at",
                     "expires_at",

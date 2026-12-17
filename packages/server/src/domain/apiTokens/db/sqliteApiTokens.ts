@@ -13,6 +13,7 @@ const mapToken = (row: Record<string, unknown>): ApiTokenDb => ({
   catalogs: JSON.parse(row['catalogs'] as string) as string[],
   locales: JSON.parse(row['locales'] as string) as string[],
   attribute_groups: JSON.parse(row['attribute_groups'] as string) as string[],
+  propose_only: row['propose_only'] === 1,
   created_at: new Date(row['created_at'] as string),
   expires_at: toDate(row['expires_at']),
   last_used_at: toDate(row['last_used_at']),
@@ -24,8 +25,8 @@ export class SqliteApiTokensDatabase extends SqliteDatabaseBase implements ApiTo
     this.run(
       `INSERT INTO api_token (id, user_id, workspace_id, name, token_hash, prefix, capabilities,
                               catalogs, locales, attribute_groups, created_at, expires_at,
-                              last_used_at, last_used_ip, revoked_at, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                              last_used_at, last_used_ip, revoked_at, created_by, propose_only)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         token.id,
         token.user_id,
@@ -42,7 +43,8 @@ export class SqliteApiTokensDatabase extends SqliteDatabaseBase implements ApiTo
         token.last_used_at?.toISOString() ?? null,
         token.last_used_ip,
         token.revoked_at?.toISOString() ?? null,
-        token.created_by
+        token.created_by,
+        Number(token.propose_only)
       ]
     );
   }

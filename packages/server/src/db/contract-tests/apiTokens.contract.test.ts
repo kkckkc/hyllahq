@@ -25,6 +25,7 @@ const token = (userId: string, overrides: Partial<ApiTokenDb> = {}): ApiTokenDb 
   last_used_ip: null,
   revoked_at: null,
   created_by: userId,
+  propose_only: false,
   ...overrides
 });
 
@@ -90,7 +91,8 @@ for (const { driver, create, skip } of databases) {
             catalogs: [],
             locales: [],
             attribute_groups: [],
-            expires_at: null
+            expires_at: null,
+            propose_only: false
           },
           createdBy: userId,
           clientIp: null

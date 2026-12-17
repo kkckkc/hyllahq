@@ -162,6 +162,44 @@ describe('API tokens', () => {
     expect(write.status).toBe(403);
   });
 
+  it('lets a propose-only token read and propose, and write nothing', async () => {
+    const { response, created } = await createToken({
+      capabilities: ['workspace.view', 'data.view', 'data.edit'],
+      propose_only: true
+    });
+    expect(response.status).toBe(201);
+    const post = (method: string, path: string) =>
+      withToken(method, `/workspaces/default${path}`, created.token, {});
+
+    expect((await withToken('GET', '/workspaces/default/locales', created.token)).status).toBe(200);
+    for (const [method, path] of [
+      ['PUT', '/entities/e1/values/a1/-/-'],
+      ['DELETE', '/entities/e1'],
+      ['POST', '/entities'],
+      ['POST', '/records/bulk'],
+      ['POST', '/assets'],
+      ['POST', '/change-requests/c1/approve']
+    ] as const) {
+      const refused = await post(method, path);
+      expect(refused.status, `${method} ${path}`).toBe(403);
+      expect(((await refused.json()) as { message: string }).message).toContain('only propose');
+    }
+    // Let through to the handler, which finds the empty body wanting
+    for (const path of ['/records/lookup', '/change-requests']) {
+      expect((await post('POST', path)).status, path).toBe(400);
+    }
+  });
+
+  it('refuses a propose-only token that could not propose, or could do more', async () => {
+    for (const capabilities of [
+      ['workspace.view', 'data.view'],
+      ['workspace.view', 'data.view', 'data.edit', 'data.approve']
+    ]) {
+      const { response } = await createToken({ capabilities, propose_only: true });
+      expect(response.status).toBe(400);
+    }
+  });
+
   it('records the use of a token', async () => {
     const { created } = await createToken();
     expect((await db.apiTokens.getToken(created.id))?.last_used_at).toBeNull();

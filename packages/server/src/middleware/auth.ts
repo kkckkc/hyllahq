@@ -53,6 +53,27 @@ const extractToken = (event: H3Event) => {
   return getCookie(event, ACCESS_TOKEN_COOKIE);
 };
 
+/** The writes a token that only proposes changes may call; reads are always let through. */
+const PROPOSING_WRITES: readonly [method: string, path: RegExp][] = [
+  ['POST', /^\/api\/workspaces\/[^/]+\/mcp$/],
+  ['POST', /^\/api\/workspaces\/[^/]+\/records\/lookup$/],
+  ['POST', /^\/api\/workspaces\/[^/]+\/change-requests$/],
+  ['PATCH', /^\/api\/workspaces\/[^/]+\/change-requests\/[^/]+$/],
+  ['POST', /^\/api\/workspaces\/[^/]+\/change-requests\/[^/]+\/(submit|withdraw|reopen)$/]
+];
+
+/** Checked here, before any handler, so that a route added later is refused until listed. */
+const refuseDirectWrite = (event: H3Event) => {
+  const { method } = event.req;
+  if (method === 'GET' || method === 'HEAD') return;
+  const { pathname } = event.url;
+  if (PROPOSING_WRITES.some(([allowed, path]) => allowed === method && path.test(pathname))) return;
+  throw new HTTPError({
+    status: 403,
+    message: 'This token can only propose changes, which are then approved by a person'
+  });
+};
+
 const unauthorized = (message: string) => new HTTPError({ status: 401, message });
 
 export const createAuthMiddleware = (
@@ -121,6 +142,7 @@ export const createAuthMiddleware = (
         ...scopeOf(token)
       }
     } satisfies Principal;
+    if (token.propose_only) refuseDirectWrite(event);
   };
 
   return defineHandler(async event => {

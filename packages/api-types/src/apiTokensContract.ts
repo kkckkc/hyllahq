@@ -16,6 +16,9 @@ export const apiTokenSchema = z.object({
   attribute_groups: z
     .array(z.string())
     .describe('Limits values to attributes in these groups (ids); empty for all'),
+  propose_only: z
+    .boolean()
+    .describe('Reads and proposes changes for approval, and writes nothing directly'),
   prefix: z.string().describe('The start of the token, to tell tokens apart'),
   created_at: z.string(),
   expires_at: z.string().nullable(),
@@ -35,6 +38,13 @@ export const apiTokenRequestShape = {
   catalogs: z.array(z.string()).default([]),
   locales: z.array(z.string()).default([]),
   attribute_groups: z.array(z.string()).default([]),
+  propose_only: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Refuses every direct write; values can only be proposed as change requests. Needs ' +
+        'data.edit and allows no other capability than workspace.view and data.view'
+    ),
   expires_at: z.iso.datetime().nullable().default(null)
 };
 

@@ -306,6 +306,8 @@ const router = base.router({
   }
 });
 
+export { router as valuesRouter };
+
 export const createValuesHandler = (db: DatabaseAdapter) =>
   createOrpcHandler(router, event => ({
     db,

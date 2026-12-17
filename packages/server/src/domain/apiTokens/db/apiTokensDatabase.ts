@@ -17,6 +17,8 @@ export type ApiTokenDb = {
   locales: string[];
   /** Limits values to attributes in these groups (ids); empty for all */
   attribute_groups: string[];
+  /** Reads and proposes changes, and writes nothing directly */
+  propose_only: boolean;
   created_at: Date;
   expires_at: Date | null;
   last_used_at: Date | null;

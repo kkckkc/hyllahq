@@ -1,0 +1,1 @@
+ALTER TABLE api_token ADD COLUMN propose_only INTEGER NOT NULL DEFAULT 0;

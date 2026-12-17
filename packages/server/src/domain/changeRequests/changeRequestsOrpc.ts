@@ -270,6 +270,8 @@ const router = base.router({
   }
 });
 
+export { router as changeRequestsRouter };
+
 export const createChangeRequestsHandler = (db: DatabaseAdapter) =>
   createOrpcHandler(router, event => ({
     db,
