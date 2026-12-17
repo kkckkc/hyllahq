@@ -59240,6 +59240,1030 @@
         }
       }
     },
+    "/workspaces/{workspace}/rules": {
+      "get": {
+        "operationId": "rules.list",
+        "description": "Access: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "code": {
+                        "type": "string",
+                        "maxLength": 48,
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      },
+                      "entity_type_id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "family_ids": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Empty for every family of the entity type"
+                      },
+                      "target": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locales": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The locales written, or ['*'] for an attribute without locales"
+                          },
+                          "channels": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The channels written, or ['*'] for an attribute without channels"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locales",
+                          "channels"
+                        ]
+                      },
+                      "action": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "default"
+                              },
+                              "value": {
+                                "description": "The value set where there is none"
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "copy"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id",
+                                  "locale",
+                                  "channel"
+                                ]
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "mode"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "derive"
+                              },
+                              "template": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "template",
+                              "mode"
+                            ]
+                          }
+                        ]
+                      },
+                      "problem": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Why the rule cannot be applied as it is, such as a removed locale"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "code",
+                      "entity_type_id",
+                      "name",
+                      "enabled",
+                      "family_ids",
+                      "target",
+                      "action",
+                      "problem"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "rules.create",
+        "description": "Records that exist are updated by a background job\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "maxLength": 48,
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "entity_type_id": {
+                    "type": "string"
+                  },
+                  "rule": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "family_ids": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Empty for every family of the entity type"
+                      },
+                      "target": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locales": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The locales written, or ['*'] for an attribute without locales"
+                          },
+                          "channels": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The channels written, or ['*'] for an attribute without channels"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locales",
+                          "channels"
+                        ]
+                      },
+                      "action": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "default"
+                              },
+                              "value": {
+                                "description": "The value set where there is none"
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "copy"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id",
+                                  "locale",
+                                  "channel"
+                                ]
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "mode"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "derive"
+                              },
+                              "template": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "template",
+                              "mode"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "enabled",
+                      "family_ids",
+                      "target",
+                      "action"
+                    ]
+                  }
+                },
+                "required": [
+                  "code",
+                  "entity_type_id",
+                  "rule"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "maxLength": 48,
+                      "pattern": "^[a-z][a-z0-9_]*$"
+                    },
+                    "entity_type_id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "family_ids": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Empty for every family of the entity type"
+                    },
+                    "target": {
+                      "type": "object",
+                      "properties": {
+                        "attribute_id": {
+                          "type": "string"
+                        },
+                        "locales": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "description": "The locales written, or ['*'] for an attribute without locales"
+                        },
+                        "channels": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "description": "The channels written, or ['*'] for an attribute without channels"
+                        }
+                      },
+                      "required": [
+                        "attribute_id",
+                        "locales",
+                        "channels"
+                      ]
+                    },
+                    "action": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "default"
+                            },
+                            "value": {
+                              "description": "The value set where there is none"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "copy"
+                            },
+                            "from": {
+                              "type": "object",
+                              "properties": {
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "locale": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                },
+                                "channel": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                }
+                              },
+                              "required": [
+                                "attribute_id",
+                                "locale",
+                                "channel"
+                              ]
+                            },
+                            "mode": {
+                              "enum": [
+                                "fill_empty",
+                                "keep_in_sync"
+                              ],
+                              "type": "string",
+                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "from",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "derive"
+                            },
+                            "template": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                            },
+                            "mode": {
+                              "enum": [
+                                "fill_empty",
+                                "keep_in_sync"
+                              ],
+                              "type": "string",
+                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "template",
+                            "mode"
+                          ]
+                        }
+                      ]
+                    },
+                    "problem": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Why the rule cannot be applied as it is, such as a removed locale"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "code",
+                    "entity_type_id",
+                    "name",
+                    "enabled",
+                    "family_ids",
+                    "target",
+                    "action",
+                    "problem"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/rules/{id}": {
+      "put": {
+        "operationId": "rules.update",
+        "description": "Records that exist are updated by a background job\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rule": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "family_ids": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Empty for every family of the entity type"
+                      },
+                      "target": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locales": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The locales written, or ['*'] for an attribute without locales"
+                          },
+                          "channels": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                            },
+                            "description": "The channels written, or ['*'] for an attribute without channels"
+                          }
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locales",
+                          "channels"
+                        ]
+                      },
+                      "action": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "default"
+                              },
+                              "value": {
+                                "description": "The value set where there is none"
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "copy"
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "attribute_id": {
+                                    "type": "string"
+                                  },
+                                  "locale": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  },
+                                  "channel": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                  }
+                                },
+                                "required": [
+                                  "attribute_id",
+                                  "locale",
+                                  "channel"
+                                ]
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "from",
+                              "mode"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "derive"
+                              },
+                              "template": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                              },
+                              "mode": {
+                                "enum": [
+                                  "fill_empty",
+                                  "keep_in_sync"
+                                ],
+                                "type": "string",
+                                "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "template",
+                              "mode"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "enabled",
+                      "family_ids",
+                      "target",
+                      "action"
+                    ]
+                  }
+                },
+                "required": [
+                  "rule"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "maxLength": 48,
+                      "pattern": "^[a-z][a-z0-9_]*$"
+                    },
+                    "entity_type_id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "family_ids": {
+                      "type": "array",
+                      "maxItems": 100,
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Empty for every family of the entity type"
+                    },
+                    "target": {
+                      "type": "object",
+                      "properties": {
+                        "attribute_id": {
+                          "type": "string"
+                        },
+                        "locales": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "description": "The locales written, or ['*'] for an attribute without locales"
+                        },
+                        "channels": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "description": "The channels written, or ['*'] for an attribute without channels"
+                        }
+                      },
+                      "required": [
+                        "attribute_id",
+                        "locales",
+                        "channels"
+                      ]
+                    },
+                    "action": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "default"
+                            },
+                            "value": {
+                              "description": "The value set where there is none"
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "copy"
+                            },
+                            "from": {
+                              "type": "object",
+                              "properties": {
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "locale": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                },
+                                "channel": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                }
+                              },
+                              "required": [
+                                "attribute_id",
+                                "locale",
+                                "channel"
+                              ]
+                            },
+                            "mode": {
+                              "enum": [
+                                "fill_empty",
+                                "keep_in_sync"
+                              ],
+                              "type": "string",
+                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "from",
+                            "mode"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "const": "derive"
+                            },
+                            "template": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2000,
+                              "description": "Text with `{attribute_code}` placeholders; `[ … ]` is left out when empty"
+                            },
+                            "mode": {
+                              "enum": [
+                                "fill_empty",
+                                "keep_in_sync"
+                              ],
+                              "type": "string",
+                              "description": "fill_empty writes only where no other source has a value; keep_in_sync writes whenever the input changes, under the precedence of the attribute"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "template",
+                            "mode"
+                          ]
+                        }
+                      ]
+                    },
+                    "problem": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Why the rule cannot be applied as it is, such as a removed locale"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "code",
+                    "entity_type_id",
+                    "name",
+                    "enabled",
+                    "family_ids",
+                    "target",
+                    "action",
+                    "problem"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "rules.delete",
+        "description": "The values the rule wrote are removed by a background job\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/entities/{id}/validation": {
       "get": {
         "operationId": "validation.check",
@@ -63470,6 +64494,7 @@
                 "category_tree",
                 "category",
                 "category_mapping",
+                "rule",
                 "security"
               ],
               "type": "string"
@@ -63675,6 +64700,7 @@
                               "category_tree",
                               "category",
                               "category_mapping",
+                              "rule",
                               "security"
                             ],
                             "type": "string"
@@ -63881,6 +64907,7 @@
                 "category_tree",
                 "category",
                 "category_mapping",
+                "rule",
                 "security"
               ],
               "type": "string"
@@ -64032,6 +65059,7 @@
                       "category_tree",
                       "category",
                       "category_mapping",
+                      "rule",
                       "security"
                     ],
                     "type": "string"
@@ -85883,6 +86911,154 @@
                         ]
                       }
                     },
+                    "rules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "entity_type": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "families": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            }
+                          },
+                          "target": {
+                            "type": "object",
+                            "properties": {
+                              "attribute": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "locales": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "channels": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "attribute",
+                              "locales",
+                              "channels"
+                            ]
+                          },
+                          "action": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "default"
+                                  },
+                                  "value": {}
+                                },
+                                "required": [
+                                  "kind"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "copy"
+                                  },
+                                  "from": {
+                                    "type": "object",
+                                    "properties": {
+                                      "attribute": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      },
+                                      "locale": {
+                                        "type": "string"
+                                      },
+                                      "channel": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "attribute",
+                                      "locale",
+                                      "channel"
+                                    ]
+                                  },
+                                  "mode": {
+                                    "enum": [
+                                      "fill_empty",
+                                      "keep_in_sync"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "from",
+                                  "mode"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "derive"
+                                  },
+                                  "template": {
+                                    "type": "string"
+                                  },
+                                  "mode": {
+                                    "enum": [
+                                      "fill_empty",
+                                      "keep_in_sync"
+                                    ],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "template",
+                                  "mode"
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "entity_type",
+                          "name",
+                          "enabled",
+                          "families",
+                          "target",
+                          "action"
+                        ]
+                      }
+                    },
                     "import_sources": {
                       "type": "array",
                       "items": {
@@ -87624,6 +88800,154 @@
                           ]
                         }
                       },
+                      "rules": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "entity_type": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "enabled": {
+                              "type": "boolean"
+                            },
+                            "families": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "target": {
+                              "type": "object",
+                              "properties": {
+                                "attribute": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "locales": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "channels": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "attribute",
+                                "locales",
+                                "channels"
+                              ]
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "const": "default"
+                                    },
+                                    "value": {}
+                                  },
+                                  "required": [
+                                    "kind"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "const": "copy"
+                                    },
+                                    "from": {
+                                      "type": "object",
+                                      "properties": {
+                                        "attribute": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        },
+                                        "locale": {
+                                          "type": "string"
+                                        },
+                                        "channel": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "attribute",
+                                        "locale",
+                                        "channel"
+                                      ]
+                                    },
+                                    "mode": {
+                                      "enum": [
+                                        "fill_empty",
+                                        "keep_in_sync"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "from",
+                                    "mode"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "const": "derive"
+                                    },
+                                    "template": {
+                                      "type": "string"
+                                    },
+                                    "mode": {
+                                      "enum": [
+                                        "fill_empty",
+                                        "keep_in_sync"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "template",
+                                    "mode"
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "entity_type",
+                            "name",
+                            "enabled",
+                            "families",
+                            "target",
+                            "action"
+                          ]
+                        }
+                      },
                       "import_sources": {
                         "type": "array",
                         "items": {
@@ -87958,6 +89282,7 @@
                               "asset_roles",
                               "quality_criteria",
                               "ignored_words",
+                              "rules",
                               "import_sources",
                               "roles"
                             ],
@@ -88022,6 +89347,7 @@
                               "asset_roles",
                               "quality_criteria",
                               "ignored_words",
+                              "rules",
                               "import_sources",
                               "roles"
                             ],
@@ -88064,6 +89390,7 @@
                               "asset_roles",
                               "quality_criteria",
                               "ignored_words",
+                              "rules",
                               "import_sources",
                               "roles"
                             ],
@@ -89559,6 +90886,154 @@
                           ]
                         }
                       },
+                      "rules": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "entity_type": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "enabled": {
+                              "type": "boolean"
+                            },
+                            "families": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "target": {
+                              "type": "object",
+                              "properties": {
+                                "attribute": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "locales": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "channels": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "attribute",
+                                "locales",
+                                "channels"
+                              ]
+                            },
+                            "action": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "const": "default"
+                                    },
+                                    "value": {}
+                                  },
+                                  "required": [
+                                    "kind"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "const": "copy"
+                                    },
+                                    "from": {
+                                      "type": "object",
+                                      "properties": {
+                                        "attribute": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        },
+                                        "locale": {
+                                          "type": "string"
+                                        },
+                                        "channel": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "attribute",
+                                        "locale",
+                                        "channel"
+                                      ]
+                                    },
+                                    "mode": {
+                                      "enum": [
+                                        "fill_empty",
+                                        "keep_in_sync"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "from",
+                                    "mode"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "const": "derive"
+                                    },
+                                    "template": {
+                                      "type": "string"
+                                    },
+                                    "mode": {
+                                      "enum": [
+                                        "fill_empty",
+                                        "keep_in_sync"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "template",
+                                    "mode"
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "entity_type",
+                            "name",
+                            "enabled",
+                            "families",
+                            "target",
+                            "action"
+                          ]
+                        }
+                      },
                       "import_sources": {
                         "type": "array",
                         "items": {
@@ -89903,6 +91378,7 @@
                               "asset_roles",
                               "quality_criteria",
                               "ignored_words",
+                              "rules",
                               "import_sources",
                               "roles"
                             ],
@@ -89967,6 +91443,7 @@
                               "asset_roles",
                               "quality_criteria",
                               "ignored_words",
+                              "rules",
                               "import_sources",
                               "roles"
                             ],
@@ -90009,6 +91486,7 @@
                               "asset_roles",
                               "quality_criteria",
                               "ignored_words",
+                              "rules",
                               "import_sources",
                               "roles"
                             ],

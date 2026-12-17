@@ -1,7 +1,20 @@
+import { effectivePolicy } from '@hyllahq/api-types/attributeOwnership';
 import type { DatabaseAdapter } from '../../db/database';
 import { listRules } from '../../plugins/extensions';
 import { createLogger } from '../../utils/logger';
+import { policiesByAttribute } from '../attributes/attributePolicy';
+import type { ValueCandidateDb } from '../values/db/valuesDatabase';
+import { resolveValue } from '../values/resolveValue';
 import type * as values from '../values/valueService';
+import {
+  type Address,
+  addressKey,
+  orderUnits,
+  type RuleUnit,
+  ruleSource,
+  unitsOfPluginRule,
+  unitsOfRule
+} from './ruleUnits';
 
 const logger = createLogger('rules');
 
@@ -12,87 +25,205 @@ const logger = createLogger('rules');
 export type ValueFunctions = {
   set: typeof values.setValue;
   remove: typeof values.removeValue;
-  project: typeof values.projectValues;
   subtree: typeof values.subtree;
   chain: typeof values.entityChain;
+  familyIds: typeof values.familyAttributeIds;
   /** Whether an error is a value being refused, rather than a failure */
   isRefusal: (error: unknown) => error is Error;
 };
 
-/**
- * A variant that inherits every input shows what its parent shows, so it gets no value of its own,
- * which would hide one set by hand above it. Unless no ancestor holds the target, as when the
- * target belongs to the level of the variant.
- */
-const inheritsTarget = async (
+/** The units of every enabled rule of the workspace, in the order they run. */
+const loadUnits = async (tx: DatabaseAdapter, workspaceId: string) => {
+  const stored = (await tx.rules.listRules(workspaceId)).filter(rule => rule.enabled);
+  const plugin = listRules();
+  if (stored.length === 0 && plugin.length === 0) return [];
+  const attributes = await tx.attributes.listAttributes(workspaceId, true);
+  return orderUnits([
+    ...plugin.flatMap(rule => unitsOfPluginRule(rule, attributes)),
+    ...stored.flatMap(rule => unitsOfRule(rule, attributes))
+  ]).ordered;
+};
+
+type Evaluation = {
+  units: RuleUnit[];
+  /** The addresses that changed, to which what the rules write is added; `all` runs every rule */
+  changed: Set<string> | 'all';
+  /** The code of a rule to run whatever changed */
+  forced?: string;
+};
+
+const evaluate = async (
   tx: DatabaseAdapter,
-  workspaceId: string,
-  [entityId, ...ancestors]: string[],
-  inputIds: ReadonlySet<string>,
-  targetId: string
+  context: values.WriteContext,
+  entityId: string,
+  { units, changed, forced }: Evaluation,
+  { set, remove, chain, familyIds, isRefusal }: ValueFunctions
 ) => {
-  if (ancestors.length === 0) return false;
-  const candidates = (
-    await tx.values.listCandidates(workspaceId, [entityId!, ...ancestors])
-  ).filter(candidate => candidate.state === 'active');
-  return (
-    !candidates.some(c => c.entity_id === entityId && inputIds.has(c.attribute_id)) &&
-    candidates.some(c => c.entity_id !== entityId && c.attribute_id === targetId)
-  );
+  const { workspaceId } = context;
+  const entity = await tx.entities.getEntity(workspaceId, entityId);
+  if (!entity) return false;
+  let written = false;
+  const ancestry = await chain(tx, workspaceId, entityId);
+  const allowed = await familyIds(tx, workspaceId, entityId);
+  const policies = await policiesByAttribute(tx, workspaceId);
+  let loaded: ValueCandidateDb[] | null = null;
+  const candidates = async () => {
+    loaded ??= await tx.values.listCandidates(workspaceId, ancestry);
+    return loaded;
+  };
+
+  /** The candidates at exactly the address, so that neither a fallback nor a wider scope counts */
+  const at = (all: ValueCandidateDb[], { attributeId, locale, channel }: Address) =>
+    all.filter(
+      candidate =>
+        candidate.attribute_id === attributeId &&
+        candidate.locale === locale &&
+        candidate.channel === channel
+    );
+  const shown = (all: ValueCandidateDb[], address: Address) =>
+    resolveValue({
+      chain: ancestry,
+      candidates: at(all, address),
+      locale: address.locale,
+      channel: address.channel,
+      fallbacks: [],
+      sources: (policies.get(address.attributeId) ?? effectivePolicy(null, [])).sources
+    });
+
+  for (const unit of units) {
+    const triggered =
+      changed === 'all' ||
+      unit.code === forced ||
+      unit.inputs.some(input => changed.has(addressKey(input))) ||
+      (unit.fillEmpty && changed.has(addressKey(unit.target)));
+    if (!triggered) continue;
+
+    const all = await candidates();
+    const source = ruleSource(unit.code);
+    const isOwn = (candidate: ValueCandidateDb) =>
+      candidate.entity_id === entityId && candidate.source === source;
+    const own = at(all, unit.target).some(isOwn);
+    // A variant that inherits every input shows what its parent shows, so it gets no value of its
+    // own, which would hide one set by hand above it. Unless no ancestor holds the target, as when
+    // the target belongs to the level of the variant.
+    const inherits = () =>
+      ancestry.length > 1 &&
+      unit.inputs.length > 0 &&
+      !unit.inputs.some(input =>
+        at(all, input).some(c => c.state === 'active' && c.entity_id === entityId)
+      ) &&
+      at(all, unit.target).some(c => c.state === 'active' && c.entity_id !== entityId);
+
+    let value: unknown;
+    if (
+      unit.applies(entity) &&
+      allowed.has(unit.target.attributeId) &&
+      !(
+        unit.fillEmpty &&
+        shown(
+          all.filter(candidate => !isOwn(candidate)),
+          unit.target
+        )
+      ) &&
+      !inherits()
+    ) {
+      try {
+        value = unit.compute(input =>
+          allowed.has(input.attributeId) ? shown(all, input)?.value : undefined
+        );
+      } catch (error) {
+        logger.error(`Rule '${unit.code}' failed on entity ${entityId}`, error);
+        continue;
+      }
+    }
+
+    const address = { entityId, ...unit.target, source };
+    try {
+      const wrote =
+        value === undefined
+          ? own && (await remove(tx, context, address))
+          : await set(tx, context, address, value, { skipUnchanged: true });
+      if (wrote) {
+        loaded = null;
+        written = true;
+        if (changed !== 'all') changed.add(addressKey(unit.target));
+      }
+    } catch (error) {
+      // Such as a policy that leaves the rule out, or a variant level that inherits the value
+      if (!isRefusal(error)) throw error;
+      logger.debug(`Rule '${unit.code}' left entity ${entityId} alone: ${error.message}`);
+    }
+  }
+  return written;
 };
 
 /**
- * Derives again the values of the rules that read the attribute, on the record and on the variants
- * that inherit from it, in the transaction and change set of the write. A rule never fails that
- * write: a value it may not set, or an error of the rule itself, is left out.
+ * Runs the rules that read the address, on the record and on the variants that inherit from it,
+ * in the transaction and change set of the write. A rule never fails that write: a value it may
+ * not set, or an error of the rule itself, is left out.
  */
 export const runRules = async (
   tx: DatabaseAdapter,
   context: values.WriteContext,
-  changed: { entity_id: string; attribute_id: string },
-  { set, remove, project, subtree, chain, isRefusal }: ValueFunctions
+  written: { entity_id: string; attribute_id: string; locale: string; channel: string },
+  functions: ValueFunctions
 ) => {
-  const rules = listRules();
-  if (rules.length === 0) return;
-  const { workspaceId } = context;
-  const attributes = await tx.attributes.listAttributes(workspaceId, true);
-  const changedCode = attributes.find(attribute => attribute.id === changed.attribute_id)?.code;
-  const triggered = rules.filter(({ item }) => item.inputs.includes(changedCode ?? ''));
-  if (triggered.length === 0) return;
-
-  const byCode = new Map(attributes.map(attribute => [attribute.code, attribute]));
-  for (const entityId of await subtree(tx, workspaceId, changed.entity_id)) {
-    const resolved = await project(tx, workspaceId, entityId);
-    const ancestry = await chain(tx, workspaceId, entityId);
-    for (const { code, item: rule, config } of triggered) {
-      const target = byCode.get(rule.target);
-      if (!target || target.archived || target.localizable || target.scopable) continue;
-      const inputs = Object.fromEntries(
-        rule.inputs.flatMap(input => {
-          const value = resolved[byCode.get(input)?.id ?? '']?.['|'];
-          return value === undefined ? [] : [[input, value]];
-        })
-      );
-      const address = { entityId, attributeId: target.id, source: `rule:${code}` };
-
-      const inputIds = new Set(rule.inputs.map(input => byCode.get(input)?.id ?? ''));
-      let derived: unknown;
-      if (!(await inheritsTarget(tx, workspaceId, ancestry, inputIds, target.id))) {
-        try {
-          derived = rule.derive(inputs, config);
-        } catch (error) {
-          logger.error(`Rule '${code}' failed on entity ${entityId}`, error);
-          continue;
-        }
-      }
-      try {
-        if (derived === undefined) await remove(tx, context, address);
-        else await set(tx, context, address, derived, { skipUnchanged: true });
-      } catch (error) {
-        // Such as a policy that leaves the rule out, or a variant level that inherits the value
-        if (!isRefusal(error)) throw error;
-        logger.debug(`Rule '${code}' left entity ${entityId} alone: ${error.message}`);
-      }
-    }
+  const units = await loadUnits(tx, context.workspaceId);
+  if (units.length === 0) return;
+  const changed = new Set([addressKey({ ...written, attributeId: written.attribute_id })]);
+  for (const id of await functions.subtree(tx, context.workspaceId, written.entity_id)) {
+    await evaluate(tx, context, id, { units, changed }, functions);
   }
+};
+
+/**
+ * Runs every rule on the record and its variants, for what changes a record without writing
+ * values, such as creating it or changing its family.
+ */
+export const runAllRules = async (
+  tx: DatabaseAdapter,
+  context: values.WriteContext,
+  entityId: string,
+  functions: ValueFunctions
+) => {
+  const units = await loadUnits(tx, context.workspaceId);
+  if (units.length === 0) return;
+  for (const id of await functions.subtree(tx, context.workspaceId, entityId)) {
+    await evaluate(tx, context, id, { units, changed: 'all' }, functions);
+  }
+};
+
+/**
+ * Brings one record in line with a rule as it is now, also when it was changed, disabled or
+ * deleted: values of it at addresses it no longer writes are removed, it is run, and then what
+ * reads its target. Variants are not included, so call it for parents before their variants.
+ * Returns whether anything was written.
+ */
+export const reconcileRule = async (
+  tx: DatabaseAdapter,
+  context: values.WriteContext,
+  entityId: string,
+  code: string,
+  functions: ValueFunctions
+) => {
+  const units = await loadUnits(tx, context.workspaceId);
+  const targets = new Set(
+    units.filter(unit => unit.code === code).map(unit => addressKey(unit.target))
+  );
+  const changed = new Set<string>();
+  const source = ruleSource(code);
+  for (const candidate of await tx.values.listCandidates(context.workspaceId, [entityId])) {
+    if (candidate.source !== source) continue;
+    const address = {
+      attributeId: candidate.attribute_id,
+      locale: candidate.locale,
+      channel: candidate.channel
+    };
+    if (targets.has(addressKey(address))) continue;
+    await functions.remove(tx, context, { entityId, ...address, source });
+    changed.add(addressKey(address));
+  }
+  const removed = changed.size > 0;
+  const wrote = await evaluate(tx, context, entityId, { units, changed, forced: code }, functions);
+  return removed || wrote;
 };

@@ -10,7 +10,8 @@ export const MODEL_READS = {
   locales: ['getLocale', 'getChannel', 'listLocales', 'listChannels'],
   assetDelivery: ['listChannelConfigs'],
   assetLinks: ['listRoles'],
-  requirements: ['listRequirements']
+  requirements: ['listRequirements'],
+  rules: ['listRules']
 } as const satisfies Reads;
 
 /** A record itself, which writing its values leaves as it is. */

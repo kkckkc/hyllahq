@@ -19,7 +19,8 @@ export const AUDIT_KINDS = [
   'catalog',
   'category_tree',
   'category_mapping',
-  'category'
+  'category',
+  'rule'
 ] as const;
 
 export type AuditKind = (typeof AUDIT_KINDS)[number];

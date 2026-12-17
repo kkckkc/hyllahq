@@ -13,6 +13,7 @@ import { assetKindSchema } from './assetsContract';
 import { capabilitySchema } from './permissions';
 import { entityTypeIconSchema } from './entityTypeIcons';
 import { criterionKinds } from './quality';
+import { ruleModes } from './rulesContract';
 import { attributeColumnSchema, linkColumnSchema, matchSchema } from './transfersContract';
 
 export const MODEL_FORMAT = 'hyllahq.model';
@@ -174,6 +175,27 @@ export const modelSectionSchemas = {
     locale: z.string().describe("'' for every locale"),
     word: z.string()
   }),
+  rules: z.object({
+    code,
+    entity_type: code,
+    name: z.string(),
+    enabled: z.boolean(),
+    families: codes,
+    target: z.object({
+      attribute: code,
+      locales: z.array(z.string()),
+      channels: z.array(z.string())
+    }),
+    action: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('default'), value: z.unknown() }),
+      z.object({
+        kind: z.literal('copy'),
+        from: z.object({ attribute: code, locale: z.string(), channel: z.string() }),
+        mode: z.enum(ruleModes)
+      }),
+      z.object({ kind: z.literal('derive'), template: z.string(), mode: z.enum(ruleModes) })
+    ])
+  }),
   import_sources: z.object({
     code,
     name: z.string(),
@@ -221,6 +243,7 @@ export const modelDocumentSchema = z.object({
   asset_roles: section(modelSectionSchemas.asset_roles),
   quality_criteria: section(modelSectionSchemas.quality_criteria),
   ignored_words: section(modelSectionSchemas.ignored_words),
+  rules: section(modelSectionSchemas.rules),
   import_sources: section(modelSectionSchemas.import_sources),
   roles: section(modelSectionSchemas.roles)
 });

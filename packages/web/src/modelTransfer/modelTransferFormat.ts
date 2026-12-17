@@ -47,6 +47,9 @@ export const SECTION_LABELS: Record<ModelChange['section'], string> = {
   get ignored_words() {
     return t('modelTransfer.ignoredWords');
   },
+  get rules() {
+    return t('attributes.rules');
+  },
   get import_sources() {
     return t('common.importSources');
   },

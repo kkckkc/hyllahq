@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { SqliteRulesDatabase } from '../domain/rules/db/sqliteRules';
 import { SqliteQualityDatabase } from '../domain/quality/db/sqliteQuality';
 import { SqliteTranslationsDatabase } from '../domain/translations/db/sqliteTranslations';
 import { SqliteCompletenessDatabase } from '../domain/completeness/db/sqliteCompleteness';
@@ -63,6 +64,7 @@ const sqliteRepositories = (db: Database.Database): Omit<DatabaseAdapter, 'core'
   relations: new SqliteRelationsDatabase(db),
   merges: new SqliteMergesDatabase(db),
   requirements: new SqliteRequirementsDatabase(db),
+  rules: new SqliteRulesDatabase(db),
   completeness: new SqliteCompletenessDatabase(db),
   quality: new SqliteQualityDatabase(db),
   audit: new SqliteAuditDatabase(db),

@@ -55,6 +55,14 @@ export class PostgresValuesDatabase extends PostgresDatabaseBase implements Valu
     return rows.map(row => row.entity_id);
   }
 
+  async listEntityIdsBySource(workspaceId: string, source: string) {
+    const rows = await this.sql<{ entity_id: string }[]>`
+      SELECT DISTINCT entity_id FROM value_candidate
+      WHERE workspace_id = ${workspaceId} AND source = ${source}
+    `.catch(normalizePostgresError);
+    return rows.map(row => row.entity_id);
+  }
+
   async getCandidate(key: CandidateKey) {
     const rows = await this.sql<ValueCandidateDb[]>`
       SELECT * FROM value_candidate

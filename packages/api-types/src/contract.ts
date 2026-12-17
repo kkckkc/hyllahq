@@ -44,6 +44,7 @@ import { readinessContract } from './readinessContract';
 import { recordsContract } from './recordsContract';
 import { relationsContract } from './relationsContract';
 import { rolesContract } from './rolesContract';
+import { rulesContract } from './rulesContract';
 import { savedViewsContract } from './savedViewsContract';
 import { serviceAccountsContract } from './serviceAccountsContract';
 import { signalsContract } from './signalsContract';
@@ -96,6 +97,7 @@ export const protectedContract = {
   ...categoriesContract,
   ...relationsContract,
   ...requirementsContract,
+  ...rulesContract,
   ...validationContract,
   ...completenessContract,
   ...homeContract,

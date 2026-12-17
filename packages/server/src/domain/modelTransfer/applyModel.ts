@@ -684,6 +684,43 @@ const planSteps = ({
     await api.quality.addIgnoredWord({ workspace, locale: item.locale, word: item.word });
   });
 
+  upserts('rules', async ({ db, api }, item) => {
+    const lookup = createLookup(db, workspace);
+    const { action, target } = item;
+    const rule = {
+      name: item.name,
+      enabled: item.enabled,
+      family_ids: await Promise.all(
+        item.families.map(family => lookup.familyId(item.entity_type, family))
+      ),
+      target: {
+        attribute_id: await lookup.attributeId(target.attribute),
+        locales: target.locales,
+        channels: target.channels
+      },
+      action:
+        action.kind === 'copy'
+          ? {
+              ...action,
+              from: {
+                attribute_id: await lookup.attributeId(action.from.attribute),
+                locale: action.from.locale,
+                channel: action.from.channel
+              }
+            }
+          : action
+    };
+    const entity_type_id = await lookup.typeId(item.entity_type);
+    const mine = (await db.rules.listRules(workspace)).find(other => other.code === item.code);
+    if (mine?.entity_type_id === entity_type_id) {
+      await api.rules.update({ workspace, id: mine.id, rule });
+    } else {
+      // The entity type of a rule cannot change, so a rule of another type is replaced
+      if (mine) await api.rules.delete({ workspace, id: mine.id });
+      await api.rules.create({ workspace, code: item.code, entity_type_id, rule });
+    }
+  });
+
   upserts('import_sources', async ({ db, api }, item) => {
     const lookup = createLookup(db, workspace);
     const definition = {
@@ -723,6 +760,10 @@ const planSteps = ({
   removals('import_sources', async ({ db, api }, item) => {
     const mine = (await db.importSources.listSources(workspace)).find(s => s.code === item.code);
     if (mine) await api.importSources.delete({ workspace, id: mine.id });
+  });
+  removals('rules', async ({ db, api }, item) => {
+    const mine = (await db.rules.listRules(workspace)).find(other => other.code === item.code);
+    if (mine) await api.rules.delete({ workspace, id: mine.id });
   });
   removals('ignored_words', async ({ api }, _item, key) => {
     await api.quality.removeIgnoredWord({ workspace, id: wordIds.get(key)! });

@@ -15,6 +15,7 @@ import { localesRouter } from '../locales/localesOrpc';
 import { qualityRouter } from '../quality/qualityOrpc';
 import { relationsRouter } from '../relations/relationsOrpc';
 import { requirementsRouter } from '../requirements/requirementsOrpc';
+import { rulesRouter } from '../rules/rulesOrpc';
 import { variantsRouter } from '../variants/variantsOrpc';
 import { rolesRouter } from '../workspace/rolesOrpc';
 
@@ -53,7 +54,8 @@ export const createModelApi = (
     quality: createRouterClient(qualityRouter, { context: { ...context, spellChecker: '' } })
       .quality,
     importSources: createRouterClient(importSourcesRouter, { context }).importSources,
-    roles: createRouterClient(rolesRouter, { context }).roles
+    roles: createRouterClient(rolesRouter, { context }).roles,
+    rules: createRouterClient(rulesRouter, { context }).rules
   };
 };
 

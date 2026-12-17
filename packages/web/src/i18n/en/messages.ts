@@ -36,6 +36,7 @@ import { notifications } from './notifications';
 import { quality } from './quality';
 import { relations } from './relations';
 import { routes } from './routes';
+import { rules } from './rules';
 import { search } from './search';
 import { settings } from './settings';
 import { transfers } from './transfers';
@@ -79,6 +80,7 @@ export const en = {
   quality,
   relations,
   routes,
+  rules,
   search,
   settings,
   transfers,

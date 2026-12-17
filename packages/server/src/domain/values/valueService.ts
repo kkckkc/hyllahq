@@ -23,7 +23,7 @@ import { conflictRevision } from '../conflicts/conflictRevision';
 import { resolveValue } from './resolveValue';
 import { searchValuesOf } from './searchValues';
 import { findServerAttributeType } from '../attributes/serverAttributeTypes';
-import { runRules } from '../rules/runRules';
+import { reconcileRule, runAllRules, runRules, type ValueFunctions } from '../rules/runRules';
 import type { PrecedenceOutcome } from '@hyllahq/api-types/valuesContract';
 import {
   type EffectivePolicy,
@@ -447,6 +447,15 @@ export const recordValueChange = async (
   ]);
 };
 
+/** How the rules write: as the system, within the version of what made them run. */
+const ruleContext = (context: WriteContext, changeSet = context.changeSet): WriteContext => ({
+  workspaceId: context.workspaceId,
+  job: context.job ?? null,
+  ...(changeSet ? { changeSet } : {}),
+  ...(context.lazyChangeSet ? { lazyChangeSet: context.lazyChangeSet } : {}),
+  ...(context.staleRecords ? { staleRecords: context.staleRecords } : {})
+});
+
 /**
  * Applies one change to a candidate: records it in a change set, in the same transaction, and
  * refreshes the projection of the entity and of everything that inherits from it.
@@ -520,27 +529,10 @@ const applyChange = async (
       if (context.staleRecords) context.staleRecords.add(id);
       else await rebuildProjection(tx, context.workspaceId, id, options);
     }
-    // What a rule writes does not run rules, so they cannot loop
+    // What a rule writes does not run rules from here: the run that wrote it goes on with those
+    // that read it, in order, so they cannot loop
     if (!isRuleSource(key.source)) {
-      await runRules(
-        tx,
-        {
-          workspaceId: context.workspaceId,
-          job: context.job ?? null,
-          changeSet,
-          ...(context.staleRecords ? { staleRecords: context.staleRecords } : {})
-        },
-        key,
-        {
-          set: setValue,
-          remove: removeValue,
-          project: projectValues,
-          subtree,
-          chain: entityChain,
-          isRefusal: (error): error is Error =>
-            error instanceof ValueError || error instanceof AttributeValueError
-        }
-      );
+      await runRules(tx, ruleContext(context, changeSet), key, ruleFunctions);
     }
     return true;
   });
@@ -793,7 +785,10 @@ export const setValue = async (
     if (conflict !== null) throw new ValueError(conflict);
   }
   await checkStored(db, context.workspaceId, attribute, parsed.value, existing?.value);
-  const current = await sourceMark(db, context.workspaceId, address, sourceLocale);
+  // What a rule writes is not a translation, so it never shows as outdated
+  const current = isRuleSource(address.source)
+    ? null
+    : await sourceMark(db, context.workspaceId, address, sourceLocale);
   const mark =
     current !== null && sourceSequence !== undefined
       ? { ...current, source_sequence: Math.min(sourceSequence, current.source_sequence) }
@@ -872,6 +867,31 @@ export const removeValue = async (
   address: ValueAddress,
   options: Options = {}
 ) => applyChange(db, context, address, options, () => null);
+
+const ruleFunctions: ValueFunctions = {
+  set: setValue,
+  remove: removeValue,
+  subtree,
+  chain: entityChain,
+  familyIds: familyAttributeIds,
+  isRefusal: (error): error is Error =>
+    error instanceof ValueError || error instanceof AttributeValueError
+};
+
+/**
+ * Runs every rule on the record and its variants. For what changes a record without writing its
+ * values, such as creating it or changing its family. Call in a transaction.
+ */
+export const applyRules = (tx: DatabaseAdapter, context: WriteContext, entityId: string) =>
+  runAllRules(tx, ruleContext(context), entityId, ruleFunctions);
+
+/** Brings one record in line with a rule that was added, changed or removed. */
+export const applyRule = (
+  tx: DatabaseAdapter,
+  context: WriteContext,
+  entityId: string,
+  code: string
+) => reconcileRule(tx, ruleContext(context), entityId, code, ruleFunctions);
 
 /** Accepts or rejects a candidate, or takes an active one back to proposed. */
 export const setValueState = async (

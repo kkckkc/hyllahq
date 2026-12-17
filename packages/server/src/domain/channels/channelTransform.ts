@@ -111,6 +111,10 @@ const textOf = (
   }
 };
 
+/** A value as it reads in a template that no channel shapes, such as that of a derivation rule. */
+export const plainText = (value: unknown, attribute: ShapedAttribute) =>
+  textOf(value, value, attribute, undefined, []);
+
 /**
  * What a channel is sent of a record. Values are shaped, converted and replaced as the channel
  * says and keyed by its field names, an unmapped attribute by its id. Templated fields are filled

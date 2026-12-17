@@ -69,7 +69,11 @@ const outcomeLabels: Record<PrecedenceOutcome, string> = {
  * candidate resolution looked at with what happened to it. `entityId` is the record shown, so a
  * value held by a parent says so.
  */
-export const precedenceNotes = (precedence: ValuePrecedence, entityId: string) => {
+export const precedenceNotes = (
+  precedence: ValuePrecedence,
+  entityId: string,
+  ruleNames?: ReadonlyMap<string, string>
+) => {
   const { policy_from: from } = precedence;
   return {
     origin:
@@ -78,7 +82,7 @@ export const precedenceNotes = (precedence: ValuePrecedence, entityId: string) =
         : from.kind === 'group'
           ? t('catalog.inheritedFromGroup', { group: from.code })
           : t('catalog.theDefault'),
-    policy: precedence.policy.map(sourceLabel),
+    policy: precedence.policy.map(source => sourceLabel(source, ruleNames)),
     rows: precedence.candidates.map(candidate => {
       const where = [
         ...(candidate.entity_id === entityId ? [] : [t('catalog.onAParent')]),
@@ -87,7 +91,7 @@ export const precedenceNotes = (precedence: ValuePrecedence, entityId: string) =
       ];
       return {
         key: [candidate.entity_id, candidate.locale, candidate.channel, candidate.source].join('|'),
-        source: sourceLabel(candidate.source),
+        source: sourceLabel(candidate.source, ruleNames),
         value: displayValue(candidate.value),
         where: where.join(', '),
         rank: candidate.rank === null ? null : candidate.rank + 1,

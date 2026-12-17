@@ -216,6 +216,14 @@
       with its rank and why it won or lost. Values that lose are kept. The API returns the same explanation with each
       value.
 
+    - @id:hh.model.rules
+      Administrators can define rules that set a default value, copy a value between attributes, languages or
+      channels, or build a text from other values with a template. A rule applies to one entity type, optionally to
+      some of its families. It writes only where there is no other value, or keeps in step with its source; a value
+      set by hand wins. Rules build on each other, and records that already exist are updated in the background when
+      a rule is added, changed, turned off or deleted. Values a rule writes are marked with the rule, and rules are
+      copied between workspaces with the data model.
+
     - @id:hh.model.value-provenance
       Every stored value records where it came from: its source, who wrote it (a user, or the API token they used),
       when, and for imports the job and the file, row and column it was read from. A later write replaces all of

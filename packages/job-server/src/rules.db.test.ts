@@ -1,0 +1,517 @@
+import { createApp } from '@hyllahq/server/app';
+import { argon2PasswordHasher } from '@hyllahq/server/auth/argon2PasswordHasher';
+import { createAuthProvider } from '@hyllahq/server/auth/authProviderRegistry';
+import { createJwtTokenService } from '@hyllahq/server/auth/jwtTokenService';
+import { loadServerConfig } from '@hyllahq/server/config';
+import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
+import type { DatabaseAdapter } from '@hyllahq/server/db/database';
+import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
+import { createApplyRuleJob } from '@hyllahq/server/domain/rules/rulesJob';
+import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createJobServer } from './worker';
+
+const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
+const password = 'correct horse';
+const base = '/workspaces/default';
+const now = new Date();
+
+type Body = Record<string, unknown>;
+type Created = Body & { id: string };
+
+let db: DatabaseAdapter;
+let app: ReturnType<typeof createApp>;
+let cookie: string;
+let group: string;
+let typeId: string;
+let familyId: string;
+let brand: string;
+let model: string;
+let title: string;
+let season: string;
+let name: string;
+let description: string;
+let size: string;
+let note: string;
+
+const call = (method: string, path: string, body?: unknown) =>
+  app.request(`/api${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', cookie },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+
+const json = async <T = Created>(method: string, path: string, body?: unknown) => {
+  const response = await call(method, `${base}${path}`, body);
+  const parsed = await response.json();
+  if (!response.ok) throw new Error(`${response.status}: ${JSON.stringify(parsed)}`);
+  return parsed as T;
+};
+
+const runJobs = async () => {
+  const server = createJobServer({
+    db,
+    definitions: [createApplyRuleJob(db), ...createTransferJobs(db)],
+    id: 'worker',
+    name: 'Worker',
+    maxConcurrency: 1,
+    pollIntervalMs: 5,
+    leaseDurationMs: 60_000,
+    heartbeatIntervalMs: 1_000,
+    pingIntervalMs: 60_000,
+    jobTimeoutMs: 60_000,
+    shutdownTimeoutMs: 1_000
+  });
+  await server.poll();
+  await server.idle();
+};
+
+/** What the record shows at the address, with the source it came from. */
+const shown = async (entity: string, attribute: string, locale = '*', channel = '*') => {
+  const found = await json<{ value: unknown; from: { source: string }; outdated: boolean } | null>(
+    'GET',
+    `/entities/${entity}/values/${attribute}/${locale}/${channel}`
+  ).catch(() => null);
+  return found ? { value: found.value, source: found.from.source } : null;
+};
+
+/** The sources holding a value of the attribute on the record itself. */
+const sources = async (entity: string, attribute: string) =>
+  (await db.values.listCandidates('default', [entity]))
+    .filter(candidate => candidate.attribute_id === attribute)
+    .map(candidate => `${candidate.source}@${candidate.locale}/${candidate.channel}`)
+    .toSorted();
+
+const set = (entity: string, attribute: string, value: unknown, locale = '*', channel = '*') =>
+  json('PUT', `/entities/${entity}/values/${attribute}/${locale}/${channel}`, { value });
+const unset = (entity: string, attribute: string) =>
+  json('DELETE', `/entities/${entity}/values/${attribute}/*/*`);
+
+const rule = (
+  target: string,
+  action: Body,
+  extra: { locales?: string[]; channels?: string[] } & Body = {}
+) => {
+  const { locales = ['*'], channels = ['*'], ...rest } = extra;
+  return {
+    name: 'Rule',
+    enabled: true,
+    family_ids: [],
+    target: { attribute_id: target, locales, channels },
+    action,
+    ...rest
+  };
+};
+const createRule = (code: string, definition: Body) =>
+  json('POST', '/rules', { code, entity_type_id: typeId, rule: definition });
+const refused = async (code: string, definition: Body) => {
+  const response = await call('POST', `${base}/rules`, {
+    code,
+    entity_type_id: typeId,
+    rule: definition
+  });
+  expect(response.status).toBe(400);
+  return ((await response.json()) as { message: string }).message;
+};
+
+const product = async (values: Record<string, unknown> = {}, extra: Body = {}) =>
+  (
+    await json('POST', '/entities', {
+      entity_type_id: typeId,
+      values: Object.entries(values).map(([attribute_id, value]) => ({
+        attribute_id,
+        locale: '*',
+        channel: '*',
+        value
+      })),
+      ...extra
+    })
+  ).id;
+
+const defaultSeason = () => createRule('season', rule(season, { kind: 'default', value: 'all' }));
+const titleRule = (mode = 'keep_in_sync') =>
+  createRule('title', rule(title, { kind: 'derive', template: '{brand} {model}', mode }));
+
+beforeEach(async () => {
+  db = await createTestDatabase();
+  await createAdminUser(db, argon2PasswordHasher, { username: 'admin', password });
+  app = createApp({
+    passwordHasher: argon2PasswordHasher,
+    db,
+    config,
+    authProvider: createAuthProvider('local', { db, passwordHasher: argon2PasswordHasher }),
+    tokenService: createJwtTokenService(config.jwt)
+  });
+  const login = await app.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'admin', password })
+  });
+  cookie = login.headers
+    .getSetCookie()
+    .map(c => c.split(';')[0])
+    .join('; ');
+
+  for (const [code, fallback_code] of [
+    ['en', null],
+    ['sv', 'en']
+  ] as const) {
+    await db.locales.createLocale({
+      workspace_id: 'default',
+      code,
+      label: code,
+      fallback_code,
+      enabled: true,
+      created_at: now
+    });
+  }
+  await db.locales.createChannel({
+    workspace_id: 'default',
+    code: 'web',
+    label: 'Web',
+    catalog_code: null,
+    locale_codes: ['en', 'sv'],
+    category_trees: [],
+    syndication_level: null,
+    currency_codes: [],
+    attribute_mappings: [],
+    templates: [],
+    created_at: now
+  });
+
+  group = (await json('POST', '/attribute-groups', { code: 'general', label: 'General' })).id;
+  const attribute = async (code: string, extra: Body = {}) =>
+    (
+      await json('POST', '/attributes', {
+        code,
+        label: code,
+        type: 'text',
+        config: {},
+        group_ids: [group],
+        ...extra
+      })
+    ).id;
+  brand = await attribute('brand');
+  model = await attribute('model');
+  title = await attribute('title');
+  season = await attribute('season', { config: { max_length: 10 } });
+  name = await attribute('name', { localizable: true });
+  description = await attribute('description', { scopable: true });
+  size = await attribute('size');
+  note = await attribute('note', { overridable: true });
+  const type = await json('POST', '/entity-types', {
+    code: 'product',
+    label: 'Product',
+    base_group_ids: [group]
+  });
+  typeId = type.id;
+  familyId = type['default_family_id'] as string;
+});
+
+afterEach(() => db.core.close());
+
+describe('default rules', () => {
+  it('fill new records, and give way to any other source', async () => {
+    await defaultSeason();
+    const id = await product();
+    expect(await shown(id, season)).toEqual({ value: 'all', source: 'rule:season' });
+
+    await set(id, season, 'winter');
+    expect(await shown(id, season)).toEqual({ value: 'winter', source: 'ui' });
+    expect(await sources(id, season)).toEqual(['ui@/']);
+
+    await unset(id, season);
+    expect(await shown(id, season)).toEqual({ value: 'all', source: 'rule:season' });
+  });
+
+  it('leave a value given when the record is created', async () => {
+    await defaultSeason();
+    const id = await product({ [season]: 'summer' });
+    expect(await sources(id, season)).toEqual(['ui@/']);
+  });
+
+  it('give way to an import, which would otherwise rank below a rule', async () => {
+    await defaultSeason();
+    await runJobs();
+    const id = await product();
+    await db.externalIdentifiers.add({
+      workspace_id: 'default',
+      entity_id: id,
+      system: 'erp',
+      id: 'E-1',
+      created_at: now
+    });
+
+    const form = new FormData();
+    form.append('file', new File(['ERP,Season\nE-1,spring\nE-2,\n'], 'a.csv'));
+    const uploaded = await app.request(`/api${base}/transfers/files`, {
+      method: 'POST',
+      headers: { cookie },
+      body: form
+    });
+    const file = (await uploaded.json()) as { id: string };
+    const source = await json('POST', '/import-sources', {
+      code: 'erp',
+      name: 'ERP',
+      match: { column: 'ERP', system: 'erp' },
+      columns: [{ column: 'Season', attribute_id: season }],
+      create: { entity_type_id: typeId, family_id: familyId, catalog_codes: [] }
+    });
+    await json('POST', '/transfers/imports', { file_id: file.id, source_id: source.id });
+    await runJobs();
+
+    expect(await shown(id, season)).toEqual({ value: 'spring', source: 'import:erp' });
+    expect(await sources(id, season)).toEqual(['import:erp@/']);
+    // A row that gives no value still gets the default
+    const created = await json('GET', '/identifiers/erp/E-2');
+    expect(await shown(created.id, season)).toEqual({ value: 'all', source: 'rule:season' });
+  });
+});
+
+describe('copy and derive rules', () => {
+  it('copies between locales, without taking a fallback for a value', async () => {
+    await createRule(
+      'swedish',
+      rule(
+        name,
+        {
+          kind: 'copy',
+          from: { attribute_id: name, locale: 'en', channel: '*' },
+          mode: 'fill_empty'
+        },
+        { locales: ['sv'] }
+      )
+    );
+    const id = await product();
+    expect(await sources(id, name)).toEqual([]);
+    await set(id, name, 'Chair', 'en');
+    expect(await shown(id, name, 'sv')).toEqual({ value: 'Chair', source: 'rule:swedish' });
+    await set(id, name, 'Armchair', 'en');
+    expect(await shown(id, name, 'sv')).toEqual({ value: 'Armchair', source: 'rule:swedish' });
+    const own = await db.values.listCandidates('default', [id]);
+    expect(own.find(c => c.source === 'rule:swedish')!.source_locale).toBeNull();
+
+    await set(id, name, 'Fåtölj', 'sv');
+    expect(await sources(id, name)).toEqual(['ui@en/', 'ui@sv/']);
+  });
+
+  it('copies into a channel', async () => {
+    await createRule(
+      'web_copy',
+      rule(
+        description,
+        {
+          kind: 'copy',
+          from: { attribute_id: title, locale: '*', channel: '*' },
+          mode: 'keep_in_sync'
+        },
+        { channels: ['web'] }
+      )
+    );
+    const id = await product({ [title]: 'Chair' });
+    expect(await shown(id, description, '*', 'web')).toEqual({
+      value: 'Chair',
+      source: 'rule:web_copy'
+    });
+    await unset(id, title);
+    expect(await sources(id, description)).toEqual([]);
+  });
+
+  it('builds on the value of another rule, whatever order they were made in', async () => {
+    await titleRule();
+    await createRule('brand', rule(brand, { kind: 'default', value: 'Acme' }));
+    const id = await product({ [model]: 'One' });
+    expect(await shown(id, title)).toEqual({ value: 'Acme One', source: 'rule:title' });
+
+    await set(id, brand, 'Zed');
+    expect((await shown(id, title))?.value).toBe('Zed One');
+    await unset(id, brand);
+    expect((await shown(id, title))?.value).toBe('Acme One');
+    await unset(id, model);
+    expect(await shown(id, title)).toBeNull();
+  });
+});
+
+describe('records that exist', () => {
+  it('are updated when a rule is created, changed, disabled and deleted', async () => {
+    const first = await product({ [brand]: 'Acme', [model]: 'One' });
+    const second = await product({ [brand]: 'Acme', [model]: 'Two', [title]: 'By hand' });
+    const created = await titleRule();
+    expect(await shown(first, title)).toBeNull();
+    await runJobs();
+    expect(await shown(first, title)).toEqual({ value: 'Acme One', source: 'rule:title' });
+    expect(await shown(second, title)).toEqual({ value: 'By hand', source: 'ui' });
+
+    const update = (definition: Body) => json('PUT', `/rules/${created.id}`, { rule: definition });
+    await update(
+      rule(title, { kind: 'derive', template: '{model}[ by {brand}]', mode: 'fill_empty' })
+    );
+    await runJobs();
+    expect((await shown(first, title))?.value).toBe('One by Acme');
+    expect(await sources(second, title)).toEqual(['ui@/']);
+
+    // Moving the rule to another attribute takes back what it wrote to the old one
+    const moved = rule(season, { kind: 'default', value: 'all' });
+    await update(moved);
+    await runJobs();
+    expect(await sources(first, title)).toEqual([]);
+    expect((await shown(first, season))?.value).toBe('all');
+
+    await update({ ...moved, enabled: false });
+    await runJobs();
+    expect(await sources(first, season)).toEqual([]);
+
+    await update(moved);
+    await runJobs();
+    expect((await shown(first, season))?.value).toBe('all');
+    await json('DELETE', `/rules/${created.id}`);
+    await runJobs();
+    expect(await sources(first, season)).toEqual([]);
+  });
+
+  it('follow a change of family', async () => {
+    const other = await json('POST', `/entity-types/${typeId}/families`, {
+      code: 'other',
+      label: 'Other'
+    });
+    await createRule(
+      'season',
+      rule(season, { kind: 'default', value: 'all' }, { family_ids: [other.id] })
+    );
+    const id = await product();
+    expect(await sources(id, season)).toEqual([]);
+    await json('PATCH', `/entities/${id}`, { family_id: other.id });
+    expect((await shown(id, season))?.value).toBe('all');
+    await json('PATCH', `/entities/${id}`, { family_id: familyId });
+    expect(await sources(id, season)).toEqual([]);
+  });
+});
+
+describe('variants', () => {
+  it('inherit what rules write above them, unless they have inputs of their own', async () => {
+    const definition = await json('POST', `/families/${familyId}/variant-definitions`, {
+      code: 'sizes',
+      label: 'Sizes',
+      levels: [{ axes: [size], attributes: [] }]
+    });
+    await createRule('season', rule(season, { kind: 'default', value: 'all' }));
+    await createRule(
+      'note',
+      rule(note, {
+        kind: 'derive',
+        template: '{brand}',
+        mode: 'keep_in_sync'
+      })
+    );
+    const parent = await product({ [brand]: 'Acme' }, { variant_definition_id: definition.id });
+    const child = await product({}, { parent_id: parent, axis_values: { [size]: 'S' } });
+    expect(await shown(child, note)).toEqual({ value: 'Acme', source: 'rule:note' });
+    expect(await sources(child, note)).toEqual([]);
+    expect(await sources(child, season)).toEqual([]);
+
+    await set(parent, brand, 'Zed');
+    expect((await shown(child, note))?.value).toBe('Zed');
+  });
+});
+
+describe('merged and moved records', () => {
+  it('run the rules on the record that survives a merge', async () => {
+    await titleRule();
+    const survivor = await product({ [brand]: 'Acme' });
+    const merged = await product({ [model]: 'One' });
+    const { revision } = await json<{ revision: string }>(
+      'POST',
+      `/entities/${merged}/merge-preview`,
+      { into: survivor }
+    );
+    await json('POST', `/entities/${merged}/merge`, { into: survivor, revision, choices: {} });
+    expect((await shown(survivor, title))?.value).toBe('Acme One');
+  });
+
+  it('run the rules on a variant moved below another parent', async () => {
+    const material = (
+      await json('POST', '/attributes', {
+        code: 'material',
+        label: 'material',
+        type: 'text',
+        config: {},
+        group_ids: [group]
+      })
+    ).id;
+    const definition = await json('POST', `/families/${familyId}/variant-definitions`, {
+      code: 'sizes',
+      label: 'Sizes',
+      levels: [
+        { axes: [material], attributes: [] },
+        { axes: [size], attributes: [note] }
+      ]
+    });
+    await createRule(
+      'note',
+      rule(note, { kind: 'derive', template: '{material}', mode: 'keep_in_sync' })
+    );
+    const root = await product({}, { variant_definition_id: definition.id });
+    const middle = (value: string) =>
+      product({}, { parent_id: root, axis_values: { [material]: value } });
+    const wool = await middle('wool');
+    const silk = await middle('silk');
+    const leaf = await product({}, { parent_id: wool, axis_values: { [size]: 'S' } });
+    expect((await shown(leaf, note))?.value).toBe('wool');
+
+    await json('POST', `/entities/${leaf}/move`, { parent_id: silk });
+    expect((await shown(leaf, note))?.value).toBe('silk');
+  });
+});
+
+describe('saving a rule', () => {
+  const copy = (from: string, to: string) =>
+    rule(to, {
+      kind: 'copy',
+      from: { attribute_id: from, locale: '*', channel: '*' },
+      mode: 'keep_in_sync'
+    });
+
+  it('refuses what cannot be applied', async () => {
+    await createRule('a', copy(brand, model));
+    expect(await refused('b', copy(model, brand))).toContain('cycle');
+    expect(await refused('b', copy(title, model))).toContain('already writes');
+    expect(await refused('b', copy(title, title))).toContain('reads what it writes');
+    expect(await refused('b', rule(name, { kind: 'default', value: 'x' }))).toContain(
+      'varies by locale'
+    );
+    expect(
+      await refused('b', rule(season, { kind: 'default', value: 'far too long a value' }))
+    ).toContain('default value');
+    expect(
+      await refused('b', rule(title, { kind: 'derive', template: '{nope}', mode: 'fill_empty' }))
+    ).toContain("'nope' not found");
+    expect(
+      await refused('b', rule(title, { kind: 'derive', template: '{name}', mode: 'fill_empty' }))
+    ).toContain('varies by locale or channel');
+    await json('PATCH', `/attributes/${season}`, { sources: ['ui'] });
+    expect(await refused('b', rule(season, { kind: 'default', value: 'x' }))).toContain(
+      'source precedence'
+    );
+  });
+
+  it('refuses a code that is taken', async () => {
+    await createRule('a', copy(brand, model));
+    const response = await call('POST', `${base}/rules`, {
+      code: 'a',
+      entity_type_id: typeId,
+      rule: copy(brand, title)
+    });
+    expect(response.status).toBe(409);
+  });
+
+  it('tells what has become wrong with a rule', async () => {
+    const created = await createRule('a', copy(brand, model));
+    await json('PATCH', `/attributes/${brand}`, { archived: true });
+    const [listed] = await json<{ problem: string }[]>('GET', '/rules');
+    expect(listed!.problem).toContain('archived');
+    // It can still be turned off
+    await json('PUT', `/rules/${created.id}`, {
+      rule: { ...copy(brand, model), enabled: false }
+    });
+  });
+});

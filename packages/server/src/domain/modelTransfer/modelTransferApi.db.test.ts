@@ -199,6 +199,21 @@ const buildModel = async (workspace: string) => {
     }
   });
   await post(workspace, '/quality/ignored-words', { locale: 'en', word: 'hylla' });
+  await post(workspace, '/rules', {
+    code: 'swedish_name',
+    entity_type_id: type.id,
+    rule: {
+      name: 'Swedish name',
+      enabled: true,
+      family_ids: [family.id],
+      target: { attribute_id: name.id, locales: ['sv-SE'], channels: ['*'] },
+      action: {
+        kind: 'copy',
+        from: { attribute_id: name.id, locale: 'en', channel: '*' },
+        mode: 'fill_empty'
+      }
+    }
+  });
   await post(workspace, '/import-sources', {
     code: 'erp',
     name: 'ERP',
@@ -454,6 +469,17 @@ describe('copying the model between workspaces', () => {
       criterion: { kind: 'completeness', channel: 'b2b', weight: 1, config: {} }
     });
     await post('target', '/quality/ignored-words', { locale: 'de', word: 'regal' });
+    await post('target', '/rules', {
+      code: 'legacy_default',
+      entity_type_id: type.id,
+      rule: {
+        name: 'Legacy',
+        enabled: true,
+        family_ids: [],
+        target: { attribute_id: extra.id, locales: ['*'], channels: ['*'] },
+        action: { kind: 'default', value: 'x' }
+      }
+    });
     await post('target', '/import-sources', {
       code: 'pim',
       name: 'PIM',

@@ -1,5 +1,10 @@
 import { format, t } from '../i18n/i18n';
-import { isAiSource, isTranslationSource, UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
+import {
+  isAiSource,
+  isRuleSource,
+  isTranslationSource,
+  UI_SOURCE
+} from '@hyllahq/api-types/attributeOwnership';
 import { providerLabel } from '../ai/aiFormat';
 import type { ValueProvenance } from '@hyllahq/api-types/valuesContract';
 import { relativeTime } from './relativeTime';
@@ -8,8 +13,12 @@ import { relativeTime } from './relativeTime';
  * A source as people say it: hand edits, AI and translation services by name, other sources by
  * their code.
  */
-export const sourceLabel = (source: string) => {
+export const sourceLabel = (source: string, ruleNames?: ReadonlyMap<string, string>) => {
   if (source === UI_SOURCE) return t('catalog.handEdit');
+  if (isRuleSource(source) && source !== 'rule:*') {
+    const code = source.slice('rule:'.length);
+    return t('rules.sourceRule', { name: ruleNames?.get(code) ?? code });
+  }
   if (isTranslationSource(source)) {
     return t('translations.sourceService', { service: source.slice('translation:'.length) });
   }
@@ -28,8 +37,12 @@ export const writerLabel = ({ actor, token }: Pick<ValueProvenance, 'actor' | 't
 };
 
 /** The lines that say where a value came from, in the order they are shown. */
-export const describeProvenance = (provenance: ValueProvenance, now: Date = new Date()) => ({
-  source: sourceLabel(provenance.source),
+export const describeProvenance = (
+  provenance: ValueProvenance,
+  now: Date = new Date(),
+  ruleNames?: ReadonlyMap<string, string>
+) => ({
+  source: sourceLabel(provenance.source, ruleNames),
   writer: writerLabel(provenance),
   when: relativeTime(provenance.updated_at, now),
   /** The exact time, for a hover title */
