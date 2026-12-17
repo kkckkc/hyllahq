@@ -160,7 +160,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createAuditHandler(deps.db, deps.config.auditRetentionDays));
   app.use(createHistoryHandler(deps.db));
   app.use(createVariantsHandler(deps.db));
-  app.use(createChannelsHandler(deps.db, storage));
+  app.use(createChannelsHandler(deps.db, storage, deps.config.publicAppUrl));
   app.use(createLocalesHandler(deps.db));
   app.use(createCatalogsHandler(deps.db));
   app.use(createTransfersHandler(deps.db, deps.config.transfers.maxFileBytes));

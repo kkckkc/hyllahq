@@ -287,6 +287,8 @@ export type ServerConfig = {
   /** Imports and exports: the largest file that can be uploaded to import. */
   transfers: { maxFileBytes: number };
   assets: AssetConfig;
+  /** Where publicly delivered product image links start, when configured. */
+  publicAppUrl?: string | undefined;
   webhooks: WebhookConfig;
   /** Unset when the audit log keeps changes for good. */
   auditRetentionDays?: number | undefined;
@@ -613,6 +615,7 @@ export const loadServerConfig = (env: Env): ServerConfig => {
     },
     transfers: { maxFileBytes: values.IMPORT_MAX_FILE_BYTES },
     assets: loadAssetConfig(env),
+    publicAppUrl: loadPublicAppUrl(env),
     webhooks: loadWebhookConfig(env),
     auditRetentionDays: loadAuditRetentionDays(env),
     spellCheck: loadSpellCheckConfig(env),

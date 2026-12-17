@@ -788,6 +788,12 @@
       requires or break its limits are held back and reported, also in a release's pre-check. A feed target cannot be
       rolled back, as each file replaces the whole feed.
 
+    - @id:hh.integration.product-structured-data
+      A storefront can fetch Schema.org JSON-LD for a root product through a channel's API. The markup uses the
+      channel's mapped and templated fields, locale, currencies, publicly delivered images and the caller's access.
+      Products with variants at the channel's syndication level form a ProductGroup with the exported variants and
+      their mapped axes.
+
     - @id:hh.integration.channel-releases
       Administrators with workspace-wide record access can create a release for one channel and locale from checked
       products or all records matching the catalog filters. A background job captures the shaped channel export of

@@ -591,6 +591,96 @@ describe('value overrides', () => {
 });
 
 describe('channel export', () => {
+  it('exports one product tree as JSON-LD at the channel level, skipping archived branches', async () => {
+    const channel = await call('POST', `${base}/channels`, {
+      code: 'web',
+      label: 'Web',
+      syndication_level: 2,
+      attribute_mappings: [
+        { attribute_id: description, target_field: 'description' },
+        { attribute_id: colour, target_field: 'color' },
+        { attribute_id: size, target_field: 'size' }
+      ],
+      templates: [{ target_field: 'name', template: '{description}[ - {colour}][ - {size}]' }]
+    });
+    expect(channel.status).toBe(201);
+    const root = await created({ variant_definition_id: definitionId });
+    const red = await colourOf(root, 'Red');
+    const medium = await sizeOf(red, 'M');
+    const large = await sizeOf(red, 'L');
+    const green = await colourOf(root, 'Green');
+    const blue = await colourOf(root, 'Blue');
+    await sizeOf(blue, 'M');
+    const other = await created({});
+    expect(
+      (await call('PATCH', `${base}/attributes/${description}`, { overridable: true })).status
+    ).toBe(200);
+    expect((await put(root.id, description, 'Jacket')).status).toBe(200);
+    expect((await put(large.id, description, 'Winter jacket')).status).toBe(200);
+    expect((await put(other.id, description, 'Other')).status).toBe(200);
+    expect(
+      (await call('PATCH', `${base}/entities/${blue.id}`, { status: 'archived' })).status
+    ).toBe(200);
+
+    const path = (id: string) => `${base}/channels/web/products/${id}/structured-data`;
+    const response = await call('GET', path(root.id));
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      '@context': 'https://schema.org',
+      '@type': 'ProductGroup',
+      name: 'Jacket',
+      productGroupID: root.id,
+      variesBy: ['https://schema.org/color', 'https://schema.org/size'],
+      hasVariant: expect.arrayContaining([
+        {
+          '@type': 'Product',
+          sku: medium.id,
+          name: 'Jacket - Red - M',
+          description: 'Jacket',
+          color: 'Red',
+          size: 'M'
+        },
+        {
+          '@type': 'Product',
+          sku: large.id,
+          name: 'Winter jacket - Red - L',
+          description: 'Winter jacket',
+          color: 'Red',
+          size: 'L'
+        },
+        {
+          '@type': 'Product',
+          sku: green.id,
+          name: 'Jacket - Green',
+          description: 'Jacket',
+          color: 'Green'
+        }
+      ])
+    });
+    const body = (await (await call('GET', path(root.id))).json()) as { hasVariant: unknown[] };
+    expect(body.hasVariant).toHaveLength(3);
+    expect((await call('GET', path(medium.id))).status).toBe(404);
+    expect((await call('GET', path(root.id), undefined, '')).status).toBe(401);
+    expect(await (await call('GET', path(other.id))).json()).toMatchObject({
+      '@type': 'Product',
+      name: 'Other',
+      sku: other.id
+    });
+
+    expect((await call('PATCH', `${base}/channels/web`, { syndication_level: null })).status).toBe(
+      200
+    );
+    expect(await (await call('GET', path(root.id))).json()).toMatchObject({
+      '@type': 'Product',
+      name: 'Jacket',
+      sku: root.id
+    });
+    expect(
+      (await call('PATCH', `${base}/entities/${root.id}`, { status: 'archived' })).status
+    ).toBe(200);
+    expect((await call('GET', path(root.id))).status).toBe(404);
+  });
+
   it('flattens to the level the channel syndicates', async () => {
     await db.locales.createLocale({
       workspace_id: 'default',

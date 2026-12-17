@@ -289,6 +289,74 @@ describe('channels', () => {
     });
   });
 
+  it('serves localized structured data with the channel currency and rejects unnamed products', async () => {
+    const create = async (path: string, body: object) => {
+      const response = await call('POST', `/workspaces/default/${path}`, body);
+      expect(response.status, await response.clone().text()).toBe(201);
+      return ((await response.json()) as { id: string }).id;
+    };
+    const group = await create('attribute-groups', { code: 'basics', label: 'Basics' });
+    const name = await create('attributes', {
+      code: 'name',
+      label: 'Name',
+      type: 'text',
+      config: {},
+      localizable: true,
+      group_ids: [group]
+    });
+    const price = await create('attributes', {
+      code: 'price',
+      label: 'Price',
+      type: 'price',
+      config: {},
+      group_ids: [group]
+    });
+    const type = await create('entity-types', {
+      code: 'product',
+      label: 'Product',
+      base_group_ids: [group]
+    });
+    expect(
+      (
+        await createChannel({
+          code: 'web',
+          locale_codes: ['en', 'sv-SE'],
+          currency_codes: ['SEK'],
+          attribute_mappings: [
+            { attribute_id: name, target_field: 'name' },
+            { attribute_id: price, target_field: 'price' }
+          ]
+        })
+      ).status
+    ).toBe(201);
+    const id = await create('entities', {
+      entity_type_id: type,
+      values: [
+        { attribute_id: name, locale: 'en', value: 'Chair' },
+        { attribute_id: name, locale: 'sv-SE', value: 'Stol' },
+        {
+          attribute_id: price,
+          value: [
+            { amount: '399.90', currency: 'SEK' },
+            { amount: '39.90', currency: 'EUR' }
+          ]
+        }
+      ]
+    });
+    const path = `${base}/web/products/${id}/structured-data`;
+    const response = await call('GET', `${path}?locale=sv-SE`, undefined, member);
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: 'Stol',
+      sku: id,
+      offers: [{ '@type': 'Offer', price: '399.90', priceCurrency: 'SEK' }]
+    });
+    expect(await (await call('GET', `${path}?locale=en`)).json()).toMatchObject({ name: 'Chair' });
+    expect((await call('GET', path)).status).toBe(400);
+  });
+
   it('lets only administrators make changes', async () => {
     expect((await createChannel({ code: 'web' }, member)).status).toBe(403);
     await createChannel({ code: 'web' });

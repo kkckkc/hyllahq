@@ -38,6 +38,16 @@ describe('loadServerConfig', () => {
     );
   });
 
+  it('reads the public app URL for product image links without email or OIDC enabled', () => {
+    expect(loadServerConfig({ JWT_SECRET: secret }).publicAppUrl).toBeUndefined();
+    expect(
+      loadServerConfig({
+        JWT_SECRET: secret,
+        PUBLIC_APP_URL: 'https://pim.example/'
+      }).publicAppUrl
+    ).toBe('https://pim.example');
+  });
+
   it('reads the development options', () => {
     const config = loadServerConfig({
       JWT_SECRET: secret,

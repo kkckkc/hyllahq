@@ -46231,6 +46231,502 @@
         }
       }
     },
+    "/workspaces/{workspace}/channels/{channel}/products/{id}/structured-data": {
+      "get": {
+        "operationId": "channels.structuredData",
+        "description": "Returns Schema.org JSON-LD for a root product, using the channel mappings and templates, locale, currencies and syndication level. A product with exported variants is a ProductGroup. Map the name field for the root and all exported records. Only records and values within the caller’s reach are used\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "default": "*"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "@type": {
+                          "const": "Product"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "description": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "brand": {
+                          "type": "object",
+                          "properties": {
+                            "@type": {
+                              "const": "Brand"
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "@type",
+                            "name"
+                          ]
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "image": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string",
+                            "format": "uri"
+                          }
+                        },
+                        "color": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "size": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "material": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          ]
+                        },
+                        "pattern": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "sku": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "gtin": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "mpn": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "offers": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "@type": {
+                                "const": "Offer"
+                              },
+                              "price": {
+                                "type": "string",
+                                "pattern": "^\\d+(\\.\\d+)?$"
+                              },
+                              "priceCurrency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$"
+                              },
+                              "url": {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              "availability": {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              "itemCondition": {
+                                "type": "string",
+                                "format": "uri"
+                              }
+                            },
+                            "required": [
+                              "@type",
+                              "price",
+                              "priceCurrency"
+                            ]
+                          }
+                        },
+                        "additionalProperty": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "@type": {
+                                "const": "PropertyValue"
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "value": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "@type",
+                              "name",
+                              "value"
+                            ]
+                          }
+                        },
+                        "@context": {
+                          "const": "https://schema.org"
+                        }
+                      },
+                      "required": [
+                        "@type",
+                        "name",
+                        "sku",
+                        "@context"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "@context": {
+                          "const": "https://schema.org"
+                        },
+                        "@type": {
+                          "const": "ProductGroup"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "description": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "brand": {
+                          "type": "object",
+                          "properties": {
+                            "@type": {
+                              "const": "Brand"
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "@type",
+                            "name"
+                          ]
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "image": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string",
+                            "format": "uri"
+                          }
+                        },
+                        "color": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "size": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "material": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          ]
+                        },
+                        "pattern": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "productGroupID": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "variesBy": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "hasVariant": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "@type": {
+                                "const": "Product"
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "description": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "brand": {
+                                "type": "object",
+                                "properties": {
+                                  "@type": {
+                                    "const": "Brand"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                },
+                                "required": [
+                                  "@type",
+                                  "name"
+                                ]
+                              },
+                              "url": {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              "image": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "type": "string",
+                                  "format": "uri"
+                                }
+                              },
+                              "color": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "size": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "material": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  }
+                                ]
+                              },
+                              "pattern": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "sku": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "gtin": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "mpn": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "offers": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "@type": {
+                                      "const": "Offer"
+                                    },
+                                    "price": {
+                                      "type": "string",
+                                      "pattern": "^\\d+(\\.\\d+)?$"
+                                    },
+                                    "priceCurrency": {
+                                      "type": "string",
+                                      "pattern": "^[A-Z]{3}$"
+                                    },
+                                    "url": {
+                                      "type": "string",
+                                      "format": "uri"
+                                    },
+                                    "availability": {
+                                      "type": "string",
+                                      "format": "uri"
+                                    },
+                                    "itemCondition": {
+                                      "type": "string",
+                                      "format": "uri"
+                                    }
+                                  },
+                                  "required": [
+                                    "@type",
+                                    "price",
+                                    "priceCurrency"
+                                  ]
+                                }
+                              },
+                              "additionalProperty": {
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "@type": {
+                                      "const": "PropertyValue"
+                                    },
+                                    "name": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "value": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "array",
+                                          "minItems": 1,
+                                          "items": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "@type",
+                                    "name",
+                                    "value"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "@type",
+                              "name",
+                              "sku"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "@context",
+                        "@type",
+                        "name",
+                        "productGroupID",
+                        "hasVariant"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/channels/{channel}/deliveries": {
       "get": {
         "operationId": "deliveries.list",
