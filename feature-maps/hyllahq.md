@@ -836,6 +836,12 @@
       identifier, with locale, field, code and reason). A rejection blocks the record in the channel's readiness until
       a new report replaces it or a user with edit rights dismisses it.
 
+    - @id:hh.integration.channel-signals
+      A channel or connector reports through the API how records do there: listing status, rating, number of
+      reviews, search rank, return rate and content score, per record (by id or external identifier), locale and
+      date. Signals that match no record are reported back. Each record keeps its history, which is read through the
+      API, for a retention period the deployment sets.
+
     - @id:hh.integration.external-identifiers
       Records can carry identifiers from external systems (ERP, GTIN, supplier SKU) that are unique per system.
 

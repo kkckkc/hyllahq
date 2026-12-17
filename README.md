@@ -568,6 +568,43 @@ dedicated connector. Each has a `name` and a `source`: a `field` of the shaped e
 `level` or a fixed `text`. In JSON, `price.current` makes a nested object. Rollback files keep their
 own envelope, and only the fields and texts shape their `values`.
 
+### Channel signals
+
+A channel or connector reports how records do with
+`POST /api/workspaces/{workspace}/channels/{channel}/signals`, up to 1000 at a time. It needs the
+capability to edit the schema.
+
+```json
+{
+  "signals": [
+    { "entity_id": "…", "locale": "sv-SE", "date": "2026-03-01", "kind": "rating", "value": 4.5 },
+    {
+      "identifier": { "system": "gtin", "id": "7350000000000" },
+      "date": "2026-03-01",
+      "kind": "listing_status",
+      "value": "live"
+    }
+  ]
+}
+```
+
+| Kind             | Value                                         |
+| ---------------- | --------------------------------------------- |
+| `listing_status` | `live`, `inactive`, `suppressed` or `missing` |
+| `rating`         | 0 to 5                                        |
+| `review_count`   | A whole number, 0 or more                     |
+| `search_rank`    | A whole number, 1 or more                     |
+| `return_rate`    | The share of sales returned, 0 to 1           |
+| `content_score`  | 0 to 100                                      |
+
+`locale` is the market; leave it out for the whole channel. There is one value per record, channel,
+locale, kind and date, so sending a feed again replaces what it sent before. Signals that match no
+record are listed under `unmatched` in the response and are not stored; an invalid value or an
+unknown locale refuses the whole request. `GET /api/workspaces/{workspace}/entities/{id}/signals`
+reads the history of a record.
+
+Signals are deleted by a job when their date is more than `SIGNAL_RETENTION_DAYS` (default 730) old.
+
 ### Google Shopping feed
 
 A delivery target of the format `google_xml` writes a Google Merchant Center product feed (RSS 2.0).

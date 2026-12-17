@@ -120,7 +120,8 @@ const jobServerEnvSchema = z
     JOB_SERVER_JOB_TIMEOUT_MS: positiveInt(600_000),
     JOB_SERVER_SHUTDOWN_TIMEOUT_MS: positiveInt(30_000),
     SECURITY_EVENT_RETENTION_DAYS: positiveInt(90),
-    JOB_RUN_RETENTION_DAYS: positiveInt(30)
+    JOB_RUN_RETENTION_DAYS: positiveInt(30),
+    SIGNAL_RETENTION_DAYS: positiveInt(730)
   })
   .refine(env => env.JOB_SERVER_LEASE_DURATION_MS > env.JOB_SERVER_HEARTBEAT_INTERVAL_MS, {
     message: 'JOB_SERVER_LEASE_DURATION_MS must be greater than JOB_SERVER_HEARTBEAT_INTERVAL_MS'
@@ -656,6 +657,7 @@ export const loadJobServerConfig = (env: Env) => {
     shutdownTimeoutMs: values.JOB_SERVER_SHUTDOWN_TIMEOUT_MS,
     securityEventRetentionDays: values.SECURITY_EVENT_RETENTION_DAYS,
     jobRunRetentionDays: values.JOB_RUN_RETENTION_DAYS,
+    signalRetentionDays: values.SIGNAL_RETENTION_DAYS,
     auditRetentionDays: loadAuditRetentionDays(env),
     assets: loadAssetConfig(env),
     webhooks: loadWebhookConfig(env),

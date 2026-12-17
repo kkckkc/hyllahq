@@ -60621,6 +60621,593 @@
         }
       }
     },
+    "/workspaces/{workspace}/channels/{channel}/signals": {
+      "post": {
+        "operationId": "signals.report",
+        "description": "Stores signals the channel has about records. A signal for the same record, locale, kind and date as an earlier one replaces it, so a feed can be sent again. Signals that match no record are listed in the response and not stored\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "signals": {
+                    "type": "array",
+                    "maxItems": 1000,
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "identifier": {
+                              "type": "object",
+                              "properties": {
+                                "system": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "system",
+                                "id"
+                              ],
+                              "description": "Finds the record by an external identifier instead of entity_id"
+                            },
+                            "locale": {
+                              "type": "string",
+                              "maxLength": 35,
+                              "default": "",
+                              "description": "The market; '' for the whole channel"
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "The day the signal is about, as YYYY-MM-DD"
+                            },
+                            "kind": {
+                              "const": "listing_status"
+                            },
+                            "value": {
+                              "enum": [
+                                "live",
+                                "inactive",
+                                "suppressed",
+                                "missing"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "kind",
+                            "value"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "identifier": {
+                              "type": "object",
+                              "properties": {
+                                "system": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "system",
+                                "id"
+                              ],
+                              "description": "Finds the record by an external identifier instead of entity_id"
+                            },
+                            "locale": {
+                              "type": "string",
+                              "maxLength": 35,
+                              "default": "",
+                              "description": "The market; '' for the whole channel"
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "The day the signal is about, as YYYY-MM-DD"
+                            },
+                            "kind": {
+                              "const": "rating"
+                            },
+                            "value": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 5
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "kind",
+                            "value"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "identifier": {
+                              "type": "object",
+                              "properties": {
+                                "system": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "system",
+                                "id"
+                              ],
+                              "description": "Finds the record by an external identifier instead of entity_id"
+                            },
+                            "locale": {
+                              "type": "string",
+                              "maxLength": 35,
+                              "default": "",
+                              "description": "The market; '' for the whole channel"
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "The day the signal is about, as YYYY-MM-DD"
+                            },
+                            "kind": {
+                              "const": "review_count"
+                            },
+                            "value": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "kind",
+                            "value"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "identifier": {
+                              "type": "object",
+                              "properties": {
+                                "system": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "system",
+                                "id"
+                              ],
+                              "description": "Finds the record by an external identifier instead of entity_id"
+                            },
+                            "locale": {
+                              "type": "string",
+                              "maxLength": 35,
+                              "default": "",
+                              "description": "The market; '' for the whole channel"
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "The day the signal is about, as YYYY-MM-DD"
+                            },
+                            "kind": {
+                              "const": "search_rank"
+                            },
+                            "value": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "kind",
+                            "value"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "identifier": {
+                              "type": "object",
+                              "properties": {
+                                "system": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "system",
+                                "id"
+                              ],
+                              "description": "Finds the record by an external identifier instead of entity_id"
+                            },
+                            "locale": {
+                              "type": "string",
+                              "maxLength": 35,
+                              "default": "",
+                              "description": "The market; '' for the whole channel"
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "The day the signal is about, as YYYY-MM-DD"
+                            },
+                            "kind": {
+                              "const": "return_rate"
+                            },
+                            "value": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1,
+                              "description": "The share of sales returned"
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "kind",
+                            "value"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "identifier": {
+                              "type": "object",
+                              "properties": {
+                                "system": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "system",
+                                "id"
+                              ],
+                              "description": "Finds the record by an external identifier instead of entity_id"
+                            },
+                            "locale": {
+                              "type": "string",
+                              "maxLength": 35,
+                              "default": "",
+                              "description": "The market; '' for the whole channel"
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "The day the signal is about, as YYYY-MM-DD"
+                            },
+                            "kind": {
+                              "const": "content_score"
+                            },
+                            "value": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "kind",
+                            "value"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "signals"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "stored": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The signals that matched a record"
+                    },
+                    "unmatched": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "index": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "The position in the request, from 0"
+                          },
+                          "entity_id": {
+                            "type": "string"
+                          },
+                          "identifier": {
+                            "type": "object",
+                            "properties": {
+                              "system": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "system",
+                              "id"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "index"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "stored",
+                    "unmatched"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/signals": {
+      "get": {
+        "operationId": "signals.list",
+        "description": "The signal history of a record, newest date first. Holds the record's own signals, not those of its variants\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "'' for those about the whole channel"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "listing_status",
+                "rating",
+                "review_count",
+                "search_rank",
+                "return_rate",
+                "content_score"
+              ],
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "default": 0
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "entity_id": {
+                            "type": "string"
+                          },
+                          "channel": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "description": "'' when it is about the whole channel"
+                          },
+                          "date": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "listing_status",
+                              "rating",
+                              "review_count",
+                              "search_rank",
+                              "return_rate",
+                              "content_score"
+                            ],
+                            "type": "string"
+                          },
+                          "value": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "enum": [
+                                  "live",
+                                  "inactive",
+                                  "suppressed",
+                                  "missing"
+                                ],
+                                "type": "string"
+                              }
+                            ],
+                            "description": "A string for listing_status"
+                          },
+                          "received_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "entity_id",
+                          "channel",
+                          "locale",
+                          "date",
+                          "kind",
+                          "value",
+                          "received_at"
+                        ]
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/entity-types/{entity_type_id}/quality-criteria": {
       "get": {
         "operationId": "quality.listCriteria",

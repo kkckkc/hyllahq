@@ -206,6 +206,7 @@ describe('loadJobServerConfig', () => {
     expect(config.maxConcurrency).toBe(2);
     expect(config.securityEventRetentionDays).toBe(90);
     expect(config.jobRunRetentionDays).toBe(30);
+    expect(config.signalRetentionDays).toBe(730);
   });
 
   it('reads the key that stored delivery credentials are decrypted with', () => {
