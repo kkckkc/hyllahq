@@ -67,13 +67,10 @@ export const QualityPanel = ({
                   entry.words.map(({ word, suggestions }) => (
                     <li key={`${entry.attribute_id}:${word}`}>
                       {attributeLabel(entry.attribute_id)}: “<span lang={cell.locale}>{word}</span>”
-                      {suggestions.length > 0 && (
-                        <>
-                          {rich(t('quality.didYouMean'), {
-                            words: <span lang={cell.locale}>{suggestions.join(', ')}</span>
-                          })}
-                        </>
-                      )}{' '}
+                      {suggestions.length > 0 &&
+                        rich(t('quality.didYouMean'), {
+                          words: <span lang={cell.locale}>{suggestions.join(', ')}</span>
+                        })}{' '}
                       {canIgnore && (
                         <Button
                           type="button"
