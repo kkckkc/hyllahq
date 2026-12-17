@@ -1,3 +1,6 @@
+import { BUILT_IN_AI_PROVIDER } from '@hyllahq/api-types/aiContract';
+import { GenerateContentDialog, hasContentGeneration } from '../ai/GenerateContentDialog';
+import { aiStatusQuery } from '../ai/aiQueries';
 import { statusLabel } from './statusLabel';
 import { format, t } from '../i18n/i18n';
 import { isUiEditable } from '@hyllahq/api-types/attributeOwnership';
@@ -155,6 +158,11 @@ export const EntityDetailPage = ({
   const families = useQuery(familiesQuery(workspace, entityTypeId));
   const locales = useQuery(localesQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
+  const [generateOpen, setGenerateOpen] = useState(false);
+  const canGenerate =
+    (useQuery(aiStatusQuery(workspace)).data?.providers ?? []).some(
+      provider => provider.code === BUILT_IN_AI_PROVIDER
+    ) && (channels.data ?? []).some(hasContentGeneration);
   const attributes = useQuery(attributesQuery(workspace));
   const groups = useQuery(attributeGroupsQuery(workspace));
   const family = useQuery({
@@ -559,6 +567,24 @@ export const EntityDetailPage = ({
           <span className={styles.current}>{title}</span>
         </nav>
         <span className={styles.spacer} />
+        {canEditValues && canGenerate && tab === 'content' && (
+          <Button
+            variant="outline"
+            disabled={pendingCount > 0}
+            onClick={() => setGenerateOpen(true)}
+          >
+            {t('ai.generateContent')}
+          </Button>
+        )}
+        {generateOpen && (
+          <GenerateContentDialog
+            selection={{ entity_type_id: entityTypeId, ids: [entityId] }}
+            selectionLabel={title}
+            initialChannel={channel}
+            initialLocale={locale}
+            onClose={() => setGenerateOpen(false)}
+          />
+        )}
         {canEditValues && (
           <>
             <span className={styles.saveState}>

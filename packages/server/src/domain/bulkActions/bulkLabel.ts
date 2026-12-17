@@ -12,10 +12,12 @@ export const bulkLabelText = ({ action, records, undo }: BulkLabel, { t }: Trans
       ? t('job.replace', { find: action.find, replace: action.replace, count: records })
       : action.type === 'ai_classify'
         ? t('job.aiClassify', { count: records })
-        : t(action.type === 'set' ? 'job.set' : 'job.fillEmpty', {
-            attribute: action.attribute,
-            count: records
-          });
+        : action.type === 'ai_generate_content'
+          ? t('job.aiGenerateContent', { count: records })
+          : t(action.type === 'set' ? 'job.set' : 'job.fillEmpty', {
+              attribute: action.attribute,
+              count: records
+            });
   return undo ? t('job.undo', { label }) : label;
 };
 

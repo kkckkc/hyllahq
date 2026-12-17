@@ -36,6 +36,7 @@ const channel = (locales: string[]): ModelItem<'channels'> => ({
   currencies: [],
   mappings: [],
   templates: [],
+  content_generation: null,
   assets: { video: 'file', document: 'file', renditions: [], rules: [] }
 });
 

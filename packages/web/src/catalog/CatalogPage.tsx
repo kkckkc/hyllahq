@@ -38,6 +38,8 @@ import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import styles from './CatalogPage.module.css';
 import { BulkActionDialog } from './bulk/BulkActionDialog';
+import { BUILT_IN_AI_PROVIDER } from '@hyllahq/api-types/aiContract';
+import { GenerateContentDialog, hasContentGeneration } from '../ai/GenerateContentDialog';
 import { aiStatusQuery } from '../ai/aiQueries';
 import { ClassifyManyDialog } from '../ai/ClassifyManyDialog';
 import { selectedText } from './bulk/bulkText';
@@ -174,9 +176,12 @@ export const CatalogPage = ({
   const selection = useRecordSelection(JSON.stringify([entityTypeId, filter]));
   const [bulkOpen, setBulkOpen] = useState(false);
   const [classifyOpen, setClassifyOpen] = useState(false);
-  const canClassify = (useQuery(aiStatusQuery(workspace)).data?.providers ?? []).some(
-    provider => provider.classifies
-  );
+  const [generateOpen, setGenerateOpen] = useState(false);
+  const providers = useQuery(aiStatusQuery(workspace)).data?.providers ?? [];
+  const canGenerate =
+    providers.some(provider => provider.code === BUILT_IN_AI_PROVIDER) &&
+    (channels.data ?? []).some(hasContentGeneration);
+  const canClassify = providers.some(provider => provider.classifies);
   const [taskSelection, setTaskSelection] = useState<TaskSelection>();
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [initialRelease, setInitialRelease] = useState<string>();
@@ -536,6 +541,16 @@ export const CatalogPage = ({
                       {t('catalog.bulkAction')}
                     </Button>
                   )}
+                  {canEdit && canGenerate && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      tone="neutral"
+                      onClick={() => setGenerateOpen(true)}
+                    >
+                      {t('ai.generateContent')}
+                    </Button>
+                  )}
                   {canEdit && canClassify && (
                     <Button
                       size="sm"
@@ -714,6 +729,13 @@ export const CatalogPage = ({
               search: { view: 'created', task: task.id }
             });
           }}
+        />
+      )}
+      {generateOpen && (
+        <GenerateContentDialog
+          selection={selectionOf(entityTypeId, selection, filter)}
+          selectionLabel={selectedText(selectedCount)}
+          onClose={() => setGenerateOpen(false)}
         />
       )}
       {classifyOpen && (

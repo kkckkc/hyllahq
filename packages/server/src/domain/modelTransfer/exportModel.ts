@@ -159,6 +159,7 @@ export const exportModel = async (
         );
         return { attribute: attributeCode(attribute_id), ...settings };
       }),
+      content_generation: channel.content_generation ?? null,
       templates: channel.templates.map(template => ({
         ...template,
         locale_templates: overridesFor(template.locale_templates, localeCodes)

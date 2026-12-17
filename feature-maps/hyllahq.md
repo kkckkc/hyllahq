@@ -662,6 +662,12 @@
     - @id:hh.ai.provenance
       A value from a suggestion shows that it came from AI, who accepted it, the model and what the
       model was given; so does a suggested category or family, before and after it is decided.
+    - @id:hh.ai.content-generation
+      Administrators configure a tone of voice and character limits for titles, descriptions and bullet points
+      per channel, mapping them to localizable, channel-scoped attributes. Users can generate any of those
+      content types for a chosen channel and locale from a record or a selection in the catalog, with their
+      own instructions, optionally only for missing values. Generation runs in a background job and its
+      valid outputs are held as AI value suggestions for review.
     - @id:hh.ai.classify
       Users who may edit a record can ask AI to suggest categories from a category tree they pick
       (the master taxonomy by default) and a family, on the record's Classification tab or for many

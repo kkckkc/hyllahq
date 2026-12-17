@@ -62,11 +62,10 @@ export const mainLocale = async (db: DatabaseAdapter, workspaceId: string) => {
 };
 
 /**
- * Asks a provider for a value and stores it as a proposal, which replaces the provider's earlier
- * open one. The provider is given only the values `readable` lets the user see, and is called
- * outside any transaction.
+ * Asks a provider for a value and prepares a proposal to store. The provider is given only
+ * the values `readable` lets the user see, and is called outside any transaction.
  */
-export const suggestValue = async (
+export const askValue = async (
   db: DatabaseAdapter,
   context: WriteContext,
   provider: AvailableProvider,
@@ -75,11 +74,15 @@ export const suggestValue = async (
   {
     instructions,
     readable,
-    timeoutMs
+    timeoutMs,
+    signal,
+    transform
   }: {
     instructions: string | null;
     readable: (attributeId: string, locale: string) => boolean;
     timeoutMs: number;
+    signal?: AbortSignal;
+    transform?: (value: unknown) => unknown;
   }
 ): Promise<AiProposalDb> => {
   const { workspaceId } = context;
@@ -121,7 +124,11 @@ export const suggestValue = async (
 
   let suggestion: Suggestion;
   try {
-    suggestion = await provider.suggest(request, AbortSignal.timeout(timeoutMs));
+    const timeout = AbortSignal.timeout(timeoutMs);
+    suggestion = await provider.suggest(
+      request,
+      signal ? AbortSignal.any([signal, timeout]) : timeout
+    );
   } catch (error) {
     throw new SuggestionFailedError(`The provider '${provider.code}' could not suggest a value`, {
       cause: error
@@ -130,7 +137,12 @@ export const suggestValue = async (
 
   let value: unknown;
   try {
-    value = await parseForAttribute(db, workspaceId, attribute, suggestion.value);
+    value = await parseForAttribute(
+      db,
+      workspaceId,
+      attribute,
+      transform ? transform(suggestion.value) : suggestion.value
+    );
   } catch (error) {
     if (!(error instanceof AttributeValueError) && !(error instanceof ValueError)) throw error;
     throw new SuggestionFailedError(`The suggested value was refused: ${error.message}`);
@@ -157,25 +169,34 @@ export const suggestValue = async (
     decided_by: null,
     decided_at: null
   };
+  return proposal;
+};
+
+/** Replaces an earlier open proposal from this provider. Run inside a transaction. */
+export const storeProposal = async (tx: DatabaseAdapter, proposal: AiProposalDb) => {
+  const workspaceId = proposal.workspace_id;
   try {
-    await db.core.transaction(async tx => {
-      const earlier = await tx.ai.latestProposal(proposal);
-      if (earlier?.status === 'proposed') {
-        await tx.ai.closeProposal(
-          workspaceId,
-          earlier.id,
-          'replaced',
-          proposal.requested_by,
-          proposal.created_at
-        );
-      }
-      await tx.ai.insertProposal(proposal);
-    });
+    const earlier = await tx.ai.latestProposal(proposal);
+    if (earlier?.status === 'proposed') {
+      await tx.ai.closeProposal(
+        workspaceId,
+        earlier.id,
+        'replaced',
+        proposal.requested_by,
+        proposal.created_at
+      );
+    }
+    await tx.ai.insertProposal(proposal);
   } catch (error) {
     if (!(error instanceof DatabaseError) || error.code !== 'unique') throw error;
     throw new SuggestionStateError('Another suggestion for the value was made at the same time');
   }
   return proposal;
+};
+
+export const suggestValue = async (...args: Parameters<typeof askValue>) => {
+  const proposal = await askValue(...args);
+  return args[0].core.transaction(tx => storeProposal(tx, proposal));
 };
 
 /**

@@ -4,6 +4,8 @@ import {
   type AiConfigInput,
   type AiProposal,
   AI_CLASSIFY_JOB_TYPE,
+  AI_GENERATE_CONTENT_JOB_TYPE,
+  BUILT_IN_AI_PROVIDER,
   AI_MODEL_PROVIDERS,
   confidenceLevel
 } from '@hyllahq/api-types/aiContract';
@@ -21,6 +23,7 @@ import {
   reviewClassification,
   suggestClassification
 } from '../aiSuggestions/classificationService';
+import { generateContentPayloadSchema } from '../aiSuggestions/generateContentJob';
 import { classifyPayloadSchema } from '../aiSuggestions/classifyJob';
 import { orSuggestionHttpError, suggestionHttpError } from '../aiSuggestions/suggestionErrors';
 import { bulkLabelText } from '../bulkActions/bulkLabel';
@@ -474,6 +477,59 @@ const router = base.router({
         }
       }
       return { results };
+    }),
+
+    generateContent: ai.generateContent.handler(async ({ input, context }) => {
+      const { workspace, channel, locale, kinds, instructions, missing_only } = input;
+      await requireWorkspace(context.db, workspace);
+      const selectedChannel = found(
+        await context.db.locales.getChannel(workspace, channel),
+        'Channel not found'
+      );
+      const generation = selectedChannel.content_generation;
+      if (!generation || kinds.some(kind => generation[kind] === null)) {
+        throw badRequest('Configure the selected content types on the channel first');
+      }
+      if (
+        !selectedChannel.locale_codes.includes(locale) ||
+        !(await context.db.locales.getLocale(workspace, locale))?.enabled
+      ) {
+        throw badRequest('Select an enabled locale of the channel');
+      }
+      if (
+        !(await availableProviders(context.db, workspace, context)).some(
+          provider => provider.code === BUILT_IN_AI_PROVIDER
+        )
+      ) {
+        throw badRequest('The AI model is unavailable');
+      }
+      const access = context.event.context.access!;
+      const ids = await resolveSelection(context.db, access, workspace, input.selection);
+      const labelParts = { action: { type: 'ai_generate_content' as const }, records: ids.length };
+      const run = await enqueueJob(
+        context.db,
+        {
+          type: AI_GENERATE_CONTENT_JOB_TYPE,
+          payloadSchema: generateContentPayloadSchema,
+          maxAttempts: 2
+        },
+        {
+          ids,
+          channel,
+          locale,
+          kinds: [...new Set(kinds)],
+          instructions,
+          missing_only,
+          generation,
+          label: bulkLabelText(labelParts, english),
+          labelParts,
+          reach: reachAtStart(access, 'bulk'),
+          token_grant: null,
+          token_id: tokenIdOf(context.event)
+        },
+        { workspaceId: workspace, createdBy: context.event.context.user.id }
+      );
+      return describeRun(context, run);
     }),
 
     classify: ai.classify.handler(async ({ input, context }) => {

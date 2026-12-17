@@ -187,15 +187,16 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
 
   async createChannel(channel: ChannelDb) {
     this.run(
-      `INSERT INTO channel (workspace_id, code, label, catalog_code, syndication_level, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO channel (workspace_id, code, label, catalog_code, syndication_level, created_at, content_generation)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
         channel.workspace_id,
         channel.code,
         channel.label,
         channel.catalog_code,
         channel.syndication_level,
-        channel.created_at.toISOString()
+        channel.created_at.toISOString(),
+        channel.content_generation == null ? null : JSON.stringify(channel.content_generation)
       ]
     );
     for (const localeCode of new Set(channel.locale_codes)) {
@@ -222,12 +223,21 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       | 'currency_codes'
       | 'attribute_mappings'
       | 'templates'
+      | 'content_generation'
     >
   ) {
     const result = this.run(
-      `UPDATE channel SET label = ?, catalog_code = ?, syndication_level = ?
+      `UPDATE channel SET label = ?, catalog_code = ?, syndication_level = ?, content_generation = CASE WHEN ? THEN ? ELSE content_generation END
        WHERE workspace_id = ? AND code = ?`,
-      [changes.label, changes.catalog_code, changes.syndication_level, workspaceId, code]
+      [
+        changes.label,
+        changes.catalog_code,
+        changes.syndication_level,
+        changes.content_generation !== undefined ? 1 : 0,
+        changes.content_generation == null ? null : JSON.stringify(changes.content_generation),
+        workspaceId,
+        code
+      ]
     );
     if (result.changes !== 1) return false;
     this.run('DELETE FROM channel_locale WHERE workspace_id = ? AND channel_code = ?', [
@@ -359,6 +369,8 @@ export class SqliteLocalesDatabase extends SqliteDatabaseBase implements Locales
       label: row['label'] as string,
       catalog_code: (row['catalog_code'] as string | null) ?? null,
       syndication_level: (row['syndication_level'] as number | null) ?? null,
+      content_generation:
+        row['content_generation'] == null ? null : JSON.parse(row['content_generation'] as string),
       locale_codes: links.filter(link => link.channel_code === row['code']).map(l => l.locale_code),
       category_trees: trees
         .filter(link => link.channel_code === row['code'])

@@ -518,7 +518,8 @@ const planSteps = ({
           attribute_id: await lookup.attributeId(attribute)
         }))
       ),
-      templates: item.templates
+      templates: item.templates,
+      content_generation: item.content_generation
     };
     const mine = keyed(current, 'channels').get(item.code);
     if (!mine) await api.channels.create({ workspace, code: item.code, ...definition });

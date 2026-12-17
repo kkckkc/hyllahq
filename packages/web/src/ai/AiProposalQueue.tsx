@@ -154,11 +154,11 @@ export const AiProposalQueue = () => {
                 {scopeOf(proposal) && <span className={styles.muted}> · {scopeOf(proposal)}</span>}
               </TableCell>
               <TableCell className={styles.value}>
-                {shownValue(proposal.current_value)}
+                {shownValue(proposal.current_value, proposal.attribute.type)}
                 {proposal.stale && <div className={styles.meta}>{t('ai.changedSince')}</div>}
               </TableCell>
               <TableCell className={styles.value}>
-                {shownValue(proposal.value)}
+                {shownValue(proposal.value, proposal.attribute.type)}
                 {errors[proposal.id] && (
                   <div role="alert" className={styles.meta}>
                     {errors[proposal.id]}

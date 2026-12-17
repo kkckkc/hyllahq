@@ -1,6 +1,7 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
+import { contentKindSchema } from './channelsContract';
 import { bulkSelectionSchema } from './bulkActionsContract';
 import { transferRunSchema } from './transfersContract';
 import { scopeSchema } from './valuesContract';
@@ -193,6 +194,16 @@ const classifyOptions = {
   instructions: z.string().max(2000).nullable().default(null)
 };
 
+export const AI_GENERATE_CONTENT_JOB_TYPE = 'bulk.ai_generate_content';
+export const generateContentOptionsSchema = z.object({
+  channel: z.string().min(1),
+  locale: z.string().min(1),
+  kinds: z.array(contentKindSchema).min(1).max(3),
+  instructions: z.string().max(2000).nullable().default(null),
+  missing_only: z.boolean().default(true)
+});
+export type GenerateContentOptions = z.infer<typeof generateContentOptionsSchema>;
+
 const workspaceParam = z.object({ workspace: z.string() });
 
 /** AI settings, and the values AI providers propose for people to review. */
@@ -249,6 +260,21 @@ export const aiContract = {
         })
       )
       .output(z.object({ results: z.array(aiReviewResultSchema) })),
+    generateContent: oc
+      .meta(access({ capability: 'data.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/ai/generate-content',
+        description:
+          'Generates channel content for the selected records in a background job, as proposals to review'
+      })
+      .input(
+        workspaceParam.extend({
+          selection: bulkSelectionSchema,
+          ...generateContentOptionsSchema.shape
+        })
+      )
+      .output(transferRunSchema),
     classify: oc
       .meta(access({ capability: 'data.edit', entity: ['id'] }))
       .route({

@@ -1,3 +1,4 @@
+import type { ContentGeneration } from '@hyllahq/api-types/channelsContract';
 import type { MappingSettings } from '@hyllahq/api-types/channelMappings';
 
 export type LocaleDb = {
@@ -54,6 +55,8 @@ export type ChannelDb = {
   attribute_mappings: ChannelAttributeMapping[];
   /** Fields composed from attribute values; a field name is used once. */
   templates: ChannelTemplate[];
+  /** Optional content generation settings; omitted when creating a channel without them. */
+  content_generation?: ContentGeneration | null;
   created_at: Date;
 };
 
@@ -73,7 +76,7 @@ export type LocalesDatabase = {
   getChannel(workspaceId: string, code: string): Promise<ChannelDb | null>;
   /** Throws a DatabaseError with code `unique` when the code is taken or a field name is used twice, `foreign` for an unknown locale or attribute. Run in a transaction. */
   createChannel(channel: ChannelDb): Promise<void>;
-  /** Replaces the label, catalog, locales, category trees, syndication level, currencies, attribute mappings and templates. Throws a DatabaseError with code `foreign` for an unknown locale, tree or attribute, and `unique` for a field name used twice. False when the channel does not exist. Run in a transaction. */
+  /** Replaces the label, catalog, locales, category trees, syndication level, currencies, attribute mappings and templates, and content generation settings when supplied. Throws a DatabaseError with code `foreign` for an unknown locale, tree or attribute, and `unique` for a field name used twice. False when the channel does not exist. Run in a transaction. */
   updateChannel(
     workspaceId: string,
     code: string,
@@ -87,6 +90,7 @@ export type LocalesDatabase = {
       | 'currency_codes'
       | 'attribute_mappings'
       | 'templates'
+      | 'content_generation'
     >
   ): Promise<boolean>;
   /** True when a requirement or a stored value refers to the channel. */

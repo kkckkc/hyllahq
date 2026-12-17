@@ -151,6 +151,12 @@ for (const { driver, create, skip } of databases) {
         currency_codes: [],
         attribute_mappings: [],
         templates: [],
+        content_generation: {
+          tone: 'Friendly',
+          title: { attribute: 'title', max_length: 100 },
+          description: null,
+          bullets: null
+        },
         created_at: now
       };
       await db.locales.createChannel(channel);
@@ -180,6 +186,9 @@ for (const { driver, create, skip } of databases) {
         attribute_mappings: [],
         templates: []
       });
+      expect((await db.locales.listChannels('default'))[0]?.content_generation).toEqual(
+        channel.content_generation
+      );
       expect(
         await db.core.transaction(tx =>
           tx.locales.updateChannel('default', 'print', {

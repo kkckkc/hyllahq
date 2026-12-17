@@ -72,6 +72,27 @@ const currencyCodeSchema = z
   .string()
   .regex(/^[A-Z]{3}$/, 'Use three-letter upper case currency codes');
 
+export const CONTENT_KINDS = ['title', 'description', 'bullets'] as const;
+export const contentKindSchema = z.enum(CONTENT_KINDS);
+export type ContentKind = z.infer<typeof contentKindSchema>;
+
+const contentTargetSchema = z.object({
+  attribute: z.string().min(1).describe('Code of a localizable, channel-scoped content attribute'),
+  max_length: z.number().int().min(1).max(100000)
+});
+export const contentGenerationSchema = z.object({
+  tone: z.string().max(2000),
+  title: contentTargetSchema.nullable(),
+  description: contentTargetSchema.nullable(),
+  bullets: contentTargetSchema
+    .extend({
+      max_bullets: z.number().int().min(1).max(50),
+      max_bullet_length: z.number().int().min(1).max(10000)
+    })
+    .nullable()
+});
+export type ContentGeneration = z.infer<typeof contentGenerationSchema>;
+
 export const channelSchema = z.object({
   workspace: z.string(),
   code: z.string(),
@@ -97,7 +118,8 @@ export const channelSchema = z.object({
     .describe(
       "The channel's own field names and values for attributes; unmapped attributes keep their id"
     ),
-  templates: z.array(channelTemplateSchema).describe('Fields composed from attribute values')
+  templates: z.array(channelTemplateSchema).describe('Fields composed from attribute values'),
+  content_generation: contentGenerationSchema.nullable().default(null)
 });
 
 export const exportedEntitySchema = z.object({
@@ -162,7 +184,8 @@ export const channelsContract = {
           syndication_level: syndicationLevel.default(null),
           currency_codes: currencyCodes.default([]),
           attribute_mappings: attributeMappings.default([]),
-          templates: templates.default([])
+          templates: templates.default([]),
+          content_generation: contentGenerationSchema.nullable().default(null)
         })
       )
       .output(channelSchema),
@@ -183,7 +206,8 @@ export const channelsContract = {
           syndication_level: syndicationLevel.optional(),
           currency_codes: currencyCodes.optional(),
           attribute_mappings: attributeMappings.optional(),
-          templates: templates.optional()
+          templates: templates.optional(),
+          content_generation: contentGenerationSchema.nullable().optional()
         })
       )
       .output(channelSchema),

@@ -1,5 +1,9 @@
 import { taxonomySourceSchema } from './taxonomiesContract';
-import { channelAttributeMappingSchema, channelTemplateSchema } from './channelsContract';
+import {
+  channelAttributeMappingSchema,
+  channelTemplateSchema,
+  contentGenerationSchema
+} from './channelsContract';
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
@@ -115,6 +119,7 @@ export const modelSectionSchemas = {
       channelAttributeMappingSchema.omit({ attribute_id: true }).extend({ attribute: code })
     ),
     templates: z.array(channelTemplateSchema).default([]),
+    content_generation: contentGenerationSchema.nullable().optional(),
     assets: z.object({
       video: deliveryModeSchema,
       document: deliveryModeSchema,

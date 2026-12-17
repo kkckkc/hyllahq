@@ -259,6 +259,12 @@ export const transferRunSchema = z.object({
   can_undo: z.boolean().describe('A finished bulk action whose changes have not been undone'),
   undo_of: z.string().nullable().describe('For an undo: the bulk action it undoes'),
   undo_run_id: z.string().nullable().describe('For a bulk action: the run that undoes it'),
+  ai_content_generation: z
+    .boolean()
+    .default(false)
+    .describe(
+      'A bulk run generating AI content proposals; its changed count is records with suggestions'
+    ),
   ai_classification: z
     .boolean()
     .describe(
