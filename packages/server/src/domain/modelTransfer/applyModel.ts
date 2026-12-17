@@ -452,9 +452,13 @@ const planSteps = ({
         code: item.code,
         label: item.label,
         kind: item.kind,
-        catalog_code: item.catalog
+        catalog_code: item.catalog,
+        source: item.source
       });
       return;
+    }
+    if (mine.source !== item.source) {
+      throw new Problem('A category tree cannot become, or stop being, an imported taxonomy');
     }
     if (mine.kind !== item.kind) throw new Problem('The kind of a category tree cannot change');
     await api.categoryTrees.update({
@@ -530,6 +534,22 @@ const planSteps = ({
     alt_required: item.alt_required
   });
   // Demotions are cleared first and set last, so that roles can change in any order
+  upserts('category_mappings', async ({ db, api }, item) => {
+    const source = await findCategory(db, item.tree, item.category);
+    if (!source) throw missing('Category', item.category);
+    const target = (await db.categories.listCategories(workspace, item.target_tree)).find(
+      category => category.external_id === item.target && category.retired_at === null
+    );
+    // The taxonomy is imported separately, so it may not be here yet
+    if (!target) return;
+    await api.categoryMappings.set({
+      workspace,
+      id: source.id,
+      tree: item.target_tree,
+      target_id: target.id
+    });
+  });
+
   upserts('asset_roles', async ({ db, api }, item) => {
     const mine = await db.assetLinks.getRole(workspace, item.code);
     if (mine && mine.demote_to !== null && mine.demote_to !== item.demote_to) {
@@ -729,6 +749,15 @@ const planSteps = ({
   });
   removals('asset_roles', async ({ api }, item) => {
     await api.assetRoles.delete({ workspace, role: item.code });
+  });
+  removals('category_mappings', async ({ db, api }, item) => {
+    const source = await findCategory(db, item.tree, item.category);
+    const mapped = (await db.categories.listMappings(workspace)).some(
+      m => m.category_id === source?.id && m.target_tree_code === item.target_tree
+    );
+    if (source && mapped) {
+      await api.categoryMappings.remove({ workspace, id: source.id, tree: item.target_tree });
+    }
   });
   const mine = keyed(current, 'categories');
   removals(

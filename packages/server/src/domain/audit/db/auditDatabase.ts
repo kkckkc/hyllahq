@@ -18,6 +18,7 @@ export const AUDIT_KINDS = [
   'locale',
   'catalog',
   'category_tree',
+  'category_mapping',
   'category'
 ] as const;
 

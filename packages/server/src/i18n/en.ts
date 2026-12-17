@@ -76,6 +76,7 @@ export const en = {
   },
   job: {
     auditExport: 'Audit log export',
+    taxonomyImport: 'Taxonomy import',
     bulkAction: 'Bulk action',
     delivery: 'Delivery',
     release: 'Release',

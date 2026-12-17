@@ -235,6 +235,24 @@
       Administrators can maintain category trees (a master taxonomy and channel-specific trees) for navigation and
       classification.
 
+    - @id:hh.model.external-taxonomies
+      Channel-specific category structures can be imported from retailers and kept up to date.
+      - @id:hh.model.external-taxonomies.import
+        Administrators can import the Google product taxonomy (fetched from Google or uploaded) and Amazon browse
+        tree reports (uploaded XML) as read-only category trees, and import new versions into them.
+      - @id:hh.model.external-taxonomies.mappings
+        Administrators can map their own categories to categories of an imported taxonomy. Subcategories and variants
+        inherit the mapping, and channel exports carry the resulting category, which fills in Google's product
+        category in a Google Shopping feed.
+      - @id:hh.model.external-taxonomies.override
+        A record can be given its own category in an imported taxonomy, which applies instead of the mapping.
+      - @id:hh.model.external-taxonomies.updates
+        Importing a new version lists removed, added, renamed, moved and likely split or merged categories, with the
+        mappings and number of products affected. Removed categories stay usable until they are migrated.
+      - @id:hh.model.external-taxonomies.migration
+        Administrators can move broken mappings, and the products placed directly, to suggested or chosen
+        replacements.
+
   - @id:hh.localization
     Values can differ by language and sales channel.
     - @id:hh.localization.locales

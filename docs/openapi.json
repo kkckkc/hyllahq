@@ -27497,6 +27497,1135 @@
         }
       }
     },
+    "/workspaces/{workspace}/taxonomies/import": {
+      "post": {
+        "operationId": "taxonomies.import",
+        "description": "Imports a taxonomy into a new read-only tree, or a new version into the tree that holds it. Without a file, the current Google product taxonomy is fetched from Google.\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "enum": [
+                      "google",
+                      "amazon"
+                    ],
+                    "type": "string"
+                  },
+                  "tree": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "file": {
+                    "type": "string",
+                    "contentMediaType": "*/*"
+                  },
+                  "retire_old_ids_on": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "required": [
+                  "source",
+                  "tree",
+                  "label"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "enum": [
+                      "google",
+                      "amazon"
+                    ],
+                    "type": "string"
+                  },
+                  "tree": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "file": {
+                    "type": "string",
+                    "contentMediaType": "*/*"
+                  },
+                  "retire_old_ids_on": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "required": [
+                  "source",
+                  "tree",
+                  "label"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "job_id"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/taxonomies/imports/{id}": {
+      "get": {
+        "operationId": "taxonomies.importStatus",
+        "description": "Access: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "enum": [
+                        "queued",
+                        "running",
+                        "succeeded",
+                        "failed",
+                        "cancelled"
+                      ],
+                      "type": "string"
+                    },
+                    "error": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/category-mappings": {
+      "get": {
+        "operationId": "categoryMappings.list",
+        "description": "Access: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "tree_code": {
+                            "type": "string"
+                          },
+                          "external_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "path": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "retired": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "tree_code",
+                          "external_id",
+                          "path",
+                          "retired"
+                        ]
+                      },
+                      "target": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "tree_code": {
+                            "type": "string"
+                          },
+                          "external_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "path": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "retired": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "tree_code",
+                          "external_id",
+                          "path",
+                          "retired"
+                        ]
+                      },
+                      "updated_at": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "target",
+                      "updated_at"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/categories/{id}/mappings/{tree}": {
+      "put": {
+        "operationId": "categoryMappings.set",
+        "description": "Maps an own category to a category of an imported taxonomy\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tree",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "target_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "target_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "tree_code": {
+                          "type": "string"
+                        },
+                        "external_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "path": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "retired": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "tree_code",
+                        "external_id",
+                        "path",
+                        "retired"
+                      ]
+                    },
+                    "target": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "tree_code": {
+                          "type": "string"
+                        },
+                        "external_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "path": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "retired": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "tree_code",
+                        "external_id",
+                        "path",
+                        "retired"
+                      ]
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "target",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "categoryMappings.remove",
+        "description": "Access: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tree",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/channel-categories": {
+      "get": {
+        "operationId": "channelCategories.list",
+        "description": "The category each imported taxonomy places the record in\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "tree_code": {
+                        "type": "string"
+                      },
+                      "category": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "tree_code": {
+                            "type": "string"
+                          },
+                          "external_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "path": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "retired": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "tree_code",
+                          "external_id",
+                          "path",
+                          "retired"
+                        ]
+                      },
+                      "origin": {
+                        "enum": [
+                          "record",
+                          "parent",
+                          "mapping"
+                        ],
+                        "type": "string",
+                        "description": "Set on the record, set on a parent variant, or mapped from a category"
+                      },
+                      "from": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "tree_code": {
+                                "type": "string"
+                              },
+                              "external_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "path": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "retired": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "tree_code",
+                              "external_id",
+                              "path",
+                              "retired"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The category whose mapping applies"
+                      }
+                    },
+                    "required": [
+                      "tree_code",
+                      "category",
+                      "origin",
+                      "from"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/category-trees/{tree}/updates": {
+      "get": {
+        "operationId": "taxonomyUpdates.list",
+        "description": "Access: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tree",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "tree_code": {
+                        "type": "string"
+                      },
+                      "from_version": {
+                        "type": "string"
+                      },
+                      "to_version": {
+                        "type": "string"
+                      },
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "changes": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "open": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Mappings and placements still to be decided"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "tree_code",
+                      "from_version",
+                      "to_version",
+                      "created_at",
+                      "changes",
+                      "open"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/taxonomy-updates/{id}": {
+      "get": {
+        "operationId": "taxonomyUpdates.get",
+        "description": "Access: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "tree_code": {
+                      "type": "string"
+                    },
+                    "from_version": {
+                      "type": "string"
+                    },
+                    "to_version": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "changes": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "open": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Mappings and placements still to be decided"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "split",
+                              "merged",
+                              "removed",
+                              "renamed",
+                              "moved",
+                              "added"
+                            ],
+                            "type": "string",
+                            "description": "split and merged are inferred from names and places, so they are likely rather than certain"
+                          },
+                          "before": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "external_id": {
+                                  "type": "string"
+                                },
+                                "path": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "external_id",
+                                "path"
+                              ]
+                            }
+                          },
+                          "after": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "external_id": {
+                                  "type": "string"
+                                },
+                                "path": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "external_id",
+                                "path"
+                              ]
+                            }
+                          },
+                          "affected": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "category": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "tree_code": {
+                                      "type": "string"
+                                    },
+                                    "external_id": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "path": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "retired": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "tree_code",
+                                    "external_id",
+                                    "path",
+                                    "retired"
+                                  ],
+                                  "description": "The category of the taxonomy that changed"
+                                },
+                                "source": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "tree_code": {
+                                          "type": "string"
+                                        },
+                                        "external_id": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "path": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "retired": {
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "tree_code",
+                                        "external_id",
+                                        "path",
+                                        "retired"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The category mapped to it; null for the records placed in it one by one"
+                                },
+                                "products": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "suggestions": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "category": {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "tree_code": {
+                                            "type": "string"
+                                          },
+                                          "external_id": {
+                                            "anyOf": [
+                                              {
+                                                "type": "string"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "path": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "retired": {
+                                            "type": "boolean"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "tree_code",
+                                          "external_id",
+                                          "path",
+                                          "retired"
+                                        ]
+                                      },
+                                      "score": {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1
+                                      }
+                                    },
+                                    "required": [
+                                      "category",
+                                      "score"
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "category",
+                                "source",
+                                "products",
+                                "suggestions"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "before",
+                          "after",
+                          "affected"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "tree_code",
+                    "from_version",
+                    "to_version",
+                    "created_at",
+                    "changes",
+                    "open",
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/taxonomy-updates/{id}/apply": {
+      "post": {
+        "operationId": "taxonomyUpdates.apply",
+        "description": "Moves mappings and placements to new categories. Also needs edit access to every record.\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decisions": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 1000,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "category_id": {
+                          "type": "string",
+                          "description": "The category of the taxonomy to move away from"
+                        },
+                        "source_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The mapped category; null for the records placed in it one by one"
+                        },
+                        "target_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The new category; null to stay, which only a category that still exists allows"
+                        }
+                      },
+                      "required": [
+                        "category_id",
+                        "source_id",
+                        "target_id"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "decisions"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mappings": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "records": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "mappings",
+                    "records"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/entity-types": {
       "get": {
         "operationId": "entityTypes.list",
@@ -44492,6 +45621,37 @@
                         },
                         "additionalProperties": {},
                         "description": "Values shaped for the channel by the channel field name, or by attribute id when unmapped, and the templated fields"
+                      },
+                      "category": {
+                        "type": "object",
+                        "properties": {
+                          "tree_code": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "enum": [
+                              "google",
+                              "amazon"
+                            ],
+                            "type": "string"
+                          },
+                          "external_id": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "tree_code",
+                          "source",
+                          "external_id",
+                          "path"
+                        ],
+                        "description": "The record's category in the imported taxonomy the channel classifies by, when it has one"
                       }
                     },
                     "required": [
@@ -44733,6 +45893,28 @@
                                       "properties": {
                                         "type": {
                                           "const": "level"
+                                        }
+                                      },
+                                      "required": [
+                                        "type"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "type": {
+                                          "const": "category_id"
+                                        }
+                                      },
+                                      "required": [
+                                        "type"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "type": {
+                                          "const": "category_path"
                                         }
                                       },
                                       "required": [
@@ -45255,6 +46437,28 @@
                                   "type": "object",
                                   "properties": {
                                     "type": {
+                                      "const": "category_id"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "const": "category_path"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
                                       "const": "text"
                                     },
                                     "value": {
@@ -45578,6 +46782,28 @@
                                     "properties": {
                                       "type": {
                                         "const": "level"
+                                      }
+                                    },
+                                    "required": [
+                                      "type"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
+                                        "const": "category_id"
+                                      }
+                                    },
+                                    "required": [
+                                      "type"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
+                                        "const": "category_path"
                                       }
                                     },
                                     "required": [
@@ -46106,6 +47332,28 @@
                                   "type": "object",
                                   "properties": {
                                     "type": {
+                                      "const": "category_id"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "const": "category_path"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ]
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
                                       "const": "text"
                                     },
                                     "value": {
@@ -46430,6 +47678,28 @@
                                     "properties": {
                                       "type": {
                                         "const": "level"
+                                      }
+                                    },
+                                    "required": [
+                                      "type"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
+                                        "const": "category_id"
+                                      }
+                                    },
+                                    "required": [
+                                      "type"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
+                                        "const": "category_path"
                                       }
                                     },
                                     "required": [
@@ -53708,6 +54978,42 @@
                         ],
                         "description": "The catalog the tree belongs to; null for the whole workspace and always for the master"
                       },
+                      "source": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "google",
+                              "amazon"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Set for an imported taxonomy, whose categories are read-only"
+                      },
+                      "source_version": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "retire_old_ids_on": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "When the channel stops accepting the ids a newer version dropped"
+                      },
                       "created_at": {
                         "type": "string"
                       }
@@ -53718,6 +55024,9 @@
                       "label",
                       "kind",
                       "catalog_code",
+                      "source",
+                      "source_version",
+                      "retire_old_ids_on",
                       "created_at"
                     ]
                   }
@@ -53776,6 +55085,22 @@
                       }
                     ],
                     "default": null
+                  },
+                  "source": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "google",
+                          "amazon"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "For an empty tree that the taxonomy of the channel is imported into"
                   }
                 },
                 "required": [
@@ -53824,6 +55149,42 @@
                       ],
                       "description": "The catalog the tree belongs to; null for the whole workspace and always for the master"
                     },
+                    "source": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "google",
+                            "amazon"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set for an imported taxonomy, whose categories are read-only"
+                    },
+                    "source_version": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "retire_old_ids_on": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When the channel stops accepting the ids a newer version dropped"
+                    },
                     "created_at": {
                       "type": "string"
                     }
@@ -53834,6 +55195,9 @@
                     "label",
                     "kind",
                     "catalog_code",
+                    "source",
+                    "source_version",
+                    "retire_old_ids_on",
                     "created_at"
                   ]
                 }
@@ -53933,6 +55297,42 @@
                       ],
                       "description": "The catalog the tree belongs to; null for the whole workspace and always for the master"
                     },
+                    "source": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "google",
+                            "amazon"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Set for an imported taxonomy, whose categories are read-only"
+                    },
+                    "source_version": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "retire_old_ids_on": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When the channel stops accepting the ids a newer version dropped"
+                    },
                     "created_at": {
                       "type": "string"
                     }
@@ -53943,6 +55343,9 @@
                     "label",
                     "kind",
                     "catalog_code",
+                    "source",
+                    "source_version",
+                    "retire_old_ids_on",
                     "created_at"
                   ]
                 }
@@ -54063,6 +55466,21 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "external_id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The channel's own id, in an imported taxonomy"
+                      },
+                      "retired": {
+                        "type": "boolean",
+                        "description": "A newer version of the taxonomy no longer holds it; nothing new can be put in it"
+                      },
                       "created_at": {
                         "type": "string"
                       }
@@ -54075,6 +55493,8 @@
                       "code",
                       "label",
                       "sort_order",
+                      "external_id",
+                      "retired",
                       "created_at"
                     ]
                   }
@@ -54191,6 +55611,21 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "external_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The channel's own id, in an imported taxonomy"
+                    },
+                    "retired": {
+                      "type": "boolean",
+                      "description": "A newer version of the taxonomy no longer holds it; nothing new can be put in it"
+                    },
                     "created_at": {
                       "type": "string"
                     }
@@ -54203,6 +55638,8 @@
                     "code",
                     "label",
                     "sort_order",
+                    "external_id",
+                    "retired",
                     "created_at"
                   ]
                 }
@@ -54212,7 +55649,234 @@
         }
       }
     },
+    "/workspaces/{workspace}/category-trees/{tree}/children": {
+      "get": {
+        "operationId": "categories.children",
+        "description": "The roots, or the direct children of a category, to open a large tree by level\n\nAccess: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tree",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          },
+          {
+            "name": "parent_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "workspace": {
+                        "type": "string"
+                      },
+                      "tree_code": {
+                        "type": "string"
+                      },
+                      "parent_id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Null for a root category"
+                      },
+                      "code": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "sort_order": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "external_id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The channel's own id, in an imported taxonomy"
+                      },
+                      "retired": {
+                        "type": "boolean",
+                        "description": "A newer version of the taxonomy no longer holds it; nothing new can be put in it"
+                      },
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "has_children": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "workspace",
+                      "tree_code",
+                      "parent_id",
+                      "code",
+                      "label",
+                      "sort_order",
+                      "external_id",
+                      "retired",
+                      "created_at",
+                      "has_children"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/categories/{id}": {
+      "get": {
+        "operationId": "categories.get",
+        "description": "Access: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The category"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "tree_code": {
+                      "type": "string"
+                    },
+                    "parent_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null for a root category"
+                    },
+                    "code": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "pattern": "^[a-z][a-z0-9_]*$"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "sort_order": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "external_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The channel's own id, in an imported taxonomy"
+                    },
+                    "retired": {
+                      "type": "boolean",
+                      "description": "A newer version of the taxonomy no longer holds it; nothing new can be put in it"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The labels from the root down to the category"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "workspace",
+                    "tree_code",
+                    "parent_id",
+                    "code",
+                    "label",
+                    "sort_order",
+                    "external_id",
+                    "retired",
+                    "created_at",
+                    "path"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
       "patch": {
         "operationId": "categories.update",
         "description": "Access: `schema.edit` in the workspace.",
@@ -54298,6 +55962,21 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "external_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The channel's own id, in an imported taxonomy"
+                    },
+                    "retired": {
+                      "type": "boolean",
+                      "description": "A newer version of the taxonomy no longer holds it; nothing new can be put in it"
+                    },
                     "created_at": {
                       "type": "string"
                     }
@@ -54310,6 +55989,8 @@
                     "code",
                     "label",
                     "sort_order",
+                    "external_id",
+                    "retired",
                     "created_at"
                   ]
                 }
@@ -54355,6 +56036,145 @@
                   "required": [
                     "ok"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/category-trees/{tree}/search": {
+      "get": {
+        "operationId": "categories.search",
+        "description": "Categories whose name contains the text, or whose external id it is\n\nAccess: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tree",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "workspace": {
+                        "type": "string"
+                      },
+                      "tree_code": {
+                        "type": "string"
+                      },
+                      "parent_id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Null for a root category"
+                      },
+                      "code": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "sort_order": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "external_id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The channel's own id, in an imported taxonomy"
+                      },
+                      "retired": {
+                        "type": "boolean",
+                        "description": "A newer version of the taxonomy no longer holds it; nothing new can be put in it"
+                      },
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "The labels from the root down to the category"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "workspace",
+                      "tree_code",
+                      "parent_id",
+                      "code",
+                      "label",
+                      "sort_order",
+                      "external_id",
+                      "retired",
+                      "created_at",
+                      "path"
+                    ]
+                  }
                 }
               }
             }
@@ -54451,6 +56271,21 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "external_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The channel's own id, in an imported taxonomy"
+                    },
+                    "retired": {
+                      "type": "boolean",
+                      "description": "A newer version of the taxonomy no longer holds it; nothing new can be put in it"
+                    },
                     "created_at": {
                       "type": "string"
                     }
@@ -54463,6 +56298,8 @@
                     "code",
                     "label",
                     "sort_order",
+                    "external_id",
+                    "retired",
                     "created_at"
                   ]
                 }
@@ -54639,6 +56476,21 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "external_id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The channel's own id, in an imported taxonomy"
+                      },
+                      "retired": {
+                        "type": "boolean",
+                        "description": "A newer version of the taxonomy no longer holds it; nothing new can be put in it"
+                      },
                       "created_at": {
                         "type": "string"
                       }
@@ -54651,6 +56503,8 @@
                       "code",
                       "label",
                       "sort_order",
+                      "external_id",
+                      "retired",
                       "created_at"
                     ]
                   }
@@ -54741,6 +56595,21 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "external_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The channel's own id, in an imported taxonomy"
+                    },
+                    "retired": {
+                      "type": "boolean",
+                      "description": "A newer version of the taxonomy no longer holds it; nothing new can be put in it"
+                    },
                     "created_at": {
                       "type": "string"
                     }
@@ -54753,6 +56622,8 @@
                     "code",
                     "label",
                     "sort_order",
+                    "external_id",
+                    "retired",
                     "created_at"
                   ]
                 }
@@ -59914,6 +61785,7 @@
                 "catalog",
                 "category_tree",
                 "category",
+                "category_mapping",
                 "security"
               ],
               "type": "string"
@@ -60118,6 +61990,7 @@
                               "catalog",
                               "category_tree",
                               "category",
+                              "category_mapping",
                               "security"
                             ],
                             "type": "string"
@@ -60323,6 +62196,7 @@
                 "catalog",
                 "category_tree",
                 "category",
+                "category_mapping",
                 "security"
               ],
               "type": "string"
@@ -60473,6 +62347,7 @@
                       "catalog",
                       "category_tree",
                       "category",
+                      "category_mapping",
                       "security"
                     ],
                     "type": "string"
@@ -79404,6 +81279,21 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "source": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "google",
+                                  "amazon"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
                           }
                         },
                         "required": [
@@ -79802,6 +81692,41 @@
                           "currencies",
                           "mappings",
                           "assets"
+                        ]
+                      }
+                    },
+                    "category_mappings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tree": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "category": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "target_tree": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "target": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60,
+                            "description": "The channel's own id of the category"
+                          }
+                        },
+                        "required": [
+                          "tree",
+                          "category",
+                          "target_tree",
+                          "target"
                         ]
                       }
                     },
@@ -80983,6 +82908,21 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "source": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "google",
+                                    "amazon"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null
                             }
                           },
                           "required": [
@@ -81381,6 +83321,41 @@
                             "currencies",
                             "mappings",
                             "assets"
+                          ]
+                        }
+                      },
+                      "category_mappings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "tree": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "category": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "target_tree": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "target": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60,
+                              "description": "The channel's own id of the category"
+                            }
+                          },
+                          "required": [
+                            "tree",
+                            "category",
+                            "target_tree",
+                            "target"
                           ]
                         }
                       },
@@ -81949,6 +83924,7 @@
                               "variant_definitions",
                               "category_trees",
                               "categories",
+                              "category_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -82012,6 +83988,7 @@
                               "variant_definitions",
                               "category_trees",
                               "categories",
+                              "category_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -82053,6 +84030,7 @@
                               "variant_definitions",
                               "category_trees",
                               "categories",
+                              "category_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -82753,6 +84731,21 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "source": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "google",
+                                    "amazon"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null
                             }
                           },
                           "required": [
@@ -83151,6 +85144,41 @@
                             "currencies",
                             "mappings",
                             "assets"
+                          ]
+                        }
+                      },
+                      "category_mappings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "tree": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "category": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "target_tree": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "target": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60,
+                              "description": "The channel's own id of the category"
+                            }
+                          },
+                          "required": [
+                            "tree",
+                            "category",
+                            "target_tree",
+                            "target"
                           ]
                         }
                       },
@@ -83729,6 +85757,7 @@
                               "variant_definitions",
                               "category_trees",
                               "categories",
+                              "category_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -83792,6 +85821,7 @@
                               "variant_definitions",
                               "category_trees",
                               "categories",
+                              "category_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",
@@ -83833,6 +85863,7 @@
                               "variant_definitions",
                               "category_trees",
                               "categories",
+                              "category_mappings",
                               "channels",
                               "relation_types",
                               "asset_roles",

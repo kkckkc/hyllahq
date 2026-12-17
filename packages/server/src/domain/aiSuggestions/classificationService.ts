@@ -98,7 +98,12 @@ export const askClassification = async (
   const wantsFamily = options.kinds.includes('family') && entity.variant_definition_id === null;
 
   const tree = wantsCategories ? await classificationTree(db, workspaceId, options.tree) : null;
-  const categories = tree ? await db.categories.listCategories(workspaceId, tree.code) : [];
+  // A category no longer in its taxonomy cannot be given to a record
+  const categories = tree
+    ? (await db.categories.listCategories(workspaceId, tree.code)).filter(
+        category => category.retired_at === null
+      )
+    : [];
   if (tree && categories.length === 0) {
     throw new ValueError(`The category tree '${tree.code}' has no categories`);
   }
@@ -208,6 +213,9 @@ export const askClassification = async (
         seen.add(choice.id);
         return true;
       })
+      // A record is in one category of an imported taxonomy, so only the likeliest is proposed
+      .sort((a, b) => (tree?.source ? b.confidence - a.confidence : 0))
+      .slice(0, tree?.source ? 1 : undefined)
       .map(choice => proposal('category', choice)),
     ...(answer.family && familyIds.has(answer.family.id) && answer.family.id !== entity.family_id
       ? [proposal('family', answer.family)]

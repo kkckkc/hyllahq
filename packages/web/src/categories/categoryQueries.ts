@@ -12,3 +12,40 @@ export const categoriesQuery = (workspace: string, tree: string) =>
     queryKey: ['categories', workspace, tree],
     queryFn: () => api.categories.list({ workspace, tree })
   });
+
+/** The roots of a large tree, or the direct children of a category. */
+export const categoryChildrenQuery = (workspace: string, tree: string, parentId: string | null) =>
+  queryOptions({
+    queryKey: ['categories', workspace, tree, 'children', parentId],
+    queryFn: () => api.categories.children({ workspace, tree, parent_id: parentId ?? undefined })
+  });
+
+export const categoryQuery = (workspace: string, id: string) =>
+  queryOptions({
+    queryKey: ['categories', workspace, 'one', id],
+    queryFn: () => api.categories.get({ workspace, id })
+  });
+
+export const categorySearchQuery = (workspace: string, tree: string, query: string) =>
+  queryOptions({
+    queryKey: ['categories', workspace, tree, 'search', query],
+    queryFn: () => api.categories.search({ workspace, tree, query, limit: 25 })
+  });
+
+export const categoryMappingsQuery = (workspace: string) =>
+  queryOptions({
+    queryKey: ['categoryMappings', workspace],
+    queryFn: () => api.categoryMappings.list({ workspace })
+  });
+
+export const taxonomyUpdatesQuery = (workspace: string, tree: string) =>
+  queryOptions({
+    queryKey: ['taxonomyUpdates', workspace, tree],
+    queryFn: () => api.taxonomyUpdates.list({ workspace, tree })
+  });
+
+export const taxonomyUpdateQuery = (workspace: string, id: string) =>
+  queryOptions({
+    queryKey: ['taxonomyUpdates', workspace, 'one', id],
+    queryFn: () => api.taxonomyUpdates.get({ workspace, id })
+  });

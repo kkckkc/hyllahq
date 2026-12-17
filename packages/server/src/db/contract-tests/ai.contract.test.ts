@@ -88,6 +88,10 @@ for (const { driver, create, skip } of databases) {
         label: 'Master',
         kind: 'master',
         catalog_code: null,
+        source: null,
+        source_version: null,
+        source_hash: null,
+        retire_old_ids_on: null,
         created_at: at(0)
       });
       categoryId = randomUUID();
@@ -99,6 +103,8 @@ for (const { driver, create, skip } of databases) {
         code: 'shoes',
         label: 'Shoes',
         sort_order: 0,
+        external_id: null,
+        retired_at: null,
         created_at: at(0)
       });
     });

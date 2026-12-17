@@ -1,3 +1,5 @@
+import type { TaxonomyChange, TaxonomySource } from '@hyllahq/api-types/taxonomiesContract';
+
 export type CategoryTreeKind = 'master' | 'channel';
 
 export type CategoryTreeDb = {
@@ -7,6 +9,13 @@ export type CategoryTreeDb = {
   kind: CategoryTreeKind;
   /** The catalog the tree belongs to; null for the whole workspace, and always for the master. */
   catalog_code: string | null;
+  /** The channel whose taxonomy the tree was imported from; null for a tree edited here. */
+  source: TaxonomySource | null;
+  source_version: string | null;
+  /** A hash of the imported file, to tell an unchanged one apart. */
+  source_hash: string | null;
+  /** When the channel stops accepting the ids a newer version dropped, as YYYY-MM-DD. */
+  retire_old_ids_on: string | null;
   created_at: Date;
 };
 
@@ -18,6 +27,31 @@ export type CategoryDb = {
   code: string;
   label: string;
   sort_order: number;
+  /** The channel's own id; null in a tree edited here. */
+  external_id: string | null;
+  /** When a newer version of the taxonomy stopped holding the category. */
+  retired_at: Date | null;
+  created_at: Date;
+};
+
+export type CategoryMappingDb = {
+  workspace_id: string;
+  category_id: string;
+  target_tree_code: string;
+  target_category_id: string;
+  updated_at: Date;
+  updated_by: string | null;
+};
+
+export type TaxonomyUpdateDb = {
+  workspace_id: string;
+  id: string;
+  tree_code: string;
+  from_version: string;
+  to_version: string;
+  changes: TaxonomyChange[];
+  /** The split categories the user chose to keep their mappings on. */
+  kept: string[];
   created_at: Date;
 };
 
@@ -53,4 +87,42 @@ export type CategoriesDatabase = {
   ): Promise<void>;
   /** Whether the entity was in the category. */
   removeFromCategory(workspaceId: string, entityId: string, categoryId: string): Promise<boolean>;
+  /** Every placement in the categories of a tree. */
+  listPlacements(
+    workspaceId: string,
+    treeCode: string
+  ): Promise<{ entity_id: string; category_id: string }[]>;
+
+  /**
+   * Adds imported categories and updates the label, parent, order and retirement of those that
+   * exist. A parent must come before its children.
+   */
+  saveImportedCategories(categories: CategoryDb[]): Promise<void>;
+  /** The direct children, or the roots for null, each with whether it has children. */
+  listChildren(
+    workspaceId: string,
+    treeCode: string,
+    parentId: string | null
+  ): Promise<(CategoryDb & { has_children: boolean })[]>;
+  /** Categories that are not retired whose label contains the text or whose external id it is. */
+  searchCategories(
+    workspaceId: string,
+    treeCode: string,
+    query: string,
+    limit: number
+  ): Promise<CategoryDb[]>;
+  /** Deletes every category of a tree. Throws `foreign` when a record is placed in one. */
+  deleteTreeCategories(workspaceId: string, treeCode: string): Promise<void>;
+
+  listMappings(workspaceId: string): Promise<CategoryMappingDb[]>;
+  /** Sets the one category of the target tree that a category maps to. */
+  setMapping(mapping: CategoryMappingDb): Promise<void>;
+  /** Whether the mapping existed. */
+  removeMapping(workspaceId: string, categoryId: string, targetTreeCode: string): Promise<boolean>;
+
+  /** Oldest first. */
+  listUpdates(workspaceId: string, treeCode: string): Promise<TaxonomyUpdateDb[]>;
+  getUpdate(workspaceId: string, id: string): Promise<TaxonomyUpdateDb | null>;
+  createUpdate(update: TaxonomyUpdateDb): Promise<void>;
+  setUpdateKept(workspaceId: string, id: string, kept: string[]): Promise<void>;
 };

@@ -18,7 +18,10 @@ export const jsonNameProblem = (columns: readonly DeliveryTemplateColumn[]) => {
 };
 
 type Source = DeliveryTemplateColumn['source'];
-type Row = Pick<ExportedEntity, 'values'> & { entity_id?: string; level?: number | null };
+type Row = Pick<ExportedEntity, 'values' | 'category'> & {
+  entity_id?: string;
+  level?: number | null;
+};
 
 /** What a column holds for a record, or undefined when the record has nothing there. */
 export const columnValue = (source: Source, row: Row): unknown => {
@@ -29,6 +32,10 @@ export const columnValue = (source: Source, row: Row): unknown => {
       return row.entity_id;
     case 'level':
       return row.level;
+    case 'category_id':
+      return row.category?.external_id;
+    case 'category_path':
+      return row.category?.path.join(' > ');
     case 'text':
       return source.value;
   }

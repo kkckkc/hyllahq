@@ -2,6 +2,7 @@ import { type Access, scopeOf } from '@hyllahq/api-types/permissions';
 import type { DatabaseAdapter } from '../../db/database';
 import { loadChannelDelivery } from '../assets/channelAssetService';
 import { publicImagePath } from '../assets/publicImages';
+import { type ExportedCategory, exportTaxonomy } from '../categories/taxonomy/exportTaxonomy';
 import { shapeForChannel } from '../channels/channelTransform';
 import { type ChannelDb, fallbackChain } from '../locales/db/localesDatabase';
 import { readValues } from '../values/valueService';
@@ -20,6 +21,8 @@ export type ExportedEntity = {
   group_id?: string;
   /** Public image links below the app's URL, the main one first, for channels that have them. */
   images?: string[];
+  /** The category in the imported taxonomy the channel classifies by. */
+  category?: ExportedCategory;
 };
 
 /**
@@ -63,7 +66,8 @@ export const loadExportShaping = async (
           roles: (await db.assetLinks.listRoles(workspaceId)).map(role => role.code)
         };
   const feed = targets.some(target => target.format === 'google_xml');
-  return { channel, locale, attributes, locales, images, feed };
+  const taxonomy = exportTaxonomy(db, channel);
+  return { channel, locale, attributes, locales, images, feed, taxonomy };
 };
 
 const publicImagesOf = async (
@@ -98,9 +102,11 @@ export const exportExtras = async (
   shaping: ExportShaping,
   entityId: string,
   rootId: string
-): Promise<Pick<ExportedEntity, 'group_id' | 'images'>> => {
+): Promise<Pick<ExportedEntity, 'group_id' | 'images' | 'category'>> => {
   const images = await publicImagesOf(db, shaping, entityId);
+  const category = await shaping.taxonomy(entityId);
   return {
+    ...(category ? { category } : {}),
     ...(shaping.feed && rootId !== entityId ? { group_id: rootId } : {}),
     ...(images.length > 0 ? { images } : {})
   };

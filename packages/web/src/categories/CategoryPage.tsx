@@ -11,6 +11,8 @@ import { PageHeader } from '../routes/PageHeader';
 import { CategoryDialog } from './CategoryDialog';
 import { categoriesQuery, categoryTreesQuery } from './categoryQueries';
 import { ancestorIds } from './categoryTreeDraft';
+import { ChannelMappingsCard } from './ChannelMappingsCard';
+import { ExternalCategoryPage } from './ExternalPages';
 import styles from './CategoryTreesPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
@@ -28,11 +30,14 @@ export const CategoryPage = ({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const trees = useQuery(categoryTreesQuery(workspace));
-  const categories = useQuery(categoriesQuery(workspace, treeCode));
+  const tree = trees.data?.find(candidate => candidate.code === treeCode);
+  const categories = useQuery({
+    ...categoriesQuery(workspace, treeCode),
+    enabled: tree !== undefined && tree.source === null
+  });
   const [dialog, setDialog] = useState<Dialogs>(null);
   const canEdit = useCan('schema.edit');
 
-  const tree = trees.data?.find(candidate => candidate.code === treeCode);
   const categoryList = categories.data ?? [];
   const category = categoryList.find(candidate => candidate.id === categoryId);
 
@@ -47,6 +52,10 @@ export const CategoryPage = ({
       });
     }
   });
+
+  if (tree?.source) {
+    return <ExternalCategoryPage key={categoryId} tree={tree} categoryId={categoryId} />;
+  }
 
   if (!tree || !category) {
     const failure = trees.error ?? categories.error;
@@ -118,6 +127,7 @@ export const CategoryPage = ({
           </ul>
         </>
       )}
+      <ChannelMappingsCard key={category.id} categoryId={category.id} />
       {dialog?.kind === 'edit' && (
         <CategoryDialog
           key={`edit-${category.id}`}

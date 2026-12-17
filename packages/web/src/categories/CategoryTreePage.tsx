@@ -12,6 +12,7 @@ import { ConfirmDialog } from '../lib/ConfirmDialog';
 import { PageHeader } from '../routes/PageHeader';
 import { CategoryDialog, CategoryTreeDialog } from './CategoryDialog';
 import { categoriesQuery, categoryTreesQuery } from './categoryQueries';
+import { ExternalTreePage } from './ExternalPages';
 import { pickTree } from './categoryTreeDraft';
 import styles from './CategoryTreesPage.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -33,7 +34,7 @@ export const CategoryTreePage = ({ treeCode }: { treeCode?: string }) => {
   const current = pickTree(treeList, treeCode);
   const categories = useQuery({
     ...categoriesQuery(workspace, current?.code ?? ''),
-    enabled: current !== null
+    enabled: current !== null && current.source === null
   });
 
   const remove = useMutation({
@@ -60,6 +61,8 @@ export const CategoryTreePage = ({ treeCode }: { treeCode?: string }) => {
       </div>
     );
   }
+
+  if (current.source) return <ExternalTreePage key={current.code} tree={current} />;
 
   const catalogLabel = (code: string) =>
     (catalogs.data ?? []).find(catalog => catalog.code === code)?.label ?? code;

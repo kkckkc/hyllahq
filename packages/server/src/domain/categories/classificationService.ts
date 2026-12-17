@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import { type ChangeSetHandle, recordChanges } from '../history/historyService';
 import { categoryChange } from './categoryHistory';
@@ -14,9 +15,22 @@ export const assignCategory = async (
   category: CategoryDb
 ) => {
   const workspace = context.workspaceId;
-  const already = (await tx.categories.listForEntity(workspace, entityId)).some(
-    existing => existing.id === category.id
-  );
+  const placed = await tx.categories.listForEntity(workspace, entityId);
+  const already = placed.some(existing => existing.id === category.id);
+  if (!already) {
+    if (category.retired_at !== null) {
+      throw new ORPCError('CONFLICT', {
+        message: `The category ${category.label} is no longer in its taxonomy`
+      });
+    }
+    // In an imported taxonomy a record has one category, which overrides what is mapped
+    if ((await tx.categories.getTree(workspace, category.tree_code))?.source) {
+      for (const other of placed.filter(item => item.tree_code === category.tree_code)) {
+        await tx.categories.removeFromCategory(workspace, entityId, other.id);
+        await recordChanges(tx, context, [categoryChange(entityId, other, true)]);
+      }
+    }
+  }
   await tx.categories.addToCategory(workspace, entityId, category.id, new Date());
   if (!already) await recordChanges(tx, context, [categoryChange(entityId, category, false)]);
   return !already;

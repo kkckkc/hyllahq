@@ -274,6 +274,14 @@ describe('AI classification', () => {
     );
   });
 
+  it('does not offer categories retired from their taxonomy', async () => {
+    const running = (await db.categories.getCategory('default', categories['running']!))!;
+    await db.categories.saveImportedCategories([{ ...running, retired_at: new Date() }]);
+    const items = await classified({ kinds: ['category'] });
+    expect(asked[0]!.prompt).not.toContain('Apparel > Shoes > Running');
+    expect(items.map(item => item.target.code)).toEqual(['shoes']);
+  });
+
   it('does not propose what the record already has', async () => {
     await ok('POST', `${base}/entities/${record}/categories`, { category_id: categories['shoes'] });
     answer.family = { id: 'default', confidence: 0.9 };

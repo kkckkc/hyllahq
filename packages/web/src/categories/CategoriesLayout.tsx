@@ -12,6 +12,8 @@ import { SecondaryLayout, secondaryLinkClass } from '../routes/SecondaryLayout';
 import { CategoryTreeDialog } from './CategoryDialog';
 import { categoriesQuery, categoryTreesQuery } from './categoryQueries';
 import { ancestorIds, flattenTree, pickTree } from './categoryTreeDraft';
+import { ExternalTree } from './ExternalTree';
+import { TaxonomyImportDialog } from './TaxonomyImportDialog';
 import styles from './CategoriesLayout.module.css';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
@@ -105,8 +107,10 @@ export const CategoriesLayout = () => {
   const current = pickTree(treeList, treeCode);
   const categories = useQuery({
     ...categoriesQuery(workspace, current?.code ?? ''),
-    enabled: current !== null
+    // An imported taxonomy is too large to read whole
+    enabled: current !== null && current.source === null
   });
+  const [importing, setImporting] = useState(false);
   const items = treeList.map(tree => ({
     value: tree.code,
     label: tree.kind === 'master' ? `${tree.label} (master)` : tree.label
@@ -151,16 +155,34 @@ export const CategoriesLayout = () => {
               <PlusIcon />
             </Button>
           )}
+          {canEdit && (
+            <Button variant="ghost" tone="neutral" size="sm" onClick={() => setImporting(true)}>
+              {t('categories.import')}
+            </Button>
+          )}
         </div>
       }
     >
-      {current && (
+      {current?.source && <ExternalTree key={current.code} treeCode={current.code} />}
+      {current && !current.source && (
         <CategoryTree
           // A fresh set of collapsed categories for each tree
           key={current.code}
           treeCode={current.code}
           categories={categories.data ?? []}
           selectedId={categoryId}
+        />
+      )}
+      {importing && (
+        <TaxonomyImportDialog
+          tree={null}
+          onClose={() => setImporting(false)}
+          onImported={code =>
+            void navigate({
+              to: '/$workspace/category-trees/$treeCode',
+              params: { workspace, treeCode: code }
+            })
+          }
         />
       )}
       {creating && (
