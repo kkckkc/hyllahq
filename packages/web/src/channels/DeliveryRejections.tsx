@@ -24,6 +24,8 @@ export const reasonLabel = (reason: DeliveryRejection['reason']) => {
       return t('channels.deliveryTypeReason', { type: deliveryTypeLabel(reason.expected) });
     case 'max_length':
       return t('channels.deliveryLengthReason', { limit: reason.limit });
+    case 'max_items':
+      return t('channels.deliveryItemsReason', { limit: reason.limit });
     case 'allowed_values':
       return t('channels.deliveryAllowedReason');
     case 'format':

@@ -1,10 +1,16 @@
 import type { RollbackOperation } from '@hyllahq/api-types/releasesContract';
-import type { DeliveryFormat, DeliveryTemplateColumn } from '@hyllahq/api-types/deliveriesContract';
+import {
+  type DeliveryFormat,
+  type DeliveryTemplateColumn,
+  type FeedFormat,
+  isFeedFormat
+} from '@hyllahq/api-types/deliveriesContract';
 import type { ExportedEntity } from '../variants/flattenExport';
 import { formatCsvRecord, UTF8_BOM } from '../transfers/csv';
 import { DeliveryError } from './deliveryErrors';
 import { applyTemplate, columnValue } from './deliveryTemplate';
 import { toGoogleXml } from './googleFeed';
+import { toOpenAiJsonl } from './openaiFeed';
 
 export type DeliveryFile = {
   name: string;
@@ -55,11 +61,11 @@ const toTemplateCsv = (
 
 /** The exported records without what only a feed reads. */
 const plain = (entities: readonly ExportedEntity[]) =>
-  entities.map(({ group_id: _group, images: _images, ...entity }) => entity);
+  entities.map(({ group_id: _group, options: _options, images: _images, ...entity }) => entity);
 
 const contentOf = (
   entities: readonly ExportedEntity[],
-  format: Exclude<DeliveryFormat, 'google_xml'>,
+  format: Exclude<DeliveryFormat, FeedFormat>,
   template: readonly DeliveryTemplateColumn[] | null
 ) => {
   if (format === 'csv') {
@@ -82,12 +88,30 @@ export type FeedContext = {
 
 const safeName = (text: string) => text.replace(/[^A-Za-z0-9._-]/g, '_');
 
+/** How each feed is written. */
+const FEEDS: Record<
+  FeedFormat,
+  { extension: string; contentType: string; write: typeof toGoogleXml }
+> = {
+  google_xml: {
+    extension: 'xml',
+    contentType: 'application/xml; charset=utf-8',
+    write: toGoogleXml
+  },
+  openai_jsonl: {
+    extension: 'jsonl',
+    contentType: 'application/x-ndjson; charset=utf-8',
+    write: toOpenAiJsonl
+  }
+};
+
 /**
- * A shopping feed. Its name stays the same from delivery to delivery, as Merchant Center picks up
- * an uploaded file by it.
+ * A feed. Its name stays the same from delivery to delivery, as the receiver picks up an uploaded
+ * file by it.
  */
 const buildFeedFile = (
   entities: readonly ExportedEntity[],
+  format: FeedFormat,
   channelCode: string,
   template: readonly DeliveryTemplateColumn[] | null,
   { locale, title, publicAppUrl }: FeedContext
@@ -98,12 +122,13 @@ const buildFeedFile = (
       true
     );
   }
+  const { extension, contentType, write } = FEEDS[format];
   const name = [channelCode, locale].filter(Boolean).map(safeName).join('-');
   return {
-    name: `${name}.xml`,
-    contentType: 'application/xml; charset=utf-8',
+    name: `${name}.${extension}`,
+    contentType,
     bytes: Buffer.from(
-      toGoogleXml(entities, template, { title, publicAppUrl: publicAppUrl ?? '' }),
+      write(entities, template, { title, publicAppUrl: publicAppUrl ?? '' }),
       'utf8'
     ),
     records: entities.length
@@ -111,7 +136,7 @@ const buildFeedFile = (
 };
 
 /**
- * The file of a delivery, as JSON, CSV or a shopping feed. Without a template it holds what the channel exports, in
+ * The file of a delivery, as JSON, CSV or a feed. Without a template it holds what the channel exports, in
  * JSON the same as the export endpoint.
  */
 export const buildDeliveryFile = (
@@ -122,7 +147,9 @@ export const buildDeliveryFile = (
   template: readonly DeliveryTemplateColumn[] | null = null,
   feed: FeedContext = { locale: '', title: channelCode }
 ): DeliveryFile => {
-  if (format === 'google_xml') return buildFeedFile(entities, channelCode, template, feed);
+  if (isFeedFormat(format)) {
+    return buildFeedFile(entities, format, channelCode, template, feed);
+  }
   // Colons are not allowed in file names on every system
   const stamp = at.toISOString().slice(0, 19).replaceAll(':', '').replace('T', '-');
   return {
@@ -138,7 +165,7 @@ export type Delisting = { entity_id: string; redirect_url: string | null };
 /** The records to take off a target that does not receive everything it holds each time. */
 export const buildDelistFile = (
   delistings: readonly Delisting[],
-  format: Exclude<DeliveryFormat, 'google_xml'>,
+  format: Exclude<DeliveryFormat, FeedFormat>,
   deliveryId: string
 ): DeliveryFile => {
   const csv = format === 'csv';
@@ -174,8 +201,8 @@ export const buildRollbackFile = (
   releaseId: string,
   template: readonly DeliveryTemplateColumn[] | null = null
 ): DeliveryFile => {
-  if (format === 'google_xml') {
-    throw new DeliveryError('A shopping feed cannot be rolled back', true);
+  if (isFeedFormat(format)) {
+    throw new DeliveryError('A feed cannot be rolled back', true);
   }
   const csv = format === 'csv';
   // The operation names the record, so a template shapes only the values: fields and fixed texts

@@ -102,11 +102,14 @@ for (const { driver, create, skip } of databases) {
       ...overrides
     });
 
-    it('stores a target of a shopping feed', async () => {
-      const target = newTarget({ format: 'google_xml' });
-      await db.deliveries.createTarget(target);
-      expect(await db.deliveries.getTargetById(target.id)).toMatchObject({ format: 'google_xml' });
-    });
+    it.each(['google_xml', 'openai_jsonl'] as const)(
+      'stores a target of a %s feed',
+      async format => {
+        const target = newTarget({ format });
+        await db.deliveries.createTarget(target);
+        expect(await db.deliveries.getTargetById(target.id)).toMatchObject({ format });
+      }
+    );
 
     it('stores, replaces and clears an output template', async () => {
       const output_template = [{ name: 'sku', source: { type: 'entity_id' as const } }];

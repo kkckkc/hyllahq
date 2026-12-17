@@ -814,11 +814,20 @@
       that fail a rule. If all records fail, the delivery fails without sending a file. Authorized users can see the
       count and a report of rejected records with each field and reason in delivery history.
 
+    - @id:hh.integration.openai-feed
+      A delivery target can write an OpenAI commerce product feed (JSON Lines) for AI shopping agents, from the
+      values named as OpenAI names them or from the target's layout. Variants are grouped and described by their
+      variant options. Records that miss what the schema requires are held back and reported, also in a release's
+      pre-check. Every file is a full snapshot, so it cannot be rolled back, and a schedule can send it as often as
+      every 5 minutes.
+
     - @id:hh.integration.shopping-feed
       A delivery target can write a Google Shopping product feed (XML), from the values named as Google names them or
       laid out column by column, with variants grouped and the record's images linked. Records that lack what Google
       requires or break its limits are held back and reported, also in a release's pre-check. A feed target cannot be
-      rolled back, as each file replaces the whole feed.
+      rolled back, as each file replaces the whole feed. The feed also carries the attributes Google's Universal
+      Commerce Protocol and conversational shopping read, such as checkout eligibility, variant options, questions
+      and answers, related products and consumer notices.
 
     - @id:hh.integration.product-structured-data
       A storefront can fetch Schema.org JSON-LD for a root product through a channel's API. The markup uses the

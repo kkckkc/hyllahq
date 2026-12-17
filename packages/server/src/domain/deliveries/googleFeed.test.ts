@@ -145,3 +145,52 @@ describe('toGoogleXml', () => {
     );
   });
 });
+
+describe('the attributes shopping agents read', () => {
+  it('writes variant options, checkout eligibility and repeated groups', () => {
+    const xml = toGoogleXml(
+      [
+        product(
+          { group_id: 'root', options: [{ name: 'Colour', value: 'Red' }] },
+          {
+            native_commerce: true,
+            question_and_answer: [
+              { question: 'Stackable?', answer: 'Yes' },
+              { question: 'Indoor?', answer: 'No' }
+            ]
+          }
+        )
+      ],
+      null,
+      { title: 'Web', publicAppUrl: 'https://pim.example' }
+    );
+    expect(xml).toContain(
+      '<g:variant_option><g:name>Colour</g:name><g:value>Red</g:value></g:variant_option>'
+    );
+    expect(xml).toContain(
+      '<g:native_commerce><g:checkout_eligibility>TRUE</g:checkout_eligibility></g:native_commerce>'
+    );
+    expect(xml.match(/<g:question_and_answer>/g)).toHaveLength(2);
+  });
+
+  it('holds back what breaks their limits', () => {
+    expect(
+      problems({
+        native_commerce: 'perhaps',
+        document_link: Array.from({ length: 6 }, (_, i) => `https://shop.example/${i}.pdf`),
+        related_product: [{ relationship_type: 'twin', identifier_type: 'id' }],
+        consumer_notice: { notice_type: 'prop_65', notice_message: 'x'.repeat(1001) },
+        popularity_rank: 101,
+        item_group_title: 'x'.repeat(151)
+      })
+    ).toEqual([
+      ['related_product.relationship_type', 'allowed_values'],
+      ['related_product.identifier', 'required'],
+      ['document_link', 'max_items'],
+      ['consumer_notice.notice_message', 'max_length'],
+      ['popularity_rank', 'format'],
+      ['item_group_title', 'max_length'],
+      ['native_commerce.checkout_eligibility', 'allowed_values']
+    ]);
+  });
+});

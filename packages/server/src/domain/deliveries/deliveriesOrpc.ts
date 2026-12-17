@@ -4,9 +4,12 @@ import {
   DELIVERY_ALL_REJECTED_MESSAGE,
   type DeliveryRun,
   type DeliveryTarget,
-  deliveriesContract
+  deliveriesContract,
+  type FeedFormat,
+  isFeedFormat
 } from '@hyllahq/api-types/deliveriesContract';
 import { isGoogleFeedName } from '@hyllahq/api-types/googleFeed';
+import { isOpenAiFeedName } from '@hyllahq/api-types/openaiFeed';
 import { localesAnywhere } from '@hyllahq/api-types/permissions';
 import { implement, ORPCError } from '@orpc/server';
 import type { AppDependencies } from '../../app';
@@ -41,10 +44,15 @@ const base = implement(deliveriesContract).$context<Context>().use(enforceAccess
 
 const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message });
 
+const FEED_NAMES: Record<FeedFormat, { isName: (name: string) => boolean; label: string }> = {
+  google_xml: { isName: isGoogleFeedName, label: 'a Google Shopping feed' },
+  openai_jsonl: { isName: isOpenAiFeedName, label: 'an OpenAI product feed' }
+};
+
 /** A feed always replaces all of itself, so single records of it cannot be rolled back. */
 const refuseFeedRollback = (target: DeliveryTargetDb, tracked: boolean) => {
-  if (tracked && target.format === 'google_xml') {
-    throw badRequest('A shopping feed cannot be rolled back; turn rollback tracking off');
+  if (tracked && isFeedFormat(target.format)) {
+    throw badRequest('A feed cannot be rolled back; turn rollback tracking off');
   }
 };
 
@@ -215,10 +223,11 @@ const prepareTarget = async (
     input.output_template === undefined
       ? (existing?.output_template ?? null)
       : input.output_template;
-  if (format === 'google_xml' && outputTemplate !== null) {
-    const unknown = outputTemplate.find(column => !isGoogleFeedName(column.name));
+  if (isFeedFormat(format) && outputTemplate !== null) {
+    const { isName, label } = FEED_NAMES[format];
+    const unknown = outputTemplate.find(column => !isName(column.name));
     if (unknown !== undefined) {
-      throw badRequest(`${unknown.name} is not an attribute of a Google Shopping feed`);
+      throw badRequest(`${unknown.name} is not an attribute of ${label}`);
     }
   }
   if (format !== 'csv' && outputTemplate !== null) {

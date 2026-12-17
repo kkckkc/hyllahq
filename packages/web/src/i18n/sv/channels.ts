@@ -279,6 +279,10 @@ export const channels: Translation<typeof en.channels> = {
   deliveryFormatReason: 'Värdet har inte det format som krävs',
   deliveryDuplicateReason: 'En annan post har samma värde',
   deliveryFormatGoogle: 'Google Shopping (XML)',
+  deliveryFormatOpenAi: 'OpenAI-produktflöde (JSONL)',
+  deliveryOpenAiFeedHint:
+    'Varje leverans är en fullständig ögonblicksbild av produkterna: poster som utelämnas, till exempel sådana som inte ingår i en publicering eller hålls tillbaka av valideringen, finns inte med i filen.',
+  deliveryItemsReason: 'Högst {{limit}} poster är tillåtna',
   deliveryFeedHint:
     'Google ersätter sina produkter med innehållet i filen: poster som utelämnas, till exempel sådana som inte ingår i en publicering eller hålls tillbaka av valideringen, tas bort.',
   publicImageLinks: 'Publika bildlänkar',

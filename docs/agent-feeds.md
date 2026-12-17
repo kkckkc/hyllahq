@@ -1,0 +1,107 @@
+# Feeds for AI shopping agents
+
+A delivery target can push a channel's products to AI shopping agents, as a file in the format the
+agent's platform takes.
+
+## Protocols and versions
+
+Neither publisher states a version number for these documents, so the date they were read stands in
+for one. Check them again before onboarding a merchant.
+
+| Protocol                                                                                                                                | Read       | Delivery format                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------ |
+| [OpenAI commerce file upload, Products schema](https://developers.openai.com/commerce/specs/file-upload/products) (stable)              | 2026-12-17 | OpenAI product feed (`openai_jsonl`)             |
+| [Google Universal Commerce Protocol, Merchant Center guide](https://developers.google.com/merchant/ucp/guides/overview/merchant-center) | 2026-12-17 | Google Shopping (`google_xml`), extra attributes |
+
+Not covered: pushing products through a feed API, the checkout APIs of either protocol, and feeds
+that hold only what changed.
+
+## OpenAI product feed
+
+A target of the format `openai_jsonl` writes one JSON object per product or variant, as UTF-8 JSON
+Lines, to a file named after the channel and locale, such as `web-en.jsonl`.
+
+### Values
+
+Values are taken from the fields of the channel export that have the schema's names (`title`,
+`description`, `url`, `brand`, `price` and so on), or from the target's layout, whose columns must
+have those names. `variant_dict`, `dimensions` and `ads_metadata` can be filled key by key with
+dotted names, such as `variant_dict.Color`.
+
+These are filled in when nothing else is: `item_id` (the record id), `group_id`,
+`listing_has_variations` and `variant_dict` (from the variant axes: the attribute's label and the
+value as the channel reads it), `image_url` and `additional_image_urls` (the channel's public image
+links) and `product_category` (the category path in the channel's imported taxonomy).
+
+Prices are written as `79.99 USD`, `preorder` as `pre_order`, and a measurement in `weight`,
+`length`, `width` or `height` as the number with its unit in `item_weight_unit` or
+`dimensions_unit`. `target_countries` can be written as `US,CA`.
+
+`seller_name`, `target_countries` and `store_country` are required and are seldom attributes. Give
+them as fixed texts in the layout, which then lists every field to send:
+
+| Column             | Source                  |
+| ------------------ | ----------------------- |
+| `title`            | the exported field      |
+| `description`      | the exported field      |
+| `url`              | the exported field      |
+| `brand`            | the exported field      |
+| `availability`     | the exported field      |
+| `price`            | the exported field      |
+| `seller_name`      | text, your store's name |
+| `target_countries` | text, `US`              |
+| `store_country`    | text, `US`              |
+
+Ids, variant fields, images and the category are still filled in with a layout.
+
+### What is held back
+
+A record is left out and reported, also in a release's pre-check, when a required field is missing
+(`seller_privacy_policy` and `seller_tos` are required with `is_eligible_checkout`), a value is not
+one the field takes, a price, link or GTIN is malformed, `sale_price` is not below `price` in the
+same currency, or two records have the same `item_id`. The lengths OpenAI suggests for titles and
+descriptions are not enforced.
+
+### Sending it
+
+Choose the delivery method SFTP and enter the host, directory and user name from OpenAI's merchant
+portal. The target also needs the SHA-256 fingerprint of the server's host key, which
+`ssh-keyscan -p <port> <host> | ssh-keygen -lf -` prints; compare it with what OpenAI gives you. The
+S3, HTTP and file methods work too.
+
+Every file is a full snapshot. A record that is archived is taken out by sending the file again
+without it. Rollback tracking is not available, and a release of some products leaves the others out
+of the file.
+
+For frequent refresh, give the target a schedule; the shortest interval is 5 minutes. Each run
+builds and sends the whole feed.
+
+### Open points
+
+OpenAI's pages do not state these. Confirm them when onboarding:
+
+- the accepted file formats as a complete list, and whether compression is wanted
+- the file name it expects, and any limit on size
+- what happens to a product that is missing from a later snapshot
+
+## Google Universal Commerce Protocol
+
+These attributes are added to the [Google Shopping feed](../README.md#google-shopping-feed). Give
+them by these names, or as dotted names in a layout.
+
+| Attribute                                                                  | How to give it                                                                                |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `native_commerce`                                                          | A boolean, which means `checkout_eligibility`; `native_commerce.cart_eligibility` in a layout |
+| `variant_option`                                                           | Filled in from the variant axes                                                               |
+| `consumer_notice`                                                          | A table with the columns `notice_type` and `notice_message`                                   |
+| `question_and_answer`                                                      | A table with the columns `question` and `answer`                                              |
+| `related_product`                                                          | A table with the columns `relationship_type`, `identifier_type` and `identifier`              |
+| `document_link`, `popularity_rank`, `item_group_title`, `merchant_item_id` | Values                                                                                        |
+
+Records that break Google's limits on these are held back and reported.
+
+Google recommends a supplemental data source for these attributes, so that a mistake cannot affect
+the main product data. To do that, make a second target whose layout has `id` and the agent
+attributes, but note that it is checked like any Shopping feed, so it also needs the required
+attributes. Google's guide names the parts of `consumer_notice` as above, while one of its help
+pages writes `consumer_notice_type` and `consumer_notice_message`; check which your account takes.

@@ -274,6 +274,10 @@ export const channels = {
   deliveryFormatReason: 'Value is not in the required format',
   deliveryDuplicateReason: 'Another record has the same value',
   deliveryFormatGoogle: 'Google Shopping (XML)',
+  deliveryFormatOpenAi: 'OpenAI product feed (JSONL)',
+  deliveryOpenAiFeedHint:
+    'Each delivery is a full snapshot of the products: records left out, such as those not in a release or held back by validation, are not in the file.',
+  deliveryItemsReason: 'At most {{limit}} entries are allowed',
   deliveryFeedHint:
     'Google replaces its products with what the file holds: records left out, such as those not in a release or held back by validation, are removed.',
   publicImageLinks: 'Public image links',

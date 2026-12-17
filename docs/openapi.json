@@ -46814,7 +46814,8 @@
                         "enum": [
                           "json",
                           "csv",
-                          "google_xml"
+                          "google_xml",
+                          "openai_jsonl"
                         ],
                         "type": "string"
                       },
@@ -47344,7 +47345,8 @@
                     "enum": [
                       "json",
                       "csv",
-                      "google_xml"
+                      "google_xml",
+                      "openai_jsonl"
                     ],
                     "type": "string",
                     "default": "json"
@@ -47703,7 +47705,8 @@
                       "enum": [
                         "json",
                         "csv",
-                        "google_xml"
+                        "google_xml",
+                        "openai_jsonl"
                       ],
                       "type": "string"
                     },
@@ -48242,7 +48245,8 @@
                     "enum": [
                       "json",
                       "csv",
-                      "google_xml"
+                      "google_xml",
+                      "openai_jsonl"
                     ],
                     "type": "string"
                   },
@@ -48599,7 +48603,8 @@
                       "enum": [
                         "json",
                         "csv",
-                        "google_xml"
+                        "google_xml",
+                        "openai_jsonl"
                       ],
                       "type": "string"
                     },
@@ -49646,6 +49651,23 @@
                                 "type": "object",
                                 "properties": {
                                   "code": {
+                                    "const": "max_items"
+                                  },
+                                  "limit": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "limit"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
                                     "const": "allowed_values"
                                   }
                                 },
@@ -50215,7 +50237,8 @@
                                 "enum": [
                                   "json",
                                   "csv",
-                                  "google_xml"
+                                  "google_xml",
+                                  "openai_jsonl"
                                 ],
                                 "type": "string"
                               },
@@ -50679,7 +50702,8 @@
                                   "enum": [
                                     "json",
                                     "csv",
-                                    "google_xml"
+                                    "google_xml",
+                                    "openai_jsonl"
                                   ],
                                   "type": "string"
                                 },
@@ -51108,7 +51132,8 @@
                                 "enum": [
                                   "json",
                                   "csv",
-                                  "google_xml"
+                                  "google_xml",
+                                  "openai_jsonl"
                                 ],
                                 "type": "string"
                               },
@@ -51624,7 +51649,8 @@
                                 "enum": [
                                   "json",
                                   "csv",
-                                  "google_xml"
+                                  "google_xml",
+                                  "openai_jsonl"
                                 ],
                                 "type": "string"
                               },
@@ -52158,6 +52184,23 @@
                                             "type": "object",
                                             "properties": {
                                               "code": {
+                                                "const": "max_items"
+                                              },
+                                              "limit": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              }
+                                            },
+                                            "required": [
+                                              "code",
+                                              "limit"
+                                            ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "code": {
                                                 "const": "allowed_values"
                                               }
                                             },
@@ -52524,7 +52567,8 @@
                                 "enum": [
                                   "json",
                                   "csv",
-                                  "google_xml"
+                                  "google_xml",
+                                  "openai_jsonl"
                                 ],
                                 "type": "string"
                               },
@@ -52972,7 +53016,8 @@
                                 "enum": [
                                   "json",
                                   "csv",
-                                  "google_xml"
+                                  "google_xml",
+                                  "openai_jsonl"
                                 ],
                                 "type": "string"
                               },
@@ -53420,7 +53465,8 @@
                                 "enum": [
                                   "json",
                                   "csv",
-                                  "google_xml"
+                                  "google_xml",
+                                  "openai_jsonl"
                                 ],
                                 "type": "string"
                               },
@@ -54319,7 +54365,8 @@
                                 "enum": [
                                   "json",
                                   "csv",
-                                  "google_xml"
+                                  "google_xml",
+                                  "openai_jsonl"
                                 ],
                                 "type": "string"
                               },

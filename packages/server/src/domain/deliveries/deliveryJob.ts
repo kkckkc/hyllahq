@@ -3,7 +3,8 @@ import { markRollbackSend, recordRollbackDelivery } from '../releases/rollbackHi
 import { randomUUID } from 'node:crypto';
 import {
   DELIVERY_ALL_REJECTED_MESSAGE,
-  DELIVERY_JOB_TYPE
+  DELIVERY_JOB_TYPE,
+  isFeedFormat
 } from '@hyllahq/api-types/deliveriesContract';
 import { ORPCError } from '@orpc/server';
 import { z } from 'zod';
@@ -234,7 +235,7 @@ export const createDeliveryJob = (
             unpublished:
               operations?.filter(item => item.operation === 'unpublish').map(i => i.entity_id) ??
               [],
-            replaces: target.format === 'google_xml' && !started.delist
+            replaces: isFeedFormat(target.format) && !started.delist
           });
           if (releaseId !== null) await tx.releases.markPublished(releaseId, finishedAt);
         }
@@ -309,7 +310,7 @@ export const createDeliveryJob = (
           return { records: 0, bytes: 0 };
         }
         let file: DeliveryFile;
-        if (target.format === 'google_xml') {
+        if (isFeedFormat(target.format)) {
           const gone = new Set(delisted);
           const kept = (await db.listings.listed(target.id))
             .filter(listing => !gone.has(listing.entity_id))
