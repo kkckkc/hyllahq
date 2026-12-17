@@ -1,4 +1,5 @@
-import type { AiProposalStatus } from '@hyllahq/api-types/aiContract';
+import type { AiClassificationKind, AiProposalStatus } from '@hyllahq/api-types/aiContract';
+import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
 import {
   infiniteQueryOptions,
   queryOptions,
@@ -6,6 +7,7 @@ import {
   useQueryClient
 } from '@tanstack/react-query';
 import { api } from '../lib/apiClient';
+import { transfersKey } from '../transfers/transferQueries';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 
 export const aiStatusQuery = (workspace: string) =>
@@ -84,5 +86,77 @@ export const useReviewProposals = () => {
     }) => api.ai.reviewProposals({ workspace, overwrite_stale: false, ...input }),
     // Accepting changes values, which the proposals are keyed under
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['values', workspace] })
+  });
+};
+
+const classificationsKey = (workspace: string) => ['ai-classifications', workspace] as const;
+
+/** The open classifications of one record. */
+export const recordClassificationsQuery = (workspace: string, entityId: string) =>
+  queryOptions({
+    queryKey: [...classificationsKey(workspace), 'record', entityId],
+    queryFn: () =>
+      api.ai.listClassifications({ workspace, entity_id: entityId, status: 'proposed', limit: 100 })
+  });
+
+/** Every open classification the user may see, newest first, at least this confident. */
+export const classificationQueueQuery = (workspace: string, minConfidence?: number) =>
+  infiniteQueryOptions({
+    queryKey: [...classificationsKey(workspace), 'queue', minConfidence ?? null],
+    queryFn: ({ pageParam }) =>
+      api.ai.listClassifications({
+        workspace,
+        status: 'proposed',
+        limit: 50,
+        ...(minConfidence === undefined ? {} : { min_confidence: minConfidence }),
+        ...(pageParam === null ? {} : { cursor: pageParam })
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: page => page.next_cursor
+  });
+
+export type ClassifyOptions = {
+  kinds: AiClassificationKind[];
+  tree?: string;
+  provider?: string;
+  instructions?: string;
+};
+
+export const useClassify = () => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...options }: ClassifyOptions & { id: string }) =>
+      api.ai.classify({ workspace, id, instructions: null, ...options }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: classificationsKey(workspace) })
+  });
+};
+
+export const useClassifyMany = () => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ selection, ...options }: ClassifyOptions & { selection: BulkSelection }) =>
+      api.ai.classifyMany({ workspace, selection, instructions: null, ...options }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: transfersKey(workspace) })
+  });
+};
+
+export const useReviewClassifications = () => {
+  const workspace = useWorkspaceId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: {
+      ids: string[];
+      decision: 'accept' | 'reject';
+      overwrite_stale?: boolean;
+    }) => api.ai.reviewClassifications({ workspace, overwrite_stale: false, ...input }),
+    // Accepting changes the categories or the family, and with it which values a record shows
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: classificationsKey(workspace) }),
+        queryClient.invalidateQueries({ queryKey: ['entities'] }),
+        queryClient.invalidateQueries({ queryKey: ['values', workspace] })
+      ])
   });
 };

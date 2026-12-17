@@ -181,7 +181,9 @@ const RunPanel = ({ id }: { id: string }) => {
           <dd>{format().number(data.progress.done)}</dd>
         </div>
         <div className={styles.tile}>
-          <dt>{t('transfers.changed')}</dt>
+          <dt>
+            {data.ai_classification ? t('transfers.withSuggestions') : t('transfers.changed')}
+          </dt>
           <dd>{format().number(data.progress.changed)}</dd>
         </div>
         {data.kind !== 'export' && (
@@ -279,7 +281,18 @@ const RunPanel = ({ id }: { id: string }) => {
         </p>
       )}
       {!data.can_manage && <p className={styles.muted}>{t('transfers.theRecordErrorsAndFiles')}</p>}
-      {data.can_manage && data.kind === 'bulk' && (
+      {data.ai_classification && (
+        <p>
+          <Link
+            to="/$workspace/changes"
+            params={{ workspace }}
+            search={{ view: 'classifications' }}
+          >
+            {t('transfers.reviewClassifications')}
+          </Link>
+        </p>
+      )}
+      {data.can_manage && data.kind === 'bulk' && !data.ai_classification && (
         <BulkChanges id={id} changed={data.progress.changed} />
       )}
       {data.can_manage && (

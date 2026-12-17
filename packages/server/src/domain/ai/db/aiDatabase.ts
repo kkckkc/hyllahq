@@ -1,4 +1,8 @@
-import type { AiModelProvider, AiProposalStatus } from '@hyllahq/api-types/aiContract';
+import type {
+  AiClassificationKind,
+  AiModelProvider,
+  AiProposalStatus
+} from '@hyllahq/api-types/aiContract';
 
 export type AiConfigDb = {
   workspace_id: string;
@@ -50,6 +54,42 @@ export type AiProposalQuery = {
   limit: number;
 };
 
+/** A category or family a provider proposes for a record. */
+export type AiClassificationDb = {
+  id: string;
+  workspace_id: string;
+  entity_id: string;
+  kind: AiClassificationKind;
+  /** The tree of a proposed category; `''` for a family */
+  tree_code: string;
+  category_id: string | null;
+  family_id: string | null;
+  /** From 0 to 1, as the provider rates it */
+  confidence: number;
+  reason: string | null;
+  provider: string;
+  model: string;
+  input: unknown;
+  /** The family of the record when a family was asked for; null for a category */
+  base_family: string | null;
+  status: AiProposalStatus;
+  requested_by: string | null;
+  created_at: Date;
+  decided_by: string | null;
+  decided_at: Date | null;
+};
+
+export type AiClassificationQuery = {
+  entity_id?: string;
+  kind?: AiClassificationKind;
+  status: AiProposalStatus;
+  /** Only proposals at least this confident */
+  min_confidence?: number;
+  /** Only proposals older than this one */
+  before?: { created_at: Date; id: string };
+  limit: number;
+};
+
 export type AiDatabase = {
   getConfig(workspaceId: string): Promise<AiConfigDb | null>;
   saveConfig(config: AiConfigDb): Promise<void>;
@@ -69,8 +109,34 @@ export type AiDatabase = {
     at: Date
   ): Promise<boolean>;
   /**
-   * Gives the proposals of an entity to another, as a merge does. An open one is marked
-   * `replaced` where the target already has one for the same value and provider.
+   * Gives the proposals and classifications of an entity to another, as a merge does. An open
+   * one is marked `replaced` where the target already has one for the same value, category or
+   * family and provider.
    */
   moveProposals(workspaceId: string, fromEntity: string, toEntity: string, at: Date): Promise<void>;
+
+  /** Throws a `unique` DatabaseError when the provider already proposes the same there. */
+  insertClassification(classification: AiClassificationDb): Promise<void>;
+  getClassification(workspaceId: string, id: string): Promise<AiClassificationDb | null>;
+  /** The open proposals of a provider for a record, of a kind and, for categories, a tree. */
+  openClassifications(
+    workspaceId: string,
+    entityId: string,
+    kind: AiClassificationKind,
+    treeCode: string,
+    provider: string
+  ): Promise<AiClassificationDb[]>;
+  /** Newest first. */
+  listClassifications(
+    workspaceId: string,
+    query: AiClassificationQuery
+  ): Promise<AiClassificationDb[]>;
+  /** Decides an open proposal; false when it is no longer open. */
+  closeClassification(
+    workspaceId: string,
+    id: string,
+    status: Exclude<AiProposalStatus, 'proposed'>,
+    decidedBy: string | null,
+    at: Date
+  ): Promise<boolean>;
 };

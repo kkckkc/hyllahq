@@ -18,7 +18,7 @@ import { readableConflicts } from '../conflicts/conflictsOrpc';
 import { readEvents } from '../events/eventFeed';
 import { kindOf } from '../transfers/transfersOrpc';
 import { readTitles } from '../variants/variantTree';
-import { valueReachesOf } from '../workspace/recordAccess';
+import { valueReachesOf, visibleTo } from '../workspace/recordAccess';
 import { groupActivity } from './homeActivity';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
@@ -61,6 +61,31 @@ const countProposals = async (context: Context, workspace: string) => {
   return Math.min(count, HOME_PROPOSALS_COUNTED);
 };
 
+/** AI classifications still open of records the caller can see, up to the most counted. */
+const countClassifications = async (context: Context, workspace: string) => {
+  let count = 0;
+  let before: { created_at: Date; id: string } | undefined;
+  const limit = 200;
+  while (count < HOME_PROPOSALS_COUNTED) {
+    const rows = await context.db.ai.listClassifications(workspace, {
+      status: 'proposed',
+      before,
+      limit
+    });
+    const entities = await context.db.entities.getEntities(workspace, [
+      ...new Set(rows.map(row => row.entity_id))
+    ]);
+    const visible = new Set(
+      (await visibleTo(context.db, accessOf(context), entities)).map(entity => entity.id)
+    );
+    count += rows.filter(row => visible.has(row.entity_id)).length;
+    if (rows.length < limit) break;
+    const last = rows.at(-1)!;
+    before = { created_at: last.created_at, id: last.id };
+  }
+  return Math.min(count, HOME_PROPOSALS_COUNTED);
+};
+
 const channelValidity = async (context: Context, workspace: string) =>
   context.db.completeness.channelValidity(
     workspace,
@@ -82,28 +107,31 @@ const router = base.router({
         access: accessOf(context)
       };
       const today = dateOf(new Date());
-      const [requests, proposals, conflicts, channels, expiring] = await Promise.all([
-        visibleRequests(db, actor, { status: 'pending' }, true),
-        countProposals(context, workspace),
-        db.conflicts
-          .listConflicts(workspace, { status: 'open' })
-          .then(open => readableConflicts(context, workspace, open)),
-        channelValidity(context, workspace),
-        db.assets.listAssets({
-          workspaceId: workspace,
-          rights: {
-            filter: 'expiring',
-            today,
-            warnUntil: addDays(today, ASSET_EXPIRY_WARNING_DAYS)
-          },
-          sort: 'recent',
-          limit: 1,
-          offset: 0
-        })
-      ]);
+      const [requests, proposals, classifications, conflicts, channels, expiring] =
+        await Promise.all([
+          visibleRequests(db, actor, { status: 'pending' }, true),
+          countProposals(context, workspace),
+          countClassifications(context, workspace),
+          db.conflicts
+            .listConflicts(workspace, { status: 'open' })
+            .then(open => readableConflicts(context, workspace, open)),
+          channelValidity(context, workspace),
+          db.assets.listAssets({
+            workspaceId: workspace,
+            rights: {
+              filter: 'expiring',
+              today,
+              warnUntil: addDays(today, ASSET_EXPIRY_WARNING_DAYS)
+            },
+            sort: 'recent',
+            limit: 1,
+            offset: 0
+          })
+        ]);
       return {
         change_requests: requests.length,
         ai_proposals: proposals,
+        ai_classifications: classifications,
         conflicts: conflicts.length,
         rejected_records: channels.reduce((sum, channel) => sum + channel.rejected, 0),
         licences_expiring: expiring.total

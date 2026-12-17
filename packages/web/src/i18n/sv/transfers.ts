@@ -108,6 +108,8 @@ export const transfers: Translation<typeof en.transfers> = {
   attempt: ' · försök {{attempt_count}}',
   processed: 'Behandlade',
   changed: 'Ändrade',
+  withSuggestions: 'Med förslag',
+  reviewClassifications: 'Granska de föreslagna klassificeringarna',
   unchanged: 'Oförändrade',
   stopped: 'Stoppad: {{error}}',
   resumeFrom: 'Återuppta från {{resumePoint}}',

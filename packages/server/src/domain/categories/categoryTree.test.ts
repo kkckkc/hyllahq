@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { wouldCreateCycle } from './categoryTree';
+import { categoryPaths, leafIds, wouldCreateCycle } from './categoryTree';
 
 const tree = [
   { id: 'a', parent_id: null },
@@ -32,5 +32,27 @@ describe('wouldCreateCycle', () => {
       { id: 'z', parent_id: null }
     ];
     expect(wouldCreateCycle(corrupt, 'z', 'x')).toBe(true);
+  });
+});
+
+describe('categoryPaths', () => {
+  it('gives the labels from the root down', () => {
+    const paths = categoryPaths(tree.map(node => ({ ...node, label: node.id.toUpperCase() })));
+    expect(paths.get('c')).toEqual(['A', 'B', 'C']);
+    expect(paths.get('d')).toEqual(['D']);
+  });
+
+  it('ends a path at a cycle', () => {
+    const paths = categoryPaths([
+      { id: 'x', parent_id: 'y', label: 'X' },
+      { id: 'y', parent_id: 'x', label: 'Y' }
+    ]);
+    expect(paths.get('x')).toEqual(['Y', 'X']);
+  });
+});
+
+describe('leafIds', () => {
+  it('leaves out categories with children', () => {
+    expect([...leafIds(tree)].sort()).toEqual(['c', 'd']);
   });
 });

@@ -1,3 +1,4 @@
+import { AI_CLASSIFY_JOB_TYPE } from '@hyllahq/api-types/aiContract';
 import { withDefaults } from './columnKinds';
 import { translatorFor } from '../../i18n/translator';
 import { runLabel } from '../bulkActions/bulkLabel';
@@ -44,7 +45,9 @@ const KIND_PREFIXES: TransferKind[] = ['import', 'export', 'bulk'];
 export const kindOf = (run: JobRunDb): TransferKind | null => {
   if (run.job_type === IMPORT_JOB_TYPE || run.job_type === ASSET_FETCH_JOB_TYPE) return 'import';
   if (run.job_type === EXPORT_JOB_TYPE) return 'export';
-  return run.job_type === BULK_APPLY_JOB_TYPE || run.job_type === BULK_UNDO_JOB_TYPE
+  return run.job_type === BULK_APPLY_JOB_TYPE ||
+    run.job_type === BULK_UNDO_JOB_TYPE ||
+    run.job_type === AI_CLASSIFY_JOB_TYPE
     ? 'bulk'
     : null;
 };
@@ -125,7 +128,8 @@ const toRun = (
       finished &&
       run.progress_changed > 0,
     undo_of: run.job_type === BULK_UNDO_JOB_TYPE ? String(run.payload['of']) : null,
-    undo_run_id: undo?.id ?? null
+    undo_run_id: undo?.id ?? null,
+    ai_classification: run.job_type === AI_CLASSIFY_JOB_TYPE
   };
 };
 

@@ -38,6 +38,8 @@ import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import styles from './CatalogPage.module.css';
 import { BulkActionDialog } from './bulk/BulkActionDialog';
+import { aiStatusQuery } from '../ai/aiQueries';
+import { ClassifyManyDialog } from '../ai/ClassifyManyDialog';
 import { selectedText } from './bulk/bulkText';
 import { selectionOf, useRecordSelection } from './bulk/recordSelection';
 import { filterOf } from './searchFilter';
@@ -171,6 +173,10 @@ export const CatalogPage = ({
   // Choosing another filter starts the selection over; paging keeps it
   const selection = useRecordSelection(JSON.stringify([entityTypeId, filter]));
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [classifyOpen, setClassifyOpen] = useState(false);
+  const canClassify = (useQuery(aiStatusQuery(workspace)).data?.providers ?? []).some(
+    provider => provider.classifies
+  );
   const [taskSelection, setTaskSelection] = useState<TaskSelection>();
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [initialRelease, setInitialRelease] = useState<string>();
@@ -530,6 +536,16 @@ export const CatalogPage = ({
                       {t('catalog.bulkAction')}
                     </Button>
                   )}
+                  {canEdit && canClassify && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      tone="neutral"
+                      onClick={() => setClassifyOpen(true)}
+                    >
+                      {t('ai.suggestClassification')}
+                    </Button>
+                  )}
                   {canEdit && (
                     <Button
                       size="sm"
@@ -698,6 +714,13 @@ export const CatalogPage = ({
               search: { view: 'created', task: task.id }
             });
           }}
+        />
+      )}
+      {classifyOpen && (
+        <ClassifyManyDialog
+          selection={selectionOf(entityTypeId, selection, filter)}
+          selectionLabel={selectedText(selectedCount)}
+          onClose={() => setClassifyOpen(false)}
         />
       )}
       {bulkOpen && (

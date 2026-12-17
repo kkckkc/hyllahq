@@ -35,13 +35,20 @@ export const AttentionCards = () => {
             data-tone={tone}
             to="/$workspace/changes"
             params={{ workspace }}
-            search={{ view: data.change_requests > 0 ? 'awaiting' : 'suggestions' }}
+            search={{
+              view:
+                data.change_requests > 0
+                  ? 'awaiting'
+                  : data.ai_proposals > 0 || data.ai_classifications === 0
+                    ? 'suggestions'
+                    : 'classifications'
+            }}
           >
             {body(
               t('home.reviews'),
               t('home.reviewsDetail', {
                 requests: data.change_requests,
-                suggestions: data.ai_proposals
+                suggestions: data.ai_proposals + data.ai_classifications
               })
             )}
           </Link>

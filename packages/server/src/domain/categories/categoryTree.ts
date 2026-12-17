@@ -22,3 +22,33 @@ export const wouldCreateCycle = (
   }
   return false;
 };
+
+/** The labels from the root of the tree down to each category, by category id. */
+export const categoryPaths = (
+  categories: readonly (Node & { label: string })[]
+): Map<string, string[]> => {
+  const byId = new Map(categories.map(category => [category.id, category]));
+  const paths = new Map<string, string[]>();
+  const pathOf = (id: string, seen: Set<string>): string[] => {
+    const known = paths.get(id);
+    if (known) return known;
+    const category = byId.get(id);
+    if (!category) return [];
+    // Defensive, as above: a cycle ends the path
+    const parent =
+      category.parent_id === null || seen.has(category.parent_id)
+        ? []
+        : pathOf(category.parent_id, seen.add(id));
+    const path = [...parent, category.label];
+    paths.set(id, path);
+    return path;
+  };
+  for (const category of categories) pathOf(category.id, new Set());
+  return paths;
+};
+
+/** Categories that are not the parent of another. */
+export const leafIds = (categories: readonly Node[]): Set<string> => {
+  const parents = new Set(categories.flatMap(category => category.parent_id ?? []));
+  return new Set(categories.filter(category => !parents.has(category.id)).map(c => c.id));
+};

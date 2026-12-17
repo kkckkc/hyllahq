@@ -42,16 +42,20 @@ export const buildPrompt = (request: SuggestionRequest, systemPrompt: string | n
   return { system, prompt };
 };
 
-/** The value of the first JSON object in an answer, which a model may wrap in text or a fence. */
-export const parseAnswer = (text: string): unknown => {
+/** The JSON object in an answer, which a model may wrap in text or a fence. */
+export const answerObject = (text: string): unknown => {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
-  let answer: unknown;
   try {
-    answer = JSON.parse(text.slice(start, end + 1));
+    return JSON.parse(text.slice(start, end + 1));
   } catch {
     throw new Error('The model did not answer with a JSON object');
   }
+};
+
+/** The value of the JSON object in an answer. */
+export const parseAnswer = (text: string): unknown => {
+  const answer = answerObject(text);
   const value = (answer as { value?: unknown } | null)?.value;
   if (value === undefined || value === null) throw new Error('The model gave no value');
   return value;

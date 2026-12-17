@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { AiConfigDb, AiProposalDb } from '../../domain/ai/db/aiDatabase';
+import type { AiClassificationDb, AiConfigDb, AiProposalDb } from '../../domain/ai/db/aiDatabase';
 import type { DatabaseAdapter } from '../database';
 import { databases } from './databases';
 
@@ -15,6 +15,7 @@ for (const { driver, create, skip } of databases) {
     let familyId: string;
     let first: string;
     let second: string;
+    let categoryId: string;
 
     const record = async () => {
       const id = randomUUID();
@@ -81,6 +82,25 @@ for (const { driver, create, skip } of databases) {
       });
       first = await record();
       second = await record();
+      await db.categories.createTree({
+        workspace_id: 'default',
+        code: 'master',
+        label: 'Master',
+        kind: 'master',
+        catalog_code: null,
+        created_at: at(0)
+      });
+      categoryId = randomUUID();
+      await db.categories.createCategory({
+        workspace_id: 'default',
+        id: categoryId,
+        tree_code: 'master',
+        parent_id: null,
+        code: 'shoes',
+        label: 'Shoes',
+        sort_order: 0,
+        created_at: at(0)
+      });
     });
 
     afterEach(() => dispose());
@@ -181,6 +201,120 @@ for (const { driver, create, skip } of databases) {
         status: 'replaced'
       });
       expect(await db.ai.getProposal('default', kept.id)).toMatchObject({ status: 'proposed' });
+    });
+
+    const classification = (overrides: Partial<AiClassificationDb> = {}): AiClassificationDb => ({
+      id: randomUUID(),
+      workspace_id: 'default',
+      entity_id: first,
+      kind: 'category',
+      tree_code: 'master',
+      category_id: categoryId,
+      family_id: null,
+      confidence: 0.75,
+      reason: 'A shoe',
+      provider: 'llm',
+      model: 'model-1',
+      input: { prompt: 'Classify it' },
+      base_family: null,
+      status: 'proposed',
+      requested_by: null,
+      created_at: at(1),
+      decided_by: null,
+      decided_at: null,
+      ...overrides
+    });
+    const familyProposal = (overrides: Partial<AiClassificationDb> = {}) =>
+      classification({
+        kind: 'family',
+        tree_code: '',
+        category_id: null,
+        family_id: familyId,
+        base_family: familyId,
+        reason: null,
+        ...overrides
+      });
+
+    it('keeps classifications of both kinds', async () => {
+      const category = classification();
+      const family = familyProposal({ status: 'rejected', decided_at: at(2) });
+      await db.ai.insertClassification(category);
+      await db.ai.insertClassification(family);
+      expect(await db.ai.getClassification('default', category.id)).toEqual(category);
+      expect(await db.ai.getClassification('default', family.id)).toEqual(family);
+      expect(await db.ai.getClassification('default', 'missing')).toBeNull();
+    });
+
+    it('takes one open proposal of a provider for a category or family', async () => {
+      const open = classification();
+      await db.ai.insertClassification(open);
+      await expect(db.ai.insertClassification(classification())).rejects.toMatchObject({
+        code: 'unique'
+      });
+      await db.ai.insertClassification(classification({ provider: 'other' }));
+      await db.ai.insertClassification(familyProposal());
+
+      expect(
+        (await db.ai.openClassifications('default', first, 'category', 'master', 'llm')).map(
+          row => row.id
+        )
+      ).toEqual([open.id]);
+      expect(await db.ai.closeClassification('default', open.id, 'replaced', null, at(2))).toBe(
+        true
+      );
+      expect(await db.ai.closeClassification('default', open.id, 'accepted', null, at(3))).toBe(
+        false
+      );
+      await db.ai.insertClassification(classification());
+    });
+
+    it('lists classifications by status, kind and confidence, newest first', async () => {
+      const older = classification({ created_at: at(1), confidence: 0.9 });
+      const newer = familyProposal({ entity_id: second, created_at: at(2), confidence: 0.3 });
+      await db.ai.insertClassification(older);
+      await db.ai.insertClassification(newer);
+      const list = async (query: object) =>
+        (
+          await db.ai.listClassifications('default', { status: 'proposed', limit: 10, ...query })
+        ).map(row => row.id);
+      expect(await list({})).toEqual([newer.id, older.id]);
+      expect(await list({ limit: 1 })).toEqual([newer.id]);
+      expect(await list({ before: newer })).toEqual([older.id]);
+      expect(await list({ entity_id: first })).toEqual([older.id]);
+      expect(await list({ kind: 'family' })).toEqual([newer.id]);
+      expect(await list({ min_confidence: 0.5 })).toEqual([older.id]);
+      expect(await list({ status: 'accepted' })).toEqual([]);
+    });
+
+    it('moves classifications to another record, keeping its open ones', async () => {
+      const moved = familyProposal();
+      const clash = classification();
+      const kept = classification({ entity_id: second });
+      for (const row of [moved, clash, kept]) await db.ai.insertClassification(row);
+      await db.ai.moveProposals('default', first, second, at(5));
+
+      expect(await db.ai.getClassification('default', moved.id)).toMatchObject({
+        entity_id: second,
+        status: 'proposed'
+      });
+      expect(await db.ai.getClassification('default', clash.id)).toMatchObject({
+        entity_id: second,
+        status: 'replaced'
+      });
+      expect(await db.ai.getClassification('default', kept.id)).toMatchObject({
+        status: 'proposed'
+      });
+    });
+
+    it('removes classifications with their record or category', async () => {
+      const gone = classification();
+      const onSecond = classification({ entity_id: second });
+      await db.ai.insertClassification(gone);
+      await db.ai.insertClassification(onSecond);
+      await db.entities.deleteEntity('default', first);
+      expect(await db.ai.getClassification('default', gone.id)).toBeNull();
+      await db.categories.deleteCategory('default', categoryId);
+      expect(await db.ai.getClassification('default', onSecond.id)).toBeNull();
     });
 
     it('removes the proposals of a deleted record', async () => {

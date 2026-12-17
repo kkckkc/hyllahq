@@ -17,12 +17,13 @@ describe('attentionCards', () => {
       attentionCards({
         change_requests: 2,
         ai_proposals: 3,
+        ai_classifications: 1,
         conflicts: 0,
         rejected_records: 4,
         licences_expiring: 0
       })
     ).toEqual([
-      { key: 'reviews', count: 5, tone: 'review' },
+      { key: 'reviews', count: 6, tone: 'review' },
       { key: 'rejections', count: 4, tone: 'warn' }
     ]);
   });

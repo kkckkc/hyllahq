@@ -55,6 +55,43 @@ An `ai:` source is not an upstream source: it raises no [conflicts](data-model.m
 `GET .../ai/proposals` lists what the caller may read, and `POST .../ai/proposals/review` accepts or
 rejects up to 100 at once, each on its own.
 
+## Classification
+
+Providers can also suggest the categories and the family of a record (#52). The built-in provider
+does; a plugin provider does when it has a `classify` method (see
+[plugins](plugins.md#ai-providers)). `GET .../ai/status` tells which providers can (`classifies`).
+
+- `POST .../entities/{id}/ai/classify` asks one provider for a record: `kinds` (`category`,
+  `family` or both), `tree` (a category tree code; the master taxonomy when left out),
+  `instructions` and `provider` (the first that can classify when left out). Only a record without
+  a parent can be classified, and the family of a tree with a variant definition is not asked for.
+- `POST .../ai/classify` does the same for a selection of records, like a bulk action, in a job of
+  type `bulk.ai_classify`. It is followed on the Jobs page; it changes nothing on the records, and
+  its changed count is of records it proposed something for. A record the provider could not
+  classify is reported and skipped.
+
+The model is given the values of the record the user asking may read, in the locale the record is
+described in, the categories of the tree with their paths, the families of the type, what the record
+has now and the instructions. It answers with at most 3 categories and one family, each with a
+confidence from 0 to 1 and a short reason. A tree of more than 1,500 categories is refused for the
+built-in provider. What the record already has is not proposed.
+
+A classification is kept in `ai_classification` with its target, confidence, reason, model, input
+and who asked and decided. Asking again replaces the provider's open ones for the record, the kind
+and the tree. Confidence is shown as high (0.8 and above), medium (0.5 and above) or low.
+
+`GET .../ai/classifications` lists what the caller may see (filters `entity_id`, `kind`, `status`
+and `min_confidence`), and `POST .../ai/classifications/review` accepts or rejects up to 100 at
+once, each on its own:
+
+- Accepting a category adds the record to it, and keeps its other categories.
+- Accepting a family changes the family, as editing the record does: values outside the new family
+  go dormant. If the family has changed since it was proposed, accepting is refused unless
+  `overwrite_stale` is given.
+
+Both are recorded in the record's history as one version, with the message "Accepted an AI
+classification" and the model.
+
 ## Delivery credentials
 
 Channel delivery targets that need a credential (the signing secret of an HTTP push, the secret access

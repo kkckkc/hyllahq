@@ -1,5 +1,7 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
+  AiClassificationDb,
+  AiClassificationQuery,
   AiConfigDb,
   AiDatabase,
   AiProposalDb,
@@ -18,6 +20,13 @@ const mapProposal = (row: Record<string, unknown>): AiProposalDb => ({
   value: JSON.parse(row['value'] as string),
   input: JSON.parse(row['input'] as string),
   base_value: JSON.parse(row['base_value'] as string),
+  created_at: new Date(row['created_at'] as string),
+  decided_at: row['decided_at'] === null ? null : new Date(row['decided_at'] as string)
+});
+
+const mapClassification = (row: Record<string, unknown>): AiClassificationDb => ({
+  ...(row as unknown as AiClassificationDb),
+  input: JSON.parse(row['input'] as string),
   created_at: new Date(row['created_at'] as string),
   decided_at: row['decided_at'] === null ? null : new Date(row['decided_at'] as string)
 });
@@ -156,5 +165,118 @@ export class SqliteAiDatabase extends SqliteDatabaseBase implements AiDatabase {
       workspaceId,
       fromEntity
     ]);
+    this.run(
+      `UPDATE ai_classification SET status = 'replaced', decided_at = ?
+       WHERE workspace_id = ? AND entity_id = ? AND status = 'proposed' AND EXISTS (
+         SELECT 1 FROM ai_classification kept
+         WHERE kept.workspace_id = ai_classification.workspace_id AND kept.entity_id = ?
+           AND kept.kind = ai_classification.kind AND kept.tree_code = ai_classification.tree_code
+           AND kept.provider = ai_classification.provider
+           AND coalesce(kept.category_id, kept.family_id)
+             = coalesce(ai_classification.category_id, ai_classification.family_id)
+           AND kept.status = 'proposed')`,
+      [at.toISOString(), workspaceId, fromEntity, toEntity]
+    );
+    this.run(
+      'UPDATE ai_classification SET entity_id = ? WHERE workspace_id = ? AND entity_id = ?',
+      [toEntity, workspaceId, fromEntity]
+    );
+  }
+
+  async insertClassification(classification: AiClassificationDb) {
+    this.run(
+      `INSERT INTO ai_classification (id, workspace_id, entity_id, kind, tree_code, category_id,
+         family_id, confidence, reason, provider, model, input, base_family, status, requested_by,
+         created_at, decided_by, decided_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        classification.id,
+        classification.workspace_id,
+        classification.entity_id,
+        classification.kind,
+        classification.tree_code,
+        classification.category_id,
+        classification.family_id,
+        classification.confidence,
+        classification.reason,
+        classification.provider,
+        classification.model,
+        JSON.stringify(classification.input ?? null),
+        classification.base_family,
+        classification.status,
+        classification.requested_by,
+        classification.created_at.toISOString(),
+        classification.decided_by,
+        classification.decided_at?.toISOString() ?? null
+      ]
+    );
+  }
+
+  async getClassification(workspaceId: string, id: string) {
+    return this.get(
+      'SELECT * FROM ai_classification WHERE workspace_id = ? AND id = ?',
+      [workspaceId, id],
+      mapClassification
+    );
+  }
+
+  async openClassifications(
+    workspaceId: string,
+    entityId: string,
+    kind: AiClassificationDb['kind'],
+    treeCode: string,
+    provider: string
+  ) {
+    return this.all(
+      `SELECT * FROM ai_classification
+       WHERE workspace_id = ? AND entity_id = ? AND kind = ? AND tree_code = ? AND provider = ?
+         AND status = 'proposed'
+       ORDER BY confidence DESC, id`,
+      [workspaceId, entityId, kind, treeCode, provider],
+      mapClassification
+    );
+  }
+
+  async listClassifications(workspaceId: string, query: AiClassificationQuery) {
+    const conditions = ['workspace_id = ?', 'status = ?'];
+    const params: unknown[] = [workspaceId, query.status];
+    if (query.entity_id !== undefined) {
+      conditions.push('entity_id = ?');
+      params.push(query.entity_id);
+    }
+    if (query.kind !== undefined) {
+      conditions.push('kind = ?');
+      params.push(query.kind);
+    }
+    if (query.min_confidence !== undefined) {
+      conditions.push('confidence >= ?');
+      params.push(query.min_confidence);
+    }
+    if (query.before) {
+      conditions.push('(created_at, id) < (?, ?)');
+      params.push(query.before.created_at.toISOString(), query.before.id);
+    }
+    return this.all(
+      `SELECT * FROM ai_classification WHERE ${conditions.join(' AND ')}
+       ORDER BY created_at DESC, id DESC LIMIT ?`,
+      [...params, query.limit],
+      mapClassification
+    );
+  }
+
+  async closeClassification(
+    workspaceId: string,
+    id: string,
+    status: Exclude<AiClassificationDb['status'], 'proposed'>,
+    decidedBy: string | null,
+    at: Date
+  ) {
+    return (
+      this.run(
+        `UPDATE ai_classification SET status = ?, decided_by = ?, decided_at = ?
+         WHERE workspace_id = ? AND id = ? AND status = 'proposed'`,
+        [status, decidedBy, at.toISOString(), workspaceId, id]
+      ).changes === 1
+    );
   }
 }

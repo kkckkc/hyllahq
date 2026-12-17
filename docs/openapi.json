@@ -56690,6 +56690,12 @@
                       "maximum": 9007199254740991,
                       "description": "AI proposals the caller may read, counted up to 1000"
                     },
+                    "ai_classifications": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Categories and families AI proposes for records the caller may see, counted up to 1000"
+                    },
                     "conflicts": {
                       "type": "integer",
                       "minimum": -9007199254740991,
@@ -56712,6 +56718,7 @@
                   "required": [
                     "change_requests",
                     "ai_proposals",
+                    "ai_classifications",
                     "conflicts",
                     "rejected_records",
                     "licences_expiring"
@@ -61780,6 +61787,10 @@
                         }
                       ],
                       "description": "For a bulk action: the run that undoes it"
+                    },
+                    "ai_classification": {
+                      "type": "boolean",
+                      "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
                     }
                   },
                   "required": [
@@ -61801,7 +61812,8 @@
                     "can_resume",
                     "can_undo",
                     "undo_of",
-                    "undo_run_id"
+                    "undo_run_id",
+                    "ai_classification"
                   ]
                 }
               }
@@ -62061,6 +62073,10 @@
                         }
                       ],
                       "description": "For a bulk action: the run that undoes it"
+                    },
+                    "ai_classification": {
+                      "type": "boolean",
+                      "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
                     }
                   },
                   "required": [
@@ -62082,7 +62098,8 @@
                     "can_resume",
                     "can_undo",
                     "undo_of",
-                    "undo_run_id"
+                    "undo_run_id",
+                    "ai_classification"
                   ]
                 }
               }
@@ -62354,6 +62371,10 @@
                         }
                       ],
                       "description": "For a bulk action: the run that undoes it"
+                    },
+                    "ai_classification": {
+                      "type": "boolean",
+                      "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
                     }
                   },
                   "required": [
@@ -62375,7 +62396,8 @@
                     "can_resume",
                     "can_undo",
                     "undo_of",
-                    "undo_run_id"
+                    "undo_run_id",
+                    "ai_classification"
                   ]
                 }
               }
@@ -62653,6 +62675,10 @@
                               }
                             ],
                             "description": "For a bulk action: the run that undoes it"
+                          },
+                          "ai_classification": {
+                            "type": "boolean",
+                            "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
                           }
                         },
                         "required": [
@@ -62674,7 +62700,8 @@
                           "can_resume",
                           "can_undo",
                           "undo_of",
-                          "undo_run_id"
+                          "undo_run_id",
+                          "ai_classification"
                         ]
                       }
                     },
@@ -62913,6 +62940,10 @@
                         }
                       ],
                       "description": "For a bulk action: the run that undoes it"
+                    },
+                    "ai_classification": {
+                      "type": "boolean",
+                      "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
                     }
                   },
                   "required": [
@@ -62934,7 +62965,8 @@
                     "can_resume",
                     "can_undo",
                     "undo_of",
-                    "undo_run_id"
+                    "undo_run_id",
+                    "ai_classification"
                   ]
                 }
               }
@@ -63380,6 +63412,10 @@
                         }
                       ],
                       "description": "For a bulk action: the run that undoes it"
+                    },
+                    "ai_classification": {
+                      "type": "boolean",
+                      "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
                     }
                   },
                   "required": [
@@ -63401,7 +63437,8 @@
                     "can_resume",
                     "can_undo",
                     "undo_of",
-                    "undo_run_id"
+                    "undo_run_id",
+                    "ai_classification"
                   ]
                 }
               }
@@ -63628,6 +63665,10 @@
                         }
                       ],
                       "description": "For a bulk action: the run that undoes it"
+                    },
+                    "ai_classification": {
+                      "type": "boolean",
+                      "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
                     }
                   },
                   "required": [
@@ -63649,7 +63690,8 @@
                     "can_resume",
                     "can_undo",
                     "undo_of",
-                    "undo_run_id"
+                    "undo_run_id",
+                    "ai_classification"
                   ]
                 }
               }
@@ -64572,6 +64614,10 @@
                         }
                       ],
                       "description": "For a bulk action: the run that undoes it"
+                    },
+                    "ai_classification": {
+                      "type": "boolean",
+                      "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
                     }
                   },
                   "required": [
@@ -64593,7 +64639,8 @@
                     "can_resume",
                     "can_undo",
                     "undo_of",
-                    "undo_run_id"
+                    "undo_run_id",
+                    "ai_classification"
                   ]
                 }
               }
@@ -64937,6 +64984,10 @@
                         }
                       ],
                       "description": "For a bulk action: the run that undoes it"
+                    },
+                    "ai_classification": {
+                      "type": "boolean",
+                      "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
                     }
                   },
                   "required": [
@@ -64958,7 +65009,8 @@
                     "can_resume",
                     "can_undo",
                     "undo_of",
-                    "undo_run_id"
+                    "undo_run_id",
+                    "ai_classification"
                   ]
                 }
               }
@@ -77097,12 +77149,17 @@
                               }
                             ],
                             "description": "The attribute types it can write; null when it does not say"
+                          },
+                          "classifies": {
+                            "type": "boolean",
+                            "description": "Whether it can propose categories and families"
                           }
                         },
                         "required": [
                           "code",
                           "label",
-                          "types"
+                          "types",
+                          "classifies"
                         ]
                       }
                     }
@@ -77388,6 +77445,1220 @@
       "post": {
         "operationId": "ai.reviewProposals",
         "description": "Accepts or rejects proposals, each on its own\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "decision": {
+                    "enum": [
+                      "accept",
+                      "reject"
+                    ],
+                    "type": "string"
+                  },
+                  "overwrite_stale": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "ids",
+                  "decision"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "accepted",
+                              "rejected",
+                              "failed"
+                            ],
+                            "type": "string"
+                          },
+                          "stale": {
+                            "type": "boolean",
+                            "description": "Failed only because the value changed; `overwrite_stale` accepts it"
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "status",
+                          "stale",
+                          "error"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "results"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/ai/classify": {
+      "post": {
+        "operationId": "ai.classify",
+        "description": "Asks a provider for categories and a family for a record, stored as proposals to review. Replaces the earlier open ones of the provider for the record, kind and tree\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kinds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "category",
+                        "family"
+                      ],
+                      "type": "string"
+                    },
+                    "default": [
+                      "category",
+                      "family"
+                    ],
+                    "description": "What to propose"
+                  },
+                  "tree": {
+                    "type": "string",
+                    "description": "The category tree to choose categories from; defaults to the master taxonomy"
+                  },
+                  "provider": {
+                    "type": "string",
+                    "description": "Defaults to the first that can classify"
+                  },
+                  "instructions": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "entity": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "entity_type_id": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "entity_type_id",
+                              "title"
+                            ]
+                          },
+                          "kind": {
+                            "enum": [
+                              "category",
+                              "family"
+                            ],
+                            "type": "string"
+                          },
+                          "tree": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "label"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The tree of a proposed category; null for a family"
+                          },
+                          "target": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "path": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "For a category: the labels from the root of its tree down to it; for a family: its label"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "label",
+                              "path"
+                            ],
+                            "description": "The proposed category or family"
+                          },
+                          "current": {
+                            "type": "object",
+                            "properties": {
+                              "family": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "label": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "label"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "in_category": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "family",
+                              "in_category"
+                            ],
+                            "description": "What the record has now: its family when a family is proposed, and whether it is in the proposed category"
+                          },
+                          "confidence": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "How sure the provider is, from 0 to 1"
+                          },
+                          "confidence_level": {
+                            "enum": [
+                              "low",
+                              "medium",
+                              "high"
+                            ],
+                            "type": "string"
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why the provider proposes it"
+                          },
+                          "provider": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "type": "string"
+                          },
+                          "input": {
+                            "description": "What the model was given: the request and, for a model, the prompt"
+                          },
+                          "status": {
+                            "enum": [
+                              "proposed",
+                              "accepted",
+                              "rejected",
+                              "replaced"
+                            ],
+                            "type": "string"
+                          },
+                          "stale": {
+                            "type": "boolean",
+                            "description": "The family has changed since it was proposed"
+                          },
+                          "can_review": {
+                            "type": "boolean",
+                            "description": "Whether the caller may accept or reject it"
+                          },
+                          "requested_by": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "decided_by": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "decided_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "entity",
+                          "kind",
+                          "tree",
+                          "target",
+                          "current",
+                          "confidence",
+                          "confidence_level",
+                          "reason",
+                          "provider",
+                          "model",
+                          "status",
+                          "stale",
+                          "can_review",
+                          "requested_by",
+                          "created_at",
+                          "decided_by",
+                          "decided_at"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/ai/classify": {
+      "post": {
+        "operationId": "ai.classifyMany",
+        "description": "Classifies the selected records in a job, as the record endpoint does; variants are left out\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "selection": {
+                    "type": "object",
+                    "properties": {
+                      "entity_type_id": {
+                        "type": "string"
+                      },
+                      "ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 20000,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "filter": {
+                        "type": "object",
+                        "properties": {
+                          "q": {
+                            "type": "string",
+                            "description": "Matches id, external identifiers and text values; at least 3 characters"
+                          },
+                          "status": {
+                            "enum": [
+                              "draft",
+                              "active",
+                              "archived"
+                            ],
+                            "type": "string"
+                          },
+                          "family_id": {
+                            "type": "string"
+                          },
+                          "catalog": {
+                            "type": "string",
+                            "description": "Only records in this catalog"
+                          },
+                          "category_id": {
+                            "type": "string",
+                            "description": "Only records that, or whose variants, are in this category or one below it"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "description": "Only records in the channel's catalog, all of them when it has none; `attribute_filters` then match the channel's values"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "description": "The locale `attribute_filters` match localised values in; any when left out"
+                          },
+                          "attribute_filters": {
+                            "type": "array",
+                            "maxItems": 20,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "values": {
+                                  "type": "array",
+                                  "minItems": 1,
+                                  "maxItems": 100,
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "description": "Any of these: option codes, `true` or `false`, dates, ids or whole texts"
+                                },
+                                "min": {
+                                  "type": "string",
+                                  "description": "At least this: a number, a measurement in its base unit, or a date"
+                                },
+                                "max": {
+                                  "type": "string",
+                                  "description": "At most this, as `min`"
+                                }
+                              },
+                              "required": [
+                                "attribute_id"
+                              ]
+                            },
+                            "description": "A record matches when it, or a variant below it, holds a matching value for every filter"
+                          },
+                          "outdated_locale": {
+                            "type": "string",
+                            "description": "Only records with a translation into this locale that is outdated"
+                          },
+                          "completeness_channel": {
+                            "type": "string",
+                            "description": "The channel whose completeness filters and scores the records"
+                          },
+                          "completeness_locale": {
+                            "type": "string",
+                            "description": "With the channel: the locale, or '' for a channel without an enabled locale"
+                          },
+                          "completeness_max": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100,
+                            "description": "Only records whose completeness is at most this percentage, so 99 is incomplete"
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "entity_type_id"
+                    ]
+                  },
+                  "kinds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "category",
+                        "family"
+                      ],
+                      "type": "string"
+                    },
+                    "default": [
+                      "category",
+                      "family"
+                    ],
+                    "description": "What to propose"
+                  },
+                  "tree": {
+                    "type": "string",
+                    "description": "The category tree to choose categories from; defaults to the master taxonomy"
+                  },
+                  "provider": {
+                    "type": "string",
+                    "description": "Defaults to the first that can classify"
+                  },
+                  "instructions": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  }
+                },
+                "required": [
+                  "selection"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "import",
+                        "export",
+                        "bulk"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "queued",
+                        "running",
+                        "succeeded",
+                        "failed",
+                        "cancelled"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The file imported or the export written"
+                    },
+                    "created_by": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "started_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "completed_at": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "attempt_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "progress": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "done": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "changed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "failed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records with at least one error"
+                        },
+                        "unchanged": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Records skipped as they are unchanged since the source last applied them"
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "done",
+                        "changed",
+                        "failed",
+                        "unchanged"
+                      ]
+                    },
+                    "error": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Why the run as a whole stopped"
+                    },
+                    "file": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "size": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "size"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The file imported, or the one an export wrote"
+                    },
+                    "cancel_requested": {
+                      "type": "boolean"
+                    },
+                    "can_manage": {
+                      "type": "boolean",
+                      "description": "The caller may see its errors and files: they started it or manage the workspace, and can view all the data it was started with access to"
+                    },
+                    "can_cancel": {
+                      "type": "boolean"
+                    },
+                    "can_resume": {
+                      "type": "boolean",
+                      "description": "Failed or cancelled: it continues where it stopped"
+                    },
+                    "can_undo": {
+                      "type": "boolean",
+                      "description": "A finished bulk action whose changes have not been undone"
+                    },
+                    "undo_of": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For an undo: the bulk action it undoes"
+                    },
+                    "undo_run_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "For a bulk action: the run that undoes it"
+                    },
+                    "ai_classification": {
+                      "type": "boolean",
+                      "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "status",
+                    "name",
+                    "created_by",
+                    "created_at",
+                    "started_at",
+                    "completed_at",
+                    "attempt_count",
+                    "progress",
+                    "error",
+                    "file",
+                    "cancel_requested",
+                    "can_manage",
+                    "can_cancel",
+                    "can_resume",
+                    "can_undo",
+                    "undo_of",
+                    "undo_run_id",
+                    "ai_classification"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/ai/classifications": {
+      "get": {
+        "operationId": "ai.listClassifications",
+        "description": "Proposed categories and families of records the caller may see, newest first\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "category",
+                "family"
+              ],
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "proposed",
+                "accepted",
+                "rejected",
+                "replaced"
+              ],
+              "type": "string",
+              "default": "proposed"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "min_confidence",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "entity": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "entity_type_id": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "entity_type_id",
+                              "title"
+                            ]
+                          },
+                          "kind": {
+                            "enum": [
+                              "category",
+                              "family"
+                            ],
+                            "type": "string"
+                          },
+                          "tree": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "label"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The tree of a proposed category; null for a family"
+                          },
+                          "target": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "path": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "For a category: the labels from the root of its tree down to it; for a family: its label"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "code",
+                              "label",
+                              "path"
+                            ],
+                            "description": "The proposed category or family"
+                          },
+                          "current": {
+                            "type": "object",
+                            "properties": {
+                              "family": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "label": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "label"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "in_category": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "family",
+                              "in_category"
+                            ],
+                            "description": "What the record has now: its family when a family is proposed, and whether it is in the proposed category"
+                          },
+                          "confidence": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1,
+                            "description": "How sure the provider is, from 0 to 1"
+                          },
+                          "confidence_level": {
+                            "enum": [
+                              "low",
+                              "medium",
+                              "high"
+                            ],
+                            "type": "string"
+                          },
+                          "reason": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Why the provider proposes it"
+                          },
+                          "provider": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "type": "string"
+                          },
+                          "input": {
+                            "description": "What the model was given: the request and, for a model, the prompt"
+                          },
+                          "status": {
+                            "enum": [
+                              "proposed",
+                              "accepted",
+                              "rejected",
+                              "replaced"
+                            ],
+                            "type": "string"
+                          },
+                          "stale": {
+                            "type": "boolean",
+                            "description": "The family has changed since it was proposed"
+                          },
+                          "can_review": {
+                            "type": "boolean",
+                            "description": "Whether the caller may accept or reject it"
+                          },
+                          "requested_by": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "decided_by": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "decided_at": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "entity",
+                          "kind",
+                          "tree",
+                          "target",
+                          "current",
+                          "confidence",
+                          "confidence_level",
+                          "reason",
+                          "provider",
+                          "model",
+                          "status",
+                          "stale",
+                          "can_review",
+                          "requested_by",
+                          "created_at",
+                          "decided_by",
+                          "decided_at"
+                        ]
+                      }
+                    },
+                    "next_cursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/ai/classifications/review": {
+      "post": {
+        "operationId": "ai.reviewClassifications",
+        "description": "Accepts or rejects proposed categories and families, each on its own. Accepting a category adds the record to it; accepting a family changes it\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",

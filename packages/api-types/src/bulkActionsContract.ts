@@ -99,7 +99,8 @@ const grantSchema = z.object({
 export const bulkLabelSchema = z.object({
   action: z.discriminatedUnion('type', [
     z.object({ type: z.literal('replace'), find: z.string(), replace: z.string() }),
-    z.object({ type: z.enum(['set', 'fill_empty']), attribute: z.string() })
+    z.object({ type: z.enum(['set', 'fill_empty']), attribute: z.string() }),
+    z.object({ type: z.literal('ai_classify') })
   ]),
   records: z.number().int(),
   /** Whether it is the undoing of that action */
@@ -108,7 +109,8 @@ export const bulkLabelSchema = z.object({
 
 export type BulkLabel = z.infer<typeof bulkLabelSchema>;
 
-const runPayload = {
+/** What every run followed as a bulk action keeps in its payload. */
+export const bulkRunPayloadShape = {
   /** What the run is called on the Jobs page */
   label: z.string(),
   labelParts: bulkLabelSchema.optional(),
@@ -121,13 +123,13 @@ export const bulkApplyPayloadSchema = z.object({
   /** The selected records as they were when the action was started */
   ids: z.array(z.string()),
   action: bulkActionSchema,
-  ...runPayload
+  ...bulkRunPayloadShape
 });
 
 export const bulkUndoPayloadSchema = z.object({
   /** The run whose changes are undone */
   of: z.string(),
-  ...runPayload
+  ...bulkRunPayloadShape
 });
 
 const address = {

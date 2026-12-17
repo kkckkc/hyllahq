@@ -204,6 +204,26 @@ any value is. The model, the request and whatever the provider returns as `input
 prompt it sent) are kept as its provenance. Plugin providers are offered in the UI beside the
 built-in one; see [AI suggestions](ai.md).
 
+A provider can also classify records, with an optional method:
+
+```ts
+classify?(
+  request: ClassificationRequest,
+  context
+): Promise<{
+  categories: { id: string; confidence: number; reason?: string | null }[];
+  family: { id: string; confidence: number; reason?: string | null } | null;
+  model: string;
+  input?: unknown;
+}>;
+```
+
+`request` holds the values of the record the user may read, its type, the categories of the chosen
+tree (each with its path from the root), the families of its type, what it has now and the user's
+instructions. An empty list of categories or families means they were not asked for. Answer with
+ids from the request and a confidence from 0 to 1; ids that were not offered are left out. See
+[classification](ai.md#classification).
+
 ## Translation services
 
 A translation service sends texts to a translation management system and brings the translations
