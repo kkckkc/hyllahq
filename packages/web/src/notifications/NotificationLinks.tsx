@@ -1,5 +1,7 @@
 import type { Notification } from '@hyllahq/api-types/notificationsContract';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { entityQuery } from '../catalog/entityDetailQueries';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './NotificationsPage.module.css';
@@ -7,8 +9,25 @@ import styles from './NotificationsPage.module.css';
 /** Where a notification that is not about a comment leads. */
 export const NotificationLinks = ({ item }: { item: Notification }) => {
   const workspace = useWorkspaceId();
+  const product = useQuery({
+    ...entityQuery(workspace, item.entity_id ?? ''),
+    enabled: item.kind === 'signal.alert' && item.entity_id !== null
+  });
   return (
     <>
+      {item.kind === 'signal.alert' && product.data && (
+        <Link
+          to="/$workspace/catalog/$entityTypeId/$entityId"
+          params={{
+            workspace,
+            entityTypeId: product.data.entity_type_id,
+            entityId: product.data.id
+          }}
+          search={{ tab: 'signals' }}
+        >
+          {t('notifications.openProduct')}
+        </Link>
+      )}
       {item.asset_id !== null && (
         <Link
           to="/$workspace/assets"

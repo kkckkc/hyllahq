@@ -15,6 +15,7 @@ export const NOTIFICATION_KINDS = [
   'comment.reply',
   'job.failed',
   'channel.rejected',
+  'signal.alert',
   'security.alert',
   'audit.export_ready'
 ] as const;
@@ -27,6 +28,7 @@ export const NOTIFICATION_EVENTS = [
   'review_assigned',
   'job_failed',
   'channel_rejections',
+  'signal_alerts',
   'replies',
   'changes_decided',
   'job_finished',
@@ -47,6 +49,7 @@ const KIND_EVENTS: Record<NotificationKind, NotificationEvent> = {
   'job.failed': 'job_failed',
   'bulk.finished': 'job_finished',
   'channel.rejected': 'channel_rejections',
+  'signal.alert': 'signal_alerts',
   'view.changed': 'view_changes',
   'asset.rights_expiring': 'asset_rights',
   'asset.rights_expired': 'asset_rights',
@@ -65,6 +68,7 @@ const EMAILED_BY_DEFAULT: readonly NotificationEvent[] = [
   'review_assigned',
   'job_failed',
   'channel_rejections',
+  'signal_alerts',
   'security_alerts'
 ];
 
@@ -98,6 +102,7 @@ export const notificationSchema = z.object({
   view_id: z.string().nullable().describe('The saved view it is about, while it exists'),
   job_run_id: z.string().nullable().describe('The bulk action or undo it is about'),
   release_channel: z.string().nullable(),
+  entity_id: z.string().nullable().describe('The record it is about, while it exists'),
   release_id: z.string().nullable(),
   comment_thread_id: z
     .string()

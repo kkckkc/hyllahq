@@ -29,6 +29,7 @@ import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import { ChannelAssetsDialog } from './ChannelAssetsDialog';
 import { ChannelDialog } from './ChannelDialog';
+import { SignalAlertsDialog } from './SignalAlertsDialog';
 import { ReleasesDialog } from './ReleaseDialogs';
 import { ReleasePolicyDialog } from './ReleasePolicyDialog';
 import { DeliveryTargetsPanel } from './DeliveryTargetsPanel';
@@ -56,6 +57,7 @@ export const ChannelsPage = ({
   const [assetsOf, setAssetsOf] = useState<Channel | null>(null);
   const [deliveriesOf, setDeliveriesOf] = useState<Channel | null>(null);
   const [releasesOf, setReleasesOf] = useState<Channel | null>(null);
+  const [alertsOf, setAlertsOf] = useState<Channel | null>(null);
   const canReadReleases = useCan('data.view');
   const canEdit = useCan('schema.edit');
   const canManagePolicy = useCan('members.manage');
@@ -199,6 +201,14 @@ export const ChannelsPage = ({
                         </Button>
                         <Button
                           variant="ghost"
+                          tone="neutral"
+                          size="sm"
+                          onClick={() => setAlertsOf(channel)}
+                        >
+                          {t('signals.alertsAction')}
+                        </Button>
+                        <Button
+                          variant="ghost"
                           tone="danger"
                           size="sm"
                           onClick={() => {
@@ -232,6 +242,13 @@ export const ChannelsPage = ({
           key={assetsOf.code}
           channel={assetsOf}
           onClose={() => setAssetsOf(null)}
+        />
+      )}
+      {alertsOf && (
+        <SignalAlertsDialog
+          key={alertsOf.code}
+          channel={alertsOf}
+          onClose={() => setAlertsOf(null)}
         />
       )}
       {policyOpen && <ReleasePolicyDialog onClose={() => setPolicyOpen(false)} />}

@@ -72,7 +72,21 @@ export const en = {
     auditExportReadyBody: 'Download it from the audit log.',
     channelRejected_one: '{{channel}} rejected {{count, num}} record',
     channelRejected_other: '{{channel}} rejected {{count, num}} records',
-    channelRejectedBody: 'The reasons are shown on each record.'
+    channelRejectedBody: 'The reasons are shown on each record.',
+    signalKind_listing_status: 'listing status',
+    signalKind_rating: 'rating',
+    signalKind_review_count: 'review count',
+    signalKind_search_rank: 'search rank',
+    signalKind_return_rate: 'return rate',
+    signalKind_content_score: 'content score',
+    signalStatus_live: 'live',
+    signalStatus_inactive: 'inactive',
+    signalStatus_suppressed: 'suppressed',
+    signalStatus_missing: 'missing',
+    signalAlert: '{{record}}: {{kind}} is {{value}} in {{channel}}',
+    signalAlertBody: 'Open the record to see how it has developed.',
+    signalAlertMany_other: '{{count, num}} records in {{channel}} have a worse {{kind}}',
+    signalAlertManyBody: 'Open the first record, or filter the record list on the signal.'
   },
   job: {
     auditExport: 'Audit log export',

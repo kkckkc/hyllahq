@@ -33,6 +33,8 @@ export const notifications = {
   eventReviewAssigned: 'Changes are proposed for me to review',
   eventJobFailed: 'A job I started fails',
   eventChannelRejections: 'A channel I watch rejects records',
+  eventSignalAlerts: 'A product does worse in a channel',
+  openProduct: 'Open the product',
   eventReplies: 'Someone replies to a comment thread of mine',
   eventChangesDecided: 'My changes are approved or sent back',
   eventJobFinished: 'A bulk action of mine finishes',

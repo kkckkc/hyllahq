@@ -36,6 +36,8 @@ export const notifications: Translation<typeof en.notifications> = {
   eventReviewAssigned: 'Ändringar föreslås för mig att granska',
   eventJobFailed: 'Ett jobb som jag har startat misslyckas',
   eventChannelRejections: 'En kanal som jag bevakar avvisar poster',
+  eventSignalAlerts: 'En produkt går sämre i en kanal',
+  openProduct: 'Öppna produkten',
   eventReplies: 'Någon svarar i en av mina kommentarstrådar',
   eventChangesDecided: 'Mina ändringar godkänns eller skickas tillbaka',
   eventJobFinished: 'En av mina massåtgärder blir klar',

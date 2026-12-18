@@ -45,5 +45,24 @@ export const signals: Translation<typeof en.signals> = {
   chipSorted: '{{channel}} · {{kind}}, sorterad',
   rangeFrom: 'från {{min}}',
   rangeTo: 'till {{max}}',
-  column: 'Sämsta {{kind}}'
+  column: 'Sämsta {{kind}}',
+  alertsTitle: 'Aviseringar för {{channel}}',
+  alertsIntro:
+    'Berätta för människor när en produkt går sämre här. En produkt aviseras en gång när den passerar gränsen, och igen först när den har återhämtat sig och passerat den på nytt.',
+  alertsNone: 'Inga aviseringar än.',
+  alertCondition: 'När',
+  alertWho: 'Avisera',
+  alertEveryMarket: 'Alla marknader',
+  alertWhenBelow: 'Under {{value}}',
+  alertWhenAbove: 'Över {{value}}',
+  alertWhenStatus: 'Annonsen är {{statuses}}',
+  alertBelow: 'Avisera när värdet är under',
+  alertAbove: 'Avisera när värdet är över',
+  alertAboveRate: 'Avisera när värdet är över (%)',
+  alertStatuses: 'Avisera när annonsen är',
+  alertNoRecipients: 'Ingen i den här arbetsytan kan aviseras.',
+  alertAdd: 'Lägg till avisering',
+  alertPause: 'Pausa',
+  alertResume: 'Återuppta',
+  alertsAction: 'Aviseringar'
 };

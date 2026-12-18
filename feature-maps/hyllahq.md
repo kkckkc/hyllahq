@@ -742,10 +742,10 @@
     - @id:hh.notifications.preferences
       From the inbox, users choose per workspace and kind of event whether they are told in the app, by email or
       both. Besides mentions, replies, reviews and saved views, they are told when a job they started fails and
-      when a channel they watch rejects records.
+      when a channel they watch rejects records or a product does worse in a channel they have been chosen to hear about (see `hh.integration.channel-signal-alerts`).
     - @id:hh.notifications.email
       When email is set up, notifications are emailed in the reader's language with a link to the inbox; by default
-      mentions, proposals to review, failed jobs and channel rejections are. Nothing is sent to someone who can no
+      mentions, proposals to review, failed jobs, channel rejections and signal alerts are. Nothing is sent to someone who can no
       longer see what it is about. Plugins can add other delivery channels.
 
   - @id:hh.catalogs
@@ -882,6 +882,13 @@
       reviews, search rank, return rate and content score, per record (by id or external identifier), locale and
       date. Signals that match no record are reported back. Each record keeps its history, which is read through the
       API and shown on the record (see `hh.catalog.product-signals`), for a retention period the deployment sets.
+
+    - @id:hh.integration.channel-signal-alerts
+      Administrators set alerts per channel: a signal, optionally one market, the point where it counts as a problem
+      (a value past a threshold, or listing statuses) and the people to tell. When a record's latest signal crosses
+      into the problem, they are told in the inbox, with a link to the record's Signals tab. A record is told about
+      once, and again only after it has recovered and crossed anew; many records crossing in one report give one
+      notification. Alerts can be paused.
 
     - @id:hh.integration.external-identifiers
       Records can carry identifiers from external systems (ERP, GTIN, supplier SKU) that are unique per system.

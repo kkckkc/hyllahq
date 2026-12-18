@@ -42,5 +42,24 @@ export const signals = {
   chipSorted: '{{channel}} · {{kind}}, sorted',
   rangeFrom: 'from {{min}}',
   rangeTo: 'to {{max}}',
-  column: 'Worst {{kind}}'
+  column: 'Worst {{kind}}',
+  alertsTitle: 'Alerts for {{channel}}',
+  alertsIntro:
+    'Tell people when a product does worse here. A product is told about once when it crosses, and again only after it has recovered and crossed again.',
+  alertsNone: 'No alerts yet.',
+  alertCondition: 'When',
+  alertWho: 'Tell',
+  alertEveryMarket: 'Every market',
+  alertWhenBelow: 'Below {{value}}',
+  alertWhenAbove: 'Above {{value}}',
+  alertWhenStatus: 'Listing is {{statuses}}',
+  alertBelow: 'Alert when below',
+  alertAbove: 'Alert when above',
+  alertAboveRate: 'Alert when above (%)',
+  alertStatuses: 'Alert when the listing is',
+  alertNoRecipients: 'Nobody in this workspace can be told.',
+  alertAdd: 'Add alert',
+  alertPause: 'Pause',
+  alertResume: 'Resume',
+  alertsAction: 'Alerts'
 };

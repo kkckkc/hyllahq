@@ -1,3 +1,4 @@
+import type { SignalKind } from '@hyllahq/api-types/signalsContract';
 import type { MessageKey, Translator } from '../../i18n/translator';
 import { type BulkLabel, bulkLabelText } from '../bulkActions/bulkLabel';
 
@@ -33,6 +34,16 @@ export type NotificationParams =
   | { type: 'release.rollback'; outcome: 'published' | 'partial' | 'failed' }
   | { type: 'job.failed'; job: string }
   | { type: 'channel.rejected'; channel: string; count: number }
+  | {
+      type: 'signal.alert';
+      /** The title of the record, or of the first when there are several. */
+      record: string;
+      channel: string;
+      kind: SignalKind;
+      value: number | string;
+      /** How many records crossed in one report. */
+      count: number;
+    }
   | {
       type: 'security.alert';
       event: 'login_locked' | 'refresh_token_reused' | 'api_token_new_location';
@@ -145,6 +156,33 @@ export const notificationText = (
         title: t('notification.channelRejected', { channel: params.channel, count: params.count }),
         body: t('notification.channelRejectedBody')
       };
+    case 'signal.alert': {
+      const kind = t(`notification.signalKind_${params.kind}`);
+      const value =
+        typeof params.value === 'string'
+          ? t(`notification.signalStatus_${params.value}` as MessageKey)
+          : params.kind === 'return_rate'
+            ? `${format.number(params.value * 100)} %`
+            : format.number(params.value);
+      return {
+        title:
+          params.count > 1
+            ? t('notification.signalAlertMany', {
+                channel: params.channel,
+                kind,
+                count: params.count
+              })
+            : t('notification.signalAlert', {
+                record: params.record,
+                channel: params.channel,
+                kind,
+                value
+              }),
+        body: t(
+          params.count > 1 ? 'notification.signalAlertManyBody' : 'notification.signalAlertBody'
+        )
+      };
+    }
     case 'security.alert':
       return {
         title: t(`notification.security_${params.event}`, {

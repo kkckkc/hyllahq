@@ -76,7 +76,21 @@ export const sv: Translation<typeof en> = {
     auditExportReadyBody: 'Ladda ner den från ändringsloggen.',
     channelRejected_one: '{{channel}} avvisade {{count, num}} post',
     channelRejected_other: '{{channel}} avvisade {{count, num}} poster',
-    channelRejectedBody: 'Orsakerna visas på varje post.'
+    channelRejectedBody: 'Orsakerna visas på varje post.',
+    signalKind_listing_status: 'annonsstatus',
+    signalKind_rating: 'betyg',
+    signalKind_review_count: 'antal recensioner',
+    signalKind_search_rank: 'sökplacering',
+    signalKind_return_rate: 'returandel',
+    signalKind_content_score: 'innehållspoäng',
+    signalStatus_live: 'aktiv',
+    signalStatus_inactive: 'inaktiv',
+    signalStatus_suppressed: 'dold',
+    signalStatus_missing: 'saknas',
+    signalAlert: '{{record}}: {{kind}} är {{value}} i {{channel}}',
+    signalAlertBody: 'Öppna posten för att se hur den har utvecklats.',
+    signalAlertMany_other: '{{count, num}} poster i {{channel}} har sämre {{kind}}',
+    signalAlertManyBody: 'Öppna den första posten, eller filtrera postlistan på signalen.'
   },
   job: {
     auditExport: 'Export av ändringsloggen',

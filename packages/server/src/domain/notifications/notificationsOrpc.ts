@@ -34,7 +34,10 @@ const toNotification = (row: NotificationDb, translator: Translator) => ({
   view_id: row.view_id,
   job_run_id: row.job_run_id,
   release_channel:
-    row.release_id || row.kind === 'channel.rejected' ? (row.release_channel ?? null) : null,
+    row.release_id || row.kind === 'channel.rejected' || row.kind === 'signal.alert'
+      ? (row.release_channel ?? null)
+      : null,
+  entity_id: row.entity_id ?? null,
   release_id: row.release_id ?? null,
   comment_thread_id: row.comment_thread_id ?? null,
   read_at: row.read_at?.toISOString() ?? null,
