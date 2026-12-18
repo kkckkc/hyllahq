@@ -124,6 +124,78 @@ for (const { driver, create, skip } of databases) {
       expect((await list(first, { from: '2026-02-01', to: '2026-02-01' })).items).toEqual([print]);
     });
 
+    it('summarizes the signals of several records from a date, oldest first', async () => {
+      const english = signal({ locale: 'en', date: '2026-03-02' });
+      const early = signal({ date: '2026-03-01' });
+      const late = signal({ date: '2026-03-03', value_number: 3 });
+      const other = signal({ entity_id: second, date: '2026-03-02' });
+      await db.signals.upsertSignals([
+        late,
+        english,
+        early,
+        other,
+        signal({ date: '2026-01-01' }),
+        signal({ entity_id: await record() })
+      ]);
+
+      const rows = await db.signals.summarizeSignals('default', [first, second], {
+        from: '2026-03-01'
+      });
+      const mine = rows.filter(row => row.entity_id === first);
+      expect(mine).toEqual([early, late, english]);
+      expect(rows.filter(row => row.entity_id === second)).toEqual([other]);
+      expect(
+        (await db.signals.summarizeSignals('default', [first], { locales: [] })).map(
+          row => row.locale
+        )
+      ).not.toContain('en');
+      expect(await db.signals.summarizeSignals('default', [], {})).toEqual([]);
+    });
+
+    it('finds records by the latest signal of the record or a variant below it', async () => {
+      const variant = randomUUID();
+      await db.entities.createEntity({
+        id: variant,
+        workspace_id: 'default',
+        entity_type_id: typeId,
+        family_id: familyId,
+        parent_id: first,
+        variant_definition_id: null,
+        axis_key: null,
+        status: 'draft',
+        created_at: now,
+        updated_at: now
+      });
+      await db.signals.upsertSignals([
+        signal({ date: '2026-03-01', value_number: 1 }),
+        signal({ date: '2026-03-02', value_number: 5 }),
+        signal({ entity_id: variant, date: '2026-03-02', value_number: 2 }),
+        signal({ entity_id: second, date: '2026-03-02', value_number: 4 })
+      ]);
+      const search = (filter: object) =>
+        db.entities.searchEntities('default', {
+          entity_type_id: typeId,
+          limit: 10,
+          offset: 0,
+          signal_channel: 'web',
+          signal_kind: 'rating',
+          ...filter
+        });
+
+      // The first record's own latest value is 5, but its variant's is 2
+      expect((await search({ signal_max: 2.5 })).items.map(item => item.entity.id)).toEqual([
+        first
+      ]);
+      expect((await search({ signal_min: 4 })).items.map(item => item.entity.id).sort()).toEqual(
+        [first, second].sort()
+      );
+      const sorted = await search({ signal_sort: 'asc' });
+      expect(sorted.items.map(item => [item.entity.id, item.signal])).toEqual([
+        [first, 2],
+        [second, 4]
+      ]);
+    });
+
     it('moves signals to another record, which keeps its own where both have one', async () => {
       await db.signals.upsertSignals([
         signal({ value_number: 1 }),

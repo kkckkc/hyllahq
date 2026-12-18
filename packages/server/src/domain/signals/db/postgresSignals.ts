@@ -50,6 +50,25 @@ export class PostgresSignalsDatabase extends PostgresDatabaseBase implements Sig
     return { items, total: count!.total };
   }
 
+  async summarizeSignals(
+    workspaceId: string,
+    entityIds: readonly string[],
+    filter: Pick<SignalFilter, 'locales' | 'from'>
+  ) {
+    if (entityIds.length === 0) return [];
+    const none = this.sql``;
+    const { locales, from } = filter;
+    return [
+      ...(await this.sql<ChannelSignalDb[]>`
+        SELECT * FROM channel_signal
+        WHERE workspace_id = ${workspaceId} AND entity_id = ANY (${[...entityIds]}::text[])
+          ${locales === undefined ? none : this.sql`AND locale = ANY (${['', ...locales]}::text[])`}
+          ${from === undefined ? none : this.sql`AND date >= ${from}`}
+        ORDER BY entity_id, channel_code, locale, kind, date
+      `.catch(normalizePostgresError))
+    ];
+  }
+
   async moveSignals(workspaceId: string, fromEntityId: string, toEntityId: string) {
     // The clashing ones stay, and go with their record
     await this.sql`

@@ -76,6 +76,8 @@ import { QualityPanel } from '../quality/QualityPanel';
 import { HistoryPanel } from './HistoryPanel';
 import { VariantsPanel } from './VariantsPanel';
 import { displayValue, roleAtLevel } from './levelAttributes';
+import { signalSummaryQuery } from './signalsQueries';
+import { SignalsPanel } from './SignalsPanel';
 import { ancestorsOf, ownerLevel, variantLabel } from './variantTree';
 import {
   type ValueDraft,
@@ -139,7 +141,7 @@ export const EntityDetailPage = ({
 }: {
   entityTypeId: string;
   entityId: string;
-  tab: 'content' | 'variants' | 'classification' | 'assets' | 'readiness' | 'history';
+  tab: 'content' | 'variants' | 'classification' | 'assets' | 'readiness' | 'signals' | 'history';
   /** Where the content tab opens, such as from an issue on the Readiness tab. */
   focus?: ContentFocus;
   /** The comment threads shown beside the record: `all`, `record` or an attribute id. */
@@ -155,6 +157,7 @@ export const EntityDetailPage = ({
   const completeness = useQuery(completenessQuery(workspace, entityId));
   const readiness = useQuery(readinessQuery(workspace, entityId));
   const blocking = blockingCount(readiness.data?.channels ?? []);
+  const signals = useQuery(signalSummaryQuery(workspace, entityId));
   const entityTypes = useQuery(entityTypesQuery(workspace));
   const families = useQuery(familiesQuery(workspace, entityTypeId));
   const locales = useQuery(localesQuery(workspace));
@@ -839,6 +842,18 @@ export const EntityDetailPage = ({
               </>
             )}
           </Link>
+          {((signals.data?.items.length ?? 0) > 0 || tab === 'signals') && (
+            <Link
+              to="/$workspace/catalog/$entityTypeId/$entityId"
+              params={{ workspace, entityTypeId, entityId }}
+              search={{ tab: 'signals' }}
+              activeOptions={{ exact: true }}
+              className={styles.section_tab}
+              aria-current={tab === 'signals' ? 'page' : undefined}
+            >
+              {t('signals.tab')}
+            </Link>
+          )}
           <Link
             to="/$workspace/catalog/$entityTypeId/$entityId"
             params={{ workspace, entityTypeId, entityId }}
@@ -926,6 +941,13 @@ export const EntityDetailPage = ({
               attributes={attributes.data ?? []}
               channels={channelList}
               canEdit={canEditValues}
+            />
+          ) : tab === 'signals' ? (
+            <SignalsPanel
+              entityId={entityId}
+              treeItems={inTree ? treeItems : []}
+              attributes={attributes.data ?? []}
+              channels={channelList}
             />
           ) : tab === 'assets' ? (
             <EntityAssetsPanel

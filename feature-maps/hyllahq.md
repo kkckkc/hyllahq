@@ -487,6 +487,14 @@
       Assignees mark each product done or reopen it. Eligible holders of an assigned role share one checklist.
       Creators with edit access and workspace task administrators can reassign or cancel an open task.
 
+    - @id:hh.catalog.product-signals
+      A record with channel signals has a Signals tab: per channel, market and kind it shows the latest listing
+      status, rating, number of reviews, search rank, return rate or content score, the change since the previous
+      report and a trend line for the last 30 days, with the variants below the record listed beside it. The record
+      list can be narrowed to the records whose latest signal in a channel is within a range or has a listing status,
+      where a variant's signal counts for its record, and sorted by it, worst value first or last, with the worst value
+      shown as a column. Saved views keep the signal filter.
+
     - @id:hh.catalog.change-requests
       Users who may edit a record can propose their edits to its values instead of saving them: the edits are kept
       as a draft that only the author sees, or submitted for approval, and the record stays as it is meanwhile.
@@ -873,7 +881,7 @@
       A channel or connector reports through the API how records do there: listing status, rating, number of
       reviews, search rank, return rate and content score, per record (by id or external identifier), locale and
       date. Signals that match no record are reported back. Each record keeps its history, which is read through the
-      API, for a retention period the deployment sets.
+      API and shown on the record (see `hh.catalog.product-signals`), for a retention period the deployment sets.
 
     - @id:hh.integration.external-identifiers
       Records can carry identifiers from external systems (ERP, GTIN, supplier SKU) that are unique per system.

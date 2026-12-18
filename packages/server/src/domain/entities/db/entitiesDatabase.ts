@@ -4,6 +4,7 @@ import type {
   FacetValue
 } from '@hyllahq/api-types/entitiesContract';
 import type { EntityTypeIconId } from '@hyllahq/api-types/entityTypeIcons';
+import type { ListingStatus, SignalKind } from '@hyllahq/api-types/signalsContract';
 
 export type EntityTypeDb = {
   id: string;
@@ -98,6 +99,19 @@ export type EntityMatchFilter = {
   completeness_locale?: string;
   completeness_max?: number;
   /**
+   * With `signal_kind`: matches on the latest signal of the channel (and `signal_locale`) of the
+   * entity or a variant below it, and `signal_sort` orders by the worst of them.
+   */
+  signal_channel?: string;
+  signal_kind?: SignalKind;
+  signal_locale?: string;
+  signal_statuses?: readonly ListingStatus[];
+  signal_min?: number;
+  signal_max?: number;
+  signal_sort?: 'asc' | 'desc';
+  /** The locales signals may be read at, besides those about the whole channel; all when left out. */
+  signal_reach?: readonly string[];
+  /**
    * Limits what is matched and titled to the values that at least one entry covers in full. Leave
    * out for all values; an empty list covers none.
    */
@@ -116,6 +130,8 @@ export type EntitySearchRow = {
   title: string | null;
   /** Percentage for the requested completeness channel and locale; null when none was requested. */
   completeness: number | null;
+  /** The worst latest value of the requested signal, of the entity or a variant; null when none. */
+  signal: number | null;
 };
 
 /**

@@ -1,3 +1,4 @@
+import type { ListingStatus, SignalKind } from '@hyllahq/api-types/signalsContract';
 import type { TaskSelection } from '@hyllahq/api-types/tasksContract';
 import { TaskAssignmentDialog } from '../tasks/TaskAssignmentDialog';
 import { statusLabel } from './statusLabel';
@@ -45,6 +46,8 @@ import { ClassifyManyDialog } from '../ai/ClassifyManyDialog';
 import { ExtractDialog } from '../ai/ExtractDialog';
 import { selectedText } from './bulk/bulkText';
 import { selectionOf, useRecordSelection } from './bulk/recordSelection';
+import { formatSignal, kindLabel, signalChipLabel } from './signalFormat';
+import { NO_SIGNAL } from './signalSearch';
 import { filterOf } from './searchFilter';
 import { attributesQuery } from '../attributes/attributeQueries';
 import { ColumnChooser } from './ColumnChooser';
@@ -82,6 +85,15 @@ export type CatalogSearch = {
   completenessLocale?: string;
   /** Only records that are not fully complete */
   incomplete?: boolean;
+  /** With the kind: filters and sorts by the latest channel signal of the record or its variants */
+  signalChannel?: string;
+  signalKind?: SignalKind;
+  /** The signal's locale; '' for a signal about the whole channel; any when left out */
+  signalLocale?: string;
+  signalStatuses?: ListingStatus[];
+  signalMin?: number;
+  signalMax?: number;
+  signalSort?: 'asc' | 'desc';
   /** Attribute ids shown as columns; the key attributes when left out */
   columns?: string[];
   /** The id of the saved view that was opened */
@@ -151,6 +163,13 @@ export const CatalogPage = ({
       ? undefined
       : `${search.completenessChannel}|${search.completenessLocale ?? ''}`;
   const filter = filterOf(search);
+  // A listing status has no number to show or sort by
+  const signalKind =
+    search.signalChannel !== undefined &&
+    search.signalKind !== undefined &&
+    search.signalKind !== 'listing_status'
+      ? search.signalKind
+      : undefined;
   const records = useQuery(
     entitySearchQuery(workspace, { entityTypeId, filter, attributeIds: search.columns, page })
   );
@@ -251,6 +270,18 @@ export const CatalogPage = ({
     ...(search.category === undefined
       ? []
       : [{ key: 'category', label: t('catalog.category'), next: { category: undefined } }]),
+    ...(search.signalChannel === undefined || search.signalKind === undefined
+      ? []
+      : [
+          {
+            key: 'signal',
+            label: signalChipLabel(
+              search,
+              channels.data?.find(one => one.code === search.signalChannel)?.label ?? '…'
+            ),
+            next: NO_SIGNAL
+          }
+        ]),
     ...(search.attributes ?? []).map(filter => {
       const attribute = attributes.data?.find(one => one.id === filter.attribute_id);
       const measure = attribute && measureOf(attribute);
@@ -287,6 +318,7 @@ export const CatalogPage = ({
       completenessChannel: undefined,
       completenessLocale: undefined,
       incomplete: undefined,
+      ...NO_SIGNAL,
       page: undefined
     });
   const facetFilterCount =
@@ -397,6 +429,7 @@ export const CatalogPage = ({
               candidates={facetCandidates}
               scorings={scorings}
               scoring={scoring}
+              channels={channels.data ?? []}
               locales={locales.data ?? []}
               catalogs={catalogs.data ?? []}
               anyFilter={facetFilterCount > 0 || search.view !== undefined}
@@ -612,13 +645,16 @@ export const CatalogPage = ({
                       <TableHead key={column.attribute_id}>{column.label}</TableHead>
                     ))}
                     {scoring !== undefined && <TableHead>{t('common.completeness')}</TableHead>}
+                    {signalKind !== undefined && (
+                      <TableHead>{t('signals.column', { kind: kindLabel(signalKind) })}</TableHead>
+                    )}
                     <TableHead>{t('common.status')}</TableHead>
                     <TableHead align="end">{t('common.updated')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {records.data.items.map(
-                    ({ entity, title, family_label, values, completeness }) => (
+                    ({ entity, title, family_label, values, completeness, signal }) => (
                       <TableRow key={entity.id}>
                         {canSelect && (
                           <TableCell>
@@ -657,6 +693,11 @@ export const CatalogPage = ({
                         {scoring !== undefined && (
                           <TableCell>
                             {completeness === undefined ? '-' : format().percent(completeness)}
+                          </TableCell>
+                        )}
+                        {signalKind !== undefined && (
+                          <TableCell>
+                            {signal === undefined ? '-' : formatSignal(signalKind, signal)}
                           </TableCell>
                         )}
                         <TableCell>
