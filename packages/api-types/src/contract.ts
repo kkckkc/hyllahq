@@ -6,6 +6,7 @@ import { catalogsContract } from './catalogsContract';
 import { categoriesContract } from './categoriesContract';
 import { channelsContract } from './channelsContract';
 import { assetDeliveryContract } from './assetDeliveryContract';
+import { passportContract } from './passportContract';
 import { assetLinksContract } from './assetLinksContract';
 import { assetFilesContract, assetsContract } from './assetsContract';
 import { auditContract } from './auditContract';
@@ -120,6 +121,7 @@ export const protectedContract = {
   ...assetsContract,
   ...assetLinksContract,
   ...assetDeliveryContract,
+  ...passportContract,
   ...assetFilesContract,
   ...notificationsContract,
   ...savedViewsContract,

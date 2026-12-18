@@ -295,5 +295,15 @@ export const channels = {
   deliveryHistory: 'History',
   deliverNow: 'Deliver now',
   disable: 'Disable',
-  enable: 'Enable'
+  enable: 'Enable',
+  passport: 'Passport',
+  passportFor: 'Digital product passport for {{channel}}',
+  passportDescription:
+    'A passport channel publishes the data of each record that the channel maps, as a page and as data. Mark the attributes the passport needs as required for the channel to see what each record still lacks.',
+  passportEnabled: 'Publish a digital product passport',
+  passportEnabledHint: 'Only the attributes this channel maps are part of the passport.',
+  passportPublic: 'Public passport pages',
+  passportPublicHint:
+    'Anyone with the link of a record can open its passport without signing in. Archived records and records outside the channel have none.',
+  passportRecordId: 'record id'
 };

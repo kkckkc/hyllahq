@@ -3,6 +3,7 @@ import { PostgresRulesDatabase } from '../domain/rules/db/postgresRules';
 import { PostgresQualityDatabase } from '../domain/quality/db/postgresQuality';
 import { PostgresTranslationsDatabase } from '../domain/translations/db/postgresTranslations';
 import { PostgresCompletenessDatabase } from '../domain/completeness/db/postgresCompleteness';
+import { PostgresPassportDatabase } from '../domain/passports/db/postgresPassport';
 import { PostgresRequirementsDatabase } from '../domain/requirements/db/postgresRequirements';
 import { PostgresAttributesDatabase } from '../domain/attributes/db/postgresAttributes';
 import { PostgresAuthDatabase } from '../domain/auth/db/postgresAuth';
@@ -70,6 +71,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   relations: new PostgresRelationsDatabase(sql),
   merges: new PostgresMergesDatabase(sql),
   requirements: new PostgresRequirementsDatabase(sql),
+  passports: new PostgresPassportDatabase(sql),
   rules: new PostgresRulesDatabase(sql),
   completeness: new PostgresCompletenessDatabase(sql),
   translations: new PostgresTranslationsDatabase(sql),
@@ -154,6 +156,7 @@ export const createPostgresDatabase = async (
     relations: new PostgresRelationsDatabase(sql),
     merges: new PostgresMergesDatabase(sql),
     requirements: new PostgresRequirementsDatabase(sql),
+    passports: new PostgresPassportDatabase(sql),
     rules: new PostgresRulesDatabase(sql),
     completeness: new PostgresCompletenessDatabase(sql),
     translations: new PostgresTranslationsDatabase(sql),
