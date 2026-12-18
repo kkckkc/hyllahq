@@ -446,6 +446,13 @@
       Records can form variant trees with inherited values, a matrix for creating missing combinations, per-variant
       overrides of overridable attributes, and moving variants between parents.
 
+    - @id:hh.catalog.lots @status:partial
+      A product or variant can hold batches and serial items, each with its own code, identifiers and attribute
+      values. Administrators choose which attribute groups a batch or a serial item carries. Lots are kept apart from
+      records, so any number of them leaves the record list and search as fast as before, and they are read and
+      written through the API, in bulk too. The web app does not show them yet, and merging two records does not
+      carry their lots over.
+
     - @id:hh.catalog.merge
       Users who may edit both records can merge two records of the same type that describe the same thing. They pick
       which one survives and which values and assets to keep, and see what will be moved or left behind before

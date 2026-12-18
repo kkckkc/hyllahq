@@ -964,6 +964,18 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     ]) {
       this.run(`DELETE FROM ${table} WHERE ${where}`, [workspaceId, id]);
     }
+    const lots = 'SELECT id FROM lot WHERE workspace_id = ? AND entity_id = ?';
+    this.run(`DELETE FROM lot_value WHERE workspace_id = ? AND lot_id IN (${lots})`, [
+      workspaceId,
+      workspaceId,
+      id
+    ]);
+    this.run(`DELETE FROM lot_identifier WHERE workspace_id = ? AND lot_id IN (${lots})`, [
+      workspaceId,
+      workspaceId,
+      id
+    ]);
+    this.run('DELETE FROM lot WHERE workspace_id = ? AND entity_id = ?', [workspaceId, id]);
     this.run(
       'DELETE FROM entity_relation WHERE workspace_id = ? AND (source_entity_id = ? OR target_entity_id = ?)',
       [workspaceId, id, id]

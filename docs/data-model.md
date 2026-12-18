@@ -26,6 +26,7 @@ Data
  entity (product, brand, material, ...; variants have a parent)    #4, #8
   ├──< value_candidate  (attribute, locale, channel, source)       #5, #10
   ├──< external_identifier (system, id)                            #9
+  ├──< lot  (batch or serial item, with values and identifiers)  #297
   ├──< entity_category >── category                                #6
   └──< entity_relation >── entity  (typed, directed, with data)    #7
 
@@ -469,6 +470,25 @@ children of the root, level 2 their children.
 - A channel has `syndication_level` (null means the root). `GET /channels/{channel}/export` returns
   the entities at that level with inherited values resolved. A branch that ends above the level is
   exported at its last level.
+
+## Batches and serial items (#297)
+
+Lots hold identifiers and data per batch or serial item of a product or variant. They are not
+entities: there can be millions, and nothing in the record list, search or facets should read them.
+
+```text
+lot (kind batch|serial, entity_id, code, parent_lot_id, status)
+ ├──< lot_value       (attribute, locale, channel; one value, no sources)
+ └──< lot_identifier  (system, id)
+lot_kind_group (kind, attribute group)
+```
+
+- `code` is unique per entity and kind. A serial item may sit under a batch of the same entity.
+- A kind carries the attributes of its groups, which administrators set in `lot_kind_group`. Values
+  are checked with the same codecs as record values, and locale and channel flags apply.
+- Deleting an entity deletes its lots; archiving it leaves them. A lot has no history of its own,
+  and its changes are not in the audit log yet.
+- Merging records does not move lots to the survivor yet.
 
 ## Identity (#9)
 
