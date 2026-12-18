@@ -305,5 +305,17 @@ export const channels = {
   passportPublic: 'Public passport pages',
   passportPublicHint:
     'Anyone with the link of a record can open its passport without signing in. Archived records and records outside the channel have none.',
-  passportRecordId: 'record id'
+  passportRecordId: 'record id',
+  digitalLink: 'GS1 Digital Link',
+  digitalLinkHint:
+    'Links are built from the GTIN of each record, with batch and serial when it has them. They need public passport pages to resolve.',
+  linkGtin: 'GTIN attribute',
+  linkBatch: 'Batch attribute',
+  linkSerial: 'Serial attribute',
+  linkNone: 'None',
+  linkTarget: 'Link target',
+  linkTargetHint:
+    'Where a link goes, an http(s) URL that can use {gtin}, {batch}, {serial}, {record}, {workspace} and {channel}. Empty: the passport page of the record.',
+  downloadQrCodes: 'Download all QR codes (ZIP)',
+  downloadQrCode: 'Download QR code'
 };

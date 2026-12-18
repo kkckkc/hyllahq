@@ -812,7 +812,15 @@
       passport's data, and what a record still lacks (required attributes and documents) is shown as its readiness
       for the channel. With public pages turned on, anyone with the link of a record can open its passport as a page
       and as JSON without signing in; archived records and records outside the channel have none. Ready-made
-      attribute sets for the EU's product groups and QR codes are not yet provided.
+      attribute sets for the EU's product groups are not yet provided.
+
+    - @id:hh.integration.digital-link @status:partial
+      A passport channel names the attributes that hold a record's GTIN, batch and serial number, and each record
+      with a valid GTIN gets a GS1 Digital Link built from them. Links of a public passport resolve to the record's
+      passport page or to a target URL the channel configures, which can use the GTIN, batch, serial and record in
+      its address. QR codes of the links are downloaded as SVG for one record through the API, or all at once as a
+      ZIP from the passport settings; records without a valid GTIN are listed in the ZIP. A download button on the
+      record page is not yet provided.
 
     - @id:hh.integration.mcp
       AI agents can connect to a workspace's MCP server with an API token to read the model, search and read

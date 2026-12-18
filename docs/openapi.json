@@ -81976,12 +81976,70 @@
                     "public": {
                       "type": "boolean",
                       "description": "Whether the passport of each record, as a page and as data, can be opened without signing in, at /api/public/passport/{workspace}/{channel}/{record} (data) and the same address followed by /page (a page)"
+                    },
+                    "digital_link": {
+                      "type": "object",
+                      "properties": {
+                        "gtin_attribute": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The text attribute holding the GTIN; records without a valid one have no Digital Link"
+                        },
+                        "batch_attribute": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The text attribute holding the batch or lot, added to the link when a record has one"
+                        },
+                        "serial_attribute": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The text attribute holding the serial number, added to the link when a record has one"
+                        },
+                        "target_template": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Where a Digital Link resolves to, an http(s) URL with the placeholders {gtin}, {batch}, {serial}, {record}, {workspace} and {channel}. Null: the passport page of the record"
+                        }
+                      },
+                      "required": [
+                        "gtin_attribute",
+                        "batch_attribute",
+                        "serial_attribute",
+                        "target_template"
+                      ],
+                      "description": "GS1 Digital Link: links are built from the GTIN and resolve at /api/public/dl/{workspace}/{channel}/01/{gtin}[/10/{batch}][/21/{serial}], which needs public passport pages"
                     }
                   },
                   "required": [
                     "channel",
                     "enabled",
-                    "public"
+                    "public",
+                    "digital_link"
                   ]
                 }
               }
@@ -82024,11 +82082,69 @@
                   "public": {
                     "type": "boolean",
                     "description": "Whether the passport of each record, as a page and as data, can be opened without signing in, at /api/public/passport/{workspace}/{channel}/{record} (data) and the same address followed by /page (a page)"
+                  },
+                  "digital_link": {
+                    "type": "object",
+                    "properties": {
+                      "gtin_attribute": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The text attribute holding the GTIN; records without a valid one have no Digital Link"
+                      },
+                      "batch_attribute": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The text attribute holding the batch or lot, added to the link when a record has one"
+                      },
+                      "serial_attribute": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The text attribute holding the serial number, added to the link when a record has one"
+                      },
+                      "target_template": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Where a Digital Link resolves to, an http(s) URL with the placeholders {gtin}, {batch}, {serial}, {record}, {workspace} and {channel}. Null: the passport page of the record"
+                      }
+                    },
+                    "required": [
+                      "gtin_attribute",
+                      "batch_attribute",
+                      "serial_attribute",
+                      "target_template"
+                    ],
+                    "description": "GS1 Digital Link: links are built from the GTIN and resolve at /api/public/dl/{workspace}/{channel}/01/{gtin}[/10/{batch}][/21/{serial}], which needs public passport pages"
                   }
                 },
                 "required": [
                   "enabled",
-                  "public"
+                  "public",
+                  "digital_link"
                 ]
               }
             }
@@ -82052,13 +82168,162 @@
                     "public": {
                       "type": "boolean",
                       "description": "Whether the passport of each record, as a page and as data, can be opened without signing in, at /api/public/passport/{workspace}/{channel}/{record} (data) and the same address followed by /page (a page)"
+                    },
+                    "digital_link": {
+                      "type": "object",
+                      "properties": {
+                        "gtin_attribute": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The text attribute holding the GTIN; records without a valid one have no Digital Link"
+                        },
+                        "batch_attribute": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The text attribute holding the batch or lot, added to the link when a record has one"
+                        },
+                        "serial_attribute": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The text attribute holding the serial number, added to the link when a record has one"
+                        },
+                        "target_template": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Where a Digital Link resolves to, an http(s) URL with the placeholders {gtin}, {batch}, {serial}, {record}, {workspace} and {channel}. Null: the passport page of the record"
+                        }
+                      },
+                      "required": [
+                        "gtin_attribute",
+                        "batch_attribute",
+                        "serial_attribute",
+                        "target_template"
+                      ],
+                      "description": "GS1 Digital Link: links are built from the GTIN and resolve at /api/public/dl/{workspace}/{channel}/01/{gtin}[/10/{batch}][/21/{serial}], which needs public passport pages"
                     }
                   },
                   "required": [
                     "channel",
                     "enabled",
-                    "public"
+                    "public",
+                    "digital_link"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/passport/qr/{record}": {
+      "get": {
+        "operationId": "passportQr.download",
+        "description": "The QR code (SVG) of the record's GS1 Digital Link. 404 when the passport is off or the record has no valid GTIN\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "record",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "*/*"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/passport/qr": {
+      "get": {
+        "operationId": "passportQr.downloadAll",
+        "description": "A ZIP of the QR codes (SVG) of the records the passport publishes that the caller can see, or of the records named in `records` (ids separated by commas). Records without a valid GTIN are listed in skipped.csv. At most 5000 records\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "records",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "*/*"
                 }
               }
             }

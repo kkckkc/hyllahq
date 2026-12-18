@@ -1,6 +1,40 @@
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { z } from 'zod';
+import { targetTemplateProblem } from './gs1DigitalLink';
+
+export const digitalLinkSettingsSchema = z.object({
+  gtin_attribute: z
+    .string()
+    .nullable()
+    .describe(
+      'The text attribute holding the GTIN; records without a valid one have no Digital Link'
+    ),
+  batch_attribute: z
+    .string()
+    .nullable()
+    .describe(
+      'The text attribute holding the batch or lot, added to the link when a record has one'
+    ),
+  serial_attribute: z
+    .string()
+    .nullable()
+    .describe(
+      'The text attribute holding the serial number, added to the link when a record has one'
+    ),
+  target_template: z
+    .string()
+    .max(2000)
+    .nullable()
+    .refine(value => value === null || targetTemplateProblem(value) === null, {
+      message: 'Not an http(s) URL with known placeholders'
+    })
+    .describe(
+      'Where a Digital Link resolves to, an http(s) URL with the placeholders {gtin}, {batch}, {serial}, {record}, {workspace} and {channel}. Null: the passport page of the record'
+    )
+});
+
+export type DigitalLinkSettings = z.infer<typeof digitalLinkSettingsSchema>;
 
 export const passportSettingsSchema = z.object({
   channel: z.string(),
@@ -13,7 +47,10 @@ export const passportSettingsSchema = z.object({
     .boolean()
     .describe(
       'Whether the passport of each record, as a page and as data, can be opened without signing in, at /api/public/passport/{workspace}/{channel}/{record} (data) and the same address followed by /page (a page)'
-    )
+    ),
+  digital_link: digitalLinkSettingsSchema.describe(
+    'GS1 Digital Link: links are built from the GTIN and resolve at /api/public/dl/{workspace}/{channel}/01/{gtin}[/10/{batch}][/21/{serial}], which needs public passport pages'
+  )
 });
 
 export type PassportSettings = z.infer<typeof passportSettingsSchema>;
@@ -41,5 +78,35 @@ export const passportContract = {
       })
       .input(channelParams.extend(passportSettingsSchema.omit({ channel: true }).shape))
       .output(passportSettingsSchema)
+  }
+};
+
+/** The most records one download of QR codes holds. */
+export const MAX_QR_RECORDS = 5000;
+
+const qrParams = z.object({ workspace: z.string(), channel: z.string() });
+
+/** Files, answered outside oRPC like the asset files, with the access rules given here. */
+export const passportFilesContract = {
+  passportQr: {
+    download: oc
+      .meta(access({ capability: 'data.view', entity: ['record'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/passport/qr/{record}',
+        description:
+          "The QR code (SVG) of the record's GS1 Digital Link. 404 when the passport is off or the record has no valid GTIN"
+      })
+      .input(qrParams.extend({ record: z.string() }))
+      .output(z.file()),
+    downloadAll: oc
+      .meta(access({ capability: 'data.view' }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/channels/{channel}/passport/qr',
+        description: `A ZIP of the QR codes (SVG) of the records the passport publishes that the caller can see, or of the records named in \`records\` (ids separated by commas). Records without a valid GTIN are listed in skipped.csv. At most ${MAX_QR_RECORDS} records`
+      })
+      .input(qrParams.extend({ records: z.string().optional() }))
+      .output(z.file())
   }
 };

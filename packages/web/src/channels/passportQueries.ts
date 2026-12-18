@@ -16,3 +16,13 @@ export const useSavePassport = (workspace: string, channel: string) => {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['passport', workspace] })
   });
 };
+
+/** The ZIP of the QR codes of a passport channel's records, or of the named ones. */
+export const qrDownloadUrl = (workspace: string, channel: string, records?: readonly string[]) =>
+  `/api/workspaces/${encodeURIComponent(workspace)}/channels/${encodeURIComponent(channel)}/passport/qr${
+    records === undefined ? '' : `?records=${encodeURIComponent(records.join(','))}`
+  }`;
+
+/** The QR code of one record's Digital Link, as an SVG. */
+export const recordQrUrl = (workspace: string, channel: string, record: string) =>
+  `${qrDownloadUrl(workspace, channel)}/${encodeURIComponent(record)}`;

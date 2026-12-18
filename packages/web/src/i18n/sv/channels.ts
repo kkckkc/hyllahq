@@ -310,5 +310,17 @@ export const channels: Translation<typeof en.channels> = {
   passportPublic: 'Publika passidor',
   passportPublicHint:
     'Alla som har länken till en post kan öppna dess pass utan att logga in. Arkiverade poster och poster utanför kanalen har inget pass.',
-  passportRecordId: 'post-id'
+  passportRecordId: 'post-id',
+  digitalLink: 'GS1 Digital Link',
+  digitalLinkHint:
+    'Länkarna byggs av varje posts GTIN, med batch och serienummer när posten har dem. De kräver publika passidor för att fungera.',
+  linkGtin: 'GTIN-attribut',
+  linkBatch: 'Batchattribut',
+  linkSerial: 'Serienummerattribut',
+  linkNone: 'Inget',
+  linkTarget: 'Länkmål',
+  linkTargetHint:
+    'Dit länken leder, en http(s)-adress som kan använda {gtin}, {batch}, {serial}, {record}, {workspace} och {channel}. Tomt: postens passida.',
+  downloadQrCodes: 'Ladda ner alla QR-koder (ZIP)',
+  downloadQrCode: 'Ladda ner QR-kod'
 };

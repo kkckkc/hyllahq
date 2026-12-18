@@ -2,6 +2,12 @@ export type ChannelPassportDb = {
   channel_code: string;
   /** Whether the passport of each record can be read without signing in. */
   public: boolean;
+  /** The attribute holding the GTIN of the record's Digital Link; null when there is none. */
+  gtin_attribute: string | null;
+  batch_attribute: string | null;
+  serial_attribute: string | null;
+  /** Where the Digital Link resolves to, with placeholders; null for the passport page. */
+  target_template: string | null;
 };
 
 /** Which channels publish a digital product passport. Errors are DatabaseErrors: `foreign` for an unknown channel. */

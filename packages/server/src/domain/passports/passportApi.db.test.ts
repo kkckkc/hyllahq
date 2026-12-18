@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { unzipSync, strFromU8 } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
@@ -67,6 +68,9 @@ beforeEach(async () => {
     create('attributes', { code, label: code, type: 'text', config: {}, group_ids: [group] });
   const origin = await attribute('origin');
   const secret = await attribute('secret');
+  await attribute('gtin');
+  await attribute('batch');
+  await attribute('serial');
   await call('POST', `${workspace}/entity-types`, { code: 'product', label: 'Product' });
   const type = await db.entities.getEntityTypeByCode('default', 'product');
   await db.entities.setEntityTypeGroups('default', type!.id, [group]);
@@ -95,19 +99,55 @@ beforeEach(async () => {
 
 afterEach(() => db.core.close());
 
-const settings = (body: { enabled: boolean; public: boolean }) =>
-  call('PUT', `${workspace}/channels/dpp/passport`, body);
+type LinkSettings = {
+  gtin_attribute: string | null;
+  batch_attribute: string | null;
+  serial_attribute: string | null;
+  target_template: string | null;
+};
+
+const NO_LINK: LinkSettings = {
+  gtin_attribute: null,
+  batch_attribute: null,
+  serial_attribute: null,
+  target_template: null
+};
+
+const settings = (body: {
+  enabled: boolean;
+  public: boolean;
+  digital_link?: Partial<LinkSettings>;
+}) =>
+  call('PUT', `${workspace}/channels/dpp/passport`, {
+    ...body,
+    digital_link: { ...NO_LINK, ...body.digital_link }
+  });
 
 describe('passport settings', () => {
   it('are off for a channel until turned on, and a passport that is off is not public', async () => {
     const before = await call('GET', `${workspace}/channels/dpp/passport`);
-    expect(await before.json()).toEqual({ channel: 'dpp', enabled: false, public: false });
+    expect(await before.json()).toEqual({
+      channel: 'dpp',
+      enabled: false,
+      public: false,
+      digital_link: NO_LINK
+    });
 
     const off = await settings({ enabled: false, public: true });
-    expect(await off.json()).toEqual({ channel: 'dpp', enabled: false, public: false });
+    expect(await off.json()).toEqual({
+      channel: 'dpp',
+      enabled: false,
+      public: false,
+      digital_link: NO_LINK
+    });
 
     const on = await settings({ enabled: true, public: true });
-    expect(await on.json()).toEqual({ channel: 'dpp', enabled: true, public: true });
+    expect(await on.json()).toEqual({
+      channel: 'dpp',
+      enabled: true,
+      public: true,
+      digital_link: NO_LINK
+    });
     expect(await (await call('GET', `${workspace}/channels/dpp/passport`)).json()).toMatchObject({
       enabled: true,
       public: true
@@ -119,7 +159,8 @@ describe('passport settings', () => {
       (
         await call('PUT', `${workspace}/channels/missing/passport`, {
           enabled: true,
-          public: false
+          public: false,
+          digital_link: NO_LINK
         })
       ).status
     ).toBe(404);
@@ -170,5 +211,163 @@ describe('public passport', () => {
     const entity = (await db.entities.getEntity('default', recordId))!;
     await db.entities.updateEntity({ ...entity, status: 'archived' } as never);
     expect((await publicGet(`dpp/${recordId}`)).status).toBe(404);
+  });
+});
+
+const GTIN = '4006381333931';
+const GTIN14 = '04006381333931';
+const LINK = { gtin_attribute: 'gtin', batch_attribute: 'batch', serial_attribute: 'serial' };
+
+const setText = async (code: string, value: string, record = recordId) => {
+  const attribute = (await db.attributes.listAttributes('default', false)).find(
+    candidate => candidate.code === code
+  )!;
+  const set = await call('PUT', `${workspace}/entities/${record}/values/${attribute.id}/*/*`, {
+    value
+  });
+  expect(set.status, await set.clone().text()).toBe(200);
+};
+
+const resolve = (path: string) =>
+  app.request(`/api/public/dl/default/dpp/${path}`, { redirect: 'manual' });
+
+describe('digital link settings', () => {
+  it('are kept, and refuse attributes that are not plain text and unusable targets', async () => {
+    const saved = await settings({
+      enabled: true,
+      public: true,
+      digital_link: { ...LINK, target_template: 'https://brand.example/p/{gtin}' }
+    });
+    expect(saved.status, await saved.clone().text()).toBe(200);
+    expect(await (await call('GET', `${workspace}/channels/dpp/passport`)).json()).toMatchObject({
+      digital_link: { ...LINK, target_template: 'https://brand.example/p/{gtin}' }
+    });
+
+    expect(
+      (await settings({ enabled: true, public: true, digital_link: { gtin_attribute: 'nope' } }))
+        .status
+    ).toBe(400);
+    expect(
+      (await settings({ enabled: true, public: true, digital_link: { batch_attribute: 'batch' } }))
+        .status
+    ).toBe(400);
+    for (const target_template of ['javascript:alert(1)', 'https://x.example/{nope}']) {
+      expect(
+        (
+          await settings({
+            enabled: true,
+            public: true,
+            digital_link: { gtin_attribute: 'gtin', target_template }
+          })
+        ).status
+      ).toBe(400);
+    }
+  });
+});
+
+describe('digital link resolver', () => {
+  beforeEach(async () => {
+    await setText('gtin', GTIN);
+  });
+
+  it('redirects to the passport page of the record by default, for any way of writing the GTIN', async () => {
+    await settings({ enabled: true, public: true, digital_link: { gtin_attribute: 'gtin' } });
+    for (const gtin of [GTIN14, GTIN]) {
+      const response = await resolve(`01/${gtin}`);
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe(
+        `/api/public/passport/default/dpp/${recordId}/page`
+      );
+    }
+  });
+
+  it('redirects to the expanded target of the channel', async () => {
+    await setText('batch', 'L 1');
+    await settings({
+      enabled: true,
+      public: true,
+      digital_link: {
+        ...LINK,
+        target_template: 'https://brand.example/p/{gtin}?lot={batch}&s={serial}'
+      }
+    });
+    const response = await resolve(`01/${GTIN14}/10/L%201`);
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe(`https://brand.example/p/${GTIN14}?lot=L%201&s=`);
+  });
+
+  it('needs the batch and serial the record holds', async () => {
+    await setText('batch', 'L1');
+    await settings({ enabled: true, public: true, digital_link: LINK });
+    expect((await resolve(`01/${GTIN14}`)).status).toBe(404);
+    expect((await resolve(`01/${GTIN14}/10/L2`)).status).toBe(404);
+    expect((await resolve(`01/${GTIN14}/10/L1`)).status).toBe(302);
+    expect((await resolve(`01/${GTIN14}/10/L1/21/9`)).status).toBe(404);
+  });
+
+  it('is not found for an unknown or invalid GTIN, a private or archived passport', async () => {
+    await settings({ enabled: true, public: false, digital_link: LINK });
+    expect((await resolve(`01/${GTIN14}`)).status).toBe(404);
+    await settings({ enabled: true, public: true, digital_link: LINK });
+    expect((await resolve(`01/${GTIN14}`)).status).toBe(302);
+    expect((await resolve('01/04006381333932')).status).toBe(404);
+    expect((await resolve('01/00000096385074')).status).toBe(404);
+    expect((await resolve(`01/${GTIN14}/99/x`)).status).toBe(404);
+    const entity = (await db.entities.getEntity('default', recordId))!;
+    await db.entities.updateEntity({ ...entity, status: 'archived' } as never);
+    expect((await resolve(`01/${GTIN14}`)).status).toBe(404);
+  });
+});
+
+describe('passport QR codes', () => {
+  const qr = (path = '', cookie = admin) =>
+    call('GET', `${workspace}/channels/dpp/passport/qr${path}`, undefined, cookie);
+
+  beforeEach(async () => {
+    await setText('gtin', GTIN);
+    await settings({ enabled: true, public: true, digital_link: LINK });
+  });
+
+  it('downloads the QR code of one record as an SVG', async () => {
+    await setText('batch', 'L1');
+    const response = await qr(`/${recordId}`);
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(response.headers.get('content-type')).toContain('image/svg+xml');
+    expect(response.headers.get('content-disposition')).toContain(`${GTIN14}-L1.svg`);
+    expect(await response.text()).toContain('<svg');
+  });
+
+  it('is not found without a valid GTIN, for an unknown record or when the passport is off', async () => {
+    expect((await qr(`/${randomUUID()}`)).status).toBe(404);
+    await setText('gtin', '123');
+    expect((await qr(`/${recordId}`)).status).toBe(404);
+    await settings({ enabled: false, public: false });
+    expect((await qr(`/${recordId}`)).status).toBe(404);
+  });
+
+  it('needs signing in', async () => {
+    expect(
+      (await app.request(`/api${workspace}/channels/dpp/passport/qr/${recordId}`)).status
+    ).toBe(401);
+  });
+
+  it('downloads many as a ZIP, listing the records without a GTIN', async () => {
+    const type = await db.entities.getEntityTypeByCode('default', 'product');
+    const other = (
+      (await (
+        await call('POST', `${workspace}/entities`, { entity_type_id: type!.id })
+      ).json()) as {
+        id: string;
+      }
+    ).id;
+    const response = await qr();
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(response.headers.get('content-type')).toBe('application/zip');
+    const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
+    expect(Object.keys(files).sort()).toEqual([`${GTIN14}.svg`, 'skipped.csv']);
+    expect(strFromU8(files['skipped.csv']!)).toBe(`record,reason\n${other},No valid GTIN\n`);
+
+    const only = unzipSync(new Uint8Array(await (await qr(`?records=${recordId}`)).arrayBuffer()));
+    expect(strFromU8(only['skipped.csv']!)).toBe('record,reason\n');
   });
 });
