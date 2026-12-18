@@ -43,6 +43,7 @@ import { createJobsHandler } from './domain/jobs/jobsOrpc';
 import { createCompletenessHandler } from './domain/completeness/completenessOrpc';
 import { createValidationHandler } from './domain/validation/validationOrpc';
 import { createChannelReadinessHandler } from './domain/readiness/readinessOrpc';
+import { createSignalAlertsHandler } from './domain/signals/signalAlertsOrpc';
 import { createSignalsHandler } from './domain/signals/signalsOrpc';
 import { createValuesHandler } from './domain/values/valuesOrpc';
 import { createChangeRequestsHandler } from './domain/changeRequests/changeRequestsOrpc';
@@ -154,6 +155,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createValidationHandler(deps.db));
   app.use(createChannelReadinessHandler(deps.db));
   app.use(createSignalsHandler(deps.db));
+  app.use(createSignalAlertsHandler(deps.db));
   app.use(createCompletenessHandler(deps.db));
   app.use(createHomeHandler(deps.db));
   app.use(createQualityHandler(deps.db, deps.config.spellCheck.provider));

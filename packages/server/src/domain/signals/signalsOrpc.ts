@@ -11,6 +11,7 @@ import { createOrpcHandler } from '../../utils/orpcHandler';
 import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { viewableLocales } from '../workspace/recordAccess';
 import type { ChannelSignalDb } from './db/signalsDatabase';
+import { evaluateSignalAlerts } from './signalAlerts';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -113,6 +114,7 @@ const router = base.router({
           });
         }
         await tx.signals.upsertSignals(rows);
+        await evaluateSignalAlerts(tx, input.workspace, input.channel, rows, now);
         return { stored: rows.length, unmatched };
       });
     }),

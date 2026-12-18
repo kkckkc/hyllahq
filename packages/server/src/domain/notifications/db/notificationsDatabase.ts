@@ -21,6 +21,8 @@ export type NotificationDb = {
   /** What the notification is about, so that it is made once for a user. */
   dedupe_key: string;
   release_channel?: string | null;
+  /** The record it is about; null once it is deleted. */
+  entity_id?: string | null;
   release_id?: string | null;
   comment_thread_id?: string | null;
   /** False when the user only gets it elsewhere; the inbox then leaves it out. Default true. */

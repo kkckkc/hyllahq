@@ -22,8 +22,8 @@ export class SqliteNotificationsDatabase
       this.run(
         `INSERT INTO notification (id, workspace_id, user_id, kind, asset_id,
            change_request_id, view_id, job_run_id, title, body, params, dedupe_key, read_at, created_at, release_channel, release_id,
-           comment_thread_id, in_app)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           comment_thread_id, in_app, entity_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
         [
           notification.id,
@@ -43,7 +43,8 @@ export class SqliteNotificationsDatabase
           notification.release_channel ?? null,
           notification.release_id ?? null,
           notification.comment_thread_id ?? null,
-          (notification.in_app ?? true) ? 1 : 0
+          (notification.in_app ?? true) ? 1 : 0,
+          notification.entity_id ?? null
         ]
       ).changes === 1
     );

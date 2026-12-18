@@ -25,6 +25,7 @@ const eventLabels: Record<NotificationEvent, () => string> = {
   review_assigned: () => t('notifications.eventReviewAssigned'),
   job_failed: () => t('notifications.eventJobFailed'),
   channel_rejections: () => t('notifications.eventChannelRejections'),
+  signal_alerts: () => t('notifications.eventSignalAlerts'),
   replies: () => t('notifications.eventReplies'),
   changes_decided: () => t('notifications.eventChangesDecided'),
   job_finished: () => t('notifications.eventJobFinished'),
