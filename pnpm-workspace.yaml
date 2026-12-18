@@ -8,3 +8,7 @@ allowBuilds:
   cpu-features: false
   esbuild: true
   ssh2: false
+
+overrides:
+  # exceljs pulls in an unzipper with a Zip Slip flaw (GHSA-2756-j7rr-9464); only its streaming reader uses it
+  unzipper: ">=0.12.5"

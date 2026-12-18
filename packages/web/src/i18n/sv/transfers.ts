@@ -14,12 +14,15 @@ export const transfers: Translation<typeof en.transfers> = {
   identifierColumnOptionalEG: 'Identifierarkolumn (valfritt), t.ex. erp',
   startExport: 'Starta exporten',
   steps: 'Steg',
-  importCsv: 'Importera CSV',
+  importCsv: 'Importera CSV eller Excel',
   setsAttributeValuesOnRecords:
     'Anger attributvärden på poster som matchas med en identifierare. Rader som inte ändrats sedan förra importen hoppas över, och handangivna värden behålls.',
   oneOffMapping: 'Engångsmappning',
   manageSources: 'Hantera källor',
-  csvFileUtf8Separated: 'CSV-fil, UTF-8, åtskild med komman, semikolon eller tabbar',
+  csvFileUtf8Separated:
+    'CSV-fil (UTF-8, åtskild med komman, semikolon eller tabbar) eller Excel-arbetsbok (.xlsx)',
+  excelSheet: 'Blad',
+  headerRow: 'Rad med kolumnnamnen',
   uploading: 'Laddar upp…',
   source2: ' · källa {{source}}',
   matchRecordsOnColumn: 'Matcha poster på kolumnen',

@@ -53,6 +53,10 @@ const Steps = ({ current }: { current: number }) => (
  * Upload a CSV file, map its columns to attributes, or take the mapping of a saved source, and
  * start the import as a job.
  */
+/** The sheet and header row of a workbook, to start its import with. */
+const sheetOf = (file: UploadedFile) =>
+  file.sheet === null ? {} : { sheet: file.sheet, header_row: file.header_row ?? 1 };
+
 export const ImportPage = () => {
   const workspace = useWorkspaceId();
   const navigate = useNavigate();
@@ -76,30 +80,39 @@ export const ImportPage = () => {
   const source = sources.data?.find(candidate => candidate.id === sourceId) ?? null;
   const edited = source !== null && !sameMapping(source, match, drafts);
 
+  /** Takes a file, or another sheet of a workbook, as the one to map. */
+  const adopt = (uploaded: UploadedFile) => {
+    setFile(uploaded);
+    if (source) {
+      const fromSource = draftsFromSource(uploaded.columns, source);
+      setDrafts(fromSource.drafts);
+      setMatch(fromSource.match);
+      setMissing(fromSource.missing);
+    } else {
+      const first = uploaded.columns[0] ?? '';
+      setMatch({ column: first, system: guessSystem(first) });
+      setDrafts(
+        uploaded.columns.map(column =>
+          column === first
+            ? { column, attribute_id: null, locale: '*', channel: '*' }
+            : guessColumn(column, mappable)
+        )
+      );
+      setMissing([]);
+    }
+    setSaveSource(false);
+    setStep(1);
+  };
+
   const upload = useMutation({
     mutationFn: (selected: File) => api.transfers.files.upload({ workspace, file: selected }),
-    onSuccess: uploaded => {
-      setFile(uploaded);
-      if (source) {
-        const fromSource = draftsFromSource(uploaded.columns, source);
-        setDrafts(fromSource.drafts);
-        setMatch(fromSource.match);
-        setMissing(fromSource.missing);
-      } else {
-        const first = uploaded.columns[0] ?? '';
-        setMatch({ column: first, system: guessSystem(first) });
-        setDrafts(
-          uploaded.columns.map(column =>
-            column === first
-              ? { column, attribute_id: null, locale: '*', channel: '*' }
-              : guessColumn(column, mappable)
-          )
-        );
-        setMissing([]);
-      }
-      setSaveSource(false);
-      setStep(1);
-    }
+    onSuccess: adopt
+  });
+
+  const preview = useMutation({
+    mutationFn: (choice: { sheet: string; header_row: number }) =>
+      api.transfers.files.preview({ workspace, id: file?.id ?? '', ...choice }),
+    onSuccess: adopt
   });
 
   const start = useMutation({
@@ -133,6 +146,7 @@ export const ImportPage = () => {
           workspace,
           file_id: uploaded.id,
           source_id: savedId,
+          ...sheetOf(uploaded),
           reapply
         });
       }
@@ -140,6 +154,7 @@ export const ImportPage = () => {
       return api.transfers.imports.start({
         workspace,
         file_id: uploaded.id,
+        ...sheetOf(uploaded),
         match,
         columns,
         reapply,
@@ -167,7 +182,7 @@ export const ImportPage = () => {
   const mappedCount = drafts.filter(draft => draft.attribute_id !== null).length;
   const samplesOf = (index: number) =>
     (file?.sample_rows ?? []).map(row => row[index] ?? '').filter(cell => cell.trim() !== '');
-  const failure = upload.error ?? start.error ?? attributesError ?? sources.error;
+  const failure = upload.error ?? preview.error ?? start.error ?? attributesError ?? sources.error;
   const creates = source !== null && source.create !== null && (!edited || saveSource);
   const clears = source !== null;
 
@@ -217,7 +232,7 @@ export const ImportPage = () => {
               id={inputId}
               type="file"
               required
-              accept=".csv,.tsv,.txt,text/csv"
+              accept=".csv,.tsv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onChange={event => setChosen(event.target.files?.[0] ?? null)}
             />
           </div>
@@ -239,6 +254,49 @@ export const ImportPage = () => {
               {t('common.replaceFile')}
             </button>
           </p>
+          {file.sheets !== null && file.sheet !== null && (
+            <div className={styles.card}>
+              <div className={styles.inline}>
+                <Field>
+                  <FieldLabel>{t('transfers.excelSheet')}</FieldLabel>
+                  <select
+                    className={styles.select}
+                    value={file.sheet}
+                    disabled={preview.isPending}
+                    onChange={event =>
+                      preview.mutate({
+                        sheet: event.target.value,
+                        header_row: file.header_row ?? 1
+                      })
+                    }
+                  >
+                    {file.sheets.map(sheet => (
+                      <option key={sheet} value={sheet}>
+                        {sheet}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field>
+                  <FieldLabel>{t('transfers.headerRow')}</FieldLabel>
+                  <Input
+                    key={`${file.sheet}:${file.header_row}`}
+                    type="number"
+                    min={1}
+                    max={1000}
+                    defaultValue={file.header_row ?? 1}
+                    disabled={preview.isPending}
+                    onBlur={event => {
+                      const row = Number(event.target.value);
+                      if (Number.isInteger(row) && row >= 1 && row !== file.header_row) {
+                        preview.mutate({ sheet: file.sheet ?? '', header_row: row });
+                      }
+                    }}
+                  />
+                </Field>
+              </div>
+            </div>
+          )}
           <div className={styles.card}>
             <div className={styles.inline}>
               <Field>

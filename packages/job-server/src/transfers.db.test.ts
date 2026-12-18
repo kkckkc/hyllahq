@@ -13,10 +13,11 @@ import { createAssetFetchJob } from '@hyllahq/server/domain/transfers/assetFetch
 import { parseCsv } from '@hyllahq/server/domain/transfers/csv';
 import { createTransferJobs } from '@hyllahq/server/domain/transfers/transferJobs';
 import { createMemoryStorage } from '@hyllahq/server/storage/memoryStorage';
+import ExcelJS from 'exceljs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createJobServer } from './worker';
 
-const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32), IMPORT_MAX_FILE_BYTES: '2000' });
+const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32), IMPORT_MAX_FILE_BYTES: '20000' });
 const password = 'correct horse';
 const base = '/workspaces/default';
 const now = new Date();
@@ -46,6 +47,31 @@ const json = async <T = Record<string, unknown>>(response: Response | Promise<Re
 const upload = (text: string, fileName = 'products.csv') => {
   const form = new FormData();
   form.append('file', new File([text], fileName, { type: 'text/csv' }));
+  return app.request(`/api${base}/transfers/files`, {
+    method: 'POST',
+    headers: { cookie },
+    body: form
+  });
+};
+
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** A workbook of a note sheet and a product sheet whose columns are named on its second row. */
+const workbook = async () => {
+  const book = new ExcelJS.Workbook();
+  book.addWorksheet('Notes').addRow(['Nothing to import here']);
+  const sheet = book.addWorksheet('Products');
+  sheet.addRow(['Price list from the supplier']);
+  sheet.addRow(['ERP', 'Name', 'Weight']);
+  sheet.addRow(['E-1', 'Chair', 4.5]);
+  sheet.addRow(['E-404', 'Ghost', 1]);
+  sheet.addRow(['E-2', 'Table', 12]);
+  return new Uint8Array(await book.xlsx.writeBuffer());
+};
+
+const uploadWorkbook = async () => {
+  const form = new FormData();
+  form.append('file', new File([await workbook()], 'prices.xlsx', { type: XLSX_TYPE }));
   return app.request(`/api${base}/transfers/files`, {
     method: 'POST',
     headers: { cookie },
@@ -242,8 +268,85 @@ describe('imports', () => {
     });
   });
 
+  it('reads an Excel workbook: its sheets, then the columns of the sheet and header row chosen', async () => {
+    const response = await uploadWorkbook();
+    expect(response.status).toBe(200);
+    const file = await json<{ id: string }>(response);
+    expect(file).toMatchObject({
+      name: 'prices.xlsx',
+      sheets: ['Notes', 'Products'],
+      sheet: 'Notes',
+      header_row: 1,
+      columns: ['Nothing to import here']
+    });
+
+    const preview = await json(
+      call('POST', `${base}/transfers/files/${file.id}/preview`, {
+        sheet: 'Products',
+        header_row: 2
+      })
+    );
+    expect(preview).toMatchObject({
+      sheet: 'Products',
+      header_row: 2,
+      columns: ['ERP', 'Name', 'Weight'],
+      sample_rows: [
+        ['E-1', 'Chair', '4.5'],
+        ['E-404', 'Ghost', '1'],
+        ['E-2', 'Table', '12']
+      ],
+      row_count: 3
+    });
+    // A row with nothing in it cannot name columns, and a sheet must exist
+    expect(
+      (
+        await call('POST', `${base}/transfers/files/${file.id}/preview`, {
+          sheet: 'Products',
+          header_row: 9
+        })
+      ).status
+    ).toBe(400);
+    expect(
+      (await call('POST', `${base}/transfers/files/${file.id}/preview`, { sheet: 'Nope' })).status
+    ).toBe(400);
+    // A CSV file has no sheets
+    const csv = await json<{ id: string }>(upload('a,b\n1,2\n'));
+    expect(
+      (await call('POST', `${base}/transfers/files/${csv.id}/preview`, { sheet: 'x' })).status
+    ).toBe(400);
+  });
+
+  it('imports the sheet and header row chosen of a workbook', async () => {
+    const file = await json<{ id: string }>(uploadWorkbook());
+    const started = await json(
+      call('POST', `${base}/transfers/imports`, {
+        ...mapping(file.id),
+        sheet: 'Products',
+        header_row: 2
+      })
+    );
+    await runJobs();
+
+    const run = await json(call('GET', `${base}/transfers/runs/${started['id']}`));
+    expect(run).toMatchObject({
+      status: 'succeeded',
+      progress: { total: 3, done: 3, changed: 2, failed: 1 }
+    });
+    expect(await value(chair, name, 'en')).toBe('Chair');
+    expect(await value(table, weight)).toBe(12);
+    const errors = await json<{ items: Record<string, unknown>[] }>(
+      call('GET', `${base}/transfers/runs/${started['id']}/errors`)
+    );
+    expect(errors.items).toMatchObject([
+      { record_ref: 'row 3', record_key: 'E-404', code: 'unknown_record' }
+    ]);
+    // The first sheet has no such column
+    const other = await json<{ id: string }>(uploadWorkbook());
+    expect((await call('POST', `${base}/transfers/imports`, mapping(other.id))).status).toBe(400);
+  });
+
   it('refuses files that are too large, not UTF-8 or without column names', async () => {
-    expect((await upload('a,b\n'.repeat(1000))).status).toBe(400);
+    expect((await upload('a,b\n'.repeat(10000))).status).toBe(400);
     const latin1 = new Uint8Array([0x61, 0x0a, 0xe5, 0x0a]);
     const form = new FormData();
     form.append('file', new File([latin1], 'x.csv'));
@@ -840,7 +943,7 @@ describe('import sources', () => {
       expect(await status({ records: Array.from({ length: 1001 }, () => ({ ERP: 'E-1' })) })).toBe(
         400
       );
-      expect(await status({ records: [{ ERP: 'E-1', Name: 'x'.repeat(3000) }] })).toBe(400);
+      expect(await status({ records: [{ ERP: 'E-1', Name: 'x'.repeat(30000) }] })).toBe(400);
       expect(await status({ records: [{ ERP: 'E-1' }] }, 'missing')).toBe(404);
       const reader = await tokenWith(['workspace.view', 'data.view']);
       expect(await status({ records: [{ ERP: 'E-1' }] }, source.id, reader)).toBe(403);
