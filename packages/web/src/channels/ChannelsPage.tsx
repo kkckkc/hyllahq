@@ -29,6 +29,7 @@ import { localesQuery } from '../locales/localeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import { ChannelAssetsDialog } from './ChannelAssetsDialog';
 import { ChannelDialog } from './ChannelDialog';
+import { PassportDialog } from './PassportDialog';
 import { SignalAlertsDialog } from './SignalAlertsDialog';
 import { ReleasesDialog } from './ReleaseDialogs';
 import { ReleasePolicyDialog } from './ReleasePolicyDialog';
@@ -58,6 +59,7 @@ export const ChannelsPage = ({
   const [deliveriesOf, setDeliveriesOf] = useState<Channel | null>(null);
   const [releasesOf, setReleasesOf] = useState<Channel | null>(null);
   const [alertsOf, setAlertsOf] = useState<Channel | null>(null);
+  const [passportOf, setPassportOf] = useState<Channel | null>(null);
   const canReadReleases = useCan('data.view');
   const canEdit = useCan('schema.edit');
   const canManagePolicy = useCan('members.manage');
@@ -203,6 +205,14 @@ export const ChannelsPage = ({
                           variant="ghost"
                           tone="neutral"
                           size="sm"
+                          onClick={() => setPassportOf(channel)}
+                        >
+                          {t('channels.passport')}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          tone="neutral"
+                          size="sm"
                           onClick={() => setAlertsOf(channel)}
                         >
                           {t('signals.alertsAction')}
@@ -242,6 +252,13 @@ export const ChannelsPage = ({
           key={assetsOf.code}
           channel={assetsOf}
           onClose={() => setAssetsOf(null)}
+        />
+      )}
+      {passportOf && (
+        <PassportDialog
+          key={passportOf.code}
+          channel={passportOf}
+          onClose={() => setPassportOf(null)}
         />
       )}
       {alertsOf && (

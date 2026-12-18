@@ -62,6 +62,8 @@ import { createAssetDeliveryHandler } from './domain/assets/assetDeliveryOrpc';
 import { createAssetLinksHandler } from './domain/assets/assetLinksOrpc';
 import { createAssetsHandler } from './domain/assets/assetsOrpc';
 import { createPublicImagesHandler } from './domain/assets/publicImagesHandler';
+import { createPassportHandler } from './domain/passports/passportOrpc';
+import { createPublicPassportHandler } from './domain/passports/publicPassportHandler';
 
 import { createTasksHandler } from './domain/tasks/tasksOrpc';
 import { createCommentsHandler } from './domain/comments/commentsOrpc';
@@ -125,6 +127,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createDevLatencyMiddleware(deps.config.dev));
   app.use(createOpenApiHandler());
   app.use(createPublicImagesHandler(deps.db, storage));
+  app.use(createPublicPassportHandler(deps.db));
   app.use(createPublicHandler(deps));
   app.use(createOidcHandler(deps));
   app.use(createDevHandler(deps));
@@ -173,6 +176,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createHistoryHandler(deps.db));
   app.use(createVariantsHandler(deps.db));
   app.use(createChannelsHandler(deps.db, storage, deps.config.publicAppUrl));
+  app.use(createPassportHandler(deps.db));
   app.use(createLocalesHandler(deps.db));
   app.use(createCatalogsHandler(deps.db));
   app.use(createTransfersHandler(deps.db, deps.config.transfers.maxFileBytes));

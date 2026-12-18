@@ -12,6 +12,7 @@ import type { CatalogsDatabase } from '../domain/catalogs/db/catalogsDatabase';
 import type { CategoriesDatabase } from '../domain/categories/db/categoriesDatabase';
 import type { CompletenessDatabase } from '../domain/completeness/db/completenessDatabase';
 import type { QualityDatabase } from '../domain/quality/db/qualityDatabase';
+import type { PassportDatabase } from '../domain/passports/db/passportDatabase';
 import type { RequirementsDatabase } from '../domain/requirements/db/requirementsDatabase';
 import type { RulesDatabase } from '../domain/rules/db/rulesDatabase';
 import type { MergesDatabase } from '../domain/merges/db/mergesDatabase';
@@ -82,6 +83,7 @@ export type DatabaseAdapter = {
   relations: RelationsDatabase;
   merges: MergesDatabase;
   requirements: RequirementsDatabase;
+  passports: PassportDatabase;
   rules: RulesDatabase;
   completeness: CompletenessDatabase;
   quality: QualityDatabase;

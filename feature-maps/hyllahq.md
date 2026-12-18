@@ -807,6 +807,13 @@
       repository, where CI keeps the copy current. The conventions (authentication, errors, paging, bulk use and
       keeping another system in sync) are documented.
 
+    - @id:hh.integration.product-passport @status:partial
+      A channel can publish a digital product passport for its records: the attributes the channel maps are the
+      passport's data, and what a record still lacks (required attributes and documents) is shown as its readiness
+      for the channel. With public pages turned on, anyone with the link of a record can open its passport as a page
+      and as JSON without signing in; archived records and records outside the channel have none. Ready-made
+      attribute sets for the EU's product groups and QR codes are not yet provided.
+
     - @id:hh.integration.mcp
       AI agents can connect to a workspace's MCP server with an API token to read the model, search and read
       records, and propose new values for existing records, which a person approves. What the token may see and

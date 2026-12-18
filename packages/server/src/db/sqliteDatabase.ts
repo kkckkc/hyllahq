@@ -3,6 +3,7 @@ import { SqliteRulesDatabase } from '../domain/rules/db/sqliteRules';
 import { SqliteQualityDatabase } from '../domain/quality/db/sqliteQuality';
 import { SqliteTranslationsDatabase } from '../domain/translations/db/sqliteTranslations';
 import { SqliteCompletenessDatabase } from '../domain/completeness/db/sqliteCompleteness';
+import { SqlitePassportDatabase } from '../domain/passports/db/sqlitePassport';
 import { SqliteRequirementsDatabase } from '../domain/requirements/db/sqliteRequirements';
 import { SqliteAttributesDatabase } from '../domain/attributes/db/sqliteAttributes';
 import { SqliteAuthDatabase } from '../domain/auth/db/sqliteAuth';
@@ -68,6 +69,7 @@ const sqliteRepositories = (db: Database.Database): Omit<DatabaseAdapter, 'core'
   relations: new SqliteRelationsDatabase(db),
   merges: new SqliteMergesDatabase(db),
   requirements: new SqliteRequirementsDatabase(db),
+  passports: new SqlitePassportDatabase(db),
   rules: new SqliteRulesDatabase(db),
   completeness: new SqliteCompletenessDatabase(db),
   quality: new SqliteQualityDatabase(db),

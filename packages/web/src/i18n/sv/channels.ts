@@ -300,5 +300,15 @@ export const channels: Translation<typeof en.channels> = {
   deliveryHistory: 'Historik',
   deliverNow: 'Leverera nu',
   disable: 'Inaktivera',
-  enable: 'Aktivera'
+  enable: 'Aktivera',
+  passport: 'Pass',
+  passportFor: 'Digitalt produktpass för {{channel}}',
+  passportDescription:
+    'En passkanal publicerar de uppgifter om varje post som kanalen mappar, som en sida och som data. Markera de attribut passet behöver som obligatoriska för kanalen för att se vad varje post fortfarande saknar.',
+  passportEnabled: 'Publicera ett digitalt produktpass',
+  passportEnabledHint: 'Bara de attribut som kanalen mappar ingår i passet.',
+  passportPublic: 'Publika passidor',
+  passportPublicHint:
+    'Alla som har länken till en post kan öppna dess pass utan att logga in. Arkiverade poster och poster utanför kanalen har inget pass.',
+  passportRecordId: 'post-id'
 };
