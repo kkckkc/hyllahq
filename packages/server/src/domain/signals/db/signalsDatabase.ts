@@ -41,6 +41,15 @@ export type SignalsDatabase = {
     page: { limit: number; offset: number }
   ): Promise<{ items: ChannelSignalDb[]; total: number }>;
   /**
+   * The signals of these records from the date on (YYYY-MM-DD), oldest date first within each
+   * record, channel, locale and kind. Not paged: the period bounds it.
+   */
+  summarizeSignals(
+    workspaceId: string,
+    entityIds: readonly string[],
+    filter: Pick<SignalFilter, 'locales' | 'from'>
+  ): Promise<ChannelSignalDb[]>;
+  /**
    * Moves the signals of a record to another; where both have one for the same channel, locale,
    * kind and date, that of the other is kept and the moved one is left behind.
    */

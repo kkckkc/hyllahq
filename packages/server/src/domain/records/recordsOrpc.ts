@@ -33,7 +33,17 @@ const recordFilter = async (
   if (root_matches !== 'true') {
     const { catalog, q, outdated_locale, completeness_channel, ...rest } = search;
     const { completeness_locale, completeness_max, category_id, channel, ...others } = rest;
-    const { locale, attribute_filters, ...plain } = others;
+    const { locale, attribute_filters, ...withSignals } = others;
+    const {
+      signal_channel,
+      signal_kind,
+      signal_locale,
+      signal_statuses,
+      signal_min,
+      signal_max,
+      signal_sort,
+      ...plain
+    } = withSignals;
     const searchOnly = [
       q,
       outdated_locale,
@@ -43,7 +53,14 @@ const recordFilter = async (
       category_id,
       channel,
       locale,
-      attribute_filters
+      attribute_filters,
+      signal_channel,
+      signal_kind,
+      signal_locale,
+      signal_statuses,
+      signal_min,
+      signal_max,
+      signal_sort
     ];
     if (searchOnly.some(value => value !== undefined)) {
       throw new ORPCError('BAD_REQUEST', {

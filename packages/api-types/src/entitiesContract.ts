@@ -1,6 +1,7 @@
 import { oc } from '@orpc/contract';
 import { access } from './accessMeta';
 import { z } from 'zod';
+import { listingStatusSchema, signalKindSchema } from './signalsContract';
 import { scopeSchema, unscoped } from './valuesContract';
 
 export const entityStatuses = ['draft', 'active', 'archived'] as const;
@@ -64,7 +65,13 @@ export const entitySearchItemSchema = z.object({
     .number()
     .int()
     .optional()
-    .describe('Percentage for the requested completeness channel and locale')
+    .describe('Percentage for the requested completeness channel and locale'),
+  signal: z
+    .number()
+    .optional()
+    .describe(
+      'The worst latest value of the requested numeric signal, of the record or a variant below it'
+    )
 });
 
 /** The most attribute filters of one search, and the most values of one of them. */
@@ -154,7 +161,31 @@ export const entitySearchFilterShape = {
     .min(0)
     .max(100)
     .optional()
-    .describe('Only records whose completeness is at most this percentage, so 99 is incomplete')
+    .describe('Only records whose completeness is at most this percentage, so 99 is incomplete'),
+  signal_channel: z
+    .string()
+    .optional()
+    .describe(
+      'With `signal_kind`: filters and sorts by the latest signal of this channel, of the record or a variant below it'
+    ),
+  signal_kind: signalKindSchema.optional(),
+  signal_locale: z
+    .string()
+    .optional()
+    .describe("The signal's locale, '' for one about the whole channel; any when left out"),
+  signal_statuses: z
+    .array(listingStatusSchema)
+    .min(1)
+    .optional()
+    .describe('For `listing_status`: any of these'),
+  signal_min: z.coerce.number().optional().describe('At least this latest value'),
+  signal_max: z.coerce.number().optional().describe('At most this latest value'),
+  signal_sort: z
+    .enum(['asc', 'desc'])
+    .optional()
+    .describe(
+      'Orders the records by their worst latest signal value, the lowest or the highest first'
+    )
 };
 
 export const entitySearchFilterSchema = z.object(entitySearchFilterShape);

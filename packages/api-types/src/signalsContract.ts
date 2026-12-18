@@ -13,6 +13,12 @@ export const SIGNAL_KINDS = [
 export const signalKindSchema = z.enum(SIGNAL_KINDS);
 export type SignalKind = z.infer<typeof signalKindSchema>;
 
+/**
+ * Whether a higher value is the worse one: a worse search rank is a larger number, and so is a
+ * worse return rate. For the other kinds a lower value is the worse.
+ */
+export const isHigherWorse = (kind: SignalKind) => kind === 'search_rank' || kind === 'return_rate';
+
 export const LISTING_STATUSES = ['live', 'inactive', 'suppressed', 'missing'] as const;
 export const listingStatusSchema = z.enum(LISTING_STATUSES);
 export type ListingStatus = z.infer<typeof listingStatusSchema>;
@@ -54,6 +60,28 @@ export const signalSchema = z.object({
   received_at: z.string()
 });
 export type Signal = z.infer<typeof signalSchema>;
+
+export const SIGNAL_SUMMARY_DEFAULT_DAYS = 30;
+export const SIGNAL_SUMMARY_MAX_DAYS = 365;
+
+const signalValueSchema = z.union([z.number(), listingStatusSchema]);
+
+/** How one kind of signal developed for a record in a channel and locale. */
+export const signalSeriesSchema = z.object({
+  entity_id: z.string().describe('The record or the variant the signals are about'),
+  channel: z.string(),
+  locale: z.string().describe("'' when it is about the whole channel"),
+  kind: signalKindSchema,
+  latest: z.object({ date: z.string(), value: signalValueSchema }),
+  previous: z
+    .object({ date: z.string(), value: signalValueSchema })
+    .nullable()
+    .describe('The value before the latest, when there is one in the period'),
+  series: z
+    .array(z.object({ date: z.string(), value: signalValueSchema }))
+    .describe('Oldest date first')
+});
+export type SignalSeries = z.infer<typeof signalSeriesSchema>;
 
 /**
  * How records do in channels, as reported by the channel or a connector. There is one value per
@@ -109,6 +137,28 @@ export const signalsContract = {
           offset: z.coerce.number().int().min(0).default(0)
         })
       )
-      .output(z.object({ items: z.array(signalSchema), total: z.number().int() }))
+      .output(z.object({ items: z.array(signalSchema), total: z.number().int() })),
+    summary: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/signals/summary',
+        description:
+          'The latest signal and its trend for a record and the variants below it, per channel, locale and kind'
+      })
+      .input(
+        z.object({
+          workspace: z.string(),
+          id: z.string(),
+          days: z.coerce
+            .number()
+            .int()
+            .min(1)
+            .max(SIGNAL_SUMMARY_MAX_DAYS)
+            .default(SIGNAL_SUMMARY_DEFAULT_DAYS)
+            .describe('How many days back the trend reaches')
+        })
+      )
+      .output(z.object({ items: z.array(signalSeriesSchema) }))
   }
 };

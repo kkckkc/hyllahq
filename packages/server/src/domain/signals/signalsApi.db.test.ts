@@ -80,14 +80,14 @@ const userWith = async (
   return login(username);
 };
 
-const entity = async () => {
+const entity = async (parentId: string | null = null) => {
   const id = randomUUID();
   await db.entities.createEntity({
     id,
     workspace_id: 'default',
     entity_type_id: typeId,
     family_id: familyId,
-    parent_id: null,
+    parent_id: parentId,
     variant_definition_id: null,
     axis_key: null,
     status: 'draft',
@@ -265,5 +265,163 @@ describe('channel signals', () => {
     const outsider = await userWith('outsider', [{ role: 'viewer', catalogs: ['outdoor'] }]);
     const response = await call('GET', `${base}/entities/${product}/signals`, undefined, outsider);
     expect(response.status).toBe(404);
+  });
+});
+
+const isoDaysAgo = (days: number) =>
+  new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+
+describe('signal summary', () => {
+  it('gives the latest value, the one before and the trend, for a record and its variants', async () => {
+    const variant = await entity(product);
+    await report([
+      signal({ date: isoDaysAgo(3), value: 3 }),
+      signal({ date: isoDaysAgo(1), value: 4 }),
+      signal({ date: isoDaysAgo(40), value: 1 }),
+      signal({ entity_id: variant, date: isoDaysAgo(2), kind: 'listing_status', value: 'live' })
+    ]);
+
+    const { items } = await ok<{ items: Record<string, unknown>[] }>(
+      'GET',
+      `${base}/entities/${product}/signals/summary`
+    );
+    expect(items).toMatchObject([
+      {
+        entity_id: product,
+        channel: 'web',
+        kind: 'rating',
+        latest: { date: isoDaysAgo(1), value: 4 },
+        previous: { date: isoDaysAgo(3), value: 3 },
+        series: [
+          { date: isoDaysAgo(3), value: 3 },
+          { date: isoDaysAgo(1), value: 4 }
+        ]
+      },
+      {
+        entity_id: variant,
+        kind: 'listing_status',
+        latest: { value: 'live' },
+        previous: null
+      }
+    ]);
+    const wider = await ok<{ items: { series: unknown[] }[] }>(
+      'GET',
+      `${base}/entities/${product}/signals/summary?days=60`
+    );
+    expect(wider.items[0]!.series).toHaveLength(3);
+  });
+
+  it('leaves out locales the user may not read', async () => {
+    await report([
+      signal(),
+      signal({ locale: 'en', value: 4 }),
+      signal({ locale: 'sv-SE', value: 3 })
+    ]);
+    const swedish = await userWith('swedish', [{ role: 'viewer', locales: ['sv-SE'] }]);
+    const { items } = await ok<{ items: { locale: string }[] }>(
+      'GET',
+      `${base}/entities/${product}/signals/summary?days=365`,
+      undefined,
+      swedish
+    );
+    expect(items.map(item => item.locale)).toEqual(['', 'sv-SE']);
+  });
+});
+
+describe('record search by signals', () => {
+  type Found = { items: { entity: { id: string }; signal?: number }[]; total: number };
+  const search = async (query: string, cookie = admin) =>
+    ok<Found>(
+      'GET',
+      `${base}/entities/search?entity_type_id=${typeId}&${query}`,
+      undefined,
+      cookie
+    );
+  const ids = (found: Found) => found.items.map(item => item.entity.id);
+
+  let weak: string;
+  let strong: string;
+  let unrated: string;
+  let weakVariant: string;
+
+  beforeEach(async () => {
+    weak = product;
+    strong = await entity();
+    unrated = await entity();
+    weakVariant = await entity(strong);
+    await report([
+      signal({ entity_id: weak, date: isoDaysAgo(5), value: 5 }),
+      signal({ entity_id: weak, date: isoDaysAgo(1), value: 2 }),
+      signal({ entity_id: strong, value: 4.8, date: isoDaysAgo(1) }),
+      signal({ entity_id: weakVariant, value: 3, date: isoDaysAgo(1) }),
+      signal({
+        entity_id: strong,
+        kind: 'listing_status',
+        value: 'suppressed',
+        date: isoDaysAgo(1)
+      })
+    ]);
+  });
+
+  it('matches on the latest value, not an earlier one', async () => {
+    const lowRated = await search('signal_channel=web&signal_kind=rating&signal_max=2.5');
+    expect(ids(lowRated)).toEqual([weak]);
+    expect(lowRated.total).toBe(1);
+    const highRated = await search('signal_channel=web&signal_kind=rating&signal_min=4');
+    expect(ids(highRated)).toEqual([strong]);
+  });
+
+  it('matches a record through a variant', async () => {
+    const found = await search('signal_channel=web&signal_kind=rating&signal_max=3');
+    expect(ids(found).sort()).toEqual([strong, weak].sort());
+  });
+
+  it('matches a listing status', async () => {
+    const found = await search(
+      'signal_channel=web&signal_kind=listing_status&signal_statuses[0]=suppressed'
+    );
+    expect(ids(found)).toEqual([strong]);
+    expect(
+      ids(await search('signal_channel=web&signal_kind=listing_status&signal_statuses[0]=live'))
+    ).toEqual([]);
+  });
+
+  it('sorts by the worst latest value with records without one last', async () => {
+    const ascending = await search('signal_channel=web&signal_kind=rating&signal_sort=asc');
+    expect(ids(ascending)).toEqual([weak, strong, unrated]);
+    expect(ascending.items.map(item => item.signal)).toEqual([2, 3, undefined]);
+    expect(ids(await search('signal_channel=web&signal_kind=rating&signal_sort=desc'))).toEqual([
+      strong,
+      weak,
+      unrated
+    ]);
+  });
+
+  it('counts a higher search rank as the worse', async () => {
+    await report([
+      signal({ entity_id: weak, kind: 'search_rank', value: 40, date: isoDaysAgo(1) }),
+      signal({ entity_id: strong, kind: 'search_rank', value: 3, date: isoDaysAgo(1) }),
+      signal({ entity_id: weakVariant, kind: 'search_rank', value: 90, date: isoDaysAgo(1) })
+    ]);
+    const found = await search('signal_channel=web&signal_kind=search_rank&signal_sort=desc');
+    expect(found.items.map(item => item.signal)).toEqual([90, 40, undefined]);
+  });
+
+  it('holds a user to the locales they may read', async () => {
+    await report([signal({ entity_id: unrated, locale: 'sv-SE', value: 1, date: isoDaysAgo(1) })]);
+    const english = await userWith('english', [{ role: 'viewer', locales: ['en'] }]);
+    const query = 'signal_channel=web&signal_kind=rating&signal_max=1.5';
+    expect(ids(await search(query, english))).toEqual([]);
+    expect(ids(await search(query))).toEqual([unrated]);
+    expect(
+      (
+        await call(
+          'GET',
+          `${base}/entities/search?entity_type_id=${typeId}&${query}&signal_locale=sv-SE`,
+          undefined,
+          english
+        )
+      ).status
+    ).toBe(403);
   });
 });

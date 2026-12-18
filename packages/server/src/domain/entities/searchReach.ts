@@ -15,6 +15,12 @@ export const catalogReach = (access: Access) => {
   return reach === 'all' ? {} : { in_catalogs: reach };
 };
 
+/** The locales signals may be read at, for a user who can read only some. */
+const signalReach = (access: Access) => {
+  const readable = localesAnywhere(access, 'data.view');
+  return readable === 'all' ? {} : { signal_reach: readable };
+};
+
 /** What search may match and title with: each grant's values apart, so that grants never mix. */
 const valueReach = async (db: DatabaseAdapter, access: Access, workspace: string) => {
   if (authorize(access, 'data.view')) return {};
@@ -47,10 +53,10 @@ const valueReach = async (db: DatabaseAdapter, access: Access, workspace: string
 /** Whether the search asks about a locale the user cannot read, so it may not be run for them. */
 export const asksUnreadableLocale = (
   access: Access,
-  { locale, outdated_locale, completeness_locale }: Partial<EntityMatchFilter>
+  { locale, outdated_locale, completeness_locale, signal_locale }: Partial<EntityMatchFilter>
 ) => {
   const readable = localesAnywhere(access, 'data.view');
-  return [locale, outdated_locale, completeness_locale].some(
+  return [locale, outdated_locale, completeness_locale, signal_locale].some(
     asked => asked !== undefined && !isViewable(readable, asked)
   );
 };
@@ -64,5 +70,6 @@ export const reachedSearch = async <F extends object>(
 ) => ({
   ...filter,
   ...catalogReach(access),
+  ...signalReach(access),
   ...(await valueReach(db, access, workspace))
 });

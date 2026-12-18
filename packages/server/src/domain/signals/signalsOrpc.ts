@@ -1,4 +1,8 @@
-import { signalsContract, type Signal } from '@hyllahq/api-types/signalsContract';
+import {
+  signalsContract,
+  type Signal,
+  type SignalSeries
+} from '@hyllahq/api-types/signalsContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
@@ -18,9 +22,37 @@ const toApiSignal = (signal: ChannelSignalDb): Signal => ({
   locale: signal.locale,
   date: signal.date,
   kind: signal.kind,
-  value: (signal.value_number ?? signal.value_text) as Signal['value'],
+  value: signalValue(signal),
   received_at: signal.received_at.toISOString()
 });
+
+const signalValue = (signal: ChannelSignalDb) =>
+  (signal.value_number ?? signal.value_text) as Signal['value'];
+
+const daysBefore = (days: number, now: Date) =>
+  new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+
+/** One series per record, channel, locale and kind; the rows come ordered by those and date. */
+export const toSeries = (rows: readonly ChannelSignalDb[]): SignalSeries[] => {
+  const groups = new Map<string, ChannelSignalDb[]>();
+  for (const row of rows) {
+    const key = JSON.stringify([row.entity_id, row.channel_code, row.locale, row.kind]);
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  return [...groups.values()].map(group => {
+    const points = group.map(row => ({ date: row.date, value: signalValue(row) }));
+    const first = group[0]!;
+    return {
+      entity_id: first.entity_id,
+      channel: first.channel_code,
+      locale: first.locale,
+      kind: first.kind,
+      latest: points.at(-1)!,
+      previous: points.at(-2) ?? null,
+      series: points
+    };
+  });
+};
 
 const router = base.router({
   signals: {
@@ -109,6 +141,35 @@ const router = base.router({
         { limit: input.limit, offset: input.offset }
       );
       return { items: items.map(toApiSignal), total };
+    }),
+
+    summary: base.signals.summary.handler(async ({ input, context }) => {
+      const { db } = context;
+      await requireWorkspace(db, input.workspace);
+      const entity = found(
+        await db.entities.getEntity(input.workspace, input.id),
+        'Entity not found'
+      );
+      const reach = await viewableLocales(
+        db,
+        context.event.context.access!,
+        input.workspace,
+        input.id
+      );
+      // The record and the variants below it; a variant has none below it of its own to show
+      const ids =
+        entity.parent_id === null
+          ? (await db.entities.listEntities(input.workspace, { root_ids: [input.id] })).map(
+              e => e.id
+            )
+          : [input.id];
+      const rows = await db.signals.summarizeSignals(input.workspace, ids, {
+        locales: reach === 'all' ? undefined : reach,
+        from: daysBefore(input.days, new Date())
+      });
+      // The record itself first, then its variants
+      const own = (series: SignalSeries) => (series.entity_id === input.id ? 0 : 1);
+      return { items: toSeries(rows).sort((a, b) => own(a) - own(b)) };
     })
   }
 });

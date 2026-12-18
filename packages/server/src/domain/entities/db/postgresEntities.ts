@@ -1,5 +1,7 @@
 import { DatabaseError } from '../../../db/databaseError';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
+import { signalSearchOf, type SignalSearch } from './signalSearch';
+import { isHigherWorse } from '@hyllahq/api-types/signalsContract';
 import type {
   EntitiesDatabase,
   EntityDb,
@@ -355,6 +357,33 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         ${this.reachFilter(filter, this.sql`o`, this.sql`o.root_id`)})`;
   }
 
+  /**
+   * The latest value of the signal of each record and variant below it, as rows of `root_id`,
+   * `value_number` and `value_text`, for the roots of the entity type.
+   */
+  private signalRows(workspaceId: string, entityTypeId: string, signal: SignalSearch) {
+    const none = this.sql``;
+    const locale =
+      signal.locale !== undefined
+        ? this.sql`AND s.locale = ${signal.locale}`
+        : signal.reach !== undefined
+          ? this.sql`AND s.locale = ANY (${['', ...signal.reach]}::text[])`
+          : none;
+    return this.sql`(WITH RECURSIVE tree(root_id, id) AS (
+        SELECT id, id FROM entity
+          WHERE workspace_id = ${workspaceId} AND entity_type_id = ${entityTypeId}
+            AND parent_id IS NULL
+        UNION ALL SELECT t.root_id, c.id FROM tree t JOIN entity c ON c.parent_id = t.id
+          WHERE c.workspace_id = ${workspaceId})
+      SELECT t.root_id AS root_id, s.value_number AS value_number, s.value_text AS value_text
+      FROM tree t JOIN channel_signal s ON s.workspace_id = ${workspaceId}
+        AND s.entity_id = t.id AND s.channel_code = ${signal.channel} AND s.kind = ${signal.kind}
+        ${locale}
+      WHERE s.date = (SELECT MAX(d.date) FROM channel_signal d
+        WHERE d.workspace_id = s.workspace_id AND d.entity_id = s.entity_id
+          AND d.channel_code = s.channel_code AND d.locale = s.locale AND d.kind = s.kind))`;
+  }
+
   /** The conditions of a search over root entities, aliased `e`. */
   private searchConditions(workspaceId: string, asked: EntityMatchFilter) {
     const filter = withoutImpliedReach(asked);
@@ -370,6 +399,9 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
         WHERE c.workspace_id = e.workspace_id AND c.entity_id = e.id
           AND c.channel = ${filter.completeness_channel!} AND c.locale = ${filter.completeness_locale!}), 100)`
       : this.sql`NULL`;
+    const signal = signalSearchOf(filter);
+    const signalRows =
+      signal === null ? null : this.signalRows(workspaceId, filter.entity_type_id, signal);
     const where = this.sql`
       e.workspace_id = ${workspaceId}
       AND e.entity_type_id = ${filter.entity_type_id}
@@ -440,12 +472,24 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
           : this.sql``
       }
       ${
+        signal === null || signalRows === null || !signal.narrows
+          ? this.sql``
+          : this.sql`AND e.id IN (SELECT r.root_id FROM ${signalRows} r WHERE TRUE
+        ${
+          signal.statuses === undefined
+            ? this.sql``
+            : this.sql`AND r.value_text = ANY (${[...signal.statuses]}::text[])`
+        }
+        ${signal.min === undefined ? this.sql`` : this.sql`AND r.value_number >= ${signal.min}`}
+        ${signal.max === undefined ? this.sql`` : this.sql`AND r.value_number <= ${signal.max}`})`
+      }
+      ${
         filter.outdated_locale === undefined
           ? this.sql``
           : this.outdatedCondition(workspaceId, filter, filter.outdated_locale)
       }
     `;
-    return { where, score, titled };
+    return { where, score, titled, signal, signalRows };
   }
 
   async countFacets(workspaceId: string, asked: EntityMatchFilter, facetIds: readonly string[]) {
@@ -598,19 +642,42 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
   }
 
   async searchEntities(workspaceId: string, filter: EntitySearchFilter) {
-    const { where, score, titled } = this.searchConditions(workspaceId, filter);
+    const { where, score, titled, signal, signalRows } = this.searchConditions(workspaceId, filter);
+    // The worst latest value among the record and its variants, for sorting and showing
+    const joined = signal !== null && signal.kind !== 'listing_status' && signalRows !== null;
+    const worst = joined && isHigherWorse(signal.kind) ? this.sql`MAX` : this.sql`MIN`;
+    const signalJoin = joined
+      ? this.sql`LEFT JOIN (SELECT r.root_id AS root_id, ${worst}(r.value_number) AS signal
+          FROM ${signalRows} r GROUP BY r.root_id) sg ON sg.root_id = e.id`
+      : this.sql``;
+    const sorted = joined && signal.sort !== undefined;
+    const direction = signal?.sort === 'desc' ? this.sql`DESC` : this.sql`ASC`;
+    const pageOrder = sorted
+      ? this.sql`signal IS NULL, signal ${direction}, created_at, id`
+      : this.sql`created_at, id`;
+    const outerOrder = sorted
+      ? this.sql`page.signal IS NULL, page.signal ${direction}, e.created_at, e.id`
+      : this.sql`e.created_at, e.id`;
     // The matches are worked out once, then counted and paged. Left to page as it matches, the
     // planner walks the records in date order and tests them one by one.
     const rows = await this.sql<
-      (EntityDb & { family_label: string; completeness: number | null; total: number })[]
+      (EntityDb & {
+        family_label: string;
+        completeness: number | null;
+        signal: number | null;
+        total: number;
+      })[]
     >`
-      WITH matched AS MATERIALIZED (SELECT e.id, e.created_at FROM entity e WHERE ${where}),
-      page AS (SELECT id, (SELECT COUNT(*) FROM matched)::int AS total FROM matched
-        ORDER BY created_at, id LIMIT ${filter.limit} OFFSET ${filter.offset})
-      SELECT e.*, f.label AS family_label, ${score}::int AS completeness, page.total FROM page
+      WITH matched AS MATERIALIZED (
+        SELECT e.id, e.created_at, ${joined ? this.sql`sg.signal` : this.sql`NULL::float8`} AS signal
+        FROM entity e ${signalJoin} WHERE ${where}),
+      page AS (SELECT id, signal, created_at, (SELECT COUNT(*) FROM matched)::int AS total
+        FROM matched ORDER BY ${pageOrder} LIMIT ${filter.limit} OFFSET ${filter.offset})
+      SELECT e.*, f.label AS family_label, ${score}::int AS completeness, page.signal AS signal,
+        page.total FROM page
       JOIN entity e ON e.workspace_id = ${workspaceId} AND e.id = page.id
       JOIN family f ON f.workspace_id = e.workspace_id AND f.id = e.family_id
-      ORDER BY e.created_at, e.id
+      ORDER BY ${outerOrder}
     `.catch(normalizePostgresError);
     // A page past the end has no row to carry the total
     let total = rows[0]?.total ?? 0;
@@ -629,12 +696,15 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
 
     return {
       total,
-      items: rows.map(({ family_label, completeness, total: _, ...entity }) => ({
-        entity,
-        family_label,
-        title: titles.get(entity.id) ?? null,
-        completeness
-      }))
+      items: rows.map(
+        ({ family_label, completeness, signal: worstSignal, total: _, ...entity }) => ({
+          entity,
+          family_label,
+          title: titles.get(entity.id) ?? null,
+          completeness,
+          signal: worstSignal === null ? null : Number(worstSignal)
+        })
+      )
     };
   }
 

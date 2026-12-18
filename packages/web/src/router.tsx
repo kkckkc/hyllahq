@@ -51,6 +51,7 @@ import { ViewRedirect } from './catalog/views/ViewRedirect';
 import { ArchivedPage } from './catalog/ArchivedPage';
 import { CatalogPage, type CatalogSearch } from './catalog/CatalogPage';
 import { parseAttributeFilters } from './catalog/facetFilters';
+import { parseSignalSearch } from './catalog/signalSearch';
 import { RecordGridPage } from './catalog/grid/RecordGridPage';
 import { EntityDetailPage } from './catalog/EntityDetailPage';
 import { NewEntityPage } from './catalog/NewEntityPage';
@@ -217,6 +218,7 @@ const catalogRoute = createRoute({
       ...(search['incomplete'] === true || search['incomplete'] === 'true'
         ? { incomplete: true }
         : {}),
+      ...parseSignalSearch(search),
       ...(Array.isArray(search['columns'])
         ? { columns: search['columns'].filter(column => typeof column === 'string') }
         : {}),
@@ -273,7 +275,7 @@ const newEntityRoute = createRoute({
 
 /** The tab of a record, and for the content tab the channel, locale and attribute to open at. */
 type EntitySearch = {
-  tab?: 'variants' | 'classification' | 'assets' | 'readiness' | 'history';
+  tab?: 'variants' | 'classification' | 'assets' | 'readiness' | 'signals' | 'history';
   channel?: string;
   locale?: string;
   attribute?: string;
@@ -298,6 +300,7 @@ const entityRoute = createRoute({
       tab === 'classification' ||
       tab === 'assets' ||
       tab === 'readiness' ||
+      tab === 'signals' ||
       tab === 'history'
         ? { tab }
         : {}),

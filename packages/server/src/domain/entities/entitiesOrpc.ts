@@ -593,11 +593,12 @@ const router = base.router({
           attribute_id: id,
           label
         })),
-        items: items.map(({ entity, family_label, title, completeness }, index) => ({
+        items: items.map(({ entity, family_label, title, completeness, signal }, index) => ({
           entity: toEntity(entity),
           family_label,
           title: title ?? entity.id,
           ...(completeness === null ? {} : { completeness }),
+          ...(signal === null ? {} : { signal }),
           values: Object.fromEntries(
             columnAttributes.flatMap(attribute => {
               const text = listDisplayValue(attribute, resolved[index]?.[attribute.id]);

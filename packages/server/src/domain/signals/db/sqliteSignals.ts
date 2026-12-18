@@ -70,6 +70,31 @@ export class SqliteSignalsDatabase extends SqliteDatabaseBase implements Signals
     return { items, total: count!.total };
   }
 
+  async summarizeSignals(
+    workspaceId: string,
+    entityIds: readonly string[],
+    filter: Pick<SignalFilter, 'locales' | 'from'>
+  ) {
+    if (entityIds.length === 0) return [];
+    const where = ['workspace_id = ?', `entity_id IN (SELECT value FROM json_each(?))`];
+    const params: unknown[] = [workspaceId, JSON.stringify(entityIds)];
+    if (filter.locales !== undefined) {
+      const locales = ['', ...filter.locales];
+      where.push(`locale IN (SELECT value FROM json_each(?))`);
+      params.push(JSON.stringify(locales));
+    }
+    if (filter.from !== undefined) {
+      where.push('date >= ?');
+      params.push(filter.from);
+    }
+    return this.all(
+      `SELECT * FROM channel_signal WHERE ${where.join(' AND ')}
+       ORDER BY entity_id, channel_code, locale, kind, date`,
+      params,
+      mapSignal
+    );
+  }
+
   async moveSignals(workspaceId: string, fromEntityId: string, toEntityId: string) {
     // OR IGNORE leaves the clashing ones, which go with their record
     this.run(

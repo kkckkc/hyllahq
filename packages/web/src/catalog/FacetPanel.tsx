@@ -8,6 +8,11 @@ import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '@hyllahq/components/icons';
 import { Input } from '@hyllahq/components/Input';
+import {
+  LISTING_STATUSES,
+  SIGNAL_KINDS,
+  type SignalKind
+} from '@hyllahq/api-types/signalsContract';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -27,6 +32,8 @@ import {
   withAttributeFilter
 } from './facetFilters';
 import { useAddedFacets } from './facetPreferences';
+import { kindLabel, statusLabel } from './signalFormat';
+import { NO_SIGNAL } from './signalSearch';
 
 const filterOfType = (attribute: Attribute) => findAttributeType(attribute.type)?.filter;
 
@@ -485,6 +492,137 @@ const Completeness = ({
   </>
 );
 
+/** The signal a channel reports to filter and sort the records by: its latest value counts. */
+const SignalFilter = ({
+  channels,
+  search,
+  onChange
+}: {
+  channels: readonly { code: string; label: string }[];
+  search: CatalogSearch;
+  onChange: (next: Partial<CatalogSearch>) => void;
+}) => {
+  const kind = search.signalKind;
+  // A return rate is typed as a percentage and kept as a share
+  const scale = kind === 'return_rate' ? 100 : 1;
+  const shown = (value: number | undefined) =>
+    value === undefined ? '' : toDecimalText(String(Math.round(value * scale * 1e6) / 1e6));
+  const applied = { min: shown(search.signalMin), max: shown(search.signalMax) };
+  const [typed, setTyped] = useState(applied);
+  useEffect(() => setTyped({ min: applied.min, max: applied.max }), [applied.min, applied.max]);
+  const read = (text: string) => {
+    const number = Number(fromDecimalText(text.trim()));
+    return text.trim() === '' || !Number.isFinite(number) ? undefined : number / scale;
+  };
+  const apply = () => {
+    if (typed.min === applied.min && typed.max === applied.max) return;
+    onChange({ signalMin: read(typed.min), signalMax: read(typed.max) });
+  };
+  const bound = (key: 'min' | 'max', label: string) => (
+    <Input
+      size="sm"
+      inputMode="decimal"
+      aria-label={`${kind === undefined ? '' : kindLabel(kind)} ${label}`}
+      placeholder={label}
+      value={typed[key]}
+      onChange={event => setTyped({ ...typed, [key]: event.target.value })}
+      onBlur={apply}
+      onKeyDown={event => event.key === 'Enter' && apply()}
+    />
+  );
+  const chosenStatuses = search.signalStatuses ?? [];
+  return (
+    <>
+      <Select
+        items={[
+          { value: ALL, label: t('signals.anyChannel') },
+          ...channels.map(channel => ({ value: channel.code, label: channel.label }))
+        ]}
+        value={search.signalChannel ?? ALL}
+        onValueChange={value =>
+          onChange(
+            value === ALL
+              ? NO_SIGNAL
+              : { signalChannel: String(value), signalKind: kind ?? 'rating' }
+          )
+        }
+      >
+        <SelectTrigger aria-label={t('signals.filterChannel')} size="sm" />
+        <SelectContent>
+          <SelectItem value={ALL}>{t('signals.anyChannel')}</SelectItem>
+          {channels.map(channel => (
+            <SelectItem key={channel.code} value={channel.code}>
+              {channel.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {search.signalChannel !== undefined && kind !== undefined && (
+        <>
+          <Select
+            items={SIGNAL_KINDS.map(one => ({ value: one, label: kindLabel(one) }))}
+            value={kind}
+            onValueChange={value =>
+              onChange({
+                ...NO_SIGNAL,
+                signalChannel: search.signalChannel,
+                signalKind: value as SignalKind
+              })
+            }
+          >
+            <SelectTrigger aria-label={t('signals.filterKind')} size="sm" />
+            <SelectContent>
+              {SIGNAL_KINDS.map(one => (
+                <SelectItem key={one} value={one}>
+                  {kindLabel(one)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {kind === 'listing_status' ? (
+            <div className={styles.values}>
+              {LISTING_STATUSES.map(status => (
+                <Choice
+                  key={status}
+                  label={statusLabel(status)}
+                  chosen={chosenStatuses.includes(status)}
+                  onChoose={chosen => {
+                    const next = chosen
+                      ? [...chosenStatuses, status]
+                      : chosenStatuses.filter(one => one !== status);
+                    onChange({ signalStatuses: next.length === 0 ? undefined : next });
+                  }}
+                />
+              ))}
+            </div>
+          ) : (
+            <>
+              <div className={styles.range}>
+                {bound('min', t('signals.atLeast'))}
+                {bound('max', t('signals.atMost'))}
+                {kind === 'return_rate' && <span className={styles.count}>%</span>}
+              </div>
+              <div className={styles.values}>
+                <Choice
+                  label={t('signals.sortLowest')}
+                  chosen={search.signalSort === 'asc'}
+                  onChoose={chosen => onChange({ signalSort: chosen ? 'asc' : undefined })}
+                />
+                <Choice
+                  label={t('signals.sortHighest')}
+                  chosen={search.signalSort === 'desc'}
+                  onChoose={chosen => onChange({ signalSort: chosen ? 'desc' : undefined })}
+                />
+              </div>
+            </>
+          )}
+          <p className={styles.note}>{t('signals.filterNote')}</p>
+        </>
+      )}
+    </>
+  );
+};
+
 /** Every attribute that can be a facet, to pick the ones to add by. */
 const AddFacet = ({
   candidates,
@@ -580,6 +718,7 @@ export const FacetPanel = ({
   candidates,
   scorings,
   scoring,
+  channels,
   locales,
   catalogs,
   anyFilter,
@@ -593,6 +732,7 @@ export const FacetPanel = ({
   candidates: readonly Attribute[];
   scorings: readonly { value: string; label: string }[];
   scoring: string | undefined;
+  channels: readonly { code: string; label: string }[];
   locales: readonly { code: string; label: string }[];
   catalogs: readonly { code: string; label: string }[];
   anyFilter: boolean;
@@ -698,6 +838,18 @@ export const FacetPanel = ({
         }
       >
         <Completeness scorings={scorings} scoring={scoring} search={search} onChange={change} />
+      </Facet>
+    ),
+    channels.length > 0 && found(t('signals.filter')) && (
+      <Facet
+        key="signals"
+        title={t('signals.filter')}
+        defaultOpen={search.signalChannel !== undefined}
+        forceOpen={needle !== ''}
+        selected={search.signalChannel !== undefined}
+        onClear={() => change(NO_SIGNAL)}
+      >
+        <SignalFilter channels={channels} search={search} onChange={change} />
       </Facet>
     ),
     locales.length > 0 && found(t('catalog.translation')) && (

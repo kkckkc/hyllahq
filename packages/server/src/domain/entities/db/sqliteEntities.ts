@@ -1,4 +1,6 @@
 import { DatabaseError } from '../../../db/databaseError';
+import { signalSearchOf, type SignalSearch } from './signalSearch';
+import { isHigherWorse } from '@hyllahq/api-types/signalsContract';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
   EntitiesDatabase,
@@ -457,6 +459,43 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
     };
   }
 
+  /**
+   * The latest value of the signal of each record and variant below it, as rows of `root_id`,
+   * `value_number` and `value_text`, for the roots of the entity type.
+   */
+  private signalRows(workspaceId: string, entityTypeId: string, signal: SignalSearch) {
+    const params: unknown[] = [
+      workspaceId,
+      entityTypeId,
+      workspaceId,
+      workspaceId,
+      signal.channel,
+      signal.kind
+    ];
+    let locale = '';
+    if (signal.locale !== undefined) {
+      locale = 'AND s.locale = ?';
+      params.push(signal.locale);
+    } else if (signal.reach !== undefined) {
+      locale = 'AND s.locale IN (SELECT value FROM json_each(?))';
+      params.push(JSON.stringify(['', ...signal.reach]));
+    }
+    return {
+      sql: `(WITH RECURSIVE tree(root_id, id) AS (
+          SELECT id, id FROM entity
+            WHERE workspace_id = ? AND entity_type_id = ? AND parent_id IS NULL
+          UNION ALL SELECT t.root_id, c.id FROM tree t JOIN entity c ON c.parent_id = t.id
+            WHERE c.workspace_id = ?)
+        SELECT t.root_id AS root_id, s.value_number AS value_number, s.value_text AS value_text
+        FROM tree t JOIN channel_signal s ON s.workspace_id = ? AND s.entity_id = t.id
+          AND s.channel_code = ? AND s.kind = ? ${locale}
+        WHERE s.date = (SELECT MAX(d.date) FROM channel_signal d
+          WHERE d.workspace_id = s.workspace_id AND d.entity_id = s.entity_id
+            AND d.channel_code = s.channel_code AND d.locale = s.locale AND d.kind = s.kind))`,
+      params
+    };
+  }
+
   /** The conditions of a search over root entities, aliased `e`. */
   private searchConditions(workspaceId: string, asked: EntityMatchFilter) {
     const filter = withoutImpliedReach(asked);
@@ -551,8 +590,31 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
       conditions.push(condition.sql);
       params.push(...condition.params);
     }
+    const signal = signalSearchOf(filter);
+    const signalRows =
+      signal === null ? null : this.signalRows(workspaceId, filter.entity_type_id, signal);
+    if (signal !== null && signalRows !== null && signal.narrows) {
+      const tests: string[] = [];
+      const testParams: unknown[] = [];
+      if (signal.statuses !== undefined) {
+        tests.push('r.value_text IN (SELECT value FROM json_each(?))');
+        testParams.push(JSON.stringify(signal.statuses));
+      }
+      if (signal.min !== undefined) {
+        tests.push('r.value_number >= ?');
+        testParams.push(signal.min);
+      }
+      if (signal.max !== undefined) {
+        tests.push('r.value_number <= ?');
+        testParams.push(signal.max);
+      }
+      conditions.push(
+        `e.id IN (SELECT r.root_id FROM ${signalRows.sql} r WHERE ${tests.join(' AND ')})`
+      );
+      params.push(...signalRows.params, ...testParams);
+    }
     const where = conditions.join(' AND ');
-    return { where, params, titled, scored, scoreSql, scoreParams };
+    return { where, params, titled, scored, scoreSql, scoreParams, signal, signalRows };
   }
 
   async countFacets(workspaceId: string, asked: EntityMatchFilter, facetIds: readonly string[]) {
@@ -734,22 +796,38 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
   }
 
   async searchEntities(workspaceId: string, filter: EntitySearchFilter) {
-    const { where, params, titled, scored, scoreSql, scoreParams } = this.searchConditions(
-      workspaceId,
-      filter
-    );
+    const { where, params, titled, scored, scoreSql, scoreParams, signal, signalRows } =
+      this.searchConditions(workspaceId, filter);
+    // The worst latest value among the record and its variants, for sorting and showing
+    const numeric = signal !== null && signal.kind !== 'listing_status';
+    const worst = numeric && isHigherWorse(signal.kind) ? 'MAX' : 'MIN';
+    const joined = numeric && signalRows !== null;
+    const signalJoin = joined
+      ? `LEFT JOIN (SELECT r.root_id AS root_id, ${worst}(r.value_number) AS signal
+           FROM ${signalRows.sql} r GROUP BY r.root_id) sg ON sg.root_id = e.id`
+      : '';
+    const signalParams = joined ? signalRows.params : [];
+    const sorted = joined && signal.sort !== undefined;
+    const direction = signal?.sort === 'desc' ? 'DESC' : 'ASC';
+    const pageOrder = sorted
+      ? `signal IS NULL, signal ${direction}, created_at, id`
+      : 'created_at, id';
+    const outerOrder = sorted
+      ? `page.signal IS NULL, page.signal ${direction}, e.created_at, e.id`
+      : 'e.created_at, e.id';
     // The matches are worked out once, then counted and paged
     const rows = this.all(
-      `WITH matched AS MATERIALIZED (SELECT e.id, e.created_at FROM entity e WHERE ${where}),
-       page AS (SELECT id, (SELECT COUNT(*) FROM matched) AS total FROM matched
-         ORDER BY created_at, id LIMIT ? OFFSET ?)
+      `WITH matched AS MATERIALIZED (SELECT e.id, e.created_at, ${joined ? 'sg.signal' : 'NULL'} AS signal
+         FROM entity e ${signalJoin} WHERE ${where}),
+       page AS (SELECT id, signal, created_at, (SELECT COUNT(*) FROM matched) AS total
+         FROM matched ORDER BY ${pageOrder} LIMIT ? OFFSET ?)
        SELECT e.*, f.label AS family_label, ${scored ? scoreSql : 'NULL'} AS completeness,
-         page.total
+         page.signal AS signal, page.total
        FROM page
        JOIN entity e ON e.workspace_id = ? AND e.id = page.id
        JOIN family f ON f.workspace_id = e.workspace_id AND f.id = e.family_id
-       ORDER BY e.created_at, e.id`,
-      [...params, filter.limit, filter.offset, ...scoreParams, workspaceId],
+       ORDER BY ${outerOrder}`,
+      [...signalParams, ...params, filter.limit, filter.offset, ...scoreParams, workspaceId],
       row => row
     );
     // A page past the end has no row to carry the total
@@ -769,11 +847,12 @@ export class SqliteEntitiesDatabase extends SqliteDatabaseBase implements Entiti
 
     return {
       total,
-      items: rows.map(({ family_label, completeness, ...row }) => ({
+      items: rows.map(({ family_label, completeness, signal: worstSignal, ...row }) => ({
         entity: mapEntity(row),
         family_label: family_label as string,
         title: titles.get(row['id'] as string) ?? null,
-        completeness: completeness === null ? null : Number(completeness)
+        completeness: completeness === null ? null : Number(completeness),
+        signal: worstSignal === null ? null : Number(worstSignal)
       }))
     };
   }

@@ -26,7 +26,14 @@ export const filterOf = (search: CatalogSearch): EntitySearchFilterInput =>
       outdated_locale: search.outdated,
       completeness_channel: search.completenessChannel,
       completeness_locale: search.completenessLocale,
-      completeness_max: search.incomplete ? 99 : undefined
+      completeness_max: search.incomplete ? 99 : undefined,
+      signal_channel: search.signalChannel,
+      signal_kind: search.signalKind,
+      signal_locale: search.signalLocale,
+      signal_statuses: search.signalStatuses,
+      signal_min: search.signalMin,
+      signal_max: search.signalMax,
+      signal_sort: search.signalSort
     })
   );
 
@@ -48,5 +55,12 @@ export const searchOf = (
     completenessChannel: filter.completeness_channel,
     completenessLocale: filter.completeness_locale,
     incomplete: filter.completeness_max === undefined ? undefined : true,
+    signalChannel: filter.signal_channel,
+    signalKind: filter.signal_kind,
+    signalLocale: filter.signal_locale,
+    signalStatuses: filter.signal_statuses,
+    signalMin: filter.signal_min,
+    signalMax: filter.signal_max,
+    signalSort: filter.signal_sort,
     columns: columns ?? undefined
   });
