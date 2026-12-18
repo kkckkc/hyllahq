@@ -32,6 +32,9 @@ const currentUserSchema = z.object({
     .boolean()
     .describe('False when an external identity provider owns the account'),
   can_manage_users: z.boolean().describe('True for administrators when users are managed here'),
+  supplier_only: z
+    .boolean()
+    .describe('Belongs to a supplier and has no access to a workspace: for the supplier portal'),
   ui_language: uiLanguageSchema.nullable().describe('Interface language; null until chosen'),
   time_zone: z.string().nullable().describe('IANA time zone name; null until chosen'),
   format_locale: formatLocaleSchema

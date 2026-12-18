@@ -1,0 +1,101 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+}
+
+.brand {
+  font-weight: 600;
+}
+
+.main {
+  flex: 1;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1.25rem;
+}
+
+.muted {
+  color: var(--color-foreground-muted);
+}
+
+.instructions {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.records {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.record {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.875rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.recordHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.recordTitle {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.75rem;
+}
+
+.error {
+  color: var(--color-foreground-danger, #b42318);
+}
+
+.ok {
+  color: var(--color-foreground-muted);
+}
+
+.rejection {
+  margin: 0;
+  color: var(--color-foreground-danger, #b42318);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.select {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}

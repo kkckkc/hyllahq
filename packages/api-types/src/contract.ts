@@ -48,6 +48,8 @@ import { rulesContract } from './rulesContract';
 import { savedViewsContract } from './savedViewsContract';
 import { serviceAccountsContract } from './serviceAccountsContract';
 import { signalAlertsContract } from './signalAlertsContract';
+import { supplierPortalContract } from './supplierPortalContract';
+import { suppliersContract } from './suppliersContract';
 import { signalsContract } from './signalsContract';
 import { requirementsContract } from './requirementsContract';
 import { usersContract } from './usersContract';
@@ -105,6 +107,8 @@ export const protectedContract = {
   ...readinessContract,
   ...signalsContract,
   ...signalAlertsContract,
+  ...suppliersContract,
+  ...supplierPortalContract,
   ...qualityContract,
   ...auditContract,
   ...historyContract,

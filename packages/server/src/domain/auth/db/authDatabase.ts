@@ -118,6 +118,8 @@ export type InviteDb = {
   expires_at: Date;
   sent_at: Date | null;
   send_failed: boolean;
+  /** Set for an invite to a supplier of the workspace, which gives no role in it. */
+  supplier_id: string | null;
 };
 
 export type InviteDbUpdate = Partial<
@@ -200,8 +202,10 @@ export type AuthDatabase = {
   getInvite(id: string): Promise<InviteDb | null>;
   getInviteByTokenHash(tokenHash: string): Promise<InviteDb | null>;
   getPendingInvite(workspaceId: string, email: string): Promise<InviteDb | null>;
-  /** The invites that are pending or were declined, oldest first. */
+  /** The invites to members that are pending or were declined, oldest first. */
   listOpenInvites(workspaceId: string): Promise<InviteDb[]>;
+  /** The invites to a supplier that are pending or were declined, oldest first. */
+  listSupplierInvites(supplierId: string): Promise<InviteDb[]>;
   updateInvite(id: string, changes: InviteDbUpdate): Promise<void>;
   /**
    * Gives an invite that is in one of the states `from` its final state. Returns false if it was

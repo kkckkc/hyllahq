@@ -62,7 +62,10 @@ const checkInvitedGrants = async (db: DatabaseAdapter, workspace: string, grants
 const openInviteOf = async (db: DatabaseAdapter, workspace: string, id: string) => {
   const invite = await db.auth.getInvite(id);
   const open = invite?.status === 'pending' || invite?.status === 'declined';
-  return found(open && invite.workspace_id === workspace ? invite : null, 'Invite not found');
+  return found(
+    open && invite.workspace_id === workspace && invite.supplier_id === null ? invite : null,
+    'Invite not found'
+  );
 };
 
 const recordInviteEvent = (
@@ -117,7 +120,8 @@ const router = base.router({
         created_at: now,
         expires_at: new Date(now.getTime() + INVITE_TTL_MS),
         sent_at: null,
-        send_failed: false
+        send_failed: false,
+        supplier_id: null
       };
       await db.core.transaction(async tx => {
         const pending = await tx.auth.getPendingInvite(workspace, email);

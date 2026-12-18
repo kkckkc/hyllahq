@@ -27,6 +27,11 @@ const useEnterWorkspace = () => {
   const queryClient = useQueryClient();
   return async ({ workspace_id }: { workspace_id: string }) => {
     queryClient.clear();
+    // Someone invited to a supplier has no workspace to enter, only the portal
+    if ((await queryClient.fetchQuery(currentUserQuery))?.supplier_only) {
+      await navigate({ to: '/supplier' });
+      return;
+    }
     await navigate({ to: '/$workspace', params: { workspace: workspace_id } });
   };
 };

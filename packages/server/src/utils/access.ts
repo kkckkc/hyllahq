@@ -37,6 +37,12 @@ export const checkCaller = (
     if (byToken) throw forbidden('Not available to API tokens');
     return false;
   }
+  if (spec === 'supplier') {
+    // Whether the person belongs to a supplier is found by the portal handlers, which only ever
+    // read what is theirs
+    if (byToken) throw forbidden('Not available to API tokens');
+    return false;
+  }
   if (spec === 'admin') {
     if (byToken) throw forbidden('Not available to API tokens');
     if (!user.is_admin) throw forbidden('Administrator access required');
