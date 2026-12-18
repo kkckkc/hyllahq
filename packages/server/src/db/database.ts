@@ -23,6 +23,7 @@ import type { EntitiesDatabase } from '../domain/entities/db/entitiesDatabase';
 import type { DeliveriesDatabase } from '../domain/deliveries/db/deliveriesDatabase';
 import type { RejectionsDatabase } from '../domain/rejections/db/rejectionsDatabase';
 import type { SignalAlertsDatabase } from '../domain/signals/db/signalAlertsDatabase';
+import type { SuppliersDatabase } from '../domain/suppliers/db/suppliersDatabase';
 import type { SignalsDatabase } from '../domain/signals/db/signalsDatabase';
 import type { ExternalIdentifiersDatabase } from '../domain/externalIdentifiers/db/externalIdentifiersDatabase';
 import type { LocalesDatabase } from '../domain/locales/db/localesDatabase';
@@ -74,6 +75,7 @@ export type DatabaseAdapter = {
   rejections: RejectionsDatabase;
   signals: SignalsDatabase;
   signalAlerts: SignalAlertsDatabase;
+  suppliers: SuppliersDatabase;
   externalIdentifiers: ExternalIdentifiersDatabase;
   variants: VariantsDatabase;
   categories: CategoriesDatabase;

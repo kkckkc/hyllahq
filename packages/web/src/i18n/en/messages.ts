@@ -1,5 +1,6 @@
 import { tasks } from './tasks';
 import { signals } from './signals';
+import { suppliers } from './suppliers';
 import { systemRoles } from './systemRoles';
 import { components } from './components';
 import { ai } from './ai';
@@ -49,6 +50,7 @@ import { workspaces } from './workspaces';
 export const en = {
   tasks,
   signals,
+  suppliers,
   systemRoles,
   components,
   ai,

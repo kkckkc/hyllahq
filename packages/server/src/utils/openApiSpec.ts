@@ -37,6 +37,7 @@ export const describeAccess = (spec: AccessSpec | undefined) => {
   if (spec === 'authenticated') return 'Access: any signed in user or API token.';
   if (spec === 'session') return 'Access: a signed in person; API tokens are refused.';
   if (spec === 'admin') return 'Access: platform administrators; API tokens are refused.';
+  if (spec === 'supplier') return 'Access: a person of a supplier; API tokens are refused.';
   const tokens = spec.session === true ? '; API tokens are refused' : '';
   return `Access: \`${spec.capability}\` in the workspace${tokens}.`;
 };

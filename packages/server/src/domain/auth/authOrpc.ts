@@ -6,6 +6,7 @@ import { implement, ORPCError } from '@orpc/server';
 import { getCookie, type H3Event } from 'h3';
 import type { AppDependencies } from '../../app';
 import { isDevUserSwitcherEnabled, isEmailAvailable } from '../../config';
+import type { DatabaseAdapter } from '../../db/database';
 import type { AuthenticatedEvent } from '../../middleware/auth';
 import { createClientIpResolver, ipThrottleKey } from '../../utils/clientIp';
 import { clearAuthCookies, REFRESH_TOKEN_COOKIE, setAuthCookies } from '../../utils/cookies';
@@ -263,8 +264,16 @@ const publicAuthRouter = publicRouter.router({
 
 type ProtectedContext = AppDependencies & { event: AuthenticatedEvent };
 
-const toCurrentUser = (user: UserDbResult, authMode: AppDependencies['config']['authMode']) => {
+const toCurrentUser = async (
+  db: DatabaseAdapter,
+  user: UserDbResult,
+  authMode: AppDependencies['config']['authMode']
+) => {
   const local = authMode === 'local';
+  const supplierOnly =
+    !user.is_admin &&
+    (await db.suppliers.listSuppliersOfUser(user.id)).length > 0 &&
+    (await db.workspaces.listUserGrants(user.id)).length === 0;
   return {
     id: user.id,
     username: user.username,
@@ -274,6 +283,7 @@ const toCurrentUser = (user: UserDbResult, authMode: AppDependencies['config']['
     is_admin: user.is_admin,
     can_change_password: local && user.auth_provider === 'local',
     can_manage_users: local && user.is_admin,
+    supplier_only: supplierOnly,
     // Only supported values, in case one has been withdrawn since it was chosen
     ui_language: uiLanguageSchema.safeParse(user.ui_language).data ?? null,
     time_zone: user.time_zone,
@@ -288,7 +298,7 @@ const protectedRouter = implement(authProtectedContract)
 const protectedAuthRouter = protectedRouter.router({
   session: {
     me: protectedRouter.session.me.handler(({ context }) =>
-      toCurrentUser(context.event.context.user, context.config.authMode)
+      toCurrentUser(context.db, context.event.context.user, context.config.authMode)
     ),
 
     updatePreferences: protectedRouter.session.updatePreferences.handler(
@@ -299,7 +309,7 @@ const protectedAuthRouter = protectedRouter.router({
           new Date()
         );
         if (!user) throw new ORPCError('NOT_FOUND', { message: 'User not found' });
-        return toCurrentUser(user, context.config.authMode);
+        return toCurrentUser(context.db, user, context.config.authMode);
       }
     ),
 

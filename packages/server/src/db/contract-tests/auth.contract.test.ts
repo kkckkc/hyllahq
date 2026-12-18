@@ -355,6 +355,7 @@ for (const { driver, create, skip } of databases) {
       expires_at: new Date(now.getTime() + 60_000),
       sent_at: null,
       send_failed: false,
+      supplier_id: null,
       ...overrides
     });
 

@@ -342,6 +342,15 @@ export const PAGES = [
     to: '/$workspace/settings/webhooks'
   },
   {
+    id: 'suppliers',
+    get label() {
+      return t('suppliers.title');
+    },
+    section: 'settings',
+    to: '/$workspace/settings/suppliers',
+    visible: canManageMembers
+  },
+  {
     id: 'ai',
     get label() {
       return t('ai.title');

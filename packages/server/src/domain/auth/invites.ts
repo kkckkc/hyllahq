@@ -47,6 +47,13 @@ const requireOpenInvite = async (db: DatabaseAdapter, token: string) => {
 const redeem = async (tx: DatabaseAdapter, invite: InviteDb, user: UserDbResult) => {
   // First, so that of two concurrent accepts only one gets further
   if (!(await tx.auth.closeInvite(invite.id, 'accepted'))) throw unavailable();
+  if (invite.supplier_id !== null) {
+    // A supplier's person belongs to the supplier and has no role in the workspace
+    const supplier = await tx.suppliers.getSupplier(invite.workspace_id, invite.supplier_id);
+    if (supplier === null) throw unavailable();
+    await tx.suppliers.addSupplierUser(supplier.id, user.id, new Date());
+    return;
+  }
   const held = await tx.workspaces.listUserGrants(user.id, invite.workspace_id);
   if (held.length === 0) {
     try {

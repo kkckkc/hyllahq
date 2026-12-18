@@ -766,6 +766,23 @@
     - @id:hh.catalogs.derived-workspaces @status:planned
       A workspace can receive a published selection of data from another workspace and manage its own data from there.
 
+  - @id:hh.suppliers
+    Outside suppliers deliver and correct product data themselves in a limited portal.
+    - @id:hh.suppliers.management
+      Workspace administrators set up suppliers (a name and a code that names the source `supplier:<code>`), assign
+      the records each is responsible for, and invite its people by email. A supplier's people have no access to the
+      workspace itself, only to the portal.
+
+    - @id:hh.suppliers.data-requests
+      The team asks a supplier for values: a data request names the attributes (and locales) asked for, the records,
+      a due date and instructions. A CSV file template with a row per record can be downloaded, and a request can be
+      closed. Progress shows how many records were sent and how many were rejected.
+
+    - @id:hh.suppliers.portal
+      People of a supplier sign in to a portal that shows only their own requests, records and the values asked for.
+      Values are checked while typed, and are sent per record for review as change requests, so nothing is applied
+      before someone approves it. A rejected record comes back with the reason and can be corrected and sent again.
+
   - @id:hh.integration
     Product data can be exchanged with other systems.
     - @id:hh.integration.rest-api

@@ -319,8 +319,8 @@ export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDataba
   async createInvite(invite: InviteDb) {
     this.run(
       `INSERT INTO auth_invite (id, workspace_id, email, roles, scoped_roles, token_hash, status,
-         invited_by, created_at, expires_at, sent_at, send_failed)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         invited_by, created_at, expires_at, sent_at, send_failed, supplier_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         invite.id,
         invite.workspace_id,
@@ -333,7 +333,8 @@ export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDataba
         invite.created_at.toISOString(),
         invite.expires_at.toISOString(),
         invite.sent_at?.toISOString() ?? null,
-        invite.send_failed ? 1 : 0
+        invite.send_failed ? 1 : 0,
+        invite.supplier_id
       ]
     );
   }
@@ -356,9 +357,19 @@ export class SqliteAuthDatabase extends SqliteDatabaseBase implements AuthDataba
 
   async listOpenInvites(workspaceId: string) {
     return this.all(
-      `SELECT * FROM auth_invite WHERE workspace_id = ? AND status IN ('pending', 'declined')
+      `SELECT * FROM auth_invite
+       WHERE workspace_id = ? AND supplier_id IS NULL AND status IN ('pending', 'declined')
        ORDER BY created_at, id`,
       [workspaceId],
+      mapInvite
+    );
+  }
+
+  async listSupplierInvites(supplierId: string) {
+    return this.all(
+      `SELECT * FROM auth_invite WHERE supplier_id = ? AND status IN ('pending', 'declined')
+       ORDER BY created_at, id`,
+      [supplierId],
       mapInvite
     );
   }

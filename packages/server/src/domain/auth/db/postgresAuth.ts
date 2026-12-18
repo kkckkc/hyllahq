@@ -279,7 +279,17 @@ export class PostgresAuthDatabase extends PostgresDatabaseBase implements AuthDa
   async listOpenInvites(workspaceId: string) {
     const rows = await this.sql<InviteRow[]>`
       SELECT * FROM auth_invite
-      WHERE workspace_id = ${workspaceId} AND status IN ('pending', 'declined')
+      WHERE workspace_id = ${workspaceId} AND supplier_id IS NULL
+        AND status IN ('pending', 'declined')
+      ORDER BY created_at, id
+    `.catch(normalizePostgresError);
+    return rows.map(mapInvite);
+  }
+
+  async listSupplierInvites(supplierId: string) {
+    const rows = await this.sql<InviteRow[]>`
+      SELECT * FROM auth_invite
+      WHERE supplier_id = ${supplierId} AND status IN ('pending', 'declined')
       ORDER BY created_at, id
     `.catch(normalizePostgresError);
     return rows.map(mapInvite);

@@ -44,6 +44,8 @@ import { createCompletenessHandler } from './domain/completeness/completenessOrp
 import { createValidationHandler } from './domain/validation/validationOrpc';
 import { createChannelReadinessHandler } from './domain/readiness/readinessOrpc';
 import { createSignalAlertsHandler } from './domain/signals/signalAlertsOrpc';
+import { createSupplierPortalHandler } from './domain/suppliers/supplierPortalOrpc';
+import { createSuppliersHandler } from './domain/suppliers/suppliersOrpc';
 import { createSignalsHandler } from './domain/signals/signalsOrpc';
 import { createValuesHandler } from './domain/values/valuesOrpc';
 import { createChangeRequestsHandler } from './domain/changeRequests/changeRequestsOrpc';
@@ -138,6 +140,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createApiTokensHandler(deps));
   app.use(createUsersHandler(deps));
   app.use(createJobsHandler(deps.db));
+  app.use(createSupplierPortalHandler(deps));
   app.use(createWorkspaceAccessMiddleware(deps.db));
   app.use(createMcpRoute(deps.db, storage));
   app.use(createWorkspaceHandler(deps.db));
@@ -156,6 +159,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createChannelReadinessHandler(deps.db));
   app.use(createSignalsHandler(deps.db));
   app.use(createSignalAlertsHandler(deps.db));
+  app.use(createSuppliersHandler(deps));
   app.use(createCompletenessHandler(deps.db));
   app.use(createHomeHandler(deps.db));
   app.use(createQualityHandler(deps.db, deps.config.spellCheck.provider));

@@ -20,6 +20,11 @@ import { CategoryTreePage } from './categories/CategoryTreePage';
 import { LocalesPage } from './locales/LocalesPage';
 import { RulesPage } from './rules/RulesPage';
 import { MembersPage } from './members/MembersPage';
+import { PortalRequestPage } from './supplierPortal/PortalRequestPage';
+import { PortalRequestsPage } from './supplierPortal/PortalRequestsPage';
+import { PortalShell } from './supplierPortal/PortalShell';
+import { SupplierPage } from './suppliers/SupplierPage';
+import { SuppliersPage } from './suppliers/SuppliersPage';
 import { UsersPage } from './users/UsersPage';
 import { AuditLogPage } from './audit/AuditLogPage';
 import { JobsPage } from './jobs/JobsPage';
@@ -126,6 +131,9 @@ const rootIndexRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/',
   beforeLoad: async () => {
+    if ((await queryClient.ensureQueryData(currentUserQuery))?.supplier_only) {
+      throw redirect({ to: '/supplier' });
+    }
     const workspace = pickWorkspace(
       await queryClient.ensureQueryData(workspacesQuery),
       lastWorkspace.get()
@@ -139,7 +147,31 @@ const rootIndexRoute = createRoute({
 const workspacesRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/workspaces',
+  beforeLoad: async () => {
+    if ((await queryClient.ensureQueryData(currentUserQuery))?.supplier_only) {
+      throw redirect({ to: '/supplier' });
+    }
+  },
   component: WorkspacesPage
+});
+
+// The supplier portal: for people of a supplier, who have no access to a workspace
+const portalRoute = createRoute({
+  getParentRoute: () => protectedRoute,
+  path: '/supplier',
+  component: PortalShell
+});
+
+const portalIndexRoute = createRoute({
+  getParentRoute: () => portalRoute,
+  path: '/',
+  component: PortalRequestsPage
+});
+
+const portalRequestRoute = createRoute({
+  getParentRoute: () => portalRoute,
+  path: 'requests/$requestId',
+  component: () => <PortalRequestPage requestId={portalRequestRoute.useParams().requestId} />
 });
 
 const newWorkspaceRoute = createRoute({
@@ -157,6 +189,9 @@ const workspaceRoute = createRoute({
   getParentRoute: () => protectedRoute,
   path: '/$workspace',
   beforeLoad: async ({ params }) => {
+    if ((await queryClient.ensureQueryData(currentUserQuery))?.supplier_only) {
+      throw redirect({ to: '/supplier' });
+    }
     const known = (workspaces: Workspace[]) =>
       workspaces.some(workspace => workspace.id === params.workspace);
     // A workspace the user was added to, or created, since the list was loaded is not in it yet
@@ -472,6 +507,20 @@ const membersRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: '/members',
   component: MembersPage
+});
+
+const suppliersRoute = createRoute({
+  beforeLoad: requireCan('members.manage'),
+  getParentRoute: () => settingsRoute,
+  path: '/suppliers',
+  component: SuppliersPage
+});
+
+const supplierRoute = createRoute({
+  beforeLoad: requireCan('members.manage'),
+  getParentRoute: () => settingsRoute,
+  path: '/suppliers/$supplierId',
+  component: () => <SupplierPage supplierId={supplierRoute.useParams().supplierId} />
 });
 
 const serviceAccountsRoute = createRoute({
@@ -796,6 +845,7 @@ export const router = createRouter({
       rootIndexRoute,
       workspacesRoute,
       newWorkspaceRoute,
+      portalRoute.addChildren([portalIndexRoute, portalRequestRoute]),
       workspaceRoute.addChildren([
         homeRoute,
         accountRoute,
@@ -838,6 +888,8 @@ export const router = createRouter({
           settingsIndexRoute,
           localesRoute,
           membersRoute,
+          suppliersRoute,
+          supplierRoute,
           serviceAccountsRoute,
           usersRoute,
           apiTokensRoute,

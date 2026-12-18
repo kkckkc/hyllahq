@@ -7,6 +7,7 @@ import type { Capability } from './permissions';
  * - `authenticated`: any signed in user, or an API token
  * - `session`: a user signed in as a person; an API token is refused. For account operations
  * - `admin`: platform administrators
+ * - `supplier`: a person who belongs to a supplier, for the supplier portal; an API token is refused
  * - `{ capability }`: users who hold it in the workspace of the path
  * - `{ capability, entity }`: as above, and for a capability a grant can be limited to a catalog,
  *   the user must also hold it for each record named by these input fields (a field that is
@@ -23,6 +24,7 @@ export type AccessSpec =
   | 'authenticated'
   | 'session'
   | 'admin'
+  | 'supplier'
   | {
       capability: Capability;
       entity?: readonly string[];
