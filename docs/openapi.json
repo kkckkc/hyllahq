@@ -33074,6 +33074,1336 @@
         }
       }
     },
+    "/workspaces/{workspace}/lot-kinds": {
+      "get": {
+        "operationId": "lots.kinds",
+        "description": "Which attribute groups batches and serial items carry\n\nAccess: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kinds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "batch",
+                              "serial"
+                            ],
+                            "type": "string"
+                          },
+                          "group_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "The attribute groups whose attributes batches or serial items of the kind carry"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "group_ids"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "kinds"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/lot-kinds/{kind}": {
+      "put": {
+        "operationId": "lots.setKind",
+        "description": "Sets the attribute groups of a kind of lot\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "batch",
+                "serial"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "group_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "group_ids"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "batch",
+                        "serial"
+                      ],
+                      "type": "string"
+                    },
+                    "group_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The attribute groups whose attributes batches or serial items of the kind carry"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "group_ids"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/lots": {
+      "get": {
+        "operationId": "lots.list",
+        "description": "Pages through lots in id order. A user whose access is limited to catalogs must name the `entity_id`\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "batch",
+                "serial"
+              ],
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "active",
+                "archived"
+              ],
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "The `next` of the previous page"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "enum": [
+                              "batch",
+                              "serial"
+                            ],
+                            "type": "string"
+                          },
+                          "entity_id": {
+                            "type": "string",
+                            "description": "The product or variant the lot belongs to"
+                          },
+                          "code": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "description": "The batch or serial number; unique per product or variant and kind"
+                          },
+                          "parent_lot_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The batch a serial item belongs to; a batch of the same record"
+                          },
+                          "status": {
+                            "enum": [
+                              "active",
+                              "archived"
+                            ],
+                            "type": "string"
+                          },
+                          "identifiers": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "system": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The identifier system, such as erp or sscc"
+                                },
+                                "id": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "required": [
+                                "system",
+                                "id"
+                              ]
+                            }
+                          },
+                          "values": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "attribute_id": {
+                                  "type": "string"
+                                },
+                                "locale": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                },
+                                "channel": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64,
+                                  "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                                },
+                                "value": {}
+                              },
+                              "required": [
+                                "attribute_id",
+                                "locale",
+                                "channel"
+                              ]
+                            }
+                          },
+                          "created_at": {
+                            "type": "string"
+                          },
+                          "updated_at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "entity_id",
+                          "code",
+                          "parent_lot_id",
+                          "status",
+                          "identifiers",
+                          "values",
+                          "created_at",
+                          "updated_at"
+                        ]
+                      }
+                    },
+                    "next": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Pass as `after` for the next page; null at the end"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{entity_id}/lot-counts": {
+      "get": {
+        "operationId": "lots.count",
+        "description": "How many batches and serial items a record has\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batch": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "serial": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "batch",
+                    "serial"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/lots/{id}": {
+      "get": {
+        "operationId": "lots.get",
+        "description": "Access: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "batch",
+                        "serial"
+                      ],
+                      "type": "string"
+                    },
+                    "entity_id": {
+                      "type": "string",
+                      "description": "The product or variant the lot belongs to"
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "description": "The batch or serial number; unique per product or variant and kind"
+                    },
+                    "parent_lot_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The batch a serial item belongs to; a batch of the same record"
+                    },
+                    "status": {
+                      "enum": [
+                        "active",
+                        "archived"
+                      ],
+                      "type": "string"
+                    },
+                    "identifiers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "system": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The identifier system, such as erp or sscc"
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "system",
+                          "id"
+                        ]
+                      }
+                    },
+                    "values": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "value": {}
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locale",
+                          "channel"
+                        ]
+                      }
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "entity_id",
+                    "code",
+                    "parent_lot_id",
+                    "status",
+                    "identifiers",
+                    "values",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "lots.update",
+        "description": "Changes the status or values of a lot; a null value removes it\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "active",
+                      "archived"
+                    ],
+                    "type": "string"
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "attribute_id": {
+                          "type": "string"
+                        },
+                        "locale": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                          "default": "*"
+                        },
+                        "channel": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                          "default": "*"
+                        },
+                        "value": {
+                          "description": "null removes the value"
+                        }
+                      },
+                      "required": [
+                        "attribute_id"
+                      ]
+                    },
+                    "default": []
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "batch",
+                        "serial"
+                      ],
+                      "type": "string"
+                    },
+                    "entity_id": {
+                      "type": "string",
+                      "description": "The product or variant the lot belongs to"
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "description": "The batch or serial number; unique per product or variant and kind"
+                    },
+                    "parent_lot_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The batch a serial item belongs to; a batch of the same record"
+                    },
+                    "status": {
+                      "enum": [
+                        "active",
+                        "archived"
+                      ],
+                      "type": "string"
+                    },
+                    "identifiers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "system": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The identifier system, such as erp or sscc"
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "system",
+                          "id"
+                        ]
+                      }
+                    },
+                    "values": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "value": {}
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locale",
+                          "channel"
+                        ]
+                      }
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "entity_id",
+                    "code",
+                    "parent_lot_id",
+                    "status",
+                    "identifiers",
+                    "values",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "lots.delete",
+        "description": "Deletes a lot, its values and identifiers; refused while serial items belong to it\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{entity_id}/lots": {
+      "post": {
+        "operationId": "lots.create",
+        "description": "Records a batch or serial item under a product or variant\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "batch",
+                      "serial"
+                    ],
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The batch or serial number; unique per product or variant and kind"
+                  },
+                  "parent_lot_id": {
+                    "type": "string"
+                  },
+                  "identifiers": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "system": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The identifier system, such as erp or sscc"
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "system",
+                        "id"
+                      ]
+                    },
+                    "default": []
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "attribute_id": {
+                          "type": "string"
+                        },
+                        "locale": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                          "default": "*"
+                        },
+                        "channel": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                          "default": "*"
+                        },
+                        "value": {
+                          "description": "null removes the value"
+                        }
+                      },
+                      "required": [
+                        "attribute_id"
+                      ]
+                    },
+                    "default": []
+                  }
+                },
+                "required": [
+                  "kind",
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "batch",
+                        "serial"
+                      ],
+                      "type": "string"
+                    },
+                    "entity_id": {
+                      "type": "string",
+                      "description": "The product or variant the lot belongs to"
+                    },
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "description": "The batch or serial number; unique per product or variant and kind"
+                    },
+                    "parent_lot_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The batch a serial item belongs to; a batch of the same record"
+                    },
+                    "status": {
+                      "enum": [
+                        "active",
+                        "archived"
+                      ],
+                      "type": "string"
+                    },
+                    "identifiers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "system": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The identifier system, such as erp or sscc"
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "system",
+                          "id"
+                        ]
+                      }
+                    },
+                    "values": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "attribute_id": {
+                            "type": "string"
+                          },
+                          "locale": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "channel": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "A locale or channel code, or '*' for a value that is not scoped by it"
+                          },
+                          "value": {}
+                        },
+                        "required": [
+                          "attribute_id",
+                          "locale",
+                          "channel"
+                        ]
+                      }
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "entity_id",
+                    "code",
+                    "parent_lot_id",
+                    "status",
+                    "identifiers",
+                    "values",
+                    "created_at",
+                    "updated_at"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/lots/bulk": {
+      "post": {
+        "operationId": "lots.bulk",
+        "description": "Creates or updates lots, their identifiers and values in order. Each lot is written on its own, so one that fails does not stop the others. Unchanged values are skipped, so sending the same call again is safe\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dry_run": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Runs every check but saves nothing"
+                  },
+                  "lots": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ref": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "description": "Anything the client wants back with the result"
+                        },
+                        "match": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "entity_id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "batch",
+                                    "serial"
+                                  ],
+                                  "type": "string"
+                                },
+                                "code": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "entity_id",
+                                "kind",
+                                "code"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "identifier": {
+                                  "type": "object",
+                                  "properties": {
+                                    "system": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "The identifier system, such as erp or sscc"
+                                    },
+                                    "id": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "system",
+                                    "id"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "identifier"
+                              ]
+                            }
+                          ]
+                        },
+                        "create": {
+                          "type": "object",
+                          "properties": {
+                            "entity_id": {
+                              "type": "string"
+                            },
+                            "kind": {
+                              "enum": [
+                                "batch",
+                                "serial"
+                              ],
+                              "type": "string"
+                            },
+                            "code": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200,
+                              "description": "The batch or serial number; unique per product or variant and kind"
+                            },
+                            "parent_code": {
+                              "type": "string",
+                              "description": "The code of the batch of the same record, for a serial item"
+                            }
+                          },
+                          "required": [
+                            "entity_id",
+                            "kind",
+                            "code"
+                          ],
+                          "description": "Creates the lot when nothing matches; matched by identifier it is attached"
+                        },
+                        "status": {
+                          "enum": [
+                            "active",
+                            "archived"
+                          ],
+                          "type": "string"
+                        },
+                        "identifiers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "system": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "The identifier system, such as erp or sscc"
+                              },
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "system",
+                              "id"
+                            ]
+                          },
+                          "default": [],
+                          "description": "Added to the lot when not there"
+                        },
+                        "values": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "attribute_id": {
+                                "type": "string"
+                              },
+                              "locale": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "default": "*"
+                              },
+                              "channel": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "A locale or channel code, or '*' for a value that is not scoped by it",
+                                "default": "*"
+                              },
+                              "value": {
+                                "description": "null removes the value"
+                              }
+                            },
+                            "required": [
+                              "attribute_id"
+                            ]
+                          },
+                          "default": []
+                        }
+                      },
+                      "required": [
+                        "match"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "lots"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "index": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "ref": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "created",
+                              "updated",
+                              "unchanged",
+                              "error"
+                            ],
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "error": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "description": "not_found, forbidden, invalid or conflict"
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "field_errors": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                },
+                                "description": "The message per value, keyed `attribute_id:locale:channel`"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "index",
+                          "status"
+                        ]
+                      }
+                    },
+                    "counts": {
+                      "type": "object",
+                      "propertyNames": {
+                        "enum": [
+                          "created",
+                          "updated",
+                          "unchanged",
+                          "error"
+                        ],
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    }
+                  },
+                  "required": [
+                    "results",
+                    "counts"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/entities/{id}/values": {
       "get": {
         "operationId": "values.list",

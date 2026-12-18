@@ -225,6 +225,27 @@ went through can send it again. Webhook deliveries are at least once; dedupe the
    the feed, so nothing is missed.
 3. Write back with `POST …/records/bulk`, or push to an import source.
 
+## Batches and serial items
+
+A product or variant can hold lots: batches and serial items, kept apart from records so that any
+number of them leaves the record list and search untouched. A lot has a `kind` (`batch` or
+`serial`), a `code` that is unique per record and kind, `identifiers` (`system` and `id`, unique
+per system), `values` and a `status` (`active` or `archived`). A serial item may name a batch of
+the same record as its `parent_lot_id`. Which attributes a kind carries is set per kind under
+`PUT …/lot-kinds/{kind}` as attribute groups, and values are written like record values, at `*`
+for no locale or channel, but with one source and no proposals.
+
+- `GET …/lots` pages through lots in id order (`after`, `limit` up to 500), filtered by
+  `entity_id`, `kind`, `code` and `status`. A caller whose access is limited to catalogs must name
+  the `entity_id`.
+- `POST …/entities/{id}/lots`, `GET`, `PATCH` and `DELETE …/lots/{id}` work on one lot. A batch
+  with serial items cannot be deleted. `GET …/entities/{id}/lot-counts` counts them per kind.
+- `POST …/lots/bulk` takes `lots`, each with a `match` (by id, by `entity_id` with `kind` and
+  `code`, or by identifier), an optional `create`, `status`, `identifiers` and `values`, and works
+  like `…/records/bulk`: at most 500 lots and 10 000 values, each lot on its own, unchanged lots
+  reported as such, and `dry_run` to check without saving. Lot changes are not in the audit log or
+  the change feed yet.
+
 ## Not in bulk yet
 
 Deleting records, relations and categories have no bulk endpoints. Use the endpoints for one

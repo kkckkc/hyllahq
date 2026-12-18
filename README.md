@@ -524,6 +524,13 @@ family, parent, status, timestamps) are columns. Administrators manage types and
 `.../entities`. Plugins add types with a namespaced code (`<plugin>.<code>`); see
 [docs/plugins.md](docs/plugins.md).
 
+### Batches and serial items
+
+A product or variant can hold lots (batches and serial items) with their own codes, identifiers and
+attribute values, under `.../lots` and `.../entities/{id}/lots`, in bulk with `.../lots/bulk`.
+They are stored apart from entities so that any number of them leaves the record list and search
+untouched; see [docs/data-model.md](docs/data-model.md) and [docs/api.md](docs/api.md).
+
 ### Requirements, scope and dormant values
 
 Requirements say which attributes are required per channel. They are set on an entity type or a
