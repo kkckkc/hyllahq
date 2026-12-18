@@ -3,6 +3,13 @@ import type { DatabaseAdapter } from '../database';
 import { DatabaseError } from '../databaseError';
 import { databases } from './databases';
 
+const NO_LINK = {
+  gtin_attribute: null,
+  batch_attribute: null,
+  serial_attribute: null,
+  target_template: null
+};
+
 for (const { driver, create, skip } of databases) {
   describe.skipIf(skip)(`passports (${driver})`, () => {
     let db: DatabaseAdapter;
@@ -30,15 +37,22 @@ for (const { driver, create, skip } of databases) {
     it('sets, changes, lists and removes the settings of a channel', async () => {
       expect(await db.passports.getPassport('default', 'dpp')).toBeNull();
 
-      await db.passports.setPassport('default', { channel_code: 'dpp', public: false });
+      await db.passports.setPassport('default', { channel_code: 'dpp', public: false, ...NO_LINK });
       expect(await db.passports.getPassport('default', 'dpp')).toEqual({
         channel_code: 'dpp',
-        public: false
+        public: false,
+        ...NO_LINK
       });
 
-      await db.passports.setPassport('default', { channel_code: 'dpp', public: true });
+      const link = {
+        gtin_attribute: 'gtin',
+        batch_attribute: 'batch',
+        serial_attribute: null,
+        target_template: 'https://brand.example/p/{gtin}'
+      };
+      await db.passports.setPassport('default', { channel_code: 'dpp', public: true, ...link });
       expect(await db.passports.listPassports('default')).toEqual([
-        { channel_code: 'dpp', public: true }
+        { channel_code: 'dpp', public: true, ...link }
       ]);
 
       expect(await db.passports.removePassport('default', 'dpp')).toBe(true);
@@ -48,10 +62,10 @@ for (const { driver, create, skip } of databases) {
 
     it('refuses an unknown channel and goes with a deleted one', async () => {
       await expect(
-        db.passports.setPassport('default', { channel_code: 'nope', public: true })
+        db.passports.setPassport('default', { channel_code: 'nope', public: true, ...NO_LINK })
       ).rejects.toSatisfy(error => error instanceof DatabaseError && error.code === 'foreign');
 
-      await db.passports.setPassport('default', { channel_code: 'dpp', public: true });
+      await db.passports.setPassport('default', { channel_code: 'dpp', public: true, ...NO_LINK });
       await db.locales.deleteChannel('default', 'dpp');
       expect(await db.passports.listPassports('default')).toEqual([]);
     });

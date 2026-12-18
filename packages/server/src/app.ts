@@ -63,6 +63,8 @@ import { createAssetLinksHandler } from './domain/assets/assetLinksOrpc';
 import { createAssetsHandler } from './domain/assets/assetsOrpc';
 import { createPublicImagesHandler } from './domain/assets/publicImagesHandler';
 import { createPassportHandler } from './domain/passports/passportOrpc';
+import { createPassportQrHandler } from './domain/passports/qrHandler';
+import { createDigitalLinkHandler } from './domain/passports/digitalLinkHandler';
 import { createPublicPassportHandler } from './domain/passports/publicPassportHandler';
 
 import { createTasksHandler } from './domain/tasks/tasksOrpc';
@@ -128,6 +130,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createOpenApiHandler());
   app.use(createPublicImagesHandler(deps.db, storage));
   app.use(createPublicPassportHandler(deps.db));
+  app.use(createDigitalLinkHandler(deps.db));
   app.use(createPublicHandler(deps));
   app.use(createOidcHandler(deps));
   app.use(createDevHandler(deps));
@@ -176,6 +179,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createHistoryHandler(deps.db));
   app.use(createVariantsHandler(deps.db));
   app.use(createChannelsHandler(deps.db, storage, deps.config.publicAppUrl));
+  app.use(createPassportQrHandler(deps.db, deps.config.publicAppUrl));
   app.use(createPassportHandler(deps.db));
   app.use(createLocalesHandler(deps.db));
   app.use(createCatalogsHandler(deps.db));

@@ -1,4 +1,6 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
+import { targetTemplateProblem } from '@hyllahq/api-types/gs1DigitalLink';
+import type { DigitalLinkSettings } from '@hyllahq/api-types/passportContract';
 import { Button } from '@hyllahq/components/Button';
 import {
   Dialog,
@@ -13,17 +15,22 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import dialogStyles from '../attributes/AttributeDialog.module.css';
-import { errorMessage } from '../attributes/attributeQueries';
+import { attributesQuery, errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
-import { passportQuery, useSavePassport } from './passportQueries';
+import { passportQuery, qrDownloadUrl, useSavePassport } from './passportQueries';
 import styles from './ChannelsPage.module.css';
 
 const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void }) => {
   const workspace = useWorkspaceId();
   const settings = useQuery(passportQuery(workspace, channel.code));
   const save = useSavePassport(workspace, channel.code);
-  const [draft, setDraft] = useState<{ enabled: boolean; public: boolean } | null>(null);
+  const attributes = useQuery(attributesQuery(workspace));
+  const [draft, setDraft] = useState<{
+    enabled: boolean;
+    public: boolean;
+    digital_link: DigitalLinkSettings;
+  } | null>(null);
   const current = draft ?? settings.data ?? null;
 
   if (current === null) {
@@ -40,11 +47,27 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
     );
   }
 
+  const link = current.digital_link;
+  const setLink = (change: Partial<DigitalLinkSettings>) =>
+    setDraft({ ...current, digital_link: { ...link, ...change } });
+  const textAttributes = (attributes.data ?? []).filter(
+    attribute => attribute.type === 'text' && !attribute.scopable && !attribute.localizable
+  );
+  const targetProblem =
+    link.target_template === null ? null : targetTemplateProblem(link.target_template);
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    save.mutate({ enabled: current.enabled, public: current.public }, { onSuccess: onClose });
+    save.mutate(
+      {
+        enabled: current.enabled,
+        public: current.public,
+        digital_link: current.digital_link
+      },
+      { onSuccess: onClose }
+    );
   };
-  const link = `${window.location.origin}/api/public/passport/${encodeURIComponent(workspace)}/${encodeURIComponent(channel.code)}/`;
+  const links = `${window.location.origin}/api/public/passport/${encodeURIComponent(workspace)}/${encodeURIComponent(channel.code)}/`;
 
   return (
     <DialogForm onSubmit={submit}>
@@ -69,7 +92,57 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
         </label>
         <span className={styles.muted}>{t('channels.passportPublicHint')}</span>
         {current.enabled && current.public && (
-          <code>{`${link}{${t('channels.passportRecordId')}}[/page]`}</code>
+          <code>{`${links}{${t('channels.passportRecordId')}}[/page]`}</code>
+        )}
+        {current.enabled && (
+          <fieldset className={styles.fieldset}>
+            <legend>{t('channels.digitalLink')}</legend>
+            <span className={styles.muted}>{t('channels.digitalLinkHint')}</span>
+            {(
+              [
+                ['gtin_attribute', 'channels.linkGtin'],
+                ['batch_attribute', 'channels.linkBatch'],
+                ['serial_attribute', 'channels.linkSerial']
+              ] as const
+            ).map(([field, label]) => (
+              <label key={field} className={styles.inline}>
+                {t(label)}
+                <select
+                  className={styles.select}
+                  value={link[field] ?? ''}
+                  onChange={event => setLink({ [field]: event.target.value || null })}
+                >
+                  <option value="">{t('channels.linkNone')}</option>
+                  {textAttributes.map(attribute => (
+                    <option key={attribute.id} value={attribute.code}>
+                      {attribute.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            <label className={styles.inline}>
+              {t('channels.linkTarget')}
+              <input
+                type="url"
+                className={styles.select}
+                placeholder="https://brand.example/p/{gtin}/{batch}"
+                value={link.target_template ?? ''}
+                onChange={event => setLink({ target_template: event.target.value || null })}
+              />
+            </label>
+            <span className={styles.muted}>{t('channels.linkTargetHint')}</span>
+            {targetProblem !== null && (
+              <p className={dialogStyles.error} role="alert">
+                {targetProblem}
+              </p>
+            )}
+            {link.gtin_attribute !== null && (
+              <a href={qrDownloadUrl(workspace, channel.code)} download>
+                {t('channels.downloadQrCodes')}
+              </a>
+            )}
+          </fieldset>
         )}
         {save.error && (
           <p className={dialogStyles.error} role="alert">
@@ -81,7 +154,7 @@ const Editor = ({ channel, onClose }: { channel: Channel; onClose: () => void })
         <Button type="button" variant="ghost" tone="neutral" onClick={onClose}>
           {t('common.cancel')}
         </Button>
-        <Button type="submit" disabled={save.isPending}>
+        <Button type="submit" disabled={save.isPending || targetProblem !== null}>
           {t('common.save')}
         </Button>
       </DialogActions>
