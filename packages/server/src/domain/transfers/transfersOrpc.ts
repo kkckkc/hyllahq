@@ -18,7 +18,8 @@ import {
   type importSpecSchema,
   type TransferKind,
   type TransferRun,
-  transfersContract
+  transfersContract,
+  type UploadedFile
 } from '@hyllahq/api-types/transfersContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { z } from 'zod';
@@ -37,6 +38,14 @@ import { checkMapping, MappingProblem, mappingHash } from './importMapping';
 import { toJsonLines } from './importRecords';
 import { coversRun, reachAtStart, requiredReach, runCapability } from './runAuthority';
 import { createProblem, readFileBytes, storeFile } from './transferSupport';
+import {
+  looksLikeXlsx,
+  openWorkbook,
+  type Workbook,
+  XLSX_CONTENT_TYPE,
+  XlsxError,
+  toCsv
+} from './xlsx';
 
 type ImportSpecInput = z.infer<typeof importSpecSchema>;
 
@@ -238,6 +247,41 @@ const checkImport = async (context: Context, workspace: string, mapping: Resolve
   }
 };
 
+type FilePreview = Pick<UploadedFile, 'columns' | 'sample_rows' | 'row_count'>;
+type UploadedWorkbook = { sheets: string[]; sheet: string; header_row: number };
+
+/** The workbook of an uploaded file, or a refusal that says why it cannot be read. */
+const readWorkbook = async (bytes: Uint8Array) => {
+  try {
+    return await openWorkbook(bytes);
+  } catch (error) {
+    if (error instanceof XlsxError) throw badRequest(error.message);
+    throw error;
+  }
+};
+
+const sheetRecords = (workbook: Workbook, sheet: string, headerRow: number) => {
+  try {
+    return workbook.records(sheet, headerRow);
+  } catch (error) {
+    if (error instanceof XlsxError) throw badRequest(error.message);
+    throw error;
+  }
+};
+
+/** The column names and first rows to map: the first record names the columns. */
+const previewOf = (records: string[][], headerAt: string): FilePreview => {
+  const [header = [], ...rows] = records;
+  const columns = header.map(column => column.trim());
+  if (columns.length === 0 || columns.some(column => column === '')) {
+    throw badRequest(`Every column needs a name in ${headerAt}`);
+  }
+  const duplicate = columns.find((column, index) => columns.indexOf(column) !== index);
+  if (duplicate !== undefined) throw badRequest(`Column '${duplicate}' appears twice`);
+  const data = rows.filter(row => !isBlankRecord(row));
+  return { columns, sample_rows: data.slice(0, SAMPLE_ROWS), row_count: data.length };
+};
+
 export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number) => {
   const importJob = createImportJob(db);
   const exportJob = createExportJob(db);
@@ -252,20 +296,24 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
             throw badRequest(`The file is larger than ${Math.floor(maxFileBytes / 1048576)} MB`);
           }
           const bytes = new Uint8Array(await input.file.arrayBuffer());
-          let text: string;
-          try {
-            text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-          } catch {
-            throw badRequest('The file must be CSV in UTF-8');
+          const isWorkbook = looksLikeXlsx(bytes);
+          let preview: FilePreview;
+          let workbook: UploadedWorkbook | null = null;
+          if (isWorkbook) {
+            const opened = await readWorkbook(bytes);
+            const sheet = opened.sheets[0];
+            if (sheet === undefined) throw badRequest('The workbook has no sheets');
+            workbook = { sheets: opened.sheets, sheet, header_row: 1 };
+            preview = previewOf(sheetRecords(opened, sheet, 1), 'row 1');
+          } else {
+            let text: string;
+            try {
+              text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+            } catch {
+              throw badRequest('The file must be CSV in UTF-8, or an Excel workbook (.xlsx)');
+            }
+            preview = previewOf(parseCsv(text), 'the first row');
           }
-          const [header = [], ...rows] = parseCsv(text);
-          const columns = header.map(column => column.trim());
-          if (columns.length === 0 || columns.some(column => column === '')) {
-            throw badRequest('Every column needs a name in the first row');
-          }
-          const duplicate = columns.find((column, index) => columns.indexOf(column) !== index);
-          if (duplicate !== undefined) throw badRequest(`Column '${duplicate}' appears twice`);
-          const data = rows.filter(row => !isBlankRecord(row));
 
           const file = await context.db.core.transaction(tx =>
             storeFile(
@@ -274,9 +322,9 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
                 workspaceId: input.workspace,
                 runId: null,
                 kind: 'import',
-                name: input.file.name || 'import.csv'
+                name: input.file.name || (isWorkbook ? 'import.xlsx' : 'import.csv')
               },
-              'text/csv',
+              isWorkbook ? XLSX_CONTENT_TYPE : 'text/csv',
               bytes,
               context.event.context.user.id
             )
@@ -285,9 +333,34 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
             id: file.id,
             name: file.name,
             size: file.size,
-            columns,
-            sample_rows: data.slice(0, SAMPLE_ROWS),
-            row_count: data.length
+            ...preview,
+            sheets: workbook?.sheets ?? null,
+            sheet: workbook?.sheet ?? null,
+            header_row: workbook?.header_row ?? null
+          };
+        }),
+
+        preview: transfers.files.preview.handler(async ({ input, context }) => {
+          await requireWorkspace(context.db, input.workspace);
+          const file = await context.db.jobFiles.getFile(input.workspace, input.id);
+          if (file === null || file.kind !== 'import' || file.run_id !== null) {
+            throw new ORPCError('NOT_FOUND', { message: 'File not found' });
+          }
+          if (file.content_type !== XLSX_CONTENT_TYPE) {
+            throw badRequest('Only an Excel workbook has sheets');
+          }
+          const opened = await readWorkbook(await readFileBytes(context.db, file.id));
+          return {
+            id: file.id,
+            name: file.name,
+            size: file.size,
+            ...previewOf(
+              sheetRecords(opened, input.sheet, input.header_row),
+              `row ${input.header_row}`
+            ),
+            sheets: opened.sheets,
+            sheet: input.sheet,
+            header_row: input.header_row
           };
         })
       },
@@ -303,30 +376,56 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
           if (file.run_id !== null) throw badRequest('The file has already been imported');
 
           const mapping = await resolveMapping(context, workspace, spec);
-          const bytes = await readFileBytes(context.db, file.id);
+          const original = await readFileBytes(context.db, file.id);
+          // A workbook is imported as the CSV of the sheet chosen, read as a file of its own
+          const workbookCsv =
+            file.content_type === XLSX_CONTENT_TYPE
+              ? await (async () => {
+                  const opened = await readWorkbook(original);
+                  const sheet = spec.sheet ?? opened.sheets[0] ?? '';
+                  const records = sheetRecords(opened, sheet, spec.header_row ?? 1);
+                  return { sheet, bytes: toCsv(records) };
+                })()
+              : null;
+          const bytes = workbookCsv?.bytes ?? original;
           const [header = []] = parseCsv(new TextDecoder().decode(bytes.subarray(0, 65536)));
           const columns = header.map(column => column.trim());
           for (const column of [mapping.match.column, ...mapping.columns.map(c => c.column)]) {
             if (!columns.includes(column.trim())) throw badRequest(`No column '${column}'`);
           }
           await checkImport(context, workspace, mapping);
-          const payload: ImportPayload = {
-            ...mapping,
-            file_id: file.id,
-            format: 'csv',
-            reapply: spec.reapply ?? false,
-            mapping_hash: mappingHash(mapping),
-            reach: reachAtStart(context.event.context.access!, 'import'),
-            token_grant: null,
-            token_id: tokenIdOf(context.event)
-          };
 
           const run = await context.db.core.transaction(async tx => {
+            const imported =
+              workbookCsv === null
+                ? file
+                : await storeFile(
+                    tx,
+                    {
+                      workspaceId: workspace,
+                      runId: null,
+                      kind: 'import',
+                      name: `${file.name} – ${workbookCsv.sheet}`
+                    },
+                    'text/csv',
+                    workbookCsv.bytes,
+                    context.event.context.user.id
+                  );
+            const payload: ImportPayload = {
+              ...mapping,
+              file_id: imported.id,
+              format: 'csv',
+              reapply: spec.reapply ?? false,
+              mapping_hash: mappingHash(mapping),
+              reach: reachAtStart(context.event.context.access!, 'import'),
+              token_grant: null,
+              token_id: tokenIdOf(context.event)
+            };
             const queued = await enqueueJob(tx, importJob, payload, {
               workspaceId: workspace,
               createdBy: context.event.context.user.id
             });
-            if (!(await tx.jobFiles.attachToRun(file.id, queued.id))) {
+            if (!(await tx.jobFiles.attachToRun(imported.id, queued.id))) {
               throw badRequest('The file has already been imported');
             }
             return queued;

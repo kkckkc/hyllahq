@@ -29,6 +29,7 @@
     "@tanstack/ai-openrouter": "1.2.0",
     "argon2": "^0.45.3",
     "better-sqlite3": "^13.0.2",
+    "exceljs": "^4.4.0",
     "h3": "2.1.1",
     "i18next": "^27.2.12",
     "jsonwebtoken": "^9.0.2",

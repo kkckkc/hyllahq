@@ -136,7 +136,19 @@ export const importSpecSchema = z
     reapply: z
       .boolean()
       .default(false)
-      .describe('Applies every row, also those unchanged since the source last applied them')
+      .describe('Applies every row, also those unchanged since the source last applied them'),
+    sheet: z
+      .string()
+      .min(1)
+      .optional()
+      .describe('An Excel workbook only: the sheet to import; default the first'),
+    header_row: z
+      .number()
+      .int()
+      .min(1)
+      .max(1000)
+      .optional()
+      .describe('An Excel workbook only: the row holding the column names; default 1')
   })
   .refine(spec => spec.source_id !== undefined || (spec.match && spec.columns), {
     message: 'Give source_id, or match and columns'
@@ -219,10 +231,21 @@ const transferFileSchema = z.object({
   size: z.number().int()
 });
 
-const uploadedFileSchema = transferFileSchema.extend({
+const filePreviewSchema = z.object({
   columns: z.array(z.string()),
   sample_rows: z.array(z.array(z.string())),
   row_count: z.number().int()
+});
+
+const uploadedFileSchema = transferFileSchema.extend({
+  ...filePreviewSchema.shape,
+  sheets: z
+    .array(z.string())
+    .nullable()
+    .default(null)
+    .describe('An Excel workbook: its sheets; the preview is of the first. Null for CSV'),
+  sheet: z.string().nullable().default(null).describe('The sheet the preview is of'),
+  header_row: z.number().int().nullable().default(null).describe('The row the columns are from')
 });
 
 export const transferRunSchema = z.object({
@@ -339,9 +362,28 @@ export const transfersContract = {
         .route({
           method: 'POST',
           path: '/workspaces/{workspace}/transfers/files',
-          description: 'Stores a CSV file to import, with its header and first rows to map'
+          description:
+            'Stores a CSV file or Excel workbook (.xlsx) to import, with its header and first ' +
+            'rows to map. A workbook is read from the first sheet; preview another'
         })
         .input(workspaceParam.extend({ file: z.file() }))
+        .output(uploadedFileSchema),
+      preview: oc
+        .meta(access({ capability: 'data.edit' }))
+        .route({
+          method: 'POST',
+          path: '/workspaces/{workspace}/transfers/files/{id}/preview',
+          description:
+            'The columns and first rows of a sheet of an uploaded Excel workbook, with the row ' +
+            'holding the column names'
+        })
+        .input(
+          workspaceParam.extend({
+            id: z.string(),
+            sheet: z.string().min(1),
+            header_row: z.number().int().min(1).max(1000).default(1)
+          })
+        )
         .output(uploadedFileSchema)
     },
     imports: {

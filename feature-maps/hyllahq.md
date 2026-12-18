@@ -894,7 +894,8 @@
       Records can carry identifiers from external systems (ERP, GTIN, supplier SKU) that are unique per system.
 
     - @id:hh.integration.csv-import
-      Users can upload a CSV file, map its columns to attributes with a locale and channel, match rows to existing records
+      Users can upload a CSV file or an Excel workbook (.xlsx, choosing the sheet and the row with the column names),
+      map its columns to attributes with a locale and channel, match rows to existing records
       by an external identifier and import the values as a background job. Each row becomes one version in the record's
       history with the source `import`; empty cells and unchanged values are skipped, values set by hand are kept, and
       rows that fail are reported per record without stopping the rest. Progress shows the rows changed, unchanged and

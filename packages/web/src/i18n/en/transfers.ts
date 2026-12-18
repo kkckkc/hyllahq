@@ -11,12 +11,15 @@ export const transfers = {
   identifierColumnOptionalEG: 'Identifier column (optional), e.g. erp',
   startExport: 'Start export',
   steps: 'Steps',
-  importCsv: 'Import CSV',
+  importCsv: 'Import CSV or Excel',
   setsAttributeValuesOnRecords:
     'Sets attribute values on records matched by an identifier. Rows unchanged since the last import are skipped, and values set by hand are kept.',
   oneOffMapping: 'One-off mapping',
   manageSources: 'Manage sources',
-  csvFileUtf8Separated: 'CSV file, UTF-8, separated by commas, semicolons or tabs',
+  csvFileUtf8Separated:
+    'CSV file (UTF-8, separated by commas, semicolons or tabs) or Excel workbook (.xlsx)',
+  excelSheet: 'Sheet',
+  headerRow: 'Row with the column names',
   uploading: 'Uploading…',
   source2: ' · source {{source}}',
   matchRecordsOnColumn: 'Match records on column',

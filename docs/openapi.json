@@ -67266,7 +67266,7 @@
     "/workspaces/{workspace}/transfers/files": {
       "post": {
         "operationId": "transfers.files.upload",
-        "description": "Stores a CSV file to import, with its header and first rows to map\n\nAccess: `data.edit` in the workspace.",
+        "description": "Stores a CSV file or Excel workbook (.xlsx) to import, with its header and first rows to map. A workbook is read from the first sheet; preview another\n\nAccess: `data.edit` in the workspace.",
         "parameters": [
           {
             "name": "workspace",
@@ -67348,6 +67348,190 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "sheets": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "description": "An Excel workbook: its sheets; the preview is of the first. Null for CSV"
+                    },
+                    "sheet": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "description": "The sheet the preview is of"
+                    },
+                    "header_row": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "description": "The row the columns are from"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "size",
+                    "columns",
+                    "sample_rows",
+                    "row_count"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/transfers/files/{id}/preview": {
+      "post": {
+        "operationId": "transfers.files.preview",
+        "description": "The columns and first rows of a sheet of an uploaded Excel workbook, with the row holding the column names\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sheet": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "header_row": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "default": 1
+                  }
+                },
+                "required": [
+                  "sheet"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "columns": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "sample_rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "row_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "sheets": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "description": "An Excel workbook: its sheets; the preview is of the first. Null for CSV"
+                    },
+                    "sheet": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "description": "The sheet the preview is of"
+                    },
+                    "header_row": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "description": "The row the columns are from"
                     }
                   },
                   "required": [
@@ -67600,6 +67784,17 @@
                     "type": "boolean",
                     "default": false,
                     "description": "Applies every row, also those unchanged since the source last applied them"
+                  },
+                  "sheet": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "An Excel workbook only: the sheet to import; default the first"
+                  },
+                  "header_row": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "description": "An Excel workbook only: the row holding the column names; default 1"
                   }
                 },
                 "required": [
