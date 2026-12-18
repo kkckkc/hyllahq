@@ -2,7 +2,7 @@ import { t } from '../i18n/i18n';
 import type { AttributeGroup } from '@hyllahq/api-types/attributesContract';
 import type { EntityType } from '@hyllahq/api-types/entityTypesContract';
 import type { EntityTypeIconId } from '@hyllahq/api-types/entityTypeIcons';
-import type { Requirement } from '@hyllahq/api-types/requirementsContract';
+import type { DocumentRequirement, Requirement } from '@hyllahq/api-types/requirementsContract';
 import { Button } from '@hyllahq/components/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -14,8 +14,14 @@ import { PageHeader } from '../routes/PageHeader';
 import { AddAttributesDialog } from './AddAttributesDialog';
 import { EditableTitle } from './EditableTitle';
 import { EntityTypeIconField } from './EntityTypeIconField';
-import { hasRequirement } from './entityTypeDraft';
-import { channelsQuery, entityTypesQuery, typeRequirementsQuery } from './entityTypeQueries';
+import { DocumentRequirementsEditor } from './DocumentRequirementsEditor';
+import { documentsChanged, hasRequirement } from './entityTypeDraft';
+import {
+  channelsQuery,
+  entityTypesQuery,
+  typeDocumentsQuery,
+  typeRequirementsQuery
+} from './entityTypeQueries';
 import styles from './EntityTypesPage.module.css';
 import { RequirementsEditor } from './RequirementsEditor';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -40,12 +46,14 @@ export const EntityTypeEditor = ({
   const attributes = useQuery(attributesQuery(workspace));
   const channels = useQuery(channelsQuery(workspace));
   const saved = useQuery(typeRequirementsQuery(workspace, entityType.id));
+  const savedDocuments = useQuery(typeDocumentsQuery(workspace, entityType.id));
   const editable = canEdit && entityType.plugin === null;
 
   const [labelDraft, setLabelDraft] = useState<string | null>(null);
   const [iconDraft, setIconDraft] = useState<EntityTypeIconId | null>();
   const [groupDraft, setGroupDraft] = useState<string[] | null>(null);
   const [requirementDraft, setRequirementDraft] = useState<Requirement[] | null>(null);
+  const [documentDraft, setDocumentDraft] = useState<DocumentRequirement[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -53,6 +61,7 @@ export const EntityTypeEditor = ({
   const icon = iconDraft === undefined ? entityType.icon : iconDraft;
   const groupIds = groupDraft ?? entityType.base_group_ids;
   const requirements = requirementDraft ?? saved.data ?? [];
+  const documents = documentDraft ?? savedDocuments.data ?? [];
 
   const savedRequirements = saved.data ?? [];
   const labelChanged = label.trim() !== '' && label !== entityType.label;
@@ -64,13 +73,16 @@ export const EntityTypeEditor = ({
     requirementDraft !== null &&
     (requirementDraft.length !== savedRequirements.length ||
       requirementDraft.some(requirement => !hasRequirement(savedRequirements, requirement)));
-  const dirty = labelChanged || iconChanged || groupsChanged || requirementsChanged;
+  const documentsDirty = documentsChanged(documentDraft, savedDocuments.data ?? []);
+  const dirty =
+    labelChanged || iconChanged || groupsChanged || requirementsChanged || documentsDirty;
 
   const discard = () => {
     setLabelDraft(null);
     setIconDraft(undefined);
     setGroupDraft(null);
     setRequirementDraft(null);
+    setDocumentDraft(null);
     setError(null);
   };
 
@@ -91,6 +103,13 @@ export const EntityTypeEditor = ({
           workspace,
           id: entityType.id,
           requirements
+        });
+      }
+      if (documentsDirty) {
+        await api.requirements.setDocumentsForEntityType({
+          workspace,
+          id: entityType.id,
+          requirements: documents
         });
       }
     },
@@ -169,6 +188,15 @@ export const EntityTypeEditor = ({
           value={requirements}
           editable={editable}
           onChange={setRequirementDraft}
+        />
+      </section>
+      <section aria-label={t('entities.requiredDocuments')} className={styles.section}>
+        <p className={styles.muted}>{t('entities.requiredDocumentsHint')}</p>
+        <DocumentRequirementsEditor
+          channels={channels.data ?? []}
+          value={documents}
+          editable={editable}
+          onChange={setDocumentDraft}
         />
         {failure && (
           <p className={dialogStyles.error} role="alert">

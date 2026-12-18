@@ -1,3 +1,4 @@
+import { notifyDocumentRequirements } from '../readiness/documentNotifications';
 import { notify as deliver } from '../notifications/notify';
 import { english } from '../../i18n/translator';
 import { type NotificationParams, notificationText } from '../notifications/notificationParams';
@@ -94,5 +95,8 @@ export const notifyAssetRights = async (db: DatabaseAdapter, now = new Date()) =
 export const createAssetRightsJob = (db: DatabaseAdapter): AnyJobDefinition => ({
   type: ASSET_RIGHTS_JOB_TYPE,
   payloadSchema: z.object({}),
-  handler: async () => ({ notified: await notifyAssetRights(db) })
+  handler: async () => ({
+    notified: await notifyAssetRights(db),
+    documents: await notifyDocumentRequirements(db)
+  })
 });

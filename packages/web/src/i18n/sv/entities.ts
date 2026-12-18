@@ -68,6 +68,12 @@ export const entities: Translation<typeof en.entities> = {
   root: 'Rot',
   noAttributeGroupsYet: 'Inga attributgrupper ännu.',
   noChannelsYet: 'Inga kanaler ännu.',
+  requiredDocuments: 'Obligatoriska dokument',
+  requiredDocumentsHint:
+    'Certifikat, provrapporter och andra dokument som en post måste ha, giltiga och inte utgångna, för att vara redo för en kanal. En post utan dokument hålls tillbaka från kanalen.',
+  documentRole: 'Dokument',
+  noDocumentRolesYet: 'Ingen tillgångsroll tar dokument ännu.',
+  documentRequiredIn: '{{role}} är obligatoriskt i {{channel}}',
   isRequiredIn: '{{attribute}} är obligatoriskt i {{channel}}',
   level1: 'Nivå 1',
   sharedContent: 'Gemensamt innehåll',

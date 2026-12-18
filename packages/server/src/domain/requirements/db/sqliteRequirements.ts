@@ -1,5 +1,7 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import type {
+  DocumentRequirementDb,
+  DocumentRequirementKey,
   RequirementDb,
   RequirementKey,
   RequirementOwnerKind,
@@ -39,5 +41,42 @@ export class SqliteRequirementsDatabase extends SqliteDatabaseBase implements Re
       ownerKind,
       ownerId
     ]);
+  }
+
+  async listDocumentRequirements(workspaceId: string) {
+    return this.all<DocumentRequirementDb>(
+      `SELECT * FROM document_requirement WHERE workspace_id = ?
+       ORDER BY owner_kind, owner_id, channel, role_code`,
+      [workspaceId],
+      row => row as DocumentRequirementDb
+    );
+  }
+
+  async setDocumentRequirements(
+    workspaceId: string,
+    ownerKind: RequirementOwnerKind,
+    ownerId: string,
+    requirements: DocumentRequirementKey[]
+  ) {
+    await this.deleteDocumentRequirements(workspaceId, ownerKind, ownerId);
+    for (const { channel, role_code } of requirements) {
+      this.run(
+        `INSERT OR IGNORE INTO document_requirement
+           (workspace_id, owner_kind, owner_id, channel, role_code)
+         VALUES (?, ?, ?, ?, ?)`,
+        [workspaceId, ownerKind, ownerId, channel, role_code]
+      );
+    }
+  }
+
+  async deleteDocumentRequirements(
+    workspaceId: string,
+    ownerKind: RequirementOwnerKind,
+    ownerId: string
+  ) {
+    this.run(
+      'DELETE FROM document_requirement WHERE workspace_id = ? AND owner_kind = ? AND owner_id = ?',
+      [workspaceId, ownerKind, ownerId]
+    );
   }
 }

@@ -52,6 +52,16 @@ export const en = {
     rightsExpired: 'Rights to {{asset}} expired',
     rightsExpiredBody:
       'The last day of use was {{date}}. The asset is held back from channel delivery.',
+    documentMissing: '{{record}} has no {{role}} for {{channel}}',
+    documentMissingBody: 'The record is held back from the channel until the document is linked.',
+    documentExpiresToday: 'The {{role}} of {{record}} expires today',
+    documentExpiresIn_one: 'The {{role}} of {{record}} expires in {{count, num}} day',
+    documentExpiresIn_other: 'The {{role}} of {{record}} expires in {{count, num}} days',
+    documentExpiringBody:
+      'The last day of use is {{date}}. After it, the record is held back from {{channel}} unless another document replaces it.',
+    documentExpired: 'The {{role}} of {{record}} has expired',
+    documentExpiredBody:
+      'The last day of use was {{date}}. The record is held back from {{channel}} until a valid document is linked.',
     bulkFinished: '{{label}}: {{parts}}',
     bulkChanged_one: '{{count, num}} record changed',
     bulkChanged_other: '{{count, num}} records changed',

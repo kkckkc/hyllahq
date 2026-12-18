@@ -11,7 +11,8 @@ export const NotificationLinks = ({ item }: { item: Notification }) => {
   const workspace = useWorkspaceId();
   const product = useQuery({
     ...entityQuery(workspace, item.entity_id ?? ''),
-    enabled: item.kind === 'signal.alert' && item.entity_id !== null
+    enabled:
+      (item.kind === 'signal.alert' || item.kind.startsWith('document.')) && item.entity_id !== null
   });
   return (
     <>
@@ -26,6 +27,19 @@ export const NotificationLinks = ({ item }: { item: Notification }) => {
           search={{ tab: 'signals' }}
         >
           {t('notifications.openProduct')}
+        </Link>
+      )}
+      {item.kind.startsWith('document.') && product.data && (
+        <Link
+          to="/$workspace/catalog/$entityTypeId/$entityId"
+          params={{
+            workspace,
+            entityTypeId: product.data.entity_type_id,
+            entityId: product.data.id
+          }}
+          search={{ tab: 'assets' }}
+        >
+          {t('notifications.showTheDocuments')}
         </Link>
       )}
       {item.asset_id !== null && (

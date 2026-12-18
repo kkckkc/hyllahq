@@ -61,7 +61,8 @@ export const loadChannelDelivery = async (
   entityId: string,
   channel: string,
   locale: string,
-  altLocales: 'all' | string[] = 'all'
+  altLocales: 'all' | string[] = 'all',
+  today = dateOf(new Date())
 ): Promise<ChannelDelivery> => {
   const chain = await chainOf(db, workspaceId, entityId);
   const [links, hidden, roles, config, locales] = await Promise.all([
@@ -111,7 +112,7 @@ export const loadChannelDelivery = async (
   const entries = resolveChannelAssets({
     channel,
     locale,
-    today: dateOf(new Date()),
+    today,
     fallbacks: fallbackChain(locales, locale),
     resolved,
     assets,

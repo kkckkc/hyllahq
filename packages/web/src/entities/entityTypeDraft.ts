@@ -15,6 +15,25 @@ const sameRequirement = (a: RequirementKey, b: RequirementKey) =>
 export const hasRequirement = (list: RequirementKey[], requirement: RequirementKey) =>
   list.some(existing => sameRequirement(existing, requirement));
 
+export type DocumentKey = { channel: string; role_code: string };
+
+const sameDocument = (a: DocumentKey, b: DocumentKey) =>
+  a.channel === b.channel && a.role_code === b.role_code;
+
+export const hasDocument = (list: DocumentKey[], document: DocumentKey) =>
+  list.some(existing => sameDocument(existing, document));
+
+/** Adds the required document when it is missing and removes it when present. */
+export const toggleDocument = (list: DocumentKey[], document: DocumentKey) =>
+  hasDocument(list, document)
+    ? list.filter(existing => !sameDocument(existing, document))
+    : [...list, document];
+
+/** Whether a draft of required documents differs from what is saved; no draft is no change. */
+export const documentsChanged = (draft: DocumentKey[] | null, saved: DocumentKey[]) =>
+  draft !== null &&
+  (draft.length !== saved.length || draft.some(document => !hasDocument(saved, document)));
+
 /** Adds the requirement when it is missing and removes it when present. */
 export const toggleRequirement = (list: RequirementKey[], requirement: RequirementKey) =>
   hasRequirement(list, requirement)

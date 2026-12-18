@@ -52407,6 +52407,7 @@
                                           "rule_warning",
                                           "asset_rule",
                                           "alt_text",
+                                          "document",
                                           "rejected"
                                         ],
                                         "type": "string"
@@ -52484,6 +52485,44 @@
                                         ],
                                         "description": "For asset_rule: the rule of the channel"
                                       },
+                                      "document_role": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "For document: the asset role that is required"
+                                      },
+                                      "document_status": {
+                                        "anyOf": [
+                                          {
+                                            "enum": [
+                                              "missing",
+                                              "expired",
+                                              "expiring"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "For document: missing, expired (blocking) or expiring within 30 days (warning)"
+                                      },
+                                      "document_expires": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "For document: the last day of use of the document, YYYY-MM-DD, when it has one"
+                                      },
                                       "rejection": {
                                         "anyOf": [
                                           {
@@ -52558,6 +52597,9 @@
                                       "message",
                                       "asset_link_id",
                                       "asset_rule_id",
+                                      "document_role",
+                                      "document_status",
+                                      "document_expires",
                                       "rejection"
                                     ]
                                   }
@@ -59664,6 +59706,284 @@
         }
       }
     },
+    "/workspaces/{workspace}/entity-types/{id}/document-requirements": {
+      "get": {
+        "operationId": "requirements.listDocumentsForEntityType",
+        "description": "The documents (an asset role per channel) a record of the type must have linked, valid and not expired, to be ready for the channel\n\nAccess: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "channel": {
+                        "type": "string",
+                        "description": "Channel code the requirement applies to"
+                      },
+                      "role_code": {
+                        "type": "string",
+                        "description": "The asset role of the document, such as certificate"
+                      }
+                    },
+                    "required": [
+                      "channel",
+                      "role_code"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "requirements.setDocumentsForEntityType",
+        "description": "Access: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "requirements": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "channel": {
+                          "type": "string",
+                          "description": "Channel code the requirement applies to"
+                        },
+                        "role_code": {
+                          "type": "string",
+                          "description": "The asset role of the document, such as certificate"
+                        }
+                      },
+                      "required": [
+                        "channel",
+                        "role_code"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "requirements"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "channel": {
+                        "type": "string",
+                        "description": "Channel code the requirement applies to"
+                      },
+                      "role_code": {
+                        "type": "string",
+                        "description": "The asset role of the document, such as certificate"
+                      }
+                    },
+                    "required": [
+                      "channel",
+                      "role_code"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/families/{id}/document-requirements": {
+      "get": {
+        "operationId": "requirements.listDocumentsForFamily",
+        "description": "The documents the family requires itself, not those of its entity type\n\nAccess: `workspace.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "channel": {
+                        "type": "string",
+                        "description": "Channel code the requirement applies to"
+                      },
+                      "role_code": {
+                        "type": "string",
+                        "description": "The asset role of the document, such as certificate"
+                      }
+                    },
+                    "required": [
+                      "channel",
+                      "role_code"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "requirements.setDocumentsForFamily",
+        "description": "What the entity type already requires is inherited and not stored again\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "requirements": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "channel": {
+                          "type": "string",
+                          "description": "Channel code the requirement applies to"
+                        },
+                        "role_code": {
+                          "type": "string",
+                          "description": "The asset role of the document, such as certificate"
+                        }
+                      },
+                      "required": [
+                        "channel",
+                        "role_code"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "requirements"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "channel": {
+                        "type": "string",
+                        "description": "Channel code the requirement applies to"
+                      },
+                      "role_code": {
+                        "type": "string",
+                        "description": "The asset role of the document, such as certificate"
+                      }
+                    },
+                    "required": [
+                      "channel",
+                      "role_code"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{workspace}/families/{id}/effective": {
       "get": {
         "operationId": "requirements.effective",
@@ -59727,12 +60047,39 @@
                           "inherited"
                         ]
                       }
+                    },
+                    "document_requirements": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "channel": {
+                            "type": "string",
+                            "description": "Channel code the requirement applies to"
+                          },
+                          "role_code": {
+                            "type": "string",
+                            "description": "The asset role of the document, such as certificate"
+                          },
+                          "inherited": {
+                            "type": "boolean",
+                            "description": "True when the entity type requires it, so the family cannot loosen it"
+                          }
+                        },
+                        "required": [
+                          "channel",
+                          "role_code",
+                          "inherited"
+                        ]
+                      },
+                      "description": "Documents a record of the family needs, as an asset role per channel"
                     }
                   },
                   "required": [
                     "family_id",
                     "attribute_ids",
-                    "requirements"
+                    "requirements",
+                    "document_requirements"
                   ]
                 }
               }
@@ -61593,6 +61940,7 @@
                                     "rule_warning",
                                     "asset_rule",
                                     "alt_text",
+                                    "document",
                                     "rejected"
                                   ],
                                   "type": "string"
@@ -61670,6 +62018,44 @@
                                   ],
                                   "description": "For asset_rule: the rule of the channel"
                                 },
+                                "document_role": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "For document: the asset role that is required"
+                                },
+                                "document_status": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "missing",
+                                        "expired",
+                                        "expiring"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "For document: missing, expired (blocking) or expiring within 30 days (warning)"
+                                },
+                                "document_expires": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "For document: the last day of use of the document, YYYY-MM-DD, when it has one"
+                                },
                                 "rejection": {
                                   "anyOf": [
                                     {
@@ -61744,6 +62130,9 @@
                                 "message",
                                 "asset_link_id",
                                 "asset_rule_id",
+                                "document_role",
+                                "document_status",
+                                "document_expires",
                                 "rejection"
                               ]
                             },
@@ -82239,6 +82628,9 @@
                             "enum": [
                               "asset.rights_expiring",
                               "asset.rights_expired",
+                              "document.missing",
+                              "document.expiring",
+                              "document.expired",
                               "change.submitted",
                               "change.approved",
                               "change.rejected",

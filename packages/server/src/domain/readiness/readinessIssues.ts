@@ -17,6 +17,9 @@ export const issueOf = (
   message: null,
   asset_link_id: null,
   asset_rule_id: null,
+  document_role: null,
+  document_status: null,
+  document_expires: null,
   rejection: null,
   ...issue
 });

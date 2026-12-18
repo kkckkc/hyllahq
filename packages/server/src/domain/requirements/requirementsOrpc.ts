@@ -9,11 +9,14 @@ import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import { checkScopeUse, toScope, type ScopeUser } from '../attributes/scopeRules';
 import {
   effectiveAttributeIds,
+  effectiveDocumentRequirements,
   effectiveRequirements,
+  validateDocumentRequirements,
   validateRequirements,
-  withoutInherited
+  withoutInherited,
+  withoutInheritedDocuments
 } from '../entities/familyRules';
-import type { RequirementKey } from './db/requirementsDatabase';
+import type { DocumentRequirementKey, RequirementKey } from './db/requirementsDatabase';
 
 type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
@@ -24,6 +27,25 @@ const groupsOf = (links: { owner_id: string; group_id: string }[], ownerId: stri
 
 const keysOf = (rows: { channel: string; attribute_id: string }[]): RequirementKey[] =>
   rows.map(({ channel, attribute_id }) => ({ channel, attribute_id }));
+
+const documentKeysOf = (rows: DocumentRequirementKey[]): DocumentRequirementKey[] =>
+  rows.map(({ channel, role_code }) => ({ channel, role_code }));
+
+/** Refuses a channel or role that does not exist, or a role that does not take documents. */
+const checkDocumentRequirements = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  requirements: DocumentRequirementKey[]
+) => {
+  const channels = new Set((await db.locales.listChannels(workspace)).map(c => c.code));
+  const roles = new Set(
+    (await db.assetLinks.listRoles(workspace))
+      .filter(role => role.kinds.includes('document'))
+      .map(role => role.code)
+  );
+  const problems = validateDocumentRequirements(requirements, channels, roles);
+  if (problems.length > 0) throw new ORPCError('BAD_REQUEST', { message: problems.join('; ') });
+};
 
 /** The attributes of a type's base groups, or of a family's base and own groups. */
 export const loadAttributeSet = async (
@@ -152,6 +174,79 @@ const router = base.router({
       return keysOf(own);
     }),
 
+    listDocumentsForEntityType: base.requirements.listDocumentsForEntityType.handler(
+      async ({ input, context }) => {
+        await requireWorkspace(context.db, input.workspace);
+        found(
+          await context.db.entities.getEntityType(input.workspace, input.id),
+          'Entity type not found'
+        );
+        return documentKeysOf(
+          (await context.db.requirements.listDocumentRequirements(input.workspace)).filter(
+            r => r.owner_kind === 'entity_type' && r.owner_id === input.id
+          )
+        );
+      }
+    ),
+
+    setDocumentsForEntityType: base.requirements.setDocumentsForEntityType.handler(
+      async ({ input, context }) => {
+        await requireWorkspace(context.db, input.workspace);
+        const type = found(
+          await context.db.entities.getEntityType(input.workspace, input.id),
+          'Entity type not found'
+        );
+        if (type.plugin !== null) {
+          throw new ORPCError('FORBIDDEN', {
+            message: `The entity type belongs to plugin '${type.plugin}' and cannot be changed`
+          });
+        }
+        await checkDocumentRequirements(context.db, input.workspace, input.requirements);
+        await context.db.requirements.setDocumentRequirements(
+          input.workspace,
+          'entity_type',
+          type.id,
+          documentKeysOf(input.requirements)
+        );
+        return documentKeysOf(input.requirements);
+      }
+    ),
+
+    listDocumentsForFamily: base.requirements.listDocumentsForFamily.handler(
+      async ({ input, context }) => {
+        await requireWorkspace(context.db, input.workspace);
+        found(await context.db.entities.getFamily(input.workspace, input.id), 'Family not found');
+        return documentKeysOf(
+          (await context.db.requirements.listDocumentRequirements(input.workspace)).filter(
+            r => r.owner_kind === 'family' && r.owner_id === input.id
+          )
+        );
+      }
+    ),
+
+    setDocumentsForFamily: base.requirements.setDocumentsForFamily.handler(
+      async ({ input, context }) => {
+        await requireWorkspace(context.db, input.workspace);
+        const family = found(
+          await context.db.entities.getFamily(input.workspace, input.id),
+          'Family not found'
+        );
+        const all = await context.db.requirements.listDocumentRequirements(input.workspace);
+        const own = withoutInheritedDocuments(
+          all.filter(r => r.owner_kind === 'entity_type' && r.owner_id === family.entity_type_id),
+          input.requirements
+        );
+        await checkDocumentRequirements(context.db, input.workspace, own);
+        await context.db.requirements.setDocumentRequirements(
+          input.workspace,
+          'family',
+          family.id,
+          documentKeysOf(own)
+        );
+        return documentKeysOf(own);
+      }
+    ),
+
     effective: base.requirements.effective.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
       const family = found(
@@ -170,10 +265,17 @@ const router = base.router({
         all.filter(r => r.owner_kind === 'entity_type' && r.owner_id === family.entity_type_id),
         all.filter(r => r.owner_kind === 'family' && r.owner_id === family.id)
       ).filter(r => inSet.has(r.attribute_id)); // groups can shrink after requirements were set
+      const documents = await context.db.requirements.listDocumentRequirements(input.workspace);
       return {
         family_id: family.id,
         attribute_ids: attributeIds,
-        requirements
+        requirements,
+        document_requirements: effectiveDocumentRequirements(
+          documents.filter(
+            r => r.owner_kind === 'entity_type' && r.owner_id === family.entity_type_id
+          ),
+          documents.filter(r => r.owner_kind === 'family' && r.owner_id === family.id)
+        )
       };
     })
   }
