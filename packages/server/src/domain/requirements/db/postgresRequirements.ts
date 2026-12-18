@@ -1,5 +1,7 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
+  DocumentRequirementDb,
+  DocumentRequirementKey,
   RequirementDb,
   RequirementKey,
   RequirementOwnerKind,
@@ -36,6 +38,40 @@ export class PostgresRequirementsDatabase
   async deleteRequirements(workspaceId: string, ownerKind: RequirementOwnerKind, ownerId: string) {
     await this.sql`
       DELETE FROM requirement
+      WHERE workspace_id = ${workspaceId} AND owner_kind = ${ownerKind} AND owner_id = ${ownerId}
+    `.catch(normalizePostgresError);
+  }
+
+  async listDocumentRequirements(workspaceId: string) {
+    return await this.sql<DocumentRequirementDb[]>`
+      SELECT * FROM document_requirement WHERE workspace_id = ${workspaceId}
+      ORDER BY owner_kind, owner_id, channel, role_code
+    `.catch(normalizePostgresError);
+  }
+
+  async setDocumentRequirements(
+    workspaceId: string,
+    ownerKind: RequirementOwnerKind,
+    ownerId: string,
+    requirements: DocumentRequirementKey[]
+  ) {
+    await this.deleteDocumentRequirements(workspaceId, ownerKind, ownerId);
+    for (const { channel, role_code } of requirements) {
+      await this.sql`
+        INSERT INTO document_requirement (workspace_id, owner_kind, owner_id, channel, role_code)
+        VALUES (${workspaceId}, ${ownerKind}, ${ownerId}, ${channel}, ${role_code})
+        ON CONFLICT DO NOTHING
+      `.catch(normalizePostgresError);
+    }
+  }
+
+  async deleteDocumentRequirements(
+    workspaceId: string,
+    ownerKind: RequirementOwnerKind,
+    ownerId: string
+  ) {
+    await this.sql`
+      DELETE FROM document_requirement
       WHERE workspace_id = ${workspaceId} AND owner_kind = ${ownerKind} AND owner_id = ${ownerId}
     `.catch(normalizePostgresError);
   }

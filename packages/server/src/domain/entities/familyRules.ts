@@ -75,3 +75,55 @@ export const validateRequirements = (
   }
   return [...new Set(problems)];
 };
+
+export type DocumentRequirementLike = { channel: string; role_code: string };
+
+const documentKeyOf = (r: DocumentRequirementLike) => `${r.channel}\u0000${r.role_code}`;
+
+/** As `effectiveRequirements`, for the documents a family needs: the union of type and family. */
+export const effectiveDocumentRequirements = (
+  typeReqs: DocumentRequirementLike[],
+  familyReqs: DocumentRequirementLike[]
+) => {
+  const result = new Map<string, DocumentRequirementLike & { inherited: boolean }>();
+  for (const r of typeReqs) {
+    result.set(documentKeyOf(r), { channel: r.channel, role_code: r.role_code, inherited: true });
+  }
+  for (const r of familyReqs) {
+    if (!result.has(documentKeyOf(r))) {
+      result.set(documentKeyOf(r), {
+        channel: r.channel,
+        role_code: r.role_code,
+        inherited: false
+      });
+    }
+  }
+  return [...result.values()].sort(
+    (a, b) => a.channel.localeCompare(b.channel) || a.role_code.localeCompare(b.role_code)
+  );
+};
+
+/** The documents a family may require itself: those the type already requires are dropped. */
+export const withoutInheritedDocuments = (
+  typeReqs: DocumentRequirementLike[],
+  familyReqs: DocumentRequirementLike[]
+) => {
+  const inherited = new Set(typeReqs.map(documentKeyOf));
+  return familyReqs.filter(r => !inherited.has(documentKeyOf(r)));
+};
+
+/** Problems with documents an owner wants to require: the channel and a document role must exist. */
+export const validateDocumentRequirements = (
+  requirements: DocumentRequirementLike[],
+  channelCodes: Set<string>,
+  documentRoles: Set<string>
+) => {
+  const problems: string[] = [];
+  for (const r of requirements) {
+    if (!channelCodes.has(r.channel)) problems.push(`Channel '${r.channel}' not found`);
+    if (!documentRoles.has(r.role_code)) {
+      problems.push(`Role '${r.role_code}' does not exist or does not take documents`);
+    }
+  }
+  return [...new Set(problems)];
+};

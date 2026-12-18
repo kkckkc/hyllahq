@@ -5,6 +5,9 @@ import { access } from './accessMeta';
 export const NOTIFICATION_KINDS = [
   'asset.rights_expiring',
   'asset.rights_expired',
+  'document.missing',
+  'document.expiring',
+  'document.expired',
   'change.submitted',
   'change.approved',
   'change.rejected',
@@ -53,6 +56,9 @@ const KIND_EVENTS: Record<NotificationKind, NotificationEvent> = {
   'view.changed': 'view_changes',
   'asset.rights_expiring': 'asset_rights',
   'asset.rights_expired': 'asset_rights',
+  'document.missing': 'asset_rights',
+  'document.expiring': 'asset_rights',
+  'document.expired': 'asset_rights',
   'release.rollback': 'release_rollback',
   'security.alert': 'security_alerts',
   'audit.export_ready': 'job_finished'

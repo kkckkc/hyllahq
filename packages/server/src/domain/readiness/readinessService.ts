@@ -1,3 +1,4 @@
+import { dateOf } from '@hyllahq/api-types/assetRights';
 import type { Access } from '@hyllahq/api-types/permissions';
 import type { ChannelReadiness, Rejection } from '@hyllahq/api-types/readinessContract';
 import type { DatabaseAdapter } from '../../db/database';
@@ -22,6 +23,7 @@ import {
   viewableLocales,
   viewableValues
 } from '../workspace/recordAccess';
+import { documentStatus, requiredDocumentRoles } from './documentRequirements';
 import {
   appliesToLocale,
   issueOf,
@@ -235,6 +237,48 @@ export const readinessOf = async (
               })
             );
           }
+        }
+      }
+
+      // Documents the channel needs of the record: certificates, test reports and the like
+      const roles = requiredDocumentRoles(
+        context.documentRequirements,
+        await entityOf(entityId),
+        channel.code
+      );
+      if (roles.length > 0) {
+        const today = dateOf(new Date());
+        const delivery = await loadChannelDelivery(
+          db,
+          workspaceId,
+          entityId,
+          channel.code,
+          locales[0] ?? ''
+        );
+        const entries = delivery.entries.map(entry => ({
+          role_code: entry.link.role_code,
+          kind: entry.asset.kind,
+          expires_at: entry.asset.expires_at,
+          expired: entry.reason === 'rights_expired',
+          held_back: entry.reason !== null && entry.reason !== 'rights_expired'
+        }));
+        for (const role of roles) {
+          const { status, expires } = documentStatus(entries, role, today);
+          if (status === 'ok') {
+            passed += 1;
+            continue;
+          }
+          if (status === 'expiring') passed += 1;
+          issues.push(
+            issueOf({
+              severity: status === 'expiring' ? 'warning' : 'blocking',
+              code: 'document',
+              entity_id: entityId,
+              document_role: role,
+              document_status: status,
+              document_expires: expires
+            })
+          );
         }
       }
 

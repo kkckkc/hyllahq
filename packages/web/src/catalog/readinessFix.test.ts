@@ -26,6 +26,12 @@ describe('fixesOf', () => {
     ]);
   });
 
+  it('opens the assets for a missing or expired document', () => {
+    expect(fixesOf({ ...issue, code: 'document', attribute_id: null }, 'web', 'model')).toEqual([
+      { kind: 'assets', entityId: 'variant' }
+    ]);
+  });
+
   it('opens the assets for asset rules and alt text', () => {
     expect(fixesOf({ ...issue, code: 'asset_rule', attribute_id: null }, 'web', 'model')).toEqual([
       { kind: 'assets', entityId: 'variant' }

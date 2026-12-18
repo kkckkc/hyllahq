@@ -462,6 +462,7 @@ const router = base.router({
             groupIdsByOwner(await tx.entities.listFamilyGroups(input.workspace)).get(input.id) ??
             [];
           await tx.requirements.deleteRequirements(input.workspace, 'family', input.id);
+          await tx.requirements.deleteDocumentRequirements(input.workspace, 'family', input.id);
           const unusedGroups = await settleLocalItems(tx, input.workspace, input.id);
           await tx.entities.deleteFamily(input.workspace, input.id);
           const removedGroups = [];

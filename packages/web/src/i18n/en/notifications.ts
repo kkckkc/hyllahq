@@ -4,6 +4,7 @@ export const notifications = {
   markAllAsRead: 'Mark all as read',
   noNotifications: 'No notifications.',
   notifications: 'Notifications',
+  showTheDocuments: 'Show the documents',
   showInTheAssetLibrary: 'Show in the asset library',
   showInChanges: 'Show in Changes',
   showTheChanges: 'Show the changes',

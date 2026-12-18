@@ -10,7 +10,8 @@ export type ReadinessStatus = z.infer<typeof readinessStatusSchema>;
  * What an issue is about. required: a value the channel requires is missing; fallback: it is
  * missing in the locale but a fallback locale supplies it; invalid: a value breaks a rule;
  * rule_warning: a value breaks a rule that only warns; asset_rule: the assets do not meet a rule
- * of the channel; alt_text: an image lacks alt text; rejected: the channel refused the record.
+ * of the channel; alt_text: an image lacks alt text; document: a required document is missing,
+ * expired or expires soon; rejected: the channel refused the record.
  */
 export const READINESS_ISSUE_CODES = [
   'required',
@@ -19,6 +20,7 @@ export const READINESS_ISSUE_CODES = [
   'rule_warning',
   'asset_rule',
   'alt_text',
+  'document',
   'rejected'
 ] as const;
 export const readinessIssueCodeSchema = z.enum(READINESS_ISSUE_CODES);
@@ -35,6 +37,10 @@ export const rejectionSchema = z.object({
   created_at: z.string()
 });
 export type Rejection = z.infer<typeof rejectionSchema>;
+
+export const DOCUMENT_STATUSES = ['missing', 'expired', 'expiring'] as const;
+export const documentStatusSchema = z.enum(DOCUMENT_STATUSES);
+export type DocumentStatus = z.infer<typeof documentStatusSchema>;
 
 export const readinessIssueSchema = z.object({
   severity: z.enum(['blocking', 'warning']).describe('A blocking issue keeps the record back'),
@@ -54,6 +60,14 @@ export const readinessIssueSchema = z.object({
     .describe('What is wrong, for invalid, rule_warning, asset_rule and rejected'),
   asset_link_id: z.string().nullable().describe('For alt_text: the image link'),
   asset_rule_id: z.string().nullable().describe('For asset_rule: the rule of the channel'),
+  document_role: z.string().nullable().describe('For document: the asset role that is required'),
+  document_status: documentStatusSchema
+    .nullable()
+    .describe('For document: missing, expired (blocking) or expiring within 30 days (warning)'),
+  document_expires: z
+    .string()
+    .nullable()
+    .describe('For document: the last day of use of the document, YYYY-MM-DD, when it has one'),
   rejection: rejectionSchema.nullable()
 });
 export type ReadinessIssue = z.infer<typeof readinessIssueSchema>;

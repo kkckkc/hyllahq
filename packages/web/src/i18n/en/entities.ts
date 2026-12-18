@@ -65,6 +65,12 @@ export const entities = {
   root: 'Root',
   noAttributeGroupsYet: 'No attribute groups yet.',
   noChannelsYet: 'No channels yet.',
+  requiredDocuments: 'Required documents',
+  requiredDocumentsHint:
+    'Certificates, test reports and other documents a record needs, valid and not expired, to be ready for a channel. A record without one is held back from the channel.',
+  documentRole: 'Document',
+  noDocumentRolesYet: 'No asset role takes documents yet.',
+  documentRequiredIn: '{{role}} is required in {{channel}}',
   isRequiredIn: '{{attribute}} is required in {{channel}}',
   level1: 'Level 1',
   sharedContent: 'Shared content',

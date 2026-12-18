@@ -4,7 +4,7 @@ import type { EntityType, Family } from '@hyllahq/api-types/entityTypesContract'
 import { Button } from '@hyllahq/components/Button';
 import { MoreIcon, TrashIcon } from '@hyllahq/components/icons';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@hyllahq/components/Menu';
-import type { Requirement } from '@hyllahq/api-types/requirementsContract';
+import type { DocumentRequirement, Requirement } from '@hyllahq/api-types/requirementsContract';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@hyllahq/components/Select';
 import type { MigrationReport } from '@hyllahq/api-types/variantDefinitionsContract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,9 +13,11 @@ import { api } from '../lib/apiClient';
 import { EditableTitle } from './EditableTitle';
 import { PageHeader } from '../routes/PageHeader';
 import { AddAttributesDialog } from './AddAttributesDialog';
-import { effectiveGroupIds, hasRequirement } from './entityTypeDraft';
+import { DocumentRequirementsEditor } from './DocumentRequirementsEditor';
+import { documentsChanged, effectiveGroupIds, hasRequirement } from './entityTypeDraft';
 import {
   effectiveFamilyQuery,
+  familyDocumentsQuery,
   familyRequirementsQuery,
   variantDefinitionsQuery
 } from './entityTypeQueries';
@@ -58,12 +60,14 @@ export const FamilyRow = ({
   const [labelDraft, setLabelDraft] = useState<string | null>(null);
   const [groupDraft, setGroupDraft] = useState<string[] | null>(null);
   const [requirementDraft, setRequirementDraft] = useState<Requirement[] | null>(null);
+  const [documentDraft, setDocumentDraft] = useState<DocumentRequirement[] | null>(null);
   const [levelDraft, setLevelDraft] = useState<Levels | null>(null);
   const [adding, setAdding] = useState(false);
   const [report, setReport] = useState<MigrationReport | null>(null);
 
   const effective = useQuery(effectiveFamilyQuery(workspace, family.id));
   const own = useQuery(familyRequirementsQuery(workspace, family.id));
+  const ownDocuments = useQuery(familyDocumentsQuery(workspace, family.id));
   const definitions = useQuery(variantDefinitionsQuery(workspace, family.id));
   const definition = definitions.data?.[0];
 
@@ -71,6 +75,7 @@ export const FamilyRow = ({
   const ownGroupIds = groupDraft ?? family.group_ids;
   const groupIds = effectiveGroupIds(entityType.base_group_ids, ownGroupIds);
   const requirements = requirementDraft ?? own.data ?? [];
+  const documents = documentDraft ?? ownDocuments.data ?? [];
   const savedLevels: Levels = definition?.levels ?? [];
   const levels = levelDraft ?? savedLevels;
 
@@ -87,7 +92,9 @@ export const FamilyRow = ({
     (requirementDraft.length !== savedRequirements.length ||
       requirementDraft.some(requirement => !hasRequirement(savedRequirements, requirement)));
   const levelsChanged = levelDraft !== null && !sameLevels(levelDraft, savedLevels);
-  const dirty = labelChanged || groupsChanged || requirementsChanged || levelsChanged;
+  const documentsDirty = documentsChanged(documentDraft, ownDocuments.data ?? []);
+  const dirty =
+    labelChanged || groupsChanged || requirementsChanged || documentsDirty || levelsChanged;
 
   const refresh = () =>
     Promise.all([
@@ -99,6 +106,7 @@ export const FamilyRow = ({
     setLabelDraft(null);
     setGroupDraft(null);
     setRequirementDraft(null);
+    setDocumentDraft(null);
     setLevelDraft(null);
   };
 
@@ -117,6 +125,13 @@ export const FamilyRow = ({
           workspace,
           id: family.id,
           requirements
+        });
+      }
+      if (documentsDirty) {
+        await api.requirements.setDocumentsForFamily({
+          workspace,
+          id: family.id,
+          requirements: documents
         });
       }
       if (!levelsChanged) return null;
@@ -151,6 +166,7 @@ export const FamilyRow = ({
         setLabelDraft(null);
         setGroupDraft(null);
         setRequirementDraft(null);
+        setDocumentDraft(null);
         setReport(preview);
       } else {
         discard();
@@ -311,6 +327,15 @@ export const FamilyRow = ({
             }
           ]}
           onChange={setRequirementDraft}
+        />
+      </section>
+      <section aria-label={t('entities.requiredDocuments')} className={styles.section}>
+        <DocumentRequirementsEditor
+          channels={channels}
+          value={documents}
+          inherited={(effective.data?.document_requirements ?? []).filter(r => r.inherited)}
+          editable={canEdit && entityType.plugin === null}
+          onChange={setDocumentDraft}
         />
       </section>
       {adding && (

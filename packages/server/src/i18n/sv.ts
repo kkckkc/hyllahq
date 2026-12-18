@@ -55,6 +55,16 @@ export const sv: Translation<typeof en> = {
     rightsExpired: 'Rättigheterna till {{asset}} har gått ut',
     rightsExpiredBody:
       'Sista användningsdag var {{date}}. Resursen hålls tillbaka från leverans till kanalerna.',
+    documentMissing: '{{record}} saknar {{role}} för {{channel}}',
+    documentMissingBody: 'Posten hålls tillbaka från kanalen tills dokumentet är länkat.',
+    documentExpiresToday: '{{role}} för {{record}} går ut i dag',
+    documentExpiresIn_one: '{{role}} för {{record}} går ut om {{count, num}} dag',
+    documentExpiresIn_other: '{{role}} för {{record}} går ut om {{count, num}} dagar',
+    documentExpiringBody:
+      'Sista användningsdag är {{date}}. Därefter hålls posten tillbaka från {{channel}} om inget annat dokument ersätter det.',
+    documentExpired: '{{role}} för {{record}} har gått ut',
+    documentExpiredBody:
+      'Sista användningsdag var {{date}}. Posten hålls tillbaka från {{channel}} tills ett giltigt dokument är länkat.',
     bulkFinished: '{{label}}: {{parts}}',
     bulkChanged_one: '{{count, num}} post ändrad',
     bulkChanged_other: '{{count, num}} poster ändrade',

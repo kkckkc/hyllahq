@@ -23,6 +23,16 @@ export type NotificationParams =
   | { type: 'view.changed'; view: string; added: number; removed: number; total: number }
   | { type: 'asset.rights_expiring'; asset: string; expires: string; days: number }
   | { type: 'asset.rights_expired'; asset: string; expires: string }
+  | { type: 'document.missing'; record: string; channel: string; role: string }
+  | {
+      type: 'document.expiring';
+      record: string;
+      channel: string;
+      role: string;
+      expires: string;
+      days: number;
+    }
+  | { type: 'document.expired'; record: string; channel: string; role: string; expires: string }
   | {
       type: 'bulk.finished';
       label: BulkLabel | string;
@@ -129,6 +139,41 @@ export const notificationText = (
       return {
         title: t('notification.rightsExpired', { asset: params.asset }),
         body: t('notification.rightsExpiredBody', { date: format.date(params.expires) })
+      };
+    case 'document.missing':
+      return {
+        title: t('notification.documentMissing', {
+          record: params.record,
+          role: params.role,
+          channel: params.channel
+        }),
+        body: t('notification.documentMissingBody')
+      };
+    case 'document.expiring':
+      return {
+        title:
+          params.days === 0
+            ? t('notification.documentExpiresToday', {
+                record: params.record,
+                role: params.role
+              })
+            : t('notification.documentExpiresIn', {
+                record: params.record,
+                role: params.role,
+                count: params.days
+              }),
+        body: t('notification.documentExpiringBody', {
+          date: format.date(params.expires),
+          channel: params.channel
+        })
+      };
+    case 'document.expired':
+      return {
+        title: t('notification.documentExpired', { record: params.record, role: params.role }),
+        body: t('notification.documentExpiredBody', {
+          date: format.date(params.expires),
+          channel: params.channel
+        })
       };
     case 'bulk.finished':
       return {

@@ -31,6 +31,18 @@ export const familyRequirementsQuery = (workspace: string, familyId: string) =>
     queryFn: () => api.requirements.listForFamily({ workspace, id: familyId })
   });
 
+export const typeDocumentsQuery = (workspace: string, entityTypeId: string) =>
+  queryOptions({
+    queryKey: ['requirements', 'documents', 'entityType', workspace, entityTypeId],
+    queryFn: () => api.requirements.listDocumentsForEntityType({ workspace, id: entityTypeId })
+  });
+
+export const familyDocumentsQuery = (workspace: string, familyId: string) =>
+  queryOptions({
+    queryKey: ['requirements', 'documents', 'family', workspace, familyId],
+    queryFn: () => api.requirements.listDocumentsForFamily({ workspace, id: familyId })
+  });
+
 /** The attributes of a family and its requirements, including what the type requires. */
 export const effectiveFamilyQuery = (workspace: string, familyId: string) =>
   queryOptions({

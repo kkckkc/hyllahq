@@ -154,7 +154,8 @@
 
     - @id:hh.model.requirements
       Administrators can require attributes per channel on an entity type or family; a family can tighten but not
-      loosen the requirements of its type.
+      loosen the requirements of its type. They can also require documents (see
+      @id:hh.assets.compliance-documents).
 
     - @id:hh.model.validation-rules
       Administrators can restrict attribute values: text length, regular expressions and built-in formats (GTIN,
@@ -641,6 +642,21 @@
         A daily background job tells users with edit rights in their inbox about assets whose rights expire within 30
         days and about those that expired in the past week, once for each asset and expiry date.
 
+    - @id:hh.assets.compliance-documents
+      Records can be required to carry the documents they need as evidence, such as certificates and test reports.
+      - @id:hh.assets.compliance-documents.requirements
+        Administrators can require, per channel, a document in an asset role that takes documents, on an entity type
+        or a family; a family can tighten but not loosen the requirements of its type. A record meets a requirement
+        with a linked document in the role, its own or inherited, whose rights have not expired.
+      - @id:hh.assets.compliance-documents.readiness
+        A missing or expired required document blocks the record in the channel's readiness, and so keeps it out of
+        releases, while a document that expires within 30 days only warns. The Readiness tab names the document and
+        links to the record's assets.
+      - @id:hh.assets.compliance-documents.notifications
+        The daily background job tells users with edit rights on a record in their inbox when a required document is
+        missing, expires within 30 days or expired in the past week, once for each record, channel, role and expiry
+        date.
+
     - @id:hh.assets.duplicates
       The library is kept free of copies.
       - @id:hh.assets.duplicates.detect
@@ -884,8 +900,8 @@
     - @id:hh.integration.channel-readiness
       A record's Readiness tab shows, for each channel, what keeps it back and what warns, per locale and for every
       record the channel is sent at its syndication level: required values that are missing (a value a fallback locale
-      supplies only warns), values that break a rule, missing alt text, asset rules that are not met and rejections the
-      channel reported. Issues shared by several variants are listed once, each links to where it is fixed, and a
+      supplies only warns), values that break a rule, missing alt text, asset rules that are not met, required
+      documents that are missing or expired and rejections the channel reported. Issues shared by several variants are listed once, each links to where it is fixed, and a
       colour × size grid or list shows which variants are ready. A preview shows what the channel receives of a chosen
       variant and locale, exactly as its export holds it.
 

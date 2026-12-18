@@ -15,7 +15,7 @@ import { useMemo, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { Preview } from '../assets/AssetLibraryPage';
 import { assetPreviewQuery } from '../assets/channelAssetQueries';
-import { entityAssetsQuery } from '../assets/entityAssetQueries';
+import { assetRolesQuery, entityAssetsQuery } from '../assets/entityAssetQueries';
 import { format, t } from '../i18n/i18n';
 import { useCan } from '../auth/workspaceAccess';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
@@ -228,6 +228,9 @@ const Issues = ({
   const isAdmin = useCan('schema.edit');
   const dismiss = useDismissRejection(workspace, entityId);
   const assetLinks = useQuery(entityAssetsQuery(workspace, entityId));
+  const roles = useQuery(assetRolesQuery(workspace));
+  const roleLabel = (code: string | null) =>
+    roles.data?.find(role => role.code === code)?.label ?? code ?? '';
   const blocking = readiness.issues.filter(issue => issue.severity === 'blocking');
   const warnings = readiness.issues.filter(issue => issue.severity === 'warning');
 
@@ -271,6 +274,14 @@ const Issues = ({
           ? t('readiness.altText', { locale: issue.locale ?? '' })
           : t('readiness.altTextOf', { name, locale: issue.locale ?? '' });
       }
+      case 'document': {
+        const role = roleLabel(issue.document_role);
+        return issue.document_status === 'missing'
+          ? t('readiness.documentMissing', { role })
+          : issue.document_status === 'expired'
+            ? t('readiness.documentExpired', { role })
+            : t('readiness.documentExpiring', { role });
+      }
       case 'rejected':
         return issue.rejection?.field
           ? t('readiness.rejectedField', { field: issue.rejection.field })
@@ -282,6 +293,13 @@ const Issues = ({
     if (issue.code === 'required') return t('readiness.requiredDetail');
     if (issue.code === 'fallback') {
       return t('readiness.fallbackDetail', { locale: issue.fallback_locale ?? '' });
+    }
+    if (issue.code === 'document') {
+      if (issue.document_expires === null) return t('readiness.documentMissingDetail');
+      const date = format().date(issue.document_expires);
+      return issue.document_status === 'expired'
+        ? t('readiness.documentExpiredDetail', { date })
+        : t('readiness.documentExpiringDetail', { date });
     }
     if (issue.code === 'rejected' && issue.rejection) {
       const reported = t('readiness.reportedAt', {
@@ -307,9 +325,11 @@ const Issues = ({
       ? t('readiness.sourceFeed')
       : issue.code === 'asset_rule' || issue.code === 'alt_text'
         ? t('readiness.sourceAssets')
-        : issue.code === 'invalid' || issue.code === 'rule_warning'
-          ? t('readiness.sourceRule')
-          : t('readiness.sourceRequirement');
+        : issue.code === 'document'
+          ? t('readiness.sourceDocuments')
+          : issue.code === 'invalid' || issue.code === 'rule_warning'
+            ? t('readiness.sourceRule')
+            : t('readiness.sourceRequirement');
 
   const action = (fix: FixAction) => {
     switch (fix.kind) {
@@ -380,6 +400,8 @@ const Issues = ({
                 issue.message,
                 issue.asset_link_id,
                 issue.asset_rule_id,
+                issue.document_role,
+                issue.document_expires,
                 issue.rejection?.id
               ])}
               className={styles.issue}

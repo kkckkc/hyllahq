@@ -106,6 +106,46 @@ for (const { driver, create, skip } of databases) {
       ).toBe('foreign');
     });
 
+    it('stores required documents per owner, channel and role', async () => {
+      const [role] = await db.assetLinks.listRoles('default');
+      const key = { channel: 'web', role_code: role!.code };
+      await db.requirements.setDocumentRequirements('default', 'entity_type', typeId, [key]);
+      await db.requirements.setDocumentRequirements('default', 'family', 'f1', [key, key]);
+      expect(await db.requirements.listDocumentRequirements('default')).toHaveLength(2);
+
+      await db.requirements.setDocumentRequirements('default', 'family', 'f1', []);
+      expect(await db.requirements.listDocumentRequirements('default')).toEqual([
+        { workspace_id: 'default', owner_kind: 'entity_type', owner_id: typeId, ...key }
+      ]);
+
+      expect(
+        await codeOf(
+          db.requirements.setDocumentRequirements('default', 'family', 'f1', [
+            { channel: 'nope', role_code: role!.code }
+          ])
+        )
+      ).toBe('foreign');
+      expect(
+        await codeOf(
+          db.requirements.setDocumentRequirements('default', 'family', 'f1', [
+            { channel: 'web', role_code: 'nope' }
+          ])
+        )
+      ).toBe('foreign');
+
+      await db.requirements.deleteDocumentRequirements('default', 'entity_type', typeId);
+      expect(await db.requirements.listDocumentRequirements('default')).toEqual([]);
+    });
+
+    it('removes a required document with its role', async () => {
+      const [role] = await db.assetLinks.listRoles('default');
+      await db.requirements.setDocumentRequirements('default', 'family', 'f1', [
+        { channel: 'web', role_code: role!.code }
+      ]);
+      await db.assetLinks.deleteRole('default', role!.code);
+      expect(await db.requirements.listDocumentRequirements('default')).toEqual([]);
+    });
+
     it('stores scope on attributes and groups', async () => {
       await db.attributes.setAttributeScope(
         'default',

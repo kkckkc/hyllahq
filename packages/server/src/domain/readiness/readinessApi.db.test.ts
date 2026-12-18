@@ -383,3 +383,148 @@ describe('readiness API', () => {
     ).toBe(400);
   });
 });
+
+describe('required documents', () => {
+  const day = (offset: number) =>
+    new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+
+  const document = async (expires_at: string | null, link = true, entity = model) => {
+    const assetId = randomUUID();
+    await db.assets.createAsset({
+      id: assetId,
+      workspace_id: 'default',
+      kind: 'document',
+      name: 'ce.pdf',
+      content_type: 'application/pdf',
+      size: 1,
+      sha256: 'a'.repeat(64),
+      file_key: randomUUID(),
+      width: null,
+      height: null,
+      duration_ms: null,
+      has_thumbnail: false,
+      tags: [],
+      source: 'uploaded',
+      licence: 'licensed',
+      licence_holder: null,
+      licence_note: null,
+      expires_at,
+      phash: null,
+      duplicate_of: null,
+      duplicate_kind: null,
+      duplicate_dismissed: false,
+      created_by: null,
+      updated_by: null,
+      created_at: now,
+      updated_at: now
+    });
+    if (link) {
+      await db.assetLinks.createLink({
+        workspace_id: 'default',
+        id: randomUUID(),
+        entity_id: entity,
+        asset_id: assetId,
+        role_code: 'certificate',
+        sort_order: 0,
+        created_by: null,
+        created_at: now
+      });
+    }
+    return assetId;
+  };
+
+  const typeOf = async () => (await db.entities.getEntity('default', model))!.entity_type_id;
+
+  const require = async () => {
+    const response = await call(
+      'PUT',
+      `${base}/entity-types/${await typeOf()}/document-requirements`,
+      {
+        requirements: [{ channel: 'web', role_code: 'certificate' }]
+      }
+    );
+    expect(response.status).toBe(200);
+  };
+
+  it('blocks a record without the document, and not one that has it', async () => {
+    await require();
+    const missing = await readiness(model);
+    expect(missing.status).toBe('blocked');
+    expect(missing.issues).toEqual([
+      expect.objectContaining({
+        severity: 'blocking',
+        code: 'document',
+        document_role: 'certificate',
+        document_status: 'missing',
+        entity_ids: expect.arrayContaining([size, other])
+      })
+    ]);
+
+    // A link at the model reaches its variants
+    await document(null);
+    const ready = await readiness(model);
+    expect(ready.status).toBe('ready');
+    expect(ready.issues).toEqual([]);
+  });
+
+  it('blocks when the only document has expired, and warns when it expires soon', async () => {
+    await require();
+    await document(day(-3));
+    const expired = (await readiness(model)).issues;
+    expect(expired).toEqual([
+      expect.objectContaining({
+        severity: 'blocking',
+        document_status: 'expired',
+        document_expires: day(-3)
+      })
+    ]);
+
+    await document(day(10));
+    const expiring = await readiness(model);
+    expect(expiring.status).toBe('warning');
+    expect(expiring.issues).toEqual([
+      expect.objectContaining({
+        severity: 'warning',
+        document_status: 'expiring',
+        document_expires: day(10)
+      })
+    ]);
+
+    await document(day(200));
+    expect((await readiness(model)).status).toBe('ready');
+  });
+
+  it('lets a family add to what its type requires and lists both as effective', async () => {
+    await require();
+    const familyId = (await db.entities.getEntity('default', model))!.family_id;
+    const response = await call('PUT', `${base}/families/${familyId}/document-requirements`, {
+      requirements: [
+        { channel: 'web', role_code: 'certificate' },
+        { channel: 'web', role_code: 'test_report' }
+      ]
+    });
+    // What the type requires is inherited, so the family keeps only the addition
+    expect(await response.json()).toEqual([{ channel: 'web', role_code: 'test_report' }]);
+
+    const effective = (await (
+      await call('GET', `${base}/families/${familyId}/effective`)
+    ).json()) as {
+      document_requirements: { role_code: string; inherited: boolean }[];
+    };
+    expect(effective.document_requirements).toEqual([
+      expect.objectContaining({ role_code: 'certificate', inherited: true }),
+      expect.objectContaining({ role_code: 'test_report', inherited: false })
+    ]);
+  });
+
+  it('refuses a role that does not take documents', async () => {
+    const response = await call(
+      'PUT',
+      `${base}/entity-types/${await typeOf()}/document-requirements`,
+      {
+        requirements: [{ channel: 'web', role_code: 'main' }]
+      }
+    );
+    expect(response.status).toBe(400);
+  });
+});

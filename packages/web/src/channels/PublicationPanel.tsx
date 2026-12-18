@@ -140,6 +140,13 @@ const issueReason = ({ reason }: PublicationIssue) => {
           return issue.message ?? t('readiness.assetRule');
         case 'alt_text':
           return t('readiness.altText', { locale: issue.locale ?? '' });
+        case 'document':
+          return t(
+            issue.document_status === 'expired'
+              ? 'readiness.documentExpired'
+              : 'readiness.documentMissing',
+            { role: issue.document_role ?? '' }
+          );
         case 'rejected':
           return issue.message ?? t('readiness.rejected');
       }
