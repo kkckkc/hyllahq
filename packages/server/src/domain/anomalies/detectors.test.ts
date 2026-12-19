@@ -64,6 +64,13 @@ describe('outliers', () => {
     expect(find(number, [10, 12, 15, 18, 22, 27, 33, 41, 50, 62])).toEqual([]);
   });
 
+  it('leaves a second level and the end of an even spread alone', () => {
+    const cheap = [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27];
+    expect(find(number, [...cheap, 98, 99, 100, 101, 102])).toEqual([]);
+    const even = [80, 120, 160, 200, 240, 280, 320, 360, 400, 440, 480, 520, 560, 600, 640];
+    expect(find(number, [...even, 480, 520, 560, 600, 640])).toEqual([]);
+  });
+
   it('flags a value far from the others', () => {
     const found = find(number, [10, 11, 12, 10, 11, 12, 10, 11, 57]);
     expect(found).toMatchObject([{ entity: 'r8', kind: 'outlier', detail: { peers: 8 } }]);

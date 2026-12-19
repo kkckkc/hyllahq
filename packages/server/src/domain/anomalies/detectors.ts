@@ -11,8 +11,11 @@ import {
 const MIN_PEERS = 8;
 /** The modified z-score above which a value is an outlier. */
 const MAX_SCORE = 3.5;
-/** An outlier is also at least this far from the median: as a ratio, or as a share of it. */
+/** An outlier is also apart from the usual values: by this ratio, or by this much of the median. */
 const MIN_RATIO = 1.5;
+/** Larger groups apart from the rest, as of a dearer line of products, are no mistake. */
+const MAX_GROUP = 2;
+const MAX_GROUP_SHARE = 0.1;
 /** With fewer siblings holding a value, there is no saying which one is wrong. */
 const MIN_SIBLINGS = 3;
 /** Longer texts are prose, which may well differ only in how it is spaced. */
@@ -143,6 +146,30 @@ const expectedValue = (attribute: DetectorAttribute, sample: Sample, usual: numb
   return { amount: rounded(amount), unit };
 };
 
+/**
+ * The numbers in small groups set apart from the usual ones. Without this, the end of an even spread
+ * or a second price level would be flagged for being far from the middle.
+ */
+const setApart = (
+  values: readonly number[],
+  usual: number,
+  apart: (lower: number, higher: number) => boolean
+) => {
+  const sorted = values.toSorted((a, b) => a - b);
+  const groups: number[][] = [];
+  for (const value of sorted) {
+    const group = groups.at(-1);
+    if (group && !apart(group.at(-1)!, value)) group.push(value);
+    else groups.push([value]);
+  }
+  const limit = Math.max(MAX_GROUP, Math.floor(values.length * MAX_GROUP_SHARE));
+  return new Set(
+    groups
+      .filter(group => group.length <= limit && (usual < group[0]! || usual > group.at(-1)!))
+      .flat()
+  );
+};
+
 const outliersOf = (attribute: DetectorAttribute, samples: readonly Sample[]): Finding[] => {
   if (samples.length < MIN_PEERS) return [];
   // Sizes and prices are skewed: what matters is how many times larger one is than another
@@ -159,15 +186,20 @@ const outliersOf = (attribute: DetectorAttribute, samples: readonly Sample[]): F
       ? mad / 0.6745
       : (deviations.reduce((sum, value) => sum + value, 0) / deviations.length) * 1.253314;
   if (spread <= 1e-12) return [];
-  const usual = median(samples.map(sample => sample.x));
+  const values = samples.map(sample => sample.x);
+  const usual = median(values);
+  // Degrees have no ratios, so for them the score alone decides
+  const apart = interval
+    ? null
+    : setApart(values, usual, (lower, higher) =>
+        logarithmic
+          ? higher / lower > MIN_RATIO
+          : higher - lower > (MIN_RATIO - 1) * Math.abs(usual)
+      );
 
   return samples.flatMap((sample): Finding[] => {
-    const deviation = Math.abs(scale(sample.x) - centre);
-    if (deviation / spread <= MAX_SCORE) return [];
-    if (logarithmic && deviation < Math.log(MIN_RATIO)) return [];
-    if (!logarithmic && !interval) {
-      if (Math.abs(sample.x - usual) < (MIN_RATIO - 1) * Math.abs(usual)) return [];
-    }
+    if (Math.abs(scale(sample.x) - centre) / spread <= MAX_SCORE) return [];
+    if (apart && !apart.has(sample.x)) return [];
     const hint = interval ? undefined : unitHint(attribute, sample, usual);
     return [
       {
