@@ -485,6 +485,8 @@ const applyChange = async (
       throw new ValueRevisionError('The value revision changed');
     }
     if (previous === null && updated === null) return false;
+    // What was suspicious about the value may no longer hold; the next scan finds it again if so
+    await tx.anomalies.deleteForValue(context.workspaceId, key.entity_id, key.attribute_id);
     await syncConflicts(tx, context, key, previous, updated);
 
     const changeSet =

@@ -9,6 +9,7 @@ import { createAiHandler } from './domain/ai/aiOrpc';
 import type { AiModel } from './domain/ai/aiModel';
 import { createAttributesHandler } from './domain/attributes/attributesOrpc';
 import { createEntitiesHandler } from './domain/entities/entitiesOrpc';
+import { createAnomaliesHandler } from './domain/anomalies/anomaliesOrpc';
 import { createQualityHandler } from './domain/quality/qualityOrpc';
 import { createRecordsHandler } from './domain/records/recordsOrpc';
 import { createProtectedAuthHandler, createPublicHandler } from './domain/auth/authOrpc';
@@ -173,6 +174,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createSuppliersHandler(deps));
   app.use(createCompletenessHandler(deps.db));
   app.use(createHomeHandler(deps.db));
+  app.use(createAnomaliesHandler(deps.db));
   app.use(createQualityHandler(deps.db, deps.config.spellCheck.provider));
   app.use(createExternalIdentifiersHandler(deps.db));
   app.use(createCategoriesHandler(deps.db));

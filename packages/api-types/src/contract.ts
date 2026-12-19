@@ -42,6 +42,7 @@ import { membersContract } from './membersContract';
 import { modelProposalContract } from './modelProposalContract';
 import { modelTransferContract } from './modelTransferContract';
 import { localesContract } from './localesContract';
+import { anomaliesContract } from './anomaliesContract';
 import { qualityContract } from './qualityContract';
 import { readinessContract } from './readinessContract';
 import { recordsContract } from './recordsContract';
@@ -118,6 +119,7 @@ export const protectedContract = {
   ...suppliersContract,
   ...supplierPortalContract,
   ...qualityContract,
+  ...anomaliesContract,
   ...auditContract,
   ...historyContract,
   ...transfersContract,

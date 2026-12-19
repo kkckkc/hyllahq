@@ -70,7 +70,8 @@ describe('groupPages', () => {
     expect(groupPages(admin, 'quality').map(page => page.id)).toEqual([
       'completeness',
       'translations',
-      'quality'
+      'quality',
+      'anomalies'
     ]);
     expect(groupPages(admin, 'data').map(page => page.id)).toEqual([
       'import',
