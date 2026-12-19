@@ -754,6 +754,16 @@
         confidence and everything shown selected. Accepting a category adds the record to it and
         keeps its other categories; accepting a family changes it, and is refused if the family
         has changed since unless the user says to replace it anyway.
+    - @id:hh.ai.model-proposal
+      Users who may edit the schema can have AI suggest a data model from a sample file (CSV or Excel): entity
+      types, families, attribute groups, attributes with their types and options, and reference entities such as
+      brands. What the workspace already has is reused and only added to. Each item can be renamed, changed or left
+      out, a preview shows what would be added, and nothing is created until it is confirmed, as a whole or not at
+      all. The suggestion is not saved, and no records are created.
+      - @id:hh.ai.model-proposal.import-source
+        The columns of the file can be saved as an import source together with the model, to import the file
+        with afterwards. Columns that cannot be imported yet, such as references to records that do not exist and
+        measurements without a unit, are listed with the reason.
 
   - @id:hh.comments
     Users discuss a record or one of its values where it is edited.

@@ -73,6 +73,11 @@ export const EntityTypesLayout = () => {
           )}
         </Fragment>
       ))}
+      {canEdit && (
+        <Link to="/$workspace/suggest-model" params={{ workspace }} className={secondaryLinkClass}>
+          {t('modelProposals.title')}…
+        </Link>
+      )}
       {adding && (
         <EntityTypeDialog
           onCreated={entityType =>

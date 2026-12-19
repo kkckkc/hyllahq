@@ -135,6 +135,35 @@ once, each on its own:
 Both are recorded in the record's history as one version, with the message "Accepted an AI
 classification" and the model.
 
+## Data model suggestions
+
+The built-in provider can propose a data model from a sample file (#56); plugin providers cannot, and
+`GET .../ai/status` tells which can (`models`). It is implemented in `server/src/domain/modelProposals/` and
+needs the right to edit the schema. Unlike other suggestions the proposal is not stored: the client holds the
+draft, and sends it back to preview and apply it.
+
+- `POST .../model-proposals` takes a CSV file or workbook (`file`, with `sheet` and `header_row` for a workbook)
+  and `instructions`. It answers with a draft, and notes on what was left out or done differently. A file may have
+  at most 150 columns. The file is not stored.
+- `POST .../model-proposals/preview` reports what the draft would add. It changes nothing.
+- `POST .../model-proposals/apply` adds it, given the `plan_hash` of the preview, in one transaction.
+
+What is sent to the model: the name, fill rate and up to 20 sample values of each column, the first 10 rows, the
+workspace's entity types, families, groups, attributes and locales, and the instructions. The call may take three
+times `AI_TIMEOUT_MS`.
+
+The model only chooses names, types, groups and which column gives which attribute. The server works out the rest:
+options come from all values of the column (at most 200, else the attribute is text), decimals from its numbers, and
+codes are made unique. An attribute the workspace has is reused when it has the proposed type and a scope that allows
+it; otherwise the new one gets another code.
+
+A draft is applied as a [model import](data-model.md#copying-the-model-289): the workspace's own model with the draft
+added to it. An item marked `existing` can only gain groups. Types of plugins cannot be extended.
+
+`import_source` in the draft also saves the columns as an import source. A column is left out, and reported in
+`unmapped_columns`, when its sampled cells cannot be imported as values of its attribute: measurements need their unit
+in the cell, and references need records that exist.
+
 ## Delivery credentials
 
 Channel delivery targets that need a credential (the signing secret of an HTTP push, the secret access

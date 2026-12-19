@@ -1,6 +1,6 @@
 import { t } from '../i18n/i18n';
 import type { RelationField } from '@hyllahq/api-types/relationsContract';
-import { codeFromLabel } from '../attributes/attributeDraft';
+import { codeFromLabel } from '@hyllahq/api-types/codeFromLabel';
 
 export type FieldDraft = {
   label: string;

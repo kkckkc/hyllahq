@@ -1,7 +1,8 @@
 // A stand-in for an OpenAI-compatible model, so that AI suggestions can be tested without one. It
 // answers every chat completion with the same value, streamed as the real API streams; asked to
 // classify a record, it picks the first category offered, sure of it, and no family; asked to read
-// a file, it gives a brand, and asked to tag an image, one tag.
+// a file, it gives a brand, asked to tag an image, one tag, and asked to design a data model, one
+// for articles with a title, a colour and a note.
 import { createServer } from 'node:http';
 
 const port = Number(process.env.PORT);
@@ -31,6 +32,27 @@ const answerTo = body => {
   if (text.includes('You read values')) {
     return JSON.stringify({
       values: [{ code: 'brand', value: 'Extracted brand', evidence: 'Stub evidence' }]
+    });
+  }
+  if (text.includes('You design data models')) {
+    return JSON.stringify({
+      entity_types: [
+        { code: 'e2e_article', label: 'E2E article' },
+        { code: 'e2e_maker', label: 'E2E maker', reference: true }
+      ],
+      groups: [{ code: 'e2e_facts', label: 'E2E facts', entity_type: 'e2e_article' }],
+      attributes: [
+        { code: 'e2e_title', label: 'E2E title', type: 'text', title: true, groups: ['e2e_facts'] },
+        { code: 'e2e_colour', label: 'E2E colour', type: 'select', groups: ['e2e_facts'] },
+        { code: 'e2e_note', label: 'E2E note', type: 'text', groups: ['e2e_facts'] }
+      ],
+      columns: [
+        { column: 'c1', attribute: null },
+        { column: 'c2', attribute: 'e2e_title' },
+        { column: 'c3', attribute: 'e2e_colour' },
+        { column: 'c4', attribute: 'e2e_note' }
+      ],
+      main: { entity_type: 'e2e_article', identifier_column: 'c1', identifier_system: 'e2e_erp' }
     });
   }
   if (text.includes('You tag images')) return '{"tags": ["stub-tag"]}';

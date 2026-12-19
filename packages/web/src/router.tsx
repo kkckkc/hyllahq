@@ -64,6 +64,7 @@ import { AiSettingsPage } from './ai/AiSettingsPage';
 import { ApiTokensPage } from './settings/ApiTokensPage';
 import { ServiceAccountsPage } from './settings/ServiceAccountsPage';
 import { WebhooksPage } from './settings/WebhooksPage';
+import { SuggestModelPage } from './modelProposals/SuggestModelPage';
 import { ModelTransferPage } from './modelTransfer/ModelTransferPage';
 import { SettingsLayout } from './settings/SettingsLayout';
 import { ImportPage } from './transfers/ImportPage';
@@ -456,6 +457,13 @@ const categoryRoute = createRoute({
     const { treeCode, categoryId } = categoryRoute.useParams();
     return <CategoryPage treeCode={treeCode} categoryId={categoryId} />;
   }
+});
+
+const suggestModelRoute = createRoute({
+  beforeLoad: requireCan('schema.edit'),
+  getParentRoute: () => workspaceRoute,
+  path: 'suggest-model',
+  component: SuggestModelPage
 });
 
 const relationTypesRoute = createRoute({
@@ -867,6 +875,7 @@ export const router = createRouter({
           categoryRoute,
           taxonomyUpdateRoute
         ]),
+        suggestModelRoute,
         relationTypesRoute,
         assetRolesRoute,
         rulesRoute,

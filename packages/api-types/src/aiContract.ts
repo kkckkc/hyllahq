@@ -76,7 +76,8 @@ export const aiProviderSchema = z.object({
     .nullable()
     .describe('The attribute types it can write; null when it does not say'),
   classifies: z.boolean().describe('Whether it can propose categories and families'),
-  extracts: z.boolean().describe('Whether it can read files: values of records and tags of images')
+  extracts: z.boolean().describe('Whether it can read files: values of records and tags of images'),
+  models: z.boolean().describe('Whether it can propose a data model from a sample file')
 });
 export type AiProviderInfo = z.infer<typeof aiProviderSchema>;
 

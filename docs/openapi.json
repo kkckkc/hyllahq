@@ -89140,6 +89140,10 @@
                           "extracts": {
                             "type": "boolean",
                             "description": "Whether it can read files: values of records and tags of images"
+                          },
+                          "models": {
+                            "type": "boolean",
+                            "description": "Whether it can propose a data model from a sample file"
                           }
                         },
                         "required": [
@@ -89147,7 +89151,8 @@
                           "label",
                           "types",
                           "classifies",
-                          "extracts"
+                          "extracts",
+                          "models"
                         ]
                       }
                     }
@@ -98947,6 +98952,1663 @@
                     "value_losses",
                     "notes",
                     "plan_hash",
+                    "applied"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/model-proposals": {
+      "post": {
+        "operationId": "modelProposals.propose",
+        "description": "Asks AI for a data model that fits a sample file (CSV or .xlsx), reusing what the workspace has. Sample values are sent to the AI provider. Stores and changes nothing\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "contentMediaType": "*/*"
+                  },
+                  "sheet": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Of a workbook; the first by default"
+                  },
+                  "header_row": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "description": "Of a workbook: the row holding the column names; default 1"
+                  },
+                  "instructions": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "contentMediaType": "*/*"
+                  },
+                  "sheet": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Of a workbook; the first by default"
+                  },
+                  "header_row": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "description": "Of a workbook: the row holding the column names; default 1"
+                  },
+                  "instructions": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "draft": {
+                      "type": "object",
+                      "properties": {
+                        "entity_types": {
+                          "type": "array",
+                          "maxItems": 50,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "existing": {
+                                "type": "boolean",
+                                "description": "Already in the workspace: it is only added to, and its own settings are ignored"
+                              },
+                              "reference": {
+                                "type": "boolean",
+                                "description": "Records that others point to, such as brands"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "label",
+                              "existing",
+                              "reference"
+                            ]
+                          }
+                        },
+                        "families": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "entity_type": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "existing": {
+                                "type": "boolean",
+                                "description": "Already in the workspace: it is only added to, and its own settings are ignored"
+                              }
+                            },
+                            "required": [
+                              "entity_type",
+                              "code",
+                              "label",
+                              "existing"
+                            ]
+                          }
+                        },
+                        "groups": {
+                          "type": "array",
+                          "maxItems": 200,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "existing": {
+                                "type": "boolean",
+                                "description": "Already in the workspace: it is only added to, and its own settings are ignored"
+                              },
+                              "entity_type": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "families": {
+                                "type": "array",
+                                "maxItems": 200,
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "description": "The families that include it; none for every family of the type"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "label",
+                              "existing",
+                              "entity_type",
+                              "families"
+                            ]
+                          }
+                        },
+                        "attributes": {
+                          "type": "array",
+                          "maxItems": 500,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "description": {
+                                "type": "string",
+                                "maxLength": 2000
+                              },
+                              "type": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "config": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              },
+                              "localizable": {
+                                "type": "boolean"
+                              },
+                              "key_attribute": {
+                                "type": "boolean"
+                              },
+                              "groups": {
+                                "type": "array",
+                                "maxItems": 200,
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                }
+                              },
+                              "existing": {
+                                "type": "boolean",
+                                "description": "Already in the workspace: it is only added to, and its own settings are ignored"
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "label",
+                              "description",
+                              "type",
+                              "config",
+                              "localizable",
+                              "key_attribute",
+                              "groups",
+                              "existing"
+                            ]
+                          }
+                        },
+                        "columns": {
+                          "type": "array",
+                          "maxItems": 150,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "column": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "attribute": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The attribute its cells are values of"
+                              },
+                              "locale": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "For a localizable attribute"
+                              },
+                              "samples": {
+                                "type": "array",
+                                "maxItems": 20,
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "value_map": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "propertyNames": {
+                                      "type": "string"
+                                    },
+                                    "additionalProperties": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The option code of each value, for a select attribute"
+                              }
+                            },
+                            "required": [
+                              "column",
+                              "attribute",
+                              "locale",
+                              "samples",
+                              "value_map"
+                            ]
+                          }
+                        },
+                        "import_source": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9_.-]{1,48}$",
+                                  "description": "Values are written as source import:<code>"
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "match": {
+                                  "type": "object",
+                                  "properties": {
+                                    "column": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "The column holding the identifier of each record"
+                                    },
+                                    "system": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                    }
+                                  },
+                                  "required": [
+                                    "column",
+                                    "system"
+                                  ]
+                                },
+                                "create": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "entity_type": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        },
+                                        "family": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "required": [
+                                        "entity_type",
+                                        "family"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "name",
+                                "match",
+                                "create"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Saves the columns as the mapping of a new import source"
+                        }
+                      },
+                      "required": [
+                        "entity_types",
+                        "families",
+                        "groups",
+                        "attributes",
+                        "columns",
+                        "import_source"
+                      ]
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "What was left out or done differently, and why"
+                    },
+                    "row_count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "sheets": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null for a CSV file"
+                    },
+                    "sheet": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "header_row": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "model": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "draft",
+                    "notes",
+                    "row_count",
+                    "sheets",
+                    "sheet",
+                    "header_row",
+                    "model"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/model-proposals/preview": {
+      "post": {
+        "operationId": "modelProposals.preview",
+        "description": "Reports what creating the proposed model would add. Changes nothing\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "draft": {
+                    "type": "object",
+                    "properties": {
+                      "entity_types": {
+                        "type": "array",
+                        "maxItems": 50,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "existing": {
+                              "type": "boolean",
+                              "description": "Already in the workspace: it is only added to, and its own settings are ignored"
+                            },
+                            "reference": {
+                              "type": "boolean",
+                              "description": "Records that others point to, such as brands"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "label",
+                            "existing",
+                            "reference"
+                          ]
+                        }
+                      },
+                      "families": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "entity_type": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "code": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "existing": {
+                              "type": "boolean",
+                              "description": "Already in the workspace: it is only added to, and its own settings are ignored"
+                            }
+                          },
+                          "required": [
+                            "entity_type",
+                            "code",
+                            "label",
+                            "existing"
+                          ]
+                        }
+                      },
+                      "groups": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "existing": {
+                              "type": "boolean",
+                              "description": "Already in the workspace: it is only added to, and its own settings are ignored"
+                            },
+                            "entity_type": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "families": {
+                              "type": "array",
+                              "maxItems": 200,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "description": "The families that include it; none for every family of the type"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "label",
+                            "existing",
+                            "entity_type",
+                            "families"
+                          ]
+                        }
+                      },
+                      "attributes": {
+                        "type": "array",
+                        "maxItems": 500,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "description": {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            "type": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "config": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            },
+                            "localizable": {
+                              "type": "boolean"
+                            },
+                            "key_attribute": {
+                              "type": "boolean"
+                            },
+                            "groups": {
+                              "type": "array",
+                              "maxItems": 200,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "existing": {
+                              "type": "boolean",
+                              "description": "Already in the workspace: it is only added to, and its own settings are ignored"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "label",
+                            "description",
+                            "type",
+                            "config",
+                            "localizable",
+                            "key_attribute",
+                            "groups",
+                            "existing"
+                          ]
+                        }
+                      },
+                      "columns": {
+                        "type": "array",
+                        "maxItems": 150,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "column": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "attribute": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The attribute its cells are values of"
+                            },
+                            "locale": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "For a localizable attribute"
+                            },
+                            "samples": {
+                              "type": "array",
+                              "maxItems": 20,
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "value_map": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "string"
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The option code of each value, for a select attribute"
+                            }
+                          },
+                          "required": [
+                            "column",
+                            "attribute",
+                            "locale",
+                            "samples",
+                            "value_map"
+                          ]
+                        }
+                      },
+                      "import_source": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "pattern": "^[a-z0-9_.-]{1,48}$",
+                                "description": "Values are written as source import:<code>"
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "match": {
+                                "type": "object",
+                                "properties": {
+                                  "column": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The column holding the identifier of each record"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                  }
+                                },
+                                "required": [
+                                  "column",
+                                  "system"
+                                ]
+                              },
+                              "create": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "entity_type": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      },
+                                      "family": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "entity_type",
+                                      "family"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "name",
+                              "match",
+                              "create"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Saves the columns as the mapping of a new import source"
+                      }
+                    },
+                    "required": [
+                      "entity_types",
+                      "families",
+                      "groups",
+                      "attributes",
+                      "columns",
+                      "import_source"
+                    ]
+                  }
+                },
+                "required": [
+                  "draft"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "section": {
+                            "enum": [
+                              "catalogs",
+                              "locales",
+                              "attribute_groups",
+                              "attributes",
+                              "entity_types",
+                              "families",
+                              "variant_definitions",
+                              "category_trees",
+                              "categories",
+                              "category_mappings",
+                              "channels",
+                              "relation_types",
+                              "asset_roles",
+                              "quality_criteria",
+                              "ignored_words",
+                              "rules",
+                              "import_sources",
+                              "roles"
+                            ],
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string",
+                            "description": "Names the item within its section"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "enum": [
+                              "add",
+                              "change",
+                              "remove"
+                            ],
+                            "type": "string",
+                            "description": "remove: only in the target workspace; done only when removal is asked for"
+                          },
+                          "fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "The fields that differ, for a change"
+                          },
+                          "note": {
+                            "type": "string",
+                            "description": "What an import does differently for this item"
+                          }
+                        },
+                        "required": [
+                          "section",
+                          "key",
+                          "label",
+                          "action",
+                          "fields"
+                        ]
+                      }
+                    },
+                    "problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "section": {
+                            "enum": [
+                              "catalogs",
+                              "locales",
+                              "attribute_groups",
+                              "attributes",
+                              "entity_types",
+                              "families",
+                              "variant_definitions",
+                              "category_trees",
+                              "categories",
+                              "category_mappings",
+                              "channels",
+                              "relation_types",
+                              "asset_roles",
+                              "quality_criteria",
+                              "ignored_words",
+                              "rules",
+                              "import_sources",
+                              "roles"
+                            ],
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "section",
+                          "key",
+                          "message"
+                        ]
+                      },
+                      "description": "Changes that cannot be made; nothing is applied while there are any"
+                    },
+                    "value_losses": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "section": {
+                            "enum": [
+                              "catalogs",
+                              "locales",
+                              "attribute_groups",
+                              "attributes",
+                              "entity_types",
+                              "families",
+                              "variant_definitions",
+                              "category_trees",
+                              "categories",
+                              "category_mappings",
+                              "channels",
+                              "relation_types",
+                              "asset_roles",
+                              "quality_criteria",
+                              "ignored_words",
+                              "rules",
+                              "import_sources",
+                              "roles"
+                            ],
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "section",
+                          "key",
+                          "count",
+                          "message"
+                        ]
+                      },
+                      "description": "Stored values that cannot be kept; applying needs discard_values"
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "plan_hash": {
+                      "type": "string",
+                      "description": "Identifies what was previewed, so that apply can refuse a changed workspace"
+                    },
+                    "unmapped_columns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "column": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "enum": [
+                              "no_attribute",
+                              "reference",
+                              "needs_unit",
+                              "no_locale",
+                              "duplicate",
+                              "values"
+                            ],
+                            "type": "string",
+                            "description": "no_attribute: no attribute was chosen; reference: the records it names do not exist yet; needs_unit: measurements are imported with their unit in the cell; no_locale: a localizable attribute without a locale; duplicate: another column gives the same value; values: sampled cells cannot be read as values of the attribute"
+                          }
+                        },
+                        "required": [
+                          "column",
+                          "reason"
+                        ]
+                      },
+                      "description": "Columns left out of the import source, if one is saved"
+                    }
+                  },
+                  "required": [
+                    "changes",
+                    "problems",
+                    "value_losses",
+                    "notes",
+                    "plan_hash",
+                    "unmapped_columns"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/model-proposals/apply": {
+      "post": {
+        "operationId": "modelProposals.apply",
+        "description": "Adds the proposed model in one transaction. Changes nothing when there are problems, or when the outcome is no longer the one previewed\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "draft": {
+                    "type": "object",
+                    "properties": {
+                      "entity_types": {
+                        "type": "array",
+                        "maxItems": 50,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "existing": {
+                              "type": "boolean",
+                              "description": "Already in the workspace: it is only added to, and its own settings are ignored"
+                            },
+                            "reference": {
+                              "type": "boolean",
+                              "description": "Records that others point to, such as brands"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "label",
+                            "existing",
+                            "reference"
+                          ]
+                        }
+                      },
+                      "families": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "entity_type": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "code": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "existing": {
+                              "type": "boolean",
+                              "description": "Already in the workspace: it is only added to, and its own settings are ignored"
+                            }
+                          },
+                          "required": [
+                            "entity_type",
+                            "code",
+                            "label",
+                            "existing"
+                          ]
+                        }
+                      },
+                      "groups": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "existing": {
+                              "type": "boolean",
+                              "description": "Already in the workspace: it is only added to, and its own settings are ignored"
+                            },
+                            "entity_type": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "families": {
+                              "type": "array",
+                              "maxItems": 200,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "description": "The families that include it; none for every family of the type"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "label",
+                            "existing",
+                            "entity_type",
+                            "families"
+                          ]
+                        }
+                      },
+                      "attributes": {
+                        "type": "array",
+                        "maxItems": 500,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "description": {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            "type": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "config": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            },
+                            "localizable": {
+                              "type": "boolean"
+                            },
+                            "key_attribute": {
+                              "type": "boolean"
+                            },
+                            "groups": {
+                              "type": "array",
+                              "maxItems": 200,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            },
+                            "existing": {
+                              "type": "boolean",
+                              "description": "Already in the workspace: it is only added to, and its own settings are ignored"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "label",
+                            "description",
+                            "type",
+                            "config",
+                            "localizable",
+                            "key_attribute",
+                            "groups",
+                            "existing"
+                          ]
+                        }
+                      },
+                      "columns": {
+                        "type": "array",
+                        "maxItems": 150,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "column": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "attribute": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The attribute its cells are values of"
+                            },
+                            "locale": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "For a localizable attribute"
+                            },
+                            "samples": {
+                              "type": "array",
+                              "maxItems": 20,
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "value_map": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "string"
+                                  }
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The option code of each value, for a select attribute"
+                            }
+                          },
+                          "required": [
+                            "column",
+                            "attribute",
+                            "locale",
+                            "samples",
+                            "value_map"
+                          ]
+                        }
+                      },
+                      "import_source": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "pattern": "^[a-z0-9_.-]{1,48}$",
+                                "description": "Values are written as source import:<code>"
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "match": {
+                                "type": "object",
+                                "properties": {
+                                  "column": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The column holding the identifier of each record"
+                                  },
+                                  "system": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64,
+                                    "description": "The system whose identifiers name the records, e.g. erp or gtin"
+                                  }
+                                },
+                                "required": [
+                                  "column",
+                                  "system"
+                                ]
+                              },
+                              "create": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "entity_type": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      },
+                                      "family": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    },
+                                    "required": [
+                                      "entity_type",
+                                      "family"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "name",
+                              "match",
+                              "create"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Saves the columns as the mapping of a new import source"
+                      }
+                    },
+                    "required": [
+                      "entity_types",
+                      "families",
+                      "groups",
+                      "attributes",
+                      "columns",
+                      "import_source"
+                    ]
+                  },
+                  "plan_hash": {
+                    "type": "string",
+                    "description": "From the preview"
+                  }
+                },
+                "required": [
+                  "draft",
+                  "plan_hash"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "section": {
+                            "enum": [
+                              "catalogs",
+                              "locales",
+                              "attribute_groups",
+                              "attributes",
+                              "entity_types",
+                              "families",
+                              "variant_definitions",
+                              "category_trees",
+                              "categories",
+                              "category_mappings",
+                              "channels",
+                              "relation_types",
+                              "asset_roles",
+                              "quality_criteria",
+                              "ignored_words",
+                              "rules",
+                              "import_sources",
+                              "roles"
+                            ],
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string",
+                            "description": "Names the item within its section"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "enum": [
+                              "add",
+                              "change",
+                              "remove"
+                            ],
+                            "type": "string",
+                            "description": "remove: only in the target workspace; done only when removal is asked for"
+                          },
+                          "fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "The fields that differ, for a change"
+                          },
+                          "note": {
+                            "type": "string",
+                            "description": "What an import does differently for this item"
+                          }
+                        },
+                        "required": [
+                          "section",
+                          "key",
+                          "label",
+                          "action",
+                          "fields"
+                        ]
+                      }
+                    },
+                    "problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "section": {
+                            "enum": [
+                              "catalogs",
+                              "locales",
+                              "attribute_groups",
+                              "attributes",
+                              "entity_types",
+                              "families",
+                              "variant_definitions",
+                              "category_trees",
+                              "categories",
+                              "category_mappings",
+                              "channels",
+                              "relation_types",
+                              "asset_roles",
+                              "quality_criteria",
+                              "ignored_words",
+                              "rules",
+                              "import_sources",
+                              "roles"
+                            ],
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "section",
+                          "key",
+                          "message"
+                        ]
+                      },
+                      "description": "Changes that cannot be made; nothing is applied while there are any"
+                    },
+                    "value_losses": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "section": {
+                            "enum": [
+                              "catalogs",
+                              "locales",
+                              "attribute_groups",
+                              "attributes",
+                              "entity_types",
+                              "families",
+                              "variant_definitions",
+                              "category_trees",
+                              "categories",
+                              "category_mappings",
+                              "channels",
+                              "relation_types",
+                              "asset_roles",
+                              "quality_criteria",
+                              "ignored_words",
+                              "rules",
+                              "import_sources",
+                              "roles"
+                            ],
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "section",
+                          "key",
+                          "count",
+                          "message"
+                        ]
+                      },
+                      "description": "Stored values that cannot be kept; applying needs discard_values"
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "plan_hash": {
+                      "type": "string",
+                      "description": "Identifies what was previewed, so that apply can refuse a changed workspace"
+                    },
+                    "unmapped_columns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "column": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "enum": [
+                              "no_attribute",
+                              "reference",
+                              "needs_unit",
+                              "no_locale",
+                              "duplicate",
+                              "values"
+                            ],
+                            "type": "string",
+                            "description": "no_attribute: no attribute was chosen; reference: the records it names do not exist yet; needs_unit: measurements are imported with their unit in the cell; no_locale: a localizable attribute without a locale; duplicate: another column gives the same value; values: sampled cells cannot be read as values of the attribute"
+                          }
+                        },
+                        "required": [
+                          "column",
+                          "reason"
+                        ]
+                      },
+                      "description": "Columns left out of the import source, if one is saved"
+                    },
+                    "applied": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "changes",
+                    "problems",
+                    "value_losses",
+                    "notes",
+                    "plan_hash",
+                    "unmapped_columns",
                     "applied"
                   ]
                 }

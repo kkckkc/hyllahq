@@ -1,3 +1,4 @@
+import { codeFromLabel } from '@hyllahq/api-types/codeFromLabel';
 import { typeHint } from '../i18n/labels';
 import { t } from '../i18n/i18n';
 import type {
@@ -16,7 +17,6 @@ import { useState } from 'react';
 import { api } from '../lib/apiClient';
 import styles from './AttributeEditorPage.module.css';
 import {
-  codeFromLabel,
   configFrom,
   createPayload,
   type Draft,

@@ -60,7 +60,8 @@ describe('groupPages', () => {
       'entity-types',
       'relation-types',
       'asset-roles',
-      'rules'
+      'rules',
+      'suggest-model'
     ]);
     expect(groupPages(admin, 'distribution').map(page => page.id)).toEqual([
       'catalogs',

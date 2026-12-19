@@ -2,7 +2,7 @@ import { t } from '../i18n/i18n';
 import { Field, FieldDescription, FieldLabel } from '@hyllahq/components/Field';
 import { Input } from '@hyllahq/components/Input';
 import { useState } from 'react';
-import { codeFromLabel } from '../attributes/attributeDraft';
+import { codeFromLabel } from '@hyllahq/api-types/codeFromLabel';
 
 /**
  * The code of a new item: suggested from its name until the user types one. An existing item
