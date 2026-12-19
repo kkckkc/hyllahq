@@ -1,3 +1,4 @@
+import type { ValueScope } from '../../values/valueScope';
 import type { ChangeRequestStatus } from '@hyllahq/api-types/changeRequestsContract';
 
 export type ChangeRequestDb = {
@@ -22,8 +23,9 @@ export type ChangeRequestItemDb = {
   attribute_id: string;
   /** `''` when not localised */
   locale: string;
-  /** `''` when not channel specific */
+  /** `''` when not catalog specific */
   catalog: string;
+  /** `''` when not channel specific */
   channel: string;
   /** The proposed value; null removes the value set by hand. */
   value: unknown;
@@ -41,10 +43,11 @@ export type ChangeRequestFilter = {
 
 /** Proposed changes to values. No method opens a transaction. */
 export type ChangeRequestsDatabase = {
+  /** The pending requests that would change what the channel of the catalog shows. */
   countPending(
     workspace: string,
     entities: readonly string[],
-    channel: string,
+    { catalog, channel }: Pick<ValueScope, 'catalog' | 'channel'>,
     locales: readonly string[]
   ): Promise<number>;
   insertRequest(request: ChangeRequestDb, items: ChangeRequestItemDb[]): Promise<void>;

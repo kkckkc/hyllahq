@@ -53,7 +53,7 @@ const ERROR_CODES: Record<string, string> = {
 };
 
 const keyOf = (value: BulkRecord['values'][number]) =>
-  `${value.attribute_id}:${value.locale}:${value.channel}`;
+  `${value.attribute_id}:${value.locale}:${value.catalog}:${value.channel}`;
 
 /** Holds every value of the record to what the writer may change, before anything is written. */
 const requireValueRights = async (
@@ -67,6 +67,8 @@ const requireValueRights = async (
   for (const value of values) {
     await requireRecordRight(db, access, workspace, entityId, 'data.edit', true, {
       locale: toStored(value.locale),
+      catalog: toStored(value.catalog),
+      channel: toStored(value.channel),
       attributeGroups: groups.get(value.attribute_id) ?? []
     });
   }
@@ -125,6 +127,7 @@ const updateRecord = async (
         entityId: current.id,
         attributeId: value.attribute_id,
         locale: toStored(value.locale),
+        catalog: toStored(value.catalog),
         channel: toStored(value.channel),
         source: 'ui'
       };
@@ -141,6 +144,7 @@ const updateRecord = async (
           changes.push({
             attribute_id: value.attribute_id,
             locale: value.locale,
+            catalog: value.catalog,
             channel: value.channel,
             before,
             after: value.value
@@ -238,6 +242,7 @@ const createMatched = async (
             .map(value => ({
               attribute_id: value.attribute_id,
               locale: value.locale,
+              catalog: value.catalog,
               channel: value.channel,
               before: null,
               after: value.value
@@ -286,7 +291,7 @@ const writeRecord = async (
  * Sets values on a record that exists, as one version, without checking what the writer may do:
  * the caller has done that. A dry run rolls everything back and returns the changes it would make.
  * Values that are refused fail the call with 400 and `field_errors` (keyed
- * `attribute_id:locale:channel`), and nothing is written.
+ * `attribute_id:locale:catalog:channel`), and nothing is written.
  */
 export const writeValues = async (
   db: DatabaseAdapter,

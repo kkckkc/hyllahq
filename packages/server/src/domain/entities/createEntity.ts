@@ -103,7 +103,7 @@ export type RecordWriter = {
   message?: string | null;
 };
 
-/** A new record as the API describes it; locales and channels of values use `*`. */
+/** A new record as the API describes it; locales, catalogs and channels of values use `*`. */
 export type NewRecord = {
   entity_type_id: string;
   family_id?: string | undefined;
@@ -203,7 +203,7 @@ export const createRecord = async (
     entityId: string
   ) => {
     const fieldErrors: Record<string, string> = {};
-    for (const { attribute_id, locale, channel, value } of input.values) {
+    for (const { attribute_id, locale, catalog, channel, value } of input.values) {
       try {
         await setValue(
           tx,
@@ -212,6 +212,7 @@ export const createRecord = async (
             entityId,
             attributeId: attribute_id,
             locale: toStored(locale),
+            catalog: toStored(catalog),
             channel: toStored(channel),
             source: 'ui'
           },
@@ -219,7 +220,7 @@ export const createRecord = async (
         );
       } catch (error) {
         if (!(error instanceof ValueError || error instanceof AttributeValueError)) throw error;
-        fieldErrors[`${attribute_id}:${locale}:${channel}`] = error.message;
+        fieldErrors[`${attribute_id}:${locale}:${catalog}:${channel}`] = error.message;
       }
     }
     const messages = Object.values(fieldErrors);

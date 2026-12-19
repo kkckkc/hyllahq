@@ -1,3 +1,4 @@
+import type { ValueScope } from '../values/valueScope';
 import { english } from '../../i18n/translator';
 import { type BulkLabelAction, bulkLabelSchema, bulkLabelText, runLabel } from './bulkLabel';
 import {
@@ -58,7 +59,7 @@ const requireScope = async (
   db: DatabaseAdapter,
   workspace: string,
   attribute: AttributeDb,
-  { locale, channel }: { locale: string; channel: string }
+  { locale, catalog, channel }: ValueScope
 ) => {
   if (attribute.localizable) {
     if (locale === '*' || (await db.locales.getLocale(workspace, locale)) === null) {
@@ -71,8 +72,12 @@ const requireScope = async (
     if (channel !== '*' && (await db.locales.getChannel(workspace, channel)) === null) {
       throw badRequest(`Channel '${channel}' not found`);
     }
-  } else if (channel !== '*') {
-    throw badRequest(`Attribute '${attribute.code}' does not vary by channel`);
+    if (catalog !== '*' && (await db.catalogs.getCatalog(workspace, catalog)) === null) {
+      throw badRequest(`Catalog '${catalog}' not found`);
+    }
+    if (catalog !== '*' && channel !== '*') throw badRequest('Choose a catalog or a channel, not both');
+  } else if (catalog !== '*' || channel !== '*') {
+    throw badRequest(`Attribute '${attribute.code}' does not vary by channel and catalog`);
   }
 };
 

@@ -9,6 +9,7 @@ import type { JobRecordErrorInput } from '../jobs/db/jobsDatabase';
 import type { JobDefinition } from '../jobs/jobDefinition';
 import { writeValues } from '../records/bulkWrite';
 import { runAccess } from '../transfers/transferSupport';
+import type { ValueScope } from '../values/valueScope';
 import { notifyFinished } from './bulkNotifications';
 import { createPlanner, type RecordPlan, SKIP_MESSAGES } from './planRecord';
 import { recordNames } from './runRecords';
@@ -47,8 +48,8 @@ export const createBulkApplyJob = (db: DatabaseAdapter): JobDefinition<BulkApply
     const codes = new Map(
       (await db.attributes.listAttributes(workspaceId, true)).map(a => [a.id, a.code])
     );
-    const fieldOf = (attributeId: string, locale: string, channel: string) =>
-      `${codes.get(attributeId) ?? attributeId}:${locale}:${channel}`;
+    const fieldOf = (attributeId: string, { locale, catalog, channel }: ValueScope) =>
+      `${codes.get(attributeId) ?? attributeId}:${locale}:${catalog}:${channel}`;
 
     let index = (context.checkpoint as Checkpoint | null)?.index;
     if (index === undefined) {
@@ -66,7 +67,7 @@ export const createBulkApplyJob = (db: DatabaseAdapter): JobDefinition<BulkApply
       const problems: Problem[] = plan.skips.map(skip => ({
         entity_id: entityId,
         field:
-          skip.attributeId === null ? null : fieldOf(skip.attributeId, skip.locale, skip.channel),
+          skip.attributeId === null ? null : fieldOf(skip.attributeId, skip),
         code: skip.reason,
         message: SKIP_MESSAGES[skip.reason]
       }));
@@ -84,10 +85,10 @@ export const createBulkApplyJob = (db: DatabaseAdapter): JobDefinition<BulkApply
         const data = error.data as { field_errors?: Record<string, string> } | undefined;
         const fields = Object.entries(data?.field_errors ?? {});
         for (const [key, message] of fields.length > 0 ? fields : [['', error.message]]) {
-          const [attributeId = '', locale = '', channel = ''] = (key as string).split(':');
+          const [attributeId = '', locale = '', catalog = '', channel = ''] = (key as string).split(':');
           problems.push({
             entity_id: entityId,
-            field: attributeId === '' ? null : fieldOf(attributeId, locale, channel),
+            field: attributeId === '' ? null : fieldOf(attributeId, { locale, catalog, channel }),
             code: 'invalid_value',
             message: message as string
           });

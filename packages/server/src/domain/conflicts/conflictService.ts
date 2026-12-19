@@ -6,6 +6,7 @@ import { policyOf } from '../attributes/attributePolicy';
 import { recordAudit } from '../audit/auditService';
 import { openChangeSet, recordHistory, valueTargetKey } from '../history/historyService';
 import { resolveValue } from '../values/resolveValue';
+import { sameScope } from '../values/valueScope';
 import { setValueState, type WriteContext } from '../values/valueService';
 import { conflictRevision } from './conflictRevision';
 import type { ConflictDb } from './db/conflictsDatabase';
@@ -30,6 +31,7 @@ export const conflictAddresses = (conflict: ConflictDb) => {
     entityId: conflict.entity_id,
     attributeId: conflict.attribute_id,
     locale: conflict.locale,
+    catalog: conflict.catalog,
     channel: conflict.channel
   };
   return {
@@ -43,6 +45,7 @@ const candidateKey = (conflict: ConflictDb, source: string) => ({
   entity_id: conflict.entity_id,
   attribute_id: conflict.attribute_id,
   locale: conflict.locale,
+  catalog: conflict.catalog,
   channel: conflict.channel,
   source
 });
@@ -75,6 +78,7 @@ const recordDismissal = async (
   const attribute = await tx.attributes.getAttribute(context.workspaceId, conflict.attribute_id);
   const state = (status: ConflictStatus) => ({
     locale: conflict.locale,
+    catalog: conflict.catalog,
     channel: conflict.channel,
     source: conflict.source,
     status
@@ -137,18 +141,17 @@ export const reconcileOpenConflicts = async (
  * what to do about it; null when it would. Another source holding the same value is fine.
  */
 const acceptBlocker = async (tx: DatabaseAdapter, conflict: ConflictDb) => {
-  const { workspace_id, entity_id, attribute_id, locale, channel, source } = conflict;
+  const { workspace_id, entity_id, attribute_id, locale, catalog, channel, source } = conflict;
   const attribute = await tx.attributes.getAttribute(workspace_id, attribute_id);
   if (!attribute) return null;
   const { sources } = await policyOf(tx, workspace_id, attribute);
   const candidates = (await tx.values.listCandidates(workspace_id, [entity_id])).filter(
     candidate =>
       candidate.attribute_id === attribute_id &&
-      candidate.locale === locale &&
-      candidate.channel === channel &&
+      sameScope(candidate, conflict) &&
       candidate.source !== UI_SOURCE
   );
-  const shown = resolveValue({ chain: [entity_id], candidates, locale, channel, sources });
+  const shown = resolveValue({ chain: [entity_id], candidates, locale, catalog, channel, sources });
   if (shown && isDeepStrictEqual(shown.value, conflict.upstream_value)) return null;
 
   const rank = sourceRank(sources, source);
@@ -164,7 +167,7 @@ const acceptBlocker = async (tx: DatabaseAdapter, conflict: ConflictDb) => {
       ? `${winner} has the same precedence as ${source} and comes first by name`
       : `${winner} takes precedence over ${source}`;
   const reviewable = (
-    await tx.conflicts.listOpenAt({ workspace_id, entity_id, attribute_id, locale, channel })
+    await tx.conflicts.listOpenAt({ workspace_id, entity_id, attribute_id, locale, catalog, channel })
   ).some(open => open.source === winner);
   return (
     `The record would show the value from ${winner}, because ${reason}. ` +

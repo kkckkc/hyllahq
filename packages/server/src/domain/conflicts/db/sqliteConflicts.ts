@@ -16,13 +16,14 @@ const mapConflict = (row: Record<string, unknown>): ConflictDb => ({
 });
 
 const ADDRESS_WHERE = `workspace_id = ? AND entity_id = ? AND attribute_id = ? AND locale = ?
-  AND channel = ?`;
+  AND catalog = ? AND channel = ?`;
 
 const addressParams = (address: ConflictAddress) => [
   address.workspace_id,
   address.entity_id,
   address.attribute_id,
   address.locale,
+  address.catalog,
   address.channel
 ];
 
@@ -54,10 +55,10 @@ export class SqliteConflictsDatabase extends SqliteDatabaseBase implements Confl
       };
     }
     this.run(
-      `INSERT INTO value_conflict (id, workspace_id, entity_id, attribute_id, locale, channel,
+      `INSERT INTO value_conflict (id, workspace_id, entity_id, attribute_id, locale, catalog, channel,
          source, manual_value, upstream_value, job, status, resolved_by, resolved_at, created_at,
          updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', NULL, NULL, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', NULL, NULL, ?, ?)`,
       [
         conflict.id,
         ...addressParams(conflict),

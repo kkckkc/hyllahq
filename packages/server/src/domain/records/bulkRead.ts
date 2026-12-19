@@ -103,6 +103,7 @@ export const readRecords = async (
             .map(candidate => ({
               attribute_id: candidate.attribute_id,
               locale: toApi(candidate.locale),
+              catalog: toApi(candidate.catalog),
               channel: toApi(candidate.channel),
               value: candidate.value,
               source: candidate.source

@@ -53,6 +53,7 @@ const planValues = (snapshot: MergeSnapshot, choices: Choices) => {
       targetOf(candidate.entity_id),
       candidate.attribute_id,
       candidate.locale,
+      candidate.catalog,
       candidate.channel
     ])
   );
@@ -60,7 +61,8 @@ const planValues = (snapshot: MergeSnapshot, choices: Choices) => {
   const conflicting: MergeChoice[] = [];
   let moved = 0;
   for (const [key, before] of addresses) {
-    const [entityId, attributeId, locale, channel] = JSON.parse(key) as [
+    const [entityId, attributeId, locale, catalog, channel] = JSON.parse(key) as [
+      string,
       string,
       string,
       string,
@@ -76,7 +78,7 @@ const planValues = (snapshot: MergeSnapshot, choices: Choices) => {
     }
     const usable = (list: ValueCandidateDb[]) =>
       list.flatMap(candidate => rewritten(candidate, entityId) ?? []);
-    const choiceKey = valueChoiceKey(entityId, attributeId, locale, channel);
+    const choiceKey = valueChoiceKey(entityId, attributeId, { locale, catalog, channel });
     const plan = planAddress(
       usable(own),
       usable(other),
@@ -91,6 +93,7 @@ const planValues = (snapshot: MergeSnapshot, choices: Choices) => {
         merged_entity_id: other[0]!.entity_id,
         attribute_id: attributeId,
         locale: scope(locale),
+        catalog: scope(catalog),
         channel: scope(channel),
         role: null,
         survivor_value: plan.survivorValue,
@@ -102,7 +105,7 @@ const planValues = (snapshot: MergeSnapshot, choices: Choices) => {
       plan.candidates.length === before.length &&
       plan.candidates.every(candidate => before.includes(candidate));
     if (!unchanged || before.some(candidate => candidate.entity_id !== entityId)) {
-      changes.push({ entityId, attributeId, locale, channel, before, keep: plan.candidates });
+      changes.push({ entityId, attributeId, locale, catalog, channel, before, keep: plan.candidates });
     }
   }
   return { changes, conflicting, moved, dropped };
@@ -134,6 +137,7 @@ const planLinks = (snapshot: MergeSnapshot, choices: Choices) => {
         merged_entity_id: mergedId,
         attribute_id: null,
         locale: '*',
+        catalog: '*',
         channel: '*',
         role: role.code,
         survivor_value: assetValue(survivor.asset_id),

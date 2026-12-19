@@ -1,4 +1,5 @@
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
+import type { ValueScope } from '../../values/valueScope';
 import type {
   ChangeRequestDb,
   ChangeRequestFilter,
@@ -29,13 +30,14 @@ export class SqliteChangeRequestsDatabase
   private insertItems(requestId: string, items: ChangeRequestItemDb[]) {
     for (const item of items) {
       this.run(
-        `INSERT INTO change_request_item (request_id, attribute_id, locale, channel, value,
-           base_value)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO change_request_item (request_id, attribute_id, locale, catalog, channel,
+           value, base_value)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [
           requestId,
           item.attribute_id,
           item.locale,
+          item.catalog,
           item.channel,
           JSON.stringify(item.value ?? null),
           JSON.stringify(item.base_value ?? null)
@@ -71,15 +73,15 @@ export class SqliteChangeRequestsDatabase
   async countPending(
     workspace: string,
     entities: readonly string[],
-    channel: string,
+    { catalog, channel }: Pick<ValueScope, 'catalog' | 'channel'>,
     locales: readonly string[]
   ) {
     const row = this.get<{ count: number }>(
       `SELECT count(*) AS count FROM change_request r WHERE r.workspace_id = ? AND r.status = 'pending'
        AND r.entity_id IN (SELECT value FROM json_each(?))
        AND EXISTS (SELECT 1 FROM change_request_item i WHERE i.request_id = r.id
-         AND i.channel IN ('', ?) AND i.locale IN (SELECT value FROM json_each(?)))`,
-      [workspace, JSON.stringify(entities), channel, JSON.stringify(locales)]
+         AND i.catalog IN ('', ?) AND i.channel IN ('', ?) AND i.locale IN (SELECT value FROM json_each(?)))`,
+      [workspace, JSON.stringify(entities), catalog, channel, JSON.stringify(locales)]
     );
     return row!.count;
   }
@@ -97,7 +99,7 @@ export class SqliteChangeRequestsDatabase
   async listItems(requestId: string) {
     return this.all(
       `SELECT * FROM change_request_item WHERE request_id = ?
-       ORDER BY attribute_id, locale, channel`,
+       ORDER BY attribute_id, locale, catalog, channel`,
       [requestId],
       mapItem
     );

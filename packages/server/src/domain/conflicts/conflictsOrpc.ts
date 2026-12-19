@@ -48,6 +48,8 @@ export const readableConflicts = async (
       'data.view',
       {
         locale: conflict.locale,
+        catalog: conflict.catalog,
+        channel: conflict.channel,
         attributeGroups: groups.get(conflict.attribute_id) ?? []
       }
     );
@@ -80,8 +82,7 @@ const toApiConflicts = async (
       candidate =>
         candidate.entity_id === conflict.entity_id &&
         candidate.attribute_id === conflict.attribute_id &&
-        candidate.locale === conflict.locale &&
-        candidate.channel === conflict.channel &&
+        sameScope(candidate, conflict) &&
         candidate.source === source
     ) ?? null;
   const pairs = conflicts.map(conflict => ({
@@ -123,6 +124,7 @@ const toApiConflicts = async (
         label: attribute?.label ?? conflict.attribute_id
       },
       locale: toApi(conflict.locale),
+      catalog: toApi(conflict.catalog),
       channel: toApi(conflict.channel),
       source: conflict.source,
       manual_value: conflict.manual_value,

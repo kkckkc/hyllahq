@@ -10,7 +10,13 @@ import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { recordRights, toStoredScope } from '../transfers/transferSupport';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import { resolveValue } from '../values/resolveValue';
-import { entityChain, familyAttributeIds, subtree } from '../values/valueService';
+import { sameScope, scopeKey, type ValueScope } from '../values/valueScope';
+import {
+  effectiveCatalog,
+  entityChain,
+  familyAttributeIds,
+  subtree
+} from '../values/valueService';
 import { ownerLevel, type VariantDefinitionDb } from '../variants/db/variantsDatabase';
 import { groupsByAttribute } from '../workspace/recordAccess';
 
@@ -86,19 +92,15 @@ export const createPlanner = async (
     chain: string[],
     candidates: ValueCandidateDb[],
     attribute: AttributeDb,
-    locale: string,
-    channel: string
+    scope: ValueScope
   ): Shown | null => {
     const result = resolveValue({
       chain,
       candidates: candidates.filter(
         candidate =>
-          candidate.attribute_id === attribute.id &&
-          candidate.locale === locale &&
-          candidate.channel === channel
+          candidate.attribute_id === attribute.id && sameScope(candidate, scope)
       ),
-      locale,
-      channel,
+      ...scope,
       fallbacks: [],
       sources: sourcesOf(attribute)
     });
@@ -130,13 +132,17 @@ export const createPlanner = async (
   ) => {
     const attribute = attributes[0];
     if (!attribute) return;
-    const locale = toStoredScope(action.locale);
-    const channel = toStoredScope(action.channel);
+    const scope: ValueScope = {
+      locale: toStoredScope(action.locale),
+      catalog: toStoredScope(action.catalog),
+      channel: toStoredScope(action.channel)
+    };
     const { definition, depth } = node;
     const skip = (reason: BulkSkipReason) =>
       plan.skips.push({
         attributeId: attribute.id,
         locale: action.locale,
+        catalog: action.catalog,
         channel: action.channel,
         reason
       });
@@ -156,8 +162,7 @@ export const createPlanner = async (
           candidate =>
             candidate.entity_id === node.entity.id &&
             candidate.attribute_id === attribute.id &&
-            candidate.locale === locale &&
-            candidate.channel === channel &&
+            sameScope(candidate, scope) &&
             candidate.state === 'active'
         );
         if (overrides) skip('overridden');
@@ -171,7 +176,7 @@ export const createPlanner = async (
     if (!node.family.has(attribute.id)) return skip('not_in_family');
     if (!isUiEditable(sourcesOf(attribute))) return skip('owned_upstream');
     const attributeGroups = groups.get(attribute.id) ?? [];
-    if (!node.rights.value(locale, attributeGroups)) return skip('forbidden');
+    if (!node.rights.value(scope, attributeGroups)) return skip('forbidden');
 
     let before: unknown = null;
     if (action.type === 'fill_empty') {
@@ -180,21 +185,22 @@ export const createPlanner = async (
         chain: node.chain,
         candidates: node.candidates.filter(
           candidate =>
-            candidate.attribute_id === attribute.id && view.value(candidate.locale, attributeGroups)
+            candidate.attribute_id === attribute.id && view.value(candidate, attributeGroups)
         ),
-        locale,
-        channel,
+        ...scope,
+        catalog: await effectiveCatalog(db, workspace, scope),
         locales,
         sources: sourcesOf(attribute)
       });
       if (shown !== null) return skip('has_value');
     } else {
-      before = shownAt(node.chain, node.candidates, attribute, locale, channel)?.value ?? null;
+      before = shownAt(node.chain, node.candidates, attribute, scope)?.value ?? null;
     }
 
     plan.writes.push({
       attribute_id: attribute.id,
       locale: action.locale,
+      catalog: action.catalog,
       channel: action.channel,
       value: action.value,
       before
@@ -207,7 +213,16 @@ export const createPlanner = async (
     plan: RecordPlan
   ) => {
     const locales = action.locales?.map(toStoredScope);
-    const channels = action.channels?.map(toStoredScope);
+    // Naming some catalogs or channels leaves out the rest of both
+    const [catalogs, channels] = [action.catalogs, action.channels].map(codes =>
+      codes?.map(toStoredScope)
+    );
+    const inScope = ({ catalog, channel }: ValueScope) => {
+      if (catalogs === undefined && channels === undefined) return true;
+      if (catalog !== '') return catalogs?.includes(catalog) ?? false;
+      if (channel !== '') return channels?.includes(channel) ?? false;
+      return (catalogs?.includes('') ?? false) || (channels?.includes('') ?? false);
+    };
     const own = node.candidates.filter(
       candidate => candidate.entity_id === node.entity.id && candidate.state === 'active'
     );
@@ -218,13 +233,14 @@ export const createPlanner = async (
             candidate =>
               candidate.attribute_id === attribute.id &&
               (candidate.locale === '' || (locales?.includes(candidate.locale) ?? true)) &&
-              ((!attribute.scopable && candidate.channel === '') ||
-                (channels?.includes(candidate.channel) ?? true))
+              ((!attribute.scopable && candidate.catalog === '' && candidate.channel === '') ||
+                inScope(candidate))
           )
-          .map(candidate => [`${candidate.locale}|${candidate.channel}`, candidate])
+          .map(candidate => [scopeKey(candidate), candidate])
       );
-      for (const { locale, channel } of addresses.values()) {
-        const shown = shownAt(node.chain, node.candidates, attribute, locale, channel);
+      for (const { locale, catalog, channel } of addresses.values()) {
+        const scope = { locale, catalog, channel };
+        const shown = shownAt(node.chain, node.candidates, attribute, scope);
         if (typeof shown?.value !== 'string') continue;
         const replace = attribute.type === 'rich_text' ? findReplaceRichText : findReplace;
         const result = replace(shown.value, action.find, action.replace, {
@@ -232,14 +248,14 @@ export const createPlanner = async (
           wholeValue: action.whole_value
         });
         if (result === null) continue;
-        const at = { locale: locale || '*', channel: channel || '*' };
+        const at = { locale: locale || '*', catalog: catalog || '*', channel: channel || '*' };
         const skip = (reason: BulkSkipReason) =>
           plan.skips.push({ attributeId: attribute.id, ...at, reason });
         if (!node.family.has(attribute.id)) skip('not_in_family');
         else if (!isUiEditable(sourcesOf(attribute))) skip('owned_upstream');
         else if (node.definition?.levels.some(level => level.axes.includes(attribute.id))) {
           skip('axis');
-        } else if (!node.rights.value(locale, groups.get(attribute.id) ?? [])) skip('forbidden');
+        } else if (!node.rights.value(scope, groups.get(attribute.id) ?? [])) skip('forbidden');
         else {
           plan.writes.push({
             attribute_id: attribute.id,
@@ -259,7 +275,7 @@ export const createPlanner = async (
       const gone: RecordPlan = {
         entityId: selectedId,
         writes: [],
-        skips: [{ attributeId: null, locale: '*', channel: '*', reason: 'missing' }]
+        skips: [{ attributeId: null, locale: '*', catalog: '*', channel: '*', reason: 'missing' }]
       };
       if ((await db.entities.getEntity(workspace, selectedId)) === null) return [gone];
       const view = await recordRights(db, access, workspace, selectedId, 'data.view');

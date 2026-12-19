@@ -1,4 +1,5 @@
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
+import type { ValueScope } from '../../values/valueScope';
 import type {
   ChangeRequestDb,
   ChangeRequestFilter,
@@ -18,9 +19,10 @@ export class PostgresChangeRequestsDatabase
   private async insertItems(requestId: string, items: ChangeRequestItemDb[]) {
     for (const item of items) {
       await this.sql`
-        INSERT INTO change_request_item (request_id, attribute_id, locale, channel, value,
-          base_value)
-        VALUES (${requestId}, ${item.attribute_id}, ${item.locale}, ${item.channel},
+        INSERT INTO change_request_item (request_id, attribute_id, locale, catalog, channel,
+          value, base_value)
+        VALUES (${requestId}, ${item.attribute_id}, ${item.locale}, ${item.catalog},
+          ${item.channel},
           ${this.json(item.value)}, ${this.json(item.base_value)})
       `.catch(normalizePostgresError);
     }
@@ -36,14 +38,14 @@ export class PostgresChangeRequestsDatabase
   async countPending(
     workspace: string,
     entities: readonly string[],
-    channel: string,
+    { catalog, channel }: Pick<ValueScope, 'catalog' | 'channel'>,
     locales: readonly string[]
   ) {
     const [row] = await this.sql<{ count: number }[]>`
       SELECT count(*)::int AS count FROM change_request r
       WHERE r.workspace_id = ${workspace} AND r.status = 'pending' AND r.entity_id = ANY(${[...entities]}::text[])
         AND EXISTS (SELECT 1 FROM change_request_item i WHERE i.request_id = r.id
-          AND i.channel IN ('', ${channel}) AND i.locale = ANY(${[...locales]}::text[]))
+          AND i.catalog IN ('', ${catalog}) AND i.channel IN ('', ${channel}) AND i.locale = ANY(${[...locales]}::text[]))
     `.catch(normalizePostgresError);
     return row!.count;
   }
@@ -59,7 +61,7 @@ export class PostgresChangeRequestsDatabase
     return [
       ...(await this.sql<ChangeRequestItemDb[]>`
         SELECT * FROM change_request_item WHERE request_id = ${requestId}
-        ORDER BY attribute_id, locale, channel
+        ORDER BY attribute_id, locale, catalog, channel
       `.catch(normalizePostgresError))
     ];
   }

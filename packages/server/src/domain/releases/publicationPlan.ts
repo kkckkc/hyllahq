@@ -118,7 +118,7 @@ export const buildPublication = async (
   }
   const pending =
     plan.options.timing.mode === 'after_reviews'
-      ? await db.changeRequests.countPending(workspace, [...reviewIds], code, [
+      ? await db.changeRequests.countPending(workspace, [...reviewIds], { catalog: channel.catalog_code ?? '', channel: code }, [
           '',
           ...shaping.locales
         ])
