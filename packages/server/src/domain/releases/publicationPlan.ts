@@ -172,7 +172,8 @@ export const buildPublication = async (
   const sent = new Set<string>();
   for (const id of [...new Set(plan.options.targets)].sort()) {
     const target = await db.deliveries.getTarget(workspace, code, id);
-    const available = target?.enabled && target.locale === locale;
+    // GDSN targets send changes, which a release does not do
+    const available = target?.enabled && target.locale === locale && target.format !== 'gdsn_xml';
     const validation = available ? checkDelivery(rows, target) : null;
     const rejected = new Set(validation?.rejections.map(row => rootByEntity.get(row.entity_id)));
     const accepted = available

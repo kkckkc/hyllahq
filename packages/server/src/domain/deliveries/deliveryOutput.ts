@@ -66,7 +66,7 @@ const plain = (entities: readonly ExportedEntity[]) =>
 
 const contentOf = (
   entities: readonly ExportedEntity[],
-  format: Exclude<DeliveryFormat, FeedFormat>,
+  format: Exclude<DeliveryFormat, FeedFormat | 'gdsn_xml'>,
   template: readonly DeliveryTemplateColumn[] | null
 ) => {
   if (format === 'csv') {
@@ -158,6 +158,8 @@ export const buildDeliveryFile = (
   if (isFeedFormat(format)) {
     return buildFeedFile(entities, format, channelCode, template, feed);
   }
+  // Its messages depend on what was sent before, so they are made by `prepareGdsnSend`
+  if (format === 'gdsn_xml') throw new DeliveryError('A GDSN delivery has no single file', true);
   // Colons are not allowed in file names on every system
   const stamp = at.toISOString().slice(0, 19).replaceAll(':', '').replace('T', '-');
   return {
@@ -173,7 +175,7 @@ export type Delisting = { entity_id: string; redirect_url: string | null };
 /** The records to take off a target that does not receive everything it holds each time. */
 export const buildDelistFile = (
   delistings: readonly Delisting[],
-  format: Exclude<DeliveryFormat, FeedFormat>,
+  format: Exclude<DeliveryFormat, FeedFormat | 'gdsn_xml'>,
   deliveryId: string
 ): DeliveryFile => {
   const csv = format === 'csv';
@@ -211,6 +213,9 @@ export const buildRollbackFile = (
 ): DeliveryFile => {
   if (isFeedFormat(format)) {
     throw new DeliveryError('A feed cannot be rolled back', true);
+  }
+  if (format === 'gdsn_xml') {
+    throw new DeliveryError('A GDSN delivery cannot be rolled back', true);
   }
   const csv = format === 'csv';
   // The operation names the record, so a template shapes only the values: fields and fixed texts

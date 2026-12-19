@@ -35,6 +35,7 @@ import {
 } from './deliveryOutput';
 import { checkDelivery, type validateDelivery } from './deliveryValidation';
 import type { DeliverySender } from './senders/deliverySender';
+import { prepareGdsnDiscontinue, prepareGdsnSend, zipOf, type GdsnSend } from './gdsnDelivery';
 import { storeDeliveryFile } from './senders/fileSender';
 import { sendHttp } from './senders/httpSender';
 import { sendS3 } from './senders/s3Sender';
@@ -239,12 +240,14 @@ export const createDeliveryJob = (
     let delisted: string[] = [];
     const saveOutcome = async (
       result: Pick<DeliveryRunDb, 'status' | 'error' | 'records' | 'bytes'>,
-      store?: (tx: DatabaseAdapter) => Promise<string>
+      store?: (tx: DatabaseAdapter) => Promise<string>,
+      sent?: (tx: DatabaseAdapter) => Promise<void>
     ) => {
       await context.commitChunk(async tx => {
         const finishedAt = new Date();
         const fileId = store === undefined ? null : await store(tx);
         if (result.status === 'succeeded') {
+          await sent?.(tx);
           const operations = started.delist
             ? delisted.map(entity_id => ({
                 entity_id,
@@ -291,7 +294,11 @@ export const createDeliveryJob = (
     };
 
     let owner: Awaited<ReturnType<typeof runAccess>> | undefined;
-    const send = async (file: DeliveryFile) => {
+    const send = async (
+      files: readonly DeliveryFile[],
+      records = files[0]!.records,
+      sent?: (tx: DatabaseAdapter) => Promise<void>
+    ) => {
       const { userId, workspaceId } = owner!;
       const secret = target.method === 'file' ? null : secretOf(target, env);
       await context.commitChunk(async tx => {
@@ -302,14 +309,17 @@ export const createDeliveryJob = (
 
       if (target.method !== 'file') {
         try {
-          await senders[target.method]({
-            config: target.config,
-            secret: secret!,
-            file,
-            deliveryId: started.id,
-            network: env.webhooks,
-            signal: context.signal
-          });
+          for (const [index, file] of files.entries()) {
+            await senders[target.method]({
+              config: target.config,
+              secret: secret!,
+              file,
+              // A receiver ignores repeats by the id, so each file needs its own
+              deliveryId: index === 0 ? started.id : `${started.id}-${index + 1}`,
+              network: env.webhooks,
+              signal: context.signal
+            });
+          }
         } catch (error) {
           if (error instanceof DeliveryError) {
             throw new DeliveryError(scrubMessage(error.message, [secret!]), error.permanent);
@@ -319,13 +329,27 @@ export const createDeliveryJob = (
           );
         }
       }
+      const bytes = files.reduce((total, file) => total + file.bytes.byteLength, 0);
       await saveOutcome(
-        { status: 'succeeded', error: null, records: file.records, bytes: file.bytes.byteLength },
+        { status: 'succeeded', error: null, records, bytes },
         target.method === 'file'
-          ? tx => storeDeliveryFile(tx, { workspaceId, runId: context.runId, userId }, file)
-          : undefined
+          ? tx =>
+              storeDeliveryFile(
+                tx,
+                { workspaceId, runId: context.runId, userId },
+                files.length === 1 ? files[0]! : zipOf(files, target.channel_code)
+              )
+          : undefined,
+        sent
       );
-      return { records: file.records, bytes: file.bytes.byteLength };
+      return { records, bytes };
+    };
+
+    /** Sends what a GDSN target has to send, which may be nothing. */
+    const sendGdsn = async (gdsn: GdsnSend, records = gdsn.records) => {
+      if (gdsn.files.length > 0) return send(gdsn.files, records, gdsn.record);
+      await saveOutcome({ status: 'succeeded', error: null, records, bytes: 0 });
+      return { records, bytes: 0 };
     };
 
     try {
@@ -342,6 +366,10 @@ export const createDeliveryJob = (
         if (pending.length === 0) {
           await saveOutcome({ status: 'succeeded', error: null, records: 0, bytes: 0 });
           return { records: 0, bytes: 0 };
+        }
+        if (target.format === 'gdsn_xml') {
+          const gdsn = await prepareGdsnDiscontinue(db, target, channel.code, new Set(delisted));
+          return await sendGdsn(gdsn, pending.length);
         }
         let file: DeliveryFile;
         if (isFeedFormat(target.format)) {
@@ -375,7 +403,21 @@ export const createDeliveryJob = (
             started.id
           );
         }
-        return await send(file);
+        return await send([file]);
+      }
+      if (target.format === 'gdsn_xml') {
+        if (releaseId !== null) {
+          throw new PermanentJobError('A GDSN target sends changes, not releases');
+        }
+        const gdsn = await prepareGdsnSend(db, target, channel, access);
+        rejections = gdsn.rejections;
+        rejectedRecords = gdsn.rejectedRecords;
+        if (rejectedRecords > 0) {
+          validationReach = reachAtStart(access, 'export');
+          if (gdsn.accepted === 0) throw new PermanentJobError(DELIVERY_ALL_REJECTED_MESSAGE);
+        }
+        delivered = gdsn.delivered;
+        return await sendGdsn(gdsn.send);
       }
       let entities: ExportedEntity[];
       let checkedPlan: ReturnType<typeof validateDelivery> | undefined;
@@ -474,7 +516,7 @@ export const createDeliveryJob = (
               target.output_template
             );
 
-      return await send(file);
+      return await send([file]);
     } catch (error) {
       if (error instanceof LeaseLostError || context.signal.aborted) throw error;
       const message = messageOf(error);

@@ -42,50 +42,72 @@ const resolveHost = async (host: string, allowPrivateNetworks: boolean) => {
 const remotePathOf = (directory: string | undefined, name: string) =>
   directory === undefined || directory === '' ? name : `${directory.replace(/\/+$/, '')}/${name}`;
 
+/** What a failure of the server means, with the secret taken out of its message. */
+const sftpError = (error: unknown, secret: string, signal: AbortSignal, mismatch: boolean) => {
+  if (error instanceof DeliveryError) return error;
+  if (signal.aborted) return new DeliveryError('The delivery was stopped');
+  if (mismatch) {
+    return new DeliveryError(
+      'The host key of the server is not the one the target was saved with',
+      true
+    );
+  }
+  const message = scrubMessage((error as Error).message ?? 'The upload failed', [secret]);
+  return new DeliveryError(message, PERMANENT_FAILURE.test(message));
+};
+
+export type SftpConnection = Pick<DeliveryRequest, 'config' | 'secret' | 'network' | 'signal'>;
+
 /**
- * Uploads the file over SFTP. The server is trusted only if its host key is the one pinned in the
- * target. The secret is a password, or a private key when it starts with a PEM header. The file
- * is written under a temporary name and renamed when complete, so that nobody picks up half of it.
+ * Does something over an SFTP connection. The server is trusted only if its host key is the one
+ * pinned in the target. The secret is a password, or a private key when it starts with a PEM header.
+ */
+export const withSftp = async <C extends Pick<SftpClient, 'connect' | 'end'>>(
+  { config, secret, network, signal }: SftpConnection,
+  client: C,
+  use: () => Promise<void>
+) => {
+  const address = await resolveHost(config.host ?? '', network.allowPrivateNetworks);
+  let hostKeyMismatch = false;
+  const pinned = (config.host_key_sha256 ?? '').replace(/=+$/, '');
+  const stop = () => void client.end().catch(() => undefined);
+  signal.addEventListener('abort', stop, { once: true });
+  try {
+    await client.connect({
+      host: address,
+      port: config.port ?? SFTP_DEFAULT_PORT,
+      username: config.username,
+      ...(PRIVATE_KEY.test(secret) ? { privateKey: secret } : { password: secret }),
+      readyTimeout: Math.max(network.timeoutMs, 10_000),
+      hostVerifier: (key: Buffer) => {
+        const matches = fingerprintOf(key) === pinned;
+        hostKeyMismatch = !matches;
+        return matches;
+      }
+    });
+    await use();
+  } catch (error) {
+    throw sftpError(error, secret, signal, hostKeyMismatch);
+  } finally {
+    signal.removeEventListener('abort', stop);
+    await client.end().catch(() => undefined);
+  }
+};
+
+/**
+ * Uploads the file over SFTP. It is written under a temporary name and renamed when complete, so
+ * that nobody picks up half of it.
  */
 export const createSftpSender =
   (createClient: () => SftpUploader = () => new SftpClient()): DeliverySender =>
-  async ({ config, secret, file, network, signal }: DeliveryRequest) => {
-    const address = await resolveHost(config.host ?? '', network.allowPrivateNetworks);
+  async request => {
     const client = createClient();
-    let hostKeyMismatch = false;
-    const pinned = (config.host_key_sha256 ?? '').replace(/=+$/, '');
-    const stop = () => void client.end().catch(() => undefined);
-    signal.addEventListener('abort', stop, { once: true });
-    try {
-      await client.connect({
-        host: address,
-        port: config.port ?? SFTP_DEFAULT_PORT,
-        username: config.username,
-        ...(PRIVATE_KEY.test(secret) ? { privateKey: secret } : { password: secret }),
-        readyTimeout: Math.max(network.timeoutMs, 10_000),
-        hostVerifier: (key: Buffer) => {
-          const matches = fingerprintOf(key) === pinned;
-          hostKeyMismatch = !matches;
-          return matches;
-        }
-      });
+    const { config, file } = request;
+    await withSftp(request, client, async () => {
       const target = remotePathOf(config.path, file.name);
       await client.put(file.bytes, `${target}.part`);
       await client.rename(`${target}.part`, target);
-    } catch (error) {
-      if (signal.aborted) throw new DeliveryError('The delivery was stopped');
-      if (hostKeyMismatch) {
-        throw new DeliveryError(
-          'The host key of the server is not the one the target was saved with',
-          true
-        );
-      }
-      const message = scrubMessage((error as Error).message ?? 'The upload failed', [secret]);
-      throw new DeliveryError(message, PERMANENT_FAILURE.test(message));
-    } finally {
-      signal.removeEventListener('abort', stop);
-      await client.end().catch(() => undefined);
-    }
+    });
   };
 
 export const sendSftp = createSftpSender();

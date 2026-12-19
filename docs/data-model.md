@@ -584,8 +584,8 @@ master taxonomy always belongs to the workspace.
   requirements, output transforms, and the variant level they syndicate.
 - **Locales** have fallback chains.
 - **Classification** links an entity to nodes in several trees. Retailer taxonomies (Google,
-  Amazon) are [imported](#imported-taxonomies-191) as further trees, with mappings to them. GS1 GPC
-  import is not built.
+  Amazon, ETIM, GS1 GPC) are [imported](#imported-taxonomies-191) as further trees, with mappings to
+  them.
 - **Assets** are files in a workspace library (#170) that records link to in a role (#163, see
   [Assets](#assets-170-163)). Alt text per locale, captions and language versions are in (#164); renditions per channel are not built yet.
 - Channel specific content is a scope on a value, never a new attribute. A `title_amazon` means the

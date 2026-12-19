@@ -1,6 +1,7 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
+import { gdsnItemStatusSchema, gdsnResponseResultSchema, gdsnSettingsSchema } from './gdsn';
 
 export const DELIVERY_JOB_TYPE = 'delivery.channel';
 export const DELIVERY_ALL_REJECTED_MESSAGE = 'No records passed delivery validation';
@@ -12,13 +13,15 @@ export type DeliveryMethod = z.infer<typeof deliveryMethodSchema>;
 /**
  * google_xml is a Google Shopping product feed, as RSS 2.0, and openai_jsonl an OpenAI commerce
  * product feed, as JSON Lines, and bmecat_xml a BMEcat 2005 catalog with ETIM classification.
+ * gdsn_xml sends the records that are new or changed to a GDSN data pool, as GS1 XML 3.1.
  */
 export const DELIVERY_FORMATS = [
   'json',
   'csv',
   'google_xml',
   'openai_jsonl',
-  'bmecat_xml'
+  'bmecat_xml',
+  'gdsn_xml'
 ] as const;
 export const deliveryFormatSchema = z.enum(DELIVERY_FORMATS);
 export type DeliveryFormat = z.infer<typeof deliveryFormatSchema>;
@@ -29,6 +32,9 @@ export type FeedFormat = (typeof FEED_FORMATS)[number];
 /** A feed holds all of its products in one file with a set layout, and replaces itself. */
 export const isFeedFormat = (format: DeliveryFormat): format is FeedFormat =>
   (FEED_FORMATS as readonly DeliveryFormat[]).includes(format);
+
+/** The job that fetches the responses of a data pool from the SFTP server of a target. */
+export const GDSN_RESPONSE_JOB_TYPE = 'delivery.gdsn-responses';
 
 export const DELIVERY_RUN_STATUSES = ['queued', 'running', 'succeeded', 'failed'] as const;
 export const deliveryRunStatusSchema = z.enum(DELIVERY_RUN_STATUSES);
@@ -168,7 +174,8 @@ const rejectionReasonSchema = z.discriminatedUnion('code', [
   z.object({ code: z.literal('max_items'), limit: z.number().int() }),
   z.object({ code: z.literal('allowed_values') }),
   z.object({ code: z.literal('format') }),
-  z.object({ code: z.literal('duplicate') })
+  z.object({ code: z.literal('duplicate') }),
+  z.object({ code: z.literal('child') })
 ]);
 export const deliveryRejectionSchema = z.object({
   entity_id: z.string(),
@@ -219,6 +226,7 @@ export const deliveryTargetSchema = z.object({
   output_template: outputTemplateSchema
     .nullable()
     .describe('The columns or fields of the file, in order; null sends the whole shaped export'),
+  gdsn: gdsnSettingsSchema.nullable().describe('The settings of a gdsn_xml target'),
   rollback_enabled: z.boolean(),
   has_secret: z
     .boolean()
@@ -273,6 +281,7 @@ export const deliveriesContract = {
           config: deliveryConfigSchema.default({}),
           validation_rules: validationRulesSchema.default([]),
           output_template: outputTemplateSchema.nullable().default(null),
+          gdsn: gdsnSettingsSchema.nullable().default(null),
           rollback: rollbackSetupSchema.optional(),
           secret: secret.optional(),
           enabled: z.boolean().default(true),
@@ -302,6 +311,7 @@ export const deliveriesContract = {
             .nullable()
             .optional()
             .describe('Replaces the template. Send null to send the whole shaped export again'),
+          gdsn: gdsnSettingsSchema.nullable().optional(),
           rollback: rollbackSetupSchema.optional(),
           secret: secret.nullable().optional(),
           enabled: z.boolean().optional(),
@@ -327,6 +337,26 @@ export const deliveriesContract = {
       })
       .input(targetParams.extend({ release_id: z.string().optional() }))
       .output(deliveryRunSchema),
+    responses: oc
+      .meta(access({ capability: 'schema.edit' }))
+      .route({
+        method: 'POST',
+        path: '/workspaces/{workspace}/channels/{channel}/deliveries/{id}/responses',
+        description:
+          'Reads a response file of the data pool of a gdsn_xml target: a GS1 response or catalogue item confirmations. Rejected items become rejections of the channel. The same file can be sent again'
+      })
+      .input(targetParams.extend({ file: z.file() }))
+      .output(gdsnResponseResultSchema),
+    gdsnStatus: oc
+      .meta(access({ capability: 'data.view', entity: ['id'] }))
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/entities/{id}/gdsn',
+        description:
+          'How the record and the variants below it stand at the data pools they have been sent to'
+      })
+      .input(workspaceParam.extend({ id: z.string() }))
+      .output(z.array(gdsnItemStatusSchema)),
     runs: {
       list: oc
         .meta(access({ capability: 'data.view' }))

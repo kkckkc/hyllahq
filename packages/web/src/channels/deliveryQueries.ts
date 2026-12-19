@@ -48,6 +48,12 @@ export const useDeliveryMutations = (workspace: string, channel: string) => {
         api.deliveries.update({ workspace, channel, id: target.id, enabled: target.enabled }),
       onSuccess: refresh
     }),
+    respond: useMutation({
+      mutationFn: ({ id, file }: { id: string; file: File }) =>
+        api.deliveries.responses({ workspace, channel, id, file }),
+      // Responses change what records are rejected for
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: ['values', workspace] })
+    }),
     download: useMutation({
       mutationFn: async (target: { id: string; run: string }) => {
         const file = await api.deliveries.runs.download({

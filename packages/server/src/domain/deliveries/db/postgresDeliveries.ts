@@ -5,6 +5,8 @@ import type {
   DeliveriesDatabase,
   DeliveryRunDb,
   DeliveryTargetDb,
+  GdsnItemDb,
+  GdsnResponseDb,
   LatestDeliveryDb
 } from './deliveriesDatabase';
 
@@ -43,13 +45,13 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
     await this.sql`
       INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
         config, secret_encrypted, enabled, recurrence, owner_user_id, reach, schedule_id,
-        created_at, updated_at, validation_rules, output_template)
+        created_at, updated_at, validation_rules, output_template, gdsn)
       VALUES (${target.id}, ${target.workspace_id}, ${target.channel_code}, ${target.name},
         ${target.method}, ${target.format}, ${target.locale}, ${this.json(target.config)},
         ${target.secret_encrypted}, ${target.enabled}, ${this.json(target.recurrence)},
         ${target.owner_user_id}, ${this.json(target.reach)}, ${target.schedule_id},
         ${target.created_at}, ${target.updated_at}, ${this.json(target.validation_rules)},
-        ${this.json(target.output_template)})
+        ${this.json(target.output_template)}, ${this.json(target.gdsn)})
     `.catch(normalizePostgresError);
   }
 
@@ -61,7 +63,7 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
         recurrence = ${this.json(target.recurrence)}, owner_user_id = ${target.owner_user_id},
         reach = ${this.json(target.reach)}, schedule_id = ${target.schedule_id},
         updated_at = ${target.updated_at}, validation_rules = ${this.json(target.validation_rules)},
-        output_template = ${this.json(target.output_template)}
+        output_template = ${this.json(target.output_template)}, gdsn = ${this.json(target.gdsn)}
       WHERE workspace_id = ${target.workspace_id} AND channel_code = ${target.channel_code}
         AND id = ${target.id}
     `.catch(normalizePostgresError);
@@ -165,6 +167,60 @@ export class PostgresDeliveriesDatabase extends PostgresDatabaseBase implements 
       LIMIT 1
     `.catch(normalizePostgresError);
     return rows.length > 0;
+  }
+
+  async listGdsnItems(targetId: string) {
+    return [
+      ...(await this.sql<GdsnItemDb[]>`
+        SELECT * FROM gdsn_item WHERE target_id = ${targetId}
+      `.catch(normalizePostgresError))
+    ];
+  }
+
+  async listGdsnItemsOfEntities(workspaceId: string, entityIds: readonly string[]) {
+    return [
+      ...(await this.sql<GdsnItemDb[]>`
+        SELECT * FROM gdsn_item
+        WHERE workspace_id = ${workspaceId} AND entity_id = ANY(${[...entityIds]})
+        ORDER BY target_id, entity_id
+      `.catch(normalizePostgresError))
+    ];
+  }
+
+  async saveGdsnItem(item: GdsnItemDb) {
+    await this.sql`
+      INSERT INTO gdsn_item (target_id, entity_id, workspace_id, gtin, data, content_hash, message_id, transaction_id, command, status, accepted, rejection_ids, sent_at)
+      VALUES (${item.target_id}, ${item.entity_id}, ${item.workspace_id}, ${item.gtin}, ${this.json(item.data)}, ${item.content_hash}, ${item.message_id}, ${item.transaction_id}, ${item.command}, ${item.status}, ${item.accepted}, ${this.json(item.rejection_ids)}, ${item.sent_at})
+      ON CONFLICT (target_id, entity_id) DO UPDATE SET workspace_id = excluded.workspace_id, gtin = excluded.gtin, data = excluded.data, content_hash = excluded.content_hash, message_id = excluded.message_id, transaction_id = excluded.transaction_id, command = excluded.command, status = excluded.status, accepted = excluded.accepted, rejection_ids = excluded.rejection_ids, sent_at = excluded.sent_at
+    `.catch(normalizePostgresError);
+  }
+
+  async listGdsnResponses(targetId: string, entityIds: readonly string[]) {
+    return [
+      ...(await this.sql<GdsnResponseDb[]>`
+        SELECT * FROM gdsn_response
+        WHERE target_id = ${targetId} AND entity_id = ANY(${[...entityIds]})
+        ORDER BY entity_id, recipient_gln
+      `.catch(normalizePostgresError))
+    ];
+  }
+
+  async saveGdsnResponse(response: GdsnResponseDb) {
+    await this.sql`
+      INSERT INTO gdsn_response (target_id, entity_id, recipient_gln, status, messages,
+        received_at)
+      VALUES (${response.target_id}, ${response.entity_id}, ${response.recipient_gln},
+        ${response.status}, ${this.json(response.messages)}, ${response.received_at})
+      ON CONFLICT (target_id, entity_id, recipient_gln) DO UPDATE SET status = excluded.status,
+        messages = excluded.messages, received_at = excluded.received_at
+    `.catch(normalizePostgresError);
+  }
+
+  async deleteGdsnResponses(targetId: string, entityIds: readonly string[]) {
+    await this.sql`
+      DELETE FROM gdsn_response
+      WHERE target_id = ${targetId} AND entity_id = ANY(${[...entityIds]})
+    `.catch(normalizePostgresError);
   }
 
   async deleteRunsBefore(before: Date) {

@@ -320,5 +320,23 @@ export const channels = {
   linkTargetHint:
     'Where a link goes, an http(s) URL that can use {gtin}, {batch}, {serial}, {record}, {workspace} and {channel}. Empty: the passport page of the record.',
   downloadQrCodes: 'Download all QR codes (ZIP)',
-  downloadQrCode: 'Download QR code'
+  downloadQrCode: 'Download QR code',
+  deliveryFormatGdsn: 'GS1 GDSN (XML)',
+  deliveryGdsnHint:
+    'Each delivery sends the items that are new or changed to a GDSN data pool, as GS1 XML 3.1. Name the fields as GDSN does (gtin, brand_name, functional_name, description_short, trade_item_unit_descriptor, net_content…); the GPC brick is that of the classification tree of the channel.',
+  deliveryChildReason: 'Something the package holds is missing or rejected, or has no whole count',
+  gdsnSettings: 'GDSN',
+  gdsnProviderGln: 'GLN of the information provider',
+  gdsnProviderName: 'Name of the information provider',
+  gdsnPoolGln: 'GLN of the data pool',
+  gdsnTargetMarket: 'Target market (three digit country code)',
+  gdsnRecipients: 'Recipient GLNs, separated by commas',
+  gdsnAdditionalLocales: 'Also send texts in',
+  gdsnHierarchy: 'Packaging hierarchy from',
+  gdsnNoHierarchy: 'No hierarchy',
+  gdsnQuantityField: 'Quantity field',
+  gdsnResponsePath: 'Directory the data pool puts responses in',
+  gdsnUploadResponse: 'Upload response',
+  gdsnResponseRead:
+    'Response read: {{matched}} answers matched, {{unmatched}} unmatched, {{rejected}} records rejected.'
 };

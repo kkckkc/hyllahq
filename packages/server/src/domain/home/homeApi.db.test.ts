@@ -174,6 +174,7 @@ describe('home channels', () => {
       config: { url: 'https://example.com/hook' },
       validation_rules: [],
       output_template: null,
+      gdsn: null,
       secret_encrypted: null,
       enabled: true,
       recurrence: null,

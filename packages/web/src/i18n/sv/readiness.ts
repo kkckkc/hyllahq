@@ -77,5 +77,14 @@ export const readiness: Translation<typeof en.readiness> = {
   legendReady: 'Redo',
   legendWarning: 'Varningar',
   legendBlocked: 'Blockerad',
-  legendMissing: 'Finns inte'
+  legendMissing: 'Finns inte',
+  gdsnTitle: 'Datapool',
+  gdsnSent: 'Skickad, inget svar',
+  gdsnReceived: 'Mottagen',
+  gdsnReview: 'Granskas',
+  gdsnAccepted: 'Godkänd',
+  gdsnSynchronised: 'Synkroniserad',
+  gdsnRejected: 'Avvisad',
+  gdsnGtin: 'GTIN {{gtin}}',
+  gdsnDataPool: 'Datapool'
 };

@@ -152,11 +152,11 @@ export const DeliveryTargetsPanel = ({
   const canEdit = useCan('schema.edit');
   const canReadReleases = useCan('data.view');
   const targets = useQuery(deliveriesQuery(workspace, channel.code));
-  const { run, remove, toggle } = useDeliveryMutations(workspace, channel.code);
+  const { run, remove, toggle, respond } = useDeliveryMutations(workspace, channel.code);
   const [editing, setEditing] = useState<{ target: DeliveryTarget | null } | null>(null);
   const [history, setHistory] = useState<DeliveryTarget | null>(null);
   const [releaseTarget, setReleaseTarget] = useState<DeliveryTarget | null>(null);
-  const failure = targets.error ?? run.error ?? remove.error ?? toggle.error;
+  const failure = targets.error ?? run.error ?? remove.error ?? toggle.error ?? respond.error;
   const list = targets.data ?? [];
 
   return (
@@ -226,7 +226,7 @@ export const DeliveryTargetsPanel = ({
                             >
                               {t('channels.deliverNow')}
                             </Button>
-                            {canReadReleases && (
+                            {canReadReleases && target.format !== 'gdsn_xml' && (
                               <Button
                                 variant="ghost"
                                 tone="neutral"
@@ -235,6 +235,22 @@ export const DeliveryTargetsPanel = ({
                               >
                                 {t('channels.deliverRelease')}
                               </Button>
+                            )}
+                            {target.format === 'gdsn_xml' && (
+                              <label className={styles.inline}>
+                                {t('channels.gdsnUploadResponse')}
+                                <input
+                                  type="file"
+                                  accept=".xml,application/xml,text/xml"
+                                  disabled={respond.isPending}
+                                  onChange={event => {
+                                    const file = event.target.files?.[0];
+                                    if (file) respond.mutate({ id: target.id, file });
+                                    // The same file can be chosen again
+                                    event.target.value = '';
+                                  }}
+                                />
+                              </label>
                             )}
                             <Button
                               variant="ghost"
@@ -270,6 +286,9 @@ export const DeliveryTargetsPanel = ({
                 ))}
               </TableBody>
             </Table>
+          )}
+          {respond.data && (
+            <p role="status">{t('channels.gdsnResponseRead', { ...respond.data })}</p>
           )}
           {canEdit && (
             <div>

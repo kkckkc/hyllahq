@@ -19,6 +19,7 @@ import { assetRolesQuery, entityAssetsQuery } from '../assets/entityAssetQueries
 import { format, t } from '../i18n/i18n';
 import { useCan } from '../auth/workspaceAccess';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
+import { GdsnStatus } from './GdsnStatus';
 import { type FixAction, fixesOf } from './readinessFix';
 import { readinessPreviewQuery, readinessQuery, useDismissRejection } from './readinessQueries';
 import styles from './ReadinessPanel.module.css';
@@ -442,6 +443,7 @@ const Issues = ({
       {readiness.included && readiness.passed > 0 && (
         <p className={styles.muted}>{t('readiness.passed', { count: readiness.passed })}</p>
       )}
+      <GdsnStatus entityId={entityId} channel={readiness.channel} nameOf={nameOf} />
     </section>
   );
 };

@@ -32,7 +32,8 @@ export type TaxonomyImportResult = {
 const SOURCE_NAMES: Record<TaxonomySource, string> = {
   google: 'Google',
   amazon: 'Amazon',
-  etim: 'ETIM'
+  etim: 'ETIM',
+  gpc: 'GS1 GPC'
 };
 
 /** Why a tree cannot take an import of the source, or null when it can. */

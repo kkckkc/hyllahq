@@ -27562,7 +27562,8 @@
                     "enum": [
                       "google",
                       "amazon",
-                      "etim"
+                      "etim",
+                      "gpc"
                     ],
                     "type": "string"
                   },
@@ -27605,7 +27606,8 @@
                     "enum": [
                       "google",
                       "amazon",
-                      "etim"
+                      "etim",
+                      "gpc"
                     ],
                     "type": "string"
                   },
@@ -48144,7 +48146,8 @@
                             "enum": [
                               "google",
                               "amazon",
-                              "etim"
+                              "etim",
+                              "gpc"
                             ],
                             "type": "string"
                           },
@@ -48735,7 +48738,8 @@
                           "csv",
                           "google_xml",
                           "openai_jsonl",
-                          "bmecat_xml"
+                          "bmecat_xml",
+                          "gdsn_xml"
                         ],
                         "type": "string"
                       },
@@ -48962,6 +48966,104 @@
                           }
                         ],
                         "description": "The columns or fields of the file, in order; null sends the whole shaped export"
+                      },
+                      "gdsn": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "information_provider_gln": {
+                                "type": "string",
+                                "description": "The GLN of who provides the data"
+                              },
+                              "information_provider_name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "data_pool_gln": {
+                                "type": "string",
+                                "description": "The GLN of the data pool the messages go to"
+                              },
+                              "target_market": {
+                                "type": "string",
+                                "pattern": "^\\d{3}$",
+                                "description": "The target market, as a three digit ISO 3166 country code"
+                              },
+                              "recipient_glns": {
+                                "type": "array",
+                                "maxItems": 100,
+                                "items": {
+                                  "type": "string"
+                                },
+                                "default": [],
+                                "description": "Trading partners the items are published to; a publication is sent for each"
+                              },
+                              "additional_locales": {
+                                "type": "array",
+                                "maxItems": 20,
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 35
+                                },
+                                "default": [],
+                                "description": "Locales of the channel whose texts are sent besides that of the target"
+                              },
+                              "hierarchy": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "relation_type": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "Goes from a package to what it holds"
+                                      },
+                                      "quantity_field": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "The field of the relation holding the count"
+                                      }
+                                    },
+                                    "required": [
+                                      "relation_type",
+                                      "quantity_field"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "default": null
+                              },
+                              "response_path": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "default": null,
+                                "description": "The directory of the SFTP server that the data pool puts its responses in"
+                              }
+                            },
+                            "required": [
+                              "information_provider_gln",
+                              "information_provider_name",
+                              "data_pool_gln",
+                              "target_market"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The settings of a gdsn_xml target"
                       },
                       "rollback_enabled": {
                         "type": "boolean"
@@ -49203,6 +49305,7 @@
                       "config",
                       "validation_rules",
                       "output_template",
+                      "gdsn",
                       "rollback_enabled",
                       "has_secret",
                       "enabled",
@@ -49267,7 +49370,8 @@
                       "csv",
                       "google_xml",
                       "openai_jsonl",
-                      "bmecat_xml"
+                      "bmecat_xml",
+                      "gdsn_xml"
                     ],
                     "type": "string",
                     "default": "json"
@@ -49499,6 +49603,104 @@
                     ],
                     "default": null
                   },
+                  "gdsn": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "information_provider_gln": {
+                            "type": "string",
+                            "description": "The GLN of who provides the data"
+                          },
+                          "information_provider_name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "data_pool_gln": {
+                            "type": "string",
+                            "description": "The GLN of the data pool the messages go to"
+                          },
+                          "target_market": {
+                            "type": "string",
+                            "pattern": "^\\d{3}$",
+                            "description": "The target market, as a three digit ISO 3166 country code"
+                          },
+                          "recipient_glns": {
+                            "type": "array",
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string"
+                            },
+                            "default": [],
+                            "description": "Trading partners the items are published to; a publication is sent for each"
+                          },
+                          "additional_locales": {
+                            "type": "array",
+                            "maxItems": 20,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 35
+                            },
+                            "default": [],
+                            "description": "Locales of the channel whose texts are sent besides that of the target"
+                          },
+                          "hierarchy": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "relation_type": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "Goes from a package to what it holds"
+                                  },
+                                  "quantity_field": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The field of the relation holding the count"
+                                  }
+                                },
+                                "required": [
+                                  "relation_type",
+                                  "quantity_field"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "response_path": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "description": "The directory of the SFTP server that the data pool puts its responses in"
+                          }
+                        },
+                        "required": [
+                          "information_provider_gln",
+                          "information_provider_name",
+                          "data_pool_gln",
+                          "target_market"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
                   "rollback": {
                     "enum": [
                       "off",
@@ -49628,7 +49830,8 @@
                         "csv",
                         "google_xml",
                         "openai_jsonl",
-                        "bmecat_xml"
+                        "bmecat_xml",
+                        "gdsn_xml"
                       ],
                       "type": "string"
                     },
@@ -49855,6 +50058,104 @@
                         }
                       ],
                       "description": "The columns or fields of the file, in order; null sends the whole shaped export"
+                    },
+                    "gdsn": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "information_provider_gln": {
+                              "type": "string",
+                              "description": "The GLN of who provides the data"
+                            },
+                            "information_provider_name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "data_pool_gln": {
+                              "type": "string",
+                              "description": "The GLN of the data pool the messages go to"
+                            },
+                            "target_market": {
+                              "type": "string",
+                              "pattern": "^\\d{3}$",
+                              "description": "The target market, as a three digit ISO 3166 country code"
+                            },
+                            "recipient_glns": {
+                              "type": "array",
+                              "maxItems": 100,
+                              "items": {
+                                "type": "string"
+                              },
+                              "default": [],
+                              "description": "Trading partners the items are published to; a publication is sent for each"
+                            },
+                            "additional_locales": {
+                              "type": "array",
+                              "maxItems": 20,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 35
+                              },
+                              "default": [],
+                              "description": "Locales of the channel whose texts are sent besides that of the target"
+                            },
+                            "hierarchy": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "relation_type": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "Goes from a package to what it holds"
+                                    },
+                                    "quantity_field": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "The field of the relation holding the count"
+                                    }
+                                  },
+                                  "required": [
+                                    "relation_type",
+                                    "quantity_field"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null
+                            },
+                            "response_path": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null,
+                              "description": "The directory of the SFTP server that the data pool puts its responses in"
+                            }
+                          },
+                          "required": [
+                            "information_provider_gln",
+                            "information_provider_name",
+                            "data_pool_gln",
+                            "target_market"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The settings of a gdsn_xml target"
                     },
                     "rollback_enabled": {
                       "type": "boolean"
@@ -50096,6 +50397,7 @@
                     "config",
                     "validation_rules",
                     "output_template",
+                    "gdsn",
                     "rollback_enabled",
                     "has_secret",
                     "enabled",
@@ -50169,7 +50471,8 @@
                       "csv",
                       "google_xml",
                       "openai_jsonl",
-                      "bmecat_xml"
+                      "bmecat_xml",
+                      "gdsn_xml"
                     ],
                     "type": "string"
                   },
@@ -50398,6 +50701,103 @@
                     ],
                     "description": "Replaces the template. Send null to send the whole shaped export again"
                   },
+                  "gdsn": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "information_provider_gln": {
+                            "type": "string",
+                            "description": "The GLN of who provides the data"
+                          },
+                          "information_provider_name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "data_pool_gln": {
+                            "type": "string",
+                            "description": "The GLN of the data pool the messages go to"
+                          },
+                          "target_market": {
+                            "type": "string",
+                            "pattern": "^\\d{3}$",
+                            "description": "The target market, as a three digit ISO 3166 country code"
+                          },
+                          "recipient_glns": {
+                            "type": "array",
+                            "maxItems": 100,
+                            "items": {
+                              "type": "string"
+                            },
+                            "default": [],
+                            "description": "Trading partners the items are published to; a publication is sent for each"
+                          },
+                          "additional_locales": {
+                            "type": "array",
+                            "maxItems": 20,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 35
+                            },
+                            "default": [],
+                            "description": "Locales of the channel whose texts are sent besides that of the target"
+                          },
+                          "hierarchy": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "relation_type": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "Goes from a package to what it holds"
+                                  },
+                                  "quantity_field": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The field of the relation holding the count"
+                                  }
+                                },
+                                "required": [
+                                  "relation_type",
+                                  "quantity_field"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
+                          },
+                          "response_path": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null,
+                            "description": "The directory of the SFTP server that the data pool puts its responses in"
+                          }
+                        },
+                        "required": [
+                          "information_provider_gln",
+                          "information_provider_name",
+                          "data_pool_gln",
+                          "target_market"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "rollback": {
                     "enum": [
                       "off",
@@ -50528,7 +50928,8 @@
                         "csv",
                         "google_xml",
                         "openai_jsonl",
-                        "bmecat_xml"
+                        "bmecat_xml",
+                        "gdsn_xml"
                       ],
                       "type": "string"
                     },
@@ -50755,6 +51156,104 @@
                         }
                       ],
                       "description": "The columns or fields of the file, in order; null sends the whole shaped export"
+                    },
+                    "gdsn": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "information_provider_gln": {
+                              "type": "string",
+                              "description": "The GLN of who provides the data"
+                            },
+                            "information_provider_name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "data_pool_gln": {
+                              "type": "string",
+                              "description": "The GLN of the data pool the messages go to"
+                            },
+                            "target_market": {
+                              "type": "string",
+                              "pattern": "^\\d{3}$",
+                              "description": "The target market, as a three digit ISO 3166 country code"
+                            },
+                            "recipient_glns": {
+                              "type": "array",
+                              "maxItems": 100,
+                              "items": {
+                                "type": "string"
+                              },
+                              "default": [],
+                              "description": "Trading partners the items are published to; a publication is sent for each"
+                            },
+                            "additional_locales": {
+                              "type": "array",
+                              "maxItems": 20,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 35
+                              },
+                              "default": [],
+                              "description": "Locales of the channel whose texts are sent besides that of the target"
+                            },
+                            "hierarchy": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "relation_type": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "Goes from a package to what it holds"
+                                    },
+                                    "quantity_field": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "The field of the relation holding the count"
+                                    }
+                                  },
+                                  "required": [
+                                    "relation_type",
+                                    "quantity_field"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null
+                            },
+                            "response_path": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null,
+                              "description": "The directory of the SFTP server that the data pool puts its responses in"
+                            }
+                          },
+                          "required": [
+                            "information_provider_gln",
+                            "information_provider_name",
+                            "data_pool_gln",
+                            "target_market"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The settings of a gdsn_xml target"
                     },
                     "rollback_enabled": {
                       "type": "boolean"
@@ -50996,6 +51495,7 @@
                     "config",
                     "validation_rules",
                     "output_template",
+                    "gdsn",
                     "rollback_enabled",
                     "has_secret",
                     "enabled",
@@ -51243,6 +51743,245 @@
                     "started_at",
                     "finished_at"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/channels/{channel}/deliveries/{id}/responses": {
+      "post": {
+        "operationId": "deliveries.responses",
+        "description": "Reads a response file of the data pool of a gdsn_xml target: a GS1 response or catalogue item confirmations. Rejected items become rejections of the channel. The same file can be sent again\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "contentMediaType": "*/*"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "contentMediaType": "*/*"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "matched": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Answers about items this target has sent"
+                    },
+                    "unmatched": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Answers that match no item of the target"
+                    },
+                    "rejected": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Records the file rejected"
+                    }
+                  },
+                  "required": [
+                    "matched",
+                    "unmatched",
+                    "rejected"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/gdsn": {
+      "get": {
+        "operationId": "deliveries.gdsnStatus",
+        "description": "How the record and the variants below it stand at the data pools they have been sent to\n\nAccess: `data.view` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "target_id": {
+                        "type": "string"
+                      },
+                      "target_name": {
+                        "type": "string"
+                      },
+                      "channel": {
+                        "type": "string"
+                      },
+                      "entity_id": {
+                        "type": "string"
+                      },
+                      "gtin": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "sent",
+                          "received",
+                          "review",
+                          "accepted",
+                          "synchronised",
+                          "rejected"
+                        ],
+                        "type": "string"
+                      },
+                      "sent_at": {
+                        "type": "string"
+                      },
+                      "responses": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "recipient_gln": {
+                              "type": "string",
+                              "description": "'' for the answer of the data pool itself"
+                            },
+                            "status": {
+                              "enum": [
+                                "sent",
+                                "received",
+                                "review",
+                                "accepted",
+                                "synchronised",
+                                "rejected"
+                              ],
+                              "type": "string"
+                            },
+                            "messages": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "text": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "text"
+                                ]
+                              }
+                            },
+                            "received_at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "recipient_gln",
+                            "status",
+                            "messages",
+                            "received_at"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "target_id",
+                      "target_name",
+                      "channel",
+                      "entity_id",
+                      "gtin",
+                      "status",
+                      "sent_at",
+                      "responses"
+                    ]
+                  }
                 }
               }
             }
@@ -51615,6 +52354,17 @@
                                 "properties": {
                                   "code": {
                                     "const": "duplicate"
+                                  }
+                                },
+                                "required": [
+                                  "code"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "const": "child"
                                   }
                                 },
                                 "required": [
@@ -52212,7 +52962,8 @@
                                   "csv",
                                   "google_xml",
                                   "openai_jsonl",
-                                  "bmecat_xml"
+                                  "bmecat_xml",
+                                  "gdsn_xml"
                                 ],
                                 "type": "string"
                               },
@@ -52678,7 +53429,8 @@
                                     "csv",
                                     "google_xml",
                                     "openai_jsonl",
-                                    "bmecat_xml"
+                                    "bmecat_xml",
+                                    "gdsn_xml"
                                   ],
                                   "type": "string"
                                 },
@@ -53109,7 +53861,8 @@
                                   "csv",
                                   "google_xml",
                                   "openai_jsonl",
-                                  "bmecat_xml"
+                                  "bmecat_xml",
+                                  "gdsn_xml"
                                 ],
                                 "type": "string"
                               },
@@ -53627,7 +54380,8 @@
                                   "csv",
                                   "google_xml",
                                   "openai_jsonl",
-                                  "bmecat_xml"
+                                  "bmecat_xml",
+                                  "gdsn_xml"
                                 ],
                                 "type": "string"
                               },
@@ -54248,6 +55002,17 @@
                                             "required": [
                                               "code"
                                             ]
+                                          },
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "code": {
+                                                "const": "child"
+                                              }
+                                            },
+                                            "required": [
+                                              "code"
+                                            ]
                                           }
                                         ]
                                       }
@@ -54588,7 +55353,8 @@
                                   "csv",
                                   "google_xml",
                                   "openai_jsonl",
-                                  "bmecat_xml"
+                                  "bmecat_xml",
+                                  "gdsn_xml"
                                 ],
                                 "type": "string"
                               },
@@ -55038,7 +55804,8 @@
                                   "csv",
                                   "google_xml",
                                   "openai_jsonl",
-                                  "bmecat_xml"
+                                  "bmecat_xml",
+                                  "gdsn_xml"
                                 ],
                                 "type": "string"
                               },
@@ -55488,7 +56255,8 @@
                                   "csv",
                                   "google_xml",
                                   "openai_jsonl",
-                                  "bmecat_xml"
+                                  "bmecat_xml",
+                                  "gdsn_xml"
                                 ],
                                 "type": "string"
                               },
@@ -56389,7 +57157,8 @@
                                   "csv",
                                   "google_xml",
                                   "openai_jsonl",
-                                  "bmecat_xml"
+                                  "bmecat_xml",
+                                  "gdsn_xml"
                                 ],
                                 "type": "string"
                               },
@@ -58144,7 +58913,8 @@
                             "enum": [
                               "google",
                               "amazon",
-                              "etim"
+                              "etim",
+                              "gpc"
                             ],
                             "type": "string"
                           },
@@ -58253,7 +59023,8 @@
                         "enum": [
                           "google",
                           "amazon",
-                          "etim"
+                          "etim",
+                          "gpc"
                         ],
                         "type": "string"
                       },
@@ -58317,7 +59088,8 @@
                           "enum": [
                             "google",
                             "amazon",
-                            "etim"
+                            "etim",
+                            "gpc"
                           ],
                           "type": "string"
                         },
@@ -58466,7 +59238,8 @@
                           "enum": [
                             "google",
                             "amazon",
-                            "etim"
+                            "etim",
+                            "gpc"
                           ],
                           "type": "string"
                         },
@@ -92753,7 +93526,8 @@
                                 "enum": [
                                   "google",
                                   "amazon",
-                                  "etim"
+                                  "etim",
+                                  "gpc"
                                 ],
                                 "type": "string"
                               },
@@ -94643,7 +95417,8 @@
                                   "enum": [
                                     "google",
                                     "amazon",
-                                    "etim"
+                                    "etim",
+                                    "gpc"
                                   ],
                                   "type": "string"
                                 },
@@ -96730,7 +97505,8 @@
                                   "enum": [
                                     "google",
                                     "amazon",
-                                    "etim"
+                                    "etim",
+                                    "gpc"
                                   ],
                                   "type": "string"
                                 },
