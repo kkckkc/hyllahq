@@ -27,18 +27,21 @@ import styles from './CategoryTreesPage.module.css';
 const SOURCE_NAMES: Record<TaxonomySource, string> = {
   google: 'Google',
   amazon: 'Amazon',
-  etim: 'ETIM'
+  etim: 'ETIM',
+  gpc: 'GS1 GPC'
 };
 
 const FILE_LABELS = {
   google: 'categories.googleFile',
   amazon: 'categories.amazonFile',
-  etim: 'categories.etimFile'
+  etim: 'categories.etimFile',
+  gpc: 'categories.gpcFile'
 } as const;
 const FILE_TYPES: Record<TaxonomySource, string> = {
   google: '.txt,text/plain',
   amazon: '.xml,application/xml,text/xml',
-  etim: '.xml,.zip,application/xml,text/xml,application/zip'
+  etim: '.xml,.zip,application/xml,text/xml,application/zip',
+  gpc: '.xml,.zip,application/xml,text/xml,application/zip'
 };
 
 const POLL_MS = 1000;

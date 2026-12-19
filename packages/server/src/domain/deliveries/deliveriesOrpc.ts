@@ -28,6 +28,8 @@ import { readFileBytes, runAccess } from '../transfers/transferSupport';
 import { isViewable } from '../workspace/recordAccess';
 import type { DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
 import { isBmecatFeedName } from '@hyllahq/api-types/bmecatFeed';
+import { isGdsnName } from '@hyllahq/api-types/gdsn';
+import type { ChannelDb } from '../locales/db/localesDatabase';
 import {
   DeliveryConfigError,
   destinationOf,
@@ -37,7 +39,13 @@ import {
 } from './deliveryConfig';
 import { jsonNameProblem } from './deliveryTemplate';
 import { deliveryJobType } from './deliveryJob';
-import { syncDeliverySchedule } from './deliveryScheduling';
+import {
+  gdsnResponseScheduleName,
+  syncDeliverySchedule,
+  syncGdsnResponseSchedule
+} from './deliveryScheduling';
+import { applyGdsnResponse, gdsnStatusOf } from './gdsnResponses';
+import { GdsnResponseError, MAX_RESPONSE_BYTES, parseGdsnResponse } from './gdsnResponse';
 
 type Context = AppDependencies & { event: AuthenticatedEvent };
 
@@ -55,6 +63,9 @@ const FEED_NAMES: Record<FeedFormat, { isName: (name: string) => boolean; label:
 const refuseFeedRollback = (target: DeliveryTargetDb, tracked: boolean) => {
   if (tracked && isFeedFormat(target.format)) {
     throw badRequest('A feed cannot be rolled back; turn rollback tracking off');
+  }
+  if (tracked && target.format === 'gdsn_xml') {
+    throw badRequest('A GDSN delivery cannot be rolled back; turn rollback tracking off');
   }
 };
 
@@ -136,6 +147,7 @@ const toApiTargets = async (
         config: target.config,
         validation_rules: target.validation_rules,
         output_template: target.output_template,
+        gdsn: target.gdsn,
         rollback_enabled: (await context.db.releases.getRollbackState(target.id)) !== null,
         has_secret: target.secret_encrypted !== null,
         enabled: target.enabled,
@@ -161,8 +173,46 @@ type TargetInput = Partial<
     | 'recurrence'
     | 'validation_rules'
     | 'output_template'
+    | 'gdsn'
   >
 > & { secret?: string | null };
+
+/** Refuses settings a GDSN target cannot deliver with. */
+const checkGdsn = async (
+  context: Context,
+  workspace: string,
+  channel: ChannelDb,
+  method: DeliveryTargetDb['method'],
+  gdsn: DeliveryTargetDb['gdsn'],
+  template: DeliveryTargetDb['output_template']
+) => {
+  if (gdsn === null) throw badRequest('A GDSN target needs its GDSN settings');
+  const unknown = template?.find(column => !isGdsnName(column.name));
+  if (unknown !== undefined) {
+    throw badRequest(`${unknown.name} is not an attribute of a GDSN item`);
+  }
+  const access = context.event.context.access!;
+  for (const locale of gdsn.additional_locales) {
+    if (!channel.locale_codes.includes(locale)) {
+      throw badRequest(`${locale} is not one of the locales of the channel`);
+    }
+    if (!isViewable(localesAnywhere(access, 'data.view'), locale)) {
+      throw new ORPCError('FORBIDDEN', { message: 'You do not have access to this locale' });
+    }
+  }
+  if (gdsn.hierarchy !== null) {
+    const { relation_type, quantity_field } = gdsn.hierarchy;
+    const type = await context.db.relations.getType(workspace, relation_type);
+    if (type === null) throw badRequest('The relation type of the hierarchy was not found');
+    const field = type.fields.find(item => item.key === quantity_field);
+    if (field?.kind !== 'integer') {
+      throw badRequest('The quantity of the hierarchy must be a whole number field of the type');
+    }
+  }
+  if (gdsn.response_path !== null && method !== 'sftp') {
+    throw badRequest('Responses are fetched over SFTP only; upload them for other methods');
+  }
+};
 
 /**
  * The target to store: what is given, over what is stored, checked. The caller becomes its owner,
@@ -237,6 +287,16 @@ const prepareTarget = async (
     if (invalid !== null) throw badRequest(invalid);
   }
 
+  const gdsn =
+    format === 'gdsn_xml'
+      ? input.gdsn === undefined
+        ? (existing?.gdsn ?? null)
+        : input.gdsn
+      : null;
+  if (format === 'gdsn_xml') {
+    await checkGdsn(context, workspace, channel, method, gdsn, outputTemplate);
+  }
+
   const now = new Date();
   return {
     id: existing?.id ?? randomUUID(),
@@ -249,6 +309,7 @@ const prepareTarget = async (
     config,
     validation_rules: input.validation_rules ?? existing?.validation_rules ?? [],
     output_template: outputTemplate,
+    gdsn,
     secret_encrypted: needsSecret(method) ? secret : null,
     enabled: input.enabled ?? existing?.enabled ?? true,
     recurrence: input.recurrence === undefined ? (existing?.recurrence ?? null) : input.recurrence,
@@ -275,6 +336,7 @@ const orNameTaken = async <T>(promise: Promise<T>, name: string): Promise<T> => 
 
 /** Brings the schedule of the target up to date, once it is saved. */
 const syncSchedule = async (context: Context, target: DeliveryTargetDb) => {
+  await syncGdsnResponseSchedule(context.db, target);
   const scheduleId = await syncDeliverySchedule(context.db, target);
   if (scheduleId === target.schedule_id) return target;
   const synced = { ...target, schedule_id: scheduleId };
@@ -364,6 +426,8 @@ const router = base.router({
         }
         await tx.deliveries.deleteTarget(workspace, channel, id);
         if (target.schedule_id !== null) await tx.jobs.deleteSchedule(target.schedule_id);
+        const responses = await tx.jobs.getScheduleByName(gdsnResponseScheduleName(id));
+        if (responses !== null) await tx.jobs.deleteSchedule(responses.id);
       });
       return { ok: true };
     }),
@@ -381,6 +445,9 @@ const router = base.router({
           });
         }
         if (release_id !== undefined) {
+          if (target.format === 'gdsn_xml') {
+            throw badRequest('A GDSN target sends changes, not releases');
+          }
           requireReleaseAccess(context.event.context.access!);
           const release = found(
             await tx.releases.getSummary(workspace, channel, release_id),
@@ -438,6 +505,30 @@ const router = base.router({
         await tx.deliveries.createRun(created);
         return toApiRun(context, target, created);
       });
+    }),
+
+    responses: base.deliveries.responses.handler(async ({ input, context }) => {
+      const target = await requireTarget(context, input.workspace, input.channel, input.id);
+      if (target.format !== 'gdsn_xml') {
+        throw badRequest('Only a GDSN target takes responses');
+      }
+      if (input.file.size > MAX_RESPONSE_BYTES) {
+        throw badRequest(`The file is larger than ${MAX_RESPONSE_BYTES / 1048576} MB`);
+      }
+      let answers: ReturnType<typeof parseGdsnResponse>;
+      try {
+        answers = parseGdsnResponse(await input.file.text());
+      } catch (error) {
+        if (error instanceof GdsnResponseError) throw badRequest(error.message);
+        throw error;
+      }
+      return context.db.core.transaction(tx => applyGdsnResponse(tx, target, answers));
+    }),
+
+    gdsnStatus: base.deliveries.gdsnStatus.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      found(await context.db.entities.getEntity(input.workspace, input.id), 'Record not found');
+      return gdsnStatusOf(context.db, input.workspace, input.id);
     }),
 
     runs: {

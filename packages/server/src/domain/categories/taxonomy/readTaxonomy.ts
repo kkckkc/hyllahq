@@ -4,11 +4,12 @@ import { unzipSync } from 'fflate';
 import { parseAmazonTaxonomy } from './parseAmazon';
 import { parseEtimRelease } from './parseEtim';
 import { parseGoogleTaxonomy } from './parseGoogle';
+import { parseGpcTaxonomy } from './parseGpc';
 import { TaxonomyFileError } from './parsedTaxonomy';
 
 const isZip = (bytes: Uint8Array) => bytes[0] === 0x50 && bytes[1] === 0x4b;
 
-/** The release file of a ZIP; ETIM publishes its releases zipped. */
+/** The release file of a ZIP; ETIM and GS1 publish their releases zipped. */
 const unzipRelease = (bytes: Uint8Array) => {
   let files: Record<string, Uint8Array>;
   try {
@@ -23,7 +24,8 @@ const unzipRelease = (bytes: Uint8Array) => {
 
 /** Parses a taxonomy file of the source, with a hash of its content. */
 export const readTaxonomy = (source: TaxonomySource, bytes: Uint8Array, language?: string) => {
-  const content = source === 'etim' && isZip(bytes) ? unzipRelease(bytes) : bytes;
+  const content =
+    (source === 'etim' || source === 'gpc') && isZip(bytes) ? unzipRelease(bytes) : bytes;
   let text: string;
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(content);
@@ -35,7 +37,9 @@ export const readTaxonomy = (source: TaxonomySource, bytes: Uint8Array, language
       ? parseGoogleTaxonomy(text)
       : source === 'amazon'
         ? parseAmazonTaxonomy(text)
-        : parseEtimRelease(text, language);
+        : source === 'gpc'
+          ? parseGpcTaxonomy(text)
+          : parseEtimRelease(text, language);
   return {
     parsed,
     // The language is part of what was read, so the same file in another language is a new import

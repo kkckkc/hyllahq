@@ -325,5 +325,24 @@ export const channels: Translation<typeof en.channels> = {
   linkTargetHint:
     'Dit länken leder, en http(s)-adress som kan använda {gtin}, {batch}, {serial}, {record}, {workspace} och {channel}. Tomt: postens passida.',
   downloadQrCodes: 'Ladda ner alla QR-koder (ZIP)',
-  downloadQrCode: 'Ladda ner QR-kod'
+  downloadQrCode: 'Ladda ner QR-kod',
+  deliveryFormatGdsn: 'GS1 GDSN (XML)',
+  deliveryGdsnHint:
+    'Varje leverans skickar de artiklar som är nya eller ändrade till en GDSN-datapool, som GS1 XML 3.1. Namnge fälten som GDSN gör (gtin, brand_name, functional_name, description_short, trade_item_unit_descriptor, net_content…); GPC-bricken hämtas från kanalens klassificeringsträd.',
+  deliveryChildReason:
+    'Något som förpackningen innehåller saknas eller har avvisats, eller saknar ett helt antal',
+  gdsnSettings: 'GDSN',
+  gdsnProviderGln: 'Informationsleverantörens GLN',
+  gdsnProviderName: 'Informationsleverantörens namn',
+  gdsnPoolGln: 'Datapoolens GLN',
+  gdsnTargetMarket: 'Målmarknad (tresiffrig landskod)',
+  gdsnRecipients: 'Mottagarnas GLN, åtskilda med komma',
+  gdsnAdditionalLocales: 'Skicka även texter på',
+  gdsnHierarchy: 'Förpackningshierarki från',
+  gdsnNoHierarchy: 'Ingen hierarki',
+  gdsnQuantityField: 'Antalsfält',
+  gdsnResponsePath: 'Katalog där datapoolen lägger svar',
+  gdsnUploadResponse: 'Ladda upp svar',
+  gdsnResponseRead:
+    'Svaret är inläst: {{matched}} svar matchade, {{unmatched}} utan träff, {{rejected}} poster avvisade.'
 };

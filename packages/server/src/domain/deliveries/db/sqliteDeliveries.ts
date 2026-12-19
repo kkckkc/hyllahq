@@ -1,6 +1,12 @@
 import type { DeliveryRejection } from '@hyllahq/api-types/deliveriesContract';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
-import type { DeliveriesDatabase, DeliveryRunDb, DeliveryTargetDb } from './deliveriesDatabase';
+import type {
+  DeliveriesDatabase,
+  DeliveryRunDb,
+  DeliveryTargetDb,
+  GdsnItemDb,
+  GdsnResponseDb
+} from './deliveriesDatabase';
 
 const date = (value: unknown) => (value == null ? null : new Date(value as string));
 const iso = (value: Date | null) => value?.toISOString() ?? null;
@@ -12,11 +18,20 @@ const mapTarget = (row: Record<string, unknown>): DeliveryTargetDb => ({
   config: parse(row['config']),
   validation_rules: parse(row['validation_rules']),
   output_template: parse(row['output_template']),
+  gdsn: parse(row['gdsn']),
   enabled: row['enabled'] === 1,
   recurrence: parse(row['recurrence']),
   reach: parse(row['reach']),
   created_at: new Date(row['created_at'] as string),
   updated_at: new Date(row['updated_at'] as string)
+});
+
+const mapGdsnItem = (row: Record<string, unknown>): GdsnItemDb => ({
+  ...(row as unknown as GdsnItemDb),
+  data: parse(row['data']),
+  accepted: row['accepted'] === 1,
+  rejection_ids: parse(row['rejection_ids']),
+  sent_at: new Date(row['sent_at'] as string)
 });
 
 const mapRun = (row: Record<string, unknown>): DeliveryRunDb => ({
@@ -53,8 +68,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
     this.run(
       `INSERT INTO delivery_target (id, workspace_id, channel_code, name, method, format, locale,
          config, secret_encrypted, enabled, recurrence, owner_user_id, reach, schedule_id,
-         created_at, updated_at, validation_rules, output_template)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         created_at, updated_at, validation_rules, output_template, gdsn)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         target.id,
         target.workspace_id,
@@ -73,7 +88,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
         target.created_at.toISOString(),
         target.updated_at.toISOString(),
         json(target.validation_rules),
-        json(target.output_template)
+        json(target.output_template),
+        json(target.gdsn)
       ]
     );
   }
@@ -83,7 +99,8 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
       this.run(
         `UPDATE delivery_target SET name = ?, method = ?, format = ?, locale = ?, config = ?,
            secret_encrypted = ?, enabled = ?, recurrence = ?, owner_user_id = ?, reach = ?,
-           schedule_id = ?, updated_at = ?, validation_rules = ?, output_template = ?
+           schedule_id = ?, updated_at = ?, validation_rules = ?, output_template = ?,
+           gdsn = ?
          WHERE workspace_id = ? AND channel_code = ? AND id = ?`,
         [
           target.name,
@@ -100,6 +117,7 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
           target.updated_at.toISOString(),
           json(target.validation_rules),
           json(target.output_template),
+          json(target.gdsn),
           target.workspace_id,
           target.channel_code,
           target.id
@@ -234,6 +252,83 @@ export class SqliteDeliveriesDatabase extends SqliteDatabaseBase implements Deli
          LIMIT 1`,
         [targetId]
       ) !== null
+    );
+  }
+
+  async listGdsnItems(targetId: string) {
+    return this.all('SELECT * FROM gdsn_item WHERE target_id = ?', [targetId], mapGdsnItem);
+  }
+
+  async listGdsnItemsOfEntities(workspaceId: string, entityIds: readonly string[]) {
+    return this.all(
+      `SELECT * FROM gdsn_item
+       WHERE workspace_id = ? AND entity_id IN (SELECT value FROM json_each(?))
+       ORDER BY target_id, entity_id`,
+      [workspaceId, json(entityIds)],
+      mapGdsnItem
+    );
+  }
+
+  async saveGdsnItem(item: GdsnItemDb) {
+    this.run(
+      `INSERT INTO gdsn_item (target_id, entity_id, workspace_id, gtin, data, content_hash, message_id, transaction_id, command, status, accepted, rejection_ids, sent_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (target_id, entity_id) DO UPDATE SET workspace_id = excluded.workspace_id, gtin = excluded.gtin, data = excluded.data, content_hash = excluded.content_hash, message_id = excluded.message_id, transaction_id = excluded.transaction_id, command = excluded.command, status = excluded.status, accepted = excluded.accepted, rejection_ids = excluded.rejection_ids, sent_at = excluded.sent_at`,
+      [
+        item.target_id,
+        item.entity_id,
+        item.workspace_id,
+        item.gtin,
+        json(item.data),
+        item.content_hash,
+        item.message_id,
+        item.transaction_id,
+        item.command,
+        item.status,
+        item.accepted ? 1 : 0,
+        json(item.rejection_ids),
+        item.sent_at.toISOString()
+      ]
+    );
+  }
+
+  async listGdsnResponses(targetId: string, entityIds: readonly string[]) {
+    return this.all(
+      `SELECT * FROM gdsn_response
+       WHERE target_id = ? AND entity_id IN (SELECT value FROM json_each(?))
+       ORDER BY entity_id, recipient_gln`,
+      [targetId, json(entityIds)],
+      row => ({
+        ...(row as unknown as GdsnResponseDb),
+        messages: parse(row['messages']),
+        received_at: new Date(row['received_at'] as string)
+      })
+    );
+  }
+
+  async saveGdsnResponse(response: GdsnResponseDb) {
+    this.run(
+      `INSERT INTO gdsn_response (target_id, entity_id, recipient_gln, status, messages,
+         received_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (target_id, entity_id, recipient_gln) DO UPDATE SET status = excluded.status,
+         messages = excluded.messages, received_at = excluded.received_at`,
+      [
+        response.target_id,
+        response.entity_id,
+        response.recipient_gln,
+        response.status,
+        json(response.messages),
+        response.received_at.toISOString()
+      ]
+    );
+  }
+
+  async deleteGdsnResponses(targetId: string, entityIds: readonly string[]) {
+    this.run(
+      `DELETE FROM gdsn_response
+       WHERE target_id = ? AND entity_id IN (SELECT value FROM json_each(?))`,
+      [targetId, json(entityIds)]
     );
   }
 

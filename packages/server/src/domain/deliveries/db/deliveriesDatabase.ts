@@ -7,6 +7,8 @@ import type {
   DeliveryRunStatus,
   DeliveryTemplateColumn
 } from '@hyllahq/api-types/deliveriesContract';
+import type { GdsnCommand, GdsnMessage, GdsnSettings, GdsnStatus } from '@hyllahq/api-types/gdsn';
+import type { GdsnItem } from '../gdsnItem';
 import type { JobRecurrence } from '../../jobs/jobRecurrence';
 import type { StoredGrant } from '../../transfers/transferSupport';
 
@@ -23,6 +25,8 @@ export type DeliveryTargetDb = {
   validation_rules: DeliveryValidationRule[];
   /** Null sends the whole shaped export. */
   output_template: DeliveryTemplateColumn[] | null;
+  /** The settings of a gdsn_xml target. */
+  gdsn: GdsnSettings | null;
   /** Encrypted with the installation's key. */
   secret_encrypted: string | null;
   enabled: boolean;
@@ -66,6 +70,37 @@ export type LatestDeliveryDb = {
   run: DeliveryRunDb;
 };
 
+/** What a gdsn_xml target has sent of a record, and where it stands. */
+export type GdsnItemDb = {
+  target_id: string;
+  entity_id: string;
+  workspace_id: string;
+  gtin: string;
+  /** The item as it was sent, from which it is discontinued. */
+  data: GdsnItem;
+  /** `''` once discontinued, so that it is sent again should the record come back. */
+  content_hash: string;
+  message_id: string;
+  transaction_id: string;
+  command: GdsnCommand;
+  status: GdsnStatus;
+  /** Whether it was ever accepted, after which it is changed and no longer added. */
+  accepted: boolean;
+  /** The channel rejections its responses made, which the next response replaces. */
+  rejection_ids: string[];
+  sent_at: Date;
+};
+
+export type GdsnResponseDb = {
+  target_id: string;
+  entity_id: string;
+  /** `''` for the data pool. */
+  recipient_gln: string;
+  status: Exclude<GdsnStatus, 'sent'>;
+  messages: GdsnMessage[];
+  received_at: Date;
+};
+
 /** No method opens a transaction. */
 export type DeliveriesDatabase = {
   /** By name. */
@@ -98,6 +133,15 @@ export type DeliveriesDatabase = {
   latestRunByChannel(workspaceId: string): Promise<LatestDeliveryDb[]>;
   /** Whether a delivery of the target is queued or running. */
   hasActiveRun(targetId: string): Promise<boolean>;
+  listGdsnItems(targetId: string): Promise<GdsnItemDb[]>;
+  /** The items of the records, at every target. */
+  listGdsnItemsOfEntities(workspaceId: string, entityIds: readonly string[]): Promise<GdsnItemDb[]>;
+  /** Stores the item over what the target holds of the record. */
+  saveGdsnItem(item: GdsnItemDb): Promise<void>;
+  listGdsnResponses(targetId: string, entityIds: readonly string[]): Promise<GdsnResponseDb[]>;
+  saveGdsnResponse(response: GdsnResponseDb): Promise<void>;
+  /** When a record is sent again, what was answered before no longer holds. */
+  deleteGdsnResponses(targetId: string, entityIds: readonly string[]): Promise<void>;
   /** Deletes the finished runs created before the given time. */
   deleteRunsBefore(before: Date): Promise<number>;
 };

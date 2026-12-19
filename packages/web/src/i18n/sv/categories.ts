@@ -40,6 +40,7 @@ export const categories: Translation<typeof en.categories> = {
   googleFile: 'Taxonomifil med id (lämna tomt för att hämta den aktuella från Google)',
   amazonFile: 'Browse tree-rapport (XML)',
   etimFile: 'ETIM-release (IXF XML, eller en ZIP med den)',
+  gpcFile: 'GS1 GPC-release (XML, eller en ZIP med den)',
   etimLanguage: 'Språk för benämningarna (till exempel en, sv, de)',
   oldIdsAcceptedUntil: 'Gamla id godtas till och med (om känt)',
   oldIdsUntil: 'Gamla id godtas till och med {{date}}.',

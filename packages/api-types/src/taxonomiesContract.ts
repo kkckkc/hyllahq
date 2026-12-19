@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { access } from './accessMeta';
 
 /** The channels whose category taxonomy can be imported. */
-export const taxonomySourceSchema = z.enum(['google', 'amazon', 'etim']);
+export const taxonomySourceSchema = z.enum(['google', 'amazon', 'etim', 'gpc']);
 export type TaxonomySource = z.infer<typeof taxonomySourceSchema>;
 
 export const taxonomyChangeKindSchema = z.enum([

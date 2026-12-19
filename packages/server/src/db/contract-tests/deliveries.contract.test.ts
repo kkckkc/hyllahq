@@ -71,6 +71,7 @@ for (const { driver, create, skip } of databases) {
       config: { url: 'https://example.com/hook' },
       validation_rules: [],
       output_template: null,
+      gdsn: null,
       secret_encrypted: 'encrypted',
       enabled: true,
       recurrence: { type: 'daily', timeUtc: '04:00' },
@@ -299,6 +300,83 @@ for (const { driver, create, skip } of databases) {
       await db.locales.deleteChannel('default', 'web');
       expect(await db.releases.getSummary('default', 'web', id)).toBeNull();
       expect(await db.deliveries.listRuns(target.id, 10)).toEqual([]);
+    });
+
+    it('stores what a gdsn target sent, and the answers, until the target goes', async () => {
+      const gdsn = {
+        information_provider_gln: '7300000000006',
+        information_provider_name: 'Acme',
+        data_pool_gln: '7300000000013',
+        target_market: '752',
+        recipient_glns: [],
+        additional_locales: [],
+        hierarchy: null,
+        response_path: null
+      };
+      const target = newTarget({ format: 'gdsn_xml', gdsn });
+      await db.deliveries.createTarget(target);
+      expect(await db.deliveries.getTargetById(target.id)).toMatchObject({ gdsn });
+
+      const item = {
+        target_id: target.id,
+        entity_id: 'one',
+        workspace_id: 'default',
+        gtin: '07300000000006',
+        data: {
+          entity_id: 'one',
+          gtin: '07300000000006',
+          fields: {},
+          texts: {},
+          brick: null,
+          brick_name: null,
+          children: []
+        },
+        content_hash: 'a',
+        message_id: 'm',
+        transaction_id: 't',
+        command: 'ADD' as const,
+        status: 'sent' as const,
+        accepted: false,
+        rejection_ids: [],
+        sent_at: now
+      };
+      await db.deliveries.saveGdsnItem(item);
+      const accepted = {
+        ...item,
+        status: 'accepted' as const,
+        accepted: true,
+        rejection_ids: ['r'],
+        sent_at: later
+      };
+      await db.deliveries.saveGdsnItem(accepted);
+      expect(await db.deliveries.listGdsnItems(target.id)).toEqual([accepted]);
+      expect(await db.deliveries.listGdsnItemsOfEntities('default', ['one', 'two'])).toEqual([
+        accepted
+      ]);
+
+      const response = {
+        target_id: target.id,
+        entity_id: 'one',
+        recipient_gln: '',
+        status: 'received' as const,
+        messages: [],
+        received_at: now
+      };
+      await db.deliveries.saveGdsnResponse(response);
+      const answer = {
+        ...response,
+        status: 'rejected' as const,
+        messages: [{ code: 'E1', text: 'No' }]
+      };
+      await db.deliveries.saveGdsnResponse(answer);
+      expect(await db.deliveries.listGdsnResponses(target.id, ['one'])).toEqual([answer]);
+      await db.deliveries.deleteGdsnResponses(target.id, ['one']);
+      expect(await db.deliveries.listGdsnResponses(target.id, ['one'])).toEqual([]);
+
+      await db.deliveries.saveGdsnResponse(response);
+      await db.deliveries.deleteTarget('default', 'web', target.id);
+      expect(await db.deliveries.listGdsnItems(target.id)).toEqual([]);
+      expect(await db.deliveries.listGdsnResponses(target.id, ['one'])).toEqual([]);
     });
 
     it('creates, lists, updates and deletes targets', async () => {

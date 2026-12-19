@@ -36,6 +36,8 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ChannelsPage.module.css';
 import { DeliveryRuleEditor, type DeliveryRuleRow, validationRulesOf } from './DeliveryRuleEditor';
 import { DeliveryTemplateEditor } from './DeliveryTemplateEditor';
+import { gdsnDraftOf, gdsnSettingsOf } from './gdsnDraft';
+import { GdsnSettingsFields } from './GdsnSettingsFields';
 import { columnRowsOf, templateOf } from './deliveryTemplateDraft';
 
 export const METHOD_LABELS = {
@@ -58,7 +60,8 @@ export const FORMAT_NAMES: Record<DeliveryFormat, () => string> = {
   csv: () => 'CSV',
   google_xml: () => t('channels.deliveryFormatGoogle'),
   openai_jsonl: () => t('channels.deliveryFormatOpenAi'),
-  bmecat_xml: () => t('channels.deliveryFormatBmecat')
+  bmecat_xml: () => t('channels.deliveryFormatBmecat'),
+  gdsn_xml: () => t('channels.deliveryFormatGdsn')
 };
 
 const FEED_HINTS: Record<FeedFormat, () => string> = {
@@ -175,6 +178,9 @@ export const DeliveryTargetDialog = ({
     Object.fromEntries(Object.entries(target?.config ?? {}).map(([k, v]) => [k, String(v)]))
   );
   const [secret, setSecret] = useState('');
+  const [gdsn, setGdsn] = useState(() => gdsnDraftOf(target?.gdsn ?? null));
+  // Neither a feed nor a GDSN target can be rolled back
+  const noRollback = isFeedFormat(format) || format === 'gdsn_xml';
   const [rules, setRules] = useState<DeliveryRuleRow[]>(() =>
     (target?.validation_rules ?? []).map(({ max_length, allowed_values, ...rule }) => ({
       ...rule,
@@ -216,8 +222,9 @@ export const DeliveryTargetDialog = ({
         config: configOf(method, config),
         validation_rules: validationRulesOf(rules),
         output_template: columns === null ? null : templateOf(columns),
-        // A feed cannot be rolled back, so tracking is turned off when a target becomes one
-        rollback: isFeedFormat(format)
+        gdsn: format === 'gdsn_xml' ? gdsnSettingsOf(gdsn, method === 'sftp') : null,
+        // Tracking is turned off when a target becomes one that cannot be rolled back
+        rollback: noRollback
           ? currentRollback === 'off'
             ? undefined
             : ('off' as const)
@@ -285,8 +292,11 @@ export const DeliveryTargetDialog = ({
               </select>
             </Field>
             {isFeedFormat(format) && <p className={styles.muted}>{FEED_HINTS[format]()}</p>}
+            {format === 'gdsn_xml' && (
+              <p className={styles.muted}>{t('channels.deliveryGdsnHint')}</p>
+            )}
             <TextField label={t('common.locale')} value={locale} onChange={setLocale} />
-            {canConfigureRollback && !isFeedFormat(format) && (
+            {canConfigureRollback && !noRollback && (
               <Field>
                 <FieldLabel>{t('channels.rollbackTracking')}</FieldLabel>
                 <select
@@ -378,6 +388,15 @@ export const DeliveryTargetDialog = ({
                 />
               </>
             )}
+            {format === 'gdsn_xml' && (
+              <GdsnSettingsFields
+                channel={channel}
+                locale={locale}
+                sftp={method === 'sftp'}
+                draft={gdsn}
+                onChange={setGdsn}
+              />
+            )}
             {secretLabel !== null && (
               <Field>
                 <FieldLabel>{secretLabel}</FieldLabel>
@@ -447,7 +466,7 @@ export const DeliveryTargetDialog = ({
               channel={channel}
               rows={columns}
               onChange={setColumns}
-              feed={isFeedFormat(format) ? format : null}
+              feed={isFeedFormat(format) || format === 'gdsn_xml' ? format : null}
             />
             <DeliveryRuleEditor rows={rules} onChange={setRules} />
             {save.error !== null && (

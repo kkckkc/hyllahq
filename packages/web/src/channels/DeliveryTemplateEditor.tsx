@@ -1,6 +1,7 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import { type FeedFormat, MAX_DELIVERY_COLUMNS } from '@hyllahq/api-types/deliveriesContract';
 import { BMECAT_FEED_ATTRIBUTES } from '@hyllahq/api-types/bmecatFeed';
+import { GDSN_ATTRIBUTES } from '@hyllahq/api-types/gdsn';
 import { GOOGLE_FEED_ATTRIBUTES } from '@hyllahq/api-types/googleFeed';
 import { OPENAI_FEED_ATTRIBUTES } from '@hyllahq/api-types/openaiFeed';
 import { Button } from '@hyllahq/components/Button';
@@ -21,10 +22,11 @@ import {
   withAllFields
 } from './deliveryTemplateDraft';
 
-const FEED_ATTRIBUTES: Record<FeedFormat, readonly string[]> = {
+const FEED_ATTRIBUTES: Record<FeedFormat | 'gdsn_xml', readonly string[]> = {
   google_xml: GOOGLE_FEED_ATTRIBUTES,
   openai_jsonl: OPENAI_FEED_ATTRIBUTES,
-  bmecat_xml: BMECAT_FEED_ATTRIBUTES
+  bmecat_xml: BMECAT_FEED_ATTRIBUTES,
+  gdsn_xml: GDSN_ATTRIBUTES
 };
 
 const SOURCE_LABELS: Record<ColumnType, () => string> = {
@@ -48,7 +50,7 @@ export const DeliveryTemplateEditor = ({
   rows: ColumnRow[] | null;
   onChange: (rows: ColumnRow[] | null) => void;
   /** The format of a feed, whose columns have set names; null for other files. */
-  feed: FeedFormat | null;
+  feed: FeedFormat | 'gdsn_xml' | null;
 }) => {
   const workspace = useWorkspaceId();
   const feedNamesId = useId();

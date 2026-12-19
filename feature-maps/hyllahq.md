@@ -252,6 +252,10 @@
       - @id:hh.model.external-taxonomies.import
         Administrators can import the Google product taxonomy (fetched from Google or uploaded) and Amazon browse
         tree reports (uploaded XML) as read-only category trees, and import new versions into them.
+      - @id:hh.model.gpc.import
+        Administrators can import a GS1 Global Product Classification release (XML, or a ZIP holding it)
+        as a read-only category tree of segments, families, classes and bricks, and import new releases
+        into it. Brick attributes are not imported.
       - @id:hh.model.etim.import
         Administrators can import an ETIM release (IXF XML, or a ZIP holding it) in a chosen language as a read-only
         category tree of groups and classes, and import new releases into it. The release's features, values and
@@ -858,6 +862,14 @@
       document links). An article's ETIM class is placed in the ETIM tree and gives the record the class's family, and
       its ETIM features fill the attributes made when the class was activated; features without an attribute are
       reported. Articles marked delete are skipped. @status:partial
+
+    - @id:hh.integration.gdsn-exchange @status:partial
+      A delivery target can send a channel's records to a GDSN data pool as GS1 XML 3.1, with their GPC
+      brick and, from a relation with a quantity, their packaging hierarchy. Items are validated before
+      they are sent, only new and changed ones are sent, and archived records are discontinued. The
+      pool's and the recipients' responses are uploaded or fetched over SFTP, shown per record, and
+      rejections keep the record from being ready. Releases, rollback and AS2 are not supported, and no
+      data pool has certified the messages.
 
     - @id:hh.integration.bulk-write
       Other systems can create and update up to 500 records and their values in one call, matching records by id or

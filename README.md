@@ -670,6 +670,33 @@ and each record is written with its class (`REFERENCE_FEATURE_GROUP_ID`) and the
 `etim_ef…` attributes (units as UN/ECE codes, value codes as `EV…`), whatever the layout holds. A record with
 features but no class is held back.
 
+### GDSN data pools
+
+A delivery target of the format `gdsn_xml` sends product data to trading partners through a GDSN data
+pool, as GS1 XML 3.1. It needs the GLN of the information provider and of the data pool and the target
+market (a three digit ISO 3166 code); optionally recipient GLNs, further locales and a packaging
+hierarchy.
+
+1. Name the values as GDSN does: `gtin`, `brand_name`, `functional_name` and `description_short` (up
+   to 35 characters), `description`, `trade_item_unit_descriptor` (`BASE_UNIT_OR_EACH`, `CASE`,
+   `PALLET`…), `is_consumer_unit` and the other unit flags, `net_content`, `gross_weight`,
+   `net_weight`, `height`, `width`, `depth` (measurements), `country_of_origin` (three digit code) and
+   `effective_date`. The GPC brick is that of a GPC tree the channel has in the `classification` role,
+   or a `gpc_brick` value.
+2. For cases and pallets, choose a relation type that goes from a package to what it holds and has a
+   whole number field with the count. A package with a missing or invalid child is held back.
+3. Each delivery sends a `catalogueItemNotification` with the hierarchies that hold a new, changed or
+   rejected item (`ADD` until the pool has accepted it, then `CHANGE_BY_REFRESH`), and with recipients
+   a `catalogueItemPublication`. Archiving a record sends it with a discontinued date. The file method
+   gives both messages in a ZIP.
+4. Upload the answers (GS1 response or catalogue item confirmation) on the target, or with `POST
+   /channels/{channel}/deliveries/{id}/responses`. An SFTP target can instead name a response
+   directory, which the job server reads every 15 minutes, moving files to `processed/` or `failed/`.
+   Rejected items show on the record's Readiness tab.
+
+Releases and rollback are not supported for GDSN targets, and AS2 is not. Data pools differ in what
+they require beyond the standard, and the messages have not been certified with any.
+
 ### Imported taxonomies
 
 Under Categories, "Import" adds a channel's own category structure as a read-only tree:
@@ -681,6 +708,8 @@ Under Categories, "Import" adds a channel's own category structure as a read-onl
   Partner API (`GET_XML_BROWSE_TREE_DATA`). Large reports may exceed `IMPORT_MAX_FILE_BYTES`; ask
   for the report of one branch, or raise the limit.
 
+- **GS1 GPC**: upload a GPC release (XML, or a ZIP holding it). Segments, families, classes and bricks
+  become the categories; brick attributes are not imported.
 - **ETIM**: upload an ETIM release in the IXF format (XML, or a ZIP holding it) and pick the language
   of the labels. Groups and classes become the categories; the features, values and units of each class
   are stored for classifying products.

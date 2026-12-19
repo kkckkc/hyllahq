@@ -1,4 +1,4 @@
-import { DELIVERY_JOB_TYPE } from '@hyllahq/api-types/deliveriesContract';
+import { DELIVERY_JOB_TYPE, GDSN_RESPONSE_JOB_TYPE } from '@hyllahq/api-types/deliveriesContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { ensureSystemSchedules, setScheduleEnabled } from '../jobs/scheduling';
 import type { DeliveryTargetDb } from './db/deliveriesDatabase';
@@ -34,4 +34,34 @@ export const syncDeliverySchedule = async (
     target.enabled
   );
   return schedule?.id ?? null;
+};
+
+/** How often the responses of a data pool are fetched. */
+const RESPONSE_MINUTES = 15;
+
+export const gdsnResponseScheduleName = (targetId: string) => `gdsn-responses:${targetId}`;
+
+/**
+ * Makes the schedule that fetches responses match the target: one while it is a GDSN target with a
+ * response directory, and none otherwise. Disabling a target stops what it sends, not what is
+ * answered about it. Call it outside a transaction.
+ */
+export const syncGdsnResponseSchedule = async (
+  db: DatabaseAdapter,
+  target: Pick<DeliveryTargetDb, 'id' | 'format' | 'gdsn'>
+) => {
+  const name = gdsnResponseScheduleName(target.id);
+  if (target.format !== 'gdsn_xml' || !target.gdsn?.response_path) {
+    const existing = await db.jobs.getScheduleByName(name);
+    if (existing !== null) await db.jobs.deleteSchedule(existing.id);
+    return;
+  }
+  await ensureSystemSchedules(db, [
+    {
+      name,
+      jobType: GDSN_RESPONSE_JOB_TYPE,
+      recurrence: { type: 'interval', minutes: RESPONSE_MINUTES },
+      payload: { target_id: target.id }
+    }
+  ]);
 };

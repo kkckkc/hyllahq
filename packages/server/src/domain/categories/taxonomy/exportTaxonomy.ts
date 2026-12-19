@@ -10,7 +10,7 @@ export type ExportedCategory = {
   source: TaxonomySource;
   external_id: string;
   path: string[];
-  /** The release of an ETIM tree. */
+  /** The release of an ETIM or GPC tree. */
   version?: string;
 };
 
@@ -70,7 +70,9 @@ const loadExportTaxonomy = async (db: DatabaseAdapter, channel: ChannelDb) => {
       source: source!,
       external_id: category.external_id!,
       path: paths.get(category.id)!,
-      ...(source === 'etim' && tree.source_version ? { version: tree.source_version } : {})
+      ...((source === 'etim' || source === 'gpc') && tree.source_version
+        ? { version: tree.source_version }
+        : {})
     };
   };
 };

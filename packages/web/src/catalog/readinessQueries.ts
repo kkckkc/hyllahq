@@ -34,3 +34,11 @@ export const useDismissRejection = (workspace: string, entityId: string) => {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['values', workspace, 'readiness'] })
   });
 };
+
+/** How the record stands at the data pools it has been sent to. */
+export const gdsnStatusQuery = (workspace: string, entityId: string) =>
+  queryOptions({
+    queryKey: ['values', workspace, 'readiness', entityId, 'gdsn'],
+    queryFn: () => api.deliveries.gdsnStatus({ workspace, id: entityId }),
+    staleTime: 0
+  });

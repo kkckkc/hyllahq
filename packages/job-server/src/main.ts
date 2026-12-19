@@ -35,6 +35,7 @@ import {
 } from '@hyllahq/server/domain/releases/publicationJob';
 import { createReleaseJob } from '@hyllahq/server/domain/releases/releaseJob';
 import { createDeliveryJob } from '@hyllahq/server/domain/deliveries/deliveryJob';
+import { createGdsnResponseJob } from '@hyllahq/server/domain/deliveries/gdsnResponseJob';
 import { createBulkActionJobs } from '@hyllahq/server/domain/bulkActions/bulkJobs';
 import { askModel } from '@hyllahq/server/domain/ai/aiModel';
 import { createGenerateContentJob } from '@hyllahq/server/domain/aiSuggestions/generateContentJob';
@@ -94,6 +95,7 @@ const main = async () => {
       createTranslationSendJob(db, { config: config.ai, model: askModel }),
       createTranslationPollJob(db),
       createDeliveryJob(db, config),
+      createGdsnResponseJob(db, config),
       createReleaseJob(db),
       createPublicationJob(db),
       createPublicationSweep(db),

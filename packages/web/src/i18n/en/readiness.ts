@@ -74,5 +74,14 @@ export const readiness = {
   legendReady: 'Ready',
   legendWarning: 'Warnings',
   legendBlocked: 'Blocked',
-  legendMissing: 'Doesn’t exist'
+  legendMissing: 'Doesn’t exist',
+  gdsnTitle: 'Data pool',
+  gdsnSent: 'Sent, not answered',
+  gdsnReceived: 'Received',
+  gdsnReview: 'In review',
+  gdsnAccepted: 'Accepted',
+  gdsnSynchronised: 'Synchronised',
+  gdsnRejected: 'Rejected',
+  gdsnGtin: 'GTIN {{gtin}}',
+  gdsnDataPool: 'Data pool'
 };
