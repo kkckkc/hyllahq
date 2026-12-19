@@ -197,8 +197,6 @@ test('shows glossary terms and suggests earlier translations', async ({ page }) 
   await expect(assistance.getByText('Voorkeursterm')).toBeVisible();
   const match = assistance.getByRole('button', { name: /% match/ }).first();
   await expect(match).toContainText(`${similar} (da)`);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.screenshot({ path: '/private/tmp/claude-501/s/672630371256/scratchpad/assist.png' });
   await match.click();
   await expect(page.getByRole('region', { name: 'Translate' }).getByRole('textbox')).toHaveValue(
     `${similar} (da)`
