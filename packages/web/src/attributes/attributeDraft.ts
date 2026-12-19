@@ -220,14 +220,3 @@ export const moveSource = (sources: readonly string[], index: number, step: -1 |
   [moved[index], moved[target]] = [moved[target]!, moved[index]!];
   return moved;
 };
-
-/** A code suggested from a label, such as "Net weight" becoming net_weight. */
-export const codeFromLabel = (label: string) =>
-  label
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^[^a-z]+/, '')
-    .replace(/_+$/, '')
-    .slice(0, 64);

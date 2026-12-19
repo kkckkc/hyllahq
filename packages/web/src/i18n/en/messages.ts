@@ -32,6 +32,7 @@ import { jobs } from './jobs';
 import { lib } from './lib';
 import { locales } from './locales';
 import { members } from './members';
+import { modelProposals } from './modelProposals';
 import { modelTransfer } from './modelTransfer';
 import { navigation } from './navigation';
 import { notifications } from './notifications';
@@ -78,6 +79,7 @@ export const en = {
   lib,
   locales,
   members,
+  modelProposals,
   modelTransfer,
   navigation,
   notifications,

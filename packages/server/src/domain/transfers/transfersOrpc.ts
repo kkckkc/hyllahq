@@ -18,8 +18,7 @@ import {
   type importSpecSchema,
   type TransferKind,
   type TransferRun,
-  transfersContract,
-  type UploadedFile
+  transfersContract
 } from '@hyllahq/api-types/transfersContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { z } from 'zod';
@@ -31,7 +30,7 @@ import { found, requireWorkspace } from '../../utils/orpcHelpers';
 import type { JobFileDb } from '../jobFiles/db/jobFilesDatabase';
 import type { JobRunDb } from '../jobs/db/jobsDatabase';
 import { enqueueJob } from '../jobs/enqueueJob';
-import { formatCsvRecord, isBlankRecord, parseCsv, UTF8_BOM } from './csv';
+import { formatCsvRecord, parseCsv, UTF8_BOM } from './csv';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { etimColumns } from './bmecatMapping';
 import { scanBmecat } from './bmecatReader';
@@ -40,15 +39,9 @@ import { createImportJob } from './importJob';
 import { checkMapping, MappingProblem, mappingHash } from './importMapping';
 import { toJsonLines } from './importRecords';
 import { coversRun, reachAtStart, requiredReach, runCapability } from './runAuthority';
+import { previewOf, readTable, readWorkbook, sheetRecords } from './uploadedTable';
 import { createProblem, readFileBytes, storeFile } from './transferSupport';
-import {
-  looksLikeXlsx,
-  openWorkbook,
-  type Workbook,
-  XLSX_CONTENT_TYPE,
-  XlsxError,
-  toCsv
-} from './xlsx';
+import { toCsv, XLSX_CONTENT_TYPE } from './xlsx';
 
 type ImportSpecInput = z.infer<typeof importSpecSchema>;
 
@@ -56,7 +49,6 @@ type Context = { db: DatabaseAdapter; event: AuthenticatedEvent };
 
 const base = implement(transfersContract).$context<Context>().use(enforceAccess);
 
-const SAMPLE_ROWS = 5;
 const KIND_PREFIXES: TransferKind[] = ['import', 'export', 'bulk'];
 
 export const kindOf = (run: JobRunDb): TransferKind | null => {
@@ -250,41 +242,6 @@ const checkImport = async (context: Context, workspace: string, mapping: Resolve
   }
 };
 
-type FilePreview = Pick<UploadedFile, 'columns' | 'sample_rows' | 'row_count'>;
-type UploadedWorkbook = { sheets: string[]; sheet: string; header_row: number };
-
-/** The workbook of an uploaded file, or a refusal that says why it cannot be read. */
-const readWorkbook = async (bytes: Uint8Array) => {
-  try {
-    return await openWorkbook(bytes);
-  } catch (error) {
-    if (error instanceof XlsxError) throw badRequest(error.message);
-    throw error;
-  }
-};
-
-const sheetRecords = (workbook: Workbook, sheet: string, headerRow: number) => {
-  try {
-    return workbook.records(sheet, headerRow);
-  } catch (error) {
-    if (error instanceof XlsxError) throw badRequest(error.message);
-    throw error;
-  }
-};
-
-/** The column names and first rows to map: the first record names the columns. */
-const previewOf = (records: string[][], headerAt: string): FilePreview => {
-  const [header = [], ...rows] = records;
-  const columns = header.map(column => column.trim());
-  if (columns.length === 0 || columns.some(column => column === '')) {
-    throw badRequest(`Every column needs a name in ${headerAt}`);
-  }
-  const duplicate = columns.find((column, index) => columns.indexOf(column) !== index);
-  if (duplicate !== undefined) throw badRequest(`Column '${duplicate}' appears twice`);
-  const data = rows.filter(row => !isBlankRecord(row));
-  return { columns, sample_rows: data.slice(0, SAMPLE_ROWS), row_count: data.length };
-};
-
 export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number) => {
   const importJob = createImportJob(db);
   const exportJob = createExportJob(db);
@@ -299,24 +256,9 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
             throw badRequest(`The file is larger than ${Math.floor(maxFileBytes / 1048576)} MB`);
           }
           const bytes = new Uint8Array(await input.file.arrayBuffer());
-          const isWorkbook = looksLikeXlsx(bytes);
-          let preview: FilePreview;
-          let workbook: UploadedWorkbook | null = null;
-          if (isWorkbook) {
-            const opened = await readWorkbook(bytes);
-            const sheet = opened.sheets[0];
-            if (sheet === undefined) throw badRequest('The workbook has no sheets');
-            workbook = { sheets: opened.sheets, sheet, header_row: 1 };
-            preview = previewOf(sheetRecords(opened, sheet, 1), 'row 1');
-          } else {
-            let text: string;
-            try {
-              text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-            } catch {
-              throw badRequest('The file must be CSV in UTF-8, or an Excel workbook (.xlsx)');
-            }
-            preview = previewOf(parseCsv(text), 'the first row');
-          }
+          const { records, headerAt, workbook } = await readTable(bytes);
+          const preview = previewOf(records, headerAt);
+          const isWorkbook = workbook !== null;
 
           const file = await context.db.core.transaction(tx =>
             storeFile(

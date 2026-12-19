@@ -20,6 +20,7 @@ import { createCatalogsHandler } from './domain/catalogs/catalogsOrpc';
 import { createBulkActionsHandler } from './domain/bulkActions/bulkActionsOrpc';
 import { createTransfersHandler } from './domain/transfers/transfersOrpc';
 import { createExtensionsHandler } from './domain/extensions/extensionsOrpc';
+import { createModelProposalsHandler } from './domain/modelProposals/modelProposalsOrpc';
 import { createModelTransferHandler } from './domain/modelTransfer/modelTransferOrpc';
 import { createEventsHandler } from './domain/events/eventsOrpc';
 import { createWebhooksHandler } from './domain/webhooks/webhooksOrpc';
@@ -213,6 +214,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createExtensionsHandler(deps, storage));
   app.use(createAiHandler(deps, storage));
   app.use(createModelTransferHandler(deps.db, storage));
+  app.use(createModelProposalsHandler(deps, storage));
 
   return app;
 };

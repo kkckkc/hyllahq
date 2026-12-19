@@ -1,7 +1,7 @@
+import { codeFromLabel } from '@hyllahq/api-types/codeFromLabel';
 import type { Attribute } from '@hyllahq/api-types/attributesContract';
 import { describe, expect, it } from 'vitest';
 import {
-  codeFromLabel,
   configFrom,
   createPayload,
   draftFrom,

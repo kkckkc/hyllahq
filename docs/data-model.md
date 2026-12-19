@@ -690,6 +690,8 @@ The configuration of a workspace can be exported as one JSON document and import
   Removing what records use is refused, as it is by hand.
 - Groups, attributes and entity types of a plugin are references only: the target needs the plugin.
 - `apply` takes the `plan_hash` of the preview and changes nothing if the outcome is another one.
+- A data model that AI suggests from a sample file is created the same way; see
+  [AI suggestions](ai.md#data-model-suggestions).
 
 ## Storage
 

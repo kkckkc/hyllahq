@@ -453,12 +453,13 @@ const router = base.router({
       await requireWorkspace(context.db, input.workspace);
       const providers = await availableProviders(context.db, input.workspace, context);
       return {
-        providers: providers.map(({ code, label, types, classify, extract }) => ({
+        providers: providers.map(({ code, label, types, classify, extract, proposeModel }) => ({
           code,
           label,
           types: types === null ? null : [...types],
           classifies: classify !== undefined,
-          extracts: extract !== undefined
+          extracts: extract !== undefined,
+          models: proposeModel !== undefined
         }))
       };
     }),

@@ -14,6 +14,7 @@ export const navigation = {
   keywordsJobs: 'export',
   keywordsLanguages: 'locales',
   keywordsMembers: 'access permissions',
+  keywordsSuggestModel: 'ai data model sample file',
   keywordsCopyModel: 'export import promote workspace configuration',
   keywordsAuditLog: 'history',
   keywordsSystemJobs: 'schedules'

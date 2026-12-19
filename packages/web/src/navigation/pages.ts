@@ -191,6 +191,19 @@ export const PAGES = [
     to: '/$workspace/rules'
   },
   {
+    id: 'suggest-model',
+    get label() {
+      return t('modelProposals.title');
+    },
+    section: 'manage',
+    group: 'model',
+    to: '/$workspace/suggest-model',
+    visible: ({ access }: NavContext) => access !== undefined && authorize(access, 'schema.edit'),
+    get keywords() {
+      return t('navigation.keywordsSuggestModel');
+    }
+  },
+  {
     id: 'catalogs',
     get label() {
       return t('common.catalogs');

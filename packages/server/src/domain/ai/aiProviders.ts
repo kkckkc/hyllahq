@@ -12,6 +12,7 @@ import { type AiModel, resolveModelSettings } from './aiModel';
 import { llmClassifier, MAX_PROMPT_CATEGORIES } from './llmClassifier';
 import { type Extraction, type ExtractionRequest, llmExtractor } from './llmExtractor';
 import { llmProvider } from './llmProvider';
+import { llmModeller, type Modelling, type ModellingRequest } from '../modelProposals/llmModeller';
 import { llmTagger, type Tagging, type TaggingRequest } from './llmTagger';
 
 export type AiDependencies = { config: AiConfig; model: AiModel; storage: FileStorage };
@@ -31,6 +32,8 @@ export type AvailableProvider = {
   extract?: (request: ExtractionRequest, signal: AbortSignal) => Promise<Extraction>;
   /** Present when it can tag images */
   tag?: (request: TaggingRequest, signal: AbortSignal) => Promise<Tagging>;
+  /** Present when it can propose a data model from a sample file */
+  proposeModel?: (request: ModellingRequest, signal: AbortSignal) => Promise<Modelling>;
 };
 
 /** The built-in provider when the workspace has a model to use, then those of the plugins. */
@@ -48,7 +51,8 @@ export const availableProviders = async (
             classify: llmClassifier(settings, model),
             maxCategories: MAX_PROMPT_CATEGORIES,
             extract: llmExtractor(settings, model),
-            tag: llmTagger(settings, model)
+            tag: llmTagger(settings, model),
+            proposeModel: llmModeller(settings, model)
           }
         ]
       : []),

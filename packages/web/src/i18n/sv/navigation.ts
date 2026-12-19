@@ -17,6 +17,7 @@ export const navigation: Translation<typeof en.navigation> = {
   keywordsJobs: 'export',
   keywordsLanguages: 'språk översättning',
   keywordsMembers: 'åtkomst behörigheter',
+  keywordsSuggestModel: 'ai datamodell exempelfil',
   keywordsCopyModel: 'export import flytta arbetsyta konfiguration',
   keywordsAuditLog: 'historik',
   keywordsSystemJobs: 'scheman'

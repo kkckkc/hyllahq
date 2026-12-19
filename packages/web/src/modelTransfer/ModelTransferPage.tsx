@@ -2,14 +2,6 @@ import { t } from '../i18n/i18n';
 import type { ModelDocument, ModelImportReport } from '@hyllahq/api-types/modelTransferContract';
 import { Button } from '@hyllahq/components/Button';
 import { Checkbox } from '@hyllahq/components/Checkbox';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from '@hyllahq/components/Table';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ChangeEvent, useId, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
@@ -17,21 +9,10 @@ import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './ModelTransferPage.module.css';
-import { bySection, countChanges, parseModelFile, SECTION_LABELS } from './modelTransferFormat';
+import { ModelReport } from './ModelReport';
+import { countChanges, parseModelFile } from './modelTransferFormat';
 
 type Chosen = { id: string; name: string; document: ModelDocument };
-
-const ACTION_LABELS = {
-  get add() {
-    return t('modelTransfer.added');
-  },
-  get change() {
-    return t('modelTransfer.changed');
-  },
-  get remove() {
-    return t('modelTransfer.onlyHere');
-  }
-};
 
 const download = (name: string, content: unknown) => {
   const url = URL.createObjectURL(
@@ -176,72 +157,11 @@ export const ModelTransferPage = () => {
               {t('modelTransfer.nothingWasImportedAsThe')}
             </p>
           )}
-          {report.notes.map(note => (
-            <p key={note} className={styles.muted}>
-              {note}
-            </p>
-          ))}
-
-          {report.problems.length > 0 && (
-            <div role="alert">
-              <h3 className={styles.error}>{t('modelTransfer.nothingCanBeImportedUntil')}</h3>
-              <ul className={styles.list}>
-                {report.problems.map(problem => (
-                  <li key={`${problem.section}/${problem.key}/${problem.message}`}>
-                    {SECTION_LABELS[problem.section]} <code>{problem.key}</code>: {problem.message}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {report.value_losses.length > 0 && (
-            <div>
-              <h3>{t('modelTransfer.storedValuesThatCannotBe')}</h3>
-              <ul className={styles.list}>
-                {report.value_losses.map(loss => (
-                  <li key={`${loss.section}/${loss.key}`}>
-                    {SECTION_LABELS[loss.section]} <code>{loss.key}</code>: {loss.message}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {bySection(report.changes).map(([section, changes]) => (
-            <div key={section} className={styles.group}>
-              <h3>{SECTION_LABELS[section]}</h3>
-              <Table size="sm" aria-label={SECTION_LABELS[section]}>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t('common.change')}</TableHead>
-                    <TableHead>{t('common.name')}</TableHead>
-                    <TableHead>{t('common.details')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {changes.map(change => (
-                    <TableRow key={change.key}>
-                      <TableCell>
-                        <span className={styles.action} data-action={change.action}>
-                          {change.action === 'remove' && remove && !change.note
-                            ? t('modelTransfer.removed2')
-                            : ACTION_LABELS[change.action]}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        {change.label} <code className={styles.muted}>{change.key}</code>
-                      </TableCell>
-                      <TableCell>
-                        {[change.fields.join(', ').replaceAll('_', ' '), change.note]
-                          .filter(Boolean)
-                          .join('. ')}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          ))}
+          <ModelReport
+            report={report}
+            problemsTitle={t('modelTransfer.nothingCanBeImportedUntil')}
+            remove={remove}
+          />
           {report.changes.length === 0 && (
             <p className={styles.muted}>{t('modelTransfer.thisWorkspaceAlreadyMatchesThe')}</p>
           )}
