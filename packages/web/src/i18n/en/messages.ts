@@ -37,6 +37,7 @@ import { modelProposals } from './modelProposals';
 import { modelTransfer } from './modelTransfer';
 import { navigation } from './navigation';
 import { notifications } from './notifications';
+import { anomalies } from './anomalies';
 import { quality } from './quality';
 import { relations } from './relations';
 import { routes } from './routes';
@@ -86,6 +87,7 @@ export const en = {
   navigation,
   notifications,
   quality,
+  anomalies,
   relations,
   routes,
   rules,

@@ -1,3 +1,4 @@
+import { SqliteAnomaliesDatabase } from '../domain/anomalies/db/sqliteAnomalies';
 import { SqliteGlossaryDatabase } from '../domain/glossary/db/sqliteGlossary';
 import { SqliteTranslationMemoryDatabase } from '../domain/translationMemory/db/sqliteTranslationMemory';
 import Database from 'better-sqlite3';
@@ -77,6 +78,7 @@ const sqliteRepositories = (db: Database.Database): Omit<DatabaseAdapter, 'core'
   lots: new SqliteLotsDatabase(db),
   etim: new SqliteEtimDatabase(db),
   rules: new SqliteRulesDatabase(db),
+  anomalies: new SqliteAnomaliesDatabase(db),
   completeness: new SqliteCompletenessDatabase(db),
   quality: new SqliteQualityDatabase(db),
   audit: new SqliteAuditDatabase(db),

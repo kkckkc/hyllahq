@@ -1,3 +1,4 @@
+import { PostgresAnomaliesDatabase } from '../domain/anomalies/db/postgresAnomalies';
 import { PostgresGlossaryDatabase } from '../domain/glossary/db/postgresGlossary';
 import { PostgresTranslationMemoryDatabase } from '../domain/translationMemory/db/postgresTranslationMemory';
 import postgres from 'postgres';
@@ -79,6 +80,7 @@ const transactionAdapter = (sql: postgres.TransactionSql): DatabaseAdapter => ({
   lots: new PostgresLotsDatabase(sql),
   etim: new PostgresEtimDatabase(sql),
   rules: new PostgresRulesDatabase(sql),
+  anomalies: new PostgresAnomaliesDatabase(sql),
   completeness: new PostgresCompletenessDatabase(sql),
   translations: new PostgresTranslationsDatabase(sql),
   glossary: new PostgresGlossaryDatabase(sql),
@@ -168,6 +170,7 @@ export const createPostgresDatabase = async (
     lots: new PostgresLotsDatabase(sql),
     etim: new PostgresEtimDatabase(sql),
     rules: new PostgresRulesDatabase(sql),
+    anomalies: new PostgresAnomaliesDatabase(sql),
     completeness: new PostgresCompletenessDatabase(sql),
     translations: new PostgresTranslationsDatabase(sql),
     glossary: new PostgresGlossaryDatabase(sql),

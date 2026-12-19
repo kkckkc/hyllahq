@@ -256,6 +256,18 @@ export const PAGES = [
     }
   },
   {
+    id: 'anomalies',
+    get label() {
+      return t('anomalies.title');
+    },
+    section: 'manage',
+    group: 'quality',
+    to: '/$workspace/anomalies',
+    get keywords() {
+      return t('anomalies.keywords');
+    }
+  },
+  {
     id: 'import',
     get label() {
       return t('common.import');

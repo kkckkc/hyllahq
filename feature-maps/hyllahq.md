@@ -409,6 +409,13 @@
       Administrators keep words, such as brand names, that are not reported as misspelled, for one locale or all.
     - @id:hh.quality.overview
       An overview shows the average score by channel and locale for an entity type, and the lowest-scoring records.
+    - @id:hh.quality.anomalies
+      Suspicious values are found every night, or when an administrator asks: numbers, measurements and prices
+      far from those of similar records (with a hint when the unit or decimal point looks wrong), short texts
+      spelled differently from the usual way, and a variant that differs from all its siblings.
+      - @id:hh.quality.anomalies.review
+        The findings are listed with why each was flagged. Users open the record to fix it, or dismiss findings
+        in bulk, which hides them until the value changes. A finding goes away when its value is changed.
 
   - @id:hh.search
     Users find their way around a workspace from anywhere in it.

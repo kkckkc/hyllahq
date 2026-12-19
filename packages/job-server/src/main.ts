@@ -46,6 +46,10 @@ import { createGenerateContentJob } from '@hyllahq/server/domain/aiSuggestions/g
 import { createClassifyJob } from '@hyllahq/server/domain/aiSuggestions/classifyJob';
 import { createExtractJob } from '@hyllahq/server/domain/aiSuggestions/extractJob';
 import { createTagJob } from '@hyllahq/server/domain/aiSuggestions/tagJob';
+import {
+  anomalyScanSchedule,
+  createAnomalyScanJob
+} from '@hyllahq/server/domain/anomalies/anomalyJob';
 import { createApplyRuleJob } from '@hyllahq/server/domain/rules/rulesJob';
 import { createQualityEvaluator } from '@hyllahq/server/domain/quality/qualityEvaluator';
 import { createSpellChecker } from '@hyllahq/server/spellcheck/spellCheckerRegistry';
@@ -73,7 +77,8 @@ const main = async () => {
     viewWatchSchedule,
     translationPollSchedule,
     memoryBackfillSchedule,
-    publicationSchedule
+    publicationSchedule,
+    anomalyScanSchedule
   ]);
 
   setEmailAvailable(config.email !== undefined);
@@ -97,6 +102,7 @@ const main = async () => {
       createViewWatchJob(db),
       createConnectorJob(db),
       createApplyRuleJob(db),
+      createAnomalyScanJob(db),
       createTranslationSendJob(db, { config: config.ai, model: askModel }),
       createTranslationPollJob(db),
       createMemoryBackfillJob(db),

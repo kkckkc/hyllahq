@@ -1,3 +1,4 @@
+import type { AnomaliesDatabase } from '../domain/anomalies/db/anomaliesDatabase';
 import type { TasksDatabase } from '../domain/tasks/db/tasksDatabase';
 import type { CommentsDatabase } from '../domain/comments/db/commentsDatabase';
 import type { AiDatabase } from '../domain/ai/db/aiDatabase';
@@ -91,6 +92,7 @@ export type DatabaseAdapter = {
   lots: LotsDatabase;
   etim: EtimDatabase;
   rules: RulesDatabase;
+  anomalies: AnomaliesDatabase;
   completeness: CompletenessDatabase;
   quality: QualityDatabase;
   audit: AuditDatabase;

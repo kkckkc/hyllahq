@@ -36,6 +36,7 @@ import { navigation } from './navigation';
 import { notifications } from './notifications';
 import { passwordRules } from './passwordRules';
 import { permissions } from './permissions';
+import { anomalies } from './anomalies';
 import { quality } from './quality';
 import { relations } from './relations';
 import { routes } from './routes';
@@ -88,6 +89,7 @@ export const sv = {
   passwordRules,
   permissions,
   quality,
+  anomalies,
   relations,
   routes,
   rules,
