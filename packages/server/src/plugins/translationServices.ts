@@ -14,6 +14,13 @@ export type TranslationSegment = {
   source: unknown;
   /** What helps a translator: the record it belongs to and the attribute's label */
   context: { title: string; attribute_label: string };
+  /** Glossary terms found in the source; a null translation means the term is not translated */
+  glossary?: { term: string; translation: string | null }[];
+  /**
+   * Earlier translations of similar sources that the sender of the job can read, best first. The
+   * score is how alike the sources are in percent, 100 only when identical
+   */
+  memory?: { source: string; target: string; score: number }[];
 };
 
 export type TranslationJobRequest = {

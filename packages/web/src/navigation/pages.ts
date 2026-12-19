@@ -309,6 +309,18 @@ export const PAGES = [
     }
   },
   {
+    id: 'glossary',
+    get label() {
+      return t('glossary.title');
+    },
+    section: 'settings',
+    to: '/$workspace/settings/glossary',
+    visible: ({ access }) => access !== undefined && authorize(access, 'schema.edit'),
+    get keywords() {
+      return t('navigation.keywordsGlossary');
+    }
+  },
+  {
     id: 'members',
     get label() {
       return t('common.membersRoles');

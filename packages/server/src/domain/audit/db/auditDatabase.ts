@@ -20,7 +20,8 @@ export const AUDIT_KINDS = [
   'category_tree',
   'category_mapping',
   'category',
-  'rule'
+  'rule',
+  'glossary_term'
 ] as const;
 
 export type AuditKind = (typeof AUDIT_KINDS)[number];

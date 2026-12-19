@@ -342,6 +342,23 @@
       request per record, also when the language does not require review. An approved value shows that it is an
       AI translation, the model and what it was translated from.
 
+    - @id:hh.localization.glossary
+      Administrators keep a glossary of preferred terms per language and of terms not to translate, for one
+      language or all of them, under Settings. It can be imported and exported as CSV.
+      - @id:hh.localization.glossary.in-source
+        The glossary terms found in the source text are shown while translating.
+      - @id:hh.localization.glossary.services
+        Translation services and AI translation are given the terms found in each value.
+
+    - @id:hh.localization.translation-memory
+      Every translation of a text or rich text value is remembered with the source it was made from,
+      also after its record is deleted.
+      - @id:hh.localization.translation-memory.suggestions
+        While translating, up to three earlier translations of similar texts are suggested with a match
+        score and can be used with a click. Only translations of values the user can read are shown.
+      - @id:hh.localization.translation-memory.services
+        Translation services and AI translation are given the matches of each value.
+
     - @id:hh.localization.completeness
       Every record is scored for each channel and locale as the share of the values its channels require that are
       filled. Only the record's own values and those inherited from its variant parents count, so a missing

@@ -1,3 +1,5 @@
+import { SqliteGlossaryDatabase } from '../domain/glossary/db/sqliteGlossary';
+import { SqliteTranslationMemoryDatabase } from '../domain/translationMemory/db/sqliteTranslationMemory';
 import Database from 'better-sqlite3';
 import { SqliteRulesDatabase } from '../domain/rules/db/sqliteRules';
 import { SqliteQualityDatabase } from '../domain/quality/db/sqliteQuality';
@@ -91,6 +93,8 @@ const sqliteRepositories = (db: Database.Database): Omit<DatabaseAdapter, 'core'
   comments: new SqliteCommentsDatabase(db),
   tasks: new SqliteTasksDatabase(db),
   translations: new SqliteTranslationsDatabase(db),
+  glossary: new SqliteGlossaryDatabase(db),
+  translationMemory: new SqliteTranslationMemoryDatabase(db),
   releases: new SqliteReleasesDatabase(db),
   listings: new SqliteListingsDatabase(db)
 });

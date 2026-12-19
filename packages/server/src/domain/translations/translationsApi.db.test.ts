@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { TranslationItem, TranslationLanguage } from '@hyllahq/api-types/translationsContract';
+import type { GlossaryTerm } from '@hyllahq/api-types/glossaryContract';
+import type {
+  TranslationAssistance,
+  TranslationItem,
+  TranslationLanguage
+} from '@hyllahq/api-types/translationsContract';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
 import { argon2PasswordHasher } from '../../auth/argon2PasswordHasher';
@@ -9,6 +14,7 @@ import { loadServerConfig } from '../../config';
 import type { DatabaseAdapter } from '../../db/database';
 import { createTestDatabase } from '../../db/contract-tests/createTestDatabase';
 import { createAdminUser } from '../auth/createAdminUser';
+import { createMemoryBackfillJob } from '../translationMemory/backfillJob';
 
 const config = loadServerConfig({ JWT_SECRET: 'x'.repeat(32) });
 const password = 'correct horse';
@@ -333,5 +339,210 @@ describe('translation queue', () => {
     expect((await call('GET', `${base}/translations/en/queue`)).status).toBe(400);
     expect((await save('en', jacket, 'Jacket')).status).toBe(400);
     expect((await call('GET', `${base}/translations/fr/queue`)).status).toBe(404);
+  });
+});
+
+const assistance = async (locale: string, entityId: string, cookie = admin) => {
+  const response = await call(
+    'GET',
+    `${base}/translations/${locale}/assistance?entity_id=${entityId}&attribute_id=${nameId}&channel=*`,
+    undefined,
+    cookie
+  );
+  expect(response.status).toBe(200);
+  return (await response.json()) as TranslationAssistance;
+};
+
+/** A record with the English name, and the Swedish one when it is given. */
+const named = async (en: string, sv?: string) => {
+  const id = await entity();
+  await put(id, 'en', en);
+  if (sv !== undefined) await put(id, 'sv-SE', sv);
+  return id;
+};
+
+const matchesOf = async (id: string, cookie = admin) =>
+  (await assistance('sv-SE', id, cookie)).matches.map(({ score, source, target }) => ({
+    score,
+    source,
+    target
+  }));
+
+describe('translation memory', () => {
+  it('suggests translations written in the record editor, with a match score', async () => {
+    await named('Shell jackets', 'Skaljackor');
+    const exact = await named('Shell jacket', 'Skaljacka');
+    const { matches } = await assistance('sv-SE', jacket);
+    expect(matches).toEqual([
+      {
+        score: 100,
+        source: 'Shell jacket',
+        target: 'Skaljacka',
+        origin: 'ui',
+        entity: { id: exact, entity_type_id: typeId, title: 'Shell jacket' },
+        attribute_label: 'Name'
+      },
+      expect.objectContaining({ score: 92, target: 'Skaljackor' })
+    ]);
+    expect((await assistance('de', jacket)).matches).toEqual([]);
+  });
+
+  it('keeps the latest translation of a value, and not the value being translated', async () => {
+    const other = await named('Shell jacket', 'Skaljaka');
+    await put(other, 'sv-SE', 'Skaljacka');
+    expect(await matchesOf(jacket)).toEqual([
+      { score: 100, source: 'Shell jacket', target: 'Skaljacka' }
+    ]);
+    expect(await matchesOf(other)).toEqual([]);
+    // What is translated stays in the memory when the record is gone
+    await db.entities.deleteEntity('default', other);
+    expect((await assistance('sv-SE', jacket)).matches).toMatchObject([
+      { target: 'Skaljacka', entity: null }
+    ]);
+  });
+
+  it('learns from the queue, approvals and translations kept as they are', async () => {
+    const similar = await named('Two person tents');
+    // Translated when the source was 'Tent'
+    expect(await matchesOf(similar)).toEqual([]);
+    const current = await call(
+      'POST',
+      `${base}/entities/${tent}/values/${nameId}/sv-SE/*/mark-current`,
+      {}
+    );
+    expect(current.status).toBe(200);
+    expect(await matchesOf(similar)).toEqual([
+      { score: 93, source: 'Two person tent', target: 'Tält' }
+    ]);
+
+    expect((await save('sv-SE', jacket, 'Skaljacka')).status).toBe(200);
+    expect(await matchesOf(await named('Shell jacket'))).toMatchObject([{ target: 'Skaljacka' }]);
+
+    await call('PATCH', `${base}/locales/sv-SE`, { review_translations: true });
+    const reviewed = await named('Rain trousers');
+    const submitted = (await (await save('sv-SE', reviewed, 'Regnbyxor')).json()) as {
+      change_request_id: string;
+    };
+    const wanted = await named('Rain trousers');
+    expect(await matchesOf(wanted)).toEqual([]);
+    const approved = await call(
+      'POST',
+      `${base}/change-requests/${submitted.change_request_id}/approve`,
+      {}
+    );
+    expect(approved.status).toBe(200);
+    expect(await matchesOf(wanted)).toMatchObject([{ score: 100, target: 'Regnbyxor' }]);
+  });
+
+  it('only suggests what the translator can read', async () => {
+    await named('Shell jacket', 'Skaljacka');
+    expect(
+      (await call('POST', `${base}/catalogs`, { code: 'retail', label: 'Retail' })).status
+    ).toBe(201);
+    const added = await call('POST', `${base}/entities/${jacket}/catalogs`, {
+      catalog_code: 'retail'
+    });
+    expect(added.status).toBeLessThan(300);
+    const translator = await member('retail', 'editor');
+    const user = (await db.auth.getUserByUsername('retail'))!;
+    await db.workspaces.setMemberGrants(
+      'default',
+      user.id,
+      [{ role_id: 'editor', catalogs: ['retail'], locales: [], attribute_groups: [] }],
+      now
+    );
+    expect(await matchesOf(jacket)).toHaveLength(1);
+    expect(await matchesOf(jacket, translator)).toEqual([]);
+  });
+
+  it('adds the translations from before it once', async () => {
+    const other = await named('Shell jacket', 'Skaljacka');
+    await db.translationMemory.deleteLocale('default', 'sv-SE');
+    expect(await matchesOf(jacket)).toEqual([]);
+    const job = createMemoryBackfillJob(db);
+    const run = () =>
+      job.handler({ signal: new AbortController().signal } as Parameters<typeof job.handler>[0]);
+    expect(await db.translationMemory.pendingBackfills()).toEqual(['default']);
+    await run();
+    expect(await db.translationMemory.pendingBackfills()).toEqual([]);
+    expect(await matchesOf(jacket)).toEqual([
+      { score: 100, source: 'Shell jacket', target: 'Skaljacka' }
+    ]);
+    await put(other, 'sv-SE', 'Jacka');
+    await run();
+    expect(await matchesOf(jacket)).toMatchObject([{ target: 'Jacka' }]);
+  });
+});
+
+describe('translation glossary', () => {
+  const add = (locale: string, term: string, translation: string | null, cookie = admin) =>
+    call('POST', `${base}/glossary`, { locale, term, translation }, cookie);
+  const terms = async () =>
+    (await (await call('GET', `${base}/glossary`)).json()) as GlossaryTerm[];
+
+  it('shows the terms in the source, a language overriding every language', async () => {
+    expect((await add('', 'Shell', null)).status).toBe(201);
+    expect((await add('sv-SE', 'jacket', 'jacka')).status).toBe(201);
+    expect((await add('de', 'jacket', 'Jacke')).status).toBe(201);
+    expect((await add('sv-SE', 'shell', 'skal')).status).toBe(201);
+    expect((await assistance('sv-SE', jacket)).glossary).toEqual([
+      { term: 'shell', translation: 'skal' },
+      { term: 'jacket', translation: 'jacka' }
+    ]);
+  });
+
+  it('is changed by administrators only, one entry per term and language', async () => {
+    const translator = await member('translator', 'editor');
+    expect((await add('sv-SE', 'Jacket', 'Jacka', translator)).status).toBe(403);
+    expect((await add('sv-SE', 'Jacket', 'Jacka')).status).toBe(201);
+    expect((await add('sv-SE', 'JACKET', 'Rock')).status).toBe(409);
+    expect((await add('', 'Acme', 'Akme')).status).toBe(400);
+    expect((await add('fr', 'Jacket', 'Veste')).status).toBe(400);
+    const [term] = await terms();
+    const changed = await call('PATCH', `${base}/glossary/${term!.id}`, {
+      locale: 'sv-SE',
+      term: 'jacket',
+      translation: null
+    });
+    expect(changed.status).toBe(200);
+    expect(await terms()).toMatchObject([{ term: 'jacket', translation: null }]);
+    expect((await call('GET', `${base}/glossary`, undefined, translator)).status).toBe(200);
+    expect((await call('DELETE', `${base}/glossary/${term!.id}`)).status).toBe(200);
+    expect(await terms()).toEqual([]);
+  });
+
+  it('imports and exports CSV, writing nothing when a row is wrong', async () => {
+    const send = async (csv: string) =>
+      (await (await call('POST', `${base}/glossary/import`, { csv })).json()) as {
+        created: number;
+        updated: number;
+        errors: { row: number }[];
+      };
+    const bad = await send('locale,term,translation\nsv-SE,jacket,jacka\nfr,tent,tente\n,,x\n');
+    expect(bad.errors.map(error => error.row)).toEqual([3, 4]);
+    expect(await terms()).toEqual([]);
+
+    expect(await send('Locale;Term;Translation\nsv-SE;jacket;jacka\n;Acme;\n')).toEqual({
+      created: 2,
+      updated: 0,
+      errors: []
+    });
+    expect(await send('locale,term,translation\nsv-SE,Jacket,rock\n,Acme,\n')).toEqual({
+      created: 0,
+      updated: 1,
+      errors: []
+    });
+    const exported = (await (await call('GET', `${base}/glossary/export`)).json()) as {
+      csv: string;
+    };
+    expect(exported.csv).toBe('\uFEFFlocale,term,translation\r\n,Acme,\r\nsv-SE,Jacket,rock\r\n');
+    expect(await send(exported.csv)).toEqual({ created: 0, updated: 0, errors: [] });
+  });
+
+  it('goes with the language it is for', async () => {
+    await call('POST', `${base}/locales`, { code: 'fr', label: 'Français', fallback_code: 'en' });
+    await add('fr', 'tent', 'tente');
+    expect((await call('DELETE', `${base}/locales/fr`)).status).toBe(200);
+    expect(await terms()).toEqual([]);
   });
 });

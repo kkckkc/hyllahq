@@ -36,6 +36,8 @@ import type { ImportSourcesDatabase } from '../domain/importSources/db/importSou
 import type { ChangeRequestsDatabase } from '../domain/changeRequests/db/changeRequestsDatabase';
 import type { ConflictsDatabase } from '../domain/conflicts/db/conflictsDatabase';
 import type { VariantsDatabase } from '../domain/variants/db/variantsDatabase';
+import type { GlossaryDatabase } from '../domain/glossary/db/glossaryDatabase';
+import type { TranslationMemoryDatabase } from '../domain/translationMemory/db/translationMemoryDatabase';
 import type { TranslationsDatabase } from '../domain/translations/db/translationsDatabase';
 import type { ValuesDatabase } from '../domain/values/db/valuesDatabase';
 import type { EventsDatabase } from '../domain/events/db/eventsDatabase';
@@ -103,6 +105,8 @@ export type DatabaseAdapter = {
   comments: CommentsDatabase;
   tasks: TasksDatabase;
   translations: TranslationsDatabase;
+  glossary: GlossaryDatabase;
+  translationMemory: TranslationMemoryDatabase;
   savedViews: SavedViewsDatabase;
   ai: AiDatabase;
 };

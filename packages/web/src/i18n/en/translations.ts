@@ -79,5 +79,15 @@ export const translations = {
   jobLabel: 'Job',
   externalId: 'Id at the service',
   translatedFrom: 'Translated from',
-  submittedForReview: 'Submitted for review'
+  submittedForReview: 'Submitted for review',
+  assistance: 'Glossary and memory',
+  glossaryInText: 'Glossary · in this text',
+  noTerms: 'No glossary terms in this text.',
+  doNotTranslate: 'do not translate',
+  memory: 'Translation memory',
+  noMatches: 'No similar translations yet.',
+  matchScore: '{{score, num}}% match',
+  matchOrigin: '{{record}} · {{attribute}}',
+  deletedRecord: 'Deleted record',
+  useMatch: 'Use this translation'
 };

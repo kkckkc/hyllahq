@@ -75,6 +75,38 @@ export const translationItemSchema = z.object({
 
 export type TranslationItem = z.infer<typeof translationItemSchema>;
 
+/** A glossary term found in a source text. */
+export const glossaryHitSchema = z.object({
+  term: z.string(),
+  translation: z.string().nullable().describe('Null for a term that is not translated')
+});
+
+export type GlossaryHit = z.infer<typeof glossaryHitSchema>;
+
+export const translationMatchSchema = z.object({
+  score: z
+    .number()
+    .int()
+    .describe('How alike the sources are, in percent; 100 only when they are identical'),
+  source: z.string().describe('The source that was translated before'),
+  target: z.string().describe('Its translation'),
+  origin: z.string().describe('The source that wrote the translation, such as ui or import:erp'),
+  entity: z
+    .object({ id: z.string(), entity_type_id: z.string(), title: z.string() })
+    .nullable()
+    .describe('The record it was translated on; null when that record is gone'),
+  attribute_label: z.string().nullable()
+});
+
+export type TranslationMatch = z.infer<typeof translationMatchSchema>;
+
+export const translationAssistanceSchema = z.object({
+  glossary: z.array(glossaryHitSchema).describe('In the order they appear in the source'),
+  matches: z.array(translationMatchSchema).describe('Best first, at most 3')
+});
+
+export type TranslationAssistance = z.infer<typeof translationAssistanceSchema>;
+
 const workspaceParam = z.object({ workspace: z.string() });
 const localeParams = workspaceParam.extend({ locale: localeCodeSchema });
 const jobParams = workspaceParam.extend({ id: z.string() });
@@ -248,6 +280,30 @@ export const translationsContract = {
           change_request_id: z.string().nullable()
         })
       ),
+    assistance: oc
+      .meta(
+        access({
+          capability: 'data.edit',
+          entity: ['entity_id'],
+          locale: 'locale',
+          attribute: 'attribute_id'
+        })
+      )
+      .route({
+        method: 'GET',
+        path: '/workspaces/{workspace}/translations/{locale}/assistance',
+        description:
+          'What helps translating a value: the glossary terms in its source and earlier ' +
+          'translations of similar texts'
+      })
+      .input(
+        localeParams.extend({
+          entity_id: z.string(),
+          attribute_id: z.string(),
+          channel: scopeSchema
+        })
+      )
+      .output(translationAssistanceSchema),
     services: oc
       .meta(access({ capability: 'data.edit' }))
       .route({

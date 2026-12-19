@@ -17,7 +17,12 @@ import {
   sendJob,
   translationProvenance
 } from './translationJobService';
-import { listLanguages, listQueue, saveTranslation } from './translationService';
+import {
+  listLanguages,
+  listQueue,
+  saveTranslation,
+  translationAssistance
+} from './translationService';
 
 type Context = { db: DatabaseAdapter; ai: AiConfig; event: AuthenticatedEvent };
 
@@ -52,6 +57,16 @@ const router = base.router({
           writeContext(context, input.workspace),
           input
         )
+      );
+    }),
+
+    assistance: base.translations.assistance.handler(async ({ input, context }) => {
+      await requireWorkspace(context.db, input.workspace);
+      return translationAssistance(
+        context.db,
+        context.event.context.access!,
+        input.workspace,
+        input
       );
     }),
 

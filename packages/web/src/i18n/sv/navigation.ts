@@ -16,6 +16,7 @@ export const navigation: Translation<typeof en.navigation> = {
   keywordsImport: 'ladda upp csv excel',
   keywordsJobs: 'export',
   keywordsLanguages: 'språk översättning',
+  keywordsGlossary: 'terminologi termer översätta',
   keywordsMembers: 'åtkomst behörigheter',
   keywordsSuggestModel: 'ai datamodell exempelfil',
   keywordsCopyModel: 'export import flytta arbetsyta konfiguration',

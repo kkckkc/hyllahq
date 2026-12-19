@@ -5,6 +5,7 @@ import { DatabaseError } from '../../db/databaseError';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
 import { type AttributeDefinition, parseAttributeValue } from '../attributes/attributeValues';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
+import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import {
   applyRules,
   entityChain,
@@ -196,6 +197,12 @@ export type TreeItem = {
   axis_values: Record<string, unknown>;
 };
 
+/** Break ties between values of the same title attribute independently of database row order. */
+const compareTitleValues = (a: ValueCandidateDb, b: ValueCandidateDb) =>
+  a.locale.localeCompare(b.locale) ||
+  a.channel.localeCompare(b.channel) ||
+  a.source.localeCompare(b.source);
+
 /** The title of each entity: its first active text value, key attributes first; null if none. */
 export const readTitles = async (
   db: DatabaseAdapter,
@@ -207,9 +214,9 @@ export const readTitles = async (
     db.values.listCandidates(workspaceId, ids),
     db.attributes.listAttributes(workspaceId, true)
   ]);
-  const candidates = allCandidates.filter(candidate =>
-    reachOf(candidate.entity_id)(candidate.attribute_id, candidate.locale)
-  );
+  const candidates = allCandidates
+    .filter(candidate => reachOf(candidate.entity_id)(candidate.attribute_id, candidate.locale))
+    .sort(compareTitleValues);
   const textAttributes = new Map(
     attributes
       .filter(attribute => attribute.type === 'text')
@@ -291,7 +298,8 @@ export const readTree = async (
       .sort(
         (a, b) =>
           Number(keyAttributes.has(b.attribute_id)) - Number(keyAttributes.has(a.attribute_id)) ||
-          (rank.get(a.attribute_id) ?? 0) - (rank.get(b.attribute_id) ?? 0)
+          (rank.get(a.attribute_id) ?? 0) - (rank.get(b.attribute_id) ?? 0) ||
+          compareTitleValues(a, b)
       );
     return {
       id,

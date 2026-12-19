@@ -46,9 +46,9 @@ const runTranslations = async () => {
   }
 };
 
-const firstNameToTranslate = async (page: Page, status = 'todo') => {
+const firstNameToTranslate = async (page: Page, status = 'todo', language = locale) => {
   const response = await page.request.get(
-    `${base}/translations/${locale}/queue?status=${status}&limit=100`
+    `${base}/translations/${language}/queue?status=${status}&limit=100`
   );
   expect(response.ok()).toBe(true);
   const { items } = (await response.json()) as { items: TranslationItem[] };
@@ -146,6 +146,13 @@ test('has the AI model translate, and submits the translations for approval', as
   await dialog.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(dialog).toBeHidden();
 
+  // The filter for values at a service is kept in the address
+  await page.goto(`/default/translations?locale=${locale}&status=at_service`);
+  await expect(page.getByRole('button', { name: 'At a service', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+
   await runTranslations();
 
   await page.goto(`/default/translations?locale=${locale}&status=in_review`);
@@ -155,4 +162,50 @@ test('has the AI model translate, and submits the translations for approval', as
       .getByRole('region', { name: 'Translate' })
       .getByText('This translation is waiting for approval.')
   ).toBeVisible();
+});
+
+test('shows glossary terms and suggests earlier translations', async ({ page }) => {
+  // Untouched by the tests above, so there are still values to translate
+  const locale = 'da';
+  const created = await page.request.post(`${base}/locales`, {
+    data: { code: locale, label: 'Danish', fallback_code: 'en' }
+  });
+  expect([201, 409]).toContain(created.status());
+
+  await page.goto('/default/settings/glossary');
+  await page.getByRole('button', { name: 'Add term' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add term' });
+  await dialog.getByLabel('Language').selectOption(locale);
+  const item = await firstNameToTranslate(page, 'todo', locale);
+  const source = String(item.source.value);
+  await dialog.getByLabel('Term', { exact: true }).fill(source);
+  await dialog.getByLabel('Translation', { exact: true }).fill('Voorkeursterm');
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await expect(page.getByRole('cell', { name: 'Voorkeursterm' })).toBeVisible();
+
+  // A value that was translated before its source was changed a little
+  const other = await (async () => {
+    const response = await page.request.get(`${base}/translations/${locale}/queue?limit=100`);
+    const { items } = (await response.json()) as { items: TranslationItem[] };
+    return items.find(
+      candidate => candidate.attribute.code === 'name' && candidate.entity.id !== item.entity.id
+    )!;
+  })();
+  const address = `${base}/entities/${other.entity.id}/values/${other.attribute.id}`;
+  const similar = `${source}s`;
+  expect((await page.request.put(`${address}/en/*`, { data: { value: similar } })).ok()).toBe(true);
+  expect(
+    (await page.request.put(`${address}/${locale}/*`, { data: { value: `${similar} (da)` } })).ok()
+  ).toBe(true);
+
+  await page.goto(`/default/translations?locale=${locale}`);
+  await queueItem(page, item).click();
+  const assistance = page.getByRole('complementary', { name: 'Glossary and memory' });
+  await expect(assistance.getByText('Voorkeursterm')).toBeVisible();
+  const match = assistance.getByRole('button', { name: /% match/ }).first();
+  await expect(match).toContainText(`${similar} (da)`);
+  await match.click();
+  await expect(page.getByRole('region', { name: 'Translate' }).getByRole('textbox')).toHaveValue(
+    `${similar} (da)`
+  );
 });

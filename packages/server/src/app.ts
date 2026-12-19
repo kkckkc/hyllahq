@@ -50,6 +50,7 @@ import { createSuppliersHandler } from './domain/suppliers/suppliersOrpc';
 import { createSignalsHandler } from './domain/signals/signalsOrpc';
 import { createValuesHandler } from './domain/values/valuesOrpc';
 import { createChangeRequestsHandler } from './domain/changeRequests/changeRequestsOrpc';
+import { createGlossaryHandler } from './domain/glossary/glossaryOrpc';
 import { createTranslationsHandler } from './domain/translations/translationsOrpc';
 import { createConflictsHandler } from './domain/conflicts/conflictsOrpc';
 import { createHomeHandler } from './domain/home/homeOrpc';
@@ -163,6 +164,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createValuesHandler(deps.db));
   app.use(createChangeRequestsHandler(deps.db));
   app.use(createTranslationsHandler(deps.db, deps.config.ai));
+  app.use(createGlossaryHandler(deps.db));
   app.use(createConflictsHandler(deps.db));
   app.use(createValidationHandler(deps.db));
   app.use(createChannelReadinessHandler(deps.db));

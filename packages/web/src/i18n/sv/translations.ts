@@ -82,5 +82,15 @@ export const translations: Translation<typeof en.translations> = {
   jobLabel: 'Jobb',
   externalId: 'Id hos tjänsten',
   translatedFrom: 'Översatt från',
-  submittedForReview: 'Skickat för granskning'
+  submittedForReview: 'Skickat för granskning',
+  assistance: 'Ordlista och minne',
+  glossaryInText: 'Ordlista · i den här texten',
+  noTerms: 'Inga termer ur ordlistan i den här texten.',
+  doNotTranslate: 'översätts inte',
+  memory: 'Översättningsminne',
+  noMatches: 'Inga liknande översättningar ännu.',
+  matchScore: '{{score, num}} % träff',
+  matchOrigin: '{{record}} · {{attribute}}',
+  deletedRecord: 'Raderad post',
+  useMatch: 'Använd den här översättningen'
 };

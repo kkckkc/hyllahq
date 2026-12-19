@@ -296,6 +296,26 @@ describe('AI translation', () => {
     expect(await job(done.id)).toMatchObject({ items: { applied: 3 } });
   });
 
+  it('tells the model the glossary terms and earlier translations', async () => {
+    await json(
+      call('POST', `${base}/glossary`, { locale: 'sv-SE', term: 'jacket', translation: 'jacka' })
+    );
+    await json(call('POST', `${base}/glossary`, { locale: '', term: 'Shell', translation: null }));
+    // A translated name much like the summary still to translate
+    await put(tent, summaryId, 'en', 'Warm and dry!');
+    await put(tent, summaryId, 'sv-SE', 'Varmt och torrt!');
+    await translate();
+    const asking = (source: string) =>
+      asked.find(request => request.prompt.endsWith(`Text: ${JSON.stringify(source)}`))!;
+    expect(asking('Shell jacket').prompt).toContain(
+      'Glossary: [{"term":"Shell","do_not_translate":true},{"term":"jacket","translation":"jacka"}]'
+    );
+    expect(asking('Warm and dry').prompt).toContain(
+      'Earlier translations: [{"source":"Warm and dry!","target":"Varmt och torrt!","score":92}]'
+    );
+    expect(asking('Two person tent').prompt).not.toContain('Glossary');
+  });
+
   it('returns rejected values to the queue', async () => {
     await translate();
     for (const request of await requests()) {
