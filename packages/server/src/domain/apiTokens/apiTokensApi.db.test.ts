@@ -173,7 +173,7 @@ describe('API tokens', () => {
 
     expect((await withToken('GET', '/workspaces/default/locales', created.token)).status).toBe(200);
     for (const [method, path] of [
-      ['PUT', '/entities/e1/values/a1/-/-'],
+      ['PUT', '/entities/e1/values/a1/-/-/-'],
       ['DELETE', '/entities/e1'],
       ['POST', '/entities'],
       ['POST', '/records/bulk'],

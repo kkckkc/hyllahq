@@ -108,7 +108,7 @@ const runJobs = async () => {
 const value = async (entity: string, attribute: string, locale = '*') =>
   (
     await json<{ value: unknown } | null>(
-      call('GET', `${base}/entities/${entity}/values/${attribute}/${locale}/*`)
+      call('GET', `${base}/entities/${entity}/values/${attribute}/${locale}/*/*`)
     )
   )?.value;
 
@@ -406,7 +406,7 @@ describe('imports', () => {
         record_ref: 'row 4',
         record_key: 'E-2',
         entity_id: table,
-        field: 'weight:*:*',
+        field: 'weight:*:*:*',
         code: 'invalid_value'
       },
       { record_ref: 'row 5', record_key: null, code: 'missing_identifier' }
@@ -619,8 +619,8 @@ describe('import sources', () => {
     const run = await importWith(source.id, `${header}E-1,Chair,4.5,XX,E-9\nE-2,Table,12,BL,\n`);
     expect(run.progress).toMatchObject({ done: 2, changed: 2, failed: 1 });
     expect(await errorsOf(run.id)).toMatchObject([
-      { record_ref: 'row 2', entity_id: chair, field: 'colour:*:*', code: 'unmapped_value' },
-      { record_ref: 'row 2', entity_id: chair, field: 'related:*:*', code: 'unknown_reference' }
+      { record_ref: 'row 2', entity_id: chair, field: 'colour:*:*:*', code: 'unmapped_value' },
+      { record_ref: 'row 2', entity_id: chair, field: 'related:*:*:*', code: 'unknown_reference' }
     ]);
     expect(await value(chair, name, 'en')).toBe('Chair');
     expect(await value(table, colour)).toBe('blue');
@@ -667,7 +667,7 @@ describe('import sources', () => {
   it("clears the source's own value for an empty cell, keeping values set by hand", async () => {
     const source = await createSource();
     await importWith(source.id, `${header}E-1,Chair,4.5,RD,\n`);
-    await call('PUT', `${base}/entities/${chair}/values/${name}/en/*`, { value: 'Armchair' });
+    await call('PUT', `${base}/entities/${chair}/values/${name}/en/*/*`, { value: 'Armchair' });
 
     const run = await importWith(source.id, `${header}E-1,,,RD,\n`);
     expect(run.progress).toMatchObject({ changed: 1, failed: 0 });
@@ -698,7 +698,7 @@ describe('import sources', () => {
     const run = await importWith(source.id, `${header}E-1,Chair,4.5,RD,\n`);
     expect(run.progress).toMatchObject({ done: 1, changed: 1, failed: 1 });
     expect(await errorsOf(run.id)).toMatchObject([
-      { entity_id: chair, field: 'weight:*:*', code: 'source_not_allowed' }
+      { entity_id: chair, field: 'weight:*:*:*', code: 'source_not_allowed' }
     ]);
     expect(await value(chair, weight)).toBeUndefined();
     expect(await value(chair, colour)).toBe('red');
@@ -719,7 +719,7 @@ describe('import sources', () => {
     const source = await createSource();
     const run = await importWith(source.id, `${header}E-1,Chair,4.5,RD,\n`);
     expect(await errorsOf(run.id)).toMatchObject([
-      { entity_id: chair, field: 'weight:*:*', code: 'source_not_allowed' }
+      { entity_id: chair, field: 'weight:*:*:*', code: 'source_not_allowed' }
     ]);
     expect(await value(chair, weight)).toBeUndefined();
   });
@@ -727,14 +727,14 @@ describe('import sources', () => {
   it('lets an owning source win over a value set by hand', async () => {
     await call('PATCH', `${base}/attributes/${name}`, { sources: ['import:erp', 'ui'] });
     const source = await createSource();
-    await call('PUT', `${base}/entities/${chair}/values/${name}/en/*`, { value: 'Armchair' });
+    await call('PUT', `${base}/entities/${chair}/values/${name}/en/*/*`, { value: 'Armchair' });
     await importWith(source.id, `${header}E-1,Chair,4.5,RD,\n`);
     expect(await value(chair, name, 'en')).toBe('Chair');
   });
 
   it('raises a conflict to review when an import changes a value set by hand', async () => {
     const source = await createSource();
-    await call('PUT', `${base}/entities/${chair}/values/${name}/en/*`, { value: 'Armchair' });
+    await call('PUT', `${base}/entities/${chair}/values/${name}/en/*/*`, { value: 'Armchair' });
     const first = await importWith(source.id, `${header}E-1,Chair,4.5,RD,\n`);
     expect(await value(chair, name, 'en')).toBe('Armchair');
 
@@ -915,9 +915,9 @@ describe('import sources', () => {
       expect(run.progress).toMatchObject({ done: 4, failed: 4 });
       expect(await errorsOf(run.id)).toMatchObject([
         { record_ref: 'record 1', code: 'missing_identifier' },
-        { record_ref: 'record 2', field: 'weight:*:*', code: 'invalid_value' },
-        { record_ref: 'record 2', field: 'colour:*:*', code: 'unmapped_value' },
-        { record_ref: 'record 3', field: 'colour:*:*', code: 'unmapped_value' },
+        { record_ref: 'record 2', field: 'weight:*:*:*', code: 'invalid_value' },
+        { record_ref: 'record 2', field: 'colour:*:*:*', code: 'unmapped_value' },
+        { record_ref: 'record 3', field: 'colour:*:*:*', code: 'unmapped_value' },
         { record_ref: 'record 4', record_key: 'E-9', code: 'unknown_record' }
       ]);
       expect(await value(table, name, 'en')).toBe('Table');
@@ -1221,10 +1221,10 @@ describe('runs', () => {
 
 describe('exports', () => {
   it('writes the values of the records to a file to download', async () => {
-    await call('PUT', `${base}/entities/${chair}/values/${name}/en/*`, {
+    await call('PUT', `${base}/entities/${chair}/values/${name}/en/*/*`, {
       value: 'Chair, "the" best'
     });
-    await call('PUT', `${base}/entities/${chair}/values/${weight}/*/*`, { value: 4.5 });
+    await call('PUT', `${base}/entities/${chair}/values/${weight}/*/*/*`, { value: 4.5 });
 
     const started = await json(
       call('POST', `${base}/transfers/exports`, {
@@ -1298,7 +1298,7 @@ describe('exports', () => {
       [note, 'en', 'Note en'],
       [note, 'sv-SE', 'Note sv']
     ]) {
-      await call('PUT', `${base}/entities/${chair}/values/${id}/${locale}/*`, { value: text });
+      await call('PUT', `${base}/entities/${chair}/values/${id}/${locale}/*/*`, { value: text });
     }
 
     const user = await db.auth.createUser({

@@ -76,7 +76,7 @@ const login = async (username: string) => {
 };
 
 const put = async (attribute: string, locale: string, value: string, entity = product) =>
-  json('PUT', `${base}/entities/${entity}/values/${attribute}/${locale}/*`, { value });
+  json('PUT', `${base}/entities/${entity}/values/${attribute}/${locale}/*/*`, { value });
 
 const score = async () => {
   const evaluator = createQualityEvaluator({

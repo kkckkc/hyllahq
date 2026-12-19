@@ -83,7 +83,7 @@ const createRecord = async () =>
   (await ok<{ id: string }>('POST', `${base}/entities`, { entity_type_id: typeId })).id;
 
 const path = (attribute: string, locale = '*', entity = record) =>
-  `${base}/entities/${entity}/values/${attributes[attribute]}/${locale}/*`;
+  `${base}/entities/${entity}/values/${attributes[attribute]}/${locale}/*/*`;
 
 const set = (attribute: string, value: unknown, locale = '*', entity = record) =>
   ok('PUT', path(attribute, locale, entity), { value });

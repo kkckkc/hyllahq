@@ -149,7 +149,7 @@ const setUp = async () => {
     });
     for (const [key, value] of Object.entries({ gtin, name: 'Drill', unit })) {
       await json(
-        call('PUT', `${base}/entities/${id}/values/${ids[key as keyof typeof ids]}/*/*`, { value })
+        call('PUT', `${base}/entities/${id}/values/${ids[key as keyof typeof ids]}/*/*/*`, { value })
       );
     }
     return id;
@@ -274,7 +274,7 @@ describe('GDSN exchange', () => {
     expect(await statusOf(box)).toMatchObject([{ status: 'synchronised' }]);
 
     await json(
-      call('PUT', `${base}/entities/${each}/values/${ids.name}/*/*`, { value: 'Hammer drill' })
+      call('PUT', `${base}/entities/${each}/values/${ids.name}/*/*/*`, { value: 'Hammer drill' })
     );
     const changed = await deliver(target.id);
     expect(changed).toMatchObject({ status: 'succeeded', records: 2 });
@@ -286,7 +286,7 @@ describe('GDSN exchange', () => {
 
   it('holds back invalid items with what contains them', async () => {
     const { ids, each, settings, template } = await setUp();
-    await json(call('PUT', `${base}/entities/${each}/values/${ids.gtin}/*/*`, { value: '123' }));
+    await json(call('PUT', `${base}/entities/${each}/values/${ids.gtin}/*/*/*`, { value: '123' }));
     const target = await createTarget({ gdsn: settings, output_template: template });
     const run = await deliver(target.id);
     expect(run).toMatchObject({ status: 'failed', rejected_records: 2 });

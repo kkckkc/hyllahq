@@ -74,7 +74,7 @@ const userWith = async (username: string, grants: Held[]) => {
 };
 
 const path = (entity: string, attribute: string, locale: string, channel = '*') =>
-  `${base}/entities/${entity}/values/${attribute}/${locale}/${channel}`;
+  `${base}/entities/${entity}/values/${attribute}/${locale}/*/${channel}`;
 
 const make = async (catalog_codes: string[]) => {
   const response = await call('POST', `${base}/entities`, {

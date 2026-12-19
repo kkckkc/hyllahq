@@ -90,7 +90,7 @@ const entity = async () => {
 };
 
 const put = async (id: string, locale: string, value: unknown) => {
-  const response = await call('PUT', `${base}/entities/${id}/values/${nameId}/${locale}/*`, {
+  const response = await call('PUT', `${base}/entities/${id}/values/${nameId}/${locale}/*/*`, {
     value
   });
   expect(response.status).toBe(200);
@@ -122,7 +122,7 @@ const save = (locale: string, entityId: string, value: unknown, cookie = admin) 
   );
 
 const live = async (id: string, locale: string) => {
-  const response = await call('GET', `${base}/entities/${id}/values/${nameId}/${locale}/*`);
+  const response = await call('GET', `${base}/entities/${id}/values/${nameId}/${locale}/*/*`);
   if (response.status !== 200) return null;
   const body = (await response.json()) as { value: unknown; fallback: unknown };
   return body.fallback === null ? body.value : null;
@@ -407,7 +407,7 @@ describe('translation memory', () => {
     expect(await matchesOf(similar)).toEqual([]);
     const current = await call(
       'POST',
-      `${base}/entities/${tent}/values/${nameId}/sv-SE/*/mark-current`,
+      `${base}/entities/${tent}/values/${nameId}/sv-SE/*/*/mark-current`,
       {}
     );
     expect(current.status).toBe(200);

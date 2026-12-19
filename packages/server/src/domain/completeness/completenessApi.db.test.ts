@@ -45,7 +45,7 @@ const attribute = async (body: Record<string, unknown>) =>
   ).id;
 
 const path = (entity: string, attributeId: string, locale = '*', channel = '*') =>
-  `${base}/entities/${entity}/values/${attributeId}/${locale}/${channel}`;
+  `${base}/entities/${entity}/values/${attributeId}/${locale}/*/${channel}`;
 
 beforeEach(async () => {
   db = await createTestDatabase();

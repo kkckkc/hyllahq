@@ -44,7 +44,7 @@ const attribute = async (body: Record<string, unknown>) =>
   ).id;
 
 const path = (entity: string, attributeId: string, locale = '*', channel = '*') =>
-  `${base}/entities/${entity}/values/${attributeId}/${locale}/${channel}`;
+  `${base}/entities/${entity}/values/${attributeId}/${locale}/*/${channel}`;
 
 beforeEach(async () => {
   db = await createTestDatabase();
@@ -576,10 +576,10 @@ describe('attribute ownership', () => {
       conflicts: [{ source: 'ui', value: 'by hand' }]
     });
     expect((await db.values.getResolved('default', model))?.[sku]).toEqual({
-      '|': 'E-1'
+      '||': 'E-1'
     });
     expect((await db.values.getResolved('default', size))?.[sku]).toEqual({
-      '|': 'E-1'
+      '||': 'E-1'
     });
   });
 
@@ -681,7 +681,7 @@ describe('source precedence', () => {
     await fromErp(model, sku, 'E-1');
     await call('PUT', path(model, sku), { value: 'by hand' });
     expect((await db.values.getResolved('default', size))?.[sku]).toEqual({
-      '|': 'by hand'
+      '||': 'by hand'
     });
 
     const change = await call('PATCH', `${base}/attribute-groups/${logistics}`, {
@@ -692,12 +692,12 @@ describe('source precedence', () => {
       sources: ['import:erp', 'ui']
     });
     expect((await db.values.getResolved('default', size))?.[sku]).toEqual({
-      '|': 'E-1'
+      '||': 'E-1'
     });
 
     expect((await call('DELETE', `${base}/attribute-groups/${logistics}`)).status).toBe(200);
     expect((await db.values.getResolved('default', size))?.[sku]).toEqual({
-      '|': 'by hand'
+      '||': 'by hand'
     });
     expect((await attributeOf(sku)).sources_from).toEqual({ kind: 'default' });
   });

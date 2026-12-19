@@ -106,7 +106,7 @@ describe('the example plugin', () => {
         entity_type_id: types.find(type => type.code === 'example.parcel')!.id
       })
     );
-    const path = (code: string) => `${base}/entities/${id}/values/${idOf(code)}/*/*`;
+    const path = (code: string) => `${base}/entities/${id}/values/${idOf(code)}/*/*/*`;
     const set = (code: string, value: unknown) => json(call('PUT', path(code), { value }));
 
     await set('net_weight', 1.1);

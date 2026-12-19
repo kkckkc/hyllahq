@@ -101,10 +101,10 @@ const translate = async () => {
 };
 
 const put = (id: string, attribute: string, locale: string, value: unknown) =>
-  json(call('PUT', `${base}/entities/${id}/values/${attribute}/${locale}/*`, { value }));
+  json(call('PUT', `${base}/entities/${id}/values/${attribute}/${locale}/*/*`, { value }));
 
 const shown = async (id: string, attribute: string) => {
-  const response = await call('GET', `${base}/entities/${id}/values/${attribute}/sv-SE/*`);
+  const response = await call('GET', `${base}/entities/${id}/values/${attribute}/sv-SE/*/*`);
   if (response.status !== 200) return null;
   const body = (await response.json()) as {
     value: unknown;

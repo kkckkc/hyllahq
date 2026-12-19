@@ -79,7 +79,7 @@ const start = (direction: 'push' | 'pull') =>
 const status = (id: string) => json<ConnectorRun>(call('GET', `${base}/connector-runs/${id}`));
 
 const set = (entity: string, attribute: string, value: unknown) =>
-  json(call('PUT', `${base}/entities/${entity}/values/${ids[attribute]}/*/*`, { value }));
+  json(call('PUT', `${base}/entities/${entity}/values/${ids[attribute]}/*/*/*`, { value }));
 
 const candidate = async (entity: string, attribute: string, source: string) =>
   (

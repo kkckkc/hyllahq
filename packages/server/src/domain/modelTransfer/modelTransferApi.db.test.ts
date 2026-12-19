@@ -379,7 +379,7 @@ describe('copying the model between workspaces', () => {
       entity_type_id: type.id,
       family_id: family.id
     });
-    await send('PUT', `/workspaces/default/entities/${record.id}/values/${name.id}/sv-SE/*`, {
+    await send('PUT', `/workspaces/default/entities/${record.id}/values/${name.id}/sv-SE/*/*`, {
       value: 'Tröja'
     });
     const document = await exportOf('default');
@@ -408,7 +408,7 @@ describe('copying the model between workspaces', () => {
       entity_type_id: type.id,
       family_id: family.id
     });
-    await send('PUT', `/workspaces/default/entities/${record.id}/values/${name.id}/sv-SE/*`, {
+    await send('PUT', `/workspaces/default/entities/${record.id}/values/${name.id}/sv-SE/*/*`, {
       value: 'Tröja'
     });
     document.locales = document.locales!.filter(locale => locale.code !== 'sv-SE');

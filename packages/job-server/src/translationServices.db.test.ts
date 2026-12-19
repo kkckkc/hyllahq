@@ -116,7 +116,7 @@ const entity = async () => {
 };
 
 const put = (id: string, locale: string, value: unknown) =>
-  json(call('PUT', `${base}/entities/${id}/values/${nameId}/${locale}/*`, { value }));
+  json(call('PUT', `${base}/entities/${id}/values/${nameId}/${locale}/*/*`, { value }));
 
 type Shown = {
   value: unknown;
@@ -127,7 +127,7 @@ type Shown = {
 };
 
 const shown = async (id: string, locale = 'sv-SE') => {
-  const response = await call('GET', `${base}/entities/${id}/values/${nameId}/${locale}/*`);
+  const response = await call('GET', `${base}/entities/${id}/values/${nameId}/${locale}/*/*`);
   if (response.status !== 200) return null;
   const body = (await response.json()) as Shown;
   return body.fallback === null ? body : null;

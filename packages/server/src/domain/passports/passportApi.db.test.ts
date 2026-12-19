@@ -83,7 +83,7 @@ beforeEach(async () => {
     [origin, 'Sweden <b>'],
     [secret, 'internal only']
   ]) {
-    const set = await call('PUT', `${workspace}/entities/${recordId}/values/${attributeId}/*/*`, {
+    const set = await call('PUT', `${workspace}/entities/${recordId}/values/${attributeId}/*/*/*`, {
       value
     });
     expect(set.status).toBe(200);
@@ -222,7 +222,7 @@ const setText = async (code: string, value: string, record = recordId) => {
   const attribute = (await db.attributes.listAttributes('default', false)).find(
     candidate => candidate.code === code
   )!;
-  const set = await call('PUT', `${workspace}/entities/${record}/values/${attribute.id}/*/*`, {
+  const set = await call('PUT', `${workspace}/entities/${record}/values/${attribute.id}/*/*/*`, {
     value
   });
   expect(set.status, await set.clone().text()).toBe(200);

@@ -79,7 +79,7 @@ const userWith = async (username: string, grants: Held[]) => {
 };
 
 const valuePath = (entity: string, attribute: string, locale: string) =>
-  `${base}/entities/${entity}/values/${attribute}/${locale}/*`;
+  `${base}/entities/${entity}/values/${attribute}/${locale}/*/*`;
 
 const put = async (entity: string, attribute: string, locale: string, value: unknown) =>
   expect((await call('PUT', valuePath(entity, attribute, locale), { value })).status).toBe(200);

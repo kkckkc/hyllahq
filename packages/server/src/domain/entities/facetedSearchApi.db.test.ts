@@ -82,7 +82,7 @@ const userWith = async (
 };
 
 const put = (entity: string, attribute: string, value: unknown, locale = '*', channel = '*') =>
-  send('PUT', `${base}/entities/${entity}/values/${attribute}/${locale}/${channel}`, { value });
+  send('PUT', `${base}/entities/${entity}/values/${attribute}/${locale}/*/${channel}`, { value });
 
 type Filter = {
   attribute_id: string;
@@ -292,7 +292,7 @@ describe('record search filters', () => {
     await put(table, attributes.color, 'red');
     expect(await search(only('color', 'red'))).toEqual(sorted(chair, table));
     expect(await search(only('color', 'green'))).toEqual([]);
-    await call('DELETE', `${base}/entities/${table}/values/${attributes.name}/en/*`);
+    await call('DELETE', `${base}/entities/${table}/values/${attributes.name}/en/*/*`);
     expect(await search({ q: 'pine' })).toEqual([]);
     await call('DELETE', `${base}/entities/${table}`);
     expect(await search(only('color', 'red'))).toEqual([chair]);

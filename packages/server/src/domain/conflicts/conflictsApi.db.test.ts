@@ -43,7 +43,7 @@ const login = async (username: string) => {
 };
 
 const path = (attributeId: string, locale = '*') =>
-  `${base}/entities/${model}/values/${attributeId}/${locale}/*`;
+  `${base}/entities/${model}/values/${attributeId}/${locale}/*/*`;
 
 const byHand = (attributeId: string, value: unknown, locale = '*') =>
   call('PUT', path(attributeId, locale), { value });

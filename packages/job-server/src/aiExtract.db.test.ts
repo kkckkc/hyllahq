@@ -284,7 +284,7 @@ describe('extracting from the files of a record', () => {
 
   it('leaves attributes with a value alone unless asked, and reports unreadable files', async () => {
     await json(
-      call('PUT', `${base}/entities/${recordId}/values/${attributeIds['brand']}/*/*`, {
+      call('PUT', `${base}/entities/${recordId}/values/${attributeIds['brand']}/*/*/*`, {
         value: 'By hand'
       })
     );

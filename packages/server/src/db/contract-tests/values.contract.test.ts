@@ -184,7 +184,7 @@ for (const { driver, create, skip } of databases) {
       );
       await setValue(db, context, address, 'x');
       expect((await db.values.getResolved('default', id))?.[plain.id]).toEqual({
-        '|': 'x'
+        '||': 'x'
       });
     });
 
@@ -299,16 +299,16 @@ for (const { driver, create, skip } of databases) {
     it('overrides an ERP value by hand', async () => {
       const id = await entity();
       await set(id, 'erp', 'from erp');
-      expect(await resolved(id)).toEqual({ '|': 'from erp' });
+      expect(await resolved(id)).toEqual({ '||': 'from erp' });
       await set(id, 'ui', 'by hand');
       await set(id, 'erp', 'changed in erp');
-      expect(await resolved(id)).toEqual({ '|': 'by hand' });
+      expect(await resolved(id)).toEqual({ '||': 'by hand' });
       await removeValue(db, context, {
         entityId: id,
         attributeId: text.id,
         source: 'ui'
       });
-      expect(await resolved(id)).toEqual({ '|': 'changed in erp' });
+      expect(await resolved(id)).toEqual({ '||': 'changed in erp' });
     });
 
     it('combines locale fallback with a channel override', async () => {
@@ -319,10 +319,10 @@ for (const { driver, create, skip } of databases) {
       await set(id, 'ui', 'suomenruotsi', { locale: 'sv-FI' });
 
       expect(await resolved(id)).toEqual({
-        'en|': 'english',
-        'sv-SE|': 'svenska',
-        'sv-SE|web': 'svenska webb',
-        'sv-FI|': 'suomenruotsi'
+        'en||': 'english',
+        'sv-SE||': 'svenska',
+        'sv-SE||web': 'svenska webb',
+        'sv-FI||': 'suomenruotsi'
       });
 
       // A channel override for sv-FI is a different address that falls back to sv-SE web
@@ -339,20 +339,20 @@ for (const { driver, create, skip } of databases) {
       const colour = await entity(model);
       const size = await entity(colour);
       await set(model, 'ui', 'model text');
-      expect(await resolved(size)).toEqual({ '|': 'model text' });
+      expect(await resolved(size)).toEqual({ '||': 'model text' });
 
       await set(colour, 'ui', 'colour text');
-      expect(await resolved(size)).toEqual({ '|': 'colour text' });
-      expect(await resolved(model)).toEqual({ '|': 'model text' });
+      expect(await resolved(size)).toEqual({ '||': 'colour text' });
+      expect(await resolved(model)).toEqual({ '||': 'model text' });
 
       await set(size, 'ui', 'size text');
-      expect(await resolved(size)).toEqual({ '|': 'size text' });
+      expect(await resolved(size)).toEqual({ '||': 'size text' });
       await removeValue(db, context, {
         entityId: size,
         attributeId: text.id,
         source: 'ui'
       });
-      expect(await resolved(size)).toEqual({ '|': 'colour text' });
+      expect(await resolved(size)).toEqual({ '||': 'colour text' });
     });
 
     it('keeps proposals out of the result until they are accepted', async () => {
@@ -365,7 +365,7 @@ for (const { driver, create, skip } of databases) {
       await setValue(db, context, address, 'suggestion', { state: 'proposed' });
       expect(await resolved(id)).toEqual({});
       await setValueState(db, context, address, 'active');
-      expect(await resolved(id)).toEqual({ '|': 'suggestion' });
+      expect(await resolved(id)).toEqual({ '||': 'suggestion' });
       await setValueState(db, context, address, 'rejected');
       expect(await resolved(id)).toEqual({});
     });

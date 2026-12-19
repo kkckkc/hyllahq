@@ -71,7 +71,7 @@ const runJobs = async (
 };
 
 const setName = (value: string) =>
-  json(call('PUT', `${base}/entities/${product}/values/${attribute}/en/*`, { value }));
+  json(call('PUT', `${base}/entities/${product}/values/${attribute}/en/*/*`, { value }));
 
 const createRelease = (ids?: string[]) =>
   post<Release>(`${channel}/releases`, {
@@ -457,7 +457,7 @@ it('replaces the first attempt report when a scheduled delivery retries', async 
   expect(sent[0]).not.toContain(draft);
 
   await json(
-    call('PUT', `${base}/entities/${draft}/values/${attribute}/en/*`, { value: 'Now valid' })
+    call('PUT', `${base}/entities/${draft}/values/${attribute}/en/*/*`, { value: 'Now valid' })
   );
   await runJobs(createReleaseJob(db), job, () => new Date(start.getTime() + 61_000));
   expect(sent[1]).toContain(draft);

@@ -162,7 +162,7 @@ const inbox = async () =>
 
 const setValue = (entity: string, attribute: string, value: unknown, locale = '*', channel = '*') =>
   json(
-    call('PUT', `${base}/entities/${entity}/values/${attribute}/${locale}/${channel}`, { value })
+    call('PUT', `${base}/entities/${entity}/values/${attribute}/${locale}/*/${channel}`, { value })
   );
 
 beforeEach(async () => {
@@ -638,7 +638,7 @@ describe('review and undo', () => {
     expect(await own(boot, season)).toBeUndefined();
     expect(await own(hat, season)).toBeUndefined();
     await setValue(hat, season, 'AW27');
-    await json(call('DELETE', `${base}/entities/${hat}/values/${season}/*/*`));
+    await json(call('DELETE', `${base}/entities/${hat}/values/${season}/*/*/*`));
 
     const undone = await undo(done.id);
     expect(undone).toMatchObject({

@@ -73,7 +73,7 @@ const importCatalog = (text = bmecatCatalog) => {
 const valueOfAttribute = async (entityId: string, attributeCode: string) => {
   const attributes = (await json(call('GET', '/attributes'))) as unknown as Json[];
   const id = attributes.find(attribute => attribute['code'] === attributeCode)?.['id'];
-  return (await json(call('GET', `/entities/${entityId}/values/${id}/*/*`)))?.['value'];
+  return (await json(call('GET', `/entities/${entityId}/values/${id}/*/*/*`)))?.['value'];
 };
 
 beforeEach(async () => {

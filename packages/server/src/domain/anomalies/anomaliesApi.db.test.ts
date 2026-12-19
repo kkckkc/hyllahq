@@ -58,7 +58,7 @@ const login = async (username: string) => {
 };
 
 const put = (entity: string, attribute: string, value: unknown) =>
-  json('PUT', `/entities/${entity}/values/${attribute}/*/*`, { value });
+  json('PUT', `/entities/${entity}/values/${attribute}/*/*/*`, { value });
 
 const list = (query = '', cookie = admin) =>
   json<Listed>('GET', `/anomalies${query}`, undefined, cookie);

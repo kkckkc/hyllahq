@@ -266,7 +266,7 @@ describe('bulk write dry run', () => {
     expect(response.results[0]).toMatchObject({ status: 'unchanged', changes: [] });
     expect(response.results[1]).toMatchObject({
       status: 'error',
-      error: { code: 'invalid', field_errors: { [`${price}:*:*`]: expect.any(String) } }
+      error: { code: 'invalid', field_errors: { [`${price}:*:*:*`]: expect.any(String) } }
     });
   });
 });
@@ -347,7 +347,7 @@ describe('bulk write', () => {
       status: 'error',
       error: {
         code: 'invalid',
-        field_errors: { [`${price}:*:*`]: expect.any(String) }
+        field_errors: { [`${price}:*:*:*`]: expect.any(String) }
       }
     });
     expect(response.results[1]?.status).toBe('created');

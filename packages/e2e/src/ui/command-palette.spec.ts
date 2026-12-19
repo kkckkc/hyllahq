@@ -59,8 +59,8 @@ test('finds a variant by its SKU and opens it from the keyboard', async ({ page 
     parent_id: root.id,
     axis_values: { [colour]: 'Red' }
   });
-  await send(page, 'put', `entities/${root.id}/values/${title}/*/*`, { value: 'Palette jacket' });
-  await send(page, 'put', `entities/${variant.id}/values/${sku}/*/*`, { value: 'PAL-7781-RED' });
+  await send(page, 'put', `entities/${root.id}/values/${title}/*/*/*`, { value: 'Palette jacket' });
+  await send(page, 'put', `entities/${variant.id}/values/${sku}/*/*/*`, { value: 'PAL-7781-RED' });
 
   await page.goto('/default/settings/locales');
   await openWithShortcut(page);

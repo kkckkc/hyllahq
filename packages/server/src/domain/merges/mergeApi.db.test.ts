@@ -111,7 +111,7 @@ const sizeOf = (parent: Json, value: string) =>
   record({ parent_id: parent.id, axis_values: { [size]: value } });
 
 const valuePath = (id: string, attributeId: string, locale = '*') =>
-  `${base}/entities/${id}/values/${attributeId}/${locale}/*`;
+  `${base}/entities/${id}/values/${attributeId}/${locale}/*/*`;
 const put = (id: string, attributeId: string, value: unknown, locale = '*') =>
   ok('PUT', valuePath(id, attributeId, locale), { value });
 const shown = async (id: string, attributeId: string, locale = '*') =>

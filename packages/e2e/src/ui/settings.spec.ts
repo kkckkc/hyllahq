@@ -86,7 +86,7 @@ test('keeps a localized value when a confirmed attribute save is rejected', asyn
   });
   const record = await create('entities', { entity_type_id: type.id });
   const valuesPath = `${base}/entities/${record.id}`;
-  const seeded = await page.request.put(`${valuesPath}/values/${attribute.id}/en/*`, {
+  const seeded = await page.request.put(`${valuesPath}/values/${attribute.id}/en/*/*`, {
     data: { value: 'Localized value' }
   });
   expect(seeded.ok()).toBe(true);
