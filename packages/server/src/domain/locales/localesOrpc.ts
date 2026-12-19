@@ -132,6 +132,8 @@ const router = base.router({
       try {
         await context.db.core.transaction(async tx => {
           await tx.locales.deleteLocale(input.workspace, input.locale);
+          await tx.glossary.deleteTermsOfLocale(input.workspace, input.locale);
+          await tx.translationMemory.deleteLocale(input.workspace, input.locale);
           await auditLocale(tx, context, input.workspace, 'delete', existing, undefined);
         });
       } catch (error) {

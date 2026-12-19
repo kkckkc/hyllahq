@@ -38,6 +38,7 @@ import type { ConflictDb } from '../conflicts/db/conflictsDatabase';
 import { policiesByAttribute, policyOf } from '../attributes/attributePolicy';
 import { refreshCompleteness } from '../completeness/completenessService';
 import { markQualityStale } from '../quality/markStale';
+import { rememberTranslation } from '../translationMemory/remember';
 
 export class ValueError extends Error {}
 export class ValueRevisionError extends Error {}
@@ -501,6 +502,10 @@ const applyChange = async (
     await recordValueChange(tx, changeSet, key, previous, updated);
 
     const attribute = await tx.attributes.getAttribute(context.workspaceId, key.attribute_id);
+    if (updated?.source_locale && attribute) {
+      const chain = await entityChain(tx, context.workspaceId, key.entity_id);
+      await rememberTranslation(tx, chain, attribute, updated);
+    }
     const describe = (candidate: ValueCandidateDb | null) =>
       candidate && {
         locale: candidate.locale,
@@ -829,11 +834,13 @@ export const markCurrent = async (
   }
   await db.core.transaction(async tx => {
     const mark = await sourceMark(tx, context.workspaceId, address, existing.source_locale!);
-    await tx.values.upsertCandidate({
+    const confirmed = {
       ...existing,
       source_sequence: mark?.source_sequence ?? existing.source_sequence
-    });
+    };
+    await tx.values.upsertCandidate(confirmed);
     const chain = await entityChain(tx, context.workspaceId, address.entityId);
+    if (attribute) await rememberTranslation(tx, chain, attribute, confirmed);
     await tx.values.refreshOutdatedTranslations(context.workspaceId, chain);
     // Variants below may inherit the translation
     await markQualityStale(tx, context.workspaceId);

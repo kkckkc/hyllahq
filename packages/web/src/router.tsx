@@ -18,6 +18,7 @@ import { CategoriesLayout } from './categories/CategoriesLayout';
 import { CategoryPage } from './categories/CategoryPage';
 import { CategoryTreePage } from './categories/CategoryTreePage';
 import { LocalesPage } from './locales/LocalesPage';
+import { GlossaryPage } from './glossary/GlossaryPage';
 import { RulesPage } from './rules/RulesPage';
 import { MembersPage } from './members/MembersPage';
 import { PortalRequestPage } from './supplierPortal/PortalRequestPage';
@@ -502,6 +503,13 @@ const localesRoute = createRoute({
   component: LocalesPage
 });
 
+const glossaryRoute = createRoute({
+  beforeLoad: requireCan('schema.edit'),
+  getParentRoute: () => settingsRoute,
+  path: '/glossary',
+  component: GlossaryPage
+});
+
 const membersRoute = createRoute({
   beforeLoad: requireCan('members.manage'),
   getParentRoute: () => settingsRoute,
@@ -689,7 +697,7 @@ const translationsRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: 'translations',
   validateSearch: (search: Record<string, unknown>): TranslationsSearch => {
-    const status = (['missing', 'outdated', 'in_review'] as const).find(
+    const status = (['missing', 'outdated', 'in_review', 'at_service'] as const).find(
       candidate => candidate === search['status']
     );
     const locale = search['locale'];
@@ -887,6 +895,7 @@ export const router = createRouter({
         settingsRoute.addChildren([
           settingsIndexRoute,
           localesRoute,
+          glossaryRoute,
           membersRoute,
           suppliersRoute,
           supplierRoute,

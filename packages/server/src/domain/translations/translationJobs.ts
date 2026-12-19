@@ -15,7 +15,9 @@ import type { LocaleDb } from '../locales/db/localesDatabase';
 import { readTitles } from '../variants/variantTree';
 import { isValueRefusal, requireWritable, ValueError } from '../values/valueService';
 import { toApi } from '../values/valuesOrpc';
+import { createAssistant } from '../translationMemory/assistance';
 import { toAccess } from '../workspace/access';
+import type { Access } from '@hyllahq/api-types/permissions';
 import { valueReachesOf } from '../workspace/recordAccess';
 import { AI_TRANSLATION_LABEL, translateSegment } from './aiTranslation';
 import type {
@@ -108,6 +110,8 @@ const segmentsOf = async (
   db: DatabaseAdapter,
   job: TranslationJobDb,
   items: readonly TranslationJobItemDb[],
+  /** What the sender can read; without it no earlier translations are given */
+  access: Access | null,
   reaches?: Awaited<ReturnType<typeof valueReachesOf>>
 ): Promise<TranslationSegment[]> => {
   const attributes = new Map(
@@ -119,26 +123,53 @@ const segmentsOf = async (
     [...new Set(items.map(item => item.entity_id))],
     reaches
   );
-  return items.flatMap(item => {
+  const assistant = await createAssistant(
+    db,
+    job.workspace_id,
+    { locale: job.locale, sourceLocale: job.source_locale },
+    access
+  );
+  const segments: TranslationSegment[] = [];
+  for (const item of items) {
     const attribute = attributes.get(item.attribute_id);
-    if (attribute === undefined) return [];
+    if (attribute === undefined) continue;
     const config = attribute.config as { max_length?: number };
-    return [
-      {
-        key: item.key,
-        entity_id: item.entity_id,
-        attribute: attribute.code,
-        channel: toApi(item.channel),
-        type: attribute.type as 'text' | 'rich_text',
-        max_length: config.max_length ?? null,
-        source: item.source_value,
-        context: {
-          title: titles.get(item.entity_id) ?? item.entity_id,
-          attribute_label: attribute.label
-        }
-      }
-    ];
-  });
+    const source = typeof item.source_value === 'string' ? item.source_value : null;
+    const glossary = source === null ? [] : assistant.glossary(source);
+    const memory =
+      source === null
+        ? []
+        : await assistant.memory({
+            entity_id: item.entity_id,
+            attribute_id: item.attribute_id,
+            channel: item.channel,
+            source
+          });
+    segments.push({
+      key: item.key,
+      entity_id: item.entity_id,
+      attribute: attribute.code,
+      channel: toApi(item.channel),
+      type: attribute.type as 'text' | 'rich_text',
+      max_length: config.max_length ?? null,
+      source: item.source_value,
+      context: {
+        title: titles.get(item.entity_id) ?? item.entity_id,
+        attribute_label: attribute.label
+      },
+      ...(glossary.length === 0 ? {} : { glossary }),
+      ...(memory.length === 0
+        ? {}
+        : {
+            memory: memory.map(({ score, entry }) => ({
+              source: entry.source_text,
+              target: entry.target_text,
+              score
+            }))
+          })
+    });
+  }
+  return segments;
 };
 
 /** Who a translation of a job is proposed as: the person who sent the job. */
@@ -377,7 +408,7 @@ const translateJob = async (
   const reaches = await valueReachesOf(db, access, job.workspace_id, [
     ...new Set(items.map(item => item.entity_id))
   ]);
-  const records = Map.groupBy(await segmentsOf(db, job, items, reaches), s => s.entity_id);
+  const records = Map.groupBy(await segmentsOf(db, job, items, access, reaches), s => s.entity_id);
   const pending = [...records.values()];
 
   const translate = async (segments: readonly TranslationSegment[]) => {
@@ -477,7 +508,15 @@ export const createTranslationSendJob = (
       );
       return { sent: 0 };
     }
-    const segments = await segmentsOf(db, job, await db.translations.listItems(job.id));
+    // A sender who has since lost their account is not given earlier translations
+    const access = await senderOf(db, job).then(
+      sender => sender.access,
+      error => {
+        if (!isRefusal(error)) throw error;
+        return null;
+      }
+    );
+    const segments = await segmentsOf(db, job, await db.translations.listItems(job.id), access);
     const context = serviceContext(job, found.config, run.signal);
     const { external_id } = await found.item.submit(
       {

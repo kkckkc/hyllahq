@@ -134,6 +134,15 @@ const KINDS: {
     }
   },
   {
+    value: 'glossary_term',
+    get label() {
+      return t('glossary.title');
+    },
+    get noun() {
+      return t('glossary.nounTerm');
+    }
+  },
+  {
     value: 'catalog',
     get label() {
       return t('common.catalogs');

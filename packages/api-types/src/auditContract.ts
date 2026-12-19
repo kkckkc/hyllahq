@@ -20,6 +20,7 @@ export const auditKindSchema = z.enum([
   'category',
   'category_mapping',
   'rule',
+  'glossary_term',
   'security'
 ]);
 

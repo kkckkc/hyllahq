@@ -46,6 +46,24 @@ export type TranslationAddress = {
   channel: string;
 };
 
+/** The glossary terms and earlier translations that help translating a value. */
+export const translationAssistanceQuery = (
+  workspace: string,
+  { locale, entity_id, attribute_id, channel }: TranslationAddress
+) =>
+  queryOptions({
+    queryKey: [
+      ...translationsKey(workspace),
+      'assistance',
+      locale,
+      entity_id,
+      attribute_id,
+      channel
+    ],
+    queryFn: () =>
+      api.translations.assistance({ workspace, locale, entity_id, attribute_id, channel })
+  });
+
 /** Saves a translation, or submits it for review when the language needs it. */
 export const useSaveTranslation = () => {
   const workspace = useWorkspaceId();

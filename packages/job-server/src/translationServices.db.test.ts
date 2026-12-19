@@ -287,6 +287,24 @@ describe('sending a job', () => {
     });
   });
 
+  it('sends the glossary terms and earlier translations with the values', async () => {
+    await json(
+      call('POST', `${base}/glossary`, { locale: 'sv-SE', term: 'jacket', translation: 'jacka' })
+    );
+    await put(tent, 'en', 'Shell jackets');
+    await put(tent, 'sv-SE', 'Skaljackor');
+    await put(tent, 'en', 'Two person tent');
+
+    await json(send({ items: [{ entity_id: jacket, attribute_id: nameId, channel: '*' }] }));
+    await runJobs();
+
+    // The memory holds the latest translation of the value, with the source it was made from
+    expect(fixtureCalls.submitted[0]!.segments[0]).toMatchObject({
+      glossary: [{ term: 'jacket', translation: 'jacka' }],
+      memory: [{ source: 'Shell jackets', target: 'Skaljackor', score: 92 }]
+    });
+  });
+
   it('sends only the values asked for', async () => {
     const sent = await json<TranslationJob>(
       send({ items: [{ entity_id: jacket, attribute_id: nameId, channel: '*' }] })

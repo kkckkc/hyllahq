@@ -13,6 +13,7 @@ export const navigation = {
   keywordsImport: 'upload csv excel',
   keywordsJobs: 'export',
   keywordsLanguages: 'locales',
+  keywordsGlossary: 'terminology terms translate',
   keywordsMembers: 'access permissions',
   keywordsCopyModel: 'export import promote workspace configuration',
   keywordsAuditLog: 'history',

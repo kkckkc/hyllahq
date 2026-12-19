@@ -12,6 +12,7 @@ import { type KeyboardEvent, useState } from 'react';
 import { errorMessage } from '../attributes/attributeQueries';
 import { t } from '../i18n/i18n';
 import { PageHeader } from '../routes/PageHeader';
+import { TranslationAssistance } from './TranslationAssistance';
 import { TranslationJobs } from './TranslationJobs';
 import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import {
@@ -463,6 +464,15 @@ export const TranslationsPage = ({
                   </p>
                 )}
               </section>
+            )}
+            {current && (
+              <TranslationAssistance
+                address={address()}
+                readOnly={inReview || atService}
+                onUse={translation =>
+                  setDrafts(previous => ({ ...previous, [currentKey!]: translation }))
+                }
+              />
             )}
           </div>
 

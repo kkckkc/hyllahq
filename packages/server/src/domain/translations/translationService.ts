@@ -1,3 +1,5 @@
+import { createAssistant } from '../translationMemory/assistance';
+import type { TranslationAssistance } from '@hyllahq/api-types/translationsContract';
 import type { Access, GrantScope } from '@hyllahq/api-types/permissions';
 import type {
   TranslationItem,
@@ -328,4 +330,70 @@ export const saveTranslation = async (
     { sourceLocale: locale.fallback_code }
   );
   return { result: 'applied', change_request_id: null };
+};
+
+/** The glossary terms of a value's source, and earlier translations of similar sources. */
+export const translationAssistance = async (
+  db: DatabaseAdapter,
+  access: Access,
+  workspace: string,
+  input: { locale: string; entity_id: string; attribute_id: string; channel: string }
+): Promise<TranslationAssistance> => {
+  const locale = await requireTranslatable(db, workspace, input.locale);
+  const channel = toStored(input.channel);
+  const reaches = await valueReachesOf(db, access, workspace, [input.entity_id]);
+  const source = (
+    await readValues(
+      db,
+      workspace,
+      input.entity_id,
+      { locale: locale.fallback_code, channel },
+      { readable: reaches(input.entity_id) }
+    )
+  ).find(value => value.attribute_id === input.attribute_id)?.value;
+  if (typeof source !== 'string') return { glossary: [], matches: [] };
+
+  const assistant = await createAssistant(
+    db,
+    workspace,
+    { locale: locale.code, sourceLocale: locale.fallback_code },
+    access
+  );
+  const hits = await assistant.memory({
+    entity_id: input.entity_id,
+    attribute_id: input.attribute_id,
+    channel,
+    source
+  });
+  const ids = [...new Set(hits.map(hit => hit.entry.entity_id))];
+  const entities = new Map(
+    await Promise.all(
+      ids.map(async id => [id, await db.entities.getEntity(workspace, id)] as const)
+    )
+  );
+  const [titles, attributes] = await Promise.all([
+    readTitles(db, workspace, ids, await valueReachesOf(db, access, workspace, ids)),
+    db.attributes.listAttributes(workspace, true)
+  ]);
+  return {
+    glossary: assistant.glossary(source),
+    matches: hits.map(({ score, entry }) => {
+      const entity = entities.get(entry.entity_id);
+      return {
+        score,
+        source: entry.source_text,
+        target: entry.target_text,
+        origin: entry.origin,
+        entity: entity
+          ? {
+              id: entity.id,
+              entity_type_id: entity.entity_type_id,
+              title: titles.get(entity.id) ?? entity.id
+            }
+          : null,
+        attribute_label:
+          attributes.find(attribute => attribute.id === entry.attribute_id)?.label ?? null
+      };
+    })
+  };
 };

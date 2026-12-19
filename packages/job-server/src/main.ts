@@ -29,6 +29,10 @@ import {
   translationPollSchedule
 } from '@hyllahq/server/domain/translations/translationJobs';
 import {
+  createMemoryBackfillJob,
+  memoryBackfillSchedule
+} from '@hyllahq/server/domain/translationMemory/backfillJob';
+import {
   createPublicationJob,
   createPublicationSweep,
   publicationSchedule
@@ -68,6 +72,7 @@ const main = async () => {
     assetPhashSchedule,
     viewWatchSchedule,
     translationPollSchedule,
+    memoryBackfillSchedule,
     publicationSchedule
   ]);
 
@@ -94,6 +99,7 @@ const main = async () => {
       createApplyRuleJob(db),
       createTranslationSendJob(db, { config: config.ai, model: askModel }),
       createTranslationPollJob(db),
+      createMemoryBackfillJob(db),
       createDeliveryJob(db, config),
       createGdsnResponseJob(db, config),
       createReleaseJob(db),

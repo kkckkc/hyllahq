@@ -373,6 +373,19 @@ below it has an outdated translation. The filter reads `outdated_translation`, w
 each rebuild of a record's projection rewrites its rows, and so does `mark-current`, so a write path
 that records value changes must rebuild the records that inherit them afterwards.
 
+### Glossary and translation memory (#188)
+
+`glossary_term` holds terms per target locale, written in its source language. A term with no
+translation is not translated; a locale of `''` stands for every language and allows only such terms.
+
+`translation_memory` keeps the latest translation of each value (record, attribute, locale and
+channel) with the source text at the recorded `source_sequence`. It is written in the transaction
+that writes the translation or confirms it with `mark-current`, so merges and attribute migrations
+that copy candidates add nothing. It has no foreign key to the record or attribute, so it outlives
+them; deleting a locale removes its rows. Candidates are found with a trigram index (FTS5 or
+`pg_trgm`) and scored by edit distance; suggestions are limited to values the reader can read.
+Translations from before the table are added by the `translations.backfill-memory` job.
+
 ### Search index (#25)
 
 `search_value` (`049_search_index.*.sql`) has one row per value a record holds itself and that

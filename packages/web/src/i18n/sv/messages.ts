@@ -19,6 +19,7 @@ import { channels } from './channels';
 import { comments } from './comments';
 import { common } from './common';
 import { completeness } from './completeness';
+import { glossary } from './glossary';
 import { home } from './home';
 import { readiness } from './readiness';
 import { conflicts } from './conflicts';
@@ -68,6 +69,7 @@ export const sv = {
   comments,
   common,
   completeness,
+  glossary,
   home,
   readiness,
   conflicts,

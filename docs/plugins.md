@@ -261,6 +261,9 @@ translation queue until they are returned.
   `key`, the record, attribute and channel, the source text, the length limit and some context. It
   runs on the job server and is tried again after a failure, so use the job id to create the job
   once.
+  A segment also has the `glossary` terms found in its source (a null translation means the term
+  is not translated) and up to three `memory` matches, earlier translations of similar sources
+  that the sender can read, each with a `score` in percent. Both are left out when there are none.
 - **poll** is called every five minutes for each job in progress, or at once when a user asks to
   check it. It returns what is translated so far; a key returned before is ignored, so it may
   return everything each time. Once the status is no longer `in_progress` the job is done and
