@@ -1,3 +1,4 @@
+import type { ValueScope } from '../values/valueScope';
 import { notify as deliver } from '../notifications/notify';
 import { randomUUID } from 'node:crypto';
 import type { Comment, CommentThread } from '@hyllahq/api-types/commentsContract';
@@ -114,6 +115,7 @@ export const toApiThreads = async (
     entity_id: thread.entity_id,
     attribute_id: thread.attribute_id,
     locale: toApi(thread.locale),
+    catalog: toApi(thread.catalog),
     channel: toApi(thread.channel),
     created_by: person(thread.created_by),
     created_at: thread.created_at.toISOString(),
@@ -218,17 +220,16 @@ const addComment = async (
   await notify(db, thread, comment, audience);
 };
 
-/** Refuses a locale or channel that the value the thread is about does not have. */
+/** Refuses a locale, catalog or channel that the value the thread is about does not have. */
 const checkAddress = async (
   db: DatabaseAdapter,
   workspace: string,
   attributeId: string | null,
-  locale: string,
-  channel: string
+  { locale, catalog, channel }: ValueScope
 ) => {
   if (attributeId === null) {
-    if (locale !== '' || channel !== '') {
-      throw badRequest('A thread on a record has no locale or channel');
+    if (locale !== '' || catalog !== '' || channel !== '') {
+      throw badRequest('A thread on a record has no locale, catalog or channel');
     }
     return;
   }
@@ -239,12 +240,18 @@ const checkAddress = async (
       attribute.localizable ? 'The attribute needs a locale' : 'The attribute has no locales'
     );
   }
-  if (!attribute.scopable && channel !== '') throw badRequest('The attribute has no channels');
+  if (!attribute.scopable && (catalog !== '' || channel !== '')) {
+    throw badRequest('The attribute does not vary by channel and catalog');
+  }
+  if (catalog !== '' && channel !== '') throw badRequest('Choose a catalog or a channel, not both');
   if (locale !== '' && (await db.locales.getLocale(workspace, locale)) === null) {
     throw badRequest('Unknown locale');
   }
   if (channel !== '' && (await db.locales.getChannel(workspace, channel)) === null) {
     throw badRequest('Unknown channel');
+  }
+  if (catalog !== '' && (await db.catalogs.getCatalog(workspace, catalog)) === null) {
+    throw badRequest('Unknown catalog');
   }
 };
 
@@ -255,6 +262,7 @@ export const createThread = async (
     entityId: string;
     attribute_id?: string | undefined;
     locale: string;
+    catalog: string;
     channel: string;
     body: string;
     mentions: readonly string[];
@@ -270,6 +278,7 @@ export const createThread = async (
       entity_id: input.entityId,
       attribute_id: input.attribute_id ?? null,
       locale: toStored(input.locale),
+      catalog: toStored(input.catalog),
       channel: toStored(input.channel),
       created_by: userId,
       resolved_by: null,
@@ -277,7 +286,7 @@ export const createThread = async (
       created_at: now,
       updated_at: now
     };
-    await checkAddress(tx, workspaceId, thread.attribute_id, thread.locale, thread.channel);
+    await checkAddress(tx, workspaceId, thread.attribute_id, thread);
     if (!(await threadReach(tx, viewer, thread.entity_id))(thread)) throw notFound();
     await tx.comments.insertThread(thread);
     await addComment(tx, viewer, thread, input, now);

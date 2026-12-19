@@ -17,15 +17,16 @@ const mapComment = (row: Record<string, unknown>): CommentDb => ({
 export class SqliteCommentsDatabase extends SqliteDatabaseBase implements CommentsDatabase {
   async insertThread(thread: CommentThreadDb) {
     this.run(
-      `INSERT INTO comment_thread (id, workspace_id, entity_id, attribute_id, locale, channel,
+      `INSERT INTO comment_thread (id, workspace_id, entity_id, attribute_id, locale, catalog, channel,
          created_by, resolved_by, resolved_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         thread.id,
         thread.workspace_id,
         thread.entity_id,
         thread.attribute_id,
         thread.locale,
+        thread.catalog,
         thread.channel,
         thread.created_by,
         thread.resolved_by,

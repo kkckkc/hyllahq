@@ -1,4 +1,4 @@
-/** The latest translation of one value: a record, attribute, locale and channel. */
+/** The latest translation of one value: a record, attribute, locale, catalog and channel. */
 export type MemoryEntryDb = {
   workspace_id: string;
   entity_id: string;

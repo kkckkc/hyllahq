@@ -142,6 +142,7 @@ const segmentsOf = async (
         : await assistant.memory({
             entity_id: item.entity_id,
             attribute_id: item.attribute_id,
+            catalog: item.catalog,
             channel: item.channel,
             source
           });
@@ -149,6 +150,7 @@ const segmentsOf = async (
       key: item.key,
       entity_id: item.entity_id,
       attribute: attribute.code,
+      catalog: toApi(item.catalog),
       channel: toApi(item.channel),
       type: attribute.type as 'text' | 'rich_text',
       max_length: config.max_length ?? null,
@@ -214,6 +216,7 @@ const submitForReview = async (
     items: returned.map(item => ({
       attribute_id: item.attribute_id,
       locale: job.locale,
+      catalog: toApi(item.catalog),
       channel: toApi(item.channel),
       value: item.value
     })),
@@ -232,7 +235,7 @@ const itemError = (job: TranslationJobDb, item: TranslationJobItemDb, message: s
   record_ref: item.entity_id,
   record_key: null,
   entity_id: item.entity_id,
-  field: `${item.attribute_id}:${job.locale}:${toApi(item.channel)}`,
+  field: `${item.attribute_id}:${job.locale}:${toApi(item.catalog)}:${toApi(item.channel)}`,
   code: 'invalid_value',
   message
 });
@@ -330,6 +333,7 @@ const submitTranslated = async (
           entityId: item.entity_id,
           attributeId: item.attribute_id,
           locale: job.locale,
+          catalog: item.catalog,
           channel: item.channel,
           source: translationSource(job.service)
         });
@@ -341,6 +345,7 @@ const submitTranslated = async (
             {
               attribute_id: item.attribute_id,
               locale: job.locale,
+              catalog: toApi(item.catalog),
               channel: toApi(item.channel),
               value
             }

@@ -166,6 +166,7 @@ describe('the prompt', () => {
   const request = {
     attribute: { code: 'name', label: 'Name', description: '', type: 'text', config: {} },
     locale: 'sv-SE',
+    catalog: '*',
     channel: '*',
     values: { brand: 'Nordkap' },
     instructions: 'Short'

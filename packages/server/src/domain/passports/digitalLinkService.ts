@@ -1,10 +1,11 @@
+import { scopeKey, scopeOfAddress } from '../values/valueScope';
 import { normalizeGtin, type DigitalLinkParts } from '@hyllahq/api-types/gs1DigitalLink';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ChannelPassportDb } from './db/passportDatabase';
 import { buildPublicPassport } from './passportService';
 
 /** Not scoped and not localized: the address of a value of a Digital Link attribute. */
-const ADDRESS = '|';
+const ADDRESS = scopeOfAddress({});
 
 type LinkAttributes = { gtin: string; batch: string | null; serial: string | null };
 
@@ -25,7 +26,7 @@ const linkAttributesOf = async (
 };
 
 const textAt = (resolved: Record<string, Record<string, unknown>>, id: string | null) => {
-  const value = id === null ? undefined : resolved[id]?.[ADDRESS];
+  const value = id === null ? undefined : resolved[id]?.[scopeKey(ADDRESS)];
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 };
 
@@ -91,8 +92,7 @@ export const resolveDigitalLink = async (
     for (const id of await db.values.listEntityIdsWithValue(
       workspaceId,
       attributes.gtin,
-      '',
-      '',
+      ADDRESS,
       written
     )) {
       candidates.add(id);

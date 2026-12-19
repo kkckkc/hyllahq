@@ -10,9 +10,8 @@ import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { recordRights, toStoredScope } from '../transfers/transferSupport';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import { resolveValue } from '../values/resolveValue';
-import { sameScope, scopeKey, type ValueScope } from '../values/valueScope';
+import { effectiveCatalog, sameScope, scopeKey, type ValueScope } from '../values/valueScope';
 import {
-  effectiveCatalog,
   entityChain,
   familyAttributeIds,
   subtree

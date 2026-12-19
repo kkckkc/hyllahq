@@ -82,6 +82,7 @@ for (const { driver, create, skip } of databases) {
       entity_id: entityId,
       attribute_id: attributeId,
       locale: '',
+      catalog: '',
       channel: '',
       kind: 'outlier',
       currency: '',

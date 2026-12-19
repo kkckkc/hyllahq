@@ -1,4 +1,4 @@
-import type { ValueScope } from '../values/valueScope';
+import { sameScope, type ValueScope } from '../values/valueScope';
 import { english } from '../../i18n/translator';
 import { type BulkLabelAction, bulkLabelSchema, bulkLabelText, runLabel } from './bulkLabel';
 import {
@@ -166,8 +166,7 @@ const preview = async (
           const changed = changes.some(
             change =>
               change.attribute_id === write.attribute_id &&
-              change.locale === write.locale &&
-              change.channel === write.channel
+              sameScope(change, write)
           );
           if (!changed) {
             skip(plan.entityId, write.attribute_id, 'unchanged', SKIP_MESSAGES.unchanged);
@@ -176,6 +175,7 @@ const preview = async (
               entity_id: plan.entityId,
               attribute_id: write.attribute_id,
               locale: write.locale,
+              catalog: write.catalog,
               channel: write.channel,
               before: write.before,
               after: write.value ?? null
@@ -277,7 +277,7 @@ export const createBulkActionsRouter = (db: DatabaseAdapter) => {
         const reaches = await valueReachesOf(context.db, access, input.workspace, ids);
         const nameOf = await recordNames(context.db, access, input.workspace, ids);
         const items = page.flatMap(row => {
-          const { attributeId, locale, channel } = parseValueTargetKey(row.target_key);
+          const { attributeId, locale, catalog, channel } = parseValueTargetKey(row.target_key);
           // The record may since have moved out of the caller's reach
           if (!reaches(row.entity_id)(attributeId, locale)) return [];
           const heldValue = (state: unknown) => (state as { value: unknown } | null)?.value ?? null;
@@ -287,6 +287,7 @@ export const createBulkActionsRouter = (db: DatabaseAdapter) => {
               title: nameOf(row.entity_id),
               attribute_id: attributeId,
               locale: locale || '*',
+              catalog: catalog || '*',
               channel: channel || '*',
               before: heldValue(row.old_value),
               after: heldValue(row.new_value)

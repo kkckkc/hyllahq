@@ -330,6 +330,7 @@ describe('a proposal of the built-in provider', () => {
       entity_id: record,
       attribute_id: pitch.id,
       locale: '',
+      catalog: '',
       channel: '',
       source: 'import:erp',
       state: 'active',

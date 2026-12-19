@@ -201,6 +201,7 @@ export type TreeItem = {
 const compareTitleValues = (a: ValueCandidateDb, b: ValueCandidateDb) =>
   a.locale.localeCompare(b.locale) ||
   a.channel.localeCompare(b.channel) ||
+  a.catalog.localeCompare(b.catalog) ||
   a.source.localeCompare(b.source);
 
 /** The title of each entity: its first active text value, key attributes first; null if none. */

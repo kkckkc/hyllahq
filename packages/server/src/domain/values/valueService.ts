@@ -22,13 +22,7 @@ import {
 import { conflictRevision } from '../conflicts/conflictRevision';
 import { resolveValue } from './resolveValue';
 import { searchValuesOf } from './searchValues';
-import {
-  loadCatalogOf,
-  sameScope,
-  scopeKey,
-  scopeOfAddress,
-  type ValueScope
-} from './valueScope';
+import { effectiveCatalog, loadCatalogOf, sameScope, scopeKey, scopeOfAddress, sourceScope, type ValueScope } from './valueScope';
 import { findServerAttributeType } from '../attributes/serverAttributeTypes';
 import { reconcileRule, runAllRules, runRules, type ValueFunctions } from '../rules/runRules';
 import type { PrecedenceOutcome } from '@hyllahq/api-types/valuesContract';
@@ -646,28 +640,6 @@ export const attributeHasOverrides = async (
   }
   return false;
 };
-
-/** The catalog whose content a scope shows: its own or, for a channel, the one the channel is in. */
-export const effectiveCatalog = async (
-  db: DatabaseAdapter,
-  workspaceId: string,
-  { catalog = '', channel = '' }: Partial<ValueScope>
-) =>
-  channel === ''
-    ? catalog
-    : ((await db.locales.getChannel(workspaceId, channel))?.catalog_code ?? '');
-
-/** Where the source of a translation is looked for: at its own scope or a wider one. */
-export const sourceScope = async (
-  db: DatabaseAdapter,
-  workspaceId: string,
-  locale: string,
-  scope: Partial<Pick<ValueScope, 'catalog' | 'channel'>>
-): Promise<ValueScope> => ({
-  locale,
-  catalog: await effectiveCatalog(db, workspaceId, scope),
-  channel: scope.channel ?? ''
-});
 
 /**
  * What a translation records about its source: the locale it was translated from, and the

@@ -1,3 +1,4 @@
+import { sourceScope } from '../values/valueScope';
 import type { DatabaseAdapter } from '../../db/database';
 import type { ValueCandidateDb } from '../values/db/valuesDatabase';
 import { normalizeText } from './score';
@@ -27,8 +28,7 @@ export const rememberTranslation = async (
       candidate.workspace_id,
       chain,
       candidate.attribute_id,
-      source_locale,
-      candidate.channel,
+      await sourceScope(db, candidate.workspace_id, source_locale, candidate),
       source_sequence
     )
   )?.value;
@@ -40,6 +40,7 @@ export const rememberTranslation = async (
     entity_id: candidate.entity_id,
     attribute_id: candidate.attribute_id,
     locale: candidate.locale,
+    catalog: candidate.catalog,
     channel: candidate.channel,
     source_locale,
     source_text: source,

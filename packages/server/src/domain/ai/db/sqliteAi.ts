@@ -75,16 +75,17 @@ export class SqliteAiDatabase extends SqliteDatabaseBase implements AiDatabase {
 
   async insertProposal(proposal: AiProposalDb) {
     this.run(
-      `INSERT INTO ai_proposal (id, workspace_id, entity_id, attribute_id, locale, channel,
+      `INSERT INTO ai_proposal (id, workspace_id, entity_id, attribute_id, locale, catalog, channel,
          provider, model, value, input, base_value, status, requested_by, created_at,
          decided_by, decided_at, source_asset_id, source_name, source_evidence)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         proposal.id,
         proposal.workspace_id,
         proposal.entity_id,
         proposal.attribute_id,
         proposal.locale,
+        proposal.catalog,
         proposal.channel,
         proposal.provider,
         proposal.model,
@@ -115,9 +116,17 @@ export class SqliteAiDatabase extends SqliteDatabaseBase implements AiDatabase {
     return this.get(
       `SELECT * FROM ai_proposal
        WHERE workspace_id = ? AND entity_id = ? AND attribute_id = ? AND locale = ?
-         AND channel = ? AND provider = ?
+         AND catalog = ? AND channel = ? AND provider = ?
        ORDER BY status = 'proposed' DESC, created_at DESC, id DESC LIMIT 1`,
-      [key.workspace_id, key.entity_id, key.attribute_id, key.locale, key.channel, key.provider],
+      [
+        key.workspace_id,
+        key.entity_id,
+        key.attribute_id,
+        key.locale,
+        key.catalog,
+        key.channel,
+        key.provider
+      ],
       mapProposal
     );
   }
@@ -168,7 +177,8 @@ export class SqliteAiDatabase extends SqliteDatabaseBase implements AiDatabase {
          SELECT 1 FROM ai_proposal kept
          WHERE kept.workspace_id = ai_proposal.workspace_id AND kept.entity_id = ?
            AND kept.attribute_id = ai_proposal.attribute_id AND kept.locale = ai_proposal.locale
-           AND kept.channel = ai_proposal.channel AND kept.provider = ai_proposal.provider
+           AND kept.catalog = ai_proposal.catalog AND kept.channel = ai_proposal.channel
+           AND kept.provider = ai_proposal.provider
            AND kept.status = 'proposed')`,
       [at.toISOString(), workspaceId, fromEntity, toEntity]
     );

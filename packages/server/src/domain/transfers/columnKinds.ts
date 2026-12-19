@@ -26,7 +26,12 @@ export const isAssetColumn = (column: ColumnMapping): column is AssetColumn =>
 /** A column with the defaults its schema gives, which saved sources may lack. */
 export const withDefaults = (column: ColumnMapping) => {
   if (isAttributeColumn(column)) {
-    return { ...column, locale: column.locale ?? '*', channel: column.channel ?? '*' };
+    return {
+      ...column,
+      locale: column.locale ?? '*',
+      catalog: column.catalog ?? '*',
+      channel: column.channel ?? '*'
+    };
   }
   if (isRelationColumn(column)) return { ...column, direction: column.direction ?? 'outgoing' };
   return column;

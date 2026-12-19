@@ -82,6 +82,7 @@ export const createAssistant = async (
         entry =>
           entry.entity_id !== value.entity_id ||
           entry.attribute_id !== value.attribute_id ||
+          entry.catalog !== value.catalog ||
           entry.channel !== value.channel
       )
       .map(entry => ({ score: matchScore(value.source, entry.source_text), entry }))

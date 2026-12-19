@@ -4,6 +4,7 @@ import { type ResolvableCandidate, resolveValue } from './resolveValue';
 const candidate = (overrides: Partial<ResolvableCandidate>): ResolvableCandidate => ({
   entity_id: 'self',
   locale: '',
+  catalog: '',
   channel: '',
   source: 'ui',
   state: 'active',
@@ -15,7 +16,7 @@ describe('resolveValue', () => {
   it('lets a value set by hand override the ERP value, until it is removed', () => {
     const erp = candidate({ source: 'erp', value: 'from erp' });
     const ui = candidate({ source: 'ui', value: 'by hand' });
-    const request = { chain: ['self'], locale: '', channel: '' };
+    const request = { chain: ['self'], locale: '', catalog: '', channel: '' };
 
     expect(resolveValue({ ...request, candidates: [erp, ui] })?.value).toBe('by hand');
     // The ERP changes its value; the override stays
@@ -26,7 +27,7 @@ describe('resolveValue', () => {
   });
 
   it('prefers rules over other systems and breaks ties by source name', () => {
-    const request = { chain: ['self'], locale: '', channel: '' };
+    const request = { chain: ['self'], locale: '', catalog: '', channel: '' };
     const candidates = [
       candidate({ source: 'supplier:acme', value: 'supplier' }),
       candidate({ source: 'rule:7', value: 'rule' }),
@@ -70,38 +71,39 @@ describe('resolveValue', () => {
     const candidates = [
       candidate({ locale: 'en', value: 'en' }),
       candidate({ locale: 'sv-SE', value: 'sv-SE' }),
-      candidate({ locale: 'sv-SE', channel: 'web', value: 'sv-SE web' }),
-      candidate({ locale: 'en', channel: 'web', value: 'en web' })
+      candidate({ locale: 'sv-SE', catalog: '', channel: 'web', value: 'sv-SE web' }),
+      candidate({ locale: 'en', catalog: '', channel: 'web', value: 'en web' })
     ];
     const request = { chain: ['self'], candidates, fallbacks: ['sv-SE', 'en'] };
 
     // The channel override of the fallback locale wins over the plain value of the fallback
-    expect(resolveValue({ ...request, locale: 'sv-FI', channel: 'web' })?.value).toBe('sv-SE web');
+    expect(resolveValue({ ...request, locale: 'sv-FI', catalog: '', channel: 'web' })?.value).toBe('sv-SE web');
     // No channel override for print, so the plain fallback value is used
-    expect(resolveValue({ ...request, locale: 'sv-FI', channel: 'print' })?.value).toBe('sv-SE');
+    expect(resolveValue({ ...request, locale: 'sv-FI', catalog: '', channel: 'print' })?.value).toBe('sv-SE');
     // The requested locale comes before its fallbacks
     expect(
       resolveValue({
         ...request,
         candidates: [...candidates, candidate({ locale: 'sv-FI', value: 'sv-FI' })],
         locale: 'sv-FI',
+        catalog: '',
         channel: 'web'
       })?.value
     ).toBe('sv-FI');
     // Only English exists for German, via no fallback
-    expect(resolveValue({ ...request, locale: 'de', channel: '', fallbacks: ['en'] })?.value).toBe(
+    expect(resolveValue({ ...request, locale: 'de', catalog: '', channel: '', fallbacks: ['en'] })?.value).toBe(
       'en'
     );
   });
 
   it('tries (L, C), (L, *), (*, C), (*, *) in that order', () => {
     const all = [
-      candidate({ locale: 'en', channel: 'web', value: 'L,C' }),
-      candidate({ locale: 'en', channel: '', value: 'L,*' }),
-      candidate({ locale: '', channel: 'web', value: '*,C' }),
-      candidate({ locale: '', channel: '', value: '*,*' })
+      candidate({ locale: 'en', catalog: '', channel: 'web', value: 'L,C' }),
+      candidate({ locale: 'en', catalog: '', channel: '', value: 'L,*' }),
+      candidate({ locale: '', catalog: '', channel: 'web', value: '*,C' }),
+      candidate({ locale: '', catalog: '', channel: '', value: '*,*' })
     ];
-    const request = { chain: ['self'], locale: 'en', channel: 'web' };
+    const request = { chain: ['self'], locale: 'en', catalog: '', channel: 'web' };
     const values = [];
     for (let remaining = all; remaining.length > 0; remaining = remaining.slice(1)) {
       values.push(resolveValue({ ...request, candidates: remaining })?.value);
@@ -113,6 +115,7 @@ describe('resolveValue', () => {
     const request = {
       chain: ['self'],
       locale: 'sv-FI',
+      catalog: '',
       channel: 'web',
       fallbacks: ['sv-SE', 'en']
     };
@@ -134,11 +137,11 @@ describe('resolveValue', () => {
   });
 
   it('keeps unscoped values apart from scoped ones', () => {
-    const candidates = [candidate({ locale: 'en', channel: 'web', value: 'en web' })];
+    const candidates = [candidate({ locale: 'en', catalog: '', channel: 'web', value: 'en web' })];
     // A value for one scope is never returned for another, and nothing is stored as null
-    expect(resolveValue({ chain: ['self'], candidates, locale: '', channel: '' })).toBeNull();
-    expect(resolveValue({ chain: ['self'], candidates, locale: 'en', channel: '' })).toBeNull();
-    expect(resolveValue({ chain: ['self'], candidates, locale: '', channel: 'web' })).toBeNull();
+    expect(resolveValue({ chain: ['self'], candidates, locale: '', catalog: '', channel: '' })).toBeNull();
+    expect(resolveValue({ chain: ['self'], candidates, locale: 'en', catalog: '', channel: '' })).toBeNull();
+    expect(resolveValue({ chain: ['self'], candidates, locale: '', catalog: '', channel: 'web' })).toBeNull();
   });
 
   it('lets a size inherit from its colour parent and model grandparent', () => {
@@ -146,11 +149,12 @@ describe('resolveValue', () => {
       candidate({ entity_id: 'model', value: 'model description' }),
       candidate({ entity_id: 'colour', value: 'colour description' })
     ];
-    const request = { locale: '', channel: '', candidates };
+    const request = { locale: '', catalog: '', channel: '', candidates };
 
     expect(resolveValue({ ...request, chain: ['size', 'colour', 'model'] })?.from).toEqual({
       entity_id: 'colour',
       locale: '',
+      catalog: '',
       channel: '',
       source: 'ui'
     });
@@ -182,7 +186,7 @@ describe('resolveValue', () => {
   });
 
   it('ignores proposed and rejected candidates', () => {
-    const request = { chain: ['self'], locale: '', channel: '' };
+    const request = { chain: ['self'], locale: '', catalog: '', channel: '' };
     expect(
       resolveValue({
         ...request,
@@ -195,7 +199,7 @@ describe('resolveValue', () => {
   });
 
   describe('with an ownership policy', () => {
-    const request = { chain: ['self'], locale: '', channel: '' };
+    const request = { chain: ['self'], locale: '', catalog: '', channel: '' };
     const erp = candidate({ source: 'import:erp', value: 'from erp' });
     const ui = candidate({ source: 'ui', value: 'by hand' });
 
@@ -264,6 +268,7 @@ describe('resolveValue explanation', () => {
     const result = resolveValue({
       chain: ['self'],
       locale: '',
+      catalog: '',
       channel: '',
       sources: ['import:*', 'ui'],
       candidates: [
@@ -305,6 +310,7 @@ describe('resolveValue explanation', () => {
     const result = resolveValue({
       chain: ['self', 'parent'],
       locale: 'sv',
+      catalog: '',
       channel: '',
       fallbacks: [],
       sources: ['ui'],
@@ -368,6 +374,7 @@ describe('resolveValue explanation', () => {
     const result = resolveValue({
       chain: ['self'],
       locale: '',
+      catalog: '',
       channel: '',
       candidates
     });

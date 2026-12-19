@@ -1,3 +1,4 @@
+import { sameScope, type ValueScope } from '../values/valueScope';
 import { effectivePolicy } from '@hyllahq/api-types/attributeOwnership';
 import type { DatabaseAdapter } from '../../db/database';
 import { listRules } from '../../plugins/extensions';
@@ -77,14 +78,14 @@ const evaluate = async (
     all.filter(
       candidate =>
         candidate.attribute_id === attributeId &&
-        candidate.locale === locale &&
-        candidate.channel === channel
+        sameScope(candidate, { locale, catalog: '', channel })
     );
   const shown = (all: ValueCandidateDb[], address: Address) =>
     resolveValue({
       chain: ancestry,
       candidates: at(all, address),
       locale: address.locale,
+      catalog: '',
       channel: address.channel,
       fallbacks: [],
       sources: (policies.get(address.attributeId) ?? effectivePolicy(null, [])).sources
@@ -160,14 +161,15 @@ const evaluate = async (
 /**
  * Runs the rules that read the address, on the record and on the variants that inherit from it,
  * in the transaction and change set of the write. A rule never fails that write: a value it may
- * not set, or an error of the rule itself, is left out.
+ * not set, or an error of the rule itself, is left out. Rules do not read values of a catalog.
  */
 export const runRules = async (
   tx: DatabaseAdapter,
   context: values.WriteContext,
-  written: { entity_id: string; attribute_id: string; locale: string; channel: string },
+  written: { entity_id: string; attribute_id: string } & ValueScope,
   functions: ValueFunctions
 ) => {
+  if (written.catalog !== '') return;
   const units = await loadUnits(tx, context.workspaceId);
   if (units.length === 0) return;
   const changed = new Set([addressKey({ ...written, attributeId: written.attribute_id })]);

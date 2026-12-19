@@ -25,7 +25,8 @@ export const registerProposalTools = (server: McpServer, context: ToolContext) =
     {
       description:
         'Proposes new values for one existing record. Nothing changes until a person approves ' +
-        'the proposal. A localisable attribute needs a locale, a scopable one a channel.',
+        'the proposal. A localisable attribute needs a locale; a scopable one may name a ' +
+        'channel or a catalog, and without either the value is shared.',
       inputSchema: z.object({
         record_id: z.string(),
         title: z.string().min(1).max(200).describe('Tells the approver what and why'),
@@ -34,6 +35,7 @@ export const registerProposalTools = (server: McpServer, context: ToolContext) =
             z.object({
               attribute: z.string().describe('Attribute code'),
               locale: z.string().default(unscoped),
+              catalog: z.string().default(unscoped),
               channel: z.string().default(unscoped),
               value
             })

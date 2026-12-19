@@ -41,11 +41,12 @@ export class PostgresAiDatabase extends PostgresDatabaseBase implements AiDataba
 
   async insertProposal(proposal: AiProposalDb) {
     await this.sql`
-      INSERT INTO ai_proposal (id, workspace_id, entity_id, attribute_id, locale, channel,
+      INSERT INTO ai_proposal (id, workspace_id, entity_id, attribute_id, locale, catalog, channel,
         provider, model, value, input, base_value, status, requested_by, created_at,
         decided_by, decided_at, source_asset_id, source_name, source_evidence)
       VALUES (${proposal.id}, ${proposal.workspace_id}, ${proposal.entity_id},
-        ${proposal.attribute_id}, ${proposal.locale}, ${proposal.channel}, ${proposal.provider},
+        ${proposal.attribute_id}, ${proposal.locale}, ${proposal.catalog}, ${proposal.channel},
+        ${proposal.provider},
         ${proposal.model}, ${this.json(proposal.value)}, ${this.json(proposal.input)},
         ${this.json(proposal.base_value)}, ${proposal.status}, ${proposal.requested_by},
         ${proposal.created_at}, ${proposal.decided_by}, ${proposal.decided_at},
@@ -65,7 +66,7 @@ export class PostgresAiDatabase extends PostgresDatabaseBase implements AiDataba
       SELECT * FROM ai_proposal
       WHERE workspace_id = ${key.workspace_id} AND entity_id = ${key.entity_id}
         AND attribute_id = ${key.attribute_id} AND locale = ${key.locale}
-        AND channel = ${key.channel} AND provider = ${key.provider}
+        AND catalog = ${key.catalog} AND channel = ${key.channel} AND provider = ${key.provider}
       ORDER BY status = 'proposed' DESC, created_at DESC, id DESC LIMIT 1
     `.catch(normalizePostgresError);
     return rows[0] ?? null;
@@ -113,7 +114,8 @@ export class PostgresAiDatabase extends PostgresDatabaseBase implements AiDataba
           SELECT 1 FROM ai_proposal kept
           WHERE kept.workspace_id = ai_proposal.workspace_id AND kept.entity_id = ${toEntity}
             AND kept.attribute_id = ai_proposal.attribute_id AND kept.locale = ai_proposal.locale
-            AND kept.channel = ai_proposal.channel AND kept.provider = ai_proposal.provider
+            AND kept.catalog = ai_proposal.catalog AND kept.channel = ai_proposal.channel
+            AND kept.provider = ai_proposal.provider
             AND kept.status = 'proposed')
     `.catch(normalizePostgresError);
     await this.sql`

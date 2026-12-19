@@ -47,7 +47,7 @@ export type AiProposalDb = {
 /** Where one provider proposes a value. */
 export type AiProposalKey = Pick<
   AiProposalDb,
-  'workspace_id' | 'entity_id' | 'attribute_id' | 'locale' | 'channel' | 'provider'
+  'workspace_id' | 'entity_id' | 'attribute_id' | 'locale' | 'catalog' | 'channel' | 'provider'
 >;
 
 export type AiProposalQuery = {

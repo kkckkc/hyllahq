@@ -95,6 +95,8 @@ export const createGenerateContentJob = (
         if (
           (await rightOnRecord(db, access, workspaceId, entityId, 'data.edit', {
             locale: payload.locale,
+            catalog: '',
+            channel: payload.channel,
             attributeGroups: groups.get(attribute.id) ?? []
           })) !== 'allowed' ||
           !readable(attribute.id, payload.locale)

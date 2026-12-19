@@ -1,3 +1,4 @@
+import { sameScope, scopeOfAddress } from '../values/valueScope';
 import { recordAudit, snapshot } from '../audit/auditService';
 import type { MigrationReport } from '@hyllahq/api-types/variantDefinitionsContract';
 import type { DatabaseAdapter } from '../../db/database';
@@ -61,8 +62,7 @@ const plan = async (
       candidate =>
         candidate.entity_id === entityId &&
         candidate.attribute_id === attributeId &&
-        candidate.locale === '' &&
-        candidate.channel === '' &&
+        sameScope(candidate, scopeOfAddress({})) &&
         candidate.state === 'active'
     );
     return (matches.find(candidate => candidate.source === 'ui') ?? matches[0])?.value;

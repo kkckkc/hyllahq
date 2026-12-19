@@ -67,6 +67,7 @@ const candidate = async (entity: string, attribute: string, source: string) =>
     entity_id: entity,
     attribute_id: ids[attribute]!,
     locale: '',
+    catalog: '',
     channel: '',
     source
   });

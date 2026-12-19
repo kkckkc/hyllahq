@@ -46,6 +46,8 @@ export class PostgresCatalogsDatabase extends PostgresDatabaseBase implements Ca
       OR EXISTS (
         SELECT 1 FROM member_grant_catalog
         WHERE workspace_id = ${workspaceId} AND catalog_code = ${code})
+      OR EXISTS (
+        SELECT 1 FROM value_candidate WHERE workspace_id = ${workspaceId} AND catalog = ${code})
     `.catch(normalizePostgresError);
     return rows.length > 0;
   }

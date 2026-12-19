@@ -226,6 +226,7 @@ for (const { driver, create, skip } of databases) {
           request_id: request.id,
           attribute_id: name,
           locale: 'sv-SE',
+          catalog: '',
           channel: '',
           value: 'Jacka',
           base_value: null
@@ -276,6 +277,7 @@ for (const { driver, create, skip } of databases) {
         entity_id: entityId,
         attribute_id: attributeId,
         locale: 'sv-SE',
+        catalog: '',
         channel: '',
         source_value: 'Jacket',
         source_sequence: 1,
@@ -365,6 +367,7 @@ for (const { driver, create, skip } of databases) {
             entity_id: a,
             attribute_id: name,
             locale: 'sv-SE',
+            catalog: '',
             channel: ''
           })
         ).toEqual({ job: sent, item: returned });
@@ -373,6 +376,7 @@ for (const { driver, create, skip } of databases) {
             entity_id: b,
             attribute_id: name,
             locale: 'sv-SE',
+            catalog: '',
             channel: ''
           })
         ).toBeNull();

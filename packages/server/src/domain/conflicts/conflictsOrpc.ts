@@ -1,3 +1,4 @@
+import { sameScope } from '../values/valueScope';
 import { conflictsContract } from '@hyllahq/api-types/conflictsContract';
 import { UI_SOURCE } from '@hyllahq/api-types/attributeOwnership';
 import type { Access } from '@hyllahq/api-types/permissions';
@@ -194,6 +195,8 @@ const router = base.router({
         true,
         {
           locale: conflict.locale,
+          catalog: conflict.catalog,
+          channel: conflict.channel,
           attributeGroups: groups.get(conflict.attribute_id) ?? []
         }
       );

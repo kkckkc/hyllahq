@@ -1,3 +1,4 @@
+import { rebuildAllProjections } from '../values/valueService';
 import { refreshAllCompleteness } from '../completeness/completenessService';
 import {
   type Channel,
@@ -289,8 +290,12 @@ const router = base.router({
               new: channelState(updated)
             }
           ]);
-          // The locales a channel serves decide what its records are scored on
-          if (updated.locale_codes.join() !== existing.locale_codes.join()) {
+          if (updated.catalog_code !== existing.catalog_code) {
+            // The channel shows the content of its catalog. Also rescores completeness
+            await rebuildAllProjections(tx, input.workspace);
+            await refreshAllCompleteness(tx, input.workspace);
+          } else if (updated.locale_codes.join() !== existing.locale_codes.join()) {
+            // The locales a channel serves decide what its records are scored on
             await refreshAllCompleteness(tx, input.workspace);
           }
           return toChannel(updated);

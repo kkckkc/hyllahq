@@ -1,3 +1,4 @@
+import { sameScope, scopeKey, sourceScope, type ValueScope } from '../values/valueScope';
 import { createAssistant } from '../translationMemory/assistance';
 import type { TranslationAssistance } from '@hyllahq/api-types/translationsContract';
 import type { Access, GrantScope } from '@hyllahq/api-types/permissions';
@@ -118,18 +119,20 @@ export const listLanguages = async (
   return languages;
 };
 
-type Cursor = Pick<TranslationWorkRow, 'entity_id' | 'attribute_id' | 'channel'>;
+type Cursor = Pick<TranslationWorkRow, 'entity_id' | 'attribute_id' | 'catalog' | 'channel'>;
 
 const encodeCursor = (row: Cursor) =>
-  Buffer.from(JSON.stringify([row.entity_id, row.attribute_id, row.channel])).toString('base64url');
+  Buffer.from(JSON.stringify([row.entity_id, row.attribute_id, row.catalog, row.channel])).toString(
+    'base64url'
+  );
 
 const decodeCursor = (cursor: string): Cursor => {
   try {
-    const [entity_id, attribute_id, channel] = JSON.parse(
+    const [entity_id, attribute_id, catalog, channel] = JSON.parse(
       Buffer.from(cursor, 'base64url').toString()
     ) as unknown[];
-    if ([entity_id, attribute_id, channel].every(part => typeof part === 'string')) {
-      return { entity_id, attribute_id, channel } as Cursor;
+    if ([entity_id, attribute_id, catalog, channel].every(part => typeof part === 'string')) {
+      return { entity_id, attribute_id, catalog, channel } as Cursor;
     }
   } catch {
     // Reported below
@@ -201,20 +204,14 @@ export const describe = async (
     attributes.map(attribute => [attribute.id, attribute])
   );
 
-  // What each record shows at a locale and channel, read once for every row that needs it
+  // What each record shows at a locale and a catalog or channel, read once for every row that needs it
   const shown = new Map<string, Promise<Awaited<ReturnType<typeof readValues>>>>();
-  const valuesAt = (entityId: string, at: string, channel: string) => {
-    const key = JSON.stringify([entityId, at, channel]);
+  const valuesAt = (entityId: string, scope: ValueScope) => {
+    const key = `${entityId}|${scopeKey(scope)}`;
     if (!shown.has(key)) {
       shown.set(
         key,
-        readValues(
-          db,
-          workspace,
-          entityId,
-          { locale: at, channel },
-          { readable: reaches(entityId) }
-        )
+        readValues(db, workspace, entityId, scope, { readable: reaches(entityId) })
       );
     }
     return shown.get(key)!;
@@ -224,10 +221,13 @@ export const describe = async (
   for (const row of rows) {
     const attribute = attributeById.get(row.attribute_id);
     if (attribute === undefined || !TRANSLATABLE.has(attribute.type)) continue;
-    const source = (await valuesAt(row.entity_id, locale.fallback_code, row.channel)).find(
+    const { catalog, channel } = row;
+    const source = (
+      await valuesAt(row.entity_id, { locale: locale.fallback_code, catalog, channel })
+    ).find(
       value => value.attribute_id === row.attribute_id
     );
-    const target = (await valuesAt(row.entity_id, locale.code, row.channel)).find(
+    const target = (await valuesAt(row.entity_id, { locale: locale.code, catalog, channel })).find(
       value => value.attribute_id === row.attribute_id && value.fallback === null
     );
     let previous: TranslationItem['previous_source'] = null;
@@ -236,8 +236,7 @@ export const describe = async (
       const own = (await db.values.listCandidates(workspace, [row.entity_id])).find(
         candidate =>
           candidate.attribute_id === row.attribute_id &&
-          candidate.locale === locale.code &&
-          candidate.channel === row.channel &&
+          sameScope(candidate, { locale: locale.code, catalog, channel }) &&
           candidate.state === 'active' &&
           candidate.source_sequence !== null
       );
@@ -246,8 +245,7 @@ export const describe = async (
           workspace,
           chain,
           row.attribute_id,
-          own.source_locale ?? locale.fallback_code,
-          row.channel,
+          await sourceScope(db, workspace, own.source_locale ?? locale.fallback_code, row),
           own.source_sequence!
         );
       }
@@ -266,6 +264,7 @@ export const describe = async (
         type: attribute.type as 'text' | 'rich_text',
         max_length: config.max_length ?? null
       },
+      catalog: toApi(row.catalog),
       channel: toApi(row.channel),
       status: row.status === 'outdated' ? 'outdated' : 'missing',
       source: { locale: locale.fallback_code, value: source?.value ?? null },
@@ -289,6 +288,7 @@ export const saveTranslation = async (
     locale: string;
     entity_id: string;
     attribute_id: string;
+    catalog: string;
     channel: string;
     value: unknown;
   }
@@ -308,6 +308,7 @@ export const saveTranslation = async (
         {
           attribute_id: input.attribute_id,
           locale: input.locale,
+          catalog: input.catalog,
           channel: input.channel,
           value: input.value
         }
@@ -323,6 +324,7 @@ export const saveTranslation = async (
       entityId: input.entity_id,
       attributeId: input.attribute_id,
       locale: input.locale,
+      catalog: toStored(input.catalog),
       channel: toStored(input.channel),
       source: 'ui'
     },
@@ -337,9 +339,10 @@ export const translationAssistance = async (
   db: DatabaseAdapter,
   access: Access,
   workspace: string,
-  input: { locale: string; entity_id: string; attribute_id: string; channel: string }
+  input: { entity_id: string; attribute_id: string } & ValueScope
 ): Promise<TranslationAssistance> => {
   const locale = await requireTranslatable(db, workspace, input.locale);
+  const catalog = toStored(input.catalog);
   const channel = toStored(input.channel);
   const reaches = await valueReachesOf(db, access, workspace, [input.entity_id]);
   const source = (
@@ -347,7 +350,7 @@ export const translationAssistance = async (
       db,
       workspace,
       input.entity_id,
-      { locale: locale.fallback_code, channel },
+      { locale: locale.fallback_code, catalog, channel },
       { readable: reaches(input.entity_id) }
     )
   ).find(value => value.attribute_id === input.attribute_id)?.value;
@@ -362,6 +365,7 @@ export const translationAssistance = async (
   const hits = await assistant.memory({
     entity_id: input.entity_id,
     attribute_id: input.attribute_id,
+    catalog,
     channel,
     source
   });

@@ -122,7 +122,7 @@ export const registerCatalogTools = (server: McpServer, context: ToolContext) =>
     {
       description:
         'One record, found by id or by external identifier: its values as they resolve for a ' +
-        'locale and channel (inherited ones included), the values it sets itself in every ' +
+        'locale and a channel or catalog (inherited ones included), the values it sets itself in every ' +
         `locale, its identifiers and its variants. '${unscoped}' means not scoped.`,
       inputSchema: z.object({
         id: z.string().optional(),
@@ -131,11 +131,15 @@ export const registerCatalogTools = (server: McpServer, context: ToolContext) =>
           .optional()
           .describe('Such as {"system": "gtin", "id": "..."}; used when id is left out'),
         locale: z.string().default(unscoped).describe('Needed to see localised values'),
+        catalog: z
+          .string()
+          .default(unscoped)
+          .describe('Not with a channel, which shows the content of its catalog'),
         channel: z.string().default(unscoped)
       }),
       annotations: readOnly
     },
-    ({ id, identifier, locale, channel }) =>
+    ({ id, identifier, locale, catalog, channel }) =>
       toolResult(async () => {
         const match = id !== undefined ? { id } : identifier && { identifier };
         if (!match) {
@@ -145,7 +149,13 @@ export const registerCatalogTools = (server: McpServer, context: ToolContext) =>
         if (!record) throw new ORPCError('NOT_FOUND', { message: 'Record not found' });
         const { codeOf } = await attributeCodes(context);
         const attribute = (attributeId: string) => codeOf.get(attributeId) ?? attributeId;
-        const resolved = await context.values.list({ workspace, id: record.id, locale, channel });
+        const resolved = await context.values.list({
+          workspace,
+          id: record.id,
+          locale,
+          catalog,
+          channel
+        });
         const tree = await context.entities.tree({ workspace, id: record.id });
         const { values: own = [], ...entity } = record;
         return {
@@ -160,6 +170,7 @@ export const registerCatalogTools = (server: McpServer, context: ToolContext) =>
           own_values: own.map(value => ({
             attribute: attribute(value.attribute_id),
             locale: value.locale,
+            catalog: value.catalog,
             channel: value.channel,
             value: value.value
           })),

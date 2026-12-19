@@ -1,3 +1,4 @@
+import { scopeKey, type ValueScope } from '../values/valueScope';
 import { isDeferred } from '../../utils/deferredRefresh';
 import type { DatabaseAdapter } from '../../db/database';
 import { loadChannelDelivery } from '../assets/channelAssetService';
@@ -79,6 +80,8 @@ export type RequiredCell = {
   valueLocale: string;
   /** Where the value is stored: '' when the attribute is not channel specific. */
   valueChannel: string;
+  /** The catalog whose content also counts: '' when not scopable, or the channel is in none. */
+  valueCatalog: string;
 };
 
 /** The values an entity must have, by channel and locale, as its type and family require them. */
@@ -114,7 +117,8 @@ export const requiredCells = (context: CompletenessContext, entity: EntityDb): R
         channel: channel.code,
         rowLocale,
         valueLocale: attribute.localizable ? rowLocale : '',
-        valueChannel: attribute.scopable ? channel.code : ''
+        valueChannel: attribute.scopable ? channel.code : '',
+        valueCatalog: attribute.scopable ? (channel.catalog_code ?? '') : ''
       });
     }
   }
@@ -224,9 +228,20 @@ const requiredRuleCells = async (
   return cells;
 };
 
+/** Where a value fills a cell: at the channel, for the catalog of the channel, or shared. */
+export const scopesOfCell = ({
+  valueLocale: locale,
+  valueCatalog: catalog,
+  valueChannel: channel
+}: RequiredCell): ValueScope[] => [
+  { locale, catalog: '', channel },
+  { locale, catalog, channel: '' },
+  { locale, catalog: '', channel: '' }
+];
+
 /**
  * Scores one entity. A value counts when the entity or a variant parent holds an active value at
- * the exact address, or one that is not channel specific. A locale fallback does not count, so a
+ * the exact address, for the catalog of the channel, or shared. A locale fallback does not count, so a
  * missing translation shows as missing.
  */
 export const scoreEntity = async (
@@ -245,12 +260,11 @@ export const scoreEntity = async (
     (await db.values.listCandidates(workspaceId, chain))
       .filter(candidate => candidate.state === 'active' && !isEmpty(candidate.value))
       .map(
-        candidate => `${candidate.attribute_id}\u0000${candidate.locale}\u0000${candidate.channel}`
+        candidate => `${candidate.attribute_id}\u0000${scopeKey(candidate)}`
       )
   );
   const has = (cell: RequiredCell) =>
-    filled.has(`${cell.attributeId}\u0000${cell.valueLocale}\u0000${cell.valueChannel}`) ||
-    filled.has(`${cell.attributeId}\u0000${cell.valueLocale}\u0000`);
+    scopesOfCell(cell).some(scope => filled.has(`${cell.attributeId}\u0000${scopeKey(scope)}`));
 
   const rows = new Map<string, CompletenessRow>();
   const rowOf = (channel: string, locale: string) => {

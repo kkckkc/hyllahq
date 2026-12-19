@@ -1,3 +1,4 @@
+import { scopeOfAddress } from '../values/valueScope';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { AttributeValueError } from '@hyllahq/api-types/attributeTypes/definition';
@@ -46,7 +47,7 @@ export const shownValue = async (
     db,
     workspaceId,
     address.entityId,
-    { locale: address.locale ?? '', channel: address.channel ?? '' },
+    scopeOfAddress(address),
     { readable }
   );
   return values.find(value => value.attribute_id === address.attributeId)?.value ?? null;
@@ -99,7 +100,7 @@ export const askValue = async (
     db,
     workspaceId,
     target.entityId,
-    { locale: target.locale || (await mainLocale(db, workspaceId)), channel: target.channel ?? '' },
+    { ...scopeOfAddress(target), locale: target.locale || (await mainLocale(db, workspaceId)) },
     { readable }
   );
   const request = {
@@ -111,6 +112,7 @@ export const askValue = async (
       config: attribute.config
     },
     locale: toApi(target.locale ?? ''),
+    catalog: toApi(target.catalog ?? ''),
     channel: toApi(target.channel ?? ''),
     values: Object.fromEntries(
       shown.flatMap(value => {
@@ -153,8 +155,7 @@ export const askValue = async (
     workspace_id: workspaceId,
     entity_id: target.entityId,
     attribute_id: target.attributeId,
-    locale: target.locale ?? '',
-    channel: target.channel ?? '',
+    ...scopeOfAddress(target),
     provider: provider.code,
     model: suggestion.model,
     value,
@@ -216,6 +217,7 @@ const applyProposal = async (
     entityId: proposal.entity_id,
     attributeId: proposal.attribute_id,
     locale: proposal.locale,
+    catalog: proposal.catalog,
     channel: proposal.channel,
     source: aiSource(proposal.provider)
   };
@@ -254,6 +256,7 @@ export const reviewProposal = async (
         entityId: proposal.entity_id,
         attributeId: proposal.attribute_id,
         locale: proposal.locale,
+        catalog: proposal.catalog,
         channel: proposal.channel
       });
       if (!isDeepStrictEqual(now, proposal.base_value)) throw new SuggestionStaleError();

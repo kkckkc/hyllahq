@@ -64,6 +64,7 @@ for (const { driver, create, skip } of databases) {
       entity_id: entityId,
       attribute_id: null,
       locale: '',
+      catalog: '',
       channel: '',
       created_by: null,
       resolved_by: null,
@@ -83,7 +84,7 @@ for (const { driver, create, skip } of databases) {
 
     it('keeps the threads of a record and their comments, oldest first', async () => {
       const older = thread(first, 1);
-      const newer = { ...thread(first, 2), attribute_id: 'attr', locale: 'en', channel: 'web' };
+      const newer = { ...thread(first, 2), attribute_id: 'attr', locale: 'en', catalog: '', channel: 'web' };
       await db.comments.insertThread(newer);
       await db.comments.insertThread(older);
       const reply = comment(older.id, 4);

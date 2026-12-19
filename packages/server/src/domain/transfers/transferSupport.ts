@@ -1,3 +1,4 @@
+import { loadCatalogOf, type ValueScope } from '../values/valueScope';
 import { randomUUID } from 'node:crypto';
 import {
   type Access,

@@ -63,7 +63,12 @@ const writable = async (context: Context, workspace: string, ids: string[], dism
       row.entity_id,
       'data.edit',
       true,
-      { locale: row.locale, attributeGroups: groups.get(row.attribute_id) ?? [] }
+      {
+        locale: row.locale,
+        catalog: row.catalog,
+        channel: row.channel,
+        attributeGroups: groups.get(row.attribute_id) ?? []
+      }
     );
   }
   return rows;
@@ -109,6 +114,7 @@ const router = base.router({
             title: titles.get(row.entity_id) ?? null,
             attribute_id: row.attribute_id,
             locale: row.locale,
+            catalog: row.catalog,
             channel: row.channel,
             currency: row.currency,
             value: row.value,

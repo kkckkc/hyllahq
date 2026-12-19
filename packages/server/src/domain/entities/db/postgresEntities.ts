@@ -292,28 +292,38 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
 
   /**
    * That the row `s` is what the asked locale and channel read on its entity: its own value at
-   * them, or one without locale or channel that nothing more specific replaces.
+   * them or for the catalog of the channel, or one without locale, channel or catalog that nothing
+   * more specific replaces.
    */
-  private scopeCondition({ locale, channel }: EntityMatchFilter) {
+  private scopeCondition(workspaceId: string, { locale, channel }: EntityMatchFilter) {
     if (locale === undefined && channel === undefined) return this.sql``;
+    const none = this.sql`FALSE`;
+    // The catalog the channel is in, which is the same for every row
+    const catalog = this.sql`COALESCE((SELECT h.catalog_code FROM channel h
+      WHERE h.workspace_id = ${workspaceId} AND h.code = ${channel ?? ''}), '')`;
     const betterLocale =
       locale === undefined
-        ? this.sql`FALSE`
+        ? none
         : this.sql`(s.locale = '' AND o.locale = ${locale} AND ${
             channel === undefined
-              ? this.sql`o.channel = s.channel`
-              : this.sql`o.channel IN (${channel}, '')`
+              ? this.sql`o.channel = s.channel AND o.catalog = s.catalog`
+              : this.sql`o.channel IN (${channel}, '') AND o.catalog IN (${catalog}, '')`
           })`;
-    const betterChannel =
+    const betterScope =
       channel === undefined
-        ? this.sql`FALSE`
-        : this.sql`(o.locale = s.locale AND s.channel = '' AND o.channel = ${channel})`;
+        ? none
+        : this.sql`(o.locale = s.locale AND s.channel = '' AND (o.channel = ${channel}
+            OR (s.catalog = '' AND o.catalog <> '' AND o.catalog = ${catalog})))`;
     return this.sql`
       ${locale === undefined ? this.sql`` : this.sql`AND s.locale IN (${locale}, '')`}
-      ${channel === undefined ? this.sql`` : this.sql`AND s.channel IN (${channel}, '')`}
+      ${
+        channel === undefined
+          ? this.sql``
+          : this.sql`AND s.channel IN (${channel}, '') AND s.catalog IN (${catalog}, '')`
+      }
       AND NOT EXISTS (SELECT 1 FROM search_value o
         WHERE o.workspace_id = s.workspace_id AND o.entity_id = s.entity_id
-          AND o.attribute_id = s.attribute_id AND (${betterLocale} OR ${betterChannel}))`;
+          AND o.attribute_id = s.attribute_id AND (${betterLocale} OR ${betterScope}))`;
   }
 
   /** That the record `e`, or a variant below it, holds a matching value. */
@@ -341,7 +351,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
               ? this.sql`AND s.value_key <= ${max}`
               : this.sql`AND s.number <= ${atMost}`
         }
-        ${this.scopeCondition(filter)}
+        ${this.scopeCondition(workspaceId, filter)}
         ${this.reachFilter(filter, this.sql`s`, this.sql`s.root_id`)})
       AND ${this.inFamily(attribute_id)}`;
   }
@@ -535,7 +545,7 @@ export class PostgresEntitiesDatabase extends PostgresDatabaseBase implements En
       SELECT s.value_key AS value, COUNT(DISTINCT s.root_id)::int AS count FROM search_value s
       WHERE s.workspace_id = ${workspaceId} AND s.attribute_id = ${facetId}
         AND s.value_key IS NOT NULL
-        ${this.scopeCondition(filter)}
+        ${this.scopeCondition(workspaceId, filter)}
         ${this.reachFilter(filter, this.sql`s`, this.sql`s.root_id`)}
         AND s.root_id IN (SELECT e.id FROM entity e WHERE ${where} AND ${this.inFamily(facetId)})
       GROUP BY s.value_key ORDER BY count DESC, value

@@ -42,3 +42,25 @@ export const loadCatalogOf = async (db: DatabaseAdapter, workspaceId: string) =>
     channel === '' ? catalog : (channels.get(channel) ?? '');
 };
 export type CatalogOf = Awaited<ReturnType<typeof loadCatalogOf>>;
+
+/** The catalog whose content a scope shows: its own or, for a channel, the one the channel is in. */
+export const effectiveCatalog = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  { catalog = '', channel = '' }: Partial<ValueScope>
+) =>
+  channel === ''
+    ? catalog
+    : ((await db.locales.getChannel(workspaceId, channel))?.catalog_code ?? '');
+
+/** Where the source of a translation is looked for: at its own scope or a wider one. */
+export const sourceScope = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  locale: string,
+  scope: Partial<Pick<ValueScope, 'catalog' | 'channel'>>
+): Promise<ValueScope> => ({
+  locale,
+  catalog: await effectiveCatalog(db, workspaceId, scope),
+  channel: scope.channel ?? ''
+});

@@ -1,3 +1,4 @@
+import type { ValueScope } from '../../values/valueScope';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import type {
   TranslationCounts,
@@ -22,24 +23,24 @@ export class PostgresTranslationsDatabase
   private work(workspaceId: string, { locale, sourceLocale, ...scope }: TranslationScope) {
     const sql = this.sql;
     return sql`WITH src AS (
-        SELECT v.entity_id, v.attribute_id, v.channel FROM value_candidate v
+        SELECT v.entity_id, v.attribute_id, v.catalog, v.channel FROM value_candidate v
         WHERE v.workspace_id = ${workspaceId} AND v.locale = ${sourceLocale} AND v.state = 'active'
         UNION
-        SELECT o.entity_id, o.attribute_id, o.channel FROM outdated_translation o
+        SELECT o.entity_id, o.attribute_id, o.catalog, o.channel FROM outdated_translation o
         WHERE o.workspace_id = ${workspaceId} AND o.locale = ${locale}
       ),
       work AS (
-        SELECT s.entity_id, e.entity_type_id, s.attribute_id, s.channel,
+        SELECT s.entity_id, e.entity_type_id, s.attribute_id, s.catalog, s.channel,
           CASE
             WHEN EXISTS (SELECT 1 FROM outdated_translation o
               WHERE o.workspace_id = ${workspaceId} AND o.entity_id = s.entity_id
                 AND o.attribute_id = s.attribute_id AND o.locale = ${locale}
-                AND o.channel = s.channel)
+                AND o.catalog = s.catalog AND o.channel = s.channel)
               THEN 'outdated'
             WHEN EXISTS (SELECT 1 FROM value_candidate t
               WHERE t.workspace_id = ${workspaceId} AND t.entity_id = s.entity_id
                 AND t.attribute_id = s.attribute_id AND t.locale = ${locale}
-                AND t.channel = s.channel AND t.state = 'active')
+                AND t.catalog = s.catalog AND t.channel = s.channel AND t.state = 'active')
               THEN 'done'
             ELSE 'missing'
           END AS status,
@@ -47,12 +48,12 @@ export class PostgresTranslationsDatabase
             JOIN change_request_item ci ON ci.request_id = r.id
             WHERE r.workspace_id = ${workspaceId} AND r.entity_id = s.entity_id
               AND r.status = 'pending' AND ci.attribute_id = s.attribute_id
-              AND ci.locale = ${locale} AND ci.channel = s.channel
+              AND ci.locale = ${locale} AND ci.catalog = s.catalog AND ci.channel = s.channel
             ORDER BY r.created_at DESC, r.id LIMIT 1) AS change_request_id,
           EXISTS (SELECT 1 FROM translation_job_item j
             WHERE j.workspace_id = ${workspaceId} AND j.entity_id = s.entity_id
               AND j.attribute_id = s.attribute_id AND j.locale = ${locale}
-              AND j.channel = s.channel AND j.status = 'sent') AS at_service
+              AND j.catalog = s.catalog AND j.channel = s.channel AND j.status = 'sent') AS at_service
         FROM src s
         JOIN entity e ON e.workspace_id = ${workspaceId} AND e.id = s.entity_id
         JOIN attribute a ON a.workspace_id = ${workspaceId} AND a.id = s.attribute_id
@@ -68,7 +69,10 @@ export class PostgresTranslationsDatabase
                 WHERE ce.workspace_id = ${workspaceId}
                   AND ce.catalog_code = ANY(${[...scope.inCatalogs]}::text[])
               UNION SELECT c.id FROM d JOIN entity c ON c.parent_id = d.id
-                WHERE c.workspace_id = ${workspaceId}) SELECT id FROM d)`
+                WHERE c.workspace_id = ${workspaceId}) SELECT id FROM d)
+              AND (s.catalog = ANY(${[...scope.inCatalogs]}::text[]) OR s.channel IN (
+                SELECT h.code FROM channel h WHERE h.workspace_id = ${workspaceId}
+                  AND h.catalog_code = ANY(${[...scope.inCatalogs]}::text[])))`
           }
           ${
             scope.attributeIds === undefined
@@ -104,16 +108,17 @@ export class PostgresTranslationsDatabase
     const sql = this.sql;
     const rows = await sql<TranslationWorkRow[]>`
       ${this.work(workspaceId, filter)}
-      SELECT entity_id, entity_type_id, attribute_id, channel, status, change_request_id FROM work
+      SELECT entity_id, entity_type_id, attribute_id, catalog, channel, status, change_request_id
+      FROM work
       WHERE status = ANY(${[...filter.statuses]}::text[]) AND ${this.stage(filter.stage)}
         ${
           filter.after === undefined
             ? sql``
-            : sql`AND (entity_id, attribute_id, channel) >
+            : sql`AND (entity_id, attribute_id, catalog, channel) >
                 (${filter.after.entity_id}::text, ${filter.after.attribute_id}::text,
-                 ${filter.after.channel}::text)`
+                 ${filter.after.catalog}::text, ${filter.after.channel}::text)`
         }
-      ORDER BY entity_id, attribute_id, channel LIMIT ${filter.limit}
+      ORDER BY entity_id, attribute_id, catalog, channel LIMIT ${filter.limit}
     `.catch(normalizePostgresError);
     return [...rows];
   }
@@ -137,8 +142,7 @@ export class PostgresTranslationsDatabase
     workspaceId: string,
     chain: readonly string[],
     attributeId: string,
-    locale: string,
-    channel: string,
+    { locale, catalog, channel }: ValueScope,
     sequence: number
   ) {
     const rows = await this.sql<{ new_value: unknown }[]>`
@@ -146,7 +150,7 @@ export class PostgresTranslationsDatabase
       JOIN change_set s ON s.id = c.change_set_id
       WHERE s.workspace_id = ${workspaceId} AND c.entity_id = ANY(${[...chain]}::text[])
         AND c.attribute_id = ${attributeId} AND c.locale = ${locale}
-        AND c.channel IN (${channel}, '') AND s.sequence <= ${sequence}
+        AND c.catalog IN (${catalog}, '') AND c.channel IN (${channel}, '') AND s.sequence <= ${sequence}
       ORDER BY s.sequence DESC, c.ordinal DESC LIMIT 1
     `.catch(normalizePostgresError);
     return rows[0] === undefined ? null : { value: rows[0].new_value };
@@ -164,10 +168,11 @@ export class PostgresTranslationsDatabase
     for (const item of items) {
       await sql`
         INSERT INTO translation_job_item (job_id, key, workspace_id, entity_id, attribute_id,
-          locale, channel, source_value, source_sequence, status, value, details,
+          locale, catalog, channel, source_value, source_sequence, status, value, details,
           change_request_id, error, returned_at)
         VALUES (${item.job_id}, ${item.key}, ${item.workspace_id}, ${item.entity_id},
-          ${item.attribute_id}, ${item.locale}, ${item.channel}, ${this.json(item.source_value)},
+          ${item.attribute_id}, ${item.locale}, ${item.catalog}, ${item.channel},
+          ${this.json(item.source_value)},
           ${item.source_sequence}, ${item.status}, ${this.nullableJson(item.value)},
           ${this.nullableJson(item.details)}, ${item.change_request_id}, ${item.error},
           ${item.returned_at})
@@ -292,13 +297,13 @@ export class PostgresTranslationsDatabase
 
   async latestReturned(
     workspaceId: string,
-    address: { entity_id: string; attribute_id: string; locale: string; channel: string }
+    address: { entity_id: string; attribute_id: string } & ValueScope
   ) {
     const rows = await this.sql<TranslationJobItemDb[]>`
       SELECT * FROM translation_job_item
       WHERE workspace_id = ${workspaceId} AND entity_id = ${address.entity_id}
         AND attribute_id = ${address.attribute_id} AND locale = ${address.locale}
-        AND channel = ${address.channel} AND status IN ('applied', 'submitted')
+        AND catalog = ${address.catalog} AND channel = ${address.channel} AND status IN ('applied', 'submitted')
       ORDER BY returned_at DESC, job_id DESC LIMIT 1
     `.catch(normalizePostgresError);
     const item = rows[0];

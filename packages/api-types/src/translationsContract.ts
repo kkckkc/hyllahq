@@ -2,7 +2,7 @@ import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { access } from './accessMeta';
 import { localeCodeSchema } from './localesContract';
-import { scopeSchema } from './valuesContract';
+import { scopeSchema, unscoped } from './valuesContract';
 
 export const TRANSLATION_QUEUE_STATUSES = [
   'todo',

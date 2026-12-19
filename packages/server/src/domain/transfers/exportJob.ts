@@ -1,3 +1,4 @@
+import { scopeOfAddress } from '../values/valueScope';
 import {
   EXPORT_JOB_TYPE,
   type ExportPayload,
@@ -60,6 +61,7 @@ export const createExportJob = (db: DatabaseAdapter): JobDefinition<ExportPayloa
       attributes.push(attribute);
     }
     const columns = exportColumns(attributes, payload.locales);
+    const catalog = toStoredScope(payload.content_catalog);
     const channel = toStoredScope(payload.channel);
     const system = payload.identifier_system;
     const filter: EntityFilter = payload.catalog === undefined ? {} : { catalog: payload.catalog };
@@ -122,9 +124,10 @@ export const createExportJob = (db: DatabaseAdapter): JobDefinition<ExportPayloa
               tx,
               workspaceId,
               id,
-              { locale, channel },
+              { locale, catalog, channel },
               {
-                readable: (attributeId, at) => rights.value(at, groups.get(attributeId) ?? [])
+                readable: (attributeId, at) =>
+                  rights.value(scopeOfAddress({ locale: at }), groups.get(attributeId) ?? [])
               }
             )) {
               values.set(`${value.attribute_id}@${locale}`, value.value);

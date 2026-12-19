@@ -1,3 +1,4 @@
+import type { ValueScope } from './valueScope';
 import { unscoped, valuesContract } from '@hyllahq/api-types/valuesContract';
 import { implement, ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
@@ -29,6 +30,17 @@ const base = implement(valuesContract).$context<Context>().use(enforceAccess);
 /** The API says `*` for not scoped; storage says `''`. */
 export const toStored = (scope: string) => (scope === unscoped ? '' : scope);
 export const toApi = (scope: string) => (scope === '' ? unscoped : scope);
+
+const toStoredScope = ({ locale, catalog, channel }: ValueScope): ValueScope => ({
+  locale: toStored(locale),
+  catalog: toStored(catalog),
+  channel: toStored(channel)
+});
+const toApiScope = ({ locale, catalog, channel }: ValueScope): ValueScope => ({
+  locale: toApi(locale),
+  catalog: toApi(catalog),
+  channel: toApi(channel)
+});
 
 /** Who writes through this call: the user, and the API token when it is a token call. */
 export const writeContext = (context: Context, workspaceId: string): WriteContext => ({
@@ -112,7 +124,7 @@ const toApiValue =
     source_locale: source_locale && toApi(source_locale),
     outdated,
     fallback: fallback && { locale: toApi(fallback.locale) },
-    from: { ...from, locale: toApi(from.locale), channel: toApi(from.channel) },
+    from: { ...from, ...toApiScope(from) },
     conflicts: conflicts.map(conflict => ({
       ...conflict,
       provenance: toApiProvenance(conflict.provenance, names)
@@ -123,8 +135,7 @@ const toApiValue =
       policy_from: precedence.policy_from,
       candidates: precedence.candidates.map(candidate => ({
         ...candidate,
-        locale: toApi(candidate.locale),
-        channel: toApi(candidate.channel),
+        ...toApiScope(candidate),
         provenance: toApiProvenance(candidate.provenance, names)
       }))
     }
@@ -173,8 +184,7 @@ const router = base.router({
           input.workspace,
           input.id,
           {
-            locale: toStored(input.locale),
-            channel: toStored(input.channel),
+            ...toStoredScope(input),
             includeDormant: input.include_dormant === 'true'
           },
           { readable }
@@ -201,8 +211,7 @@ const router = base.router({
       return Promise.all(
         visible.map(async candidate => ({
           attribute_id: candidate.attribute_id,
-          locale: toApi(candidate.locale),
-          channel: toApi(candidate.channel),
+          ...toApiScope(candidate),
           source: candidate.source,
           state: candidate.state,
           value: candidate.value,
@@ -227,7 +236,7 @@ const router = base.router({
           context.db,
           input.workspace,
           input.id,
-          { locale: toStored(input.locale), channel: toStored(input.channel) },
+          toStoredScope(input),
           { readable }
         )
       );
@@ -241,8 +250,7 @@ const router = base.router({
 
     set: values.set.handler(async ({ input, context }) => {
       await requireWorkspace(context.db, input.workspace);
-      const locale = toStored(input.locale);
-      const channel = toStored(input.channel);
+      const scope = toStoredScope(input);
       await orBadRequest(
         setValue(
           context.db,
@@ -250,8 +258,7 @@ const router = base.router({
           {
             entityId: input.id,
             attributeId: input.attribute_id,
-            locale,
-            channel,
+            ...scope,
             source: 'ui'
           },
           input.value,
@@ -268,7 +275,7 @@ const router = base.router({
         context.db,
         input.workspace,
         input.id,
-        { locale, channel },
+        scope,
         { readable }
       );
       const match = resolved.find(value => value.attribute_id === input.attribute_id);
@@ -281,8 +288,7 @@ const router = base.router({
         markCurrent(context.db, writeContext(context, input.workspace), {
           entityId: input.id,
           attributeId: input.attribute_id,
-          locale: toStored(input.locale),
-          channel: toStored(input.channel),
+          ...toStoredScope(input),
           source: 'ui'
         })
       );
@@ -295,8 +301,7 @@ const router = base.router({
         removeValue(context.db, writeContext(context, input.workspace), {
           entityId: input.id,
           attributeId: input.attribute_id,
-          locale: toStored(input.locale),
-          channel: toStored(input.channel),
+          ...toStoredScope(input),
           source: 'ui'
         })
       );

@@ -56,6 +56,7 @@ export const etimColumns = (
         column: field,
         attribute_id: attribute.id,
         locale: '*',
+        catalog: '*',
         channel: '*'
       } as Column);
     }

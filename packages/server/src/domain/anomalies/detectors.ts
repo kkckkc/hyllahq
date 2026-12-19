@@ -1,3 +1,4 @@
+import { scopeKey } from '../values/valueScope';
 import type { AnomalyDetail, AnomalyKind } from '@hyllahq/api-types/anomaliesContract';
 import {
   convertMeasurement,
@@ -230,6 +231,7 @@ export const findOutliers = ({ records, attributes, observations }: DetectorInpu
       record.entity_type_id,
       record.family_id,
       observation.locale,
+      observation.catalog,
       observation.channel,
       currency
     );
@@ -256,11 +258,12 @@ export const findSpellingVariants = ({
       !value.includes('\n') &&
       spellingKey(value) !== ''
   );
-  return groupBy(texts, ({ entity_id, attribute_id, locale, channel, value }) =>
+  return groupBy(texts, ({ entity_id, attribute_id, locale, catalog, channel, value }) =>
     key(
       attribute_id,
       records.get(entity_id)!.entity_type_id,
       locale,
+      catalog,
       channel,
       spellingKey(value as string)
     )
@@ -314,8 +317,8 @@ export const findSiblingMismatches = ({
       !axes.get(record.family_id)?.has(attribute_id)
     );
   });
-  return groupBy(compared, ({ entity_id, attribute_id, locale, channel }) =>
-    key(records.get(entity_id)!.parent_id, attribute_id, locale, channel)
+  return groupBy(compared, ({ entity_id, attribute_id, locale, catalog, channel }) =>
+    key(records.get(entity_id)!.parent_id, attribute_id, locale, catalog, channel)
   ).flatMap((group): Finding[] => {
     if (group.length < MIN_SIBLINGS) return [];
     const attribute = attributes.get(group[0]!.attribute_id)!;
@@ -339,7 +342,7 @@ export const findSiblingMismatches = ({
 export const findAnomalies = (input: DetectorInput): Finding[] => {
   const findings = [...findOutliers(input), ...findSpellingVariants(input)];
   const addressOf = ({ observation }: Finding) =>
-    key(observation.entity_id, observation.attribute_id, observation.locale, observation.channel);
+    key(observation.entity_id, observation.attribute_id, scopeKey(observation));
   const found = new Set(findings.map(addressOf));
   return [
     ...findings,

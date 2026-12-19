@@ -206,6 +206,7 @@ for (const { driver, create, skip } of databases) {
         entityId: id,
         attributeId: text.id,
         locale: 'en',
+        catalog: '',
         channel: 'web',
         source: 'ui'
       };
@@ -265,6 +266,7 @@ for (const { driver, create, skip } of databases) {
         entity_id: randomUUID(),
         attribute_id: text.id,
         locale: '',
+        catalog: '',
         channel: '',
         source: 'ui'
       };
@@ -313,7 +315,7 @@ for (const { driver, create, skip } of databases) {
       const id = await entity();
       await set(id, 'ui', 'english', { locale: 'en' });
       await set(id, 'ui', 'svenska', { locale: 'sv-SE' });
-      await set(id, 'ui', 'svenska webb', { locale: 'sv-SE', channel: 'web' });
+      await set(id, 'ui', 'svenska webb', { locale: 'sv-SE', catalog: '', channel: 'web' });
       await set(id, 'ui', 'suomenruotsi', { locale: 'sv-FI' });
 
       expect(await resolved(id)).toEqual({
@@ -326,6 +328,7 @@ for (const { driver, create, skip } of databases) {
       // A channel override for sv-FI is a different address that falls back to sv-SE web
       await set(id, 'erp', 'only in finland', {
         locale: 'sv-FI',
+        catalog: '',
         channel: 'print'
       });
       expect((await resolved(id))?.['sv-FI|print']).toBe('only in finland');
@@ -387,6 +390,7 @@ for (const { driver, create, skip } of databases) {
         entity_id: id,
         attribute_id: text.id,
         locale: '',
+        catalog: '',
         channel: '',
         source: 'import:erp'
       });
@@ -471,7 +475,7 @@ for (const { driver, create, skip } of databases) {
       const size = await entity(model);
       await set(model, 'ui', 'model');
       await set(size, 'erp', 'size', { locale: 'en' });
-      await set(size, 'ui', 'storlek', { locale: 'sv-SE', channel: 'web' });
+      await set(size, 'ui', 'storlek', { locale: 'sv-SE', catalog: '', channel: 'web' });
 
       const before = [await resolved(model), await resolved(size)];
       await db.values.deleteAllResolved('default');

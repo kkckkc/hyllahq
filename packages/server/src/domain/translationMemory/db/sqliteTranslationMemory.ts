@@ -6,8 +6,8 @@ import type {
   TranslationMemoryDatabase
 } from './translationMemoryDatabase';
 
-const COLUMNS = `workspace_id, entity_id, attribute_id, locale, channel, source_locale, source_text,
-  source_normalized, source_length, target_text, origin, updated_at`;
+const COLUMNS = `workspace_id, entity_id, attribute_id, locale, catalog, channel, source_locale,
+  source_text, source_normalized, source_length, target_text, origin, updated_at`;
 
 /** The most runs of three characters of a text the index is searched for. */
 const MAX_SEARCH_TRIGRAMS = 100;
@@ -22,6 +22,7 @@ const paramsOf = (entry: MemoryEntryDb) => [
   entry.entity_id,
   entry.attribute_id,
   entry.locale,
+  entry.catalog,
   entry.channel,
   entry.source_locale,
   entry.source_text,
@@ -55,8 +56,8 @@ export class SqliteTranslationMemoryDatabase
 {
   async remember(entry: MemoryEntryDb) {
     this.run(
-      `INSERT INTO translation_memory (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (workspace_id, entity_id, attribute_id, locale, channel) DO UPDATE SET
+      `INSERT INTO translation_memory (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (workspace_id, entity_id, attribute_id, locale, catalog, channel) DO UPDATE SET
          source_locale = excluded.source_locale, source_text = excluded.source_text,
          source_normalized = excluded.source_normalized, source_length = excluded.source_length,
          target_text = excluded.target_text, origin = excluded.origin,
@@ -67,8 +68,8 @@ export class SqliteTranslationMemoryDatabase
 
   async rememberIfNew(entry: MemoryEntryDb) {
     this.run(
-      `INSERT INTO translation_memory (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (workspace_id, entity_id, attribute_id, locale, channel) DO NOTHING`,
+      `INSERT INTO translation_memory (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (workspace_id, entity_id, attribute_id, locale, catalog, channel) DO NOTHING`,
       paramsOf(entry)
     );
   }
@@ -122,17 +123,24 @@ export class SqliteTranslationMemoryDatabase
   }
 
   async listTranslatedValues(workspaceId: string, after: TranslatedValueKey | null, limit: number) {
-    const key = 'entity_id, attribute_id, locale, channel, source';
+    const key = 'entity_id, attribute_id, locale, catalog, channel, source';
     return this.all(
       `SELECT ${key} FROM value_candidate
        WHERE workspace_id = ? AND state = 'active' AND source_locale IS NOT NULL
-         ${after === null ? '' : `AND (${key}) > (?, ?, ?, ?, ?)`}
+         ${after === null ? '' : `AND (${key}) > (?, ?, ?, ?, ?, ?)`}
        ORDER BY ${key} LIMIT ?`,
       [
         workspaceId,
         ...(after === null
           ? []
-          : [after.entity_id, after.attribute_id, after.locale, after.channel, after.source]),
+          : [
+              after.entity_id,
+              after.attribute_id,
+              after.locale,
+              after.catalog,
+              after.channel,
+              after.source
+            ]),
         limit
       ],
       row => row as unknown as TranslatedValueKey

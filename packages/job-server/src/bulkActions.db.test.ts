@@ -140,6 +140,7 @@ const own = async (entity: string, attribute: string, locale = '', channel = '')
       entity_id: entity,
       attribute_id: attribute,
       locale,
+      catalog: '',
       channel,
       source: 'ui'
     })
@@ -399,7 +400,7 @@ describe('fill empty', () => {
         values: 1,
         failed: 0,
         skipped: { has_value: 1 },
-        samples: [{ entity_id: hat, locale, channel, before: null, after: 'New name' }],
+        samples: [{ entity_id: hat, locale, catalog: '*', channel, before: null, after: 'New name' }],
         skip_samples: [{ entity_id: boot, reason: 'has_value' }]
       });
       expect(await own(hat, name, locale, storedChannel)).toBeUndefined();
@@ -495,6 +496,7 @@ describe('find and replace', () => {
         entity_id: boot,
         attribute_id: attribute,
         locale: '*',
+        catalog: '',
         channel,
         before: value,
         after: value.replace('Old', 'New')

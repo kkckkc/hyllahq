@@ -1,3 +1,4 @@
+import { sourceScope } from '../values/valueScope';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { ORPCError } from '@orpc/server';
@@ -22,7 +23,6 @@ import {
   applyRules,
   rebuildProjection,
   recordValueChange,
-  sourceScope,
   subtree
 } from '../values/valueService';
 import { readTitles } from '../variants/variantTree';

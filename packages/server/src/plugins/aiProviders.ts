@@ -8,6 +8,7 @@ export type SuggestionRequest = {
   };
   /** `*` when the value is not scoped */
   locale: string;
+  catalog: string;
   channel: string;
   /** The values of the record that the user asking may read, by attribute code */
   values: Record<string, unknown>;

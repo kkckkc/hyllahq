@@ -93,7 +93,7 @@ export const createBulkUndoJob = (db: DatabaseAdapter): JobDefinition<BulkUndoPa
           const latest = targetChanges.at(-1)!;
           const field = `${codes.get(address.attributeId) ?? address.attributeId}:${
             address.locale || '*'
-          }:${address.channel || '*'}`;
+          }:${address.catalog || '*'}:${address.channel || '*'}`;
           const skip = (code: string, message: string, failed = false) => {
             problems.push({ entity_id: entityId, field, code, message });
             return { restored: false, failed };
@@ -115,7 +115,7 @@ export const createBulkUndoJob = (db: DatabaseAdapter): JobDefinition<BulkUndoPa
             return { restored: false, failed: false };
           }
           const rights = await recordRights(tx, access, workspaceId, entityId, 'data.edit');
-          if (!rights.value(address.locale, groups.get(address.attributeId) ?? [])) {
+          if (!rights.value(address, groups.get(address.attributeId) ?? [])) {
             return skip('forbidden', SKIP_MESSAGES.forbidden);
           }
 
