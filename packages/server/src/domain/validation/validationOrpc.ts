@@ -24,6 +24,7 @@ const isEmpty = (value: unknown) =>
 type Issue = {
   attribute_id: string;
   locale: string | null;
+  catalog: string | null;
   channel: string | null;
   code: 'required' | 'invalid';
   message: string;

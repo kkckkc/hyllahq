@@ -22,6 +22,13 @@ import {
 import { conflictRevision } from '../conflicts/conflictRevision';
 import { resolveValue } from './resolveValue';
 import { searchValuesOf } from './searchValues';
+import {
+  loadCatalogOf,
+  sameScope,
+  scopeKey,
+  scopeOfAddress,
+  type ValueScope
+} from './valueScope';
 import { findServerAttributeType } from '../attributes/serverAttributeTypes';
 import { reconcileRule, runAllRules, runRules, type ValueFunctions } from '../rules/runRules';
 import type { PrecedenceOutcome } from '@hyllahq/api-types/valuesContract';
@@ -105,6 +112,8 @@ export type ValueAddress = {
   attributeId: string;
   /** Defaults to `''`, not localised */
   locale?: string;
+  /** Defaults to `''`, not specific to a catalog */
+  catalog?: string;
   /** Defaults to `''`, not channel specific */
   channel?: string;
   source: string;
@@ -114,8 +123,7 @@ export const keyOf = (workspaceId: string, address: ValueAddress): CandidateKey 
   workspace_id: workspaceId,
   entity_id: address.entityId,
   attribute_id: address.attributeId,
-  locale: address.locale ?? '',
-  channel: address.channel ?? '',
+  ...scopeOfAddress(address),
   source: address.source
 });
 
@@ -169,7 +177,7 @@ export const uniqueConflict = async (
   db: DatabaseAdapter,
   workspaceId: string,
   attribute: { id: string; type: string; config: unknown },
-  address: { entityId: string; locale?: string; channel?: string },
+  address: { entityId: string } & Partial<ValueScope>,
   value: unknown
 ) => {
   const unique = (attribute.config as { unique?: boolean }).unique === true;
@@ -177,8 +185,7 @@ export const uniqueConflict = async (
   const holders = await db.values.listEntityIdsWithValue(
     workspaceId,
     attribute.id,
-    address.locale ?? '',
-    address.channel ?? '',
+    scopeOfAddress(address),
     value
   );
   const own = new Set(await entityChain(db, workspaceId, address.entityId));
@@ -250,30 +257,32 @@ export const projectValues = async (
       (readable?.(candidate.attribute_id, candidate.locale) ?? true)
   );
 
-  const addresses = new Map<string, { attribute: string; locale: string; channel: string }>();
+  const addresses = new Map<string, { attribute: string; scope: ValueScope }>();
   for (const candidate of candidates) {
-    addresses.set(`${candidate.attribute_id}\u0000${candidate.locale}\u0000${candidate.channel}`, {
+    const { locale, catalog, channel } = candidate;
+    addresses.set(`${candidate.attribute_id}|${scopeKey(candidate)}`, {
       attribute: candidate.attribute_id,
-      locale: candidate.locale,
-      channel: candidate.channel
+      scope: { locale, catalog, channel }
     });
   }
+  const catalogOf = await loadCatalogOf(db, workspaceId);
 
   const resolved: ResolvedValues = {};
-  for (const { attribute, locale, channel } of addresses.values()) {
+  for (const { attribute, scope } of addresses.values()) {
     const result = resolveValue({
       chain,
       candidates: candidates.filter(candidate => candidate.attribute_id === attribute),
-      locale,
-      channel,
+      locale: scope.locale,
+      catalog: catalogOf(scope),
+      channel: scope.channel,
       locales,
-      ...(override ? { fallbacks: override(locale) } : {}),
+      ...(override ? { fallbacks: override(scope.locale) } : {}),
       ...withSources(policies.get(attribute))
     });
     if (result) {
       resolved[attribute] = {
         ...resolved[attribute],
-        [`${locale}|${channel}`]: result.value
+        [scopeKey(scope)]: result.value
       };
     }
   }
@@ -353,6 +362,7 @@ const syncConflicts = async (
     entity_id: key.entity_id,
     attribute_id: key.attribute_id,
     locale: key.locale,
+    catalog: key.catalog,
     channel: key.channel
   };
   const now = new Date();
@@ -422,6 +432,7 @@ export const recordValueChange = async (
     entity_id: key.entity_id,
     attribute_id: key.attribute_id,
     locale: key.locale,
+    catalog: key.catalog,
     channel: key.channel,
     source: key.source,
     old_state: previous?.state ?? null,
@@ -439,6 +450,7 @@ export const recordValueChange = async (
       targetKey: valueTargetKey({
         attributeId: key.attribute_id,
         locale: key.locale,
+        catalog: key.catalog,
         channel: key.channel,
         source: key.source
       }),
@@ -511,6 +523,7 @@ const applyChange = async (
     const describe = (candidate: ValueCandidateDb | null) =>
       candidate && {
         locale: candidate.locale,
+        catalog: candidate.catalog,
         channel: candidate.channel,
         source: candidate.source,
         state: candidate.state,
@@ -544,15 +557,18 @@ const applyChange = async (
     return true;
   });
 
+const ONE_SCOPE = 'A value is for a catalog or for a channel, not for both';
+
 /**
- * A locale or channel is only accepted on an attribute that declares it, and only when it exists.
- * `''` is the explicit address of a value that is not scoped by it.
+ * A locale, catalog or channel is only accepted on an attribute that declares it, and only when it exists.
+ * `''` is the explicit address of a value that is not scoped by it. Catalogs go with channels: an
+ * attribute that varies by channel can also vary by catalog.
  */
 const checkScope = async (
   db: DatabaseAdapter,
   workspaceId: string,
   attribute: { code: string; localizable: boolean; scopable: boolean },
-  { locale = '', channel = '' }: Pick<ValueAddress, 'locale' | 'channel'>
+  { locale = '', catalog = '', channel = '' }: Partial<ValueScope>
 ) => {
   if (locale !== '') {
     if (!attribute.localizable) {
@@ -560,6 +576,15 @@ const checkScope = async (
     }
     if (!(await db.locales.getLocale(workspaceId, locale))) {
       throw new ValueError(`Locale '${locale}' not found`);
+    }
+  }
+  if (catalog !== '') {
+    if (channel !== '') throw new ValueError(ONE_SCOPE);
+    if (!attribute.scopable) {
+      throw new ValueError(`Attribute '${attribute.code}' does not vary by catalog`);
+    }
+    if (!(await db.catalogs.getCatalog(workspaceId, catalog))) {
+      throw new ValueError(`Catalog '${catalog}' not found`);
     }
   }
   if (channel !== '') {
@@ -622,6 +647,28 @@ export const attributeHasOverrides = async (
   return false;
 };
 
+/** The catalog whose content a scope shows: its own or, for a channel, the one the channel is in. */
+export const effectiveCatalog = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  { catalog = '', channel = '' }: Partial<ValueScope>
+) =>
+  channel === ''
+    ? catalog
+    : ((await db.locales.getChannel(workspaceId, channel))?.catalog_code ?? '');
+
+/** Where the source of a translation is looked for: at its own scope or a wider one. */
+export const sourceScope = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  locale: string,
+  scope: Partial<Pick<ValueScope, 'catalog' | 'channel'>>
+): Promise<ValueScope> => ({
+  locale,
+  catalog: await effectiveCatalog(db, workspaceId, scope),
+  channel: scope.channel ?? ''
+});
+
 /**
  * What a translation records about its source: the locale it was translated from, and the
  * sequence of the latest change to that source. Null when the value is not a translation, which is
@@ -647,8 +694,7 @@ const sourceMark = async (
     workspaceId,
     chain,
     address.attributeId,
-    source,
-    address.channel ?? ''
+    await sourceScope(db, workspaceId, source, address)
   );
   return sequence === 0 ? null : { source_locale: source, source_sequence: sequence };
 };
@@ -856,7 +902,7 @@ export const isOutdated = async (
   chain: string[],
   candidate: Pick<
     ValueCandidateDb,
-    'attribute_id' | 'channel' | 'source_locale' | 'source_sequence'
+    'attribute_id' | 'catalog' | 'channel' | 'source_locale' | 'source_sequence'
   >
 ) =>
   candidate.source_locale !== null &&
@@ -865,8 +911,7 @@ export const isOutdated = async (
     workspaceId,
     chain,
     candidate.attribute_id,
-    candidate.source_locale,
-    candidate.channel
+    await sourceScope(db, workspaceId, candidate.source_locale, candidate)
   )) > candidate.source_sequence;
 
 /** Removes the candidate of one source. Returns false when there was none. */
@@ -944,7 +989,7 @@ export type ReadValue = {
   overridden: boolean;
   /** True when the attribute is outside the family of the entity; only listed on request. */
   dormant: boolean;
-  from: { entity_id: string; locale: string; channel: string; source: string };
+  from: { entity_id: string; source: string } & ValueScope;
   /** The locale the value is taken from when a fallback locale supplied it; null otherwise. */
   fallback: { locale: string } | null;
   /**
@@ -967,6 +1012,7 @@ export type ReadValue = {
     candidates: {
       entity_id: string;
       locale: string;
+      catalog: string;
       channel: string;
       source: string;
       value: unknown;
@@ -983,7 +1029,7 @@ export type ReadValue = {
 };
 
 /**
- * What an entity shows for a locale and channel, one entry per attribute that has a value on the
+ * What an entity shows for a locale and a channel or catalog, one entry per attribute that has a value on the
  * entity or on one of its ancestors. Resolved on read, so it does not depend on the projection.
  */
 export const readValues = async (
@@ -992,9 +1038,10 @@ export const readValues = async (
   entityId: string,
   {
     locale = '',
+    catalog: asked = '',
     channel = '',
     includeDormant = false
-  }: { locale?: string; channel?: string; includeDormant?: boolean },
+  }: Partial<ValueScope> & { includeDormant?: boolean },
   {
     fallbacks: override,
     readable
@@ -1006,6 +1053,8 @@ export const readValues = async (
     readable?: (attributeId: string, locale: string) => boolean;
   } = {}
 ): Promise<ReadValue[]> => {
+  if (asked !== '' && channel !== '') throw new ValueError(ONE_SCOPE);
+  const catalog = await effectiveCatalog(db, workspaceId, { catalog: asked, channel });
   const chain = await entityChain(db, workspaceId, entityId);
   const policies = await policiesByAttribute(db, workspaceId);
   const locales = await localesOf(db, workspaceId, override);
@@ -1026,6 +1075,7 @@ export const readValues = async (
       chain,
       candidates: candidates.filter(candidate => candidate.attribute_id === attributeId),
       locale,
+      catalog,
       channel,
       locales,
       ...(override ? { fallbacks: override(locale) } : {}),
@@ -1037,8 +1087,7 @@ export const readValues = async (
           candidate =>
             candidate.attribute_id === attributeId &&
             candidate.entity_id === result.from.entity_id &&
-            candidate.locale === result.from.locale &&
-            candidate.channel === result.from.channel &&
+            sameScope(candidate, result.from) &&
             candidate.source === source
         )!;
       const winner = at(result.from.source);
@@ -1071,8 +1120,7 @@ export const readValues = async (
             candidate =>
               candidate.attribute_id === attributeId &&
               candidate.entity_id === result.from.entity_id &&
-              candidate.locale === result.from.locale &&
-              candidate.channel === result.from.channel &&
+              sameScope(candidate, result.from) &&
               candidate.source === upstream
           );
           // From the values returned, so the revision is of what the reader sees
@@ -1094,6 +1142,7 @@ export const readValues = async (
           candidates: result.explanation.map(({ candidate, rank, pattern, outcome }) => ({
             entity_id: candidate.entity_id,
             locale: candidate.locale,
+            catalog: candidate.catalog,
             channel: candidate.channel,
             source: candidate.source,
             value: candidate.value,

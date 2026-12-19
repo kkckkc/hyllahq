@@ -90,18 +90,23 @@ export const enforceAccess = os
       const values = (input ?? {}) as Record<string, unknown>;
       const workspace = values['workspace'];
       if (typeof workspace !== 'string') throw forbidden('You do not have access to do this');
-      // The API says `*` for a locale-independent value; storage says `''`
-      const named = localeField === undefined ? undefined : values[localeField];
-      const locale = typeof named === 'string' ? (named === '*' ? '' : named) : undefined;
+      // The API says `*` for what a value is not scoped by; storage says `''`
+      const scopeAt = (field: string | undefined) => {
+        const named = field === undefined ? undefined : values[field];
+        return typeof named === 'string' && named !== '*' ? named : '';
+      };
+      const isValue = localeField !== undefined && typeof values[localeField] === 'string';
       // The groups of the attribute, to hold a grant limited to attribute groups to it
       const attribute = attributeField === undefined ? undefined : values[attributeField];
       const attributeGroups =
         typeof attribute === 'string'
           ? ((await groupsByAttribute(context.db, workspace)).get(attribute) ?? [])
-          : undefined;
+          : [];
       const value = {
-        ...(locale === undefined ? {} : { locale }),
-        ...(attributeGroups === undefined ? {} : { attributeGroups })
+        locale: scopeAt(localeField),
+        catalog: scopeAt(spec.catalog),
+        channel: scopeAt(spec.channel),
+        attributeGroups
       };
       for (const field of entity) {
         const id = values[field];
@@ -113,7 +118,7 @@ export const enforceAccess = os
             id,
             capability,
             false,
-            Object.keys(value).length > 0 ? value : undefined
+            isValue ? value : undefined
           );
         }
       }

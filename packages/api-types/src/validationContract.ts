@@ -5,6 +5,7 @@ import { z } from 'zod';
 const issueSchema = z.object({
   attribute_id: z.string(),
   locale: z.string().nullable().describe('Null when the attribute is not localizable'),
+  catalog: z.string().nullable().describe('The catalog of a stored value that breaks a rule'),
   channel: z.string().nullable().describe('The channel that requires the value'),
   code: z.enum(['required', 'invalid']),
   message: z.string()

@@ -8,6 +8,7 @@ import {
   type ValueAddress,
   type WriteContext
 } from './valueService';
+import { sameScope, scopeOfAddress } from './valueScope';
 
 /**
  * Makes way for a value a person asked for, such as an accepted AI suggestion or a requested
@@ -26,15 +27,13 @@ export const setAsideOutranking = async (
   const attribute = await requireWritable(tx, context.workspaceId, address);
   const { sources } = await policyOf(tx, context.workspaceId, attribute);
   const rank = sourceRank(sources, source)!;
-  const locale = address.locale ?? '';
-  const channel = address.channel ?? '';
+  const scope = scopeOfAddress(address);
   const inTheWay = (await tx.values.listCandidates(context.workspaceId, [address.entityId])).filter(
     candidate => {
       const other = sourceRank(sources, candidate.source);
       return (
         candidate.attribute_id === address.attributeId &&
-        candidate.locale === locale &&
-        candidate.channel === channel &&
+        sameScope(candidate, scope) &&
         candidate.source !== source &&
         candidate.state === 'active' &&
         other !== null &&

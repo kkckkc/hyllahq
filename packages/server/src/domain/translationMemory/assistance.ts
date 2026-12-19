@@ -16,6 +16,7 @@ export type MemoryHit = { score: number; entry: MemoryEntryDb };
 export type AssistedValue = {
   entity_id: string;
   attribute_id: string;
+  catalog: string;
   channel: string;
   source: string;
 };

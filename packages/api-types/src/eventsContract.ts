@@ -15,11 +15,12 @@ export const eventChangeSchema = z.object({
   kind: z.union([historyKindSchema, z.literal('definition')]),
   target_key: z
     .string()
-    .describe('What changed: a field name, attribute|locale|channel|source, or the definition id'),
+    .describe('What changed: a field name, attribute|locale|catalog|channel|source, or the definition id'),
   old_value: z.unknown().describe('Null when the target did not exist before'),
   new_value: z.unknown().describe('Null when the target no longer exists'),
   attribute: z.string().optional().describe('For a value: the id of its attribute'),
   locale: z.string().optional().describe('For a value: its locale, * when not localized'),
+  catalog: z.string().optional().describe('For a value: its catalog, * when not scoped'),
   channel: z.string().optional().describe('For a value: its channel, * when not scoped'),
   value_source: z.string().optional().describe('For a value: the source that holds it')
 });

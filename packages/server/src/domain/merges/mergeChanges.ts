@@ -21,6 +21,7 @@ export type AddressChange = {
   entityId: string;
   attributeId: string;
   locale: string;
+  catalog: string;
   channel: string;
   before: ValueCandidateDb[];
   keep: ValueCandidateDb[];

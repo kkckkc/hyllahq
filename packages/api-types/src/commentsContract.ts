@@ -29,6 +29,7 @@ export const commentThreadSchema = z
     entity_id: z.string(),
     attribute_id: z.string().nullable().describe('Null for a thread on the record itself'),
     locale: scopeSchema,
+    catalog: scopeSchema,
     channel: scopeSchema,
     created_by: personSchema.nullable(),
     created_at: z.string(),
@@ -66,6 +67,8 @@ const ofValue = {
   ...seeing,
   entity: ['entityId'],
   locale: 'locale',
+  catalog: 'catalog',
+  channel: 'channel',
   attribute: 'attribute_id'
 } as const;
 
@@ -96,6 +99,7 @@ export const commentsContract = {
         entityParam.extend({
           attribute_id: z.string().optional(),
           locale: scopeSchema.default(unscoped),
+          catalog: scopeSchema.default(unscoped),
           channel: scopeSchema.default(unscoped),
           ...message
         })

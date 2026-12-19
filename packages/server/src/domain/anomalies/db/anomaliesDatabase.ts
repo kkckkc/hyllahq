@@ -10,6 +10,7 @@ export type AnomalyDb = {
   /** '' when the value has none */
   locale: string;
   /** '' when the value has none */
+  catalog: string;
   channel: string;
   kind: AnomalyKind;
   /** The currency of the price that is suspicious; '' for other values */

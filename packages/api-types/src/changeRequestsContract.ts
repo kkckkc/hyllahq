@@ -19,6 +19,7 @@ export const CHANGE_REQUEST_MAX_ITEMS = 500;
 export const changeRequestItemInputSchema = z.object({
   attribute_id: z.string(),
   locale: scopeSchema,
+  catalog: scopeSchema,
   channel: scopeSchema,
   value: z.unknown().describe('The proposed value; null removes the value set by hand')
 });

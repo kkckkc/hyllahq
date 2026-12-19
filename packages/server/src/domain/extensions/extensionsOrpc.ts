@@ -84,6 +84,7 @@ type AddressInput = {
   id: string;
   attribute_id: string;
   locale: string;
+  catalog: string;
   channel: string;
 };
 

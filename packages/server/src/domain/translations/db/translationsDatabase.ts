@@ -10,6 +10,7 @@ export type TranslationWorkRow = {
   entity_type_id: string;
   attribute_id: string;
   /** `''` when not channel specific */
+  catalog: string;
   channel: string;
   status: TranslationWorkStatus;
   /** The pending change request that proposes a translation for it; null when there is none */
@@ -95,6 +96,7 @@ export type TranslationJobItemDb = {
   attribute_id: string;
   locale: string;
   /** `''` when not channel specific */
+  catalog: string;
   channel: string;
   /** The source value as it was sent */
   source_value: unknown;

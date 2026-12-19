@@ -87,13 +87,15 @@ export const recordHistory = async (
 export const valueTargetKey = (address: {
   attributeId: string;
   locale: string;
+  catalog: string;
   channel: string;
   source: string;
-}) => [address.attributeId, address.locale, address.channel, address.source].join('|');
+}) =>
+  [address.attributeId, address.locale, address.catalog, address.channel, address.source].join('|');
 
 export const parseValueTargetKey = (key: string) => {
-  const [attributeId = '', locale = '', channel = '', source = ''] = key.split('|');
-  return { attributeId, locale, channel, source };
+  const [attributeId = '', locale = '', catalog = '', channel = '', source = ''] = key.split('|');
+  return { attributeId, locale, catalog, channel, source };
 };
 
 /** The locale in an asset alt-text target of the form `link|locale`. */

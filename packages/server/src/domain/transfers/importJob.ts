@@ -68,6 +68,7 @@ type Column = {
   attribute: AttributeDb;
   mapping: AttributeColumn;
   locale: string;
+  catalog: string;
   channel: string;
   field: string;
 };

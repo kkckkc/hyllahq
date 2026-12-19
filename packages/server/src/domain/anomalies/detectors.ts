@@ -35,6 +35,7 @@ export type Observation = {
   entity_id: string;
   attribute_id: string;
   locale: string;
+  catalog: string;
   channel: string;
   value: unknown;
 };

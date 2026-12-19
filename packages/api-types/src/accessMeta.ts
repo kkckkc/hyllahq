@@ -15,6 +15,8 @@ import type { Capability } from './permissions';
  *   can see a record but not change it gets 403.
  *   `locale` names the input field with the locale of a value (`*` for a locale-independent one), so
  *   that a grant limited to locales is held to it: a locale out of reach gets 403.
+ *   `catalog` and `channel` name the input fields with the catalog and channel of that value, so
+ *   that a grant limited to catalogs cannot change shared values or those of other catalogs.
  *   `attribute` names the input field with the id of the attribute of a value, so that a grant
  *   limited to attribute groups is held to it: an attribute out of reach gets 403.
  *   `session: true` also refuses API tokens, for what only a person may do with the capability.
@@ -29,6 +31,8 @@ export type AccessSpec =
       capability: Capability;
       entity?: readonly string[];
       locale?: string;
+      catalog?: string;
+      channel?: string;
       attribute?: string;
       session?: boolean;
     };

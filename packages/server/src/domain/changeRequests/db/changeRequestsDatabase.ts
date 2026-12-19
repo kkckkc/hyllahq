@@ -23,6 +23,7 @@ export type ChangeRequestItemDb = {
   /** `''` when not localised */
   locale: string;
   /** `''` when not channel specific */
+  catalog: string;
   channel: string;
   /** The proposed value; null removes the value set by hand. */
   value: unknown;

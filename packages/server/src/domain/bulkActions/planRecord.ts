@@ -20,6 +20,7 @@ export type PlannedWrite = BulkRecord['values'][number] & { before: unknown };
 export type PlannedSkip = {
   attributeId: string | null;
   locale: string;
+  catalog: string;
   channel: string;
   reason: BulkSkipReason;
 };

@@ -31,6 +31,7 @@ export const bulkSelectionSchema = z
 const target = {
   attribute_id: z.string(),
   locale: scopeSchema.default(unscoped),
+  catalog: scopeSchema.default(unscoped),
   channel: scopeSchema.default(unscoped),
   value: z.unknown().describe('The value, as the value API takes it')
 };
@@ -55,12 +56,19 @@ export const bulkActionSchema = z.discriminatedUnion('type', [
       .min(1)
       .optional()
       .describe('The locales of localizable attributes; all when left out'),
+    catalogs: z
+      .array(scopeSchema)
+      .min(1)
+      .optional()
+      .describe(
+        `For channel-specific attributes, also match the values of these catalogs. Omit both this and channels to include every catalog, channel and shared value.`
+      ),
     channels: z
       .array(scopeSchema)
       .min(1)
       .optional()
       .describe(
-        `For channel-specific attributes, match these channel codes and use '${unscoped}' to include shared values. Omit to include every channel and shared values.`
+        `For channel-specific attributes, match these channel codes and use '${unscoped}' to include shared values. Omit both this and catalogs to include every catalog, channel and shared value.`
       ),
     find: z.string().min(1),
     replace: z.string(),
@@ -140,6 +148,7 @@ const address = {
   title: z.string().describe('The title of the record'),
   attribute_id: z.string(),
   locale: scopeSchema,
+  catalog: scopeSchema,
   channel: scopeSchema
 };
 

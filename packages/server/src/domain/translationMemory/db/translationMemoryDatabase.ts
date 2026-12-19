@@ -4,6 +4,7 @@ export type MemoryEntryDb = {
   entity_id: string;
   attribute_id: string;
   locale: string;
+  catalog: string;
   channel: string;
   source_locale: string;
   source_text: string;
@@ -31,6 +32,7 @@ export type TranslatedValueKey = {
   entity_id: string;
   attribute_id: string;
   locale: string;
+  catalog: string;
   channel: string;
   source: string;
 };

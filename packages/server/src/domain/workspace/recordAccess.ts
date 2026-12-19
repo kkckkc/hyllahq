@@ -5,11 +5,13 @@ import {
   type Capability,
   isAttributeReached,
   localesOf,
+  type Resource,
   scopeOf
 } from '@hyllahq/api-types/permissions';
 import { ORPCError } from '@orpc/server';
 import type { DatabaseAdapter } from '../../db/database';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
+import type { ValueScope } from '../values/valueScope';
 
 /** A variant is in the catalogs of the root of its tree. */
 export const rootOf = async (db: DatabaseAdapter, entity: EntityDb): Promise<EntityDb> => {
@@ -36,13 +38,27 @@ export const recordCatalogs = async (
 
 export type RecordRight = 'allowed' | 'denied' | 'missing';
 
-/** What a check is about when it is about a value: its locale and the groups of its attribute. */
-export type ValueRef = { locale?: string; attributeGroups?: readonly string[] };
+/** What a check is about when it is about a value: where it applies and the groups of its attribute. */
+export type ValueRef = ValueScope & { attributeGroups: readonly string[] };
+
+/** The value as the permission check takes it: a channel's value belongs to the channel's catalog. */
+const toResource = async (
+  db: DatabaseAdapter,
+  workspace: string,
+  { locale, catalog, channel, attributeGroups }: ValueRef
+): Promise<Omit<Resource, 'catalogs'>> => ({
+  locale,
+  attributeGroups,
+  valueCatalog:
+    channel === ''
+      ? catalog
+      : ((await db.locales.getChannel(workspace, channel))?.catalog_code ?? '')
+});
 
 /**
  * Whether the user holds the capability for the record. A user who holds it for the whole
  * workspace is allowed without a look at the record; others are held to its catalogs and, for
- * a value, its locale (`''` for a locale-independent value) and the groups of its attribute.
+ * a value, its locale and catalog (`''` for neither) and the groups of its attribute.
  */
 export const rightOnRecord = async (
   db: DatabaseAdapter,
@@ -50,12 +66,13 @@ export const rightOnRecord = async (
   workspace: string,
   id: string,
   capability: Capability,
-  value: ValueRef = {}
+  value?: ValueRef
 ): Promise<RecordRight> => {
   if (authorize(access, capability)) return 'allowed';
   const catalogs = await recordCatalogs(db, workspace, id);
   if (catalogs === null) return 'missing';
-  return authorize(access, capability, { catalogs, ...value }) ? 'allowed' : 'denied';
+  const about = value === undefined ? {} : await toResource(db, workspace, value);
+  return authorize(access, capability, { catalogs, ...about }) ? 'allowed' : 'denied';
 };
 
 /** The ids of the groups each attribute is in; an attribute in no group is not listed. */
@@ -74,7 +91,7 @@ const notFound = () => new ORPCError('NOT_FOUND', { message: 'Entity not found' 
 /**
  * Refuses the user a record they have no right to: with 404 when they cannot even see it, so ids
  * cannot be probed, and with 403 when they can see it but not change it. A record that does not
- * exist is left to the caller unless `missingIsNotFound`. For a value, `value` names its locale and
+ * exist is left to the caller unless `missingIsNotFound`. For a value, `value` names its scope and
  * the groups of its attribute; one out of reach of a user who can see the record is refused with
  * 403, whichever the capability.
  */
@@ -96,12 +113,14 @@ export const requireRecordRight = async (
   // What cannot be seen is not found; what can be seen but not changed is forbidden
   const seen = (await rightOnRecord(db, access, workspace, id, 'data.view')) === 'allowed';
   if (!seen) throw notFound();
-  // Which part of the value is out of reach: the attribute, or else the locale
-  const attributeOut =
-    value?.attributeGroups !== undefined &&
-    (await rightOnRecord(db, access, workspace, id, capability, {
-      attributeGroups: value.attributeGroups
-    })) === 'denied';
+  // Which part of the value is out of reach: its catalog, the attribute, or else the locale
+  const catalogs = (await recordCatalogs(db, workspace, id)) ?? [];
+  const reached = (part: Omit<Resource, 'catalogs'>) =>
+    authorize(access, capability, { catalogs, ...part });
+  const { locale, attributeGroups } = value ?? {};
+  const catalogOut =
+    locale !== undefined && attributeGroups !== undefined && reached({ locale, attributeGroups });
+  const attributeOut = attributeGroups !== undefined && !reached({ attributeGroups });
   if (capability === 'data.view') {
     if (attributeOut) {
       throw new ORPCError('FORBIDDEN', {
@@ -114,6 +133,12 @@ export const requireRecordRight = async (
       });
     }
     throw notFound();
+  }
+  if (catalogOut) {
+    throw new ORPCError('FORBIDDEN', {
+      message:
+        'You can only change the values of your own catalogs, not shared values or those of other catalogs'
+    });
   }
   throw new ORPCError('FORBIDDEN', {
     message: attributeOut
