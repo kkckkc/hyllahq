@@ -131,8 +131,8 @@ const writeRecord = async (
       return changeSet;
     }
   };
-  for (const { attribute, locale = '*', channel = '*', value } of record.values) {
-    const field = `${attribute}:${locale}:${channel}`;
+  for (const { attribute, locale = '*', catalog = '*', channel = '*', value } of record.values) {
+    const field = `${attribute}:${locale}:${catalog}:${channel}`;
     try {
       const attributeId = attributeIds.get(attribute);
       if (attributeId === undefined) throw new ValueError(`Attribute '${attribute}' not found`);
@@ -140,6 +140,7 @@ const writeRecord = async (
         entityId: entity.id,
         attributeId,
         locale: toStored(locale),
+        catalog: toStored(catalog),
         channel: toStored(channel),
         source
       };

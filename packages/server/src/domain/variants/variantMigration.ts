@@ -179,6 +179,7 @@ export const applyMigration = async (
           entityId: candidate.entity_id,
           attributeId: candidate.attribute_id,
           locale: candidate.locale,
+          catalog: candidate.catalog,
           channel: candidate.channel,
           source: candidate.source
         }

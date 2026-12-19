@@ -183,7 +183,7 @@ export const valuesContract = {
           workspace: z.string(),
           id: z.string(),
           locale: scopeSchema,
-          catalog: scopeSchema,
+          catalog: scopeSchema.default(unscoped),
           channel: scopeSchema,
           include_dormant: z
             .enum(['true', 'false'])

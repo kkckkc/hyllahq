@@ -74,6 +74,7 @@ describe.each(drivers)('API on $driver', ({ driver, skip }) => {
       workspace,
       id: retail!.items[0]!.entity.id,
       attribute_id: name.id,
+      catalog: '*',
       channel: '*'
     };
     expect(await translator.values.get({ ...address, locale: 'sv-SE' })).toMatchObject({

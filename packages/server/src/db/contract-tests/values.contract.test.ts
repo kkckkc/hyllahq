@@ -155,7 +155,7 @@ for (const { driver, create, skip } of databases) {
       entityId: string,
       source: string,
       value: unknown,
-      where: { locale?: string; channel?: string } = {}
+      where: { locale?: string; catalog?: string; channel?: string } = {}
     ) => setValue(db, context, { entityId, attributeId: text.id, source, ...where }, value);
 
     const resolved = async (entityId: string) =>
@@ -254,7 +254,7 @@ for (const { driver, create, skip } of databases) {
       await set(c, 'ui', 'same', { locale: 'sv-SE' });
 
       const holders = (locale: string, value: unknown) =>
-        db.values.listEntityIdsWithValue('default', text.id, locale, '', value);
+        db.values.listEntityIdsWithValue('default', text.id, { locale, catalog: '', channel: '' }, value);
       expect((await holders('en', 'same')).toSorted()).toEqual([a, b].toSorted());
       expect(await holders('sv-SE', 'same')).toEqual([c]);
       expect(await holders('en', 'missing')).toEqual([]);

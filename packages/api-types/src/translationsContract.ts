@@ -274,7 +274,7 @@ export const translationsContract = {
         localeParams.extend({
           entity_id: z.string(),
           attribute_id: z.string(),
-          catalog: scopeSchema,
+          catalog: scopeSchema.default(unscoped),
           channel: scopeSchema,
           value: z.unknown()
         })
@@ -307,7 +307,7 @@ export const translationsContract = {
         localeParams.extend({
           entity_id: z.string(),
           attribute_id: z.string(),
-          catalog: scopeSchema,
+          catalog: scopeSchema.default(unscoped),
           channel: scopeSchema
         })
       )
@@ -411,7 +411,7 @@ export const translationsContract = {
           entity_id: z.string(),
           attribute_id: z.string(),
           locale: localeCodeSchema,
-          catalog: scopeSchema,
+          catalog: scopeSchema.default(unscoped),
           channel: scopeSchema
         })
       )

@@ -106,6 +106,7 @@ export const convertValue = (
 const describe = (candidate: ValueCandidateDb) => ({
   entity_id: candidate.entity_id,
   locale: candidate.locale,
+  catalog: candidate.catalog,
   channel: candidate.channel,
   source: candidate.source
 });
@@ -259,6 +260,7 @@ export const applyAttributeMigration = async (
         entityId: candidate.entity_id,
         attributeId: attribute.id,
         locale: candidate.locale,
+        catalog: candidate.catalog,
         channel: candidate.channel,
         source: candidate.source
       }
@@ -309,6 +311,7 @@ export const applyAttributeMigration = async (
       entityId: candidate.entity_id,
       old: {
         locale: candidate.locale,
+        catalog: candidate.catalog,
         channel: candidate.channel,
         source: candidate.source,
         state: candidate.state,
@@ -316,6 +319,7 @@ export const applyAttributeMigration = async (
       },
       new: {
         locale: candidate.locale,
+        catalog: candidate.catalog,
         channel: candidate.channel,
         source: candidate.source,
         state: candidate.state,

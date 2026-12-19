@@ -39,6 +39,7 @@ const pageSchema = z.object({
         z.object({
           attribute: z.string(),
           locale: z.string().optional(),
+          catalog: z.string().optional(),
           channel: z.string().optional(),
           value: z.unknown()
         })

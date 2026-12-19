@@ -48,7 +48,7 @@ describe('resolveValue', () => {
       { code: 'sv-SE', fallback_code: 'en' },
       { code: 'sv-FI', fallback_code: 'sv-SE' }
     ];
-    const request = { chain: ['self'], locales, channel: '' };
+    const request = { chain: ['self'], locales, catalog: '', channel: '' };
     const english = [candidate({ locale: 'en', value: 'en' })];
 
     const viaChain = resolveValue({
@@ -179,6 +179,7 @@ describe('resolveValue', () => {
     const request = {
       chain: ['size', 'model'],
       candidates,
+      catalog: '',
       channel: '',
       fallbacks: ['en']
     };

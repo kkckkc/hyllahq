@@ -473,10 +473,11 @@ for (const { driver, create, skip } of databases) {
         candidate => candidate.locale === 'sv-SE'
       )!;
 
+      const source = { locale: 'en', catalog: '', channel: '' };
       expect(
-        await db.translations.sourceAt('default', [a], name, 'en', '', translation.source_sequence!)
+        await db.translations.sourceAt('default', [a], name, source, translation.source_sequence!)
       ).toEqual({ value: 'Tent' });
-      expect(await db.translations.sourceAt('default', [a], name, 'en', '', 0)).toBeNull();
+      expect(await db.translations.sourceAt('default', [a], name, source, 0)).toBeNull();
     });
   });
 }
