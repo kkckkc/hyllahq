@@ -43,6 +43,7 @@ import { localesContract } from './localesContract';
 import { qualityContract } from './qualityContract';
 import { readinessContract } from './readinessContract';
 import { recordsContract } from './recordsContract';
+import { etimContract } from './etimContract';
 import { lotsContract } from './lotsContract';
 import { relationsContract } from './relationsContract';
 import { rolesContract } from './rolesContract';
@@ -86,6 +87,7 @@ export const protectedContract = {
   ...entitiesContract,
   ...recordsContract,
   ...lotsContract,
+  ...etimContract,
   ...valuesContract,
   ...changeRequestsContract,
   ...commentsContract,

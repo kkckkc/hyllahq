@@ -24,7 +24,22 @@ import { useWorkspaceId } from '../workspaces/currentWorkspace';
 import styles from './CategoryTreesPage.module.css';
 
 /** Brand names, which are not translated. */
-const SOURCE_NAMES: Record<TaxonomySource, string> = { google: 'Google', amazon: 'Amazon' };
+const SOURCE_NAMES: Record<TaxonomySource, string> = {
+  google: 'Google',
+  amazon: 'Amazon',
+  etim: 'ETIM'
+};
+
+const FILE_LABELS = {
+  google: 'categories.googleFile',
+  amazon: 'categories.amazonFile',
+  etim: 'categories.etimFile'
+} as const;
+const FILE_TYPES: Record<TaxonomySource, string> = {
+  google: '.txt,text/plain',
+  amazon: '.xml,application/xml,text/xml',
+  etim: '.xml,.zip,application/xml,text/xml,application/zip'
+};
 
 const POLL_MS = 1000;
 /** After this the import is left to finish on its own. */
@@ -46,6 +61,7 @@ export const TaxonomyImportDialog = ({
   const [source, setSource] = useState<TaxonomySource>(tree?.source ?? 'google');
   const [label, setLabel] = useState(tree?.label ?? SOURCE_NAMES.google);
   const [file, setFile] = useState<File | null>(null);
+  const [language, setLanguage] = useState('en');
   const [retireOn, setRetireOn] = useState(tree?.retire_old_ids_on ?? '');
   const { code, setCode, locked } = useCodeDraft(label, tree?.code);
 
@@ -57,6 +73,7 @@ export const TaxonomyImportDialog = ({
         tree: code,
         label,
         file: file ?? undefined,
+        language: source === 'etim' ? language : undefined,
         retire_old_ids_on: retireOn || undefined
       });
       for (let poll = 0; poll < POLLS; poll++) {
@@ -124,16 +141,25 @@ export const TaxonomyImportDialog = ({
               </>
             )}
             <Field>
-              <FieldLabel>
-                {source === 'google' ? t('categories.googleFile') : t('categories.amazonFile')}
-              </FieldLabel>
+              <FieldLabel>{t(FILE_LABELS[source])}</FieldLabel>
               <Input
                 type="file"
-                required={source === 'amazon'}
-                accept={source === 'google' ? '.txt,text/plain' : '.xml,application/xml,text/xml'}
+                required={source !== 'google'}
+                accept={FILE_TYPES[source]}
                 onChange={event => setFile(event.target.files?.[0] ?? null)}
               />
             </Field>
+            {source === 'etim' && (
+              <Field>
+                <FieldLabel>{t('categories.etimLanguage')}</FieldLabel>
+                <Input
+                  required
+                  pattern="[a-z]{2}(-[A-Za-z]{2})?"
+                  value={language}
+                  onChange={event => setLanguage(event.target.value)}
+                />
+              </Field>
+            )}
             <Field>
               <FieldLabel>{t('categories.oldIdsAcceptedUntil')}</FieldLabel>
               <Input

@@ -252,6 +252,18 @@
       - @id:hh.model.external-taxonomies.import
         Administrators can import the Google product taxonomy (fetched from Google or uploaded) and Amazon browse
         tree reports (uploaded XML) as read-only category trees, and import new versions into them.
+      - @id:hh.model.etim.import
+        Administrators can import an ETIM release (IXF XML, or a ZIP holding it) in a chosen language as a read-only
+        category tree of groups and classes, and import new releases into it. The release's features, values and
+        units are kept with each class.
+      - @id:hh.model.etim.features
+        Administrators can activate an ETIM class for a type of record, which creates an attribute for each feature
+        (a selection for listed values, a measurement or number, yes/no, a pair for a range), a group of them and a
+        family. Features shared by classes share the attribute.
+      - @id:hh.catalog.etim-classification
+        Users who can edit a record can classify it in an ETIM class and use the class's features: the record is given
+        the class's family, activating the class first when it has not been. The features are then filled in like
+        any attribute.
       - @id:hh.model.external-taxonomies.mappings
         Administrators can map their own categories to categories of an imported taxonomy. Subcategories and variants
         inherit the mapping, and channel exports carry the resulting category, which fills in Google's product
@@ -840,6 +852,13 @@
       A catalog filter includes the roots in that catalog and their variants at every level.
       A reader sees only what it may, and gets the change feed position to follow changes from after the read.
 
+    - @id:hh.integration.bmecat-import
+      Users who can edit records can import a BMEcat 2005 catalog with the mapping of a saved import source: each
+      article is a record with the fields it names (article number, descriptions, EAN, manufacturer, price, image and
+      document links). An article's ETIM class is placed in the ETIM tree and gives the record the class's family, and
+      its ETIM features fill the attributes made when the class was activated; features without an attribute are
+      reported. Articles marked delete are skipped. @status:partial
+
     - @id:hh.integration.bulk-write
       Other systems can create and update up to 500 records and their values in one call, matching records by id or
       external identifier and creating those that do not exist yet, variants included. Each record is saved on its own
@@ -883,6 +902,13 @@
       variant options. Records that miss what the schema requires are held back and reported, also in a release's
       pre-check. Every file is a full snapshot, so it cannot be rolled back, and a schedule can send it as often as
       every 5 minutes.
+
+    - @id:hh.integration.bmecat-export
+      A delivery target can write a BMEcat 2005 catalog (XML), from the values named as BMEcat names them or laid out
+      field by field. Records carry their ETIM class and the features of the class, with units and value codes, when
+      an ETIM tree classifies the channel. Records that lack what BMEcat requires, such as an article number,
+      description, order unit or price, or break its limits, are held back and reported, also in a release's
+      pre-check. A catalog target cannot be rolled back, as each file replaces the whole catalog. @status:partial
 
     - @id:hh.integration.shopping-feed
       A delivery target can write a Google Shopping product feed (XML), from the values named as Google names them or

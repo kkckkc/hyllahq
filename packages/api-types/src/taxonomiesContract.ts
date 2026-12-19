@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { access } from './accessMeta';
 
 /** The channels whose category taxonomy can be imported. */
-export const taxonomySourceSchema = z.enum(['google', 'amazon']);
+export const taxonomySourceSchema = z.enum(['google', 'amazon', 'etim']);
 export type TaxonomySource = z.infer<typeof taxonomySourceSchema>;
 
 export const taxonomyChangeKindSchema = z.enum([
@@ -126,6 +126,11 @@ export const taxonomiesContract = {
           tree: treeCodeSchema,
           label: z.string().min(1).max(200),
           file: z.file().optional(),
+          language: z
+            .string()
+            .regex(/^[a-z]{2}(-[A-Za-z]{2})?$/)
+            .optional()
+            .describe('For ETIM: the language the labels are read in; English by default'),
           retire_old_ids_on: z.iso.date().optional()
         })
       )

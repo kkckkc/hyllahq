@@ -11,6 +11,12 @@ export const transfers = {
   identifierColumnOptionalEG: 'Identifier column (optional), e.g. erp',
   startExport: 'Start export',
   steps: 'Steps',
+  importBmecat: 'Import a BMEcat catalog',
+  bmecatHelp:
+    'A BMEcat 2005 catalog is imported with the mapping of a saved source, which names the fields of an article (supplier_aid, description_short, ean, price_amount…). ETIM classes and features are mapped automatically once their class is activated.',
+  chooseSource: 'Choose a source',
+  bmecatFile: 'BMEcat catalog (XML)',
+  importBmecatAction: 'Import catalog',
   importCsv: 'Import CSV or Excel',
   setsAttributeValuesOnRecords:
     'Sets attribute values on records matched by an identifier. Rows unchanged since the last import are skipped, and values set by hand are kept.',

@@ -36,6 +36,8 @@ export const categories = {
   taxonomySource: 'Channel',
   googleFile: 'Taxonomy-with-ids file (leave empty to fetch the current one from Google)',
   amazonFile: 'Browse tree report (XML)',
+  etimFile: 'ETIM release (IXF XML, or a ZIP holding it)',
+  etimLanguage: 'Language of the labels (for example en, sv, de)',
   oldIdsAcceptedUntil: 'Old ids are accepted until (if known)',
   oldIdsUntil: 'Old ids are accepted until {{date}}.',
   importing: 'Importing…',

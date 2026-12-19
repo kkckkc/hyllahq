@@ -1,9 +1,11 @@
 import type { PlannedTarget } from '../releases/db/releasesDatabase';
+import { ETIM_ATTRIBUTE_CODE } from '@hyllahq/api-types/bmecatFeed';
 import { markRollbackSend, recordRollbackDelivery } from '../releases/rollbackHistory';
 import { randomUUID } from 'node:crypto';
 import {
   DELIVERY_ALL_REJECTED_MESSAGE,
   DELIVERY_JOB_TYPE,
+  type DeliveryFormat,
   isFeedFormat
 } from '@hyllahq/api-types/deliveriesContract';
 import { ORPCError } from '@orpc/server';
@@ -26,6 +28,7 @@ import type { DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
 import { DeliveryError, scrubMessage } from './deliveryErrors';
 import {
   buildDeliveryFile,
+  type FeedContext,
   buildDelistFile,
   buildRollbackFile,
   type DeliveryFile
@@ -137,6 +140,25 @@ const secretOf = (target: DeliveryTargetDb, env: Environment) => {
  * it, and stops for good when the owner is no longer active. A run started by a schedule has no
  * delivery run yet; this makes one.
  */
+/** The ETIM feature each attribute made for an ETIM class fills, by the id of the attribute. */
+const etimAttributesOf = async (db: DatabaseAdapter, workspaceId: string) =>
+  new Map(
+    (await db.attributes.listAttributes(workspaceId, false)).flatMap(attribute => {
+      const match = ETIM_ATTRIBUTE_CODE.exec(attribute.code);
+      return match
+        ? [
+            [
+              attribute.id,
+              {
+                feature: match[1]!.toUpperCase(),
+                part: (match[3] as 'from' | 'to' | undefined) ?? 'value'
+              }
+            ] as const
+          ]
+        : [];
+    })
+  );
+
 export const createDeliveryJob = (
   db: DatabaseAdapter,
   env: Environment,
@@ -145,6 +167,18 @@ export const createDeliveryJob = (
   type: DELIVERY_JOB_TYPE,
   payloadSchema: deliveryPayloadSchema,
   handler: async context => {
+    /** What a feed needs besides its records. */
+    const feedContext = async (
+      format: DeliveryFormat,
+      workspaceId: string,
+      title: string,
+      locale: string
+    ): Promise<FeedContext> => ({
+      locale,
+      title,
+      publicAppUrl: env.publicAppUrl,
+      ...(format === 'bmecat_xml' ? { etim: await etimAttributesOf(db, workspaceId) } : {})
+    });
     const target = await db.deliveries.getTargetById(context.payload.target_id);
     if (target === null) throw new PermanentJobError('The delivery target is gone');
 
@@ -323,7 +357,7 @@ export const createDeliveryJob = (
               channel.code,
               started.created_at,
               target.output_template,
-              { locale: target.locale, title: channel.label, publicAppUrl: env.publicAppUrl }
+              await feedContext(target.format, workspaceId, channel.label, target.locale)
             ),
             records: pending.length
           };
@@ -430,7 +464,7 @@ export const createDeliveryJob = (
               channel.code,
               releaseId === null ? new Date() : started.created_at,
               target.output_template,
-              { locale: target.locale, title: channel.label, publicAppUrl: env.publicAppUrl }
+              await feedContext(target.format, workspaceId, channel.label, target.locale)
             )
           : buildRollbackFile(
               rollback.operations,

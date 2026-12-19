@@ -43,6 +43,30 @@ export const ChannelCategories = ({
     }
   });
 
+  // The family of the class gives the record its features; the class is activated when it is not
+  const applyEtim = useMutation({
+    mutationFn: async ({ tree, classCode }: { tree: string; classCode: string }) => {
+      const apply = () => api.etim.applyToRecord({ workspace, id: entityId });
+      try {
+        await apply();
+      } catch (error) {
+        if ((error as { code?: string }).code !== 'CONFLICT') throw error;
+        const entity = await api.entities.get({ workspace, id: entityId });
+        await api.etim.activateClass({
+          workspace,
+          tree,
+          class_code: classCode,
+          entity_type_id: entity.entity_type_id
+        });
+        await apply();
+      }
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['entities'] });
+      await queryClient.invalidateQueries({ queryKey: ['attributes'] });
+    }
+  });
+
   return (trees.data ?? [])
     .filter(tree => tree.source !== null)
     .map(tree => {
@@ -91,6 +115,22 @@ export const ChannelCategories = ({
               >
                 {t('catalog.clearChannelCategory', { tree: tree.label })}
               </Button>
+            )}
+            {canEdit && tree.source === 'etim' && item?.category.external_id?.startsWith('EC') && (
+              <Button
+                variant="ghost"
+                tone="neutral"
+                size="sm"
+                disabled={applyEtim.isPending}
+                onClick={() =>
+                  applyEtim.mutate({ tree: tree.code, classCode: item.category.external_id! })
+                }
+              >
+                {t('catalog.useEtimFeatures')}
+              </Button>
+            )}
+            {applyEtim.error && tree.source === 'etim' && (
+              <span role="alert">{errorMessage(applyEtim.error)}</span>
             )}
             {save.error && picking === null && <span role="alert">{errorMessage(save.error)}</span>}
           </div>

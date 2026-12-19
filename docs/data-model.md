@@ -537,7 +537,7 @@ so one tree can serve several channels.
 
 ### Imported taxonomies (#191)
 
-A tree with a `source` (`google` or `amazon`) is an imported taxonomy. It belongs to the workspace,
+A tree with a `source` (`google`, `amazon` or `etim`) is an imported taxonomy. It belongs to the workspace,
 its categories carry the channel's `external_id` and can only be changed by importing a new version.
 
 - A new version never deletes: a category that is gone is marked `retired_at`. Mappings and
@@ -548,6 +548,11 @@ its categories carry the channel's `external_id` and can only be changed by impo
   the mapping of the categories it (or else a parent) is in. A category without a mapping uses that
   of its nearest ancestor. Of several, the master tree wins, then tree code, depth and category code.
 - A channel exports the category of the imported taxonomy it uses in the `classification` role.
+- An `etim` tree holds the groups (`EG…`) and classes (`EC…`) of an ETIM release; the features, values and
+  units of its classes are in `etim_feature`, `etim_value`, `etim_unit`, `etim_class_feature` and
+  `etim_class_feature_value`, replaced by each import. Activating a class creates attributes `etim_ef…` (suffixed
+  with the unit code when the feature has a unit, and `_from` / `_to` for a range), a group `etim_ec…` and a family
+  of the same code.
 - `taxonomy_update` holds what an import changed. Removals, additions, renames and moves follow from
   the ids. Splits and merges are not stated in the files: they are inferred from names and places,
   and shown as likely.

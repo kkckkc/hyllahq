@@ -27561,7 +27561,8 @@
                   "source": {
                     "enum": [
                       "google",
-                      "amazon"
+                      "amazon",
+                      "etim"
                     ],
                     "type": "string"
                   },
@@ -27578,6 +27579,11 @@
                   "file": {
                     "type": "string",
                     "contentMediaType": "*/*"
+                  },
+                  "language": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2}(-[A-Za-z]{2})?$",
+                    "description": "For ETIM: the language the labels are read in; English by default"
                   },
                   "retire_old_ids_on": {
                     "type": "string",
@@ -27598,7 +27604,8 @@
                   "source": {
                     "enum": [
                       "google",
-                      "amazon"
+                      "amazon",
+                      "etim"
                     ],
                     "type": "string"
                   },
@@ -27615,6 +27622,11 @@
                   "file": {
                     "type": "string",
                     "contentMediaType": "*/*"
+                  },
+                  "language": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2}(-[A-Za-z]{2})?$",
+                    "description": "For ETIM: the language the labels are read in; English by default"
                   },
                   "retire_old_ids_on": {
                     "type": "string",
@@ -34396,6 +34408,177 @@
                   "required": [
                     "results",
                     "counts"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/etim/trees/{tree}/classes/{class_code}/activate": {
+      "post": {
+        "operationId": "etim.activateClass",
+        "description": "Makes the features of an ETIM class usable: an attribute for each feature, a group that holds them and a family of the entity type that includes the group. Safe to repeat, which also adds what a newer release added.\n\nAccess: `schema.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tree",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "class_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^EC\\d{6}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entity_type_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "entity_type_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "class_code": {
+                      "type": "string"
+                    },
+                    "group_id": {
+                      "type": "string"
+                    },
+                    "family_id": {
+                      "type": "string"
+                    },
+                    "attributes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "feature_code": {
+                            "type": "string",
+                            "description": "The ETIM feature, such as EF000001"
+                          },
+                          "part": {
+                            "enum": [
+                              "value",
+                              "from",
+                              "to"
+                            ],
+                            "type": "string",
+                            "description": "A range feature holds two attributes, its lower and upper end"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "created": {
+                            "type": "boolean",
+                            "description": "False when the attribute existed"
+                          }
+                        },
+                        "required": [
+                          "feature_code",
+                          "part",
+                          "id",
+                          "code",
+                          "created"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "class_code",
+                    "group_id",
+                    "family_id",
+                    "attributes"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/entities/{id}/etim": {
+      "post": {
+        "operationId": "etim.applyToRecord",
+        "description": "Gives a record the family of the ETIM class it is classified in, so that the class's features are shown on it. The class must have been activated (409 otherwise).\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "class_code": {
+                      "type": "string"
+                    },
+                    "family_id": {
+                      "type": "string"
+                    },
+                    "changed": {
+                      "type": "boolean",
+                      "description": "False when the record already had the family"
+                    }
+                  },
+                  "required": [
+                    "class_code",
+                    "family_id",
+                    "changed"
                   ]
                 }
               }
@@ -47960,7 +48143,8 @@
                           "source": {
                             "enum": [
                               "google",
-                              "amazon"
+                              "amazon",
+                              "etim"
                             ],
                             "type": "string"
                           },
@@ -48550,7 +48734,8 @@
                           "json",
                           "csv",
                           "google_xml",
-                          "openai_jsonl"
+                          "openai_jsonl",
+                          "bmecat_xml"
                         ],
                         "type": "string"
                       },
@@ -49081,7 +49266,8 @@
                       "json",
                       "csv",
                       "google_xml",
-                      "openai_jsonl"
+                      "openai_jsonl",
+                      "bmecat_xml"
                     ],
                     "type": "string",
                     "default": "json"
@@ -49441,7 +49627,8 @@
                         "json",
                         "csv",
                         "google_xml",
-                        "openai_jsonl"
+                        "openai_jsonl",
+                        "bmecat_xml"
                       ],
                       "type": "string"
                     },
@@ -49981,7 +50168,8 @@
                       "json",
                       "csv",
                       "google_xml",
-                      "openai_jsonl"
+                      "openai_jsonl",
+                      "bmecat_xml"
                     ],
                     "type": "string"
                   },
@@ -50339,7 +50527,8 @@
                         "json",
                         "csv",
                         "google_xml",
-                        "openai_jsonl"
+                        "openai_jsonl",
+                        "bmecat_xml"
                       ],
                       "type": "string"
                     },
@@ -52022,7 +52211,8 @@
                                   "json",
                                   "csv",
                                   "google_xml",
-                                  "openai_jsonl"
+                                  "openai_jsonl",
+                                  "bmecat_xml"
                                 ],
                                 "type": "string"
                               },
@@ -52487,7 +52677,8 @@
                                     "json",
                                     "csv",
                                     "google_xml",
-                                    "openai_jsonl"
+                                    "openai_jsonl",
+                                    "bmecat_xml"
                                   ],
                                   "type": "string"
                                 },
@@ -52917,7 +53108,8 @@
                                   "json",
                                   "csv",
                                   "google_xml",
-                                  "openai_jsonl"
+                                  "openai_jsonl",
+                                  "bmecat_xml"
                                 ],
                                 "type": "string"
                               },
@@ -53434,7 +53626,8 @@
                                   "json",
                                   "csv",
                                   "google_xml",
-                                  "openai_jsonl"
+                                  "openai_jsonl",
+                                  "bmecat_xml"
                                 ],
                                 "type": "string"
                               },
@@ -54394,7 +54587,8 @@
                                   "json",
                                   "csv",
                                   "google_xml",
-                                  "openai_jsonl"
+                                  "openai_jsonl",
+                                  "bmecat_xml"
                                 ],
                                 "type": "string"
                               },
@@ -54843,7 +55037,8 @@
                                   "json",
                                   "csv",
                                   "google_xml",
-                                  "openai_jsonl"
+                                  "openai_jsonl",
+                                  "bmecat_xml"
                                 ],
                                 "type": "string"
                               },
@@ -55292,7 +55487,8 @@
                                   "json",
                                   "csv",
                                   "google_xml",
-                                  "openai_jsonl"
+                                  "openai_jsonl",
+                                  "bmecat_xml"
                                 ],
                                 "type": "string"
                               },
@@ -56192,7 +56388,8 @@
                                   "json",
                                   "csv",
                                   "google_xml",
-                                  "openai_jsonl"
+                                  "openai_jsonl",
+                                  "bmecat_xml"
                                 ],
                                 "type": "string"
                               },
@@ -57946,7 +58143,8 @@
                           {
                             "enum": [
                               "google",
-                              "amazon"
+                              "amazon",
+                              "etim"
                             ],
                             "type": "string"
                           },
@@ -58054,7 +58252,8 @@
                       {
                         "enum": [
                           "google",
-                          "amazon"
+                          "amazon",
+                          "etim"
                         ],
                         "type": "string"
                       },
@@ -58117,7 +58316,8 @@
                         {
                           "enum": [
                             "google",
-                            "amazon"
+                            "amazon",
+                            "etim"
                           ],
                           "type": "string"
                         },
@@ -58265,7 +58465,8 @@
                         {
                           "enum": [
                             "google",
-                            "amazon"
+                            "amazon",
+                            "etim"
                           ],
                           "type": "string"
                         },
@@ -71461,6 +71662,344 @@
                     "undo_of",
                     "undo_run_id",
                     "ai_classification"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/transfers/imports/bmecat": {
+      "post": {
+        "operationId": "transfers.imports.bmecat",
+        "description": "Imports a BMEcat 2005 catalog with the mapping of a saved import source. Articles are records; the source names the fields of an article (supplier_aid, description_short, description_long, ean, manufacturer_name, price_amount, image_url and more). ETIM classes and features are mapped by themselves: the class of an article is placed in the ETIM tree and gives the record the family of the class, and each feature fills the attribute that activating the class made.\n\nAccess: `data.edit` in the workspace.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source_id": {
+                    "type": "string",
+                    "description": "The import source whose mapping is used"
+                  },
+                  "file": {
+                    "type": "string",
+                    "contentMediaType": "*/*"
+                  },
+                  "reapply": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "source_id",
+                  "file"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source_id": {
+                    "type": "string",
+                    "description": "The import source whose mapping is used"
+                  },
+                  "file": {
+                    "type": "string",
+                    "contentMediaType": "*/*"
+                  },
+                  "reapply": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "source_id",
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "enum": [
+                            "import",
+                            "export",
+                            "bulk"
+                          ],
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "queued",
+                            "running",
+                            "succeeded",
+                            "failed",
+                            "cancelled"
+                          ],
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "The file imported or the export written"
+                        },
+                        "created_by": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "created_at": {
+                          "type": "string"
+                        },
+                        "started_at": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "completed_at": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "attempt_count": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "progress": {
+                          "type": "object",
+                          "properties": {
+                            "total": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "done": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "changed": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "failed": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Records with at least one error"
+                            },
+                            "unchanged": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Records skipped as they are unchanged since the source last applied them"
+                            }
+                          },
+                          "required": [
+                            "total",
+                            "done",
+                            "changed",
+                            "failed",
+                            "unchanged"
+                          ]
+                        },
+                        "error": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Why the run as a whole stopped"
+                        },
+                        "file": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "size": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "size"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The file imported, or the one an export wrote"
+                        },
+                        "cancel_requested": {
+                          "type": "boolean"
+                        },
+                        "can_manage": {
+                          "type": "boolean",
+                          "description": "The caller may see its errors and files: they started it or manage the workspace, and can view all the data it was started with access to"
+                        },
+                        "can_cancel": {
+                          "type": "boolean"
+                        },
+                        "can_resume": {
+                          "type": "boolean",
+                          "description": "Failed or cancelled: it continues where it stopped"
+                        },
+                        "can_undo": {
+                          "type": "boolean",
+                          "description": "A finished bulk action whose changes have not been undone"
+                        },
+                        "undo_of": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "For an undo: the bulk action it undoes"
+                        },
+                        "undo_run_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "For a bulk action: the run that undoes it"
+                        },
+                        "ai_content_generation": {
+                          "type": "boolean",
+                          "default": false,
+                          "description": "A bulk run generating AI content proposals; its changed count is records with suggestions"
+                        },
+                        "ai_extraction": {
+                          "type": "boolean",
+                          "default": false,
+                          "description": "A bulk run that extracts values from files; its changed count is records with suggestions"
+                        },
+                        "ai_tagging": {
+                          "type": "boolean",
+                          "default": false,
+                          "description": "A bulk run that suggests tags of assets; its records are assets and its changed count those with suggestions"
+                        },
+                        "ai_classification": {
+                          "type": "boolean",
+                          "description": "A bulk run that asks AI to classify records: it changes nothing, and its changed count is of records it proposed something for"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "status",
+                        "name",
+                        "created_by",
+                        "created_at",
+                        "started_at",
+                        "completed_at",
+                        "attempt_count",
+                        "progress",
+                        "error",
+                        "file",
+                        "cancel_requested",
+                        "can_manage",
+                        "can_cancel",
+                        "can_resume",
+                        "can_undo",
+                        "undo_of",
+                        "undo_run_id",
+                        "ai_classification"
+                      ]
+                    },
+                    "articles": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "etim_classes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "skipped_features": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "ETIM features without an attribute: activate their classes and import again"
+                    }
+                  },
+                  "required": [
+                    "run",
+                    "articles",
+                    "etim_classes",
+                    "skipped_features"
                   ]
                 }
               }
@@ -92213,7 +92752,8 @@
                               {
                                 "enum": [
                                   "google",
-                                  "amazon"
+                                  "amazon",
+                                  "etim"
                                 ],
                                 "type": "string"
                               },
@@ -94102,7 +94642,8 @@
                                 {
                                   "enum": [
                                     "google",
-                                    "amazon"
+                                    "amazon",
+                                    "etim"
                                   ],
                                   "type": "string"
                                 },
@@ -96188,7 +96729,8 @@
                                 {
                                   "enum": [
                                     "google",
-                                    "amazon"
+                                    "amazon",
+                                    "etim"
                                   ],
                                   "type": "string"
                                 },

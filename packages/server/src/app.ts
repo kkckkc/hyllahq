@@ -63,6 +63,7 @@ import { createAssetLinksHandler } from './domain/assets/assetLinksOrpc';
 import { createAssetsHandler } from './domain/assets/assetsOrpc';
 import { createPublicImagesHandler } from './domain/assets/publicImagesHandler';
 import { createPassportHandler } from './domain/passports/passportOrpc';
+import { createEtimHandler } from './domain/etim/etimOrpc';
 import { createLotsHandler } from './domain/lots/lotsOrpc';
 import { createPassportQrHandler } from './domain/passports/qrHandler';
 import { createDigitalLinkHandler } from './domain/passports/digitalLinkHandler';
@@ -183,6 +184,7 @@ export const createApp = (deps: AppDependencies) => {
   app.use(createPassportQrHandler(deps.db, deps.config.publicAppUrl));
   app.use(createPassportHandler(deps.db));
   app.use(createLotsHandler(deps.db));
+  app.use(createEtimHandler(deps.db));
   app.use(createLocalesHandler(deps.db));
   app.use(createCatalogsHandler(deps.db));
   app.use(createTransfersHandler(deps.db, deps.config.transfers.maxFileBytes));

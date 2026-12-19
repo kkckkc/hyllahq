@@ -9,6 +9,7 @@ import type { ExportedEntity } from '../variants/flattenExport';
 import { formatCsvRecord, UTF8_BOM } from '../transfers/csv';
 import { DeliveryError } from './deliveryErrors';
 import { applyTemplate, columnValue } from './deliveryTemplate';
+import { type EtimAttributes, toBmecatXml } from './bmecatFeed';
 import { toGoogleXml } from './googleFeed';
 import { toOpenAiJsonl } from './openaiFeed';
 
@@ -82,6 +83,8 @@ const contentOf = (
 export type FeedContext = {
   locale: string;
   title: string;
+  /** The ETIM features the attributes fill, for a BMEcat catalog. */
+  etim?: EtimAttributes;
   /** The URL of the app, which public image links are below. */
   publicAppUrl?: string;
 };
@@ -91,7 +94,7 @@ const safeName = (text: string) => text.replace(/[^A-Za-z0-9._-]/g, '_');
 /** How each feed is written. */
 const FEEDS: Record<
   FeedFormat,
-  { extension: string; contentType: string; write: typeof toGoogleXml }
+  { extension: string; contentType: string; write: typeof toBmecatXml }
 > = {
   google_xml: {
     extension: 'xml',
@@ -102,6 +105,11 @@ const FEEDS: Record<
     extension: 'jsonl',
     contentType: 'application/x-ndjson; charset=utf-8',
     write: toOpenAiJsonl
+  },
+  bmecat_xml: {
+    extension: 'xml',
+    contentType: 'application/xml; charset=utf-8',
+    write: toBmecatXml
   }
 };
 
@@ -114,7 +122,7 @@ const buildFeedFile = (
   format: FeedFormat,
   channelCode: string,
   template: readonly DeliveryTemplateColumn[] | null,
-  { locale, title, publicAppUrl }: FeedContext
+  { locale, title, publicAppUrl, etim }: FeedContext
 ): DeliveryFile => {
   if (publicAppUrl === undefined && entities.some(entity => entity.images !== undefined)) {
     throw new DeliveryError(
@@ -128,7 +136,7 @@ const buildFeedFile = (
     name: `${name}.${extension}`,
     contentType,
     bytes: Buffer.from(
-      write(entities, template, { title, publicAppUrl: publicAppUrl ?? '' }),
+      write(entities, template, { title, publicAppUrl: publicAppUrl ?? '', locale, etim }),
       'utf8'
     ),
     records: entities.length

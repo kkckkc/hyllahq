@@ -57,12 +57,14 @@ export const FORMAT_NAMES: Record<DeliveryFormat, () => string> = {
   json: () => 'JSON',
   csv: () => 'CSV',
   google_xml: () => t('channels.deliveryFormatGoogle'),
-  openai_jsonl: () => t('channels.deliveryFormatOpenAi')
+  openai_jsonl: () => t('channels.deliveryFormatOpenAi'),
+  bmecat_xml: () => t('channels.deliveryFormatBmecat')
 };
 
 const FEED_HINTS: Record<FeedFormat, () => string> = {
   google_xml: () => t('channels.deliveryFeedHint'),
-  openai_jsonl: () => t('channels.deliveryOpenAiFeedHint')
+  openai_jsonl: () => t('channels.deliveryOpenAiFeedHint'),
+  bmecat_xml: () => t('channels.deliveryBmecatHint')
 };
 
 type RecurrenceType = 'none' | DeliveryRecurrence['type'];

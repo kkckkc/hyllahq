@@ -14,6 +14,12 @@ export const transfers: Translation<typeof en.transfers> = {
   identifierColumnOptionalEG: 'Identifierarkolumn (valfritt), t.ex. erp',
   startExport: 'Starta exporten',
   steps: 'Steg',
+  importBmecat: 'Importera en BMEcat-katalog',
+  bmecatHelp:
+    'En BMEcat 2005-katalog importeras med mappningen i en sparad källa, som anger artikelns fält (supplier_aid, description_short, ean, price_amount…). ETIM-klasser och egenskaper mappas automatiskt när klassen har aktiverats.',
+  chooseSource: 'Välj källa',
+  bmecatFile: 'BMEcat-katalog (XML)',
+  importBmecatAction: 'Importera katalog',
   importCsv: 'Importera CSV eller Excel',
   setsAttributeValuesOnRecords:
     'Anger attributvärden på poster som matchas med en identifierare. Rader som inte ändrats sedan förra importen hoppas över, och handangivna värden behålls.',

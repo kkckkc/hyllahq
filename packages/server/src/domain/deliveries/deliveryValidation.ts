@@ -7,6 +7,7 @@ import {
   isFeedFormat
 } from '@hyllahq/api-types/deliveriesContract';
 import type { ExportedEntity } from '../variants/flattenExport';
+import { validateBmecatFeed } from './bmecatFeed';
 import { validateFeed } from './googleFeed';
 import { validateOpenAiFeed } from './openaiFeed';
 
@@ -56,7 +57,8 @@ export const validateDelivery = (
 
 const FEED_VALIDATORS: Record<FeedFormat, typeof validateFeed> = {
   google_xml: validateFeed,
-  openai_jsonl: validateOpenAiFeed
+  openai_jsonl: validateOpenAiFeed,
+  bmecat_xml: validateBmecatFeed
 };
 
 /** The rules of the target, and what its format requires, as one report. */

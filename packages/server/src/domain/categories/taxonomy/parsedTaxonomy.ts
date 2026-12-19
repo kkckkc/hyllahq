@@ -5,7 +5,25 @@ export type ParsedCategory = {
   label: string;
 };
 
+/** What an ETIM release says about the features of its classes. Class codes are external ids. */
+export type EtimCatalog = {
+  units: { code: string; label: string; abbreviation: string }[];
+  features: { code: string; label: string }[];
+  values: { code: string; label: string }[];
+  classFeatures: {
+    classCode: string;
+    featureCode: string;
+    /** A alphanumeric, N numeric, L logical or R range. */
+    type: 'A' | 'N' | 'L' | 'R';
+    unitCode: string | null;
+    sortOrder: number;
+    valueCodes: string[];
+  }[];
+};
+
 export type ParsedTaxonomy = {
+  /** Set for an ETIM release. */
+  etim?: EtimCatalog;
   /** The version the file states, when it does. */
   version: string | null;
   /** Every parent comes before its children. */
@@ -18,9 +36,12 @@ export type ParsedTaxonomy = {
 export class TaxonomyFileError extends Error {}
 
 const ID = /^\d{1,60}$/;
+const ETIM_ID = /^E[CG]\d{6}$/;
 
-export const checkId = (id: string) => {
-  if (!ID.test(id)) throw new TaxonomyFileError(`'${id.slice(0, 80)}' is not a category id`);
+export const checkId = (id: string, etim = false) => {
+  if (!(etim ? ETIM_ID : ID).test(id)) {
+    throw new TaxonomyFileError(`'${id.slice(0, 80)}' is not a category id`);
+  }
   return id;
 };
 

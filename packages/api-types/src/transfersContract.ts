@@ -186,7 +186,7 @@ const grantSchema = z.object({
  * data then, which for an API token is within its grant. Only those who have all of that reach
  * may use the files and errors of the run, or control it.
  */
-export const importFormatSchema = z.enum(['csv', 'json']);
+export const importFormatSchema = z.enum(['csv', 'json', 'bmecat']);
 
 export const importPayloadSchema = z.object({
   file_id: z.string(),
@@ -395,6 +395,38 @@ export const transfersContract = {
         })
         .input(z.intersection(workspaceParam, importSpecSchema))
         .output(transferRunSchema),
+      bmecat: oc
+        .meta(access({ capability: 'data.edit' }))
+        .route({
+          method: 'POST',
+          path: '/workspaces/{workspace}/transfers/imports/bmecat',
+          successStatus: 202,
+          description:
+            'Imports a BMEcat 2005 catalog with the mapping of a saved import source. Articles are records; the ' +
+            'source names the fields of an article (supplier_aid, description_short, description_long, ean, ' +
+            'manufacturer_name, price_amount, image_url and more). ETIM classes and features are mapped by ' +
+            'themselves: the class of an article is placed in the ETIM tree and gives the record the family of ' +
+            'the class, and each feature fills the attribute that activating the class made.'
+        })
+        .input(
+          workspaceParam.extend({
+            source_id: z.string().describe('The import source whose mapping is used'),
+            file: z.file(),
+            reapply: z.boolean().optional()
+          })
+        )
+        .output(
+          z.object({
+            run: transferRunSchema,
+            articles: z.number().int(),
+            etim_classes: z.array(z.string()),
+            skipped_features: z
+              .array(z.string())
+              .describe(
+                'ETIM features without an attribute: activate their classes and import again'
+              )
+          })
+        ),
       push: oc
         .meta(access({ capability: 'data.edit' }))
         .route({
