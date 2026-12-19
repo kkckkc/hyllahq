@@ -2,6 +2,7 @@ import type { ImportFormat } from '@hyllahq/api-types/transfersContract';
 import type { DatabaseAdapter } from '../../db/database';
 import { PermanentJobError } from '../jobs/jobRetry';
 import { isBlankRecord, readCsvRecords } from './csv';
+import { bmecatReader } from './bmecatReader';
 import { readFileParts } from './transferSupport';
 
 /** What a record gives one mapped column: a CSV cell, a JSON value, or nothing at all. */
@@ -124,7 +125,8 @@ const jsonReader = (
 
 /**
  * The reader of an input file: a CSV file whose header names the columns, or JSON records one per
- * line whose top-level properties do. A CSV file that lacks a column stops the import for good.
+ * line whose top-level properties do, or a BMEcat catalog whose articles have the fields of
+ * `readBmecatArticles`. A CSV file that lacks a column stops the import for good.
  */
 export const openRecords = (
   db: DatabaseAdapter,
@@ -135,7 +137,9 @@ export const openRecords = (
 ): Promise<RecordReader> =>
   format === 'csv'
     ? csvReader(db, fileId, match, columns)
-    : Promise.resolve(jsonReader(db, fileId, match, columns));
+    : format === 'bmecat'
+      ? Promise.resolve(bmecatReader(db, fileId, match, columns))
+      : Promise.resolve(jsonReader(db, fileId, match, columns));
 
 /** Records pushed as JSON, stored one per line. */
 export const toJsonLines = (records: readonly Record<string, unknown>[]) =>

@@ -11,13 +11,19 @@ export type DeliveryMethod = z.infer<typeof deliveryMethodSchema>;
 
 /**
  * google_xml is a Google Shopping product feed, as RSS 2.0, and openai_jsonl an OpenAI commerce
- * product feed, as JSON Lines.
+ * product feed, as JSON Lines, and bmecat_xml a BMEcat 2005 catalog with ETIM classification.
  */
-export const DELIVERY_FORMATS = ['json', 'csv', 'google_xml', 'openai_jsonl'] as const;
+export const DELIVERY_FORMATS = [
+  'json',
+  'csv',
+  'google_xml',
+  'openai_jsonl',
+  'bmecat_xml'
+] as const;
 export const deliveryFormatSchema = z.enum(DELIVERY_FORMATS);
 export type DeliveryFormat = z.infer<typeof deliveryFormatSchema>;
 
-export const FEED_FORMATS = ['google_xml', 'openai_jsonl'] as const;
+export const FEED_FORMATS = ['google_xml', 'openai_jsonl', 'bmecat_xml'] as const;
 export type FeedFormat = (typeof FEED_FORMATS)[number];
 
 /** A feed holds all of its products in one file with a set layout, and replaces itself. */

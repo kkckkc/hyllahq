@@ -24,6 +24,7 @@ const payloadSchema = z.object({
   label: z.string(),
   /** The uploaded file; null to fetch Google's. */
   file_id: z.string().nullable(),
+  language: z.string().nullable().default(null),
   retire_old_ids_on: z.string().nullable()
 });
 export type TaxonomyImportPayload = z.infer<typeof payloadSchema>;
@@ -64,7 +65,7 @@ export const createTaxonomyImportJob = (
         : await readFileBytes(db, payload.file_id);
     let taxonomy: ReturnType<typeof readTaxonomy>;
     try {
-      taxonomy = readTaxonomy(payload.source, bytes);
+      taxonomy = readTaxonomy(payload.source, bytes, payload.language ?? undefined);
     } catch (error) {
       if (error instanceof TaxonomyFileError) throw new PermanentJobError(error.message);
       throw error;

@@ -243,7 +243,7 @@ export const validateFeed = (
 // Characters XML 1.0 cannot hold, even escaped
 const INVALID_XML = /[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu;
 
-const escapeXml = (text: string) =>
+export const escapeXml = (text: string) =>
   text
     .replace(INVALID_XML, '')
     .replaceAll('&', '&amp;')

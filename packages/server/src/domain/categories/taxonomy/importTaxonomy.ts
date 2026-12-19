@@ -29,10 +29,16 @@ export type TaxonomyImportResult = {
   update_id: string | null;
 };
 
+const SOURCE_NAMES: Record<TaxonomySource, string> = {
+  google: 'Google',
+  amazon: 'Amazon',
+  etim: 'ETIM'
+};
+
 /** Why a tree cannot take an import of the source, or null when it can. */
 export const importProblem = (tree: CategoryTreeDb | null, source: TaxonomySource) =>
   tree !== null && tree.source !== source
-    ? `The tree ${tree.code} does not hold a ${source === 'google' ? 'Google' : 'Amazon'} taxonomy`
+    ? `The tree ${tree.code} does not hold a ${SOURCE_NAMES[source]} taxonomy`
     : null;
 
 const indexed = (category: CategoryDb, externalOf: Map<string, string>): IndexedCategory => ({
@@ -114,6 +120,7 @@ export const importTaxonomy = async (
     .map(category => ({ ...category, retired_at: now }));
   // Retired categories come last: their parents exist by then
   await tx.categories.saveImportedCategories([...current, ...retired]);
+  if (parsed.etim) await tx.etim.replaceCatalog(workspaceId, treeCode, parsed.etim);
 
   let updateId: string | null = null;
   // A tree created empty, such as by a model import, has no version to compare with

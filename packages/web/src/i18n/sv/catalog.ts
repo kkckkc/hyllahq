@@ -457,5 +457,6 @@ export const catalog: Translation<typeof en.catalog> = {
   noChannelCategory: 'Ingen kategori',
   chooseChannelCategory: 'Sök i {{tree}}',
   setChannelCategory: 'Ange kategori i {{tree}}',
+  useEtimFeatures: 'Använd ETIM-egenskaper',
   clearChannelCategory: 'Använd mappningen för {{tree}}'
 };

@@ -32,6 +32,9 @@ import type { JobFileDb } from '../jobFiles/db/jobFilesDatabase';
 import type { JobRunDb } from '../jobs/db/jobsDatabase';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { formatCsvRecord, isBlankRecord, parseCsv, UTF8_BOM } from './csv';
+import { PermanentJobError } from '../jobs/jobRetry';
+import { etimColumns } from './bmecatMapping';
+import { scanBmecat } from './bmecatReader';
 import { createExportJob } from './exportJob';
 import { createImportJob } from './importJob';
 import { checkMapping, MappingProblem, mappingHash } from './importMapping';
@@ -431,6 +434,81 @@ export const createTransfersRouter = (db: DatabaseAdapter, maxFileBytes: number)
             return queued;
           });
           return describeRun(context, run);
+        }),
+
+        bmecat: transfers.imports.bmecat.handler(async ({ input, context }) => {
+          const { workspace, file } = input;
+          await requireWorkspace(context.db, workspace);
+          if (file.size > maxFileBytes) {
+            throw badRequest(`The file is larger than ${Math.floor(maxFileBytes / 1048576)} MB`);
+          }
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const resolved = await resolveMapping(context, workspace, { source_id: input.source_id });
+          let scan: Awaited<ReturnType<typeof scanBmecat>>;
+          try {
+            scan = await scanBmecat(
+              (async function* () {
+                yield bytes;
+              })()
+            );
+          } catch (error) {
+            if (error instanceof PermanentJobError) throw badRequest(error.message);
+            throw error;
+          }
+          if (scan.articles === 0) throw badRequest('The file holds no BMEcat articles');
+          if (!scan.fields.includes(resolved.match.column)) {
+            throw badRequest(`The articles have no field '${resolved.match.column}'`);
+          }
+          const added = etimColumns(
+            scan.fields,
+            resolved.columns,
+            await context.db.attributes.listAttributes(workspace, false),
+            await context.db.categories.listTrees(workspace)
+          );
+          const mapping = { ...resolved, columns: [...resolved.columns, ...added.columns] };
+          for (const column of mapping.columns) {
+            if (!scan.fields.includes(column.column)) {
+              throw badRequest(`The articles have no field '${column.column}'`);
+            }
+          }
+          await checkImport(context, workspace, mapping);
+
+          const run = await context.db.core.transaction(async tx => {
+            const stored = await storeFile(
+              tx,
+              {
+                workspaceId: workspace,
+                runId: null,
+                kind: 'import',
+                name: file.name || 'catalog.xml'
+              },
+              'application/xml',
+              bytes,
+              context.event.context.user.id
+            );
+            const payload: ImportPayload = {
+              ...mapping,
+              file_id: stored.id,
+              format: 'bmecat',
+              reapply: input.reapply ?? false,
+              mapping_hash: mappingHash(mapping),
+              reach: reachAtStart(context.event.context.access!, 'import'),
+              token_grant: null,
+              token_id: tokenIdOf(context.event)
+            };
+            const queued = await enqueueJob(tx, importJob, payload, {
+              workspaceId: workspace,
+              createdBy: context.event.context.user.id
+            });
+            await tx.jobFiles.attachToRun(stored.id, queued.id);
+            return queued;
+          });
+          return {
+            run: await describeRun(context, run),
+            articles: scan.articles,
+            etim_classes: scan.classes,
+            skipped_features: added.skipped
+          };
         }),
 
         push: transfers.imports.push.handler(async ({ input, context }) => {

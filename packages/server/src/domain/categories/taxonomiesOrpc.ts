@@ -78,7 +78,7 @@ export const createTaxonomiesRouter = (db: DatabaseAdapter, maxFileBytes: number
         await requireWorkspace(context.db, workspace);
         const problem = importProblem(await context.db.categories.getTree(workspace, tree), source);
         if (problem !== null) throw new ORPCError('CONFLICT', { message: problem });
-        if (!file && source !== 'google') throw badRequest('Upload the browse tree report');
+        if (!file && source !== 'google') throw badRequest('Upload the taxonomy file');
         let bytes: Uint8Array | undefined;
         if (file) {
           if (file.size > maxFileBytes) {
@@ -87,7 +87,7 @@ export const createTaxonomiesRouter = (db: DatabaseAdapter, maxFileBytes: number
           bytes = new Uint8Array(await file.arrayBuffer());
           // Read now so that a wrong file is refused at once; the job reads it again
           try {
-            readTaxonomy(source, bytes);
+            readTaxonomy(source, bytes, input.language);
           } catch (error) {
             if (error instanceof TaxonomyFileError) throw badRequest(error.message);
             throw error;
@@ -100,7 +100,7 @@ export const createTaxonomiesRouter = (db: DatabaseAdapter, maxFileBytes: number
             (await storeFile(
               tx,
               { workspaceId: workspace, runId: null, kind: 'import', name: file!.name },
-              source === 'google' ? 'text/plain' : 'application/xml',
+              source === 'google' ? 'text/plain' : file!.type || 'application/xml',
               bytes,
               userId
             ));
@@ -112,6 +112,7 @@ export const createTaxonomiesRouter = (db: DatabaseAdapter, maxFileBytes: number
               tree,
               label: input.label,
               file_id: stored?.id ?? null,
+              language: input.language ?? null,
               retire_old_ids_on: input.retire_old_ids_on ?? null
             },
             { workspaceId: workspace, createdBy: userId }

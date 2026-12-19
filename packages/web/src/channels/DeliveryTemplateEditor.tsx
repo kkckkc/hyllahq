@@ -1,5 +1,6 @@
 import type { Channel } from '@hyllahq/api-types/channelsContract';
 import { type FeedFormat, MAX_DELIVERY_COLUMNS } from '@hyllahq/api-types/deliveriesContract';
+import { BMECAT_FEED_ATTRIBUTES } from '@hyllahq/api-types/bmecatFeed';
 import { GOOGLE_FEED_ATTRIBUTES } from '@hyllahq/api-types/googleFeed';
 import { OPENAI_FEED_ATTRIBUTES } from '@hyllahq/api-types/openaiFeed';
 import { Button } from '@hyllahq/components/Button';
@@ -22,7 +23,8 @@ import {
 
 const FEED_ATTRIBUTES: Record<FeedFormat, readonly string[]> = {
   google_xml: GOOGLE_FEED_ATTRIBUTES,
-  openai_jsonl: OPENAI_FEED_ATTRIBUTES
+  openai_jsonl: OPENAI_FEED_ATTRIBUTES,
+  bmecat_xml: BMECAT_FEED_ATTRIBUTES
 };
 
 const SOURCE_LABELS: Record<ColumnType, () => string> = {

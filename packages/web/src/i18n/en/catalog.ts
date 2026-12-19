@@ -453,5 +453,6 @@ export const catalog = {
   noChannelCategory: 'No category',
   chooseChannelCategory: 'Search {{tree}}',
   setChannelCategory: 'Set {{tree}} category',
+  useEtimFeatures: 'Use ETIM features',
   clearChannelCategory: 'Use the mapping for {{tree}}'
 };

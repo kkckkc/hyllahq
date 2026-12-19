@@ -13,6 +13,7 @@ import { ORPCError } from '@orpc/server';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { assetFetchDefinition } from './assetFetchDefinition';
 import { assignCategory } from '../categories/classificationService';
+import { applyEtimFamily } from '../etim/etimFeatureService';
 import type { CategoryDb } from '../categories/db/categoriesDatabase';
 import { createRecord, insertRootEntity, newRootEntity } from '../entities/createEntity';
 import { createRelationChecked, RelationRuleError } from '../relations/relationService';
@@ -115,12 +116,16 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
     const relationColumns: { index: number; mapping: RelationColumn }[] = [];
     let parentColumn: { index: number; mapping: ParentColumn } | null = null;
     const treeCategories = new Map<string, Map<string, CategoryDb>>();
+    const etimTrees = new Set<string>();
     for (const [index, mapping] of payload.columns.entries()) {
       if (isCategoryColumn(mapping)) {
         categoryColumns.push({ index, mapping });
         if (!treeCategories.has(mapping.tree_code)) {
           const categories = await db.categories.listCategories(workspaceId, mapping.tree_code);
           treeCategories.set(mapping.tree_code, new Map(categories.map(c => [c.code, c])));
+          if ((await db.categories.getTree(workspaceId, mapping.tree_code))?.source === 'etim') {
+            etimTrees.add(mapping.tree_code);
+          }
         }
         continue;
       }
@@ -440,6 +445,77 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
         const depth = await entityDepth(tx, workspaceId, target);
         for (const axis of definition?.levels[depth - 1]?.axes ?? []) axisIds.add(axis);
       }
+      const mayEdit = rights.record;
+      const placeCategories = async (entries: typeof categoryColumns) => {
+        for (const { index, mapping } of entries) {
+          const cell = input.cells[index] ?? { kind: 'absent' };
+          if (cell.kind === 'absent') continue;
+          try {
+            const codes = cellItems(cell);
+            if (codes.length > 0 && !mayEdit) {
+              columnError(
+                mapping.column,
+                target,
+                'forbidden',
+                'You do not have access to change this record'
+              );
+              continue;
+            }
+            const categories = treeCategories.get(mapping.tree_code);
+            for (const code of codes) {
+              const category = categories?.get(code);
+              if (category === undefined) {
+                columnError(
+                  mapping.column,
+                  target,
+                  'unknown_category',
+                  `Category tree ${mapping.tree_code} has no category '${code}'`
+                );
+                continue;
+              }
+              const added = await inSavepoint(async savepoint =>
+                assignCategory(
+                  savepoint,
+                  {
+                    workspaceId,
+                    actor: userId,
+                    changeSet: await lazyChangeSet(savepoint)
+                  },
+                  target,
+                  category
+                )
+              );
+              if (added) changed = true;
+              if (etimTrees.has(mapping.tree_code)) {
+                try {
+                  const placed = await inSavepoint(async savepoint =>
+                    applyEtimFamily(
+                      savepoint,
+                      {
+                        workspaceId,
+                        actor: userId,
+                        changeSet: await lazyChangeSet(savepoint)
+                      },
+                      target
+                    )
+                  );
+                  if (placed.changed) changed = true;
+                } catch (error) {
+                  if (!(error instanceof ORPCError)) throw error;
+                  columnError(mapping.column, target, 'etim_family', error.message);
+                }
+              }
+            }
+          } catch (error) {
+            if (!(error instanceof MappingError)) throw error;
+            columnError(mapping.column, target, error.code, error.message);
+          }
+        }
+      };
+      // ETIM classes come first: the family of a class decides which values a record may hold
+      await placeCategories(
+        categoryColumns.filter(({ mapping }) => etimTrees.has(mapping.tree_code))
+      );
       // Rebuilt once after the row's values, not after each of them
       const staleRecords = new Set<string>();
       for (const column of columns) {
@@ -524,52 +600,9 @@ export const createImportJob = (db: DatabaseAdapter): JobDefinition<ImportPayloa
       }
 
       // Categories are only added to, and relations only created; what is there stays
-      const mayEdit = rights.record;
-      for (const { index, mapping } of categoryColumns) {
-        const cell = input.cells[index] ?? { kind: 'absent' };
-        if (cell.kind === 'absent') continue;
-        try {
-          const codes = cellItems(cell);
-          if (codes.length > 0 && !mayEdit) {
-            columnError(
-              mapping.column,
-              target,
-              'forbidden',
-              'You do not have access to change this record'
-            );
-            continue;
-          }
-          const categories = treeCategories.get(mapping.tree_code);
-          for (const code of codes) {
-            const category = categories?.get(code);
-            if (category === undefined) {
-              columnError(
-                mapping.column,
-                target,
-                'unknown_category',
-                `Category tree ${mapping.tree_code} has no category '${code}'`
-              );
-              continue;
-            }
-            const added = await inSavepoint(async savepoint =>
-              assignCategory(
-                savepoint,
-                {
-                  workspaceId,
-                  actor: userId,
-                  changeSet: await lazyChangeSet(savepoint)
-                },
-                target,
-                category
-              )
-            );
-            if (added) changed = true;
-          }
-        } catch (error) {
-          if (!(error instanceof MappingError)) throw error;
-          columnError(mapping.column, target, error.code, error.message);
-        }
-      }
+      await placeCategories(
+        categoryColumns.filter(({ mapping }) => !etimTrees.has(mapping.tree_code))
+      );
       for (const { index, mapping } of relationColumns) {
         const cell = input.cells[index] ?? { kind: 'absent' };
         if (cell.kind === 'absent') continue;

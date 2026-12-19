@@ -12,6 +12,7 @@ import { errorMessage } from '../attributes/attributeQueries';
 import { useCan } from '../auth/workspaceAccess';
 import { api } from '../lib/apiClient';
 import { PageHeader } from '../routes/PageHeader';
+import { BmecatImportCard } from './BmecatImportCard';
 import { importSourcesKey, importSourcesQuery } from './importSourceQueries';
 import { MappingTable, useMappableAttributes } from './MappingTable';
 import {
@@ -243,6 +244,7 @@ export const ImportPage = () => {
           </div>
         </form>
       )}
+      {step === 0 && (sources.data?.length ?? 0) > 0 && <BmecatImportCard />}
 
       {step === 1 && file && (
         <>

@@ -27,6 +27,7 @@ import { policyApplies } from '../releases/publicationPlan';
 import { readFileBytes, runAccess } from '../transfers/transferSupport';
 import { isViewable } from '../workspace/recordAccess';
 import type { DeliveryRunDb, DeliveryTargetDb } from './db/deliveriesDatabase';
+import { isBmecatFeedName } from '@hyllahq/api-types/bmecatFeed';
 import {
   DeliveryConfigError,
   destinationOf,
@@ -46,7 +47,8 @@ const badRequest = (message: string) => new ORPCError('BAD_REQUEST', { message }
 
 const FEED_NAMES: Record<FeedFormat, { isName: (name: string) => boolean; label: string }> = {
   google_xml: { isName: isGoogleFeedName, label: 'a Google Shopping feed' },
-  openai_jsonl: { isName: isOpenAiFeedName, label: 'an OpenAI product feed' }
+  openai_jsonl: { isName: isOpenAiFeedName, label: 'an OpenAI product feed' },
+  bmecat_xml: { isName: isBmecatFeedName, label: 'a BMEcat catalog' }
 };
 
 /** A feed always replaces all of itself, so single records of it cannot be rolled back. */

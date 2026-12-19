@@ -273,6 +273,9 @@ export const channels = {
   deliveryAllowedReason: 'Value is outside the allowed list',
   deliveryFormatReason: 'Value is not in the required format',
   deliveryDuplicateReason: 'Another record has the same value',
+  deliveryFormatBmecat: 'BMEcat 2005 catalog (XML)',
+  deliveryBmecatHint:
+    'Each delivery is the whole catalog, as BMEcat 2005 with ETIM classification: records left out, such as those not in a release or held back by validation, are not in the file. Name the fields as BMEcat does (supplier_aid, description_short, order_unit, price_amount, price_currency…); the ETIM class is that of the classification tree of the channel, and the features are those of the activated ETIM class.',
   deliveryFormatGoogle: 'Google Shopping (XML)',
   deliveryFormatOpenAi: 'OpenAI product feed (JSONL)',
   deliveryOpenAiFeedHint:

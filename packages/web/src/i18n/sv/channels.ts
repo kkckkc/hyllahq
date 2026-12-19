@@ -278,6 +278,9 @@ export const channels: Translation<typeof en.channels> = {
   deliveryAllowedReason: 'Värdet finns inte bland de tillåtna värdena',
   deliveryFormatReason: 'Värdet har inte det format som krävs',
   deliveryDuplicateReason: 'En annan post har samma värde',
+  deliveryFormatBmecat: 'BMEcat 2005-katalog (XML)',
+  deliveryBmecatHint:
+    'Varje leverans är hela katalogen, som BMEcat 2005 med ETIM-klassificering: poster som utelämnas, till exempel de som inte ingår i en release eller stoppats av validering, finns inte i filen. Namnge fälten som BMEcat gör (supplier_aid, description_short, order_unit, price_amount, price_currency…); ETIM-klassen är den i kanalens klassificeringsträd och egenskaperna är de för den aktiverade ETIM-klassen.',
   deliveryFormatGoogle: 'Google Shopping (XML)',
   deliveryFormatOpenAi: 'OpenAI-produktflöde (JSONL)',
   deliveryOpenAiFeedHint:

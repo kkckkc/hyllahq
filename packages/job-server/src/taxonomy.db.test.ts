@@ -7,6 +7,7 @@ import { loadServerConfig } from '@hyllahq/server/config';
 import { createTestDatabase } from '@hyllahq/server/db/contract-tests/createTestDatabase';
 import type { DatabaseAdapter } from '@hyllahq/server/db/database';
 import { createAdminUser } from '@hyllahq/server/domain/auth/createAdminUser';
+import { etimRelease } from '@hyllahq/server/domain/categories/taxonomy/etimFixture';
 import { createTaxonomyImportJob } from '@hyllahq/server/domain/categories/taxonomy/taxonomyImportJob';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createJobServer } from './worker';
@@ -75,9 +76,10 @@ const runJobs = async () => {
   await server.idle();
 };
 
-const importFile = async (text: string, tree = 'google') => {
+const importFile = async (text: string, tree = 'google', source = 'google', language?: string) => {
   const form = new FormData();
-  form.append('source', 'google');
+  form.append('source', source);
+  if (language) form.append('language', language);
   form.append('tree', tree);
   form.append('label', 'Google');
   form.append('file', new File([text], 'taxonomy.txt', { type: 'text/plain' }));
@@ -297,5 +299,25 @@ describe('external taxonomies', () => {
     expect(await importFile(V1)).toMatchObject({ status: 'succeeded' });
     expect(await json('GET', '/category-trees/google/updates')).toEqual([]);
     await json('DELETE', '/category-trees/google');
+  });
+
+  it('imports an ETIM release with the features of its classes, and again in another language', async () => {
+    expect(await importFile(etimRelease, 'etim', 'etim')).toMatchObject({ status: 'succeeded' });
+    const [feature] = await db.etim.getClassFeatures('default', 'etim', 'EC000001');
+    expect(feature).toMatchObject({
+      feature_code: 'EF000001',
+      label: 'Length',
+      type: 'N',
+      unit: { code: 'EU000001', abbreviation: 'mm' }
+    });
+    const features = await db.etim.getClassFeatures('default', 'etim', 'EC000001');
+    expect(features.map(item => item.type)).toEqual(['N', 'A', 'L']);
+    expect(features[1]?.values.map(value => value.label)).toEqual(['Red', 'Blue']);
+
+    expect(await importFile(etimRelease, 'etim', 'etim', 'sv')).toMatchObject({
+      status: 'succeeded'
+    });
+    expect((await db.etim.getClassFeatures('default', 'etim', 'EC000001'))[0]?.label).toBe('Längd');
+    expect(await importFile(V1, 'etim', 'google')).toMatchObject({ status: 409 });
   });
 });
