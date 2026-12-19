@@ -146,6 +146,13 @@ test('has the AI model translate, and submits the translations for approval', as
   await dialog.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(dialog).toBeHidden();
 
+  // The filter for values at a service is kept in the address
+  await page.goto(`/default/translations?locale=${locale}&status=at_service`);
+  await expect(page.getByRole('button', { name: 'At a service', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+
   await runTranslations();
 
   await page.goto(`/default/translations?locale=${locale}&status=in_review`);
