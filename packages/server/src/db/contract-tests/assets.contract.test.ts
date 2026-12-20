@@ -110,7 +110,8 @@ for (const { driver, create, skip } of databases) {
         tags: ['front', 'studio'],
         created_by_name: 'Anna',
         duplicate_of_name: null,
-        usage_count: 0
+        usage_count: 0,
+        dam: null
       });
       expect(await db.assets.getAsset('hemma', asset.id)).toBeNull();
     });
@@ -197,7 +198,8 @@ for (const { driver, create, skip } of databases) {
         ...updated,
         created_by_name: 'Anna',
         duplicate_of_name: null,
-        usage_count: 0
+        usage_count: 0,
+        dam: null
       });
       expect(await db.assets.updateAsset({ ...updated, workspace_id: 'hemma' })).toBe(false);
       expect(await db.assets.updateAsset({ ...updated, id: randomUUID() })).toBe(false);
