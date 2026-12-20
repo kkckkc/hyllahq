@@ -278,7 +278,8 @@ export const restoreEntity = async (
   entityId: string,
   sequence: number,
   authorizeValue?: (target: ReturnType<typeof parseValueTargetKey>) => Promise<void>,
-  authorizeCatalog?: (code: string) => Promise<void>
+  authorizeCatalog?: (code: string) => Promise<void>,
+  authorizeRecord?: (id: string) => Promise<void>
 ) => {
   const { workspaceId } = context;
   const entity = await tx.entities.getEntity(workspaceId, entityId);
@@ -319,6 +320,14 @@ export const restoreEntity = async (
   }
   if (updated.family_id !== entity.family_id && entity.variant_definition_id !== null) {
     throw new RestoreError('The family of a tree with a variant definition cannot be changed');
+  }
+
+  if (
+    authorizeRecord &&
+    (updated.family_id !== entity.family_id ||
+      (updated.status === 'archived' && entity.status !== 'archived'))
+  ) {
+    for (const id of await subtree(tx, workspaceId, entityId)) await authorizeRecord(id);
   }
 
   const changeSet = await openChangeSet(tx, {

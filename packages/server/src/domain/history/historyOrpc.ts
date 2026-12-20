@@ -164,7 +164,16 @@ const router = base.router({
                 throw new ORPCError('FORBIDDEN', {
                   message: 'You do not have access to that catalog'
                 });
-            }
+            },
+            id =>
+              requireRecordRight(
+                tx,
+                context.event.context.access!,
+                input.workspace,
+                id,
+                'data.edit',
+                true
+              )
           );
         });
         return { sequence };

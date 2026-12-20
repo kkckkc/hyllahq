@@ -22,7 +22,8 @@ import {
   removeValue,
   setValue,
   ValueError,
-  type WriteContext
+  type WriteContext,
+  subtree
 } from '../values/valueService';
 import { groupsByAttribute, requireRecordRight, rightOnRecord } from '../workspace/recordAccess';
 import { findRecord } from './bulkRead';
@@ -272,6 +273,11 @@ const writeRecord = async (
   if (visible) {
     if (record.status !== undefined && record.status !== current.status) {
       await requireRecordRight(db, access, workspace, current.id, 'data.edit', true);
+      if (record.status === 'archived') {
+        for (const id of await subtree(db, workspace, current.id)) {
+          await requireRecordRight(db, access, workspace, id, 'data.edit', true);
+        }
+      }
     }
     await requireValueRights(db, access, workspace, current.id, record.values, groups);
     const outcome = await updateRecord(db, writer, current, record, dryRun);
