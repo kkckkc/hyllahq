@@ -2,8 +2,10 @@ import type { ModelDocument } from '@hyllahq/api-types/modelTransferContract';
 import { normalizePostgresError, PostgresDatabaseBase } from '../../../db/postgresBase';
 import {
   type NewVersionDb,
+  type PublicationAssetDb,
   type PublicationItemDb,
   type PublicationVersionDb,
+  type ReceivedAssetDb,
   type ReceivedRecordDb,
   type VersionCapture,
   versionColumns,
@@ -18,6 +20,14 @@ type PublicationRow = Omit<WorkspacePublicationDb, 'selections' | 'excluded_ids'
 };
 type VersionRow = Omit<PublicationVersionDb, 'notes'> & { notes: string };
 type ItemRow = Omit<PublicationItemDb, 'data'> & { data: string };
+type AssetRow = Omit<PublicationAssetDb, 'data'> & { data: string };
+type ReceivedRow = Omit<ReceivedRecordDb, 'links'> & { links: string | null };
+type ReceivedAssetRow = Omit<ReceivedAssetDb, 'state'> & { state: string };
+
+const toReceived = (row: ReceivedRow): ReceivedRecordDb => ({
+  ...row,
+  links: row.links === null ? null : (JSON.parse(row.links) as ReceivedRecordDb['links'])
+});
 
 const toPublication = (row: PublicationRow): WorkspacePublicationDb => ({
   ...row,
@@ -171,7 +181,8 @@ export class PostgresWorkspacePublicationsDatabase
       UPDATE workspace_publication_version SET captured_at = ${capture.captured_at},
         model = ${JSON.stringify(capture.model)}, notes = ${JSON.stringify(capture.notes)},
         selected_records = ${capture.selected_records},
-        referenced_records = ${capture.referenced_records}
+        referenced_records = ${capture.referenced_records},
+        asset_count = ${capture.asset_count}
       WHERE publication_id = ${publicationId} AND number = ${number} AND captured_at IS NULL
     `.catch(normalizePostgresError);
     return result.count === 1;
@@ -212,7 +223,34 @@ export class PostgresWorkspacePublicationsDatabase
     `.catch(normalizePostgresError);
   }
 
+  async insertAssets(publicationId: string, number: number, assets: readonly PublicationAssetDb[]) {
+    if (assets.length === 0) return;
+    const rows = assets.map(asset => ({
+      publication_id: publicationId,
+      number,
+      ordinal: asset.ordinal,
+      source_id: asset.source_id,
+      data: JSON.stringify(asset.data)
+    }));
+    await this.sql`
+      INSERT INTO workspace_publication_asset ${this.sql(rows)}
+    `.catch(normalizePostgresError);
+  }
+
+  async listAssets(publicationId: string, number: number, afterOrdinal: number, limit: number) {
+    const rows = await this.sql<AssetRow[]>`
+      SELECT ordinal, source_id, data FROM workspace_publication_asset
+      WHERE publication_id = ${publicationId} AND number = ${number} AND ordinal > ${afterOrdinal}
+      ORDER BY ordinal LIMIT ${limit}
+    `.catch(normalizePostgresError);
+    return rows.map(row => ({ ...row, data: JSON.parse(row.data) as PublicationAssetDb['data'] }));
+  }
+
   async deleteItemsBefore(publicationId: string, number: number) {
+    await this.sql`
+      DELETE FROM workspace_publication_asset
+      WHERE publication_id = ${publicationId} AND number < ${number}
+    `.catch(normalizePostgresError);
     await this.sql`
       DELETE FROM workspace_publication_item
       WHERE publication_id = ${publicationId} AND number < ${number}
@@ -220,28 +258,32 @@ export class PostgresWorkspacePublicationsDatabase
   }
 
   async listReceived(workspaceId: string, sourceWorkspaceId: string) {
-    return await this.sql<ReceivedRecordDb[]>`
+    const rows = await this.sql<ReceivedRow[]>`
       SELECT * FROM received_record
       WHERE workspace_id = ${workspaceId} AND source_workspace_id = ${sourceWorkspaceId}
       ORDER BY source_id
     `.catch(normalizePostgresError);
+    return rows.map(toReceived);
   }
 
   async getReceived(workspaceId: string, sourceWorkspaceId: string, sourceId: string) {
-    const [row] = await this.sql<ReceivedRecordDb[]>`
+    const [row] = await this.sql<ReceivedRow[]>`
       SELECT * FROM received_record WHERE workspace_id = ${workspaceId}
         AND source_workspace_id = ${sourceWorkspaceId} AND source_id = ${sourceId}
     `.catch(normalizePostgresError);
-    return row ?? null;
+    return row === undefined ? null : toReceived(row);
   }
 
   async putReceived(record: ReceivedRecordDb) {
     await this.sql`
-      INSERT INTO received_record ${this.sql(record)}
+      INSERT INTO received_record ${this.sql({
+        ...record,
+        links: record.links === null ? null : JSON.stringify(record.links)
+      })}
       ON CONFLICT (workspace_id, source_workspace_id, source_id) DO UPDATE SET
         entity_id = excluded.entity_id, role = excluded.role, hash = excluded.hash,
         withdrawn_at = excluded.withdrawn_at, status_before = excluded.status_before,
-        detached = excluded.detached
+        detached = excluded.detached, links = excluded.links
     `.catch(normalizePostgresError);
   }
 
@@ -254,6 +296,31 @@ export class PostgresWorkspacePublicationsDatabase
           AND other.entity_id = ${to} AND NOT other.detached
       )
       WHERE workspace_id = ${workspaceId} AND entity_id = ${from}
+    `.catch(normalizePostgresError);
+  }
+
+  async getReceivedAsset(workspaceId: string, sourceWorkspaceId: string, sourceId: string) {
+    const [row] = await this.sql<ReceivedAssetRow[]>`
+      SELECT * FROM received_asset WHERE workspace_id = ${workspaceId}
+        AND source_workspace_id = ${sourceWorkspaceId} AND source_id = ${sourceId}
+    `.catch(normalizePostgresError);
+    return row === undefined
+      ? null
+      : { ...row, state: JSON.parse(row.state) as ReceivedAssetDb['state'] };
+  }
+
+  async putReceivedAsset(asset: ReceivedAssetDb) {
+    await this.sql`
+      INSERT INTO received_asset ${this.sql({ ...asset, state: JSON.stringify(asset.state) })}
+      ON CONFLICT (workspace_id, source_workspace_id, source_id) DO UPDATE SET
+        asset_id = excluded.asset_id, state = excluded.state, detached = excluded.detached
+    `.catch(normalizePostgresError);
+  }
+
+  async moveReceivedAsset(workspaceId: string, from: string, to: string) {
+    await this.sql`
+      UPDATE received_asset SET asset_id = ${to}, detached = TRUE
+      WHERE workspace_id = ${workspaceId} AND asset_id = ${from}
     `.catch(normalizePostgresError);
   }
 }

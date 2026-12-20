@@ -2,8 +2,10 @@ import type { ModelDocument } from '@hyllahq/api-types/modelTransferContract';
 import { SqliteDatabaseBase } from '../../../db/sqliteBase';
 import {
   type NewVersionDb,
+  type PublicationAssetDb,
   type PublicationItemDb,
   type PublicationVersionDb,
+  type ReceivedAssetDb,
   type ReceivedRecordDb,
   type VersionCapture,
   versionColumns,
@@ -39,6 +41,18 @@ const mapItem = (row: Record<string, unknown>): PublicationItemDb => ({
 const mapReceived = (row: Record<string, unknown>): ReceivedRecordDb => ({
   ...(row as ReceivedRecordDb),
   withdrawn_at: dateOrNull(row['withdrawn_at']),
+  detached: row['detached'] === 1,
+  links: row['links'] == null ? null : JSON.parse(row['links'] as string)
+});
+
+const mapAsset = (row: Record<string, unknown>): PublicationAssetDb => ({
+  ...(row as PublicationAssetDb),
+  data: JSON.parse(row['data'] as string)
+});
+
+const mapReceivedAsset = (row: Record<string, unknown>): ReceivedAssetDb => ({
+  ...(row as ReceivedAssetDb),
+  state: JSON.parse(row['state'] as string),
   detached: row['detached'] === 1
 });
 
@@ -202,7 +216,7 @@ export class SqliteWorkspacePublicationsDatabase
     return (
       this.run(
         `UPDATE workspace_publication_version SET captured_at = ?, model = ?, notes = ?,
-           selected_records = ?, referenced_records = ?
+           selected_records = ?, referenced_records = ?, asset_count = ?
          WHERE publication_id = ? AND number = ? AND captured_at IS NULL`,
         [
           capture.captured_at.toISOString(),
@@ -210,6 +224,7 @@ export class SqliteWorkspacePublicationsDatabase
           JSON.stringify(capture.notes),
           capture.selected_records,
           capture.referenced_records,
+          capture.asset_count,
           publicationId,
           number
         ]
@@ -255,7 +270,30 @@ export class SqliteWorkspacePublicationsDatabase
     );
   }
 
+  async insertAssets(publicationId: string, number: number, assets: readonly PublicationAssetDb[]) {
+    for (const asset of assets) {
+      this.run(
+        `INSERT INTO workspace_publication_asset (publication_id, number, ordinal, source_id, data)
+         VALUES (?, ?, ?, ?, ?)`,
+        [publicationId, number, asset.ordinal, asset.source_id, JSON.stringify(asset.data)]
+      );
+    }
+  }
+
+  async listAssets(publicationId: string, number: number, afterOrdinal: number, limit: number) {
+    return this.all(
+      `SELECT ordinal, source_id, data FROM workspace_publication_asset
+       WHERE publication_id = ? AND number = ? AND ordinal > ? ORDER BY ordinal LIMIT ?`,
+      [publicationId, number, afterOrdinal, limit],
+      mapAsset
+    );
+  }
+
   async deleteItemsBefore(publicationId: string, number: number) {
+    this.run('DELETE FROM workspace_publication_asset WHERE publication_id = ? AND number < ?', [
+      publicationId,
+      number
+    ]);
     this.run('DELETE FROM workspace_publication_item WHERE publication_id = ? AND number < ?', [
       publicationId,
       number
@@ -283,12 +321,12 @@ export class SqliteWorkspacePublicationsDatabase
   async putReceived(record: ReceivedRecordDb) {
     this.run(
       `INSERT INTO received_record (workspace_id, source_workspace_id, source_id, entity_id, role,
-         hash, withdrawn_at, status_before, detached)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         hash, withdrawn_at, status_before, detached, links)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (workspace_id, source_workspace_id, source_id) DO UPDATE SET
          entity_id = excluded.entity_id, role = excluded.role, hash = excluded.hash,
          withdrawn_at = excluded.withdrawn_at, status_before = excluded.status_before,
-         detached = excluded.detached`,
+         detached = excluded.detached, links = excluded.links`,
       [
         record.workspace_id,
         record.source_workspace_id,
@@ -298,7 +336,8 @@ export class SqliteWorkspacePublicationsDatabase
         record.hash,
         record.withdrawn_at?.toISOString() ?? null,
         record.status_before,
-        record.detached ? 1 : 0
+        record.detached ? 1 : 0,
+        record.links === null ? null : JSON.stringify(record.links)
       ]
     );
   }
@@ -313,6 +352,40 @@ export class SqliteWorkspacePublicationsDatabase
          ) THEN 1 ELSE 0 END
        WHERE workspace_id = ? AND entity_id = ?`,
       [to, to, workspaceId, from]
+    );
+  }
+
+  async getReceivedAsset(workspaceId: string, sourceWorkspaceId: string, sourceId: string) {
+    return this.get(
+      `SELECT * FROM received_asset
+       WHERE workspace_id = ? AND source_workspace_id = ? AND source_id = ?`,
+      [workspaceId, sourceWorkspaceId, sourceId],
+      mapReceivedAsset
+    );
+  }
+
+  async putReceivedAsset(asset: ReceivedAssetDb) {
+    this.run(
+      `INSERT INTO received_asset (workspace_id, source_workspace_id, source_id, asset_id, state,
+         detached)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (workspace_id, source_workspace_id, source_id) DO UPDATE SET
+         asset_id = excluded.asset_id, state = excluded.state, detached = excluded.detached`,
+      [
+        asset.workspace_id,
+        asset.source_workspace_id,
+        asset.source_id,
+        asset.asset_id,
+        JSON.stringify(asset.state),
+        asset.detached ? 1 : 0
+      ]
+    );
+  }
+
+  async moveReceivedAsset(workspaceId: string, from: string, to: string) {
+    this.run(
+      'UPDATE received_asset SET asset_id = ?, detached = 1 WHERE workspace_id = ? AND asset_id = ?',
+      [to, workspaceId, from]
     );
   }
 }

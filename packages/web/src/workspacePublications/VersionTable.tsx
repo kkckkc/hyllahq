@@ -35,6 +35,7 @@ export const VersionTable = ({
             <TableHead>{t('common.when')}</TableHead>
             <TableHead>{t('common.records')}</TableHead>
             <TableHead>{t('workspacePublications.referenced')}</TableHead>
+            <TableHead>{t('workspacePublications.assets')}</TableHead>
             <TableHead>{t('common.status')}</TableHead>
             <TableHead>{appliedLabel}</TableHead>
           </TableRow>
@@ -46,6 +47,7 @@ export const VersionTable = ({
               <TableCell>{format().dateTime(version.created_at)}</TableCell>
               <TableCell>{count(version.selected_records)}</TableCell>
               <TableCell>{count(version.referenced_records)}</TableCell>
+              <TableCell>{count(version.asset_count)}</TableCell>
               <TableCell>
                 {versionStatusLabel(version)}
                 {version.error && <p className={styles.error}>{version.error}</p>}

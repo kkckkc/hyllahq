@@ -70,3 +70,16 @@ export const family = (
   groups,
   requirements: []
 });
+
+export const assetRole = (
+  code: string,
+  demote_to: string | null = null
+): ModelItem<'asset_roles'> => ({
+  code,
+  label: code,
+  kinds: ['image'],
+  single: demote_to !== null,
+  demote_to,
+  alt_required: false,
+  sort_order: 0
+});

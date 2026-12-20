@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { MODEL_FORMAT, MODEL_VERSION } from '@hyllahq/api-types/modelTransferContract';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type {
+  PublicationAssetDb,
   PublicationItemDb,
+  ReceivedAssetDb,
   ReceivedRecordDb,
   WorkspacePublicationDb
 } from '../../domain/workspacePublications/db/workspacePublicationsDatabase';
@@ -58,6 +60,7 @@ const received = (overrides: Partial<ReceivedRecordDb> = {}): ReceivedRecordDb =
   withdrawn_at: null,
   status_before: null,
   detached: false,
+  links: null,
   ...overrides
 });
 
@@ -145,7 +148,8 @@ for (const { driver, create, skip } of databases) {
         model,
         notes: ['One left out'],
         selected_records: 2,
-        referenced_records: 1
+        referenced_records: 1,
+        asset_count: 1
       };
       expect(await db.workspacePublications.completeCapture(id, 1, capture)).toBe(true);
       expect(await db.workspacePublications.completeCapture(id, 1, capture)).toBe(false);
@@ -159,6 +163,7 @@ for (const { driver, create, skip } of databases) {
         captured_at: later,
         notes: ['One left out'],
         selected_records: 2,
+        asset_count: 1,
         capture_status: null,
         applied_at: null
       });
@@ -175,6 +180,36 @@ for (const { driver, create, skip } of databases) {
         { source_id: 'r2', role: 'dependency' }
       ]);
 
+      const asset = (ordinal: number): PublicationAssetDb => ({
+        ordinal,
+        source_id: `a${ordinal}`,
+        data: {
+          name: 'front.jpg',
+          kind: 'image',
+          content_type: 'image/jpeg',
+          size: 3,
+          sha256: 'abc',
+          file_key: 'key',
+          width: 1,
+          height: 1,
+          duration_ms: null,
+          has_thumbnail: true,
+          phash: null,
+          source: 'uploaded',
+          tags: ['front'],
+          licence: 'owned',
+          licence_holder: null,
+          licence_note: null,
+          expires_at: null,
+          locale_files: []
+        }
+      });
+      await db.workspacePublications.insertAssets(id, 1, [asset(1), asset(0)]);
+      await db.workspacePublications.insertAssets(id, 2, [asset(0)]);
+      await db.workspacePublications.insertAssets(id, 2, []);
+      expect(await db.workspacePublications.listAssets(id, 1, -1, 1)).toEqual([asset(0)]);
+      expect(await db.workspacePublications.listAssets(id, 1, 0, 5)).toEqual([asset(1)]);
+
       expect(await db.workspacePublications.requestedVersion(id)).toBeNull();
       await db.workspacePublications.setApplyRun(id, 2, { run_id: 'apply', token_id: 'token' });
       await db.workspacePublications.markApplied(id, 2, later);
@@ -183,10 +218,46 @@ for (const { driver, create, skip } of databases) {
       expect(await db.workspacePublications.appliedVersion(id)).toBe(2);
       expect(await db.workspacePublications.listItemIds(id, 1)).toEqual([]);
       expect(await db.workspacePublications.listItemIds(id, 2)).toHaveLength(1);
+      expect(await db.workspacePublications.listAssets(id, 1, -1, 5)).toEqual([]);
+      expect(await db.workspacePublications.listAssets(id, 2, -1, 5)).toEqual([asset(0)]);
       expect(await db.workspacePublications.getVersion(id, 2)).toMatchObject({
         apply_run_id: 'apply',
         apply_token_id: 'token',
         applied_at: later
+      });
+    });
+
+    it('remembers what each received asset became, also when assets are merged', async () => {
+      const row: ReceivedAssetDb = {
+        workspace_id: 'default',
+        source_workspace_id: 'hq',
+        source_id: 'a1',
+        asset_id: 'local',
+        state: {
+          sha256: 'abc',
+          name: 'front.jpg',
+          tags: [],
+          licence: 'unknown',
+          licence_holder: null,
+          licence_note: null,
+          expires_at: null,
+          locale_files: { 'version|sv': 'def' }
+        },
+        detached: false
+      };
+      await db.workspacePublications.putReceivedAsset(row);
+      const changed = { ...row, state: { ...row.state, name: 'back.jpg' } };
+      await db.workspacePublications.putReceivedAsset(changed);
+      expect(await db.workspacePublications.getReceivedAsset('default', 'hq', 'a1')).toEqual(
+        changed
+      );
+      expect(await db.workspacePublications.getReceivedAsset('default', 'hq', 'a9')).toBeNull();
+
+      await db.workspacePublications.moveReceivedAsset('default', 'local', 'other');
+      expect(await db.workspacePublications.getReceivedAsset('default', 'hq', 'a1')).toEqual({
+        ...changed,
+        asset_id: 'other',
+        detached: true
       });
     });
 
@@ -199,7 +270,11 @@ for (const { driver, create, skip } of databases) {
         hash: 'h',
         withdrawn_at: later,
         status_before: 'active',
-        role: 'dependency'
+        role: 'dependency',
+        links: {
+          links: [{ asset: 'a1', role: 'main', alt: { en: 'Front' } }],
+          hidden: [{ record: 'r0', asset: 'a2', role: 'gallery' }]
+        }
       });
       await db.workspacePublications.putReceived(changed);
       expect(await db.workspacePublications.getReceived('default', 'hq', 'r1')).toEqual(changed);

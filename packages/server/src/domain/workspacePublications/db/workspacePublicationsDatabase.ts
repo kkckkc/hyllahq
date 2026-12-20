@@ -2,6 +2,7 @@ import type { BulkSelection } from '@hyllahq/api-types/bulkActionsContract';
 import type { EntityStatus } from '@hyllahq/api-types/entitiesContract';
 import type { ModelDocument } from '@hyllahq/api-types/modelTransferContract';
 import type { PublicationStatus } from '@hyllahq/api-types/workspacePublicationsContract';
+import type { AssetDb, AssetLocaleFileDb } from '../../assets/db/assetsDatabase';
 import type { JobRunStatus } from '../../jobs/db/jobsDatabase';
 
 export type WorkspacePublicationDb = {
@@ -35,6 +36,7 @@ export type PublicationVersionDb = NewVersionDb & {
   notes: string[];
   selected_records: number | null;
   referenced_records: number | null;
+  asset_count: number | null;
   apply_run_id: string | null;
   apply_token_id: string | null;
   applied_at: Date | null;
@@ -47,6 +49,41 @@ export type PublicationVersionDb = NewVersionDb & {
 
 export type ItemRole = 'selected' | 'dependency';
 
+/** A link from a record to an asset, by the role code and the asset's id upstream. */
+export type PublishedLink = { asset: string; role: string; alt: Record<string, string> };
+
+/** A link of a record above that a record hides. */
+export type PublishedHidden = { record: string; asset: string; role: string };
+
+export type PublishedLocaleFile = Pick<
+  AssetLocaleFileDb,
+  'purpose' | 'locale' | 'file_key' | 'content_type' | 'size' | 'sha256'
+>;
+
+/** An asset as published. Its files stay in the storage of the publishing workspace. */
+export type PublishedAsset = Pick<
+  AssetDb,
+  | 'name'
+  | 'kind'
+  | 'content_type'
+  | 'size'
+  | 'sha256'
+  | 'file_key'
+  | 'width'
+  | 'height'
+  | 'duration_ms'
+  | 'has_thumbnail'
+  | 'phash'
+  | 'source'
+  | 'tags'
+  | 'licence'
+  | 'licence_holder'
+  | 'licence_note'
+  | 'expires_at'
+> & { locale_files: PublishedLocaleFile[] };
+
+export type PublicationAssetDb = { ordinal: number; source_id: string; data: PublishedAsset };
+
 /** A record as published: everything is named by code, and records by their id upstream. */
 export type PublishedRecord = {
   entity_type: string;
@@ -57,6 +94,9 @@ export type PublishedRecord = {
   axis_values: Record<string, unknown>;
   values: { attribute: string; locale: string; value: unknown }[];
   identifiers: { system: string; id: string }[];
+  /** Left out when there are none, so that the record hashes as it did without assets. */
+  links?: PublishedLink[];
+  hidden?: PublishedHidden[];
 };
 
 export type PublicationItemDb = {
@@ -73,6 +113,7 @@ export type VersionCapture = {
   notes: string[];
   selected_records: number;
   referenced_records: number;
+  asset_count: number;
 };
 
 export type ReceivedRecordDb = {
@@ -85,6 +126,29 @@ export type ReceivedRecordDb = {
   withdrawn_at: Date | null;
   /** What the record was before its withdrawal archived it; null when that changed nothing. */
   status_before: EntityStatus | null;
+  detached: boolean;
+  /** The links and hides last applied; null before there are any. */
+  links: ReceivedLinks | null;
+};
+
+export type ReceivedLinks = { links: PublishedLink[]; hidden: PublishedHidden[] };
+
+/** What was last received of an asset, to tell what has been changed here since. */
+export type ReceivedAssetState = Pick<
+  PublishedAsset,
+  'sha256' | 'name' | 'tags' | 'licence' | 'licence_holder' | 'licence_note' | 'expires_at'
+> & {
+  /** The sha256 of each caption and language version, by `purpose|locale`. */
+  locale_files: Record<string, string>;
+};
+
+export type ReceivedAssetDb = {
+  workspace_id: string;
+  source_workspace_id: string;
+  source_id: string;
+  asset_id: string;
+  state: ReceivedAssetState;
+  /** Merged into another asset, which keeps its own file and details. */
   detached: boolean;
 };
 
@@ -136,7 +200,19 @@ export type WorkspacePublicationsDatabase = {
     publicationId: string,
     number: number
   ): Promise<Pick<PublicationItemDb, 'source_id' | 'role'>[]>;
-  /** Forgets the records of the versions before this one. */
+  insertAssets(
+    publicationId: string,
+    number: number,
+    assets: readonly PublicationAssetDb[]
+  ): Promise<void>;
+  /** In order, after the given one. */
+  listAssets(
+    publicationId: string,
+    number: number,
+    afterOrdinal: number,
+    limit: number
+  ): Promise<PublicationAssetDb[]>;
+  /** Forgets the records and assets of the versions before this one. */
   deleteItemsBefore(publicationId: string, number: number): Promise<void>;
 
   /** What a workspace received from another, by upstream id. */
@@ -152,11 +228,20 @@ export type WorkspacePublicationsDatabase = {
    * already receives a record of the same workspace, what moves no longer updates it.
    */
   moveReceived(workspaceId: string, from: string, to: string): Promise<void>;
+
+  getReceivedAsset(
+    workspaceId: string,
+    sourceWorkspaceId: string,
+    sourceId: string
+  ): Promise<ReceivedAssetDb | null>;
+  putReceivedAsset(asset: ReceivedAssetDb): Promise<void>;
+  /** Points what was received as one asset at another, detached, for when the two are merged. */
+  moveReceivedAsset(workspaceId: string, from: string, to: string): Promise<void>;
 };
 
 export const versionColumns = `v.publication_id, v.number, v.created_by, v.token_id, v.created_at,
   v.capture_run_id, v.captured_at, v.notes, v.selected_records, v.referenced_records,
-  v.apply_run_id, v.apply_token_id, v.applied_at, c.status AS capture_status,
+  v.asset_count, v.apply_run_id, v.apply_token_id, v.applied_at, c.status AS capture_status,
   c.error AS capture_error, a.status AS apply_status, a.error AS apply_error,
   a.progress_failed AS apply_failed`;
 export const versionTables = `workspace_publication_version v

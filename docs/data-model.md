@@ -707,7 +707,17 @@ Built in #400 (`server/src/domain/workspacePublications/`, contract in
   would withdraw everything.
 - **Disconnecting.** Either side can. The records and the mapping stay, so connecting again continues
   with the same records.
-- **Not published.** Assets and `asset_reference` values, relations, category placements, and values for
+- **Assets.** The asset links of the published records (role, order, alt text and hidden inherited links),
+  the assets those links and `asset_reference` values use, with their details, captions and language
+  versions, and the asset roles. A version names the files (#406); they are copied from the publishing
+  workspace when it is applied, so a file replaced there in between is reported and comes with the next
+  version. `received_asset` maps the upstream asset to the local one, and `received_record.links` keeps what
+  was linked. A file, detail, alt text or order is updated only while it is as last received, and an asset
+  or link removed locally is not added again. A link of this workspace in a single role is not displaced.
+  A first receipt makes a new asset, flagged as a duplicate if the workspace has the file already; merging
+  keeps the connection, and the merged asset keeps its own file and details. A publication never deletes
+  an asset: a link removed upstream is unlinked, and a withdrawn record keeps its links.
+- **Not published.** Relations, category placements, the channel restrictions of asset links, and values for
   a channel or catalog of the upstream workspace.
 
 ### Access and ownership

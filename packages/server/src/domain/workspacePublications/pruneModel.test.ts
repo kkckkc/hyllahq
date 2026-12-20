@@ -1,18 +1,20 @@
 import type { ModelDocument } from '@hyllahq/api-types/modelTransferContract';
 import { describe, expect, it } from 'vitest';
-import { attribute, family, group, locale, model, type } from './testing/modelFixture';
+import { assetRole, attribute, family, group, locale, model, type } from './testing/modelFixture';
 import { pruneModel } from './pruneModel';
 
 const prune = (document: ModelDocument, families: string[], definitions: string[] = []) =>
   pruneModel(document, {
     families: new Set(families),
     definitions: new Set(definitions),
-    locales: new Set(['sv'])
+    locales: new Set(['sv']),
+    roles: new Set(['hero'])
   });
 const codes = (items: { code: string }[] | undefined) => items?.map(item => item.code);
 
 const document = model({
   locales: [locale('en'), locale('sv', 'en'), locale('de')],
+  asset_roles: [assetRole('hero', 'extra'), assetRole('extra'), assetRole('manual')],
   attribute_groups: [
     { ...group('basic'), sources: ['import:erp'] },
     group('brand'),
@@ -67,6 +69,10 @@ describe('pruneModel', () => {
     expect(pruned.attributes?.[0]?.groups).toEqual(['basic']);
     expect(codes(pruned.locales)).toEqual(['en', 'sv']);
     expect(pruned.variant_definitions).toEqual([]);
+  });
+
+  it('keeps the asset roles in use, and those they demote to', () => {
+    expect(codes(prune(document, ['product/default']).asset_roles)).toEqual(['hero', 'extra']);
   });
 
   it('leaves out source precedence and requirements', () => {

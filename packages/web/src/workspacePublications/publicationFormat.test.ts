@@ -13,6 +13,7 @@ const version = (
   error: null,
   selected_records: 1,
   referenced_records: 0,
+  asset_count: 0,
   notes: [],
   apply: {
     status: null,

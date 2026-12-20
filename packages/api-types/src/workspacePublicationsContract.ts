@@ -33,6 +33,13 @@ export const publicationVersionSchema = z.object({
     .int()
     .nullable()
     .describe('Records published only because others refer to them'),
+  asset_count: z
+    .number()
+    .int()
+    .nullable()
+    .describe(
+      'The assets that the records use. Null for a version made before they were published'
+    ),
   notes: z.array(z.string()).describe('What was left out, such as references to withheld records'),
   apply: z.object({
     status: jobStateSchema.nullable().describe('Null when it has not been asked for'),
@@ -273,7 +280,10 @@ export const workspacePublicationsContract = {
       .output(
         z.array(
           z.object({
-            source_id: z.string().nullable().describe('The record in the upstream workspace'),
+            source_id: z
+              .string()
+              .nullable()
+              .describe('The record, or asset, in the upstream workspace'),
             entity_id: z.string().nullable().describe('The record here; null if not created'),
             title: z.string().nullable(),
             field: z.string().nullable(),

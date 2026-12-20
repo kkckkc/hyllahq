@@ -9,6 +9,8 @@ import type { DatabaseAdapter } from '../../db/database';
 import { DatabaseError } from '../../db/databaseError';
 import type { FileStorage } from '../../storage/fileStorage';
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
+import { removeLocaleFiles } from '../assets/assetLocaleFiles';
+import { removeFiles } from '../assets/assetService';
 import { createRecord } from '../entities/createEntity';
 import type { EntityDb } from '../entities/db/entitiesDatabase';
 import { recordEntityEvent } from '../entities/entityAudit';
@@ -34,11 +36,15 @@ import type {
 } from './db/workspacePublicationsDatabase';
 import { asCaller, jobCaller, mayReceive } from './publicationAccess';
 import { planSchema, previousModel } from './publicationSchema';
+import { discardStaged, receiveAsset, stageAsset, type StagedAsset } from './receiveAssets';
+import { localAsset, receiveLinks } from './receiveLinks';
 import { publicationApplyJobType } from './queueApply';
 
 export const APPLY_CHUNK_RECORDS = 50;
+/** Fewer, as their files are copied between the chunks. */
+export const APPLY_CHUNK_ASSETS = 10;
 
-type Phase = 'schema' | 'records' | 'values' | 'withdrawals' | 'done';
+type Phase = 'schema' | 'assets' | 'records' | 'values' | 'withdrawals' | 'done';
 type Checkpoint = { phase: Phase; ordinal: number };
 
 /** Ends a run whose version has been overtaken by a newer one, which brings everything itself. */
@@ -163,6 +169,29 @@ const localReferences = async (tx: DatabaseAdapter, run: RunContext, value: unkn
     missing
   };
 };
+
+/** The assets here for the ids a value holds, as `localReferences` is for records. */
+const localAssetReferences = async (tx: DatabaseAdapter, run: RunContext, value: unknown) => {
+  const ids = Array.isArray(value) ? (value as string[]) : [value as string];
+  const local: string[] = [];
+  const missing: string[] = [];
+  for (const id of ids) {
+    const asset = await localAsset(tx, linkRun(run), id);
+    if (asset === undefined) missing.push(id);
+    else if (asset !== null) local.push(asset);
+  }
+  const found = [...new Set(local)];
+  return {
+    value: found.length === 0 ? undefined : Array.isArray(value) ? found : found[0],
+    missing
+  };
+};
+
+const linkRun = (run: RunContext) => ({
+  workspace: run.workspace,
+  sourceWorkspace: run.publication.workspace_id,
+  locales: run.schema.locales
+});
 
 /** Brings back a record a withdrawal archived, unless someone here has changed that since. */
 const restore = async (
@@ -296,7 +325,8 @@ const receiveRecord = async (
         hash: null,
         withdrawn_at: null,
         status_before: null,
-        detached: false
+        detached: false,
+        links: null
       });
       await rebuildProjection(savepoint, workspace, created.id);
     });
@@ -368,6 +398,12 @@ const receiveValues = async (
         fail(field, 'missing_reference', `The record ${id} it refers to could not be received`);
       }
       local = references.value;
+    } else if (attribute.type === 'asset_reference') {
+      const references = await localAssetReferences(tx, run, value);
+      for (const id of references.missing) {
+        fail(field, 'missing_asset', `The asset ${id} it refers to could not be received`);
+      }
+      local = references.value;
     }
     try {
       await version.inSavepoint(record, async savepoint => {
@@ -423,11 +459,25 @@ const receiveValues = async (
     ]);
   }
 
+  const { links, failures } = await receiveLinks(
+    tx,
+    linkRun(run),
+    entityId,
+    item.data,
+    received.links,
+    async () => ({
+      workspaceId: workspace,
+      actor: run.userId,
+      changeSet: await version.open(tx)
+    })
+  );
+  for (const { code, message } of failures) fail(null, code, message);
+
   for (const id of staleRecords) await rebuildProjection(record, workspace, id);
   // With errors it is applied again next time, so what failed is tried again
   const hash = errors.length === 0 ? item.hash : null;
-  if (!isDeepStrictEqual(received.hash, hash)) {
-    await tx.workspacePublications.putReceived({ ...received, hash });
+  if (received.hash !== hash || !isDeepStrictEqual(received.links, links)) {
+    await tx.workspacePublications.putReceived({ ...received, hash, links });
   }
   return { errors, changed: version.changed(), unchanged: !version.changed() };
 };
@@ -479,8 +529,8 @@ export const withdrawnRecords = (
   );
 
 /**
- * Applies a version in the receiving workspace: what its schema lacks, then the records, their
- * values and at last what was withdrawn. Everything is written as the source of the upstream
+ * Applies a version in the receiving workspace: what its schema lacks, then the assets, the
+ * records, their values and asset links, and at last what was withdrawn. Everything is written as the source of the upstream
  * workspace, so what was edited here stays. Runs as the user who applied or accepted it.
  */
 export const createPublicationApplyJob = (
@@ -558,10 +608,10 @@ export const createPublicationApplyJob = (
           return {
             done: 0,
             total: published.length,
-            checkpoint: { phase: 'records', ordinal: -1 } satisfies Checkpoint
+            checkpoint: { phase: 'assets', ordinal: -1 } satisfies Checkpoint
           };
         });
-        advance({ phase: 'records', ordinal: -1 });
+        advance({ phase: 'assets', ordinal: -1 });
       }
 
       const upstream = await db.workspaces.getWorkspace(publication.workspace_id);
@@ -575,6 +625,52 @@ export const createPublicationApplyJob = (
         runId,
         schema: await loadSchema(db, workspaceId, model)
       };
+
+      const assetRun = { ...linkRun(run), userId: run.userId };
+      while (checkpoint.phase === 'assets') {
+        const items = await db.workspacePublications.listAssets(
+          id,
+          number,
+          checkpoint.ordinal,
+          APPLY_CHUNK_ASSETS
+        );
+        const last = items.at(-1);
+        const next: Checkpoint =
+          last === undefined
+            ? { phase: 'records', ordinal: -1 }
+            : { phase: 'assets', ordinal: last.ordinal };
+        const staged: StagedAsset[] = [];
+        const used = new Set<string>();
+        const replaced: Parameters<typeof removeFiles>[2][] = [];
+        const replacedLocaleFiles: { file_key: string }[] = [];
+        try {
+          for (const item of items) {
+            signal.throwIfAborted();
+            staged.push(await stageAsset(db, storage, assetRun, item));
+          }
+          await context.commitChunk(async tx => {
+            await current(tx);
+            const errors: JobRecordErrorInput[] = [];
+            let changed = 0;
+            for (const one of staged) {
+              const result = await receiveAsset(tx, assetRun, one);
+              errors.push(...result.errors);
+              if (result.changed) changed++;
+              for (const key of result.used) used.add(key);
+              replaced.push(...result.replaced);
+              replacedLocaleFiles.push(...result.replacedLocaleFiles);
+            }
+            return { done: 0, changed, errors, checkpoint: next };
+          });
+        } catch (error) {
+          await discardStaged(storage, workspaceId, staged);
+          throw error;
+        }
+        await discardStaged(storage, workspaceId, staged, used);
+        for (const file of replaced) await removeFiles(storage, workspaceId, file);
+        await removeLocaleFiles(storage, workspaceId, replacedLocaleFiles);
+        advance(next);
+      }
 
       for (const phase of ['records', 'values'] as const) {
         while (checkpoint.phase === phase) {
