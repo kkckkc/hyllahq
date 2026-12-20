@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { errorMessage } from '../attributes/attributeQueries';
 import { PageHeader } from '../routes/PageHeader';
 import styles from './Portal.module.css';
+import { PortalFileUpload } from './PortalFileUpload';
 import { PortalRecord } from './PortalRecord';
 import { portalRequestQuery } from './portalQueries';
 
@@ -33,6 +34,7 @@ export const PortalRequestPage = ({ requestId }: { requestId: string }) => {
           <p className={styles.instructions}>{detail.instructions}</p>
         </section>
       )}
+      {detail?.status === 'open' && <PortalFileUpload key={requestId} requestId={requestId} />}
       <div className={styles.records}>
         {detail?.products.map(product => (
           <PortalRecord

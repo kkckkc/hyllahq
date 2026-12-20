@@ -18,7 +18,7 @@ import { recordSecurityEvent } from '../auth/securityEvents';
 import { inviteEmailJob } from '../email/emailJobs';
 import { enqueueJob } from '../jobs/enqueueJob';
 import { readTitles } from '../variants/variantTree';
-import { progressOf, requestEntitiesOf, submissionsOf } from './dataRequests';
+import { eligibleRequestEntities, progressOf, requestEntitiesOf, submissionsOf } from './dataRequests';
 import type { DataRequestDb, SupplierDb } from './db/suppliersDatabase';
 import { templateCsv } from './supplierTemplate';
 
@@ -329,7 +329,7 @@ const router = base.router({
         const attributes = (await db.attributes.listAttributes(input.workspace, false)).filter(
           attribute => request.attribute_ids.includes(attribute.id)
         );
-        const ids = (await requestEntitiesOf(db, request)).map(entity => entity.entity_id);
+        const ids = (await eligibleRequestEntities(db, request)).map(entity => entity.entity_id);
         const titles = await readTitles(db, input.workspace, ids);
         return {
           filename: `${supplier.code}-${request.id.slice(0, 8)}.csv`,

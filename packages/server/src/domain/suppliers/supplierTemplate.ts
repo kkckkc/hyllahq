@@ -1,6 +1,6 @@
 import type { AttributeDb } from '../attributes/db/attributesDatabase';
 
-const quote = (cell: string) => (/[",\n\r;]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell);
+import { formatCsvRecord } from '../transfers/csv';
 
 /** The header of the file template: the record, and a column for each value asked for. */
 export const templateColumns = (
@@ -35,5 +35,5 @@ export const templateCsv = (
     ['id', 'title', ...columns.map(column => column.header)],
     ...products.map(product => [product.id, product.title, ...columns.map(() => '')])
   ];
-  return `${rows.map(row => row.map(quote).join(',')).join('\r\n')}\r\n`;
+  return rows.map(formatCsvRecord).join('');
 };

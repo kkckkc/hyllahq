@@ -197,6 +197,10 @@ export class SqliteSuppliersDatabase extends SqliteDatabaseBase implements Suppl
     return this.get('SELECT * FROM data_request WHERE id = ?', [id], toRequest);
   }
 
+  async getDataRequestForUpdate(id: string) {
+    return this.getDataRequest(id);
+  }
+
   async createDataRequest(request: DataRequestDb, entityIds: readonly string[]) {
     this.run(
       `INSERT INTO data_request (id, workspace_id, supplier_id, name, instructions, due_date,
@@ -231,6 +235,10 @@ export class SqliteSuppliersDatabase extends SqliteDatabaseBase implements Suppl
       request.updated_at.toISOString(),
       request.id
     ]);
+  }
+
+  async getDataRequestEntity(requestId: string, entityId: string) {
+    return this.get('SELECT * FROM data_request_entity WHERE request_id = ? AND entity_id = ?', [requestId, entityId], row => row as unknown as DataRequestEntityDb);
   }
 
   async listDataRequestEntities(requestIds: readonly string[]) {
